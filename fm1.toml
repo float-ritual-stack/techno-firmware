@@ -1,0 +1,15 @@
+# TIME MACHINE build settings (fm1-base tools/build.py)
+name = "timemachine"              # the build's file names: build/timemachine.fwsc, build/host/timemachine_host
+title = "TIME MACHINE"            # the name people see (firmware hubs)
+id_prefix = "FM-1_2019"           # package identity: free in the Firmware Hub catalogue on 2026-12-09 (thefirmwarehub.com/submit/#check)
+usb_manufacturer = "Keepers"
+usb_product = "TIME MACHINE FM-1" # the USB name (the MIDI port in a DAW)
+o2 = ["dsp/tm_core.c"]            # the sound core, at -O2 (the same file tools/render.c renders on the desktop)
+include = ["dsp"]
+vendored = ["fm1-base/", ".emsdk/", "ref/", "tools/"]   # not the firmware's own code: the register check leaves them (tools/ is desktop only)
+words = "words.tsv"
+ble = false
+tagline = "An endless focus soundscape that occasionally asks to be tuned"
+licence = "MPL-2.0"
+credits = "Built on fm1-base (Charles Vestal) and felucca-bsp (Leo Kuroshita, Hügelton Instruments)."
+tags = ["synth", "generative", "ambient"]

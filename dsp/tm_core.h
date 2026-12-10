@@ -48,6 +48,8 @@ typedef struct {
     /* the state vector: three slow sines each, periods that share no beat */
     tm_lfo slow[TM_NSTATE][3];
     float state[TM_NSTATE];
+    float bias[TM_NSTATE], bias_s[TM_NSTATE];   /* the player's lean on each value (-0.5..0.5), and it smoothed */
+    float spin;                          /* how fast the slow sines turn: 1 as written, 0.25..4 */
 
     /* clock */
     float step_len, step_acc;            /* samples per 16th */
@@ -84,6 +86,10 @@ typedef struct {
 
 void tm_init(tm_engine *e, float sample_rate, uint32_t seed);
 void tm_render(tm_engine *e, float *l, float *r, int n);   /* overwrites l and r, any n */
+/* the player's side; call them where tm_render is called (the audio interrupt), never beside it */
+void tm_lean(tm_engine *e, int which, float bias);         /* lean a state value: -0.5 .. 0.5 */
+void tm_spin(tm_engine *e, float rate);                    /* the drift's speed: 0.25 .. 4 */
+void tm_reseed(tm_engine *e, uint32_t seed);               /* new decisions from here on; what sounds, stays */
 int tm_poll(tm_engine *e, tm_event *out);                  /* 1: an event was taken from the ring */
 int tm_cell_note(int cell);                                /* MIDI note of a plate cell */
 uint32_t tm_cells_alive(const tm_engine *e);               /* bit per cell with life left */

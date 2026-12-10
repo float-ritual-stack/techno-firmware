@@ -314,10 +314,11 @@ static void ctrl_tick(tm_engine *e)
     for (i = 0; i < TM_NSTATE; i++) {
         float s = 0.0f;
         for (k = 0; k < 3; k++) {
-            e->slow[i][k].ph += e->slow[i][k].inc;
+            e->slow[i][k].ph += (uint32_t)((float)e->slow[i][k].inc * e->spin);
             s += MIX[k] * tm_sin(e->slow[i][k].ph);
         }
-        e->state[i] = tm_clamp(0.5f + 0.5f * s, 0.0f, 1.0f);
+        e->bias_s[i] += (e->bias[i] - e->bias_s[i]) * 0.002f;   /* a turned knob arrives in about a second */
+        e->state[i] = tm_clamp(0.5f + 0.5f * s + e->bias_s[i], 0.0f, 1.0f);
     }
     en = e->state[TM_ENERGY];
     te = e->state[TM_TENSION];
@@ -413,9 +414,29 @@ void tm_init(tm_engine *e, float sample_rate, uint32_t seed)
     e->duck_d = 1.0f - 1.0f / (0.15f * sample_rate);
     e->k_ad = e->k_pd = 1.0f;
     e->dc_r = 1.0f - 6.2831853f * 20.0f / sample_rate;
+    e->spin = 1.0f;
     ctrl_tick(e);                                        /* a state before the first bar decides anything */
     cell_wake(e, 3);                                     /* A3 is there from the first second */
     tm_emit(e, TM_EV_SEED, 3, 0);
+}
+
+void tm_lean(tm_engine *e, int which, float bias)
+{
+    if (which >= 0 && which < TM_NSTATE)
+        e->bias[which] = tm_clamp(bias, -0.5f, 0.5f);
+}
+
+void tm_spin(tm_engine *e, float rate) { e->spin = tm_clamp(rate, 0.25f, 4.0f); }
+
+void tm_reseed(tm_engine *e, uint32_t seed)
+{
+    int i;
+    e->rng = seed * 2654435761u + 0x9E3779B9u;
+    if (!e->rng)
+        e->rng = 1;
+    for (i = 0; i < 8; i++)
+        tm_rnd(e);
+    e->bars_to_pad = 1;                  /* the next bar answers the touch with a note */
 }
 
 void tm_render(tm_engine *e, float *l, float *r, int n)

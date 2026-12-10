@@ -1,0 +1,58 @@
+# TIME MACHINE // FM-1
+
+A generative hypnotic-techno firmware for the M-VAVE FM-1, on fm1-base. `SPEC.md` is the source of truth for the
+concept; ask before deviating from it. `HANDOFF.md` has the milestones (M0 done; M1 is the Salience Curve).
+
+## Layout (the fm1-base app convention, as RAND and AMB-1 use it)
+
+| Path | What |
+| --- | --- |
+| `dsp/tm_core.c`, `.h` | The sound core: plain C, no libm, no malloc, no I/O, state in one struct. Same file on desktop, browser and device |
+| `app.c`, `app.h` | The fm1-base app: `app_render` (audio interrupt) calls the core; `app_frame` (main loop) is knobs and screen |
+| `fm1.toml`, `words.tsv` | Build settings; the screen reader's words |
+| `tests/basic.txt`, `tests/emu_test.mjs` | Host simulator script; the emulator's wasm under node |
+| `tools/render.c`, `tools/preview.sh` | Offline renderer with the measured report; publishes the preview site |
+| `fm1-base/` | Submodule (pinned). Do not edit; its toolchains live in `fm1-base/.toolchain` and `.venv` |
+| `.emsdk/`, `ref/`, `build/`, `out/`, `site/` | Ignored: Emscripten, reference firmwares (RAND, AMB-1, HYP-1, DUB-1), outputs |
+
+## Commands
+
+    make setup      # once per machine: pinned JieLi toolchain, SDK files, Node, Python env, Emscripten 6.0.10
+    make test       # engine checks + host simulator test + emulator test. Run before every commit
+    make fw         # build/timemachine.fwsc, with the device linker's checks (no doubles, RAM budget)
+    make preview    # emulator + a 30-minute render (mp3, spectrogram, report) into site/   (SECS=, SEED=)
+    make m0         # the 30-minute WAV alone, with csv logs, into out/
+
+## Preview
+
+`https://float-box.tail2a183e.ts.net:7331/` (tailnet only): `/emu/` is the firmware in the browser, `/listen/` the
+renders. A user service serves `site/` on 127.0.0.1:7332 (`systemctl --user status timemachine-preview`) and
+`tailscale serve --https=7331` fronts it. `make preview` is all it takes to update what the URL shows.
+
+## Rules that are easy to get wrong
+
+- **Two contexts.** `app_render` runs in the audio interrupt, `app_frame` in the main loop. The engine belongs to
+  the interrupt: the main loop writes `volatile` wants, `app_render` applies them. Never call `tm_*` setters from the UI.
+- **No `double`, no libm on the device.** Single-precision FPU only; the device build refuses soft-double. Write
+  `1.0f`, use `fastmath.h` in the app and nothing in `dsp/` (`make check` and `make fw` both verify).
+- **Slow things need integer phase.** A float phase accumulator stalls at LFO rates; the core uses 32-bit phases
+  ticked every `TM_CTRL` samples.
+- **Determinism is a test.** Same seed and any block size give the same audio (`make check`). A change that breaks
+  it is a bug unless the change is meant to alter the sound.
+- **Nobody here can hear it.** Report what was measured (the render's report, the spectrogram) and say plainly that
+  the sound is unheard. Evan listens at `/listen/`.
+- **Every knob position must sound good** (SPEC): map knobs into curated ranges inside the engine, never raw.
+- **Big buffers** (delay lines, reverb) go in the pool (`PLAT_POOL`), not `.bss`: 96 KB of RAM, 336 KB of pool.
+- **Not yet run on a real FM-1.** CPU load on the device is unmeasured (`plat_cpu_pct` is on the screen's foot).
+  If the audio path stutters there, see `PLAT_RAM_CODE` in `fm1-base/include/plat.h`.
+- **`id_prefix`** is `FM-1_2019`: free in the Firmware Hub catalogue on 2026-12-09; check again at
+  thefirmwarehub.com/submit/#check before a release.
+
+## Where the ecosystem's rules are
+
+- `fm1-base/README.md`, `DESIGN.md`, `include/plat.h` (the platform's calls), `template/` (the smallest app),
+  `docs/FIRMWARE-JSON.md` (hub metadata and allowed tags)
+- Firmware Hub listing needs: a `LICENSE`, a GitHub release with the `.fwsc`, its own identity, an `fmhub.json`,
+  and a test on a real FM-1 (https://thefirmwarehub.com/fmhub.md)
+- Closest cousins, in `ref/`: AMB-1 (generative ambient, the parent design), HYP-1 (generative hypnotic techno),
+  DUB-1 (self-playing dub techno). Study how they do it; borrow no code without checking the licence.

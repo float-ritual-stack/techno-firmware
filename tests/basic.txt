@@ -1,0 +1,45 @@
+# TIME MACHINE in the host simulator: make test
+#   (fm1-base/tools/build.py . --host, then build/host/timemachine_host tests/basic.txt build/host)
+wait 600
+shot boot.png
+expect seed 1
+expect depth 50
+expect heat 50
+expect spin 0
+# it plays by itself: the pad from the first second, the kick after the four-bar intro
+wav intro.wav
+wait 9000
+wavstop
+expect peak_db_min -30
+expect kicking 1
+expect sounding 1
+shot playing.png
+# the FIELD knobs: depth and heat lean the state, spin sets the drift's speed, seed starts new decisions
+turn K1 5
+wait 30
+expect depth 60
+expect dirty 1
+turn K2 -10
+wait 30
+expect heat 30
+turn K3 2
+wait 30
+expect spin 2
+turn K4 3
+wait 30
+expect seed 4
+shot knobs.png
+# SAVE keeps them across a power cycle
+tap SAVE
+wait 30
+expect dirty 0
+reboot
+wait 600
+expect seed 4
+expect depth 60
+expect heat 30
+expect spin 2
+wav after.wav
+wait 3000
+wavstop
+expect peak_db_min -30

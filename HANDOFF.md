@@ -9,7 +9,7 @@ Copy the block below into Claude Code / Codex / Astra.
 I'm building a custom firmware for the **M-VAVE FM-1** pocket synth: a generative
 hypnotic-techno instrument called **TIME MACHINE**. The full design spec is at:
 
-    /home/evan/abil/time-machine-fm1/SPEC.md
+    /home/evan/projects/techno-firmware/SPEC.md
 
 **Read that spec first — it is the source of truth** for the concept (the "Salience
 Curve," the three voice beds, the whine-when-neglected behavior, the control
@@ -76,7 +76,7 @@ pomodoro.
 
 ## Where things live
 
-- Spec (concept, UI, voice architecture, lore): `/home/evan/abil/time-machine-fm1/SPEC.md`
+- Spec (concept, UI, voice architecture, lore): `/home/evan/projects/techno-firmware/SPEC.md`
 - fm1-base docs worth reading: `DESIGN.md`, `docs/` (esp. host simulator,
   SECOND-CORE.md), `template/` as the app skeleton
 - Ecosystem background: https://github.com/cicloid/awesome-fm-1 and
