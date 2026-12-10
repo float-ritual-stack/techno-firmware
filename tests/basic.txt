@@ -65,6 +65,25 @@ tap SEQ
 wait 60
 expect page 3
 shot pattern.png
+# SEQ again: the hits a voice, then the ratchets, then round to the pattern
+tap SEQ
+wait 60
+expect page 8
+turn K2 5
+wait 30
+expect hits.hats 60
+shot hits.png
+tap SEQ
+wait 60
+expect page 9
+turn K1 10
+wait 30
+expect ratchet.kick 20
+turn K1 -10
+wait 30
+tap SEQ
+wait 60
+expect page 3
 # held, SEQ shows the plate and FX the state's graph; the page stays
 press SEQ
 wait 500
@@ -167,7 +186,7 @@ shot world.png
 # VOICE (EDIT): one voice's tune, env, tone and level. ALGO or a white key picks the voice
 tap EDIT
 wait 60
-expect page 8
+expect page 10
 expect voice 0
 turn K1 5
 wait 30
@@ -188,7 +207,7 @@ expect voice 0
 # MOD (ENV): the voice's modulator; target and shape are choices, a detent a place
 tap ENV
 wait 60
-expect page 9
+expect page 11
 turn K2 30
 wait 30
 expect kick.depth 60
@@ -229,7 +248,7 @@ wait 30
 expect tick.target 70
 tap EDIT
 wait 60
-expect page 8
+expect page 10
 turn K1 3
 wait 30
 expect tick.tune 50

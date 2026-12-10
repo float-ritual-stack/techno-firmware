@@ -647,6 +647,11 @@ static void t_knob(int p)
             case TM_P_CLAP: case TM_P_SIREN: case TM_P_WIND: m = r->stem_db[TM_TAP_TOP]; what = "the top's level (dB)"; break;
             case TM_P_CLANG: m = r->stem_db[TM_TAP_DELAY]; what = "the delay's level (dB)"; break;
             case TM_P_DOOM: m = r->stem_db[TM_TAP_PAD]; what = "the pad stem's level (dB)"; break;
+            case TM_P_HITS_KICK: case TM_P_RAT_KICK: m = r->nev[TM_EV_KICK]; what = "kicks"; break;
+            case TM_P_HITS_HATS: case TM_P_RAT_HATS: m = (double)e.hats; what = "hats played"; break;
+            case TM_P_HITS_STAB: case TM_P_RAT_STAB: m = r->stem_db[TM_TAP_MID]; what = "the middle's level (dB)"; break;
+            case TM_P_HITS_BLEEP: m = r->nev[TM_EV_BLEEP]; what = "bleeps"; break;
+            case TM_P_RAT_ROLL: m = r->zc[TM_TAP_SUB]; what = "crossings a second in the sub's stem"; break;
             }
             if (k) hi += m / 2; else lo += m / 2;
             if (k) dist += env_dist(&A, &B) / 2;

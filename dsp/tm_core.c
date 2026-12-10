@@ -898,8 +898,48 @@ static void bar_start(tm_engine *e, uint32_t bar)
     }
 }
 
+/* a voice's HITS knob: below the middle a hit may fall out, above it an empty step may sound */
+static int hit_less(tm_engine *e, int p)
+{
+    return e->par[p] < 0.5f && tm_rndf(e) > 2.0f * e->par[p];
+}
+
+static int hit_more(tm_engine *e, int p, float most)
+{
+    return e->par[p] > 0.5f && tm_rndf(e) < (2.0f * e->par[p] - 1.0f) * most;
+}
+
+/* a hit may ratchet: two, three or four of it inside the step */
+static void rat_arm(tm_engine *e, int i, int s)
+{
+    float v = e->par[TM_P_RAT_KICK + i];
+    int n;
+    if (v <= 0.0f || tm_rndf(e) >= v)
+        return;
+    n = 2 + (tm_rndf(e) < 0.6f * v) + (tm_rndf(e) < 0.4f * v);
+    e->rat[i].left = n - 1;
+    e->rat[i].step = s;
+    e->rat[i].gap = e->step_now / (float)n;
+    e->rat[i].acc = 0.0f;
+}
+
+static void rat_fire(tm_engine *e, int i)
+{
+    int s = e->rat[i].step;
+    if (i == 0)
+        kick_trigger(e, 0.7f, s);
+    else if (i == 1) {
+        hat_play(e, 0);
+        e->h_amp *= 0.8f;
+    } else if (i == 2)
+        stab_play(e, s);
+    else
+        roll_play(e, s);
+}
+
 static void step_tick(tm_engine *e)
 {
+    int live = !e->quiet && e->call < 0 && e->brk_to < 0.5f;     /* added hits keep out of breaks and memories */
     int s = (int)(e->step % 16u), i;
     float sw = 0.3f * e->par[TM_P_SWING];
     e->step_now = e->step_len * (s & 2 ? 1.0f - sw : 1.0f + sw);   /* the off-beat 8th comes late; the beat stays */
@@ -929,12 +969,16 @@ static void step_tick(tm_engine *e)
         if (e->itch > 0.45f && s != 0 && e->wall < 0.45f && tm_rndf(e) < 0.7f * (e->itch - 0.45f)) {
             if (tm_rnd(e) & 1u)
                 e->k_late = 0.8f * vel;
-        } else
+        } else if (s == 0 || e->wall > 0.45f || !hit_less(e, TM_P_HITS_KICK)) {      /* the one always lands */
             kick_trigger(e, vel, s);
+            rat_arm(e, 0, s);
+        }
     } else if (s == e->ghost_step)
         kick_trigger(e, 0.42f, s);
     else if (e->heat > 0.5f && (s & 3) == 2 && tm_rndf(e) < 0.5f * (e->heat - 0.5f) && e->bar_mask)
         kick_trigger(e, 0.5f, s);        /* hot: it stumbles over itself */
+    else if ((s & 3) && live && e->bar_mask && e->mute[TM_V_KICK] == 0 && hit_more(e, TM_P_HITS_KICK, s & 1 ? 0.25f : 0.4f))
+        kick_trigger(e, 0.6f, s);
 
     if ((e->call == TM_CALL_CRYING || e->call == TM_CALL_BBS) && !(s & 1)) {
         const tm_row *r = &(e->call == TM_CALL_CRYING ? PHRASE_CRYING : PHRASE_BBS)[e->call_step++ & 15];
@@ -942,21 +986,32 @@ static void step_tick(tm_engine *e)
             bleep_note(e, r->note, 0.0f, 10.0f * (float)r->cut, r->acc ? 4000.0f : 2000.0f, (float)r->res,
                        0.001f * (float)r->dec, r->acc ? 0.62f : 0.50f, 0);
     }
-    if ((e->r_mask >> s & 1u) && e->par[TM_P_ROLL] > 0.0f && !e->quiet && e->mute[TM_V_SUB] == 0 && e->brk_to < 0.5f)
+    if ((e->r_mask >> s & 1u) && e->par[TM_P_ROLL] > 0.0f && !e->quiet && e->mute[TM_V_SUB] == 0 && e->brk_to < 0.5f) {
         roll_play(e, s);
+        rat_arm(e, 3, s);
+    }
     if ((s == 4 || s == 12) && (e->clap_on || e->wall > 0.25f) && e->bar_mask && e->par[TM_P_CLAP] > 0.0f)
         clap_play(e);
-    if ((e->st_mask >> s & 1u) && e->par[TM_P_STAB] > 0.0f && !e->quiet && e->mute[TM_V_CHORD] == 0)
+    if (e->par[TM_P_STAB] > 0.0f && !e->quiet && e->mute[TM_V_CHORD] == 0
+        && ((e->st_mask >> s & 1u) ? !hit_less(e, TM_P_HITS_STAB) : live && hit_more(e, TM_P_HITS_STAB, 0.5f))) {
         stab_play(e, s);
+        rat_arm(e, 2, s);
+    }
     if (s == e->chord_step || s == e->chord_again)
         chord_play(e);
-    if (e->hat_mask >> s & 1u)
+    if ((e->hat_mask >> s & 1u) ? !hit_less(e, TM_P_HITS_HATS)
+                                : live && e->mute[TM_V_HATS] == 0 && hit_more(e, TM_P_HITS_HATS, 0.7f)) {
         hat_play(e, (int)(e->hat_open >> s & 1u));
+        if (!(e->hat_open >> s & 1u))
+            rat_arm(e, 1, s);
+    }
     if (e->tk_on && !e->tk_free && e->mute[TM_V_TICK] == 0 && e->call != TM_CALL_WHY
         && ((TICK_STEPS >> s & 1u) || (e->dust[TM_V_TICK] > 0 && !(s & 1))))
         tick_play(e);
+    if (live && e->mute[TM_V_BLEEP] == 0 && hit_more(e, TM_P_HITS_BLEEP, 0.2f))
+        bleep_play(e, CELL_NOTE[3 + tm_rnd(e) % 6u], 0);
     for (i = 0; i < 2; i++)
-        if (s == e->blip_step[i])
+        if (s == e->blip_step[i] && !hit_less(e, TM_P_HITS_BLEEP))
             bleep_play(e, e->blip_note[i], e->blip_step[0] == 10 && e->itch > 0.15f && e->blip_note[i] == 59);
     if (e->touch_blip) {                 /* a touch is answered */
         e->touch_blip = 0;
@@ -1264,6 +1319,7 @@ const char *tm_par_name(int param)
         "depth", "heat", "spin", "tend", "walk", "mutate", "symmetry", "decay", "rate1", "rate2", "rate3", "amount",
         "density", "arc", "swing", "drops", "reverb", "delay", "return", "filter", "roll", "pluck", "rumble", "unz",
         "tempo", "drive", "stab", "clap", "siren", "clang", "wind", "doom",
+        "hits.kick", "hits.hats", "hits.stab", "hits.bleep", "ratchet.kick", "ratchet.hats", "ratchet.stab", "ratchet.roll",
         VN("kick"), VN("sub"), VN("pad"), VN("chord"), VN("bleep"), VN("hats"), VN("tick"),
     };
 #undef VN
@@ -1433,6 +1489,8 @@ void tm_init(tm_engine *e, float sample_rate, uint32_t seed)
         0.7f, 0.5f, 0.5f, 0.85f,         /* roll, pluck, rumble, unz */
         0.4f, 0.5f, 0.6f, 0.5f,          /* tempo (132), drive, stab, clap */
         0.6f, 0.5f, 0.5f, 0.5f,          /* siren, clang, wind, doom */
+        0.5f, 0.5f, 0.5f, 0.5f,          /* hits: as the machine decides */
+        0.0f, 0.15f, 0.1f, 0.0f,         /* ratchets: a few on the hats and the stab */
     };
     uint8_t *p = (uint8_t *)e;
     uint32_t i;
@@ -1530,6 +1588,12 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
                 step_tick(e);
             }
             e->step_acc += 1.0f;
+            for (k = 0; k < 4; k++)
+                if (e->rat[k].left > 0 && (e->rat[k].acc += 1.0f) >= e->rat[k].gap) {
+                    e->rat[k].acc -= e->rat[k].gap;
+                    e->rat[k].left--;
+                    rat_fire(e, k);
+                }
         }
         if (e->tk_free && e->run) {
             if (e->tk_acc >= e->tk_len) {

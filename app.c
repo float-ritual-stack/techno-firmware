@@ -18,7 +18,9 @@
 
 #define SR 44100.0f
 
-enum { PG_FIELD, PG_AGENTS, PG_DRIFT, PG_PATTERN, PG_SPACE, PG_LOW, PG_FLOOR, PG_WORLD, PG_VOICE, PG_MOD, NPAGE };
+enum { PG_FIELD, PG_AGENTS, PG_DRIFT, PG_PATTERN, PG_SPACE, PG_LOW, PG_FLOOR, PG_WORLD,
+       PG_HITS, PG_RATCHET,  /* SEQ again, and again */
+       PG_VOICE, PG_MOD, NPAGE };
 #define P_SEED 255u                      /* a knob that is the seed, not an engine value */
 static const uint8_t PAGE_P[NPAGE][4] = {
     {TM_P_DEPTH, TM_P_HEAT, TM_P_SPIN, P_SEED},
@@ -29,14 +31,17 @@ static const uint8_t PAGE_P[NPAGE][4] = {
     {TM_P_ROLL, TM_P_PLUCK, TM_P_RUMBLE, TM_P_UNZ},
     {TM_P_TEMPO, TM_P_DRIVE, TM_P_STAB, TM_P_CLAP},
     {TM_P_SIREN, TM_P_CLANG, TM_P_WIND, TM_P_DOOM},
+    {TM_P_HITS_KICK, TM_P_HITS_HATS, TM_P_HITS_STAB, TM_P_HITS_BLEEP},
+    {TM_P_RAT_KICK, TM_P_RAT_HATS, TM_P_RAT_STAB, TM_P_RAT_ROLL},
     {0, 1, 2, 3},                        /* VOICE and MOD: of the voice that is picked (page_par) */
     {4, 5, 6, 7},
 };
-static const char *const PAGE_NAME[NPAGE] = {"FIELD", "AGENTS", "DRIFT", "PATTERN", "SPACE", "LOW", "FLOOR", "WORLD", "VOICE", "MOD"};
+static const char *const PAGE_NAME[NPAGE] = {"FIELD", "AGENTS", "DRIFT", "PATTERN", "SPACE", "LOW", "FLOOR", "WORLD", "HITS", "RATCHET", "VOICE", "MOD"};
 static const char *const PAR_NAME[TM_P_VOICE] = {"DEPTH", "HEAT", "SPIN", "TEND", "WALK", "MUTATE", "SYMMETRY", "DECAY",
                                                  "RATE 1", "RATE 2", "RATE 3", "AMOUNT", "DENSITY", "ARC", "SWING", "DROPS",
                                                  "REVERB", "DELAY", "RETURN", "FILTER", "ROLL", "PLUCK", "RUMBLE", "UNZ",
-                                                 "TEMPO", "DRIVE", "STAB", "CLAP", "SIREN", "CLANG", "WIND", "DOOM"};
+                                                 "TEMPO", "DRIVE", "STAB", "CLAP", "SIREN", "CLANG", "WIND", "DOOM",
+                                                 "KICK", "HATS", "STAB", "BLEEP", "KICK", "HATS", "STAB", "ROLL"};
 static const char *const VP_NAME[TM_VP_N] = {"TUNE", "ENV", "TONE", "LEVEL", "RATE", "DEPTH", "TARGET", "SHAPE", "KIND"};
 /* a voice's characters; the pad and the tick have the one */
 static const char *const KIND_NAME[TM_NV][4] = {
@@ -46,7 +51,8 @@ static const char *const KIND_NAME[TM_NV][4] = {
 static const char *const TARGET_NAME[5] = {"TUNE", "ENV", "TONE", "LEVEL", "FILTER"};   /* the last: the master filter */
 static const char *const SHAPE_NAME[3] = {"SINE", "RAMP", "STEPS"};
 static const uint8_t PAR0[TM_P_VOICE] = {50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 30, 50, 50, 50, 50, 100,
-                                         70, 50, 50, 86, 40, 50, 60, 50, 60, 50, 50, 50};
+                                         70, 50, 50, 86, 40, 50, 60, 50, 60, 50, 50, 50,
+                                           50, 50, 50, 50, 0, 15, 10, 0};
 static const uint8_t VP0[TM_VP_N] = {50, 50, 50, 50, 50, 0, 50, 16, 12};     /* no modulation; it would go to TONE */
 static const char *const STATE_NAME[TM_NSTATE] = {"ENERGY", "DENSITY", "TENSION", "MEMORY", "ITCH"};
 static const char *const PHASE_NAME[TM_NPHASE] = {"FIDGET", "SETTLE", "CALL", "ITCH"};
@@ -93,7 +99,7 @@ static const struct { const char *const *s; uint32_t n; } LORE[7] = {POOL(L_FURN
  * hats: compost, boundary; tick: boundary, float */
 static const uint8_t VOICE_LORE[TM_NV][2] = {{0, 5}, {0, 5}, {1, 4}, {1, 4}, {0, 6}, {3, 2}, {2, 5}};
 
-#define SET_MAGIC 0x544D4136u            /* "TMA6": the settings record; another magic loads defaults */
+#define SET_MAGIC 0x544D4137u            /* "TMA7": the settings record; another magic loads defaults */
 #define SET_MAGIC2 0x544D4132u           /* "TMA2": twenty knobs, before LOW, VOICE and MOD; its knobs are kept */
 #define SET_SIZE2 28
 typedef struct {
@@ -384,6 +390,8 @@ static void par_text(uint32_t p, char *t)
             int_text((int32_t)x, t);
     } else if (p == P_SEED)
         int_text(set.seed, t);
+    else if (p >= TM_P_HITS_KICK && p <= TM_P_HITS_BLEEP)
+        signed_text((int32_t)set.par[p] - 50, t);
     else if (p == TM_P_TEMPO) {
         int_text(120 + (30 * (int32_t)set.par[p] + 50) / 100, t);
         text_cat(t, " BPM");
@@ -782,8 +790,10 @@ static void input(void)
     if (up >> B_SEQ & 1u) {
         if (ui.deep == 2)
             ui.deep = 0;
-        else if (!ui.deep)
-            go_page(PG_PATTERN);
+        else if (!ui.deep) {                 /* again: the hits a voice, then the ratchets, then round */
+            ui.page = (uint8_t)(ui.page == PG_PATTERN ? PG_HITS : ui.page == PG_HITS ? PG_RATCHET : PG_PATTERN);
+            say(PAGE_NAME[ui.page], "", 0);
+        }
         ui.redraw = 1;
     }
     if (down >> B_PLAY & 1u) {
@@ -835,7 +845,7 @@ static void input(void)
         if (ui.agent >= 0 || now < ui.lit_until[k % TM_NV])
             lit |= 1u << WHITE[k];
     pages = ui.page == PG_FIELD ? 1u << B_HOME : ui.page == PG_AGENTS ? 1u << B_SEL : ui.page == PG_DRIFT ? 1u << B_LFO
-            : ui.page == PG_PATTERN ? 1u << B_SEQ : ui.page == PG_SPACE ? 1u << B_FX : ui.page == PG_LOW ? 1u << B_ARP
+            : ui.page == PG_PATTERN || ui.page == PG_HITS || ui.page == PG_RATCHET ? 1u << B_SEQ : ui.page == PG_SPACE ? 1u << B_FX : ui.page == PG_LOW ? 1u << B_ARP
             : ui.page == PG_FLOOR ? 1u << B_GLO : ui.page == PG_WORLD ? 1u << B_REC : ui.page == PG_VOICE ? 1u << B_EDIT : 1u << B_ENV;
     ui.btn = btn;
     ui.keys = keys;
@@ -1515,7 +1525,7 @@ static void draw_main(void)
             }
         } else if (ui.page == PG_DRIFT)
             draw_traces(0, 19, 0);
-        else if (ui.page == PG_PATTERN)
+        else if (ui.page == PG_PATTERN || ui.page == PG_HITS || ui.page == PG_RATCHET)
             draw_grid();
         else if (ui.page == PG_SPACE)
             draw_space();

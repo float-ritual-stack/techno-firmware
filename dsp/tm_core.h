@@ -70,6 +70,10 @@ enum {
     TM_P_CLANG,              /* metal, struck far away */
     TM_P_WIND,               /* the wind, and the riser before the kick steps out */
     TM_P_DOOM,               /* a low cluster a semitone wide under everything */
+    /* how many of its hits a voice plays: the middle is what the machine decides, less thins it, more adds */
+    TM_P_HITS_KICK, TM_P_HITS_HATS, TM_P_HITS_STAB, TM_P_HITS_BLEEP,
+    /* ratchets: how often a hit is played two, three or four times inside its 16th */
+    TM_P_RAT_KICK, TM_P_RAT_HATS, TM_P_RAT_STAB, TM_P_RAT_ROLL,
     TM_P_VOICE,              /* from here: TM_VP_N values for each voice, TM_PV(voice, which) */
     TM_NPARAM = TM_P_VOICE + TM_NV * TM_VP_N
 };
@@ -189,6 +193,7 @@ typedef struct {
     /* the floor: the kick's click, the clap, the stab loop */
     uint32_t kz;
     float k_click;
+    struct { int left, step; float gap, acc; } rat[4];     /* ratchets under way: kick, hats, stab, roll */
     /* the characters: what a voice's KIND set when it was last struck */
     int k_crush, s_kind, h_kind;
     float s_y, st_fb, st_res, st_drv, st_out, c_fb, c_drv, bl_fb, bl_glide, bl_finc;
