@@ -472,12 +472,30 @@ static void clang_play(tm_engine *e, float amp)
 }
 
 /* a note of the rolling bass, at the sub's pitch */
-static void roll_play(tm_engine *e)
+/* the roll's shape for the next eight bars: straight, a gallop, the off-beat, or broken */
+static void roll_new(tm_engine *e)
+{
+    static const uint16_t SHAPE[4] = { 0xEEEE, 0xCCCC, 0xC444, 0xEEEE };
+    float en = e->state[TM_ENERGY], r = tm_rndf(e);
+    int i;
+    e->r_shape = e->wall > 0.45f || r < 0.25f + 0.35f * en ? 0 : r < 0.62f + 0.2f * en ? 1 : r < 0.85f ? 2 : 3;
+    e->r_mask = SHAPE[e->r_shape];
+    e->r_flat = e->r_oct = 0;
+    if (e->r_shape == 3)                 /* broken: two notes fall out, and it limps */
+        for (i = 0; i < 2; i++)
+            e->r_mask &= (uint16_t)~(1u << (1u + (tm_rnd(e) % 15u)));
+    if (tm_rndf(e) < 0.45f)              /* a note leans on the flat second, the stab's dread */
+        e->r_flat = (uint16_t)(1u << (tm_rnd(e) & 1u ? 11u : 15u));
+    if (tm_rndf(e) < 0.3f)               /* and the last 16th of the bar jumps the octave */
+        e->r_oct = 0x8000u;
+}
+
+static void roll_play(tm_engine *e, int s)
 {
     float p = e->par[TM_P_PLUCK];
-    e->r_inc = (uint32_t)(e->s_hz * e->s_tune * e->hz2inc);
+    e->r_inc = (uint32_t)(e->s_hz * e->s_tune * (e->r_oct >> s & 1u ? 2.0f : e->r_flat >> s & 1u ? 1.0594631f : 1.0f) * e->hz2inc);
     e->r_ph = 0;
-    e->r_amp = 1.0f;
+    e->r_amp = (s & 3) == 2 ? 1.0f : 0.8f;   /* the off-beat leads */
     e->r_ad = tm_fall(e, 0.075f);
     e->r_env = 1.0f;
     e->r_ed = tm_fall(e, 0.022f + 0.03f * p);
@@ -635,6 +653,8 @@ static void bar_start(tm_engine *e, uint32_t bar)
         stab_new(e, 1);                  /* and another loop */
     } else if ((bar & 7u) == 7u)
         stab_new(e, 0);
+    if ((bar & 7u) == 0u || e->wall > 0.99f)
+        roll_new(e);
     if (e->par[TM_P_CLANG] > 0.0f && tm_rndf(e) < 0.07f * e->par[TM_P_CLANG] * (1.0f + 3.0f * e->brk + 2.0f * e->itch))
         clang_play(e, (0.05f + 0.07f * tm_rndf(e)) * (0.5f + e->par[TM_P_CLANG]));
 
@@ -834,8 +854,8 @@ static void step_tick(tm_engine *e)
             bleep_note(e, r->note, 0.0f, 10.0f * (float)r->cut, r->acc ? 4000.0f : 2000.0f, (float)r->res,
                        0.001f * (float)r->dec, r->acc ? 0.62f : 0.50f, 0);
     }
-    if ((s & 3) && e->par[TM_P_ROLL] > 0.0f && !e->quiet && e->mute[TM_V_SUB] == 0 && e->brk_to < 0.5f)
-        roll_play(e);
+    if ((e->r_mask >> s & 1u) && e->par[TM_P_ROLL] > 0.0f && !e->quiet && e->mute[TM_V_SUB] == 0 && e->brk_to < 0.5f)
+        roll_play(e, s);
     if ((s == 4 || s == 12) && (e->clap_on || e->wall > 0.25f) && e->bar_mask && e->par[TM_P_CLAP] > 0.0f)
         clap_play(e);
     if ((e->st_mask >> s & 1u) && e->par[TM_P_STAB] > 0.0f && !e->quiet && e->mute[TM_V_CHORD] == 0)
@@ -1327,6 +1347,7 @@ void tm_init(tm_engine *e, float sample_rate, uint32_t seed)
     e->si_lfo.inc = (uint32_t)(4294967296.0f / (37.0f * e->ctrl_rate));
     e->wn_lfo.inc = (uint32_t)(4294967296.0f / (53.0f * e->ctrl_rate));
     stab_new(e, 1);
+    e->r_mask = 0xEEEE;
     e->step_now = e->step_len;
     e->step_acc = e->step_len;                           /* the first step falls on the first sample */
     e->tk_len = e->step_len;

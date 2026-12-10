@@ -203,6 +203,8 @@ typedef struct {
     float heat;                          /* 0..1: how much it has been handled lately; hot, it runs fast and hard */
     uint32_t heat_t;                     /* control ticks since it last warmed: one sweep of a knob is one hand */
     float cr_amp, cr_ad, cr_lp;          /* the crash, its own voice */
+    uint16_t r_mask, r_flat, r_oct;      /* the roll this phrase: which 16ths, which lean a semitone up, which jump */
+    int r_shape;
     int was_brk;                         /* the bar before was a break's */
     int woke;                            /* it has been woken and not yet cooled */
     float k_late;                        /* a kick the itch holds back by a 16th (its velocity; 0: none) */
