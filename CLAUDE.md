@@ -1,6 +1,6 @@
 # TIME MACHINE // FM-1
 
-A generative hypnotic-techno firmware for the M-VAVE FM-1, on fm1-base. `SPEC.md` is the source of truth for the
+A generative hypnotic-techno firmware for the M-VAVE FM-1, on fm1-base. The spec is the source of truth for the
 concept; ask before deviating from it. `HANDOFF.md` has the milestones (M0 done; M1 is the Salience Curve).
 
 ## Where the project is tracked
