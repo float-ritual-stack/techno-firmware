@@ -67,9 +67,8 @@ renders. A user service serves `site/` on 127.0.0.1:7332 (`systemctl --user stat
 - **Evan's words stay his.** The CALLs' names, dates and lines and the lore pools in `app.c` are copied from
   `ref/grief-tracker/src/data/` as written. Do not reword, soften or add to them; the machine's own lines are
   the lower-case ones.
-- **Defaults are a promise.** Every knob added since M3 leaves the sound as it was at its default: a render at
-  the defaults must keep its md5 (`build/render X.wav 900 1 256 quiet=1` before and after). Centre a new mapping so
-  it multiplies by exactly 1.0f there.
+- **Nothing protects the defaults** (Evan, 2026-12-10): this is a toy for one. Re-voice the engine whenever it
+  makes it hit harder; the checks follow the sound, not the other way round.
 - **The presets do not follow their own voice's knobs.** WHY STILL HERE's kick ignores the kick's knobs, the CALLs'
   phrases the bleep's, and the tick has level only; `build/checks kept` is the check. Other knobs still colour
   those bars (RUMBLE under the WHY kick, the sub's and the pad's knobs).

@@ -5,6 +5,7 @@
  *   SEL   AGENTS   walk, mutate, symmetry, decay    SEQ  PATTERN  density, arc, swing, drops
  *   FX    SPACE    reverb, delay, return, filter    ARP  LOW      roll, pluck, rumble, unz
  *   EDIT  VOICE    tune, env, tone, level           ENV  MOD      rate, depth, target, shape
+ *   GLO   FLOOR    tempo, drive, stab, clap         REC  WORLD    siren, clang, wind, doom
  * (a page's button again: back to FIELD). VOICE and MOD are one voice's own sound and its one modulator: ALGO or a
  * white key picks the voice. TICK TICK TICK keeps its sound: level only.
  * SELECT tends (leans energy), PRESET is the seed from any page. Held, FX shows the state's last minutes and SEQ
@@ -17,7 +18,7 @@
 
 #define SR 44100.0f
 
-enum { PG_FIELD, PG_AGENTS, PG_DRIFT, PG_PATTERN, PG_SPACE, PG_LOW, PG_VOICE, PG_MOD, NPAGE };
+enum { PG_FIELD, PG_AGENTS, PG_DRIFT, PG_PATTERN, PG_SPACE, PG_LOW, PG_FLOOR, PG_WORLD, PG_VOICE, PG_MOD, NPAGE };
 #define P_SEED 255u                      /* a knob that is the seed, not an engine value */
 static const uint8_t PAGE_P[NPAGE][4] = {
     {TM_P_DEPTH, TM_P_HEAT, TM_P_SPIN, P_SEED},
@@ -26,17 +27,20 @@ static const uint8_t PAGE_P[NPAGE][4] = {
     {TM_P_DENSITY, TM_P_ARC, TM_P_SWING, TM_P_DROPS},
     {TM_P_REVERB, TM_P_DELAY, TM_P_RETURN, TM_P_FILTER},
     {TM_P_ROLL, TM_P_PLUCK, TM_P_RUMBLE, TM_P_UNZ},
+    {TM_P_TEMPO, TM_P_DRIVE, TM_P_STAB, TM_P_CLAP},
+    {TM_P_SIREN, TM_P_CLANG, TM_P_WIND, TM_P_DOOM},
     {0, 1, 2, 3},                        /* VOICE and MOD: of the voice that is picked (page_par) */
     {4, 5, 6, 7},
 };
-static const char *const PAGE_NAME[NPAGE] = {"FIELD", "AGENTS", "DRIFT", "PATTERN", "SPACE", "LOW", "VOICE", "MOD"};
+static const char *const PAGE_NAME[NPAGE] = {"FIELD", "AGENTS", "DRIFT", "PATTERN", "SPACE", "LOW", "FLOOR", "WORLD", "VOICE", "MOD"};
 static const char *const PAR_NAME[TM_P_VOICE] = {"DEPTH", "HEAT", "SPIN", "TEND", "WALK", "MUTATE", "SYMMETRY", "DECAY",
                                                  "RATE 1", "RATE 2", "RATE 3", "AMOUNT", "DENSITY", "ARC", "SWING", "DROPS",
-                                                 "REVERB", "DELAY", "RETURN", "FILTER", "ROLL", "PLUCK", "RUMBLE", "UNZ"};
+                                                 "REVERB", "DELAY", "RETURN", "FILTER", "ROLL", "PLUCK", "RUMBLE", "UNZ",
+                                                 "TEMPO", "DRIVE", "STAB", "CLAP", "SIREN", "CLANG", "WIND", "DOOM"};
 static const char *const VP_NAME[TM_VP_N] = {"TUNE", "ENV", "TONE", "LEVEL", "RATE", "DEPTH", "TARGET", "SHAPE"};
 static const char *const SHAPE_NAME[3] = {"SINE", "RAMP", "STEPS"};
 static const uint8_t PAR0[TM_P_VOICE] = {50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 30, 50, 50, 50, 50, 100,
-                                         0, 50, 50, 0};
+                                         70, 50, 50, 86, 40, 50, 60, 50, 60, 50, 50, 50};
 static const uint8_t VP0[TM_VP_N] = {50, 50, 50, 50, 50, 0, 62, 16};     /* no modulation; it would go to TONE */
 static const char *const STATE_NAME[TM_NSTATE] = {"ENERGY", "DENSITY", "TENSION", "MEMORY", "ITCH"};
 static const char *const PHASE_NAME[TM_NPHASE] = {"FIDGET", "SETTLE", "CALL", "ITCH"};
@@ -83,7 +87,7 @@ static const struct { const char *const *s; uint32_t n; } LORE[7] = {POOL(L_FURN
  * hats: compost, boundary; tick: boundary, float */
 static const uint8_t VOICE_LORE[TM_NV][2] = {{0, 5}, {0, 5}, {1, 4}, {1, 4}, {0, 6}, {3, 2}, {2, 5}};
 
-#define SET_MAGIC 0x544D4133u            /* "TMA3": the settings record; another magic loads defaults */
+#define SET_MAGIC 0x544D4134u            /* "TMA4": the settings record; another magic loads defaults */
 #define SET_MAGIC2 0x544D4132u           /* "TMA2": twenty knobs, before LOW, VOICE and MOD; its knobs are kept */
 #define SET_SIZE2 28
 typedef struct {
@@ -183,7 +187,7 @@ static void settings_defaults(uint32_t from)
 void app_init(void)
 {
     int got = plat_store_load(OBJ_SETTINGS, &set, sizeof set);
-    uint32_t i, old = got == SET_SIZE2 && set.magic == SET_MAGIC2, n = old ? 20u : TM_NPARAM;
+    uint32_t i, old = 0, n = TM_NPARAM;      /* older records had another sound: they load the defaults */
     uint32_t ok = (old || (got == (int)sizeof set && set.magic == SET_MAGIC)) && set.seed >= 1u && set.seed <= 999u;
     for (i = 0; ok && i < n; i++)
         ok = set.par[i] <= 100u;
@@ -365,7 +369,10 @@ static void par_text(uint32_t p, char *t)
             int_text((int32_t)x, t);
     } else if (p == P_SEED)
         int_text(set.seed, t);
-    else if ((p == TM_P_ROLL || p == TM_P_UNZ || p == TM_P_RUMBLE) && !set.par[p]) {
+    else if (p == TM_P_TEMPO) {
+        int_text(120 + (30 * (int32_t)set.par[p] + 50) / 100, t);
+        text_cat(t, " BPM");
+    } else if (p >= TM_P_ROLL && p < TM_P_VOICE && p != TM_P_PLUCK && p != TM_P_DRIVE && !set.par[p]) {
         t[0] = 0;
         text_cat(t, "OFF");
     } else if (p == TM_P_ARC && set.par[p] >= 100u) {
@@ -554,10 +561,10 @@ static void events(uint32_t now)
             if (a == TM_PH_FIDGET)
                 text_cat(t, "fidget. every touch re-seeds.");
             else if (a == TM_PH_SETTLE && b) {
-                text_cat(t, "nobody came. the itch gives up.");
+                text_cat(t, "nobody came.");
                 log_add(t);
                 t[0] = 0;
-                text_cat(t, "for now.");
+                text_cat(t, "it goes dark.");
                 ui.honked = 0;
             } else if (a == TM_PH_SETTLE)
                 text_cat(t, "it settles. it is furniture now.");
@@ -598,6 +605,10 @@ static void events(uint32_t now)
             } else
                 text_cat(t, "the clock stops.");
             break;
+        case TM_EV_WALL:
+            text_cat(t, a == 1u ? "you woke it." : a == 2u ? "relief. the floor slams back." : a == 3u
+                        ? "it went dark. it comes back changed." : "the wall.");
+            break;
         case TM_EV_AGENT:
             lower_cat(t, AGENT_NAME[a % TM_NAGENT]);
             text_cat(t, " > ");
@@ -616,7 +627,7 @@ static void events(uint32_t now)
         ui.lit_until[TM_V_KICK] = now + 70u;
         if (ui.dropped) {
             ui.dropped = 0;
-            log_add("the kick is back.");
+            log_add("the floor comes back.");
             voice_spoke(TM_V_KICK, now);
         }
     }
@@ -716,6 +727,10 @@ static void input(void)
         go_page(PG_DRIFT);
     if (down >> B_ARP & 1u)
         go_page(PG_LOW);
+    if (down >> B_GLO & 1u)
+        go_page(PG_FLOOR);
+    if (down >> B_REC & 1u)
+        go_page(PG_WORLD);
     if (down >> B_EDIT & 1u)
         go_page(PG_VOICE);
     if (down >> B_ENV & 1u)
@@ -751,7 +766,7 @@ static void input(void)
             say("SAVE", "FAILED", 1);
     }
     if (down & ~(1u << B_HOME | 1u << B_SEL | 1u << B_LFO | 1u << B_FX | 1u << B_SEQ | 1u << B_SAVE | 1u << B_ARP
-                 | 1u << B_EDIT | 1u << B_ENV))
+                 | 1u << B_EDIT | 1u << B_ENV | 1u << B_GLO | 1u << B_REC))
         say("NOTHING HERE", "YET", 1);
 
     /* keys: black is an agent, white a voice */
@@ -789,7 +804,7 @@ static void input(void)
             lit |= 1u << WHITE[k];
     pages = ui.page == PG_FIELD ? 1u << B_HOME : ui.page == PG_AGENTS ? 1u << B_SEL : ui.page == PG_DRIFT ? 1u << B_LFO
             : ui.page == PG_PATTERN ? 1u << B_SEQ : ui.page == PG_SPACE ? 1u << B_FX : ui.page == PG_LOW ? 1u << B_ARP
-            : ui.page == PG_VOICE ? 1u << B_EDIT : 1u << B_ENV;
+            : ui.page == PG_FLOOR ? 1u << B_GLO : ui.page == PG_WORLD ? 1u << B_REC : ui.page == PG_VOICE ? 1u << B_EDIT : 1u << B_ENV;
     ui.btn = btn;
     ui.keys = keys;
     plat_glow(1);
@@ -824,6 +839,11 @@ static void draw_header(uint32_t now)
     } else {
         cv_text(10 + off_grid(90), 4, &FONT_B, PAGE_NAME[ui.page], C_WHITE);
         t[0] = 0;
+        if (eng.wall > 0.3f || eng.rise > 0.3f || eng.brk > 0.5f) {     /* the floor's own drama outranks the arc */
+            const char *w = eng.wall > 0.3f ? "THE WALL" : eng.rise > 0.3f ? "BUILD" : "BREAK";
+            cv_text(196 - text_w(&FONT_B, w), 4, &FONT_B, w, eng.wall > 0.3f ? K_RED : eng.rise > 0.3f ? K_AMBER : K_BONE);
+            since = 0xFFFFFFFFu;
+        }
         text_cat(t, PHASE_NAME[ui.phase % TM_NPHASE]);
         text_cat(t, " ");
         int_text((int32_t)(since / 60u), u);
@@ -831,7 +851,8 @@ static void draw_header(uint32_t now)
         text_cat(t, since % 60u < 10u ? ":0" : ":");
         int_text((int32_t)(since % 60u), u);
         text_cat(t, u);
-        cv_text(196 - text_w(&FONT_T, t), 8, &FONT_T, t, acc);
+        if (since != 0xFFFFFFFFu)
+            cv_text(196 - text_w(&FONT_T, t), 8, &FONT_T, t, acc);
         for (i = 0; i < 4u; i++)             /* battery: four bars, all lit on USB power */
             cv_rect(204 + (int32_t)i * 7, 9, 5, 8, bat >= 4 || (int32_t)i <= bat ? C_GRAY : C_LINE);
     }
@@ -1000,6 +1021,54 @@ static void draw_low(void)
         cv_rect(48 + (int32_t)s * 6 + (int32_t)((plat_ms() / 90u) % 6u), 71, 2, 6, accent());
 }
 
+/* FLOOR: the tempo, the stab loop as it is this phrase, the clap */
+static void draw_floor(void)
+{
+    uint32_t s, play = (eng.step + 15u) % 16u;
+    char t[12];
+    int_text(120 + (30 * (int32_t)set.par[TM_P_TEMPO] + 50) / 100, t);
+    cv_text(4, 0, &APP_BIG_FONT, t, C_WHITE);
+    cv_text(4 + text_w(&APP_BIG_FONT, t) + 6, 14, &FONT_T, "BPM", C_GRAY);
+    cv_rect(120, 6, 110, 8, C_LINE);         /* how hard it hits the ceiling right now */
+    cv_rect(120, 6, (int32_t)((eng.drive_now - 1.0f) * 44.0f), 8, eng.wall > 0.3f ? K_RED : accent());
+    cv_text(120, 18, &FONT_T, "DRIVE", C_GRAY);
+    cv_text(4, 44, &FONT_T, "STAB", C_GRAY);
+    cv_text(4, 76, &FONT_T, "CLAP", C_GRAY);
+    for (s = 0; s < 16u; s++) {
+        int32_t x = 44 + (int32_t)s * 12, n = (int32_t)eng.st_note[s] - 44;
+        cv_rect(x, 36, 10, 26, s == play ? C_DIM : C_LINE);
+        if (eng.st_mask >> s & 1u)           /* higher notes sit higher; the flat second is red */
+            cv_rect(x + 1, 56 - n, 8, 5, eng.st_note[s] == 46u ? K_RED : accent());
+        cv_rect(x, 74, 10, 10, s == play ? C_DIM : C_LINE);
+        if ((s == 4u || s == 12u) && (eng.clap_on || eng.wall > 0.25f))
+            cv_rect(x + 1, 75, 8, 8, K_BONE);
+    }
+}
+
+/* WORLD: the siren's wail, and how far into a break, a build or THE WALL it is */
+static void draw_world(void)
+{
+    static const char *const ROW[3] = {"BREAK", "BUILD", "WALL"};
+    float v[3];
+    uint32_t i;
+    int32_t x, px = 0, py = 0;
+    v[0] = eng.brk; v[1] = eng.rise; v[2] = eng.wall;
+    for (x = 0; x < 232; x += 4) {           /* the siren: its pitch over the last and next seconds */
+        float ph = (float)(eng.si_lfo.ph >> 8) * (1.0f / 16777216.0f) + (float)(x - 116) * 0.0012f;
+        int32_t y = 22 - (int32_t)(16.0f * fm_sin_turns(ph - (float)(int32_t)ph) * (0.3f + eng.si_amp * 8.0f));
+        if (x)
+            cv_line(4 + px, py, 4 + x, y, x > 108 && x <= 120 ? C_WHITE : K_PINK);
+        px = x;
+        py = y;
+    }
+    for (i = 0; i < 3u; i++) {
+        int32_t y = 48 + (int32_t)i * 15;
+        cv_text(4, y, &FONT_T, ROW[i], v[i] > 0.3f ? C_WHITE : C_GRAY);
+        cv_rect(50, y + 3, 180, 6, C_LINE);
+        cv_rect(50, y + 3, (int32_t)(fm_clampf(v[i], 0.0f, 1.0f) * 180.0f), 6, i == 2u ? K_RED : i == 1u ? K_AMBER : K_BONE);
+    }
+}
+
 /* the voices, the one VOICE and MOD show in white */
 static void draw_tabs(void)
 {
@@ -1127,6 +1196,10 @@ static void draw_main(void)
             draw_space();
         else if (ui.page == PG_LOW)
             draw_low();
+        else if (ui.page == PG_FLOOR)
+            draw_floor();
+        else if (ui.page == PG_WORLD)
+            draw_world();
         else if (ui.page == PG_VOICE)
             draw_voice();
         else

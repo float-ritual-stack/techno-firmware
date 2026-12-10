@@ -33,7 +33,7 @@ static void w32(FILE *f, uint32_t v) { fwrite(&v, 4, 1, f); }
 static void w16(FILE *f, uint16_t v) { fwrite(&v, 2, 1, f); }
 
 static const char *EV_NAME[TM_NEVTYPE] = { "?", "kick", "sub", "seed", "echo", "mutate", "fade", "drop", "touch",
-                                           "phase", "call", "chord", "bleep", "tick", "agent" };
+                                           "phase", "call", "chord", "bleep", "tick", "agent", "wall" };
 #define PAR_NAME(i) tm_par_name((int)(i))
 static const char *PHASE_NAME[TM_NPHASE] = { "FIDGET", "SETTLE", "CALL", "ITCH" };
 static const char *CALL_NAME[TM_NCALL] = { "UNCLE HANDSOME", "WHY STILL HERE", "CRYING IN ALGORITHMS", "BBS REFUGE",

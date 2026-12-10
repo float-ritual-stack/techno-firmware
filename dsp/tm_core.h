@@ -60,6 +60,14 @@ enum {
     TM_P_PLUCK,              /* how far each of its notes opens */
     TM_P_RUMBLE,             /* the rumble under the kick: 0 none, 0.5 as it was, 1 four times that */
     TM_P_UNZ,                /* how often the off-beat gets an open hat */
+    TM_P_TEMPO,              /* FLOOR: 120 .. 150 BPM */
+    TM_P_DRIVE,              /* how hard the sum hits the ceiling */
+    TM_P_STAB,               /* the hypnotic loop: a sixteen-step stab that mutates, into the delay */
+    TM_P_CLAP,               /* how often a phrase has the clap on 2 and 4 */
+    TM_P_SIREN,              /* WORLD: the siren over the field, loudest in a break */
+    TM_P_CLANG,              /* metal, struck far away */
+    TM_P_WIND,               /* the wind, and the riser before the kick steps out */
+    TM_P_DOOM,               /* a low cluster a semitone wide under everything */
     TM_P_VOICE,              /* from here: TM_VP_N values for each voice, TM_PV(voice, which) */
     TM_NPARAM = TM_P_VOICE + TM_NV * 8
 };
@@ -79,6 +87,7 @@ enum {
     TM_EV_BLEEP,             /* a = MIDI note, b = 1 it is the itch's honk */
     TM_EV_TICK,              /* a = 1 the tick came in, 0 it left; b = 1 it runs off the grid */
     TM_EV_AGENT,             /* a = TM_A_*, b = TM_V_* */
+    TM_EV_WALL,              /* THE WALL: a = 0 after a break, 1 woken by hands, 2 relief from the itch, 3 back from the dark */
     TM_NEVTYPE
 };
 
@@ -169,6 +178,33 @@ typedef struct {
     uint32_t r_ph, r_inc;
     float r_y, r_amp, r_ad, r_env, r_ed, r_lo, r_band, r_sweep, r_gain, s_keep;
     int quiet;                           /* this bar is kept empty (the intro, WHY STILL HERE) */
+
+    /* the floor: the kick's click, the clap, the stab loop */
+    uint32_t kz;
+    float k_click;
+    float cl_amp, cl_ad, cl_lo, cl_band;
+    int cl_n, cl_t, clap_on;
+    uint32_t st_ph[2], st_inc[2];
+    float st_y[2], st_amp, st_ad, st_env, st_ed, st_lo, st_band, st_cut, st_open;
+    uint16_t st_mask;
+    uint8_t st_note[16];
+    float d_max;                         /* the delay's memory, in samples at half rate: enough for 120 BPM */
+
+    /* the world: a siren, metal, wind, a cluster; and the break they swell in */
+    uint32_t si_ph[2], dm_ph[2];
+    tm_lfo si_lfo, wn_lfo;
+    float si_hz, si_lvl, si_amp, dm_y[2], dm_lp, dm_lvl, dm_amp, wn_lo, wn_band, wn_f, wn_lvl, wn_amp;
+    tm_ping clang;
+    float brk, brk_to, rise, rise_to;    /* 0..1: in a break; building toward one */
+    float wall;                          /* THE WALL: 1 when the floor comes back, falling over eight bars */
+    float drive, drive_now, dm_dc;
+
+    /* its temper: hands heat it, neglect rots it, and silence is part of it */
+    float heat;                          /* 0..1: how much it has been handled lately; hot, it runs fast and hard */
+    int woke;                            /* it has been woken and not yet cooled */
+    float k_late;                        /* a kick the itch holds back by a 16th (its velocity; 0: none) */
+    int relief, dark;                    /* a touch broke the itch: the wall at the next step; bars of dark left */
+    float gate, gate_to;                 /* the hole: everything stops for a beat before the floor returns */
 
     /* the plate and its drone */
     float life[TM_NCELL];

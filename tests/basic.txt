@@ -125,8 +125,8 @@ wait 200000
 expect phase 1
 shot settle.png
 # a CALL comes by itself: one of the memories, with its date and its line
-wait 150000
-expect call 4
+wait 165000
+expect call 3
 shot call.png
 wait 270000
 expect phase 3
@@ -140,18 +140,34 @@ shot relief.png
 tap ARP
 wait 60
 expect page 5
-turn K1 25
+turn K1 -10
 wait 30
 expect roll 50
-turn K4 30
+turn K4 -13
 wait 30
 expect unz 60
 wait 4000
 shot low.png
+# FLOOR (GLO) and WORLD (REC)
+tap GLO
+wait 60
+expect page 6
+turn K1 5
+wait 30
+expect tempo 50
+wait 3000
+shot floor.png
+tap REC
+wait 60
+expect page 7
+turn K1 10
+wait 30
+expect siren 80
+shot world.png
 # VOICE (EDIT): one voice's tune, env, tone and level. ALGO or a white key picks the voice
 tap EDIT
 wait 60
-expect page 6
+expect page 8
 expect voice 0
 turn K1 5
 wait 30
@@ -172,7 +188,7 @@ expect voice 0
 # MOD (ENV): the voice's modulator; target and shape are choices, a detent a place
 tap ENV
 wait 60
-expect page 7
+expect page 9
 turn K2 30
 wait 30
 expect kick.depth 60
@@ -193,7 +209,7 @@ wait 30
 expect tick.target 87
 tap EDIT
 wait 60
-expect page 6
+expect page 8
 turn K1 3
 wait 30
 expect tick.tune 50
