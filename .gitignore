@@ -1,0 +1,8 @@
+ref/
+out/
+build/
+.emsdk/
+site/
+*.wav
+*.opus
+*.mp3
