@@ -175,7 +175,12 @@ int main(int argc, char **argv)
                 if (bar < MAXBARS) bar_desc[bar] |= 1ull << ev.b;
             }
             if (ev.type == TM_EV_SUB) sub_note = ev.a;
-            if (ev.type == TM_EV_PHASE) printf("  %6s  %s\n", mmss(ev.t, tb), PHASE_NAME[ev.a % TM_NPHASE]);
+            if (ev.type == TM_EV_PHASE) printf("  %6s  %s%s\n", mmss(ev.t, tb), PHASE_NAME[ev.a % TM_NPHASE], ev.b ? "  (nobody came: dark for eight bars)" : "");
+            if (ev.type == TM_EV_DROP) printf("  %6s    break, %d bars\n", mmss(ev.t, tb), ev.a);
+            if (ev.type == TM_EV_WALL) {
+                static const char *const WHY[5] = { "after the break", "woken by hands", "relief from the itch", "back from the dark", "after the CALL" };
+                printf("  %6s    THE WALL  (%s)\n", mmss(ev.t, tb), WHY[ev.a % 5]);
+            }
             if (ev.type == TM_EV_CALL && ev.b) printf("  %6s  call: %s\n", mmss(ev.t, tb), CALL_NAME[ev.a % TM_NCALL]);
             if (ev.type == TM_EV_TOUCH) printf("  %6s  touch\n", mmss(ev.t, tb));
         }

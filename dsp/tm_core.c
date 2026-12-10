@@ -405,6 +405,12 @@ static void hat_play(tm_engine *e, int open)
 #endif
 }
 
+static void crash(tm_engine *e)
+{
+    e->cr_amp = 0.11f;
+    e->cr_ad = tm_fall(e, 0.9f);
+}
+
 /* the clap: three bursts of noise a hundredth apart, then the tail */
 static void clap_play(tm_engine *e)
 {
@@ -618,9 +624,10 @@ static void bar_start(tm_engine *e, uint32_t bar)
         e->rise_to = pb == e->drop_start - 1 ? 1.0f : 0.5f;
     if (in_drop && bar >= 4 && pb >= e->drop_start + e->drop_len - 2)        /* and its last bars build again */
         e->rise_to = pb == e->drop_start + e->drop_len - 1 ? 1.0f : 0.5f;
-    if (e->drop_start >= 4 && pb == (e->drop_start + e->drop_len) % 32 && bar >= 8 && e->call != TM_CALL_WHY) {
-        e->h_amp = 0.20f;                /* the crash */
-        e->h_ad = tm_fall(e, 0.7f);
+    i = e->was_brk;
+    e->was_brk = in_drop && bar >= 4;
+    if (i && !e->was_brk && e->call != TM_CALL_WHY && e->dark == 0) {
+        crash(e);
         e->wall = 1.0f;
         tm_emit(e, TM_EV_WALL, 0, 0);
         if (e->par[TM_P_CLANG] > 0.0f)
@@ -655,6 +662,8 @@ static void bar_start(tm_engine *e, uint32_t bar)
     e->quiet = quiet;
     if (e->dark > 0) {                   /* nobody came: dark, only the world; then it comes back as something else */
         in_drop = 1;
+        if (e->dark > 2)
+            quiet = e->quiet = 1;        /* nothing but the world, until the last two bars build */
         e->brk_to = 1.0f;
         e->rise_to = e->dark == 1 ? 1.0f : e->dark == 2 ? 0.5f : 0.0f;
         if (--e->dark == 0)
@@ -669,9 +678,9 @@ static void bar_start(tm_engine *e, uint32_t bar)
         e->brk_to = 1.0f;
         e->rise_to = e->call_bar == 2 ? 1.0f : 0.3f;
     } else if (e->call >= 0 && e->call != TM_CALL_WHY && e->call_bar == 3) {
-        e->h_amp = 0.20f;
-        e->h_ad = tm_fall(e, 0.7f);
+        crash(e);
         e->wall = 1.0f;
+        tm_emit(e, TM_EV_WALL, 4, 0);
     }
     e->wall *= 0.78f;
 
@@ -685,6 +694,8 @@ static void bar_start(tm_engine *e, uint32_t bar)
             uint32_t r = tm_rnd(e) % 5u; /* a dropped beat: mostly the 4, sometimes the 2, rarely the 3 */
             e->bar_mask &= ~(r < 2u ? 0x8 : r < 4u ? 0x2 : 0x4);
         }
+        if (e->wall > 0.45f)
+            e->bar_mask = 0xF;           /* THE WALL is four on the floor, three bars of it */
         if (e->dust[TM_V_KICK] > 0)
             e->ghost_step = tm_rnd(e) & 1u ? 7 : 14;
         else if (de > 0.6f && tm_rndf(e) < 0.2f * de)
@@ -796,8 +807,7 @@ static void step_tick(tm_engine *e)
         int why = e->relief;
         e->relief = 0;
         e->wall = 1.0f;
-        e->h_amp = 0.20f;
-        e->h_ad = tm_fall(e, 0.7f);
+        crash(e);
         clang_play(e, 0.12f);
         stab_new(e, 1);
         tm_emit(e, TM_EV_WALL, why, 0);
@@ -808,7 +818,7 @@ static void step_tick(tm_engine *e)
     } else if ((s & 3) == 0 && (e->bar_mask >> (s >> 2) & 1)) {
         float vel = e->gate < 0.5f || e->wall > 0.9f ? 1.0f : 0.75f + 0.25f * e->state[TM_ENERGY];
         /* the itch rots the floor too: a kick comes a 16th late, or not at all */
-        if (e->itch > 0.45f && s != 0 && tm_rndf(e) < 0.7f * (e->itch - 0.45f)) {
+        if (e->itch > 0.45f && s != 0 && e->wall < 0.45f && tm_rndf(e) < 0.7f * (e->itch - 0.45f)) {
             if (tm_rnd(e) & 1u)
                 e->k_late = 0.8f * vel;
         } else
@@ -955,6 +965,7 @@ static void ctrl_tick(tm_engine *e)
 
     e->s_hz += (e->s_hz_to - e->s_hz) * 0.004f;
     e->pump = 0.40f + 0.35f * en;
+    e->heat_t++;
     e->heat *= 0.99998f;                 /* it cools in about half a minute */
     if (e->heat < 0.4f)
         e->woke = 0;
@@ -1147,9 +1158,12 @@ void tm_touch(tm_engine *e)
     e->since = 0;
     e->gave = 0;                         /* a hand while it was giving up: relief at once */
     e->dark = 0;
-    if (e->itch > 0.5f)
+    if (e->itch > 0.5f && e->wall < 0.5f && !e->relief)
         e->relief = 2;
-    e->heat += 0.10f * (1.0f - e->heat);
+    if (e->heat_t > (uint32_t)(0.4f * e->ctrl_rate)) {
+        e->heat += 0.14f * (1.0f - e->heat);
+        e->heat_t = 0;
+    }
     if (e->heat > 0.8f && !e->woke) {    /* handled this much, it wakes */
         e->woke = 1;
         e->relief = 1;
@@ -1528,6 +1542,19 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
             tr += 2.8f * x;
         } else
             e->h_amp = 0.0f;
+
+        if (e->cr_amp > 1e-5f) {         /* the crash: bright noise, a second long, half of it into the space */
+            float x;
+            e->kz = e->kz * 1664525u + 1013904223u;
+            x = (float)(int32_t)e->kz * (1.0f / 2147483648.0f);
+            e->cr_lp += 0.3f * (x - e->cr_lp);
+            x = (x - e->cr_lp) * e->cr_amp;
+            e->cr_amp *= e->cr_ad;
+            tl += 1.1f * x;
+            tr += 0.9f * x;
+            ping += x;
+        } else
+            e->cr_amp = 0.0f;
 
         /* the tick and the bell */
         if (e->tk.amp > 1e-5f) {

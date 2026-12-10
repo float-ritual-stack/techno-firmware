@@ -87,7 +87,7 @@ enum {
     TM_EV_BLEEP,             /* a = MIDI note, b = 1 it is the itch's honk */
     TM_EV_TICK,              /* a = 1 the tick came in, 0 it left; b = 1 it runs off the grid */
     TM_EV_AGENT,             /* a = TM_A_*, b = TM_V_* */
-    TM_EV_WALL,              /* THE WALL: a = 0 after a break, 1 woken by hands, 2 relief from the itch, 3 back from the dark */
+    TM_EV_WALL,              /* THE WALL: a = 0 after a break, 1 woken by hands, 2 relief from the itch, 3 back from the dark, 4 after a CALL */
     TM_NEVTYPE
 };
 
@@ -201,6 +201,9 @@ typedef struct {
 
     /* its temper: hands heat it, neglect rots it, and silence is part of it */
     float heat;                          /* 0..1: how much it has been handled lately; hot, it runs fast and hard */
+    uint32_t heat_t;                     /* control ticks since it last warmed: one sweep of a knob is one hand */
+    float cr_amp, cr_ad, cr_lp;          /* the crash, its own voice */
+    int was_brk;                         /* the bar before was a break's */
     int woke;                            /* it has been woken and not yet cooled */
     float k_late;                        /* a kick the itch holds back by a 16th (its velocity; 0: none) */
     int relief, dark;                    /* a touch broke the itch: the wall at the next step; bars of dark left */
