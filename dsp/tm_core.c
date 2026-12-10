@@ -311,6 +311,13 @@ static void ctrl_tick(tm_engine *e)
     float en, te, me, life_d, cut;
     int i, k;
 
+    /* the pad's filter rings down toward zero when no voice sounds: stop it before it reaches denormals */
+    for (i = 0; i < 2; i++) {
+        if (e->f_low[i] < 1e-18f && e->f_low[i] > -1e-18f) e->f_low[i] = 0.0f;
+        if (e->f_band[i] < 1e-18f && e->f_band[i] > -1e-18f) e->f_band[i] = 0.0f;
+        if (e->dc_y[i] < 1e-18f && e->dc_y[i] > -1e-18f) e->dc_y[i] = 0.0f;
+    }
+
     for (i = 0; i < TM_NSTATE; i++) {
         float s = 0.0f;
         for (k = 0; k < 3; k++) {
@@ -510,6 +517,11 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
         g = 1.0f - e->pump * e->duck;    /* the pad breathes with the kick */
         pl = e->dc_y[0] * g;
         pr = e->dc_y[1] * g;
+        if (!(pl - pl == 0.0f) || !(pr - pr == 0.0f)) {   /* NaN or infinity: it would stay in the filter for good */
+            e->f_low[0] = e->f_low[1] = e->f_band[0] = e->f_band[1] = 0.0f;
+            e->dc_x[0] = e->dc_x[1] = e->dc_y[0] = e->dc_y[1] = 0.0f;
+            pl = pr = 0.0f;
+        }
 
 #ifdef TM_HOST_TAPS
         if (e->tap_kick) e->tap_kick[i] = kick;
