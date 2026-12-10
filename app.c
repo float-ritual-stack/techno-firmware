@@ -296,6 +296,7 @@ static struct {
     uint32_t touches, agents;
     uint32_t turn_p, turn_until, turn_ms;         /* the knob a hand is on: the foot says what it does, and when */
     uint32_t drawn_at, calls, hand_ms, frame, m_seed, m_step, force, run_ms, run_at;
+    uint32_t m_lit, idle;
     int32_t m_n, m_ink, m_flash;         /* the mandala: its strokes, how many are inked, the one just re-inked */
     uint32_t m_made;   /* when a hand was last here; pictures drawn */
     uint8_t redraw;
@@ -1416,13 +1417,16 @@ static void pen(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
 
 /* the mandala: strokes in one quadrant, in units of eight pixels from the centre, ring by ring outward */
 #define M_MAX 110
-static struct { int8_t u0, v0, u1, v1; uint8_t col; } m_st[M_MAX];
+static struct { int8_t u0, v0, u1, v1; uint8_t col, ring; } m_st[M_MAX];    /* ring 0: the centre; 1..13: the plate's notes, low to high */
+static uint8_t m_ring, m_per[TM_NCELL + 1];
 
 static void m_add(int32_t u0, int32_t v0, int32_t u1, int32_t v1, uint32_t col)
 {
     if (ui.m_n < M_MAX && (u0 != u1 || v0 != v1)) {
         m_st[ui.m_n].u0 = (int8_t)u0; m_st[ui.m_n].v0 = (int8_t)v0;
         m_st[ui.m_n].u1 = (int8_t)u1; m_st[ui.m_n].v1 = (int8_t)v1;
+        m_st[ui.m_n].ring = m_ring;
+        m_per[m_ring]++;
         m_st[ui.m_n++].col = (uint8_t)col;
     }
 }
@@ -1449,11 +1453,15 @@ static void m_make(void)
     uint32_t h = hash_u(ui.m_seed * 2246822519u + (uint32_t)set.seed), off = h & 3u;
     int32_t r;
     ui.m_n = 0;
+    for (r = 0; r <= TM_NCELL; r++)
+        m_per[r] = 0;
+    m_ring = 0;
     m_add(0, 1, 1, 1, off);                  /* the square at the centre */
     m_add(1, 0, 1, 1, off);
     for (r = 2; r <= 14; r++) {
         uint32_t col = ((uint32_t)r / 2u + off + (h >> (r & 15) & 1u)) & 3u;
         int32_t lim = r < 8 ? r : 8, cut;
+        m_ring = (uint8_t)(r - 1 <= TM_NCELL ? r - 1 : TM_NCELL);
         h = hash_u(h + (uint32_t)r);
         cut = r <= 8 && (h & 3u) != 0u;      /* the corner is cut at forty-five degrees, three times in four */
         m_side(&h, r, lim - cut, 0, col);
@@ -1469,56 +1477,88 @@ static void m_make(void)
     ui.m_ink = 0;
 }
 
-static void draw_mandala(void)
+/* The mandala is the plate: a ring a note, low at the centre and high at the rim. A ring holds as much ink as its
+ * note has life, in colour while a voice sounds it and white as it moves. SYMMETRY pulls the two halves apart, as it does the sound. */
+static void draw_mandala(int32_t cy)
 {
     static const uint16_t PAL[3][4] = {{J_TEAL, J_BLUE, J_MAG, J_YEL}, {J_ROSE, K_BONE, J_MAROON, J_ORA},
                                        {J_BLUE, J_ORA, J_PUR, J_GREEN}};
     const uint16_t *pal = PAL[ui.m_seed % 3u];
-    int32_t i, x, y;
+    int32_t i, x, y, k, sx = (100 - (int32_t)set.par[TM_P_SYMMETRY]) * 24 / 100;
+    uint8_t seen[TM_NCELL + 1], ink[TM_NCELL + 1], snd[TM_NCELL + 1];
     if (ui.m_made != ui.m_seed + 1u)
         m_make();
-    while (ui.m_step != eng.step) {          /* every stab that sounds inks a stroke */
-        ui.m_step++;
-        if (eng.step - ui.m_step > 64u)
-            ui.m_step = eng.step;
-        if ((eng.st_mask >> (ui.m_step & 15u) & 1u) && ui.m_ink < ui.m_n)
-            ui.m_ink++;
-    }
-    if (ui.m_flash == -2 && ui.m_ink > 2) {  /* the plate moved: one stroke is drawn again, a dot further or nearer */
-        i = (int32_t)(ui_rnd() % (uint32_t)ui.m_ink);
+    if (ui.m_flash == -2 && ui.m_n > 2) {    /* the plate moved: one stroke is drawn again, a dot further or nearer */
+        i = (int32_t)(ui_rnd() % (uint32_t)ui.m_n);
         if (m_st[i].u0 == m_st[i].u1 && m_st[i].v1 > m_st[i].v0 + 1)
             m_st[i].v1--;
         else if (m_st[i].v0 == m_st[i].v1 && m_st[i].u1 > m_st[i].u0 + 1)
             m_st[i].u1--;
         else
             m_st[i].col = (uint8_t)((m_st[i].col + 1u) & 3u);
-        ui.m_flash = i;
+        ui.m_flash = (int32_t)ui.last_a + 1; /* and the ring of the note that moved lights */
+        ui.m_lit = ui.frame + 6u;
     }
-    for (y = 0; y < 144; y += 8)             /* the paper's dots */
+    seen[0] = 0; ink[0] = m_per[0]; snd[0] = 0;
+    for (k = 1; k <= TM_NCELL; k++) {
+        uint32_t v;
+        seen[k] = 0;
+        snd[k] = 0;
+        ink[k] = (uint8_t)(eng.life[k - 1] > 0.0f ? 1 + (int32_t)(eng.life[k - 1] * (float)(m_per[k] - 1) + 0.5f) : 0);
+        for (v = 0; v < TM_NVOICE; v++)
+            if (eng.v[v].cell == k - 1)
+                snd[k] = 1;
+    }
+    for (y = cy & 7; y < 144; y += 8)        /* the paper's dots */
         for (x = 0; x < 240; x += 8)
             cv_rect(x, y, 1, 1, J_DOT);
-    for (i = 0; i < ui.m_ink; i++) {
-        uint16_t c = i == ui.m_flash || i == ui.m_ink - 1 ? C_WHITE : pal[m_st[i].col];
+    for (i = 0; i < ui.m_n; i++) {
+        uint32_t g = m_st[i].ring;
+        uint16_t c;
         int32_t a = m_st[i].u0 * 8, b = m_st[i].v0 * 8, d = m_st[i].u1 * 8, e = m_st[i].v1 * 8;
-        pen(120 + a, 72 + b, 120 + d, 72 + e, c);
-        pen(120 - a, 72 + b, 120 - d, 72 + e, c);
-        pen(120 + a, 72 - b, 120 + d, 72 - e, c);
-        pen(120 - a, 72 - b, 120 - d, 72 - e, c);
+        if (seen[g]++ >= ink[g])
+            continue;
+        c = (int32_t)g == ui.m_flash && ui.frame < ui.m_lit ? C_WHITE : snd[g] || !g ? pal[m_st[i].col] : C_DIM;
+        pen(120 + sx + a, cy + b, 120 + sx + d, cy + e, c);
+        pen(120 - sx - a, cy + b, 120 - sx - d, cy + e, c);
+        pen(120 + sx + a, cy - b, 120 + sx + d, cy - e, c);
+        pen(120 - sx - a, cy - b, 120 - sx - d, cy - e, c);
     }
-    if (ui.m_flash >= 0 && !(ui.frame & 7u))
-        ui.m_flash = -1;
-    cv_rect(119, 71, 3, 3, eng.duck > 0.3f ? C_WHITE : pal[3]);      /* the dot at the centre beats */
+    cv_rect(119, cy - 1, 3, 3, eng.duck > 0.3f ? C_WHITE : pal[3]);  /* the dot at the centre beats */
+}
+
+/* a picture page keeps one line for its four knobs: the picture is the rest */
+static void draw_strip(void)
+{
+    uint32_t i, j;
+    char t[24], v[12];
+    cv_rect(0, 131, 240, 13, C_BLACK);
+    for (i = 0; i < 4u; i++) {
+        uint32_t p = page_par(i);
+        t[0] = 0;
+        text_cat(t, par_label(p));
+        text_cat(t, " ");
+        par_text(p, v);
+        for (j = 0; v[j]; j++)
+            if (v[j] == ' ')
+                v[j] = 0, v[j + 1] = 0;      /* the number alone: there is no room for its unit */
+        text_cat(t, v);
+        cv_text(3 + (int32_t)i * 60, 134, &FONT_T, t, C_GRAY);
+    }
 }
 
 /* the loom: sixteen bars for sixteen steps, and the window that rolls along them */
 static void draw_loom(void)
 {
-    uint32_t i, play = (eng.step + 15u) % 16u;
+    uint32_t i, play = (eng.step + 15u) % 16u, dr = set.par[TM_P_DRIVE];
     float t = (float)(eng.step & 63u) * (1.0f / 64.0f);
+    int32_t mark = (int32_t)set.par[TM_P_STAB] * 9 / 100;            /* STAB: how much ink its marks get */
+    uint16_t cold = dr < 34u ? J_YEL : dr < 67u ? J_ORA : J_MAROON;  /* DRIVE heats the bars */
+    char b[12];
     for (i = 0; i < 16u; i++) {
         int32_t x = (int32_t)i * 15, top = 36 + (int32_t)(31.0f * fm_sin_turns(t + (float)i * (1.0f / 16.0f)));
         int32_t hit = (int32_t)(eng.st_mask >> i & 1u);
-        uint16_t bar = i == play ? K_BONE : eng.wall > 0.3f && ((i ^ ui.frame) & 1u) ? J_ORA : J_YEL;
+        uint16_t bar = i == play ? K_BONE : eng.wall > 0.3f && ((i ^ ui.frame) & 1u) ? J_ORA : cold;
         cv_rect(x + 1, 0, 13, top, bar);
         cv_rect(x + 1, top + 72, 13, 144 - top - 72, bar);
         cv_rect(x + 1, top, 13, 72, K_BONE);                         /* the window: paper */
@@ -1530,9 +1570,21 @@ static void draw_loom(void)
         cv_rect(x, top + 70, 15, 2, J_MAG);
         if (eng.hat_mask >> i & 1u)
             cv_rect(x + 6, top + 18, 3, 36, J_BLUE);
-        cv_rect(x + 6, top + 5, 3, 7, hit ? J_ORA : J_DOT);
-        cv_rect(x + 6, top + 61, 3, 7, hit ? J_ORA : J_DOT);
+        if (!(i & 3u) && (eng.bar_mask >> (i >> 2) & 1))             /* the kick: a block on its beat */
+            cv_rect(x + 3, top + 30, 9, 12, J_PUR);
+        if ((i == 4u || i == 12u) && eng.clap_on && set.par[TM_P_CLAP])      /* the clap: a pink one on two and four */
+            cv_rect(x + 3, top + 20, 9, 6, J_MAG);
+        cv_rect(x + 6, top + 5, 3, 7, J_DOT);
+        cv_rect(x + 6, top + 61, 3, 7, J_DOT);
+        if (hit && mark) {
+            cv_rect(x + 7 - (mark + 1) / 2, top + 4, mark + 1, 9, J_ORA);
+            cv_rect(x + 7 - (mark + 1) / 2, top + 60, mark + 1, 9, J_ORA);
+        }
     }
+    int_text(120 + (30 * (int32_t)set.par[TM_P_TEMPO] + 50) / 100, b);
+    text_cat(b, " BPM");
+    cv_rect(0, 0, text_w(&FONT_T, b) + 6, 12, C_BLACK);
+    cv_text(3, 2, &FONT_T, b, C_WHITE);
 }
 
 /* the plus page: pluses, two fields of dots, and hatched circles that overlap */
@@ -1558,6 +1610,11 @@ static void draw_venn(void)
         c[k][1] = HOME[k][1] + (int32_t)(7.0f * fm_sin_turns(ph * 2.0f + 0.3f));
         c[k][2] = HOME[k][2] + (k < 3 ? sw : sw / 2);
     }
+    /* four of the circles are the world's four knobs: as big as each is loud */
+    c[0][2] = 6 + (int32_t)set.par[TM_P_SIREN] * 44 / 100 + sw;
+    c[1][2] = 6 + (int32_t)set.par[TM_P_WIND] * 40 / 100 + sw;
+    c[2][2] = 6 + (int32_t)set.par[TM_P_DOOM] * 60 / 100 + sw;
+    c[3][2] = 6 + (int32_t)set.par[TM_P_CLANG] * 80 / 100 + sw / 2;
     for (y = 3; y < 144; y += 6)
         for (x = 3; x < 240; x += 6) {
             k = venn_own(x, y, c);
@@ -1583,6 +1640,14 @@ static void draw_venn(void)
             if (!venn_own(x, y - 6, c)) cv_rect(x, y - 5, 2, 5, J_PUR);
             if (!venn_own(x, y + 6, c)) cv_rect(x, y, 2, 6, J_PUR);
         }
+    if (ui.page == PG_WORLD && !ui.idle) {   /* played: each circle says whose it is */
+        static const char *const WHO[4] = {"SIREN", "WIND", "DOOM", "CLANG"};
+        for (k = 0; k < 4; k++) {
+            int32_t w = text_w(&FONT_T, WHO[k]);
+            cv_rect(c[k][0] - w / 2 - 2, c[k][1] - 6, w + 4, 12, C_BLACK);
+            cv_text(c[k][0] - w / 2, c[k][1] - 4, &FONT_T, WHO[k], C_WHITE);
+        }
+    }
 }
 
 static void draw_idle(void)
@@ -1595,7 +1660,7 @@ static void draw_idle(void)
     if (sc == 4u) draw_field();
     else if (sc == 2u) draw_loom();
     else if (sc == 3u) draw_venn();
-    else draw_mandala();
+    else draw_mandala(72);
     if (eng.gate < 0.5f && eng.dark == 0)
         cv_rect(0, 0, 240, 144, C_BLACK);    /* the hole */
 }
@@ -1607,7 +1672,8 @@ static void draw_main(void)
     cv_begin(240, 144, C_BLACK);
     if (want_run)                            /* stopped, the pictures stand too */
         ui.frame++;
-    if (!ui.deep && ((want_run && plat_ms() - ui.hand_ms > 20000u) || ui.force)) {
+    ui.idle = !ui.deep && ((want_run && plat_ms() - ui.hand_ms > 20000u) || ui.force);
+    if (ui.idle) {
         draw_idle();
         cv_blit(0, 36);
         return;
@@ -1635,14 +1701,15 @@ static void draw_main(void)
             draw_plate(62, 26, 0);
         } else if (ui.page == PG_AGENTS) {
             static const char *const MOVE[] = {"SEED", "ECHO", "MUTATE"};
-            draw_plate(20, 46, 1);
+            draw_mandala(66);                /* the plate, drawn: a ring a note */
             if (ui.last_ev) {
                 t[0] = 0;
                 text_cat(t, MOVE[ui.last_ev - TM_EV_SEED]);
                 text_cat(t, " ");
                 note_name(tm_cell_note(ui.last_a), u, 0);
                 text_cat(t, u);
-                cv_text(10, 3, &FONT_T, t, C_HI);
+                cv_rect(0, 0, text_w(&FONT_T, t) + 8, 12, C_BLACK);
+                cv_text(3, 2, &FONT_T, t, C_HI);
             }
         } else if (ui.page == PG_DRIFT)
             draw_traces(0, 19, 0);
@@ -1653,15 +1720,17 @@ static void draw_main(void)
         else if (ui.page == PG_LOW)
             draw_low();
         else if (ui.page == PG_FLOOR)
-            draw_floor();
+            draw_loom();
         else if (ui.page == PG_WORLD)
-            draw_world();
+            draw_venn();
         else if (ui.page == PG_VOICE)
             draw_voice();
         else if (ui.page == PG_MOD)
             draw_mod();
         if (ui.page == PG_MIX)
             draw_mix();
+        else if (ui.page == PG_AGENTS || ui.page == PG_FLOOR || ui.page == PG_WORLD)
+            draw_strip();                    /* a journal page: the picture is the instrument */
         else
             draw_knobs();
     }
