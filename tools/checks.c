@@ -420,21 +420,21 @@ static void t_corners(void)
 static void t_gives(void)
 {
     int i, ph = 0, moves = 0;
-    run_init(&A, 3, 1200);
-    A.par[TM_P_ARC] = 0.0f;              /* ten minutes: whole at 10:00, held to 12:30 */
+    run_init(&A, 3, 1400);
+    A.par[TM_P_ARC] = 0.0f;              /* ten minutes: whole at 10:00, held to 12:30, back from 18:30 */
     run(&A);
     for (i = 0; i < A.n_ev; i++) {
         if (A.ev[i].type == TM_EV_PHASE && A.ev[i].a == TM_PH_SETTLE && A.ev[i].b) ph++;
         if (A.ev[i].t > 760u * SR && (A.ev[i].type == TM_EV_SEED || A.ev[i].type == TM_EV_ECHO || A.ev[i].type == TM_EV_MUTATE))
             moves++;
     }
-    printf("  untouched, a ten-minute arc: itch at 12:20 %.2f, 13:30 %.2f, 15:00 %.2f, 19:10 %.2f; gave up %d times, "
-           "touches %d, moves on the plate after %d\n", A.itch_at[740], A.itch_at[810], A.itch_at[900], A.itch_at[1150], ph,
+    printf("  untouched, a ten-minute arc: itch at 12:20 %.2f, 13:30 %.2f, 15:00 %.2f, 23:00 %.2f; gave up %d times, "
+           "touches %d, moves on the plate after %d\n", A.itch_at[740], A.itch_at[810], A.itch_at[900], A.itch_at[1380], ph,
            A.nev[TM_EV_TOUCH], moves);
     must(A.itch_at[740] > 0.95f, "the itch did not hold for a quarter of the arc");
     must(A.itch_at[810] < 0.3f && A.itch_at[900] < 0.02f, "the itch did not recede by itself");
     must(A.phase_at[900] != TM_PH_ITCH, "still in the itch after it gave up");
-    must(A.itch_at[1150] > 0.9f, "the itch did not come again");
+    must(A.itch_at[1380] > 0.9f, "the itch did not come again");
     must(ph == 1 && A.nev[TM_EV_TOUCH] == 0, "giving up was counted as a hand");
     must(moves > 5, "the plate stopped moving");
 }

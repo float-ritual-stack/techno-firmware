@@ -742,9 +742,9 @@ static void ctrl_tick(tm_engine *e)
         e->since++;
     base = e->arc_ticks ? (float)e->arc_ticks : 25.0f * 60.0f * e->ctrl_rate;
     a = (float)e->since / base;
-    if (e->arc_ticks && a >= 1.0f + TM_ITCH_HOLD) {  /* nobody came: it gives up, and from the settled part it starts over */
-        e->since = (uint32_t)(0.40f * base);
-        a = 0.40f;
+    if (e->arc_ticks && a >= 1.0f + TM_ITCH_HOLD) {  /* nobody came: it gives up, and settles all over again */
+        e->since = (uint32_t)(0.125f * base);
+        a = 0.125f;
         e->gave = 1;
     }
     itch_to = e->arc_ticks ? tm_clamp((a - 0.72f) * (1.0f / 0.28f), 0.0f, 1.0f) : 0.0f;
