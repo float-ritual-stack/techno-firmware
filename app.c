@@ -24,7 +24,9 @@ static uint8_t set_dirty;                /* changed since the last save: SAVE is
 /* The engine belongs to the audio interrupt. The main loop leaves what it wants in these; app_render takes them at
  * the start of a block, and leaves what the screen shows in the others. */
 static tm_engine eng;
-static volatile float want_depth, want_heat, want_spin = 1.0f;
+static volatile float want_depth = 0.5f, want_heat = 0.5f, want_spin = 0.5f;
+static volatile uint8_t want_touch;      /* a hand was here since the last block */
+static float space_mem[TM_SPACE_FLOATS] PLAT_POOL;   /* the delay, the cavern and the rumble live in the pool */
 static volatile uint32_t want_seed;      /* a seed to start from, 0: none */
 static volatile uint8_t muted;           /* app_panic: silence */
 static volatile uint32_t seen_kicks, seen_bar;
@@ -33,9 +35,9 @@ static float gain_now;                   /* glides to MASTER: no step at a block
 
 static void wants_from_settings(void)
 {
-    want_depth = ((float)set.depth - 50.0f) * 0.01f;
-    want_heat = ((float)set.heat - 50.0f) * 0.01f;
-    want_spin = fm_exp2f((float)set.spin * 0.25f);
+    want_depth = (float)set.depth * 0.01f;
+    want_heat = (float)set.heat * 0.01f;
+    want_spin = 0.5f + (float)set.spin * (1.0f / 16.0f);
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
@@ -50,9 +52,13 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         want_seed = 0;
         tm_reseed(&eng, seed);
     }
-    tm_lean(&eng, TM_MEMORY, want_depth);
-    tm_lean(&eng, TM_TENSION, want_heat);
-    tm_spin(&eng, want_spin);
+    tm_set(&eng, TM_P_DEPTH, want_depth);
+    tm_set(&eng, TM_P_HEAT, want_heat);
+    tm_set(&eng, TM_P_SPIN, want_spin);
+    if (want_touch) {
+        want_touch = 0;
+        tm_touch(&eng);
+    }
     tm_render(&eng, bl, br, (int)n);
     while (tm_poll(&eng, &ev)) {
         if (ev.type == TM_EV_KICK)
@@ -90,6 +96,7 @@ void app_init(void)
         settings_defaults();
     wants_from_settings();
     tm_init(&eng, SR, set.seed);
+    tm_space(&eng, space_mem, TM_SPACE_FLOATS);
 }
 
 /* --------------------------------------------------------------------- UI --- */
@@ -203,6 +210,7 @@ static void knob_turned(uint32_t k, int32_t e)
             want_seed = (uint32_t)now;
     }
     ui.touched_at = plat_ms();               /* a hand was here, whether or not the knob had room left */
+    want_touch = 1;
     if (now != was) {
         set_dirty = 1;
         wants_from_settings();

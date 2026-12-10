@@ -1,19 +1,58 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* TIME MACHINE // FM-1 - the sound core (M0: kick + sub + one evolving pad).
+/* TIME MACHINE // FM-1 - the sound core.
  *
- * Plain C, no libm, no malloc, no I/O, no globals: the same file runs on the desktop
- * (tools/render.c) and, later, in app_render on the FM-1 (44.1 kHz, float, blocks <= 256).
- * Everything the engine knows is in tm_engine; the same seed gives the same audio. */
+ * Three beds on one clock: BOTTOM (kick, sub, the plate's drone and a rumble under the kick), MIDDLE (dub chords
+ * into a ping-pong delay) and TOP (squelch bleeps, noise hats, a metallic tick). A state vector (energy, density,
+ * tension, memory, itch) drifts on slow sines; the arc counts from the last touch: FIDGET, SETTLE, a CALL every few
+ * minutes, then THE ITCH, which never gets loud, only wrong, until a hand comes back.
+ *
+ * Plain C, no libm, no malloc, no I/O, no globals: the same file runs on the desktop (tools/render.c), in the
+ * browser and in app_render on the FM-1 (44.1 kHz, float, blocks <= 256). Everything the engine knows is in
+ * tm_engine, except the delay and reverb memory, which the caller lends it (tm_space). The same seed and the same
+ * touches at the same sample times give the same audio, in any block size. */
 #ifndef TM_CORE_H
 #define TM_CORE_H
 #include <stdint.h>
 
-#define TM_NVOICE 4          /* pad voices: 1 modulator + 2 detuned carriers each */
+#define TM_NVOICE 4          /* drone voices: 1 modulator + 2 detuned carriers each */
 #define TM_NCELL 13          /* the plate: the corridor's notes, each a cell with a life */
 #define TM_CTRL 32           /* samples per control tick (LFOs, lives, targets) */
-#define TM_NEV 64            /* event ring for the host and, later, the screen */
+#define TM_NEV 64            /* event ring for the host and the screen */
+enum { TM_TAP_KICK, TM_TAP_SUB, TM_TAP_PAD, TM_TAP_MID, TM_TAP_TOP, TM_TAP_CAVERN, TM_TAP_DELAY, TM_TAP_RUMBLE, TM_NTAP };
+#define TM_SPACE_FLOATS 24000u   /* what tm_space wants at 44.1 kHz: 94 KiB of floats (delay, cavern, rumble) */
 
 enum { TM_ENERGY, TM_DENSITY, TM_TENSION, TM_MEMORY, TM_ITCH, TM_NSTATE };
+enum { TM_PH_FIDGET, TM_PH_SETTLE, TM_PH_CALL, TM_PH_ITCH, TM_NPHASE };
+
+/* the voices a key can point at (white keys), and what a key can do to one (black keys) */
+enum { TM_V_KICK, TM_V_SUB, TM_V_PAD, TM_V_CHORD, TM_V_BLEEP, TM_V_HATS, TM_V_TICK, TM_NV };
+enum { TM_A_SEED, TM_A_DUST, TM_A_CHORD, TM_A_BELL, TM_A_DROP, TM_NAGENT };
+
+/* the CALLs: five memories, each a sound with a year and a line (Evan's grief presets, as he wrote them) */
+enum { TM_CALL_UNCLE, TM_CALL_WHY, TM_CALL_CRYING, TM_CALL_BBS, TM_CALL_STEREO, TM_NCALL };
+
+/* what the player sets: every one 0..1, mapped inside the engine into a range where each position sounds good */
+enum {
+    TM_P_DEPTH,              /* FIELD: leans memory */
+    TM_P_HEAT,               /* leans tension */
+    TM_P_SPIN,               /* the drift's speed, 1/4 .. 4 times */
+    TM_P_TEND,               /* SELECT: leans energy */
+    TM_P_WALK,               /* AGENTS: how often the plate makes a move */
+    TM_P_MUTATE,             /* how often a move is a mutation and not an echo */
+    TM_P_SYMMETRY,           /* 1: left and right alike; 0: voices wander wide */
+    TM_P_DECAY,              /* how long a note lives on the plate */
+    TM_P_RATE1, TM_P_RATE2, TM_P_RATE3,   /* DRIFT: the speed of each of the three slow sines */
+    TM_P_AMOUNT,             /* how far the state swings */
+    TM_P_DENSITY,            /* PATTERN: leans density */
+    TM_P_ARC,                /* the arc's length, 10 .. 40 minutes; 1: never (no itch) */
+    TM_P_SWING,              /* the off-beat 8ths come late: 0 straight, 1 a heavy shuffle */
+    TM_P_DROPS,              /* how often the kick steps out */
+    TM_P_REVERB,             /* SPACE: the cavern */
+    TM_P_DELAY,              /* the delay's feedback */
+    TM_P_RETURN,             /* the dub return: how much of the delay comes back, and into the cavern */
+    TM_P_FILTER,             /* the master low-pass: 1 open */
+    TM_NPARAM
+};
 
 enum {
     TM_EV_KICK = 1,          /* a = velocity 0..127, b = step in bar */
@@ -22,7 +61,15 @@ enum {
     TM_EV_ECHO,              /* a = cell, b = source cell: an octave or fifth answers */
     TM_EV_MUTATE,            /* a = cell, b = source cell: a note moves to its neighbour */
     TM_EV_FADE,              /* a = cell: the sweep let it go */
-    TM_EV_DROP               /* a = bars without kick */
+    TM_EV_DROP,              /* a = bars without kick */
+    TM_EV_TOUCH,             /* a hand was here: the itch drains, new decisions */
+    TM_EV_PHASE,             /* a = TM_PH_* the arc is in now */
+    TM_EV_CALL,              /* a = TM_CALL_*, b = 1 it starts, 0 it is over */
+    TM_EV_CHORD,             /* a = the chord's lowest MIDI note */
+    TM_EV_BLEEP,             /* a = MIDI note, b = 1 it is the itch's honk */
+    TM_EV_TICK,              /* a = 1 the tick came in, 0 it left; b = 1 it runs off the grid */
+    TM_EV_AGENT,             /* a = TM_A_*, b = TM_V_* */
+    TM_NEVTYPE
 };
 
 typedef struct { uint32_t t; uint8_t type, a, b, pad; } tm_event;   /* t: sample time */
@@ -40,27 +87,58 @@ typedef struct {
     tm_lfo drift, breathe;               /* per-voice pitch drift and FM-index breathing */
 } tm_voice;
 
+typedef struct {                         /* a squelch: one saw-like oscillator into a resonant low-pass */
+    uint32_t ph, inc;
+    float y1, amp, amp_d, env, env_d;    /* amp and env fall by their factor every sample */
+    float cut, cut_env, q, lo, band, gain;
+} tm_bleep;
+
+typedef struct {                         /* a tick or a bell: a sine with a little FM, falling */
+    uint32_t ph, ph_m, inc, inc_m;
+    float amp, amp_d, idx, idx_d, bal;
+} tm_ping;
+
+typedef struct {                         /* one note of a swell: three sines a few cents apart */
+    uint32_t ph[3], inc[3];
+    float lev, amp, amp_d;               /* envelope at control rate, ramped per sample */
+    float att, dec, sus, rel;            /* per control tick */
+    int stage;                           /* 0 off, 1 attack, 2 decay, 3 release */
+} tm_swell;
+
+typedef struct { float *buf; uint32_t len, w; } tm_line;            /* a delay line in the lent memory */
+
 typedef struct {
     float sr, ctrl_rate, hz2inc;
-    uint32_t rng, t;                     /* t wraps after ~27 h at 44.1 kHz: only event stamps use it */
+    uint32_t rng, nz, t;                 /* t wraps after ~27 h at 44.1 kHz: only event stamps use it */
     int ctrl_n;
+    float par[TM_NPARAM];
+    float lfo_rate[3], life_scale, width, w_main, w_cross, w_pp;   /* derived from par when it is set */
 
-    /* the state vector: three slow sines each, periods that share no beat */
+    /* the state vector: three slow sines each, periods that share no beat; the itch is not one of them */
     tm_lfo slow[TM_NSTATE][3];
     float state[TM_NSTATE];
     float bias[TM_NSTATE], bias_s[TM_NSTATE];   /* the player's lean on each value (-0.5..0.5), and it smoothed */
-    float spin;                          /* how fast the slow sines turn: 1 as written, 0.25..4 */
+
+    /* the arc: counted in control ticks from the last touch */
+    uint32_t since, arc_ticks;           /* arc_ticks 0: never */
+    float itch, settle;                  /* 0..1, smoothed: what the sound follows */
+    int phase;
+    int call, call_bar, call_step;       /* the CALL that sounds (-1: none), its bar and its phrase step */
+    int call_bars, call_bag;             /* bars until the next one; the memories not yet heard this round (bits) */
+    int phase_hold;                      /* bars the CALL phase is still shown after its last note */
 
     /* clock */
-    float step_len, step_acc;            /* samples per 16th */
+    float step_len, step_acc, step_now;   /* samples per 16th, and until the next one (swing) */
     uint32_t step;                       /* 16ths since start */
     int drop_start, drop_len;            /* bars, inside the 32-bar phrase; -1: none */
     int bar_mask, ghost_step;
     int bars_to_pad;
+    int mute[TM_NV], dust[TM_NV];        /* bars a voice is still silent, or still busy (the keys' agents) */
+    float vgain[TM_NV];                  /* a muted voice's gain glides */
 
     /* kick */
     uint32_t k_ph;
-    float k_amp, k_pe, k_ad, k_pd, k_f0, k_f1, k_att;
+    float k_amp, k_pe, k_ad, k_pd, k_f0, k_f1, k_att, k_drive;
 
     /* sub */
     uint32_t s_ph;
@@ -68,30 +146,63 @@ typedef struct {
     int s_note;
     float duck, duck_t, duck_d;
 
-    /* pad */
+    /* the plate and its drone */
     float life[TM_NCELL];
     tm_voice v[TM_NVOICE];
     float f_c, f_q, f_low[2], f_band[2];
     float dc_r, dc_x[2], dc_y[2];
     float pump;
 
+    /* middle: the dub chord, four saw-like notes into one low-pass */
+    uint32_t c_ph[4], c_inc[4];
+    float c_y[4], c_amp, c_ad, c_env, c_ed, c_lo, c_band;
+    int bars_to_chord, chord_step, chord_again, chord_root;
+
+    /* top */
+    tm_bleep bl;
+    int blip_step[2], blip_note[2];      /* this bar's bleeps: the 16th each falls on (-1: none) and its MIDI note */
+    int touch_blip, touched;             /* a touch is answered: a bleep on the next step, a note at the next bar */
+    uint32_t hat_mask, hat_open, hat_erode;   /* this bar's hats (bit per 16th), the open ones, the steps the itch took */
+    float h_amp, h_ad, h_lp[2], h_nz;
+    tm_ping tk, bell;
+    int tk_on, tk_free, tk_step;         /* the tick sounds this phrase; it runs on its own clock; its 16th */
+    float tk_acc, tk_len, tk_drift;      /* tk_drift: samples the tick has slid against the grid */
+    tm_swell sw[2];
+
+    /* space: lent memory (tm_space); without it the beds are dry */
+    tm_line dl, dr;                      /* the ping-pong delay, 3/16 a side */
+    tm_line rv[4], ap[2];                /* the cavern: four lines in a loop behind two all-passes */
+    tm_line rm[2];                       /* the rumble: two short lines under the kick */
+    float d_fb, d_ret, d_lp[2], d_hp[2];
+    float rv_g, rv_damp, rv_send, rv_lp[4];
+    float rm_lp[2], rm_gain;
+    float sp_send, sp_dry, sp_kick, sp_l, sp_r, sp_dl;   /* half rate: two inputs summed, the output held */
+    float mf_g, mf_g_to, mf_d, mf_s1[2], mf_s2[2];   /* the master low-pass */
+    int mf_open;
+
     /* events */
     tm_event ev[TM_NEV];
     uint32_t ev_w, ev_r;
 
 #ifdef TM_HOST_TAPS
-    float *tap_kick, *tap_sub, *tap_pad; /* host only: mono stems of the block being rendered */
+    float *tap[TM_NTAP];                 /* host only: mono stems of the block being rendered */
+    uint32_t hats;                       /* host only: hats played (they are too many for the event ring) */
 #endif
 } tm_engine;
 
 void tm_init(tm_engine *e, float sample_rate, uint32_t seed);
+void tm_space(tm_engine *e, float *mem, uint32_t n);        /* lend n zeroed floats (TM_SPACE_FLOATS) for the space */
 void tm_render(tm_engine *e, float *l, float *r, int n);   /* overwrites l and r, any n */
 /* the player's side; call them where tm_render is called (the audio interrupt), never beside it */
-void tm_lean(tm_engine *e, int which, float bias);         /* lean a state value: -0.5 .. 0.5 */
-void tm_spin(tm_engine *e, float rate);                    /* the drift's speed: 0.25 .. 4 */
+void tm_set(tm_engine *e, int param, float v);             /* TM_P_*, 0..1 */
+void tm_touch(tm_engine *e);                               /* a hand: the itch drains, new decisions, the arc restarts */
 void tm_reseed(tm_engine *e, uint32_t seed);               /* new decisions from here on; what sounds, stays */
+void tm_call(tm_engine *e, int which);                     /* a CALL at the next bar (TM_CALL_*) */
+void tm_agent(tm_engine *e, int agent, int voice);         /* TM_A_* on TM_V_* (voice < 0: the agent's own) */
 int tm_poll(tm_engine *e, tm_event *out);                  /* 1: an event was taken from the ring */
 int tm_cell_note(int cell);                                /* MIDI note of a plate cell */
 uint32_t tm_cells_alive(const tm_engine *e);               /* bit per cell with life left */
+float tm_arc_pos(const tm_engine *e);                      /* 0 at the touch, 1 where the itch is whole */
+float tm_tick_off(const tm_engine *e);                     /* how far the tick is off the grid, in 16ths, 0..1 */
 
 #endif
