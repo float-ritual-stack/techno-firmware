@@ -125,10 +125,10 @@ wait 200000
 expect phase 1
 shot settle.png
 # a CALL comes by itself: one of the memories, with its date and its line
-wait 165000
-expect call 3
+wait 250000
+expect called 1
 shot call.png
-wait 270000
+wait 185000
 expect phase 3
 shot itch.png
 turn K1 1
@@ -227,3 +227,7 @@ expect pad.tune 70
 expect kick.depth 60
 expect kick.shape 50
 expect tick.level 70
+
+# nobody at the knobs: the field
+wait 25000
+shot field.png

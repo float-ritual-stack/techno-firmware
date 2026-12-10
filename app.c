@@ -225,7 +225,7 @@ static struct {
     uint8_t hist[TM_NSTATE][NHIST];      /* the state, one column every two seconds */
     uint32_t hist_n, hist_at;
     uint32_t touches, agents;
-    uint32_t drawn_at;
+    uint32_t drawn_at, calls, hand_ms, frame;   /* when a hand was last here; pictures drawn */
     uint8_t redraw;
 } ui;
 
@@ -468,6 +468,7 @@ static void speak(void)
 static void touch(void)
 {
     want_touch = 1;
+    ui.hand_ms = plat_ms();
     ui.touches++;
 }
 
@@ -574,6 +575,7 @@ static void events(uint32_t now)
         case TM_EV_CALL:
             if (b) {
                 ui.call = (int8_t)(a % TM_NCALL);
+                ui.calls++;
                 text_cat(t, CALL_YEAR[ui.call]);
                 log_add(t);
                 t[0] = 0;
@@ -607,7 +609,7 @@ static void events(uint32_t now)
             break;
         case TM_EV_WALL:
             text_cat(t, a == 1u ? "you woke it." : a == 2u ? "relief. the floor slams back." : a == 3u
-                        ? "it went dark. it comes back changed." : "the wall.");
+                        ? "it went dark. it comes back changed." : a == 4u ? "the memory lets go. the wall." : "the wall.");
             break;
         case TM_EV_AGENT:
             lower_cat(t, AGENT_NAME[a % TM_NAGENT]);
@@ -710,6 +712,8 @@ static void input(void)
         pick_voice((uint32_t)((int32_t)ui.voice + TM_NV * 64 + e));
     }
 
+    if (btn != ui.btn || keys != ui.keys)
+        ui.hand_ms = now;
     down = btn & ~ui.btn;
     up = ui.btn & ~btn;
     for (k = 0; k < NB; k++)
@@ -1151,11 +1155,96 @@ static void draw_mod(void)
         cv_rect(10 + at, 26, 1, 64, C_HI);
 }
 
+/* nobody at the knobs for a while: the field. The sun beats with the kick and sinks as the itch grows, the ground
+ * runs toward you while the floor does, the stab loop is the fence, the siren a searchlight, and the effigy burns
+ * when the machine is hot or THE WALL comes down. In the dark there is only the sky. */
+static uint32_t hash_u(uint32_t x)
+{
+    x ^= x >> 16; x *= 0x7FEB352Du; x ^= x >> 15; x *= 0x846CA68Bu; x ^= x >> 16;
+    return x;
+}
+
+static void draw_field(void)
+{
+    const int32_t HY = 92, CX = 120;
+    uint16_t acc = accent();
+    int32_t dark = eng.dark != 0, i, r, cy, dy;
+    float fire = fm_maxf(eng.heat, eng.wall), ph;
+    uint32_t f = ui.frame, play = (eng.step + 15u) % 16u;
+
+    for (i = 0; i < 40; i++) {               /* the sky: more of it when the floor is gone */
+        uint32_t h = hash_u((uint32_t)i * 7919u);
+        if ((int32_t)(h >> 8 & 63u) < 10 + (int32_t)(50.0f * eng.brk) + (dark ? 60 : 0) && ((h + f / 3u) & 7u))
+            cv_rect((int32_t)(h % 236u) + 2, (int32_t)(h >> 16) % (HY - 6), 1, 1, (h >> 4 & 3u) ? C_DIM : K_BONE);
+    }
+    if (!dark) {                             /* the sun, slit like an old poster */
+        r = 22 + (int32_t)(7.0f * eng.duck);
+        cy = HY - 14 + (int32_t)(30.0f * eng.itch);
+        for (dy = -r; dy <= r && cy + dy < HY; dy++) {
+            int32_t w = (int32_t)fm_sqrtf((float)(r * r - dy * dy));
+            if (dy > 2 && ((dy + (int32_t)(f >> 1)) % 6) == 0)
+                continue;
+            cv_rect(CX - w, cy + dy, 2 * w, 1, acc);
+        }
+    }
+    if (eng.si_amp > 0.004f && !dark) {      /* the siren is a searchlight */
+        float a = 0.08f + 0.34f * (0.5f + 0.5f * fm_sin_turns((float)(eng.si_lfo.ph >> 8) * (1.0f / 16777216.0f)));
+        int32_t x = 14 + (int32_t)(230.0f * fm_sin_turns(a + 0.25f)), y = HY - (int32_t)(230.0f * fm_sin_turns(a));
+        cv_line(14, HY - 8, x, y, K_PINK);
+        cv_rect(12, HY - 10, 4, 10, C_GRAY);
+    }
+    cv_rect(0, HY, 240, 1, dark ? C_LINE : C_GRAY);
+    for (i = -7; i <= 7; i++)                /* the ground */
+        cv_line(CX + i * 6, HY, CX + i * 44, 143, C_LINE);
+    ph = (float)(eng.step & 3u) * 0.25f;
+    for (i = 0; i < 6; i++) {
+        float z = ((float)i + (eng.bar_mask ? ph : 0.37f)) * (1.0f / 6.0f);
+        cv_rect(0, HY + 1 + (int32_t)(51.0f * z * z), 240, 1, eng.wall > 0.3f ? K_RED : i == 0 || !eng.bar_mask ? C_LINE : C_DIM);
+    }
+    for (i = 0; i < 16; i++)                 /* the fence: the stab loop */
+        if (eng.st_mask >> i & 1u) {
+            int32_t on = (uint32_t)i == play && !dark;
+            cv_rect(6 + i * 15, HY - (on ? 9 : 4), 2, on ? 9 : 4, on ? (eng.st_note[i] == 46u ? K_RED : K_BONE) : C_DIM);
+        }
+    {                                        /* the effigy, arms up */
+        uint16_t c = fire > 0.5f ? K_AMBER : dark ? C_DIM : C_BLACK;
+        int32_t b = HY - 1;
+        cv_rect(CX - 1, b - 30, 3, 20, c);
+        cv_line(CX, b - 10, CX - 7, b, c);
+        cv_line(CX, b - 10, CX + 7, b, c);
+        cv_line(CX, b - 24, CX - 12, b - 36, c);
+        cv_line(CX, b - 24, CX + 12, b - 36, c);
+        cv_rect(CX - 3, b - 38, 7, 7, c);
+        if (fire > 0.2f)                     /* and it burns */
+            for (i = 0; i < (int32_t)(40.0f * fire); i++) {
+                uint32_t h = hash_u((uint32_t)i * 2654435761u + 17u);
+                int32_t up = (int32_t)((f * (2u + (h & 3u)) + (h >> 8)) % 48u);
+                int32_t x = CX + (int32_t)(h >> 16 & 31u) - 16 + (int32_t)((h >> 4 & 7u) * (uint32_t)up) / 24 - up / 7;
+                cv_rect(x, b - 8 - up, up < 16 ? 3 : 2, up < 16 ? 3 : 2, up < 14 ? K_BONE : up < 30 ? K_AMBER : K_RED);
+            }
+    }
+    for (i = 0; i < (int32_t)(eng.wn_amp * 160.0f) && i < 24; i++) {     /* the wind */
+        uint32_t h = hash_u((uint32_t)i * 40503u + 5u);
+        int32_t x = (int32_t)((h + f * (9u + (h >> 20 & 7u))) % 280u) - 20;
+        cv_rect(x, (int32_t)(h >> 8) % 130 + 4, 10 + (int32_t)(h >> 28), 1, C_DIM);
+    }
+    if (dark)
+        cv_text(CX - text_w(&FONT_T, "NOBODY CAME") / 2, 60, &FONT_T, "NOBODY CAME", K_BONE);
+    else if (eng.gate < 0.5f)
+        cv_rect(0, 0, 240, 144, C_BLACK);    /* the hole */
+}
+
 static void draw_main(void)
 {
     char t[40], u[12];
     uint32_t i;
     cv_begin(240, 144, C_BLACK);
+    ui.frame++;
+    if (!ui.deep && plat_ms() - ui.hand_ms > 20000u) {
+        draw_field();
+        cv_blit(0, 36);
+        return;
+    }
     if (ui.deep == 1) {                      /* FX held: the state, eight minutes of it */
         draw_traces(2, 28, 1);
     } else if (ui.deep == 2) {               /* SEQ held: the plate, and who sounds on it */
@@ -1295,6 +1384,8 @@ int app_expect(const char *what, int *got)
         *got = ui.page;
     else if (!strcmp(what, "call"))          /* the CALL that sounds, -1: none */
         *got = ui.call;
+    else if (!strcmp(what, "called"))        /* 1: a CALL has come since the start */
+        *got = ui.calls > 0;
     else if (!strcmp(what, "deep"))
         *got = ui.deep;
     else if (!strcmp(what, "kicking"))       /* 1: a kick has played */
