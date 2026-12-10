@@ -1056,7 +1056,7 @@ static void draw_grid(void)
 static void draw_space(void)
 {
     float g = 0.15f + 1.1f * (float)set.par[TM_P_RETURN] * 0.01f, fb = eng.d_fb;
-    int32_t i, w, cut = 20 + (int32_t)(eng.mf_v * 200.0f);   /* where it is now: a modulator may be sweeping it */
+    int32_t i, w, cut = 62 + (int32_t)(eng.mf_v * 160.0f), bump = (int32_t)((1.2f - eng.mf_k) * 16.0f);   /* where it is now: a modulator may be sweeping it */
     cv_text(4, 2, &FONT_T, "ECHO 3/16", C_GRAY);
     cv_rect(4, 46, 120, 1, C_LINE);
     for (i = 0; i < 10; i++) {               /* up is left, down is right */
@@ -1072,8 +1072,11 @@ static void draw_space(void)
     for (i = 0; i < w; i += 2)
         cv_rect(134 + i, 46 - 28 * (w - i) / w, 1, 56 * (w - i) / w, C_DIM);
     cv_text(4, 78, &FONT_T, "FILTER", C_GRAY);
-    cv_line(60, 84, 10 + cut, 84, C_HI);
-    cv_line(10 + cut, 84, 10 + cut + 14, 96, C_HI);
+    for (i = 60; i <= cut + 12; i++) {       /* the curve: flat, the ring where it cuts, then down */
+        int32_t d = i - cut, y = d <= -10 ? 90 : d <= 0 ? 90 - (10 + d) * bump / 10 : 90 - bump + d * (8 + bump) / 12;
+        cv_rect(i, y, 1, 98 - y, C_DIM);
+        cv_rect(i, y, 1, 2, d > -10 ? C_WHITE : C_HI);
+    }
 }
 
 /* LOW: this bar's kicks, the roll between them, the open off-beats; and how much rumble lies under it */

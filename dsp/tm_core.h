@@ -259,7 +259,7 @@ typedef struct {
     float rv_g, rv_damp, rv_send, rv_lp[4];
     float rm_lp[2], rm_gain;
     float sp_send, sp_dry, sp_kick, sp_l, sp_r, sp_dl;   /* half rate: two inputs summed, the output held */
-    float mf_g, mf_g_to, mf_d, mf_s1[2], mf_s2[2];   /* the master low-pass */
+    float mf_g, mf_g_to, mf_d, mf_k, mf_s1[2], mf_s2[2];   /* the master low-pass */
     int mf_open;
 
     /* events */

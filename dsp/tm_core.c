@@ -1037,7 +1037,7 @@ static inline void flush(float *x) { if (*x < 1e-18f && *x > -1e-18f) *x = 0.0f;
 /* the master filter's g for a place on its knob: 250 Hz .. 18 kHz; g = tan(pi f / sr) by a Pade form */
 static float mf_coef(const tm_engine *e, float v)
 {
-    float x = 3.14159265f * 250.0f * tm_exp2(6.17f * v) / e->sr, x2;
+    float x = 3.14159265f * 90.0f * tm_exp2(7.6f * v) / e->sr, x2;      /* 90 Hz .. 17 kHz */
     if (x > 1.35f)
         x = 1.35f;
     x2 = x * x;
@@ -1197,8 +1197,12 @@ static void ctrl_tick(tm_engine *e)
     e->rm_gain = (0.20f + 0.16f * en) * e->vgain[TM_V_KICK] * vp_lvl(e->par[TM_P_RUMBLE], 4.0f);
     e->r_gain = 0.5f * e->par[TM_P_ROLL] * e->vgain[TM_V_SUB];
     e->s_keep = 1.0f - 0.6f * e->par[TM_P_ROLL];     /* the sub steps back for it */
-    e->mf_g += (e->mf_g_to - e->mf_g) * 0.01f;
-    e->mf_d = 1.0f / (1.0f + e->mf_g * (e->mf_g + 1.2f));
+    {                                    /* it rings as it closes, and eases off again at the very bottom, under the kick */
+        float v = e->mf_v, u = (1.0f - v) * (1.0f - v);
+        e->mf_k += (0.3f + 0.9f * v * v * v + 0.5f * u * u - e->mf_k) * 0.03f;
+    }
+    e->mf_g += (e->mf_g_to - e->mf_g) * 0.03f;       /* it follows the hand in a few hundredths of a second */
+    e->mf_d = 1.0f / (1.0f + e->mf_g * (e->mf_g + e->mf_k));
     k = e->par[TM_P_FILTER] > 0.995f && !e->mf_mod && e->mf_g > 0.98f * e->mf_g_to;     /* open: nothing to filter */
     if (k && !e->mf_open)
         e->mf_s1[0] = e->mf_s1[1] = e->mf_s2[0] = e->mf_s2[1] = 0.0f;
@@ -1535,6 +1539,7 @@ void tm_init(tm_engine *e, float sample_rate, uint32_t seed)
         par_apply(e, k);
     }
     e->mf_g = e->mf_g_to;
+    e->mf_k = 1.2f;
     for (k = 0; k < TM_NV; k++)
         e->vgain[k] = 1.0f;
     e->kz = 0x51ED270Bu;
@@ -2009,14 +2014,14 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
             e->t++;
             continue;
         }
-        hp = (xl - (1.2f + e->mf_g) * e->mf_s1[0] - e->mf_s2[0]) * e->mf_d;
+        hp = (xl - (e->mf_k + e->mf_g) * e->mf_s1[0] - e->mf_s2[0]) * e->mf_d;
         g = e->mf_g * hp;
         sp = g + e->mf_s1[0];
         e->mf_s1[0] = g + sp;
         g = e->mf_g * sp;
         xl = g + e->mf_s2[0];
         e->mf_s2[0] = g + xl;
-        hp = (xr - (1.2f + e->mf_g) * e->mf_s1[1] - e->mf_s2[1]) * e->mf_d;
+        hp = (xr - (e->mf_k + e->mf_g) * e->mf_s1[1] - e->mf_s2[1]) * e->mf_d;
         g = e->mf_g * hp;
         sp = g + e->mf_s1[1];
         e->mf_s1[1] = g + sp;
