@@ -54,16 +54,19 @@ check: build/render
 # --- the app: host simulator, browser emulator, firmware
 host: build/host/timemachine_host
 build/host/timemachine_host: $(SRC)
+	@mkdir -p build
 	$(BUILD) --host > build/host.log 2>&1 || { tail -40 build/host.log; exit 1; }
 	@tail -1 build/host.log
 
 web: build/emu/app.wasm
 build/emu/app.wasm: $(SRC)
+	@mkdir -p build
 	source $(EMSDK)/emsdk_env.sh >/dev/null 2>&1; $(BUILD) --web > build/web.log 2>&1 || { tail -40 build/web.log; exit 1; }
 	@tail -1 build/web.log
 
 fw: build/timemachine.fwsc
 build/timemachine.fwsc: $(SRC)
+	@mkdir -p build
 	$(BUILD) > build/fw.log 2>&1 || { tail -60 build/fw.log; exit 1; }
 	@grep -E "^  ok|^package|^parts" build/fw.log
 
@@ -71,7 +74,7 @@ test: check host web
 	build/host/timemachine_host tests/basic.txt build/host
 	$(NODE) tests/emu_test.mjs build/emu
 
-preview: web build/render
+preview: web fw build/render
 	tools/preview.sh $(SECS) $(SEED)
 
 .PHONY: all setup m0 check host web fw test preview

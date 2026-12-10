@@ -45,8 +45,12 @@ renders. A user service serves `site/` on 127.0.0.1:7332 (`systemctl --user stat
 - **Big buffers** (delay lines, reverb) go in the pool (`PLAT_POOL`), not `.bss`: 96 KB of RAM, 336 KB of pool.
 - **Not yet run on a real FM-1.** CPU load on the device is unmeasured (`plat_cpu_pct` is on the screen's foot).
   If the audio path stutters there, see `PLAT_RAM_CODE` in `fm1-base/include/plat.h`.
-- **`id_prefix`** is `FM-1_2019`: free in the Firmware Hub catalogue on 2026-12-09; check again at
-  thefirmwarehub.com/submit/#check before a release.
+- **`id_prefix`** is `FM-1_2019`: no listed firmware used it, or the three-digit `FM-1_201`, in the Firmware Hub
+  catalogue on 2026-12-09. Nothing reserves it; check again at thefirmwarehub.com/submit/#check before a release.
+- **Before a release or a public push:** `words.tsv`'s `# url:` names the tailnet preview host and must become the
+  public site; `fm1.toml` still lacks author, description, install, repo and screenshot (a release build refuses).
+- **The FIELD knobs' meanings are provisional** (DEPTH leans memory, HEAT leans tension, SPIN is the drift's
+  speed): SPEC names the knobs but not what they do.
 
 ## Where the ecosystem's rules are
 

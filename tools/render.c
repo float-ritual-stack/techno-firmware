@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* TIME MACHINE - offline renderer and M0 checks, on the desktop.
- *   render OUT.wav [seconds=1800] [seed=1] [block=256]
+ *   render OUT.wav [seconds=1800] [seed=1] [block=256] [depth=0] [heat=0] [spin=1]
+ *   (depth and heat lean memory and tension, -0.5..0.5; spin is the drift's speed, 0.25..4: the app's knobs)
  * Writes OUT.wav (16-bit stereo), OUT.events.csv, OUT.state.csv (one row a second) and OUT.bars.csv,
  * and prints what can be measured without ears: level, clipping, DC, the sub's ducking, repeats. */
 #include "tm_core.h"
@@ -70,6 +71,9 @@ int main(int argc, char **argv)
     fprintf(fb, "bar,kick_steps,sub_note,cells\n");
 
     tm_init(&e, SR, seed);
+    if (argc > 5) tm_lean(&e, TM_MEMORY, (float)atof(argv[5]));
+    if (argc > 6) tm_lean(&e, TM_TENSION, (float)atof(argv[6]));
+    if (argc > 7) tm_spin(&e, (float)atof(argv[7]));
     e.tap_kick = tk; e.tap_sub = ts; e.tap_pad = tp;
     printf("seed %u, %d s, block %d\n", seed, secs, block);
 

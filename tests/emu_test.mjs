@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MPL-2.0
 // TIME MACHINE's browser emulator (make web) under node, through fm1-base's own worklet: it boots, draws, and plays
-// by itself.   node tests/emu_test.mjs build/emu
+// by itself, and a knob reaches the app.   node tests/emu_test.mjs build/emu
 import { startEmu, check, done } from "../fm1-base/tests/emu_harness.mjs";
 
 const emu = await startEmu(process.argv[2] || "build/emu");
@@ -16,4 +16,11 @@ emu.run(5000);                          // past the four-bar intro: the kick is 
 const kick = emu.run(2000);
 check(kick > pad * 1.3, `the kick comes in after the intro (peak ${kick.toFixed(3)})`);
 check(kick < 1.0, "nothing clips");
+// a knob: K1 (role 3, plat.h EN_K1) turned changes DEPTH, so SAVE (button 7) lights; before, it is dark
+emu.take("frame");
+emu.run(300);
+check(!emu.take("frame").some((f) => f.buttons & 1 << 7), "SAVE is dark while nothing was changed");
+emu.send({ type: "enc", role: 3, n: 5 });
+emu.run(300);
+check(emu.take("frame").some((f) => f.buttons & 1 << 7), "K1 turned: the setting changed and SAVE lights");
 done();
