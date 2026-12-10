@@ -37,12 +37,17 @@ static const char *const PAR_NAME[TM_P_VOICE] = {"DEPTH", "HEAT", "SPIN", "TEND"
                                                  "RATE 1", "RATE 2", "RATE 3", "AMOUNT", "DENSITY", "ARC", "SWING", "DROPS",
                                                  "REVERB", "DELAY", "RETURN", "FILTER", "ROLL", "PLUCK", "RUMBLE", "UNZ",
                                                  "TEMPO", "DRIVE", "STAB", "CLAP", "SIREN", "CLANG", "WIND", "DOOM"};
-static const char *const VP_NAME[TM_VP_N] = {"TUNE", "ENV", "TONE", "LEVEL", "RATE", "DEPTH", "TARGET", "SHAPE"};
+static const char *const VP_NAME[TM_VP_N] = {"TUNE", "ENV", "TONE", "LEVEL", "RATE", "DEPTH", "TARGET", "SHAPE", "KIND"};
+/* a voice's characters; the pad and the tick have the one */
+static const char *const KIND_NAME[TM_NV][4] = {
+    {"HARD", "808", "ZAP", "DUSTY"}, {"SINE", "WOBBLE", "HOLLOW", "GROWL"}, {"DRONE", "", "", ""},
+    {"ACID", "TONE", "BUZZ", "BRIGHT"}, {"SQUELCH", "INSECT", "BLIP", "ZAP"}, {"HISS", "METAL", "DUSTY", "CLICK"},
+    {"TICK", "", "", ""}};
 static const char *const TARGET_NAME[5] = {"TUNE", "ENV", "TONE", "LEVEL", "FILTER"};   /* the last: the master filter */
 static const char *const SHAPE_NAME[3] = {"SINE", "RAMP", "STEPS"};
 static const uint8_t PAR0[TM_P_VOICE] = {50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 30, 50, 50, 50, 50, 100,
                                          70, 50, 50, 86, 40, 50, 60, 50, 60, 50, 50, 50};
-static const uint8_t VP0[TM_VP_N] = {50, 50, 50, 50, 50, 0, 50, 16};     /* no modulation; it would go to TONE */
+static const uint8_t VP0[TM_VP_N] = {50, 50, 50, 50, 50, 0, 50, 16, 12};     /* no modulation; it would go to TONE */
 static const char *const STATE_NAME[TM_NSTATE] = {"ENERGY", "DENSITY", "TENSION", "MEMORY", "ITCH"};
 static const char *const PHASE_NAME[TM_NPHASE] = {"FIDGET", "SETTLE", "CALL", "ITCH"};
 static const char *const VOICE_NAME[TM_NV] = {"KICK", "SUB", "PAD", "CHORD", "BLEEP", "HATS", "TICK"};
@@ -88,7 +93,7 @@ static const struct { const char *const *s; uint32_t n; } LORE[7] = {POOL(L_FURN
  * hats: compost, boundary; tick: boundary, float */
 static const uint8_t VOICE_LORE[TM_NV][2] = {{0, 5}, {0, 5}, {1, 4}, {1, 4}, {0, 6}, {3, 2}, {2, 5}};
 
-#define SET_MAGIC 0x544D4135u            /* "TMA5": the settings record; another magic loads defaults */
+#define SET_MAGIC 0x544D4136u            /* "TMA6": the settings record; another magic loads defaults */
 #define SET_MAGIC2 0x544D4132u           /* "TMA2": twenty knobs, before LOW, VOICE and MOD; its knobs are kept */
 #define SET_SIZE2 28
 typedef struct {
@@ -330,6 +335,8 @@ static uint32_t par_zones(uint32_t p)
     w = (p - TM_P_VOICE) % TM_VP_N;
     if (w == TM_VP_TUNE && v >= TM_V_SUB && v <= TM_V_BLEEP)
         return 5;
+    if (w == TM_VP_KIND)
+        return 4;
     return w == TM_VP_TARGET ? 5u : w == TM_VP_SHAPE ? 3u : 0u;
 }
 
@@ -371,6 +378,8 @@ static void par_text(uint32_t p, char *t)
             text_cat(t, TARGET_NAME[par_zone(p)]);
         else if (w == TM_VP_SHAPE)
             text_cat(t, SHAPE_NAME[par_zone(p)]);
+        else if (w == TM_VP_KIND)
+            text_cat(t, KIND_NAME[v][v == TM_V_PAD || v == TM_V_TICK ? 0u : par_zone(p)]);
         else
             int_text((int32_t)x, t);
     } else if (p == P_SEED)
@@ -404,6 +413,8 @@ static const char *needs(uint32_t p)
         return "ROLL OFF";
     if (p >= TM_P_VOICE) {
         uint32_t v = (p - TM_P_VOICE) / TM_VP_N, w = (p - TM_P_VOICE) % TM_VP_N;
+        if (w == TM_VP_KIND && (v == TM_V_PAD || v == TM_V_TICK))
+            return "ONE KIND";
         if (v == TM_V_TICK && w <= TM_VP_TONE)
             return "KEPT";                   /* TICK TICK TICK sounds as it did */
         if ((w == TM_VP_RATE || w == TM_VP_TARGET || w == TM_VP_SHAPE) && set.par[TM_PV(v, TM_VP_DEPTH)] == 0u)
@@ -655,7 +666,7 @@ static void knob_turned(uint32_t p, int32_t e)
         set.seed = (uint16_t)(now = clamp(was + e, 1, 999));
         if (now != was)
             want_seed = (uint32_t)now;
-    } else if (p == (uint32_t)TM_PV(TM_V_TICK, TM_VP_TARGET) || (why && why[0] == 'K' && why[1] == 'E')) {
+    } else if (p == (uint32_t)TM_PV(TM_V_TICK, TM_VP_TARGET) || (why && ((why[0] == 'K' && why[1] == 'E') || (why[0] == 'O' && why[1] == 'N')))) {
         touch();                             /* the tick's sound is kept: nothing to turn */
         say(nm, why ? why : "LEVEL ONLY", 1);
         return;
@@ -714,8 +725,8 @@ static void input(void)
     for (k = 0; k < 4u; k++)
         if ((e = plat_enc((int)(EN_K1 + k))) != 0)
             knob_turned(page_par(k), e);
-    if ((e = plat_enc(EN_SELECT)) != 0)
-        knob_turned(TM_P_TEND, e);
+    if ((e = plat_enc(EN_SELECT)) != 0)      /* on VOICE and MOD it picks the voice's character */
+        knob_turned(ui.page >= PG_VOICE ? (uint32_t)TM_PV(ui.voice, TM_VP_KIND) : (uint32_t)TM_P_TEND, e);
     if ((e = plat_enc(EN_PRESET)) != 0)
         knob_turned(P_SEED, e);
     if ((e = plat_enc(EN_ALGO)) != 0) {      /* ALGO picks the voice whose sound VOICE and MOD show */
@@ -1137,6 +1148,8 @@ static void draw_voice(void)
         par_text((uint32_t)TM_PV(ui.voice, TM_VP_TUNE), t);
         cv_text(130, 80, &FONT_T, t, C_HI);
     }
+    par_text((uint32_t)TM_PV(ui.voice, TM_VP_KIND), t);      /* its character: SELECT turns it */
+    cv_text(112 - text_w(&FONT_B, t), 22, &FONT_B, t, C_WHITE);
 }
 
 /* MOD: the voice's modulator as it runs, and where it goes */

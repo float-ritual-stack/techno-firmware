@@ -203,6 +203,13 @@ wait 30
 expect kick.shape 50
 wait 2000
 shot mod.png
+# SELECT on VOICE and MOD: the voice's character
+turn SELECT 2
+wait 30
+expect kick.kind 62
+turn SELECT -1
+wait 30
+expect kick.kind 37
 # PLAY stops the clock and starts it; stopped, a key still speaks
 tap PLAY
 wait 600

@@ -33,7 +33,9 @@ enum { TM_CALL_UNCLE, TM_CALL_WHY, TM_CALL_CRYING, TM_CALL_BBS, TM_CALL_STEREO, 
 
 /* a voice's own sound (0.5: as the engine has it) and its one modulator: an LFO of a rate and a shape (sine, falling
  * ramp, steps) that moves one of the four by up to half the knob's way. TICK TICK TICK keeps its sound: level only */
-enum { TM_VP_TUNE, TM_VP_ENV, TM_VP_TONE, TM_VP_LEVEL, TM_VP_RATE, TM_VP_DEPTH, TM_VP_TARGET, TM_VP_SHAPE, TM_VP_N };
+enum { TM_VP_TUNE, TM_VP_ENV, TM_VP_TONE, TM_VP_LEVEL, TM_VP_RATE, TM_VP_DEPTH, TM_VP_TARGET, TM_VP_SHAPE,
+       TM_VP_KIND,           /* the voice's character, one of four (the pad and the tick have one) */
+       TM_VP_N };
 #define TM_PV(voice, which) (TM_P_VOICE + (voice) * TM_VP_N + (which))
 
 /* what the player sets: every one 0..1, mapped inside the engine into a range where each position sounds good */
@@ -69,7 +71,7 @@ enum {
     TM_P_WIND,               /* the wind, and the riser before the kick steps out */
     TM_P_DOOM,               /* a low cluster a semitone wide under everything */
     TM_P_VOICE,              /* from here: TM_VP_N values for each voice, TM_PV(voice, which) */
-    TM_NPARAM = TM_P_VOICE + TM_NV * 8
+    TM_NPARAM = TM_P_VOICE + TM_NV * TM_VP_N
 };
 
 enum {
@@ -187,6 +189,10 @@ typedef struct {
     /* the floor: the kick's click, the clap, the stab loop */
     uint32_t kz;
     float k_click;
+    /* the characters: what a voice's KIND set when it was last struck */
+    int k_crush, s_kind, h_kind;
+    float s_y, st_fb, st_res, st_drv, st_out, c_fb, c_drv, bl_fb, bl_glide, bl_finc;
+    uint32_t s_wob, s_wob_inc, h_ph, h_phm, bl_trem, bl_trem_inc;
     float cl_amp, cl_ad, cl_lo, cl_band;
     int cl_n, cl_t, clap_on;
     uint32_t st_ph[2], st_inc[2];
