@@ -976,6 +976,7 @@ void tm_touch(tm_engine *e)
     if (e->since > (uint32_t)(2.0f * e->ctrl_rate))  /* not on every detent of a turning knob */
         e->touch_blip = 1;
     e->since = 0;
+    e->gave = 0;                         /* a hand while it was giving up: relief at once */
     e->rng = (e->rng ^ e->t) * 2654435761u + 0x9E3779B9u;
     if (!e->rng)
         e->rng = 1;

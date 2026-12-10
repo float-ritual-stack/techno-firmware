@@ -437,6 +437,12 @@ static void t_gives(void)
     must(A.itch_at[1380] > 0.9f, "the itch did not come again");
     must(ph == 1 && A.nev[TM_EV_TOUCH] == 0, "giving up was counted as a hand");
     must(moves > 5, "the plate stopped moving");
+    run_init(&A, 3, 800);                /* a hand ten seconds after it gave up: relief at once, not in its own time */
+    A.par[TM_P_ARC] = 0.0f;
+    add(&A, 760.0, 0, 0, 0, 0);
+    run(&A);
+    printf("  a touch at 12:40, ten seconds after it gave up: itch at 12:39 %.2f, 12:46 %.2f\n", A.itch_at[759], A.itch_at[766]);
+    must(A.itch_at[759] > 0.5f && A.itch_at[766] < 0.15f, "a touch while the itch gives up brings no relief");
 }
 
 /* Evan's presets keep their sound whatever the voices' knobs say: WHY STILL HERE's kick, the phrase of CRYING IN

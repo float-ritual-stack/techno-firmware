@@ -70,8 +70,9 @@ renders. A user service serves `site/` on 127.0.0.1:7332 (`systemctl --user stat
 - **Defaults are a promise.** Every knob added since M3 leaves the sound as it was at its default: a render at
   the defaults must keep its md5 (`build/render X.wav 900 1 256 quiet=1` before and after). Centre a new mapping so
   it multiplies by exactly 1.0f there.
-- **The presets do not follow the voices' knobs.** WHY STILL HERE's kick, the CALLs' phrases and swells, and the
-  tick's sound (level only) stay as written; `build/checks kept` is the check.
+- **The presets do not follow their own voice's knobs.** WHY STILL HERE's kick ignores the kick's knobs, the CALLs'
+  phrases the bleep's, and the tick has level only; `build/checks kept` is the check. Other knobs still colour
+  those bars (RUMBLE under the WHY kick, the sub's and the pad's knobs).
 - **Names of knobs** come from `tm_par_name` in the core (`kick.tune`, `roll`): the tools, the host script and the
   renderer's `set=SEC:NAME:V` all use it.
 - **The FIELD knobs' meanings are provisional** (DEPTH leans memory, HEAT leans tension, SPIN is the drift's
