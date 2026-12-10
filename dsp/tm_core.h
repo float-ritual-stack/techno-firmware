@@ -260,7 +260,7 @@ typedef struct {
     float rm_lp[2], rm_gain;
     float sp_send, sp_dry, sp_kick, sp_l, sp_r, sp_dl;   /* half rate: two inputs summed, the output held */
     float mf_g, mf_g_to, mf_d, mf_k, mf_s1[2], mf_s2[2];   /* the master low-pass */
-    int mf_open;
+    int mf_open, mf_hp;                  /* open: the middle of the knob; hp: its right half */
 
     /* events */
     tm_event ev[TM_NEV];

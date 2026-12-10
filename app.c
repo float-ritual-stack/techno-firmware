@@ -54,7 +54,7 @@ static const char *const KIND_NAME[TM_NV][4] = {
     {"TICK", "", "", ""}};
 static const char *const TARGET_NAME[5] = {"TUNE", "ENV", "TONE", "LEVEL", "FILTER"};   /* the last: the master filter */
 static const char *const SHAPE_NAME[3] = {"SINE", "RAMP", "STEPS"};
-static const uint8_t PAR0[TM_P_VOICE] = {50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 30, 50, 50, 50, 50, 100,
+static const uint8_t PAR0[TM_P_VOICE] = {50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 30, 50, 50, 50, 50, 50,
                                          70, 50, 50, 86, 40, 50, 60, 50, 60, 50, 50, 50,
                                            50, 50, 50, 50, 0, 15, 10, 0};
 static const char *const WHEN_NAME[5] = {"NOW", "NEXT HIT", "NEXT BAR", "SLOW", "LATER"};
@@ -78,7 +78,7 @@ static const char *const PAR_DOES[TM_P_VOICE] = {
     "THE CAVERN",
     "THE ECHO: HOW LONG IT REPEATS",
     "THE ECHO: HOW LOUD",
-    "THE WHOLE MIX THROUGH A FILTER",
+    "< LOW-PASS   OPEN   HIGH-PASS >",
     "BASS NOTES BETWEEN THE KICKS",
     "THE ROLL: SHORT PLUCK OR LONG",
     "THE KICK'S TAIL, LOW AND LONG",
@@ -148,7 +148,7 @@ static const struct { const char *const *s; uint32_t n; } LORE[7] = {POOL(L_FURN
  * hats: compost, boundary; tick: boundary, float */
 static const uint8_t VOICE_LORE[TM_NV][2] = {{0, 5}, {0, 5}, {1, 4}, {1, 4}, {0, 6}, {3, 2}, {2, 5}};
 
-#define SET_MAGIC 0x544D4137u            /* "TMA7": the settings record; another magic loads defaults */
+#define SET_MAGIC 0x544D4138u            /* "TMA8": the settings record; another magic loads defaults */
 #define SET_MAGIC2 0x544D4132u           /* "TMA2": twenty knobs, before LOW, VOICE and MOD; its knobs are kept */
 #define SET_SIZE2 28
 typedef struct {
@@ -294,7 +294,7 @@ static struct {
     uint8_t hist[TM_NSTATE][NHIST];      /* the state, one column every two seconds */
     uint32_t hist_n, hist_at;
     uint32_t touches, agents;
-    uint32_t turn_p, turn_until;         /* the knob a hand is on: the foot says what it does, and when */
+    uint32_t turn_p, turn_until, turn_ms;         /* the knob a hand is on: the foot says what it does, and when */
     uint32_t drawn_at, calls, hand_ms, frame, m_seed, m_step, force, run_ms, run_at;
     int32_t m_n, m_ink, m_flash;         /* the mandala: its strokes, how many are inked, the one just re-inked */
     uint32_t m_made;   /* when a hand was last here; pictures drawn */
@@ -447,8 +447,8 @@ static void par_text(uint32_t p, char *t)
             int_text((int32_t)x, t);
     } else if (p == P_SEED)
         int_text(set.seed, t);
-    else if (p >= TM_P_HITS_KICK && p <= TM_P_HITS_BLEEP)
-        signed_text((int32_t)set.par[p] - 50, t);
+    else if ((p >= TM_P_HITS_KICK && p <= TM_P_HITS_BLEEP) || p == TM_P_FILTER)
+        signed_text((int32_t)set.par[p] - 50, t);    /* the middle is the machine's own, or the filter open */
     else if (p == TM_P_TEMPO) {
         int_text(120 + (30 * (int32_t)set.par[p] + 50) / 100, t);
         text_cat(t, " BPM");
@@ -746,7 +746,11 @@ static void knob_turned(uint32_t p, int32_t e)
         want_par[p] = set.par[p];
     } else {
         was = set.par[p];
-        set.par[p] = (uint8_t)(now = clamp(was + e * (e > 2 || e < -2 ? 5 : e == 2 || e == -2 ? 3 : 2), 0, 100));   /* a fast hand goes further */
+        {                                    /* a fast hand goes further: several detents at once, or one right after another */
+            uint32_t ms = plat_ms(), quick = ui.turn_p == p && ms - ui.turn_ms < 30u;
+            ui.turn_ms = ms;
+            set.par[p] = (uint8_t)(now = clamp(was + e * (e > 2 || e < -2 ? 5 : e == 2 || e == -2 || quick ? 3 : 2), 0, 100));
+        }
         want_par[p] = set.par[p];
     }
     if (!want_touch)                         /* a hand was here, whether or not the knob had room left */
@@ -789,7 +793,7 @@ static void send_agent(uint32_t agent, int32_t voice)
 
 static void go_page(uint32_t page)
 {
-    ui.page = (uint8_t)(ui.page == page ? PG_FIELD : page);
+    ui.page = (uint8_t)page;             /* a page's button always goes to its page: HOME is the way home */
     say(PAGE_NAME[ui.page], "", 0);
 }
 
@@ -842,8 +846,15 @@ static void input(void)
         go_page(PG_VOICE);
     if (down >> B_ENV & 1u)
         go_page(PG_MOD);
-    if (down & (1u << B_OCTDN | 1u << B_OCTUP))
+    if ((down & (1u << B_OCTDN | 1u << B_OCTUP)) && ui.page != PG_MIX)
         go_page(PG_MIX);
+    else if (down >> B_OCTDN & 1u) {         /* on MIX: OCT- takes everything out, OCT+ lets everything back */
+        want_off = 0xFFu;
+        say("ALL OUT", "KEYS BRING IN", 0);
+    } else if (down >> B_OCTUP & 1u) {
+        want_off = 0;
+        say("ALL BACK", "", 0);
+    }
     /* FX and SEQ: a tap is the page, a hold is the deep view while it is held */
     if ((btn >> B_FX & 1u) && !ui.deep && now - ui.down_at[B_FX] >= 350u) {
         ui.deep = 1;
@@ -907,9 +918,9 @@ static void input(void)
                 send_agent((uint32_t)ui.agent, (int32_t)(k % TM_NV));
                 ui.agent_used = 1;
             } else if (ui.page == PG_MIX) {  /* on MIX a white key takes its voice out, and lets it back */
-                want_off ^= (uint8_t)(1u << k % TM_NV);
+                want_off ^= (uint8_t)(1u << k % 8u);
                 touch();
-                say(VOICE_NAME[k % TM_NV], want_off >> k % TM_NV & 1u ? "MUTED" : "BACK", 0);
+                say(k % 8u < TM_NV ? VOICE_NAME[k % 8u] : "WORLD", want_off >> k % 8u & 1u ? "MUTED" : "BACK", 0);
             } else {
                 send_agent(TM_A_CHORD, (int32_t)(k % TM_NV));    /* alone: the voice speaks once */
                 if (ON_VOICE)     /* and on VOICE and MOD it is the one they show */
@@ -919,7 +930,7 @@ static void input(void)
 
     events(now);
     for (k = 0; k < sizeof WHITE; k++)       /* a voice that spoke lights its keys; a held agent lights them all */
-        if (ui.agent >= 0 || (ui.page == PG_MIX ? !(want_off >> k % TM_NV & 1u) : now < ui.lit_until[k % TM_NV]))
+        if (ui.agent >= 0 || (ui.page == PG_MIX ? !(want_off >> k % 8u & 1u) : now < ui.lit_until[k % TM_NV]))
             lit |= 1u << WHITE[k];
     pages = ui.page == PG_FIELD ? 1u << B_HOME : ui.page == PG_AGENTS ? 1u << B_SEL : ui.page == PG_DRIFT ? 1u << B_LFO
             : ui.page == PG_PATTERN || ui.page == PG_HITS || ui.page == PG_RATCHET ? 1u << B_SEQ : ui.page == PG_SPACE ? 1u << B_FX : ui.page == PG_LOW ? 1u << B_ARP
@@ -1035,28 +1046,31 @@ static void draw_knobs(void)
     }
 }
 
-/* MIX: seven voices, seven knobs. The middle is the voice as it is; a muted one stands hollow */
+/* MIX: seven voices on seven knobs, and the world (siren, clang, wind, doom) as an eighth strip that only mutes.
+ * The middle is the voice as it is; a muted one stands hollow */
 static void draw_mix(void)
 {
-    static const char *const KNOB[TM_NV] = {"SEL", "PRE", "ALG", "K1", "K2", "K3", "K4"};
+    static const char *const KNOB[8] = {"SEL", "PRE", "ALG", "K1", "K2", "K3", "K4", "REC"};
     uint32_t i, now = plat_ms();
     char t[8];
-    for (i = 0; i < TM_NV; i++) {
-        int32_t x = 4 + (int32_t)i * 34, v = set.par[TM_PV(i, TM_VP_LEVEL)], h = v * 80 / 100;
-        int off = want_off >> i & 1u;
-        cv_text(x, 2, &FONT_T, VOICE_NAME[i], off ? C_DIM : now < ui.lit_until[i] ? C_WHITE : C_GRAY);
-        cv_rect(x, 16, 28, 82, C_LINE);
-        cv_rect(x + 1, 17, 26, 80, C_BLACK);
+    for (i = 0; i < 8u; i++) {
+        int32_t x = 2 + (int32_t)i * 30, v = i < TM_NV ? set.par[TM_PV(i, TM_VP_LEVEL)] : 50, h = v * 80 / 100;
+        int off = want_off >> i & 1u, hot = i < TM_NV && now < ui.lit_until[i];
+        cv_text(x, 2, &FONT_T, i < TM_NV ? VOICE_NAME[i] : "WORLD", off ? C_DIM : hot ? C_WHITE : C_GRAY);
+        cv_rect(x, 16, 26, 82, C_LINE);
+        cv_rect(x + 1, 17, 24, 80, C_BLACK);
         if (off)
-            cv_text(x + 3, 36, &FONT_T, "MUTE", K_AMBER);
+            cv_text(x + 2, 36, &FONT_T, "MUTE", K_AMBER);
         else
-            cv_rect(x + 2, 97 - h, 24, h, now < ui.lit_until[i] ? C_WHITE : accent());
-        cv_rect(x, 56, 28, 1, C_DIM);        /* the middle: as it is */
-        int_text(v, t);
-        cv_text(x, 102, &FONT_XS, t, off ? C_DIM : C_WHITE);
+            cv_rect(x + 2, 97 - h, 22, h, hot ? C_WHITE : i < TM_NV ? accent() : C_DIM);
+        cv_rect(x, 56, 26, 1, C_DIM);        /* the middle: as it is */
+        if (i < TM_NV) {
+            int_text(v, t);
+            cv_text(x, 102, &FONT_XS, t, off ? C_DIM : C_WHITE);
+        }
         cv_text(x, 120, &FONT_T, KNOB[i], C_GRAY);
     }
-    cv_text(4, 133, &FONT_T, "WHITE KEYS MUTE", C_DIM);
+    cv_text(2, 133, &FONT_T, "KEYS MUTE   OCT-: ALL OUT   OCT+: ALL BACK", C_DIM);
 }
 
 /* the state's last minutes, a column every two seconds */
@@ -1117,7 +1131,7 @@ static void draw_grid(void)
 static void draw_space(void)
 {
     float g = 0.15f + 1.1f * (float)set.par[TM_P_RETURN] * 0.01f, fb = eng.d_fb;
-    int32_t i, w, cut = 62 + (int32_t)(eng.mf_v * 160.0f), bump = (int32_t)((1.2f - eng.mf_k) * 16.0f);   /* where it is now: a modulator may be sweeping it */
+    int32_t i, w, hp = eng.mf_v > 0.5f, cut = hp ? 62 + (int32_t)((eng.mf_v - 0.5f) * 280.0f) : 82 + (int32_t)(eng.mf_v * 280.0f), bump = (int32_t)((1.2f - eng.mf_k) * 16.0f);   /* where it is now: a modulator may be sweeping it */
     cv_text(4, 2, &FONT_T, "ECHO 3/16", C_GRAY);
     cv_rect(4, 46, 120, 1, C_LINE);
     for (i = 0; i < 10; i++) {               /* up is left, down is right */
@@ -1133,8 +1147,10 @@ static void draw_space(void)
     for (i = 0; i < w; i += 2)
         cv_rect(134 + i, 46 - 28 * (w - i) / w, 1, 56 * (w - i) / w, C_DIM);
     cv_text(4, 78, &FONT_T, "FILTER", C_GRAY);
-    for (i = 60; i <= cut + 12; i++) {       /* the curve: flat, the ring where it cuts, then down */
-        int32_t d = i - cut, y = d <= -10 ? 90 : d <= 0 ? 90 - (10 + d) * bump / 10 : 90 - bump + d * (8 + bump) / 12;
+    for (i = 60; i <= 234; i++) {            /* the curve: flat, the ring where it cuts, then down; mirrored for the high-pass */
+        int32_t d = hp ? cut - i : i - cut, y = d <= -10 ? 90 : d <= 0 ? 90 - (10 + d) * bump / 10 : 90 - bump + d * (8 + bump) / 12;
+        if (d > 12)
+            continue;
         cv_rect(i, y, 1, 98 - y, C_DIM);
         cv_rect(i, y, 1, 2, d > -10 ? C_WHITE : C_HI);
     }

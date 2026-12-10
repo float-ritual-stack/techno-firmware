@@ -17,7 +17,7 @@ JOBS ?= 8
 # make tour: the five CALLs half a minute apart, then keys, the master filter, the swing and a touch
 TOUR := call=20:0 call=50:1 call=80:2 call=110:3 call=140:4 agent=180:3:-1 agent=190:2:3 agent=200:1:5 \
 	agent=210:1:4 agent=220:4:0 agent=235:3:6 agent=240:3:0 agent=250:2:1 agent=260:0:6 set=270:filter:0.2 \
-	set=280:filter:1 set=290:swing:1 touch=300
+	set=280:filter:0.5 set=290:swing:1 touch=300
 # make sounds: the kick's knobs and its modulator, the rumble, the roll and the unz, then the other voices' knobs
 SOUNDS := set=20:kick.tune:0 set=30:kick.tune:1 set=40:kick.tune:0.5 set=40:kick.env:0 set=50:kick.env:1 \
 	set=60:kick.env:0.5 set=60:kick.tone:0 set=70:kick.tone:1 set=80:kick.tone:0.5 set=80:kick.target:0.12 \

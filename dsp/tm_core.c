@@ -540,6 +540,8 @@ static void clang_play(tm_engine *e, float amp)
 {
     static const float HZ[4] = { 233.08f, 311.13f, 415.3f, 554.37f };
     float hz = HZ[tm_rnd(e) & 3u];
+    if (e->off >> TM_NV & 1u)            /* the world is muted */
+        return;
     e->clang.ph = e->clang.ph_m = 0;
     e->clang.inc = (uint32_t)(hz * e->hz2inc);
     e->clang.inc_m = (uint32_t)(hz * 2.7566f * e->hz2inc);
@@ -990,7 +992,7 @@ static void step_tick(tm_engine *e)
         roll_play(e, s);
         rat_arm(e, 3, s);
     }
-    if ((s == 4 || s == 12) && (e->clap_on || e->wall > 0.25f) && e->bar_mask && e->par[TM_P_CLAP] > 0.0f)
+    if ((s == 4 || s == 12) && (e->clap_on || e->wall > 0.25f) && e->bar_mask && e->par[TM_P_CLAP] > 0.0f && e->mute[TM_V_KICK] == 0)
         clap_play(e);
     if (e->par[TM_P_STAB] > 0.0f && !e->quiet && e->mute[TM_V_CHORD] == 0
         && ((e->st_mask >> s & 1u) ? !hit_less(e, TM_P_HITS_STAB) : live && hit_more(e, TM_P_HITS_STAB, 0.5f))) {
@@ -1037,7 +1039,8 @@ static inline void flush(float *x) { if (*x < 1e-18f && *x > -1e-18f) *x = 0.0f;
 /* the master filter's g for a place on its knob: 250 Hz .. 18 kHz; g = tan(pi f / sr) by a Pade form */
 static float mf_coef(const tm_engine *e, float v)
 {
-    float x = 3.14159265f * 90.0f * tm_exp2(7.6f * v) / e->sr, x2;      /* 90 Hz .. 17 kHz */
+    /* the left half closes a low-pass from 17 kHz to 90 Hz; the right half raises a high-pass from 30 Hz to 2.9 kHz */
+    float x = 3.14159265f * (v <= 0.5f ? 90.0f * tm_exp2(15.2f * v) : 30.0f * tm_exp2(13.2f * (v - 0.5f))) / e->sr, x2;
     if (x > 1.35f)
         x = 1.35f;
     x2 = x * x;
@@ -1180,6 +1183,8 @@ static void ctrl_tick(tm_engine *e)
     e->wn_f = 6.2831853f * 350.0f * tm_exp2(1.2f + 1.2f * tm_sin(e->wn_lfo.ph) + 2.2f * e->rise) / e->sr;
     if (e->wn_f > 0.9f)
         e->wn_f = 0.9f;
+    if (e->off >> TM_NV & 1u)            /* the mixer's eighth strip: the world */
+        e->si_lvl = e->dm_lvl = e->wn_lvl = 0.0f;
     e->tk_len = e->step_len * (1.0f + 0.012f * e->itch);
 
     cut = (0.25f + 0.75f * en) * (1.0f - 0.3f * e->settle);      /* settled: the top end thins */
@@ -1198,12 +1203,13 @@ static void ctrl_tick(tm_engine *e)
     e->r_gain = 0.5f * e->par[TM_P_ROLL] * e->vgain[TM_V_SUB];
     e->s_keep = 1.0f - 0.6f * e->par[TM_P_ROLL];     /* the sub steps back for it */
     {                                    /* it rings as it closes, and eases off again at the very bottom, under the kick */
-        float v = e->mf_v, u = (1.0f - v) * (1.0f - v);
-        e->mf_k += (0.3f + 0.9f * v * v * v + 0.5f * u * u - e->mf_k) * 0.03f;
+        float d = e->mf_v <= 0.5f ? 1.0f - 2.0f * e->mf_v : 2.0f * e->mf_v - 1.0f, c = 1.0f - d;     /* how far from the middle */
+        e->mf_k += (0.3f + 0.9f * c * c * c + (e->mf_v <= 0.5f ? 0.5f * d * d * d * d : 0.0f) - e->mf_k) * 0.03f;
+        e->mf_hp = e->mf_v > 0.5f;
     }
     e->mf_g += (e->mf_g_to - e->mf_g) * 0.03f;       /* it follows the hand in a few hundredths of a second */
     e->mf_d = 1.0f / (1.0f + e->mf_g * (e->mf_g + e->mf_k));
-    k = e->par[TM_P_FILTER] > 0.995f && !e->mf_mod && e->mf_g > 0.98f * e->mf_g_to;     /* open: nothing to filter */
+    k = e->par[TM_P_FILTER] > 0.49f && e->par[TM_P_FILTER] < 0.51f && !e->mf_mod && e->mf_k > 1.15f;     /* open: nothing to filter */
     if (k && !e->mf_open)
         e->mf_s1[0] = e->mf_s1[1] = e->mf_s2[0] = e->mf_s2[1] = 0.0f;
     e->mf_open = k;
@@ -1519,7 +1525,7 @@ void tm_init(tm_engine *e, float sample_rate, uint32_t seed)
         0.5f, 0.5f, 0.5f, 0.5f,          /* walk, mutate, symmetry, decay */
         0.5f, 0.5f, 0.5f, 0.5f,          /* rates, amount */
         0.5f, 0.5f, 0.3f, 0.5f,          /* density, arc (25 minutes), swing, drops */
-        0.5f, 0.5f, 0.5f, 1.0f,          /* reverb, delay, return, filter */
+        0.5f, 0.5f, 0.5f, 0.5f,          /* reverb, delay, return, filter (the middle: open) */
         0.7f, 0.5f, 0.5f, 0.85f,         /* roll, pluck, rumble, unz */
         0.4f, 0.5f, 0.6f, 0.5f,          /* tempo (132), drive, stab, clap */
         0.6f, 0.5f, 0.5f, 0.5f,          /* siren, clang, wind, doom */
@@ -2034,6 +2040,8 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
         g = e->mf_g * sp;
         xl = g + e->mf_s2[0];
         e->mf_s2[0] = g + xl;
+        if (e->mf_hp)
+            xl = hp;
         hp = (xr - (e->mf_k + e->mf_g) * e->mf_s1[1] - e->mf_s2[1]) * e->mf_d;
         g = e->mf_g * hp;
         sp = g + e->mf_s1[1];
@@ -2041,6 +2049,8 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
         g = e->mf_g * sp;
         xr = g + e->mf_s2[1];
         e->mf_s2[1] = g + xr;
+        if (e->mf_hp)
+            xr = hp;
         e->gate += (e->gate_to - e->gate) * 0.003f;
         l[i] = 0.9f * tm_soft(xl) * e->gate;
         r[i] = 0.9f * tm_soft(xr) * e->gate;
