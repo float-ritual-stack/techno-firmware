@@ -51,4 +51,28 @@ PAD OUT	the pad is out
 KICK OUT	the kick is out
 NOTHING HERE	nothing here
 NOTHING YET	nothing yet
+LOW	low
+VOICE	voice
+MOD	mod
+ROLL	roll
+PLUCK	pluck
+RUMBLE	rumble
+UNZ	unz
+TUNE	tune
+ENV	envelope
+TONE	tone
+LEVEL	level
+RATE	rate
+TARGET	target
+SHAPE	shape
+SINE	sine
+RAMP	ramp
+STEPS	steps
+OFF	off
+HZ	hertz
+KEPT	kept as it was
+OUT	out
+DEPTH OFF	depth is off
+ROLL OFF	roll is off
+LEVEL ONLY	level only
 SAVED	saved

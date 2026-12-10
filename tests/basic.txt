@@ -136,3 +136,78 @@ wait 15000
 expect itch 0
 expect phase 0
 shot relief.png
+# LOW (ARP): the rolling bass, the rumble, the open off-beat
+tap ARP
+wait 60
+expect page 5
+turn K1 25
+wait 30
+expect roll 50
+turn K4 30
+wait 30
+expect unz 60
+wait 4000
+shot low.png
+# VOICE (EDIT): one voice's tune, env, tone and level. ALGO or a white key picks the voice
+tap EDIT
+wait 60
+expect page 6
+expect voice 0
+turn K1 5
+wait 30
+expect kick.tune 60
+turn K2 -10
+wait 30
+expect kick.env 30
+shot voice.png
+turn ALGO 2
+wait 30
+expect voice 2
+turn K1 1
+wait 30
+expect pad.tune 70
+tapkey w0
+wait 60
+expect voice 0
+# MOD (ENV): the voice's modulator; target and shape are choices, a detent a place
+tap ENV
+wait 60
+expect page 7
+turn K2 30
+wait 30
+expect kick.depth 60
+turn K3 1
+wait 30
+expect kick.target 87
+turn K4 1
+wait 30
+expect kick.shape 50
+wait 2000
+shot mod.png
+# TICK TICK TICK keeps its sound: only its level turns
+turn ALGO -1
+wait 30
+expect voice 6
+turn K3 -2
+wait 30
+expect tick.target 87
+tap EDIT
+wait 60
+expect page 6
+turn K1 3
+wait 30
+expect tick.tune 50
+turn K4 10
+wait 30
+expect tick.level 70
+shot tick.png
+tap SAVE
+wait 30
+reboot
+wait 600
+expect roll 50
+expect kick.tune 60
+expect pad.tune 70
+expect kick.depth 60
+expect kick.shape 50
+expect tick.level 70

@@ -2,7 +2,9 @@
 
 A generative hypnotic-techno firmware for the M-VAVE FM-1, on fm1-base. The spec is the source of truth for the
 concept; ask before deviating from it. `HANDOFF.md` has the milestones: M0 is done by Evan's ears; M1 (the Salience
-Curve), M2 (three beds and a space) and M3 (the control surface) are built and wait for them.
+Curve), M2 (three beds and a space) and M3 (the control surface) are built and wait for them. So do three pages
+beyond SPEC's table that Evan asked for on 2026-12-10: LOW (roll, pluck, rumble, unz), VOICE and MOD (each voice's
+tune, env, tone, level, and one modulator), and an itch that gives up by itself after a quarter of the arc.
 
 ## Where the project is tracked
 
@@ -32,6 +34,7 @@ deferred (Evan, 2026-12-09).
     make preview    # emulator + a 30-minute render (mp3, spectrogram, report) into site/   (SECS=, SEED=)
     make m0         # the 30-minute WAV alone, with csv logs, into out/
     make tour       # every CALL and every kind of key in five and a half minutes (out/tour.wav); make preview-tour publishes it
+    make sounds     # the voices' knobs, the roll, the rumble and the unz, one after the other; make preview-sounds publishes it
     make long       # four hours of the engine, checked (minutes; not part of make test)
 
 ## Preview
@@ -64,6 +67,13 @@ renders. A user service serves `site/` on 127.0.0.1:7332 (`systemctl --user stat
 - **Evan's words stay his.** The CALLs' names, dates and lines and the lore pools in `app.c` are copied from
   `ref/grief-tracker/src/data/` as written. Do not reword, soften or add to them; the machine's own lines are
   the lower-case ones.
+- **Defaults are a promise.** Every knob added since M3 leaves the sound as it was at its default: a render at
+  the defaults must keep its md5 (`build/render X.wav 900 1 256 quiet=1` before and after). Centre a new mapping so
+  it multiplies by exactly 1.0f there.
+- **The presets do not follow the voices' knobs.** WHY STILL HERE's kick, the CALLs' phrases and swells, and the
+  tick's sound (level only) stay as written; `build/checks kept` is the check.
+- **Names of knobs** come from `tm_par_name` in the core (`kick.tune`, `roll`): the tools, the host script and the
+  renderer's `set=SEC:NAME:V` all use it.
 - **The FIELD knobs' meanings are provisional** (DEPTH leans memory, HEAT leans tension, SPIN is the drift's
   speed): SPEC names the knobs but not what they do.
 

@@ -34,9 +34,7 @@ static void w16(FILE *f, uint16_t v) { fwrite(&v, 2, 1, f); }
 
 static const char *EV_NAME[TM_NEVTYPE] = { "?", "kick", "sub", "seed", "echo", "mutate", "fade", "drop", "touch",
                                            "phase", "call", "chord", "bleep", "tick", "agent" };
-static const char *PAR_NAME[TM_NPARAM] = { "depth", "heat", "spin", "tend", "walk", "mutate", "symmetry", "decay",
-                                           "rate1", "rate2", "rate3", "amount", "density", "arc", "swing", "drops",
-                                           "reverb", "delay", "return", "filter" };
+#define PAR_NAME(i) tm_par_name((int)(i))
 static const char *PHASE_NAME[TM_NPHASE] = { "FIDGET", "SETTLE", "CALL", "ITCH" };
 static const char *CALL_NAME[TM_NCALL] = { "UNCLE HANDSOME", "WHY STILL HERE", "CRYING IN ALGORITHMS", "BBS REFUGE",
                                            "STEREO BAPTISM" };
@@ -53,7 +51,7 @@ static int par_index(const char *s, size_t n)
 {
     int i;
     for (i = 0; i < TM_NPARAM; i++)
-        if (strlen(PAR_NAME[i]) == n && !strncmp(PAR_NAME[i], s, n))
+        if (strlen(PAR_NAME(i)) == n && !strncmp(PAR_NAME(i), s, n))
             return i;
     return -1;
 }

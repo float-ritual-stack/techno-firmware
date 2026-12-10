@@ -6,6 +6,7 @@
 #   make preview   build the emulator, render SECS seconds of SEED, publish both to site/ (what the preview URL serves)
 #   make m0        the 30-minute render alone: out/m0-seed$(SEED).wav and its csv files
 #   make tour      five and a half minutes with every CALL and the keys in it: out/tour.wav
+#   make sounds    the voices' knobs, the roll, the rumble and the unz, five and a half minutes: out/sounds.wav
 #   make long      the four-hour check
 SHELL := /bin/bash
 CC ?= cc
@@ -17,6 +18,21 @@ JOBS ?= 8
 TOUR := call=20:0 call=50:1 call=80:2 call=110:3 call=140:4 agent=180:3:-1 agent=190:2:3 agent=200:1:5 \
 	agent=210:1:4 agent=220:4:0 agent=235:3:6 agent=240:3:0 agent=250:2:1 agent=260:0:6 set=270:filter:0.2 \
 	set=280:filter:1 set=290:swing:1 touch=300
+# make sounds: the kick's knobs and its modulator, the rumble, the roll and the unz, then the other voices' knobs
+SOUNDS := set=20:kick.tune:0 set=30:kick.tune:1 set=40:kick.tune:0.5 set=40:kick.env:0 set=50:kick.env:1 \
+	set=60:kick.env:0.5 set=60:kick.tone:0 set=70:kick.tone:1 set=80:kick.tone:0.5 set=80:kick.target:0.12 \
+	set=80:kick.rate:0.7 set=80:kick.depth:1 set=95:kick.shape:0.9 set=110:kick.depth:0 set=110:rumble:1 \
+	set=125:roll:0.6 set=125:pluck:0.3 set=140:roll:1 set=140:pluck:0.8 set=155:unz:1 set=170:kick.tune:0.6 \
+	set=170:kick.env:0.3 set=190:roll:0 set=190:unz:0 set=190:rumble:0.5 set=190:kick.tune:0.5 set=190:kick.env:0.5 \
+	set=190:pad.tone:0 set=200:pad.tone:1 set=210:pad.tone:0.5 set=210:pad.tune:0.1 set=220:pad.tune:0.9 \
+	set=230:pad.tune:0.5 set=230:chord.level:1 set=230:chord.tone:1 agent=232:2:3 agent=236:2:3 set=240:chord.tune:0.9 \
+	agent=242:2:3 agent=246:2:3 set=250:chord.level:0.5 set=250:chord.tone:0.5 set=250:chord.tune:0.5 \
+	set=250:bleep.level:1 agent=252:2:4 agent=254:2:4 agent=256:2:4 set=258:bleep.tone:0 set=258:bleep.env:1 \
+	agent=260:2:4 agent=262:2:4 agent=264:2:4 set=266:bleep.tune:0.9 agent=267:2:4 agent=268:2:4 \
+	set=270:bleep.level:0.5 set=270:bleep.tone:0.5 set=270:bleep.env:0.5 set=270:bleep.tune:0.5 set=270:hats.level:1 \
+	set=270:hats.tune:0 agent=271:1:5 agent=275:1:5 set=280:hats.tune:1 agent=281:1:5 agent=285:1:5 \
+	set=290:hats.tune:0.5 set=290:hats.env:1 agent=291:1:5 agent=295:1:5 set=300:hats.env:0.5 set=300:hats.level:0.5 \
+	set=300:sub.tune:0.9 set=310:sub.tune:0.1 set=320:sub.tune:0.5 set=320:sub.tone:1
 PY := fm1-base/.venv/bin/python
 NODE := fm1-base/.toolchain/node/bin/node
 BUILD := $(PY) fm1-base/tools/build.py .
@@ -73,6 +89,14 @@ tour: build/render
 preview-tour: build/render web
 	LABEL=tour EXTRA="256 $(TOUR)" tools/preview.sh 330 $(SEED)
 
+# the voices' own knobs, LOW's roll, rumble and unz, one after the other (out/sounds.wav)
+sounds: build/render
+	@mkdir -p out
+	build/render out/sounds.wav 340 $(SEED) 256 quiet=1 $(SOUNDS)
+
+preview-sounds: build/render web
+	LABEL=sounds EXTRA="256 $(SOUNDS)" tools/preview.sh 340 $(SEED)
+
 # --- the app: host simulator, browser emulator, firmware
 host: build/host/timemachine_host
 build/host/timemachine_host: $(SRC)
@@ -99,4 +123,4 @@ test: check host web
 preview: web fw build/render
 	tools/preview.sh $(SECS) $(SEED)
 
-.PHONY: all setup m0 check long tour preview-tour host web fw test preview
+.PHONY: all setup m0 check long tour sounds preview-sounds preview-tour host web fw test preview

@@ -16,9 +16,7 @@
 #define MAXACT 64
 #define MAXEV 60000
 
-static const char *PAR_NAME[TM_NPARAM] = { "depth", "heat", "spin", "tend", "walk", "mutate", "symmetry", "decay",
-                                           "rate1", "rate2", "rate3", "amount", "density", "arc", "swing", "drops",
-                                           "reverb", "delay", "return", "filter" };
+#define PAR_NAME(i) tm_par_name((int)(i))
 
 typedef struct { double t; int kind, a, b; float v; } action;     /* kind: 0 touch, 1 set, 2 call, 3 agent */
 typedef struct { double from, to, sq; uint32_t n; } window;        /* the output's rms between two times (s) */
@@ -34,6 +32,7 @@ typedef struct {
     int nwin;
     /* out */
     uint32_t hash, bad;
+    double zc[TM_NTAP];                  /* zero crossings a second in each stem: higher or brighter, more */
     double peak, rms_db, stem_db[TM_NTAP], state_mean[4], hf_db, side_db, alive, state_var[4], state_move, vel, env_dist_ref;
     int nev[TM_NEVTYPE];
     tm_event ev[MAXEV];
@@ -49,13 +48,14 @@ static tm_engine e;
 
 static void run_init(run_t *r, uint32_t seed, int secs)
 {
-    static const float PAR0[TM_NPARAM] = { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f,
-                                           0.5f, 0.5f, 0.3f, 0.5f, 0.5f, 0.5f, 0.5f, 1.0f };
+    int i;
     memset(r, 0, sizeof *r);
     r->seed = seed;
     r->secs = secs;
     r->block = 256;
-    memcpy(r->par, PAR0, sizeof PAR0);
+    tm_init(&e, SR, 1);                  /* the engine's own defaults */
+    for (i = 0; i < TM_NPARAM; i++)
+        r->par[i] = e.par[i];
 }
 
 static void add(run_t *r, double t, int kind, int a, int b, float v)
@@ -72,7 +72,8 @@ static void run(run_t *r)
     uint32_t total = (uint32_t)r->secs * SR, done = 0, at[MAXACT];
     double sum = 0, sq[TM_NTAP] = { 0 }, hf = 0, side = 0, alive = 0, st_sum[4] = { 0 }, st_sq[4] = { 0 }, move = 0, vel = 0;
     double env_sq = 0, env2_sq = 0;
-    float hp_l = 0, prev[4] = { 0 };
+    float hp_l = 0, prev[4] = { 0 }, zprev[TM_NTAP] = { 0 };
+    double zc[TM_NTAP] = { 0 };
     int ai = 0, i, c, env_n = 0;
     tm_event ev;
 
@@ -126,8 +127,11 @@ static void run(run_t *r)
                     r->win[c].sq += (double)l[i] * l[i] + (double)rr[i] * rr[i];
                     r->win[c].n += 2;
                 }
-            for (c = 0; c < TM_NTAP; c++)
+            for (c = 0; c < TM_NTAP; c++) {
                 sq[c] += (double)tap[c][i] * tap[c][i];
+                if ((tap[c][i] > 0) != (zprev[c] > 0) && tap[c][i] != 0) zc[c]++;
+                if (tap[c][i] != 0) zprev[c] = tap[c][i];
+            }
             hp_l += 0.35f * (l[i] - hp_l);       /* what is left above about 3 kHz */
             d = l[i] - hp_l;
             hf += (double)d * d;
@@ -160,8 +164,10 @@ static void run(run_t *r)
         done += (uint32_t)n;
     }
     r->rms_db = db(sum / (2.0 * total));
-    for (c = 0; c < TM_NTAP; c++)
+    for (c = 0; c < TM_NTAP; c++) {
         r->stem_db[c] = db(sq[c] / total);
+        r->zc[c] = zc[c] / r->secs;
+    }
     r->hf_db = db(hf / total);
     r->side_db = db(side / total);
     r->alive = alive / r->secs;
@@ -395,6 +401,8 @@ static void t_corners(void)
             rng = rng * 1664525u + 1013904223u;
             A.par[i] = k == 0 ? 0.0f : k == 1 ? 1.0f : (float)(rng >> 8) / 16777216.0f;
             if (k >= 8) A.par[i] = A.par[i] < 0.5f ? 0.0f : 1.0f;
+            /* a level turned down is quiet on purpose: here the levels stay in their upper two thirds */
+            if (i >= TM_P_VOICE && (i - TM_P_VOICE) % TM_VP_N == TM_VP_LEVEL) A.par[i] = 0.35f + 0.65f * A.par[i];
         }
         A.par[TM_P_ARC] = 0.0f;
         add(&A, 120.0, 0, 0, 0, 0);
@@ -408,11 +416,159 @@ static void t_corners(void)
     must(lo > -22.0 && hi < -7.0, "level outside -22..-7 dB at some knob setting");
 }
 
+/* nobody comes: the itch holds for a quarter of the arc, gives up by itself, and comes again. No hand is counted */
+static void t_gives(void)
+{
+    int i, ph = 0, moves = 0;
+    run_init(&A, 3, 1200);
+    A.par[TM_P_ARC] = 0.0f;              /* ten minutes: whole at 10:00, held to 12:30 */
+    run(&A);
+    for (i = 0; i < A.n_ev; i++) {
+        if (A.ev[i].type == TM_EV_PHASE && A.ev[i].a == TM_PH_SETTLE && A.ev[i].b) ph++;
+        if (A.ev[i].t > 760u * SR && (A.ev[i].type == TM_EV_SEED || A.ev[i].type == TM_EV_ECHO || A.ev[i].type == TM_EV_MUTATE))
+            moves++;
+    }
+    printf("  untouched, a ten-minute arc: itch at 12:20 %.2f, 13:30 %.2f, 15:00 %.2f, 19:10 %.2f; gave up %d times, "
+           "touches %d, moves on the plate after %d\n", A.itch_at[740], A.itch_at[810], A.itch_at[900], A.itch_at[1150], ph,
+           A.nev[TM_EV_TOUCH], moves);
+    must(A.itch_at[740] > 0.95f, "the itch did not hold for a quarter of the arc");
+    must(A.itch_at[810] < 0.3f && A.itch_at[900] < 0.02f, "the itch did not recede by itself");
+    must(A.phase_at[900] != TM_PH_ITCH, "still in the itch after it gave up");
+    must(A.itch_at[1150] > 0.9f, "the itch did not come again");
+    must(ph == 1 && A.nev[TM_EV_TOUCH] == 0, "giving up was counted as a hand");
+    must(moves > 5, "the plate stopped moving");
+}
+
+/* Evan's presets keep their sound whatever the voices' knobs say: WHY STILL HERE's kick, the phrase of CRYING IN
+ * ALGORITHMS, and the tick (level only) */
+static double kept_run(int call, int tap, int voice, float v, float **buf, uint32_t *n)
+{
+    static float l[256], rr[256], tp[256];
+    uint32_t done = 0, from = 0, total = 60u * SR;
+    double peak = 0;
+    tm_event ev;
+    int k, called = 0;
+    memset(space, 0, sizeof space);
+    tm_init(&e, SR, 4);
+    tm_space(&e, space, TM_SPACE_FLOATS);
+    for (k = 0; k < 3; k++)
+        tm_set(&e, TM_PV(voice, k), v);
+    tm_set(&e, TM_PV(TM_V_HATS, TM_VP_LEVEL), 0.0f);
+    tm_set(&e, TM_PV(TM_V_TICK, TM_VP_LEVEL), tap < 0 ? 0.5f : 0.0f);
+    e.tap[tap < 0 ? 0 : tap] = tp;
+    *buf = realloc(*buf, sizeof(float) * 8u * SR);
+    *n = 0;
+    while (done < total) {
+        if (!called && done >= 20u * SR) { if (call >= 0) tm_call(&e, call); called = 1; }
+        tm_render(&e, l, rr, 256);
+        while (tm_poll(&e, &ev))
+            if (ev.type == TM_EV_CALL && ev.b) from = ev.t;
+        for (k = 0; k < 256; k++) {
+            uint32_t t = done + (uint32_t)k;
+            if (call < 0 ? t >= 30u * SR : from && t >= from)
+                if (*n < 8u * SR) (*buf)[(*n)++] = tap < 0 ? l[k] : tp[k];
+            if (fabsf(tp[k]) > peak) peak = fabsf(tp[k]);
+        }
+        done += 256;
+    }
+    return peak;
+}
+
+static void t_kept(void)
+{
+    static float *x, *y;
+    uint32_t n, m, i;
+    double d, worst;
+    kept_run(TM_CALL_WHY, TM_TAP_KICK, TM_V_KICK, 0.0f, &x, &n);
+    kept_run(TM_CALL_WHY, TM_TAP_KICK, TM_V_KICK, 1.0f, &y, &m);
+    for (worst = 0, i = 0; i < n && i < m; i++) if ((d = fabs(x[i] - y[i])) > worst) worst = d;
+    printf("  WHY STILL HERE's kick, the kick's knobs at 0 and at 1: %u samples, largest difference %.2g\n", n, worst);
+    must(n == 8u * SR && m == n && worst == 0.0, "the kick's knobs reach WHY STILL HERE");
+    kept_run(TM_CALL_CRYING, TM_TAP_TOP, TM_V_BLEEP, 0.0f, &x, &n);
+    kept_run(TM_CALL_CRYING, TM_TAP_TOP, TM_V_BLEEP, 1.0f, &y, &m);
+    /* the oscillator's phase is where the last ordinary bleep left it: compare levels, 50 ms at a time */
+    for (worst = 0, i = 4u * SR; i + 2205u <= n && i + 2205u <= m; i += 2205u) {
+        double a = 0, b = 0;
+        uint32_t j;
+        for (j = 0; j < 2205u; j++) { a += (double)x[i + j] * x[i + j]; b += (double)y[i + j] * y[i + j]; }
+        if ((d = fabs(sqrt(a) - sqrt(b)) / (sqrt(a) + sqrt(b) + 1e-3)) > worst) worst = d;
+    }
+    printf("  CRYING IN ALGORITHMS, the bleep's knobs at 0 and at 1, from its third bar: 50 ms levels differ by at most %.3f\n", worst);
+    must(n == 8u * SR && m == n && worst < 0.05, "the bleep's knobs reach CRYING IN ALGORITHMS");
+    kept_run(-1, -1, TM_V_TICK, 0.0f, &x, &n);
+    kept_run(-1, -1, TM_V_TICK, 1.0f, &y, &m);
+    for (worst = 0, i = 0; i < n && i < m; i++) if ((d = fabs(x[i] - y[i])) > worst) worst = d;
+    printf("  the tick's tune, env and tone at 0 and at 1: largest difference in the output %.2g\n", worst);
+    must(worst == 0.0, "the tick's sound follows a knob");
+}
+
+/* each voice's modulator: with depth it moves the sound, and its rate, target and shape each change what it does */
+static void t_mod(void)
+{
+    int v, k;
+    for (v = 0; v < TM_NV; v++) {
+        uint32_t h[5];
+        for (k = 0; k < 5; k++) {
+            run_init(&A, 2, 90);
+            A.par[TM_P_DENSITY] = 0.9f;
+            A.par[TM_PV(v, TM_VP_DEPTH)] = k ? 1.0f : 0.0f;
+            A.par[TM_PV(v, TM_VP_TARGET)] = v == TM_V_TICK ? 0.9f : 0.625f;
+            if (k == 2) A.par[TM_PV(v, TM_VP_RATE)] = 0.9f;
+            if (k == 3) A.par[TM_PV(v, TM_VP_TARGET)] = v == TM_V_TICK ? 0.9f : 0.3f;
+            if (k == 4) A.par[TM_PV(v, TM_VP_SHAPE)] = 0.9f;
+            add(&A, 1.0, 3, TM_A_SEED, TM_V_TICK, 0);   /* the tick is in */
+            run(&A);
+            h[k] = A.hash;
+            must(A.bad == 0 && A.peak < 0.9001, "a modulator breaks the level");
+        }
+        printf("  %s: off %08x, on %08x, faster %08x, another target %08x, steps %08x\n", tm_par_name(TM_PV(v, 0)), h[0],
+               h[1], h[2], h[3], h[4]);
+        must(h[1] != h[0] && h[2] != h[1] && h[4] != h[1], "a modulator's depth, rate or shape does nothing");
+        must(v == TM_V_TICK || h[3] != h[1], "a modulator's target does nothing");
+    }
+}
+
+/* a voice's own knob: its stem with the knob at 0 and at 1 (the other voices of the same stem silent) */
+static void t_vknob(int p)
+{
+    static const int TAP[TM_NV] = { TM_TAP_KICK, TM_TAP_SUB, TM_TAP_PAD, TM_TAP_MID, TM_TAP_TOP, TM_TAP_TOP, TM_TAP_TOP };
+    int v = (p - TM_P_VOICE) / TM_VP_N, w = (p - TM_P_VOICE) % TM_VP_N, k, o;
+    double lvl[2] = { 0, 0 }, zc[2] = { 0, 0 }, dist = 0;
+    uint32_t seed, h[2] = { 0, 0 };
+    for (seed = 1; seed <= 2; seed++)
+        for (k = 0; k < 2; k++) {
+            run_t *r = k ? &B : &A;
+            run_init(r, seed, 300);
+            r->par[TM_P_DENSITY] = 0.9f;
+            r->par[TM_P_ARC] = 1.0f;
+            for (o = TM_V_BLEEP; o <= TM_V_TICK; o++)
+                if (v >= TM_V_BLEEP && o != v) r->par[TM_PV(o, TM_VP_LEVEL)] = 0.0f;
+            r->par[p] = (float)k;
+            run(r);
+            lvl[k] += r->stem_db[TAP[v]] / 2;
+            zc[k] += r->zc[TAP[v]] / 2;
+            h[k] ^= r->hash;
+            if (k) dist += env_dist(&A, &B) / 2;
+        }
+    printf("  %-12s its stem: %.1f dB and %.0f crossings a second at 0, %.1f dB and %.0f at 1; the output's levels differ by %.3f\n",
+           PAR_NAME(p), lvl[0], zc[0], lvl[1], zc[1], dist);
+    if (v == TM_V_TICK && w != TM_VP_LEVEL) {
+        must(h[0] == h[1], "the tick's sound follows a knob");
+        return;
+    }
+    if (w == TM_VP_LEVEL)
+        must(v == TM_V_SUB ? lvl[1] > lvl[0] + 15.0      /* the sub's stem keeps the kick's rumble */
+                           : lvl[0] < -80.0 && lvl[1] > -60.0, "level at 0 is not silence, or at 1 not sound");
+    else if (w == TM_VP_ENV)
+        must(fabs(lvl[1] - lvl[0]) > 1.0 || dist > 0.02, "the envelope's two ends are alike");
+    else
+        must(zc[1] > 1.1 * zc[0] || fabs(lvl[1] - lvl[0]) > 2.0, "tune or tone: neither higher nor brighter at 1");
+}
+
 /* four hours: the level at the end is the level at the start, nothing non-finite */
 static void t_long(void)
 {
-    run_init(&A, 1, 14400);
-    A.par[TM_P_ARC] = 1.0f;
+    run_init(&A, 1, 14400);              /* the arc at 25 minutes: the itch comes, gives up and comes again */
     A.nwin = 2;
     A.win[0].from = 0; A.win[0].to = 600;
     A.win[1].from = 13800; A.win[1].to = 14400;
@@ -449,6 +605,7 @@ static void t_knob(int p)
             r->par[p] = (float)k;
             if (p == TM_P_ARC) { r->par[p] = k ? 0.9f : 0.0f; }
             if (p == TM_P_DELAY || p == TM_P_RETURN || p == TM_P_REVERB) r->par[TM_P_DENSITY] = 0.8f;
+            if (p == TM_P_PLUCK) r->par[TM_P_ROLL] = 1.0f;
             run(r);
             switch (p) {
             case TM_P_DEPTH: m = r->alive; what = "notes alive on the plate"; break;
@@ -472,12 +629,15 @@ static void t_knob(int p)
             case TM_P_REVERB: m = r->stem_db[TM_TAP_CAVERN]; what = "the cavern's level (dB)"; break;
             case TM_P_DELAY: case TM_P_RETURN: m = r->stem_db[TM_TAP_DELAY]; what = "the delay's level (dB)"; break;
             case TM_P_FILTER: m = r->hf_db; what = "level above 3 kHz (dB)"; break;
+            case TM_P_ROLL: case TM_P_PLUCK: m = r->zc[TM_TAP_SUB]; what = "crossings a second in the sub's stem"; break;
+            case TM_P_RUMBLE: m = r->stem_db[TM_TAP_RUMBLE]; what = "the rumble's level (dB)"; break;
+            case TM_P_UNZ: m = (double)e.hats; what = "hats played"; break;
             }
             if (k) hi += m / 2; else lo += m / 2;
             if (k) dist += env_dist(&A, &B) / 2;
             if (k) dist2 += env2_dist(&A, &B) / 2;
         }
-    printf("  %-8s %s: %.2f at 0, %.2f at 1; levels differ by %.3f, middle and top by %.3f\n", PAR_NAME[p], what, lo,
+    printf("  %-8s %s: %.2f at 0, %.2f at 1; levels differ by %.3f, middle and top by %.3f\n", PAR_NAME(p), what, lo,
            hi, dist, dist2);
     /* a measure in dB must move by 3; a count or a mean by a tenth of itself */
     step = strstr(what, "dB") ? 3.0 : 0.1 * (fabs(lo) > fabs(hi) ? fabs(lo) : fabs(hi)) + 1e-6;
@@ -487,7 +647,9 @@ static void t_knob(int p)
         must(up ? hi > lo + step : lo > hi + step, "the knob's measure did not move the way its name says");
     if (p == TM_P_DELAY || p == TM_P_RETURN)     /* echoes are rare: what counts is that they are there at all */
         must(hi > -42.0, "the delay is too quiet to hear with the knob up");
-    else if (p != TM_P_SYMMETRY)                 /* left against right is not in a level */
+    else if (p == TM_P_RUMBLE)
+        must(hi > -26.0 && lo < -80.0, "the rumble at 1 is not loud, or at 0 not gone");
+    else if (p != TM_P_SYMMETRY && p != TM_P_PLUCK)    /* left against right, or brighter, is not in a level */
         must(dist > 0.02 || dist2 > 0.05, "the knob's two ends sound alike");
 }
 
@@ -496,24 +658,25 @@ int main(int argc, char **argv)
     static const struct { const char *name; void (*fn)(void); } T[] = {
         { "determinism", t_determinism }, { "arc", t_arc }, { "itch", t_itch }, { "never", t_never },
         { "calls", t_calls }, { "touch", t_touch }, { "agents", t_agents }, { "corners", t_corners },
-        { "speed", t_speed }, { "long", t_long },
+        { "gives", t_gives }, { "kept", t_kept }, { "mod", t_mod }, { "speed", t_speed }, { "long", t_long },
     };
     const char *name = argc > 1 ? argv[1] : "list";
     unsigned i;
     if (!strcmp(name, "list")) {
         for (i = 0; i < sizeof T / sizeof T[0] - 1; i++)     /* "long" only when asked for */
             printf("%s\n", T[i].name);
-        for (i = 0; i < TM_NPARAM; i++)
-            printf("knob:%s\n", PAR_NAME[i]);
+        for (i = 0; i < TM_NPARAM; i++)          /* a voice's modulator knobs are in "mod" */
+            if (i < TM_P_VOICE || (i - TM_P_VOICE) % TM_VP_N < 4)
+                printf("knob:%s\n", PAR_NAME(i));
         return 0;
     }
     printf("%s\n", name);
     if (!strncmp(name, "knob:", 5)) {
         for (i = 0; i < TM_NPARAM; i++)
-            if (!strcmp(name + 5, PAR_NAME[i]))
+            if (!strcmp(name + 5, PAR_NAME(i)))
                 break;
         if (i == TM_NPARAM) { fprintf(stderr, "no knob %s\n", name + 5); return 2; }
-        t_knob((int)i);
+        if (i >= TM_P_VOICE) t_vknob((int)i); else t_knob((int)i);
     } else {
         for (i = 0; i < sizeof T / sizeof T[0]; i++)
             if (!strcmp(name, T[i].name))
