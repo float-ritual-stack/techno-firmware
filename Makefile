@@ -69,6 +69,10 @@ tour: build/render
 	@mkdir -p out
 	build/render out/tour.wav 330 $(SEED) 256 quiet=1 $(TOUR)
 
+# the tour, published beside the renders at /listen/
+preview-tour: build/render web
+	LABEL=tour EXTRA="256 $(TOUR)" tools/preview.sh 330 $(SEED)
+
 # --- the app: host simulator, browser emulator, firmware
 host: build/host/timemachine_host
 build/host/timemachine_host: $(SRC)
@@ -95,4 +99,4 @@ test: check host web
 preview: web fw build/render
 	tools/preview.sh $(SECS) $(SEED)
 
-.PHONY: all setup m0 check long tour host web fw test preview
+.PHONY: all setup m0 check long tour preview-tour host web fw test preview

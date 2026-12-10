@@ -1,7 +1,8 @@
 # TIME MACHINE // FM-1
 
 A generative hypnotic-techno firmware for the M-VAVE FM-1, on fm1-base. The spec is the source of truth for the
-concept; ask before deviating from it. `HANDOFF.md` has the milestones (M0 done; M1 is the Salience Curve).
+concept; ask before deviating from it. `HANDOFF.md` has the milestones: M0 is done by Evan's ears; M1 (the Salience
+Curve), M2 (three beds and a space) and M3 (the control surface) are built and wait for them.
 
 ## Where the project is tracked
 
@@ -18,7 +19,8 @@ deferred (Evan, 2026-12-09).
 | `app.c`, `app.h` | The fm1-base app: `app_render` (audio interrupt) calls the core; `app_frame` (main loop) is knobs and screen |
 | `fm1.toml`, `words.tsv` | Build settings; the screen reader's words |
 | `tests/basic.txt`, `tests/emu_test.mjs` | Host simulator script; the emulator's wasm under node |
-| `tools/render.c`, `tools/preview.sh` | Offline renderer with the measured report; publishes the preview site |
+| `tools/render.c`, `tools/preview.sh` | Offline renderer with the measured report (knobs, touches, CALLs and keys at given seconds); publishes the preview site |
+| `tools/checks.c` | The engine's checks without ears: determinism, the arc, the itch, the CALLs, the keys, and for every knob that its two ends differ. `build/checks list` |
 | `fm1-base/` | Submodule (pinned). Do not edit; its toolchains live in `fm1-base/.toolchain` and `.venv` |
 | `.emsdk/`, `ref/`, `build/`, `out/`, `site/` | Ignored: Emscripten, reference firmwares (RAND, AMB-1, HYP-1, DUB-1), outputs |
 
@@ -29,6 +31,8 @@ deferred (Evan, 2026-12-09).
     make fw         # build/timemachine.fwsc, with the device linker's checks (no doubles, RAM budget)
     make preview    # emulator + a 30-minute render (mp3, spectrogram, report) into site/   (SECS=, SEED=)
     make m0         # the 30-minute WAV alone, with csv logs, into out/
+    make tour       # every CALL and every kind of key in five and a half minutes (out/tour.wav); make preview-tour publishes it
+    make long       # four hours of the engine, checked (minutes; not part of make test)
 
 ## Preview
 
@@ -56,6 +60,10 @@ renders. A user service serves `site/` on 127.0.0.1:7332 (`systemctl --user stat
   catalogue on 2026-12-09. Nothing reserves it; check again at thefirmwarehub.com/submit/#check before a release.
 - **Before a release or a public push:** `words.tsv`'s `# url:` names the tailnet preview host and must become the
   public site; `fm1.toml` still lacks author, description, install, repo and screenshot (a release build refuses).
+- **The device has no libc either.** `strcmp` links on the host and not on the FM-1: `make fw` is the check.
+- **Evan's words stay his.** The CALLs' names, dates and lines and the lore pools in `app.c` are copied from
+  `ref/grief-tracker/src/data/` as written. Do not reword, soften or add to them; the machine's own lines are
+  the lower-case ones.
 - **The FIELD knobs' meanings are provisional** (DEPTH leans memory, HEAT leans tension, SPIN is the drift's
   speed): SPEC names the knobs but not what they do.
 

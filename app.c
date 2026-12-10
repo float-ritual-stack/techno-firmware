@@ -873,8 +873,13 @@ static void draw_foot(uint32_t now)
 {
     char t[24];
     cv_begin(240, 56, C_BLACK);
-    cv_text(10, 1, &FONT_XS, ui.log[0], ui.call >= 0 ? K_AMBER : C_HI);
-    cv_text(10, 17, &FONT_XS, ui.log[1], ui.call >= 0 ? K_AMBER : C_GRAY);
+    if (ui.call >= 0) {                      /* a memory sounds: its date and its line stay while it does */
+        cv_text(10, 1, &FONT_XS, CALL_YEAR[ui.call], K_AMBER);
+        cv_text(10, 17, &FONT_XS, CALL_LINE[ui.call], K_BONE);
+    } else {
+        cv_text(10, 1, &FONT_XS, ui.log[0], C_HI);
+        cv_text(10, 17, &FONT_XS, ui.log[1], C_GRAY);
+    }
     if (ui.lore && now < ui.lore_until)
         cv_text(10, 38, &FONT_T, ui.lore, K_BONE);
     else {
@@ -948,6 +953,8 @@ int app_expect(const char *what, int *got)
         *got = set_dirty;
     else if (!strcmp(what, "page"))
         *got = ui.page;
+    else if (!strcmp(what, "call"))          /* the CALL that sounds, -1: none */
+        *got = ui.call;
     else if (!strcmp(what, "deep"))
         *got = ui.deep;
     else if (!strcmp(what, "kicking"))       /* 1: a kick has played */

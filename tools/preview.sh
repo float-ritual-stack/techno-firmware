@@ -5,6 +5,7 @@
 #   site/listen/   one render per run: mp3, spectrogram, the measured report; newest first
 #   site/fw/       the firmware package, when one is built
 # tools/preview.sh [seconds=1800] [seed=1]     (make preview runs it after building the emulator and the renderer)
+#   LABEL=tour EXTRA="256 call=20:0 ..."        a named render with the renderer's own options (make preview-tour)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 SECS=${1:-1800}
@@ -12,10 +13,11 @@ SEED=${2:-1}
 COMMIT=$(git rev-parse --short HEAD)
 git diff --quiet HEAD -- . ':!fm1-base' || COMMIT="$COMMIT-dirty"
 STAMP=$(date +%Y%m%d-%H%M%S)
-NAME="$STAMP-$COMMIT-seed$SEED"
+NAME="$STAMP-$COMMIT-${LABEL:-seed$SEED}"
 mkdir -p out site/listen site/emu site/words
 
-build/render "out/$NAME.wav" "$SECS" "$SEED" > "site/listen/$NAME.txt"
+# shellcheck disable=SC2086
+build/render "out/$NAME.wav" "$SECS" "$SEED" ${EXTRA:-} > "site/listen/$NAME.txt"
 ffmpeg -v error -y -i "out/$NAME.wav" -c:a libmp3lame -b:a 128k "site/listen/$NAME.mp3"
 ffmpeg -v error -y -i "out/$NAME.wav" -lavfi "showspectrumpic=s=1200x500:legend=0:fscale=log:stop=8000:scale=log" \
     "site/listen/$NAME.png"
@@ -47,7 +49,7 @@ small{color:#8b96a1}'
     echo "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
     echo "<title>TIME MACHINE // FM-1</title><style>$CSS</style>"
     echo "<h1>TIME MACHINE // FM-1</h1><p><small>working tree at $COMMIT, published $(date '+%Y-%m-%d %H:%M %Z')</small></p>"
-    echo "<a class=big href='emu/'>Play it: the firmware in the browser<br><small>the same app as on the FM-1; click once for sound, turn K1-K4</small></a>"
+    echo "<a class=big href='emu/'>Play it: the firmware in the browser<br><small>the same app as on the FM-1; click once for sound; HOME, SEL, LFO, SEQ and FX are pages, the keys send agents</small></a>"
     echo "<a class=big href='listen/'>Listen: renders<br><small>mp3, spectrogram and the measured report per commit</small></a>"
     [ -f site/fw/timemachine.fwsc ] && echo "<a class=big href='fw/timemachine.fwsc'>Firmware package (.fwsc)<br><small>dev build, not yet run on a real FM-1</small></a>"
 } > site/index.html

@@ -124,7 +124,11 @@ expect arc 0
 wait 200000
 expect phase 1
 shot settle.png
-wait 420000
+# a CALL comes by itself: one of the memories, with its date and its line
+wait 150000
+expect call 4
+shot call.png
+wait 270000
 expect phase 3
 shot itch.png
 turn K1 1
