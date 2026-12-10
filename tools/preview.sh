@@ -24,6 +24,19 @@ ffmpeg -v error -y -i "out/$NAME.wav" -lavfi "showspectrumpic=s=1200x500:legend=
 for f in "out/$NAME.wav" "out/$NAME.wav.events.csv" "out/$NAME.wav.state.csv" "out/$NAME.wav.bars.csv"; do rm -f "$f"; done
 
 cp -r build/emu/. site/emu/
+# the emulator page's knobs: a drag whose release was lost went on turning under a bare hover. fm1-base is pinned,
+# so the published copy is mended here
+python3 - <<'PY'
+p = 'site/emu/index.html'
+s = open(p).read()
+a = "    if (!drag) return;\n    drag.acc += drag.y - e.clientY;"
+if s.count(a) == 1:
+    s = s.replace(a, "    if (!drag || !e.buttons) { drag = null; return; }\n    drag.acc += drag.y - e.clientY;")
+    s = s.replace("  k.hit.addEventListener(\"pointercancel\", end);", "  k.hit.addEventListener(\"pointercancel\", end);\n  k.hit.addEventListener(\"lostpointercapture\", end);", 1)
+    open(p, 'w').write(s)
+else:
+    print('preview: the knob patch found nothing to mend')
+PY
 cp -r web/words/. site/words/
 mkdir -p site/fonts && cp -r fm1-base/web/fonts/. site/fonts/      # the emulator page reads ../fonts/fonts.css
 if [ -f build/timemachine.fwsc ]; then mkdir -p site/fw && cp build/timemachine.fwsc site/fw/; fi

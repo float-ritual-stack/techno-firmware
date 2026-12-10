@@ -20,7 +20,10 @@
 
 enum { PG_FIELD, PG_AGENTS, PG_DRIFT, PG_PATTERN, PG_SPACE, PG_LOW, PG_FLOOR, PG_WORLD,
        PG_HITS, PG_RATCHET,  /* SEQ again, and again */
-       PG_VOICE, PG_MOD, NPAGE };
+       PG_VOICE, PG_MOD,
+       PG_MIX,               /* OCT: every voice's level on a knob of its own, and the white keys mute */
+       NPAGE };
+#define ON_VOICE (ui.page == PG_VOICE || ui.page == PG_MOD)
 #define P_SEED 255u                      /* a knob that is the seed, not an engine value */
 static const uint8_t PAGE_P[NPAGE][4] = {
     {TM_P_DEPTH, TM_P_HEAT, TM_P_SPIN, P_SEED},
@@ -35,8 +38,9 @@ static const uint8_t PAGE_P[NPAGE][4] = {
     {TM_P_RAT_KICK, TM_P_RAT_HATS, TM_P_RAT_STAB, TM_P_RAT_ROLL},
     {0, 1, 2, 3},                        /* VOICE and MOD: of the voice that is picked (page_par) */
     {4, 5, 6, 7},
+    {0, 0, 0, 0},                        /* MIX: the last four voices' levels (page_par) */
 };
-static const char *const PAGE_NAME[NPAGE] = {"FIELD", "AGENTS", "DRIFT", "PATTERN", "SPACE", "LOW", "FLOOR", "WORLD", "HITS", "RATCHET", "VOICE", "MOD"};
+static const char *const PAGE_NAME[NPAGE] = {"FIELD", "AGENTS", "DRIFT", "PATTERN", "SPACE", "LOW", "FLOOR", "WORLD", "HITS", "RATCHET", "VOICE", "MOD", "MIX"};
 static const char *const PAR_NAME[TM_P_VOICE] = {"DEPTH", "HEAT", "SPIN", "TEND", "WALK", "MUTATE", "SYMMETRY", "DECAY",
                                                  "RATE 1", "RATE 2", "RATE 3", "AMOUNT", "DENSITY", "ARC", "SWING", "DROPS",
                                                  "REVERB", "DELAY", "RETURN", "FILTER", "ROLL", "PLUCK", "RUMBLE", "UNZ",
@@ -119,6 +123,7 @@ static float space_mem[TM_SPACE_FLOATS] PLAT_POOL;   /* the delay, the cavern an
 static volatile uint8_t want_par[TM_NPARAM];
 static volatile uint32_t want_seed;      /* a seed to start from, 0: none */
 static volatile uint8_t want_run = 1;    /* PLAY: 0 stops the clock; the keys still speak */
+static volatile uint8_t want_off;        /* MIX: the voices the white keys muted, a bit each */
 static volatile uint8_t want_touch;      /* a hand was here since the last block */
 static volatile uint8_t aq[8], aq_w, aq_r;           /* keys: agent | (voice + 1) << 4, main loop to interrupt */
 static volatile uint32_t uq[32];                     /* events: type | a << 8 | b << 16, interrupt to main loop */
@@ -142,6 +147,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     for (i = 0; i < TM_NPARAM; i++)
         tm_set(&eng, (int)i, (float)want_par[i] * 0.01f);
     tm_run(&eng, want_run);
+    tm_mute(&eng, want_off);
     if (want_touch) {
         want_touch = 0;
         tm_touch(&eng);
@@ -240,7 +246,7 @@ static struct {
     uint8_t hist[TM_NSTATE][NHIST];      /* the state, one column every two seconds */
     uint32_t hist_n, hist_at;
     uint32_t touches, agents;
-    uint32_t drawn_at, calls, hand_ms, frame, m_seed, m_step, force;
+    uint32_t drawn_at, calls, hand_ms, frame, m_seed, m_step, force, run_ms, run_at;
     int32_t m_n, m_ink, m_flash;         /* the mandala: its strokes, how many are inked, the one just re-inked */
     uint32_t m_made;   /* when a hand was last here; pictures drawn */
     uint8_t redraw;
@@ -313,7 +319,9 @@ static void lower_cat(char *d, const char *s)
 static uint32_t page_par(uint32_t k)
 {
     uint32_t p = PAGE_P[ui.page][k];
-    return ui.page >= PG_VOICE ? (uint32_t)TM_PV(ui.voice, p) : p;
+    if (ui.page == PG_MIX)
+        return (uint32_t)TM_PV(3u + k, TM_VP_LEVEL);
+    return ON_VOICE ? (uint32_t)TM_PV(ui.voice, p) : p;
 }
 
 static const char *par_label(uint32_t p)
@@ -472,7 +480,7 @@ static void speak(void)
         for (k = 0; k < 4u; k++) {
             uint32_t p = page_par(k);
             text_cat(t, " ");
-            if (k == 0u && ui.page >= PG_VOICE) {
+            if (k == 0u && ON_VOICE) {
                 text_cat(t, VOICE_NAME[ui.voice]);
                 text_cat(t, ". ");
             }
@@ -524,7 +532,7 @@ static uint32_t ui_rnd(void)
 static void voice_spoke(uint32_t v, uint32_t now)
 {
     ui.lit_until[v] = now + 110u;
-    if (now >= ui.lore_next && ui_rnd() % 3u == 0u) {
+    if (want_run && now >= ui.lore_next && ui_rnd() % 3u == 0u) {
         uint32_t pool = VOICE_LORE[v][ui_rnd() & 1u];
         ui.lore = LORE[pool].s[ui_rnd() % LORE[pool].n];
         ui.lore_until = now + 9000u;
@@ -685,7 +693,7 @@ static void knob_turned(uint32_t p, int32_t e)
         want_par[p] = set.par[p];
     } else {
         was = set.par[p];
-        set.par[p] = (uint8_t)(now = clamp(was + 2 * e, 0, 100));
+        set.par[p] = (uint8_t)(now = clamp(was + e * (e > 2 || e < -2 ? 5 : e == 2 || e == -2 ? 3 : 2), 0, 100));   /* a fast hand goes further */
         want_par[p] = set.par[p];
     }
     touch();                                 /* a hand was here, whether or not the knob had room left */
@@ -733,13 +741,15 @@ static void input(void)
     for (k = 0; k < 4u; k++)
         if ((e = plat_enc((int)(EN_K1 + k))) != 0)
             knob_turned(page_par(k), e);
-    if ((e = plat_enc(EN_SELECT)) != 0)      /* on VOICE and MOD it picks the voice's character */
-        knob_turned(ui.page >= PG_VOICE ? (uint32_t)TM_PV(ui.voice, TM_VP_KIND) : (uint32_t)TM_P_TEND, e);
+    if ((e = plat_enc(EN_SELECT)) != 0)      /* on VOICE and MOD it picks the voice's character; on MIX the three top knobs are levels too */
+        knob_turned(ui.page == PG_MIX ? (uint32_t)TM_PV(0, TM_VP_LEVEL) : ON_VOICE ? (uint32_t)TM_PV(ui.voice, TM_VP_KIND) : (uint32_t)TM_P_TEND, e);
     if ((e = plat_enc(EN_PRESET)) != 0)
-        knob_turned(P_SEED, e);
-    if ((e = plat_enc(EN_ALGO)) != 0) {      /* ALGO picks the voice whose sound VOICE and MOD show */
+        knob_turned(ui.page == PG_MIX ? (uint32_t)TM_PV(1, TM_VP_LEVEL) : P_SEED, e);
+    if ((e = plat_enc(EN_ALGO)) != 0 && ui.page == PG_MIX)
+        knob_turned((uint32_t)TM_PV(2, TM_VP_LEVEL), e);
+    else if (e != 0) {                       /* ALGO picks the voice whose sound VOICE and MOD show */
         touch();
-        if (ui.page < PG_VOICE)
+        if (!ON_VOICE)
             ui.page = PG_VOICE;
         pick_voice((uint32_t)((int32_t)ui.voice + TM_NV * 64 + e));
     }
@@ -771,6 +781,8 @@ static void input(void)
         go_page(PG_VOICE);
     if (down >> B_ENV & 1u)
         go_page(PG_MOD);
+    if (down & (1u << B_OCTDN | 1u << B_OCTUP))
+        go_page(PG_MIX);
     /* FX and SEQ: a tap is the page, a hold is the deep view while it is held */
     if ((btn >> B_FX & 1u) && !ui.deep && now - ui.down_at[B_FX] >= 350u) {
         ui.deep = 1;
@@ -808,7 +820,7 @@ static void input(void)
             say("SAVE", "FAILED", 1);
     }
     if (down & ~(1u << B_HOME | 1u << B_SEL | 1u << B_LFO | 1u << B_FX | 1u << B_SEQ | 1u << B_SAVE | 1u << B_ARP
-                 | 1u << B_EDIT | 1u << B_ENV | 1u << B_GLO | 1u << B_REC | 1u << B_PLAY))
+                 | 1u << B_EDIT | 1u << B_ENV | 1u << B_GLO | 1u << B_REC | 1u << B_PLAY | 1u << B_OCTDN | 1u << B_OCTUP))
         say("NOTHING HERE", "YET", 1);
 
     /* keys: black is an agent, white a voice */
@@ -833,20 +845,24 @@ static void input(void)
             if (ui.agent >= 0) {
                 send_agent((uint32_t)ui.agent, (int32_t)(k % TM_NV));
                 ui.agent_used = 1;
+            } else if (ui.page == PG_MIX) {  /* on MIX a white key takes its voice out, and lets it back */
+                want_off ^= (uint8_t)(1u << k % TM_NV);
+                touch();
+                say(VOICE_NAME[k % TM_NV], want_off >> k % TM_NV & 1u ? "MUTED" : "BACK", 0);
             } else {
                 send_agent(TM_A_CHORD, (int32_t)(k % TM_NV));    /* alone: the voice speaks once */
-                if (ui.page >= PG_VOICE)     /* and on VOICE and MOD it is the one they show */
+                if (ON_VOICE)     /* and on VOICE and MOD it is the one they show */
                     pick_voice(k % TM_NV);
             }
         }
 
     events(now);
     for (k = 0; k < sizeof WHITE; k++)       /* a voice that spoke lights its keys; a held agent lights them all */
-        if (ui.agent >= 0 || now < ui.lit_until[k % TM_NV])
+        if (ui.agent >= 0 || (ui.page == PG_MIX ? !(want_off >> k % TM_NV & 1u) : now < ui.lit_until[k % TM_NV]))
             lit |= 1u << WHITE[k];
     pages = ui.page == PG_FIELD ? 1u << B_HOME : ui.page == PG_AGENTS ? 1u << B_SEL : ui.page == PG_DRIFT ? 1u << B_LFO
             : ui.page == PG_PATTERN || ui.page == PG_HITS || ui.page == PG_RATCHET ? 1u << B_SEQ : ui.page == PG_SPACE ? 1u << B_FX : ui.page == PG_LOW ? 1u << B_ARP
-            : ui.page == PG_FLOOR ? 1u << B_GLO : ui.page == PG_WORLD ? 1u << B_REC : ui.page == PG_VOICE ? 1u << B_EDIT : 1u << B_ENV;
+            : ui.page == PG_FLOOR ? 1u << B_GLO : ui.page == PG_WORLD ? 1u << B_REC : ui.page == PG_VOICE ? 1u << B_EDIT : ui.page == PG_MIX ? 1u << B_OCTUP | 1u << B_OCTDN : 1u << B_ENV;
     ui.btn = btn;
     ui.keys = keys;
     plat_glow(1);
@@ -859,7 +875,7 @@ void app_input_only(void) { input(); }
 /* with the itch, things on the screen sit a pixel or two off their grid */
 static int32_t off_grid(uint32_t i)
 {
-    uint32_t h = (i * 2654435761u) ^ (plat_ms() / 700u * 40503u);
+    uint32_t h = (i * 2654435761u) ^ (ui.run_ms / 700u * 40503u);
     int32_t m = (int32_t)(eng.itch * 3.99f);
     h ^= h >> 13;
     return m ? (int32_t)(h % (uint32_t)(2 * m + 1)) - m : 0;
@@ -956,6 +972,30 @@ static void draw_knobs(void)
         cv_rect(x, 132, 50, 3, C_LINE);
         cv_rect(x, 132, p == P_SEED ? (int32_t)set.seed * 50 / 999 : (int32_t)set.par[p] / 2, 3, accent());
     }
+}
+
+/* MIX: seven voices, seven knobs. The middle is the voice as it is; a muted one stands hollow */
+static void draw_mix(void)
+{
+    static const char *const KNOB[TM_NV] = {"SEL", "PRE", "ALG", "K1", "K2", "K3", "K4"};
+    uint32_t i, now = plat_ms();
+    char t[8];
+    for (i = 0; i < TM_NV; i++) {
+        int32_t x = 4 + (int32_t)i * 34, v = set.par[TM_PV(i, TM_VP_LEVEL)], h = v * 80 / 100;
+        int off = want_off >> i & 1u;
+        cv_text(x, 2, &FONT_T, VOICE_NAME[i], off ? C_DIM : now < ui.lit_until[i] ? C_WHITE : C_GRAY);
+        cv_rect(x, 16, 28, 82, C_LINE);
+        cv_rect(x + 1, 17, 26, 80, C_BLACK);
+        if (off)
+            cv_text(x + 3, 36, &FONT_T, "MUTE", K_AMBER);
+        else
+            cv_rect(x + 2, 97 - h, 24, h, now < ui.lit_until[i] ? C_WHITE : accent());
+        cv_rect(x, 56, 28, 1, C_DIM);        /* the middle: as it is */
+        int_text(v, t);
+        cv_text(x, 102, &FONT_XS, t, off ? C_DIM : C_WHITE);
+        cv_text(x, 120, &FONT_T, KNOB[i], C_GRAY);
+    }
+    cv_text(4, 133, &FONT_T, "WHITE KEYS MUTE", C_DIM);
 }
 
 /* the state's last minutes, a column every two seconds */
@@ -1060,7 +1100,7 @@ static void draw_low(void)
     cv_rect(48, 71, 186, 6, C_LINE);
     cv_rect(48, 71, w, 6, C_DIM);
     for (s = 0; (int32_t)s * 6 < w; s++)     /* it rolls */
-        cv_rect(48 + (int32_t)s * 6 + (int32_t)((plat_ms() / 90u) % 6u), 71, 2, 6, accent());
+        cv_rect(48 + (int32_t)s * 6 + (int32_t)((ui.run_ms / 90u) % 6u), 71, 2, 6, accent());
 }
 
 /* FLOOR: the tempo, the stab loop as it is this phrase, the clap */
@@ -1485,8 +1525,9 @@ static void draw_main(void)
     char t[40], u[12];
     uint32_t i;
     cv_begin(240, 144, C_BLACK);
-    ui.frame++;
-    if (!ui.deep && (plat_ms() - ui.hand_ms > 20000u || ui.force)) {
+    if (want_run)                            /* stopped, the pictures stand too */
+        ui.frame++;
+    if (!ui.deep && ((want_run && plat_ms() - ui.hand_ms > 20000u) || ui.force)) {
         draw_idle();
         cv_blit(0, 36);
         return;
@@ -1537,9 +1578,12 @@ static void draw_main(void)
             draw_world();
         else if (ui.page == PG_VOICE)
             draw_voice();
-        else
+        else if (ui.page == PG_MOD)
             draw_mod();
-        draw_knobs();
+        if (ui.page == PG_MIX)
+            draw_mix();
+        else
+            draw_knobs();
     }
     cv_blit(0, 36);
 }
@@ -1594,6 +1638,11 @@ void app_frame(void)
         ui.msg_until = 0;
         ui.redraw = 1;
     }
+    if (want_run)                            /* the pictures' own clock: it stands while stopped */
+        ui.run_ms += now - ui.run_at;
+    ui.run_at = now;
+    if (!want_run)
+        ui.hist_at = now;
     if (now - ui.hist_at >= 2000u) {         /* the state's history, for the graph */
         ui.hist_at = now;
         for (i = 0; i < TM_NSTATE; i++)

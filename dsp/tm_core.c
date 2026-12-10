@@ -1075,10 +1075,12 @@ static void ctrl_tick(tm_engine *e)
     itch_to = e->arc_ticks ? tm_clamp((a - 0.72f) * (1.0f / 0.28f), 0.0f, 1.0f) : 0.0f;
     settle_to = tm_clamp((a - 0.12f) * (1.0f / 0.28f), 0.0f, 1.0f);
     /* a touch drains it in a few seconds: relief. Giving up takes about a minute and a half */
-    e->itch += (itch_to - e->itch) * (e->gave ? 0.00003f : 0.0005f);
-    if (e->gave && (e->itch < 0.02f || itch_to > e->itch))
-        e->gave = 0;
-    e->settle += (settle_to - e->settle) * 0.0002f;
+    if (e->run) {                        /* stopped, the machine holds still: nothing of its own moves */
+        e->itch += (itch_to - e->itch) * (e->gave ? 0.00003f : 0.0005f);
+        if (e->gave && (e->itch < 0.02f || itch_to > e->itch))
+            e->gave = 0;
+        e->settle += (settle_to - e->settle) * 0.0002f;
+    }
     ph = e->call >= 0 || e->phase_hold > 0 ? TM_PH_CALL : itch_to > 0.0f ? TM_PH_ITCH : a < 0.12f ? TM_PH_FIDGET : TM_PH_SETTLE;
     if (ph != e->phase) {
         e->phase = ph;
@@ -1088,7 +1090,8 @@ static void ctrl_tick(tm_engine *e)
     for (i = 0; i < TM_ITCH; i++) {
         float s = 0.0f;
         for (k = 0; k < 3; k++) {
-            e->slow[i][k].ph += (uint32_t)((float)e->slow[i][k].inc * e->lfo_rate[k]);
+            if (e->run)
+                e->slow[i][k].ph += (uint32_t)((float)e->slow[i][k].inc * e->lfo_rate[k]);
             s += MIX[k] * tm_sin(e->slow[i][k].ph);
         }
         e->bias_s[i] += (e->bias[i] - e->bias_s[i]) * 0.002f;   /* a turned knob arrives in about a second */
@@ -1138,7 +1141,10 @@ static void ctrl_tick(tm_engine *e)
     e->h_hold = e->vp[TM_V_HATS][TM_VP_TONE] < 0.33f ? 3u : e->vp[TM_V_HATS][TM_VP_TONE] < 0.67f ? 1u : 0u;
 
     for (i = 0; i < TM_NV; i++) {
-        float to = e->mute[i] > 0 ? 0.0f : 1.0f;
+        float to;
+        if (e->off >> i & 1u)            /* a hand holds it out */
+            e->mute[i] = 2;
+        to = e->mute[i] > 0 ? 0.0f : 1.0f;
         if (!e->run) {                   /* stopped: the sub and the pad sound only while a key holds them open */
             if (e->aud[i] > 0)
                 e->aud[i]--;
@@ -1154,12 +1160,14 @@ static void ctrl_tick(tm_engine *e)
 
     e->s_hz += (e->s_hz_to - e->s_hz) * 0.004f;
     e->pump = 0.40f + 0.35f * en;
-    e->heat_t++;
-    e->heat *= 0.99998f;                 /* it cools in about half a minute */
-    if (e->heat < 0.4f)
-        e->woke = 0;
-    e->brk += (e->brk_to - e->brk) * 0.0010f;
-    e->rise += (e->rise_to - e->rise) * (e->rise_to > e->rise ? 0.0006f : 0.004f);
+    if (e->run) {
+        e->heat_t++;
+        e->heat *= 0.99998f;             /* it cools in about half a minute */
+        if (e->heat < 0.4f)
+            e->woke = 0;
+        e->brk += (e->brk_to - e->brk) * 0.0010f;
+        e->rise += (e->rise_to - e->rise) * (e->rise_to > e->rise ? 0.0006f : 0.004f);
+    }
     e->st_open = tm_clamp(0.35f + 0.5f * en - 0.45f * e->brk + 0.9f * e->rise + 0.6f * e->wall, 0.08f, 1.4f);
     e->drive_now += (e->drive * (1.0f + 0.35f * e->wall + 0.25f * e->heat) - e->drive_now) * 0.01f;
     /* the world: louder in a break, in a build, and with the itch */
@@ -1197,7 +1205,7 @@ static void ctrl_tick(tm_engine *e)
     e->mf_open = k;
 
     /* the maintenance sweep: every cell loses life, slower when memory is high */
-    life_d = e->life_scale / ((18.0f + 40.0f * me) * e->ctrl_rate);
+    life_d = e->run ? e->life_scale / ((18.0f + 40.0f * me) * e->ctrl_rate) : 0.0f;
     for (i = 0; i < TM_NCELL; i++)
         if (e->life[i] > 0.0f) {
             e->life[i] -= life_d;
@@ -1447,6 +1455,15 @@ void tm_agent(tm_engine *e, int agent, int voice)
         break;
     }
     tm_emit(e, TM_EV_AGENT, agent, voice);
+}
+
+void tm_mute(tm_engine *e, uint32_t mask)
+{
+    int i;
+    for (i = 0; i < TM_NV; i++)
+        if ((e->off >> i & 1u) && !(mask >> i & 1u))
+            e->mute[i] = 0;              /* back at once */
+    e->off = mask;
 }
 
 void tm_run(tm_engine *e, int on)

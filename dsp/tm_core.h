@@ -169,6 +169,7 @@ typedef struct {
     float vp[TM_NV][4];
     float mf_v;                          /* the master filter's place now, 0..1: its knob and the modulators on it */
     int mf_mod;
+    uint32_t off;                        /* voices a hand has muted: a bit each, until it lets them back */
     int run;                             /* 0: stopped. The clock stands, the drones step back, the keys still speak */
     float run_g;
     int aud[TM_NV];                      /* stopped: control ticks a spoken sub or pad is still open */
@@ -276,6 +277,7 @@ void tm_space(tm_engine *e, float *mem, uint32_t n);        /* lend n zeroed flo
 void tm_render(tm_engine *e, float *l, float *r, int n);   /* overwrites l and r, any n */
 /* the player's side; call them where tm_render is called (the audio interrupt), never beside it */
 void tm_set(tm_engine *e, int param, float v);             /* TM_P_*, 0..1 */
+void tm_mute(tm_engine *e, uint32_t mask);                 /* a bit a voice: silent until the bit is gone */
 void tm_run(tm_engine *e, int on);                         /* stop and start the clock */
 void tm_touch(tm_engine *e);                               /* a hand: the itch drains, new decisions, the arc restarts */
 void tm_reseed(tm_engine *e, uint32_t seed);               /* new decisions from here on; what sounds, stays */
