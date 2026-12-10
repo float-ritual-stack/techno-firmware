@@ -225,7 +225,9 @@ static struct {
     uint8_t hist[TM_NSTATE][NHIST];      /* the state, one column every two seconds */
     uint32_t hist_n, hist_at;
     uint32_t touches, agents;
-    uint32_t drawn_at, calls, hand_ms, frame;   /* when a hand was last here; pictures drawn */
+    uint32_t drawn_at, calls, hand_ms, frame, m_seed, m_step, force;
+    int32_t m_n, m_ink, m_flash;         /* the mandala: its strokes, how many are inked, the one just re-inked */
+    uint32_t m_made;   /* when a hand was last here; pictures drawn */
     uint8_t redraw;
 } ui;
 
@@ -517,6 +519,7 @@ static void events(uint32_t now)
         t[0] = 0;
         switch (type) {
         case TM_EV_SEED: case TM_EV_ECHO: case TM_EV_MUTATE:
+            ui.m_flash = -2;                 /* one stroke of the mandala is inked again */
             ui.last_ev = (uint8_t)type;
             ui.last_a = (uint8_t)a;
             ui.last_b = (uint8_t)b;
@@ -608,6 +611,7 @@ static void events(uint32_t now)
                 text_cat(t, "the clock stops.");
             break;
         case TM_EV_WALL:
+            ui.m_seed++;                     /* the page turns */
             text_cat(t, a == 1u ? "you woke it." : a == 2u ? "relief. the floor slams back." : a == 3u
                         ? "it went dark. it comes back changed." : a == 4u ? "the memory lets go. the wall." : "the wall.");
             break;
@@ -1230,7 +1234,213 @@ static void draw_field(void)
     }
     if (dark)
         cv_text(CX - text_w(&FONT_T, "NOBODY CAME") / 2, 60, &FONT_T, "NOBODY CAME", K_BONE);
-    else if (eng.gate < 0.5f)
+}
+
+/* The scenes below are Evan's journal pages: dot-grid marker drawings. Their rules are his: the pen moves dot to
+ * dot, lines echo lines, and everything mirrors. The music holds the pen. */
+#define J_TEAL RGB(25, 181, 200)
+#define J_BLUE RGB(31, 111, 208)
+#define J_MAG RGB(230, 57, 155)
+#define J_YEL RGB(247, 204, 40)
+#define J_ORA RGB(240, 130, 40)
+#define J_PUR RGB(120, 70, 230)
+#define J_ROSE RGB(255, 120, 170)
+#define J_MAROON RGB(190, 50, 80)
+#define J_GREEN RGB(120, 200, 70)
+#define J_DOT RGB(43, 45, 54)
+
+static void pen(int32_t x0, int32_t y0, int32_t x1, int32_t y1, uint16_t c)
+{
+    cv_line(x0, y0, x1, y1, c);
+    if (x0 == x1)
+        cv_line(x0 + 1, y0, x1 + 1, y1, c);
+    else
+        cv_line(x0, y0 + 1, x1, y1 + 1, c);
+}
+
+/* the mandala: strokes in one quadrant, in units of eight pixels from the centre, ring by ring outward */
+#define M_MAX 110
+static struct { int8_t u0, v0, u1, v1; uint8_t col; } m_st[M_MAX];
+
+static void m_add(int32_t u0, int32_t v0, int32_t u1, int32_t v1, uint32_t col)
+{
+    if (ui.m_n < M_MAX && (u0 != u1 || v0 != v1)) {
+        m_st[ui.m_n].u0 = (int8_t)u0; m_st[ui.m_n].v0 = (int8_t)v0;
+        m_st[ui.m_n].u1 = (int8_t)u1; m_st[ui.m_n].v1 = (int8_t)v1;
+        m_st[ui.m_n++].col = (uint8_t)col;
+    }
+}
+
+static void m_side(uint32_t *h, int32_t r, int32_t lim, int32_t across, uint32_t col)
+{
+    int32_t p = 0;
+    while (p < lim) {
+        int32_t len;
+        *h = hash_u(*h + 0x9E3779B9u);
+        len = 1 + (int32_t)(*h % 3u);
+        if (p + len > lim)
+            len = lim - p;
+        if ((*h >> 4 & 7u) == 0u)            /* a spur to the next ring: lines echo lines, and sometimes touch */
+            across ? m_add(p, r, p, r + 1, col) : m_add(r, p, r + 1, p, col);
+        else if ((*h >> 8 & 3u) != 0u)       /* a dash; one time in four the pen lifts */
+            across ? m_add(p, r, p + len, r, col) : m_add(r, p, r, p + len, col);
+        p += len + (int32_t)(*h >> 12 & 1u);
+    }
+}
+
+static void m_make(void)
+{
+    uint32_t h = hash_u(ui.m_seed * 2246822519u + (uint32_t)set.seed), off = h & 3u;
+    int32_t r;
+    ui.m_n = 0;
+    m_add(0, 1, 1, 1, off);                  /* the square at the centre */
+    m_add(1, 0, 1, 1, off);
+    for (r = 2; r <= 14; r++) {
+        uint32_t col = ((uint32_t)r / 2u + off + (h >> (r & 15) & 1u)) & 3u;
+        int32_t lim = r < 8 ? r : 8, cut;
+        h = hash_u(h + (uint32_t)r);
+        cut = r <= 8 && (h & 3u) != 0u;      /* the corner is cut at forty-five degrees, three times in four */
+        m_side(&h, r, lim - cut, 0, col);
+        if (r <= 8) {
+            m_side(&h, r, r - cut, 1, col);
+            if (cut)
+                m_add(r, r - 1, r - 1, r, col);
+        } else if ((h >> 6 & 3u) == 0u) {    /* past the page's height: an arrowhead on the axis */
+            m_add(r, 0, r + 1, 1, col);
+        }
+    }
+    ui.m_made = ui.m_seed + 1u;
+    ui.m_ink = 0;
+}
+
+static void draw_mandala(void)
+{
+    static const uint16_t PAL[3][4] = {{J_TEAL, J_BLUE, J_MAG, J_YEL}, {J_ROSE, K_BONE, J_MAROON, J_ORA},
+                                       {J_BLUE, J_ORA, J_PUR, J_GREEN}};
+    const uint16_t *pal = PAL[ui.m_seed % 3u];
+    int32_t i, x, y;
+    if (ui.m_made != ui.m_seed + 1u)
+        m_make();
+    while (ui.m_step != eng.step) {          /* every stab that sounds inks a stroke */
+        ui.m_step++;
+        if (eng.step - ui.m_step > 64u)
+            ui.m_step = eng.step;
+        if ((eng.st_mask >> (ui.m_step & 15u) & 1u) && ui.m_ink < ui.m_n)
+            ui.m_ink++;
+    }
+    if (ui.m_flash == -2 && ui.m_ink > 2) {  /* the plate moved: one stroke is drawn again, a dot further or nearer */
+        i = (int32_t)(ui_rnd() % (uint32_t)ui.m_ink);
+        if (m_st[i].u0 == m_st[i].u1 && m_st[i].v1 > m_st[i].v0 + 1)
+            m_st[i].v1--;
+        else if (m_st[i].v0 == m_st[i].v1 && m_st[i].u1 > m_st[i].u0 + 1)
+            m_st[i].u1--;
+        else
+            m_st[i].col = (uint8_t)((m_st[i].col + 1u) & 3u);
+        ui.m_flash = i;
+    }
+    for (y = 0; y < 144; y += 8)             /* the paper's dots */
+        for (x = 0; x < 240; x += 8)
+            cv_rect(x, y, 1, 1, J_DOT);
+    for (i = 0; i < ui.m_ink; i++) {
+        uint16_t c = i == ui.m_flash || i == ui.m_ink - 1 ? C_WHITE : pal[m_st[i].col];
+        int32_t a = m_st[i].u0 * 8, b = m_st[i].v0 * 8, d = m_st[i].u1 * 8, e = m_st[i].v1 * 8;
+        pen(120 + a, 72 + b, 120 + d, 72 + e, c);
+        pen(120 - a, 72 + b, 120 - d, 72 + e, c);
+        pen(120 + a, 72 - b, 120 + d, 72 - e, c);
+        pen(120 - a, 72 - b, 120 - d, 72 - e, c);
+    }
+    if (ui.m_flash >= 0 && !(ui.frame & 7u))
+        ui.m_flash = -1;
+    cv_rect(119, 71, 3, 3, eng.duck > 0.3f ? C_WHITE : pal[3]);      /* the dot at the centre beats */
+}
+
+/* the loom: sixteen bars for sixteen steps, and the window that rolls along them */
+static void draw_loom(void)
+{
+    uint32_t i, play = (eng.step + 15u) % 16u;
+    float t = (float)(eng.step & 63u) * (1.0f / 64.0f);
+    for (i = 0; i < 16u; i++) {
+        int32_t x = (int32_t)i * 15, top = 36 + (int32_t)(31.0f * fm_sin_turns(t + (float)i * (1.0f / 16.0f)));
+        int32_t hit = (int32_t)(eng.st_mask >> i & 1u);
+        uint16_t bar = i == play ? K_BONE : eng.wall > 0.3f && ((i ^ ui.frame) & 1u) ? J_ORA : J_YEL;
+        cv_rect(x + 1, 0, 13, top, bar);
+        cv_rect(x + 1, top + 72, 13, 144 - top - 72, bar);
+        cv_rect(x + 1, top, 13, 72, K_BONE);                         /* the window: paper */
+        cv_rect(x, 0, 2, 144, J_MAG);
+        cv_rect(x + 13, 0, 2, 144, J_MAG);
+        cv_rect(x, top, 15, 2, J_MAG);
+        cv_rect(x, top + 14, 15, 2, J_MAG);
+        cv_rect(x, top + 56, 15, 2, J_MAG);
+        cv_rect(x, top + 70, 15, 2, J_MAG);
+        if (eng.hat_mask >> i & 1u)
+            cv_rect(x + 6, top + 18, 3, 36, J_BLUE);
+        cv_rect(x + 6, top + 5, 3, 7, hit ? J_ORA : J_DOT);
+        cv_rect(x + 6, top + 61, 3, 7, hit ? J_ORA : J_DOT);
+    }
+}
+
+/* the plus page: pluses, two fields of dots, and hatched circles that overlap */
+static int32_t venn_own(int32_t x, int32_t y, const int32_t (*c)[3])
+{
+    int32_t k;
+    for (k = 0; k < 5; k++) {
+        int32_t dx = x - c[k][0], dy = y - c[k][1];
+        if (dx * dx + dy * dy < c[k][2] * c[k][2])
+            return k + 1;
+    }
+    return 0;
+}
+
+static void draw_venn(void)
+{
+    /* blue hatch, blue hatch, pink upright hatch, dots, dots: the first that holds a point owns it */
+    static const int16_t HOME[5][3] = {{104, 56, 32}, {168, 98, 26}, {136, 80, 36}, {58, 48, 46}, {198, 104, 44}};
+    int32_t c[5][3], k, x, y, sw = (int32_t)(10.0f * eng.duck + 8.0f * eng.brk);
+    for (k = 0; k < 5; k++) {
+        float ph = (float)(ui.frame % 600u) * (1.0f / 600.0f) + (float)k * 0.21f;
+        c[k][0] = HOME[k][0] + (int32_t)(10.0f * fm_sin_turns(ph));
+        c[k][1] = HOME[k][1] + (int32_t)(7.0f * fm_sin_turns(ph * 2.0f + 0.3f));
+        c[k][2] = HOME[k][2] + (k < 3 ? sw : sw / 2);
+    }
+    for (y = 3; y < 144; y += 6)
+        for (x = 3; x < 240; x += 6) {
+            k = venn_own(x, y, c);
+            if (k >= 4)
+                cv_rect(x, y, 2, 2, J_ROSE);
+        }
+    for (y = 2; y < 144; y += 6)             /* the hatch runs until another circle takes the page */
+        for (x = 0; x < 240; x += 4) {
+            k = venn_own(x, y, c);
+            if (k == 1 || k == 2)
+                cv_rect(x, y, 4, 2, J_TEAL);
+        }
+    for (x = 2; x < 240; x += 6)
+        for (y = 0; y < 144; y += 4)
+            if (venn_own(x, y, c) == 3)
+                cv_rect(x, y, 2, 4, RGB(255, 160, 205));
+    for (y = 8; y < 144; y += 16)            /* a plus on a border loses the arms that cross it */
+        for (x = 8; x < 240; x += 16) {
+            if (venn_own(x, y, c))
+                continue;
+            if (!venn_own(x - 6, y, c)) cv_rect(x - 5, y, 5, 2, J_PUR);
+            if (!venn_own(x + 6, y, c)) cv_rect(x, y, 6, 2, J_PUR);
+            if (!venn_own(x, y - 6, c)) cv_rect(x, y - 5, 2, 5, J_PUR);
+            if (!venn_own(x, y + 6, c)) cv_rect(x, y, 2, 6, J_PUR);
+        }
+}
+
+static void draw_idle(void)
+{
+    uint32_t sc = ui.force;
+    if (!sc)
+        sc = eng.dark != 0 || eng.itch > 0.35f ? 4u
+           : eng.wall > 0.3f || eng.rise > 0.3f || eng.heat > 0.5f ? 2u
+           : eng.brk > 0.5f || ui.call >= 0 ? 3u : 1u;
+    if (sc == 4u) draw_field();
+    else if (sc == 2u) draw_loom();
+    else if (sc == 3u) draw_venn();
+    else draw_mandala();
+    if (eng.gate < 0.5f && eng.dark == 0)
         cv_rect(0, 0, 240, 144, C_BLACK);    /* the hole */
 }
 
@@ -1240,8 +1450,8 @@ static void draw_main(void)
     uint32_t i;
     cv_begin(240, 144, C_BLACK);
     ui.frame++;
-    if (!ui.deep && plat_ms() - ui.hand_ms > 20000u) {
-        draw_field();
+    if (!ui.deep && (plat_ms() - ui.hand_ms > 20000u || ui.force)) {
+        draw_idle();
         cv_blit(0, 36);
         return;
     }
@@ -1388,6 +1598,8 @@ int app_expect(const char *what, int *got)
         *got = ui.calls > 0;
     else if (!strcmp(what, "deep"))
         *got = ui.deep;
+    else if (!strncmp(what, "scene", 5))     /* scene1..4: show that idle scene now (mandala, loom, plus page, field) */
+        *got = (int)(ui.force = (uint32_t)(what[5] - '0'));
     else if (!strcmp(what, "kicking"))       /* 1: a kick has played */
         *got = seen_kicks > 0u;
     else if (!strcmp(what, "sounding"))      /* 1: the plate has a living note */

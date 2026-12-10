@@ -228,6 +228,17 @@ expect kick.depth 60
 expect kick.shape 50
 expect tick.level 70
 
-# nobody at the knobs: the field
-wait 25000
+# nobody at the knobs: the journal's pages, held by the music
+wait 40000
+expect scene1 1
+wait 300
+shot mandala.png
+expect scene2 2
+wait 300
+shot loom.png
+expect scene3 3
+wait 300
+shot venn.png
+expect scene4 4
+wait 300
 shot field.png
