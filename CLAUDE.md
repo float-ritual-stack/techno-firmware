@@ -3,6 +3,13 @@
 A generative hypnotic-techno firmware for the M-VAVE FM-1, on fm1-base. `SPEC.md` is the source of truth for the
 concept; ask before deviating from it. `HANDOFF.md` has the milestones (M0 done; M1 is the Salience Curve).
 
+## Where the project is tracked
+
+The ep0ch outline `techno-firmware` (this folder's `.ep0ch` binds it). Its page `[[TIME MACHINE // FM-1]]` shows
+what waits on Evan, the milestones, ideas, decisions and listening notes; "How we work on TIME MACHINE" there has
+the conventions. The outline's `[[spec]]` is the copy to edit; `SPEC.md` is its snapshot. Firmware Hub listing is
+deferred (Evan, 2026-12-09).
+
 ## Layout (the fm1-base app convention, as RAND and AMB-1 use it)
 
 | Path | What |
