@@ -279,6 +279,7 @@ void tm_render(tm_engine *e, float *l, float *r, int n);   /* overwrites l and r
 void tm_set(tm_engine *e, int param, float v);             /* TM_P_*, 0..1 */
 void tm_mute(tm_engine *e, uint32_t mask);                 /* a bit a voice: silent until the bit is gone */
 void tm_run(tm_engine *e, int on);                         /* stop and start the clock */
+void tm_hand(tm_engine *e);                                /* a hand on a knob: the itch drains, and nothing else answers */
 void tm_touch(tm_engine *e);                               /* a hand: the itch drains, new decisions, the arc restarts */
 void tm_reseed(tm_engine *e, uint32_t seed);               /* new decisions from here on; what sounds, stays */
 void tm_call(tm_engine *e, int which);                     /* a CALL at the next bar (TM_CALL_*) */

@@ -1174,9 +1174,9 @@ static void ctrl_tick(tm_engine *e)
     e->si_lfo.ph += e->si_lfo.inc;
     e->wn_lfo.ph += e->wn_lfo.inc;
     e->si_hz = 300.0f * tm_exp2(0.5f + 0.5f * tm_sin(e->si_lfo.ph) + 0.35f * e->rise);
-    e->si_lvl = e->run_g * e->par[TM_P_SIREN] * (0.02f + 0.14f * e->brk + 0.05f * e->itch + 0.04f * te * te);
-    e->dm_lvl = e->run_g * e->par[TM_P_DOOM] * (0.07f + 0.10f * e->brk + 0.06f * e->itch + 0.14f * e->wall);
-    e->wn_lvl = e->run_g * e->par[TM_P_WIND] * (0.015f + 0.06f * e->brk + 0.16f * e->rise + 0.05f * e->wall);
+    e->si_lvl = e->run_g * e->par[TM_P_SIREN] * (0.5f + 2.0f * e->par[TM_P_SIREN] * e->par[TM_P_SIREN]) * (0.02f + 0.14f * e->brk + 0.05f * e->itch + 0.04f * te * te);
+    e->dm_lvl = e->run_g * e->par[TM_P_DOOM] * (0.5f + 2.0f * e->par[TM_P_DOOM] * e->par[TM_P_DOOM]) * (0.07f + 0.10f * e->brk + 0.06f * e->itch + 0.14f * e->wall);
+    e->wn_lvl = e->run_g * e->par[TM_P_WIND] * (0.5f + 2.0f * e->par[TM_P_WIND] * e->par[TM_P_WIND]) * (0.015f + 0.05f * e->par[TM_P_WIND] * e->par[TM_P_WIND] + 0.06f * e->brk + 0.16f * e->rise + 0.05f * e->wall);
     e->wn_f = 6.2831853f * 350.0f * tm_exp2(1.2f + 1.2f * tm_sin(e->wn_lfo.ph) + 2.2f * e->rise) / e->sr;
     if (e->wn_f > 0.9f)
         e->wn_f = 0.9f;
@@ -1189,9 +1189,9 @@ static void ctrl_tick(tm_engine *e)
     e->f_q = 1.25f - 0.6f * te;
 
     /* the space follows its knobs; settled, the delay's washes lengthen */
-    e->d_fb = tm_clamp(0.36f + 0.48f * e->par[TM_P_DELAY] + 0.07f * e->settle, 0.0f, 0.90f);
+    e->d_fb = tm_clamp(0.36f + 0.48f * e->par[TM_P_DELAY] + 0.07f * e->settle + 0.16f * (me - 0.5f), 0.0f, 0.90f);   /* memory: the tails grow */
     e->d_ret = 0.15f + 1.1f * e->par[TM_P_RETURN];
-    e->rv_g = 0.78f + 0.16f * e->par[TM_P_REVERB];
+    e->rv_g = tm_clamp(0.78f + 0.16f * e->par[TM_P_REVERB] + 0.10f * (me - 0.5f), 0.5f, 0.96f);
     e->rv_send = 0.10f + 0.90f * e->par[TM_P_REVERB];
     e->rv_damp = 0.55f - 0.25f * e->settle;
     e->rm_gain = (0.20f + 0.16f * en) * e->vgain[TM_V_KICK] * vp_lvl(e->par[TM_P_RUMBLE], 4.0f);
@@ -1298,6 +1298,8 @@ static void par_apply(tm_engine *e, int p)
         e->w_cross = 0.55f - 0.5f * (1.0f - v);
         e->w_pp = 0.5f * v * v;
         break;
+    case TM_P_WALK: case TM_P_MUTATE: e->bars_to_pad = 1; break;           /* the next bar shows what the turn did */
+    case TM_P_CLAP: e->clap_on = v >= 0.5f; break;                        /* at once; the phrase decides again later */
     case TM_P_DECAY: e->life_scale = tm_exp2(2.0f - 4.0f * v); break;      /* 1/4 .. 4 times as long */
     case TM_P_ARC:                       /* 10 to 40 minutes; the top of the knob is never */
         e->arc_ticks = v > 0.995f ? 0u : (uint32_t)((10.0f + 30.0f * v) * 60.0f * e->ctrl_rate);
@@ -1347,6 +1349,17 @@ void tm_set(tm_engine *e, int param, float v)
         return;
     e->par[param] = v;
     par_apply(e, param);
+}
+
+void tm_hand(tm_engine *e)
+{
+    e->since = 0;
+    e->gave = 0;
+    e->dark = 0;
+    if (e->itch > 0.5f && e->wall < 0.5f && !e->relief)
+        e->relief = 2;
+    if (e->call < 0 && e->call_bars < 30)
+        e->call_bars = 30;
 }
 
 void tm_touch(tm_engine *e)

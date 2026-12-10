@@ -413,7 +413,7 @@ static void t_corners(void)
         must(A.peak < 0.9001, "peak over the ceiling at a knob corner");
     }
     printf("  14 knob settings (all low, all high, random, random corners), 4 minutes each: rms %.1f to %.1f dB\n", lo, hi);
-    must(lo > -22.0 && hi < -3.0, "level outside -22..-3 dB at some knob setting");   /* DRIVE at full is a brick, on purpose */
+    must(lo > -22.0 && hi < -2.5, "level outside -22..-2.5 dB at some knob setting");   /* DRIVE at full is a brick, on purpose */
 }
 
 /* nobody comes: the itch holds for a quarter of the arc, gives up by itself, and comes again. No hand is counted */
