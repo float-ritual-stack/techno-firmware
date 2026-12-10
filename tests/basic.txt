@@ -5,7 +5,10 @@ shot boot.png
 expect seed 1
 expect depth 50
 expect heat 50
-expect spin 0
+expect spin 50
+expect filter 100
+expect page 0
+expect space 1
 # it plays by itself: the pad from the first second, the kick after the four-bar intro
 wav intro.wav
 wait 9000
@@ -24,12 +27,78 @@ wait 30
 expect heat 30
 turn K3 2
 wait 30
-expect spin 2
+expect spin 54
 turn K4 3
 wait 30
 expect seed 4
 shot knobs.png
-# SAVE keeps them across a power cycle
+# SELECT tends from any page
+turn SELECT 3
+wait 30
+expect tend 56
+# a page a button; the same button again goes back to FIELD
+tap SEL
+wait 60
+expect page 1
+turn K1 -5
+wait 30
+expect walk 40
+shot agents.png
+tap SEL
+wait 60
+expect page 0
+tap LFO
+wait 60
+expect page 2
+turn K4 -50
+wait 30
+expect amount 0
+shot drift.png
+tap FX
+wait 60
+expect page 4
+turn K1 10
+wait 30
+expect reverb 70
+shot space.png
+tap SEQ
+wait 60
+expect page 3
+shot pattern.png
+# held, SEQ shows the plate and FX the state's graph; the page stays
+press SEQ
+wait 500
+expect deep 2
+shot plate.png
+release SEQ
+wait 60
+expect deep 0
+expect page 3
+press FX
+wait 500
+expect deep 1
+shot graph.png
+release FX
+wait 60
+expect deep 0
+expect page 3
+# keys: a black key is an agent, a white key a voice. DROP (the fifth black key) on the kick: four bars without it
+key b4 down
+wait 60
+tapkey w0
+wait 60
+key b4 up
+wait 60
+expect agents 1
+expect kick_out 4
+shot drop.png
+wait 9000
+expect kick_out 0
+# a white key alone: its voice speaks once
+tapkey w4
+wait 60
+expect agents 2
+# SAVE keeps the settings across a power cycle
 tap SAVE
 wait 30
 expect dirty 0
@@ -38,8 +107,28 @@ wait 600
 expect seed 4
 expect depth 60
 expect heat 30
-expect spin 2
+expect spin 54
+expect walk 40
+expect reverb 70
+expect amount 0
 wav after.wav
 wait 3000
 wavstop
 expect peak_db_min -30
+# the arc, at its shortest (ten minutes): left alone it settles, then the itch comes; a touch drains it
+tap SEQ
+wait 60
+turn K2 -25
+wait 30
+expect arc 0
+wait 200000
+expect phase 1
+shot settle.png
+wait 420000
+expect phase 3
+shot itch.png
+turn K1 1
+wait 15000
+expect itch 0
+expect phase 0
+shot relief.png

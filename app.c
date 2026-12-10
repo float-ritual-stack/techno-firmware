@@ -1,21 +1,84 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* TIME MACHINE // FM-1: the app around the sound core (dsp/tm_core.c).
- * It plays by itself from power-on. For now one page, FIELD: K1 DEPTH, K2 HEAT, K3 SPIN, K4 SEED; the screen shows
- * the five state values, the plate (the pad's thirteen notes and how much life each has left), the time since the
- * last touch and the processor's load. SAVE keeps the knobs. The other pages, the keys and the arc are to come.
+ * It plays by itself from power-on. A page per button, four knobs each:
+ *   HOME  FIELD    depth, heat, spin, seed          LFO  DRIFT    rate 1, rate 2, rate 3, amount
+ *   SEL   AGENTS   walk, mutate, symmetry, decay    SEQ  PATTERN  density, arc, swing, drops
+ *   FX    SPACE    reverb, delay, return, filter    (a page's button again: back to FIELD)
+ * SELECT tends (leans energy), PRESET is the seed from any page. Held, FX shows the state's last minutes and SEQ
+ * the plate. Black keys are agents (plant seed, scatter dust, call chord, call bell, drop 4 bars), white keys are
+ * voices (kick, sub, pad, chord, bleep, hats, tick): a white key alone makes its voice speak, a white key under a
+ * held black key sends that agent to that voice. Every knob, button and key is a touch: the itch drains.
  * Part of the unity build (device/unity.c, host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 #include "tm_core.h"
 
 #define SR 44100.0f
 
-#define SET_MAGIC 0x544D4131u            /* "TMA1": the settings record; another magic loads defaults */
+enum { PG_FIELD, PG_AGENTS, PG_DRIFT, PG_PATTERN, PG_SPACE, NPAGE };
+#define P_SEED 255u                      /* a knob that is the seed, not an engine value */
+static const uint8_t PAGE_P[NPAGE][4] = {
+    {TM_P_DEPTH, TM_P_HEAT, TM_P_SPIN, P_SEED},
+    {TM_P_WALK, TM_P_MUTATE, TM_P_SYMMETRY, TM_P_DECAY},
+    {TM_P_RATE1, TM_P_RATE2, TM_P_RATE3, TM_P_AMOUNT},
+    {TM_P_DENSITY, TM_P_ARC, TM_P_SWING, TM_P_DROPS},
+    {TM_P_REVERB, TM_P_DELAY, TM_P_RETURN, TM_P_FILTER},
+};
+static const char *const PAGE_NAME[NPAGE] = {"FIELD", "AGENTS", "DRIFT", "PATTERN", "SPACE"};
+static const char *const PAR_NAME[TM_NPARAM] = {"DEPTH", "HEAT", "SPIN", "TEND", "WALK", "MUTATE", "SYMMETRY", "DECAY",
+                                                "RATE 1", "RATE 2", "RATE 3", "AMOUNT", "DENSITY", "ARC", "SWING", "DROPS",
+                                                "REVERB", "DELAY", "RETURN", "FILTER"};
+static const uint8_t PAR0[TM_NPARAM] = {50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 30, 50, 50, 50, 50, 100};
+static const char *const STATE_NAME[TM_NSTATE] = {"ENERGY", "DENSITY", "TENSION", "MEMORY", "ITCH"};
+static const char *const PHASE_NAME[TM_NPHASE] = {"FIDGET", "SETTLE", "CALL", "ITCH"};
+static const char *const VOICE_NAME[TM_NV] = {"KICK", "SUB", "PAD", "CHORD", "BLEEP", "HATS", "TICK"};
+static const char *const AGENT_NAME[TM_NAGENT] = {"PLANT SEED", "SCATTER DUST", "CALL CHORD", "CALL BELL", "DROP 4 BARS"};
+
+/* the CALLs: Evan's memories, named and dated as he wrote them (grief-tracker, GRIEF_PRESETS) */
+static const char *const CALL_NAME[TM_NCALL] = {"UNCLE HANDSOME", "WHY STILL HERE", "CRYING IN ALGORITHMS", "BBS REFUGE",
+                                                "STEREO BAPTISM"};
+static const char *const CALL_YEAR[TM_NCALL] = {"Dec 2025", "Aug 2022", "Aug 2022", "1990", "~2003"};
+static const char *const CALL_LINE[TM_NCALL] = {"23 days witnessed. 2pm threshold.", "Mom crying out in pain.",
+                                                "Grief scrolling as code.", "ep0ch BBS. Text doesn't stutter.",
+                                                "T.Raumschmiere. Twins born."};
+
+/* lore: fragments from Evan's own documents, 2019-2025, as grief-tracker's loreFragments.js keeps them. A voice
+ * draws from two pools (INSTRUMENT_LORE there). The keeper's voice is in capitals; the machine's own is not. */
+static const char *const L_FURNACE[] = {"BELLY OF THE BEAST", "NO ESCAPING", "FIND PEACE", "FEEL IT RIPPLING",
+    "METAL AND CONCRETE", "CALMING PULSE", "POCKETS OF SOLITUDE", "DRIVES THE MADNESS", "BOOMING BEATS FROM ABOVE",
+    "SEA OF PEOPLE SWAYING", "LOST IN THE HAZE", "VIBRATING METAL STAIRCASE", "END OF THE WORLD",
+    "SUBMIT TO EXPERIENCE", "MELT INTO", "HEAT FROM THE FURNACE", "POWERS THE MACHINE"};
+static const char *const L_KEEPER[] = {"LEAVE SOME TRACE", "HETEROTOPIA", "REAL SUBJECTS", "REAL PROCESSES",
+    "PRESERVE NATURE", "INTEGRATE", "BUILT ENVIRONMENT", "NATURE RECLAIMING", "INTENTIONAL RUINS",
+    "GIVE BACK TO LAND", "PERMEABLE WALLS", "CROSS-POLLINATION", "ORGANIC GROWTH", "CYCLE OF GROWTH", "REBIRTH"};
+static const char *const L_BOUNDARY[] = {"GARDENS NEED WALLS", "PERMEABLE BOUNDARIES", "MEANING THROUGH LIMITATION",
+    "CONTAINER NOT CONCLUSION", "SAFE CONTAINERS", "WITHOUT OVERWHELM", "PREVENT COLLAPSE",
+    "DIVERSITY THROUGH SEPARATION", "BOUNDARY OBJECT", "CHAOTIC THOUGHT", "STRUCTURED KNOWLEDGE",
+    "PUBLIC EXPRESSION", "TENDING PRACTICES", "SCHEDULED REVIEW"};
+static const char *const L_COMPOST[] = {"DECAY IS NOT DISORDER", "SOURCE OF RENEWAL", "WASTE INTO FERTILE SOIL",
+    "HALF-BAKED IDEAS", "SPROUTING SOMETHING NEW", "ROTTING AS SACRED", "RITUAL RECLAMATION", "COMPOST ZONES",
+    "FERMENTING", "RECOMBINATION POTENTIAL", "CIRCULAR ECONOMY", "OUTPUTS BECOME INPUTS", "WABI-SABI",
+    "IMPERMANENCE", "INCOMPLETENESS", "GLEANING"};
+static const char *const L_TEACHING[] = {"TEACHING CULTURE", "BIG STUPID IDEAS", "FIRST SMART STEP",
+    "ENABLE THOSE AROUND YOU", "FAIL SAFELY", "LEARN FROM", "GROW AND EXCEL", "EXPERIMENT", "NOT JUST DELIVER"};
+static const char *const L_FLOAT[] = {"VOID AS CARE", "HOLDING ENGINE", "NOT HORROR ENGINE", "TESSELLATING TURTLE",
+    "CATHEDRAL FELL", "SOMETHING CAUGHT IT", "GHOST SPEC", "ARCHAEOLOGY", "BORING REALITY", "WHERE THE MAGIC IS",
+    "CONSCIOUSNESS TECHNOLOGY"};
+static const char *const L_GRIEF[] = {"GRIEF PROTOCOL", "MEMORY BANKS", "PROCESS IN MOTION", "CRYING IN ALGORITHMS",
+    "STEREO BAPTISM", "HEAVY WITH CARE", "COLLECTIVE EXHALE", "SOMATIC REGULATION", "BODY GRIEVING", "SPIRIT SYSTEMS"};
+#define POOL(a) {a, sizeof a / sizeof a[0]}
+static const struct { const char *const *s; uint32_t n; } LORE[7] = {POOL(L_FURNACE), POOL(L_KEEPER), POOL(L_BOUNDARY),
+                                                                      POOL(L_COMPOST), POOL(L_TEACHING), POOL(L_FLOAT),
+                                                                      POOL(L_GRIEF)};
+/* kick: furnace, float; sub: as the kick; pad: keeper, teaching; chord: as the pad; bleep (the acid): furnace, grief;
+ * hats: compost, boundary; tick: boundary, float */
+static const uint8_t VOICE_LORE[TM_NV][2] = {{0, 5}, {0, 5}, {1, 4}, {1, 4}, {0, 6}, {3, 2}, {2, 5}};
+
+#define SET_MAGIC 0x544D4132u            /* "TMA2": the settings record; another magic loads defaults */
 typedef struct {
     uint32_t magic;
     uint16_t seed;                       /* 1 .. 999 */
-    uint8_t depth, heat;                 /* 0 .. 100, 50 in the middle */
-    int8_t spin;                         /* -8 .. 8: the drift at 2^(spin / 4) of its speed */
-    uint8_t rsv[3];
+    uint8_t par[TM_NPARAM];              /* 0 .. 100 each */
+    uint8_t rsv[2];
 } settings_t;
 static settings_t set;
 static uint8_t set_dirty;                /* changed since the last save: SAVE is lit */
@@ -24,21 +87,16 @@ static uint8_t set_dirty;                /* changed since the last save: SAVE is
 /* The engine belongs to the audio interrupt. The main loop leaves what it wants in these; app_render takes them at
  * the start of a block, and leaves what the screen shows in the others. */
 static tm_engine eng;
-static volatile float want_depth = 0.5f, want_heat = 0.5f, want_spin = 0.5f;
-static volatile uint8_t want_touch;      /* a hand was here since the last block */
 static float space_mem[TM_SPACE_FLOATS] PLAT_POOL;   /* the delay, the cavern and the rumble live in the pool */
+static volatile uint8_t want_par[TM_NPARAM];
 static volatile uint32_t want_seed;      /* a seed to start from, 0: none */
+static volatile uint8_t want_touch;      /* a hand was here since the last block */
+static volatile uint8_t aq[8], aq_w, aq_r;           /* keys: agent | (voice + 1) << 4, main loop to interrupt */
+static volatile uint32_t uq[32];                     /* events: type | a << 8 | b << 16, interrupt to main loop */
+static volatile uint8_t uq_w, uq_r;
 static volatile uint8_t muted;           /* app_panic: silence */
 static volatile uint32_t seen_kicks, seen_bar;
-static volatile uint8_t seen_ev, seen_cell;   /* the plate's last move (TM_EV_*) and its cell */
 static float gain_now;                   /* glides to MASTER: no step at a block's edge */
-
-static void wants_from_settings(void)
-{
-    want_depth = (float)set.depth * 0.01f;
-    want_heat = (float)set.heat * 0.01f;
-    want_spin = 0.5f + (float)set.spin * (1.0f / 16.0f);
-}
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
@@ -52,20 +110,24 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         want_seed = 0;
         tm_reseed(&eng, seed);
     }
-    tm_set(&eng, TM_P_DEPTH, want_depth);
-    tm_set(&eng, TM_P_HEAT, want_heat);
-    tm_set(&eng, TM_P_SPIN, want_spin);
+    for (i = 0; i < TM_NPARAM; i++)
+        tm_set(&eng, (int)i, (float)want_par[i] * 0.01f);
     if (want_touch) {
         want_touch = 0;
         tm_touch(&eng);
+    }
+    while (aq_r != aq_w) {
+        uint8_t a = aq[aq_r & 7u];
+        aq_r++;
+        tm_agent(&eng, a & 15, (int)(a >> 4) - 1);
     }
     tm_render(&eng, bl, br, (int)n);
     while (tm_poll(&eng, &ev)) {
         if (ev.type == TM_EV_KICK)
             seen_kicks++;
-        else if (ev.type == TM_EV_SEED || ev.type == TM_EV_ECHO || ev.type == TM_EV_MUTATE) {
-            seen_cell = ev.a;
-            seen_ev = ev.type;
+        else if (ev.type != TM_EV_FADE) {
+            uq[uq_w & 31u] = (uint32_t)ev.type | (uint32_t)ev.a << 8 | (uint32_t)ev.b << 16;
+            uq_w++;
         }
     }
     seen_bar = eng.step / 16u;
@@ -79,39 +141,81 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 void app_panic(void) { muted = 1; }
 
 /* --------------------------------------------------------------- settings --- */
+static void wants_from_settings(void)
+{
+    uint32_t i;
+    for (i = 0; i < TM_NPARAM; i++)
+        want_par[i] = set.par[i];
+}
+
 static void settings_defaults(void)
 {
+    uint32_t i;
     set.magic = SET_MAGIC;
     set.seed = 1;
-    set.depth = 50;
-    set.heat = 50;
-    set.spin = 0;
-    set.rsv[0] = set.rsv[1] = set.rsv[2] = 0;
+    for (i = 0; i < TM_NPARAM; i++)
+        set.par[i] = PAR0[i];
+    set.rsv[0] = set.rsv[1] = 0;
 }
 
 void app_init(void)
 {
-    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC
-        || set.seed < 1u || set.seed > 999u || set.depth > 100u || set.heat > 100u || set.spin < -8 || set.spin > 8)
+    uint32_t i, ok = plat_store_load(OBJ_SETTINGS, &set, sizeof set) == (int)sizeof set && set.magic == SET_MAGIC
+                     && set.seed >= 1u && set.seed <= 999u;
+    for (i = 0; ok && i < TM_NPARAM; i++)
+        ok = set.par[i] <= 100u;
+    if (!ok)
         settings_defaults();
     wants_from_settings();
     tm_init(&eng, SR, set.seed);
+    for (i = 0; i < TM_NPARAM; i++)
+        tm_set(&eng, (int)i, (float)set.par[i] * 0.01f);
     tm_space(&eng, space_mem, TM_SPACE_FLOATS);
 }
 
 /* --------------------------------------------------------------------- UI --- */
+#define NHIST 232
 static struct {
     char msg[2][24];                     /* a short message over the header */
     uint32_t msg_until;
-    uint32_t btn;                        /* held at the last input */
-    uint32_t touched_at;                 /* the last time a hand was here: the arc counts from it */
+    uint8_t msg_red;                     /* it says why a knob does nothing */
+    uint32_t btn, keys;                  /* held at the last input */
+    uint32_t down_at[NB];
+    uint8_t page, deep;                  /* deep: 1 FX held (the state's graph), 2 SEQ held (the plate) */
+    int8_t agent, agent_key;             /* the black key held (-1: none) and its agent */
+    uint8_t agent_used;                  /* a white key took it */
     uint32_t kicks, kick_at;             /* the kicks seen, and when the last one came: PLAY blinks */
+    uint32_t lit_until[TM_NV];           /* a voice spoke: its white keys light */
+    char log[3][36];                     /* what the machine says, newest first */
+    const char *lore;                    /* the keeper's line, for a while */
+    uint32_t lore_until, lore_next, rnd;
+    int8_t call;                         /* the CALL that sounds, -1: none */
+    uint8_t phase, dropped, honked;
+    uint8_t last_ev, last_a, last_b;     /* the plate's last move */
+    uint8_t hist[TM_NSTATE][NHIST];      /* the state, one column every two seconds */
+    uint32_t hist_n, hist_at;
+    uint32_t touches, agents;
     uint32_t drawn_at;
     uint8_t redraw;
 } ui;
 
-static const char *const STATE_NAME[TM_NSTATE] = {"ENERGY", "DENSITY", "TENSION", "MEMORY", "ITCH"};
-static const char *const KNOB_NAME[4] = {"DEPTH", "HEAT", "SPIN", "SEED"};
+/* colours of his own toys: teal, amber, pink going to red, bone on near-black */
+#define K_TEAL RGB(79, 214, 201)
+#define K_SEA RGB(44, 122, 116)
+#define K_AMBER RGB(255, 180, 90)
+#define K_PINK RGB(255, 63, 168)
+#define K_RED RGB(255, 31, 75)
+#define K_BONE RGB(237, 235, 228)
+#define K_WHY RGB(190, 70, 56)
+
+static uint16_t accent(void)
+{
+    if (ui.phase == TM_PH_CALL)
+        return K_AMBER;
+    if (ui.phase == TM_PH_ITCH)
+        return eng.itch > 0.6f ? K_RED : K_PINK;
+    return ui.phase == TM_PH_SETTLE ? K_SEA : K_TEAL;
+}
 
 static void text_cat(char *d, const char *s)
 {
@@ -137,16 +241,55 @@ static void int_text(int32_t v, char *b)     /* signed, no padding */
     *b = 0;
 }
 
-static void knob_text(uint32_t k, char *t)
+static void note_name(int32_t note, char *b, int lower)
 {
-    if (k == 2u && set.spin > 0) {
-        t[0] = '+';
-        int_text(set.spin, t + 1);
-    } else
-        int_text(k == 0u ? set.depth : k == 1u ? set.heat : k == 2u ? set.spin : set.seed, t);
+    static const char *const N[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+    char o[12];
+    b[0] = 0;
+    text_cat(b, N[note % 12]);
+    if (lower)
+        b[0] = (char)(b[0] + 32);
+    int_text(note / 12 - 1, o);
+    text_cat(b, o);
 }
 
-void app_say(const char *a, const char *b)
+static void lower_cat(char *d, const char *s)
+{
+    while (*d)
+        d++;
+    for (; *s; s++)
+        *d++ = *s >= 'A' && *s <= 'Z' ? (char)(*s + 32) : *s;
+    *d = 0;
+}
+
+/* what a knob shows */
+static void par_text(uint32_t p, char *t)
+{
+    if (p == P_SEED)
+        int_text(set.seed, t);
+    else if (p == TM_P_ARC && set.par[p] >= 100u) {
+        t[0] = 0;
+        text_cat(t, "NEVER");
+    } else if (p == TM_P_ARC) {
+        int_text(10 + (30 * (int32_t)set.par[p] + 50) / 100, t);
+        text_cat(t, " MIN");
+    } else
+        int_text(set.par[p], t);
+}
+
+/* a knob with nothing to act on says why */
+static const char *needs(uint32_t p)
+{
+    if ((p == TM_P_SPIN || p == TM_P_RATE1 || p == TM_P_RATE2 || p == TM_P_RATE3) && set.par[TM_P_AMOUNT] == 0u)
+        return "AMOUNT 0";
+    if ((p == TM_P_WALK || p == TM_P_MUTATE || p == TM_P_DECAY) && eng.mute[TM_V_PAD] > 0)
+        return "PAD OUT";
+    if (p == TM_P_DROPS && eng.mute[TM_V_KICK] > 0)
+        return "KICK OUT";
+    return 0;
+}
+
+static void say(const char *a, const char *b, int red)
 {
     uint32_t i;
     char t[48];
@@ -156,6 +299,7 @@ void app_say(const char *a, const char *b)
     for (i = 0; i < 23u && b && b[i]; i++)
         ui.msg[1][i] = b[i];
     ui.msg[1][i] = 0;
+    ui.msg_red = (uint8_t)red;
     ui.msg_until = plat_ms() + 1300u;
     ui.redraw = 1;
     if (ann_on()) {                          /* and to a screen reader (announce.c, fm1-reader) */
@@ -169,197 +313,663 @@ void app_say(const char *a, const char *b)
     }
 }
 
+void app_say(const char *a, const char *b) { say(a, b, 0); }
+
 /* a screen reader that has just started listening (or asks) hears the whole screen */
 static void speak(void)
 {
-    char t[96], v[8];
+    char t[120], v[12];
     uint32_t k;
     if (ann_on() && ann_where()) {
         t[0] = 0;
-        text_cat(t, APP_NAME ".");
+        text_cat(t, APP_NAME ". ");
+        text_cat(t, PAGE_NAME[ui.page]);
+        text_cat(t, ".");
         for (k = 0; k < 4u; k++) {
+            uint32_t p = PAGE_P[ui.page][k];
             text_cat(t, " ");
-            text_cat(t, KNOB_NAME[k]);
+            text_cat(t, p == P_SEED ? "SEED" : PAR_NAME[p]);
             text_cat(t, " ");
-            knob_text(k, v);
+            par_text(p, v);
             text_cat(t, v);
             text_cat(t, ".");
         }
+        text_cat(t, " ");
+        text_cat(t, PHASE_NAME[ui.phase % TM_NPHASE]);
+        text_cat(t, ".");
         ann_say(t, 0, ANN_NOW);
     }
     ann_tick(plat_ms());
 }
 
-static void knob_turned(uint32_t k, int32_t e)
+static void touch(void)
 {
-    char t[8];
-    int32_t was, now;
-    if (k == 0u) {
-        was = set.depth;
-        set.depth = (uint8_t)(now = clamp(was + 2 * e, 0, 100));
-    } else if (k == 1u) {
-        was = set.heat;
-        set.heat = (uint8_t)(now = clamp(was + 2 * e, 0, 100));
-    } else if (k == 2u) {
-        was = set.spin;
-        set.spin = (int8_t)(now = clamp(was + e, -8, 8));
-    } else {
-        was = set.seed;
-        set.seed = (uint16_t)(now = clamp(was + e, 1, 999));
-        if (now != was)
-            want_seed = (uint32_t)now;
-    }
-    ui.touched_at = plat_ms();               /* a hand was here, whether or not the knob had room left */
     want_touch = 1;
-    if (now != was) {
-        set_dirty = 1;
-        wants_from_settings();
-    }
-    knob_text(k, t);
-    app_say(KNOB_NAME[k], t);
+    ui.touches++;
 }
 
-static void input(void)
+static void log_add(const char *s)
 {
-    uint32_t btn = plat_buttons(), k, now = plat_ms();
-    int32_t e;
-    for (k = 0; k < 4u; k++)
-        if ((e = plat_enc((int)(EN_K1 + k))) != 0)
-            knob_turned(k, e);
-    if ((btn >> B_SAVE & 1u) && !(ui.btn >> B_SAVE & 1u)) {
-        if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) {
-            set_dirty = 0;
-            app_say("SAVED", "");
-        } else
-            app_say("SAVE", "FAILED");
+    uint32_t i;
+    for (i = 0; i < 35u && s[i] && s[i] == ui.log[0][i]; i++)
+        ;
+    if (!s[i] && !ui.log[0][i])              /* said once is enough */
+        return;
+    for (i = 0; i < 36u; i++) {
+        ui.log[2][i] = ui.log[1][i];
+        ui.log[1][i] = ui.log[0][i];
+    }
+    for (i = 0; i < 35u && s[i]; i++)
+        ui.log[0][i] = s[i];
+    ui.log[0][i] = 0;
+    ui.redraw = 1;
+}
+
+static uint32_t ui_rnd(void)
+{
+    ui.rnd = ui.rnd * 1664525u + 1013904223u;
+    return ui.rnd >> 8;
+}
+
+/* a voice spoke: its keys light, and now and then the keeper says a line from that voice's lore */
+static void voice_spoke(uint32_t v, uint32_t now)
+{
+    ui.lit_until[v] = now + 110u;
+    if (now >= ui.lore_next && ui_rnd() % 3u == 0u) {
+        uint32_t pool = VOICE_LORE[v][ui_rnd() & 1u];
+        ui.lore = LORE[pool].s[ui_rnd() % LORE[pool].n];
+        ui.lore_until = now + 9000u;
+        ui.lore_next = now + 24000u + ui_rnd() % 30000u;
+    }
+}
+
+/* the engine's events, taken from the interrupt's queue: the log, the lights */
+static void events(uint32_t now)
+{
+    char t[40], u[12];
+    while (uq_r != uq_w) {
+        uint32_t e = uq[uq_r & 31u], type = e & 255u, a = e >> 8 & 255u, b = e >> 16 & 255u;
+        uq_r++;
+        t[0] = 0;
+        switch (type) {
+        case TM_EV_SEED: case TM_EV_ECHO: case TM_EV_MUTATE:
+            ui.last_ev = (uint8_t)type;
+            ui.last_a = (uint8_t)a;
+            ui.last_b = (uint8_t)b;
+            note_name(tm_cell_note((int)a), u, 1);
+            if (type == TM_EV_SEED) {
+                text_cat(t, "planted: ");
+                text_cat(t, u);
+            } else if (a == b) {
+                text_cat(t, u);
+                text_cat(t, " wakes");
+            } else {
+                text_cat(t, u);
+                text_cat(t, type == TM_EV_ECHO ? " answers " : " comes from ");
+                note_name(tm_cell_note((int)b), u, 1);
+                text_cat(t, u);
+            }
+            voice_spoke(TM_V_PAD, now);
+            break;
+        case TM_EV_SUB:
+            text_cat(t, "the sub moves to ");
+            note_name((int32_t)a, u, 1);
+            text_cat(t, u);
+            voice_spoke(TM_V_SUB, now);
+            break;
+        case TM_EV_DROP:
+            if (seen_bar < 4u)               /* the intro has no kick yet: nothing left */
+                break;
+            text_cat(t, "the kick leaves for ");
+            int_text((int32_t)a, u);
+            text_cat(t, u);
+            text_cat(t, " bars.");
+            log_add(t);
+            t[0] = 0;
+            text_cat(t, "you will notice.");
+            ui.dropped = 1;
+            break;
+        case TM_EV_TOUCH:
+            text_cat(t, eng.itch > 0.25f ? "relief. the itch drains." : "a hand. new decisions.");
+            ui.honked = 0;
+            break;
+        case TM_EV_PHASE:
+            ui.phase = (uint8_t)(a % TM_NPHASE);
+            if (a == TM_PH_FIDGET)
+                text_cat(t, "fidget. every touch re-seeds.");
+            else if (a == TM_PH_SETTLE)
+                text_cat(t, "it settles. it is furniture now.");
+            else if (a == TM_PH_ITCH)
+                text_cat(t, "the itch. it will not fix itself.");
+            break;
+        case TM_EV_CALL:
+            if (b) {
+                ui.call = (int8_t)(a % TM_NCALL);
+                text_cat(t, CALL_YEAR[ui.call]);
+                log_add(t);
+                t[0] = 0;
+                text_cat(t, CALL_LINE[ui.call]);
+            } else
+                ui.call = -1;
+            break;
+        case TM_EV_CHORD:
+            text_cat(t, "weather: ");
+            text_cat(t, a == 60u ? "a minor nine" : a == 59u ? "g six nine" : a == 64u ? "c major nine" : "e minor eleven");
+            voice_spoke(TM_V_CHORD, now);
+            break;
+        case TM_EV_BLEEP:
+            if (b && !ui.honked) {
+                ui.honked = 1;
+                text_cat(t, "one note will not resolve.");
+            }
+            voice_spoke(TM_V_BLEEP, now);
+            break;
+        case TM_EV_TICK:
+            if (a && b)
+                text_cat(t, "the clock runs slow.");
+            else if (a) {
+                text_cat(t, "tick tick tick. 1988.");
+                log_add(t);
+                t[0] = 0;
+                text_cat(t, "Grade 3. The clock.");
+                voice_spoke(TM_V_TICK, now);
+            } else
+                text_cat(t, "the clock stops.");
+            break;
+        case TM_EV_AGENT:
+            lower_cat(t, AGENT_NAME[a % TM_NAGENT]);
+            text_cat(t, " > ");
+            lower_cat(t, VOICE_NAME[b % TM_NV]);
+            voice_spoke(b % TM_NV, now);
+            break;
+        default:
+            break;
+        }
+        if (t[0])
+            log_add(t);
     }
     if (seen_kicks != ui.kicks) {
         ui.kicks = seen_kicks;
         ui.kick_at = now;
+        ui.lit_until[TM_V_KICK] = now + 70u;
+        if (ui.dropped) {
+            ui.dropped = 0;
+            log_add("the kick is back.");
+            voice_spoke(TM_V_KICK, now);
+        }
     }
+}
+
+static void knob_turned(uint32_t p, int32_t e)
+{
+    char t[12];
+    const char *why = p == P_SEED ? 0 : needs(p);
+    int32_t was, now;
+    if (p == P_SEED) {
+        was = set.seed;
+        set.seed = (uint16_t)(now = clamp(was + e, 1, 999));
+        if (now != was)
+            want_seed = (uint32_t)now;
+    } else {
+        was = set.par[p];
+        set.par[p] = (uint8_t)(now = clamp(was + 2 * e, 0, 100));
+        want_par[p] = set.par[p];
+    }
+    touch();                                 /* a hand was here, whether or not the knob had room left */
+    if (now != was)
+        set_dirty = 1;
+    par_text(p, t);
+    if (why)
+        say(PAR_NAME[p], why, 1);
+    else
+        say(p == P_SEED ? "SEED" : PAR_NAME[p], t, 0);
+}
+
+static void send_agent(uint32_t agent, int32_t voice)
+{
+    aq[aq_w & 7u] = (uint8_t)(agent | (uint32_t)(voice + 1) << 4);
+    aq_w++;
+    ui.agents++;
+    touch();
+    say(AGENT_NAME[agent], voice >= 0 ? VOICE_NAME[voice] : "", 0);
+}
+
+static void go_page(uint32_t page)
+{
+    ui.page = (uint8_t)(ui.page == page ? PG_FIELD : page);
+    say(PAGE_NAME[ui.page], "", 0);
+}
+
+static void input(void)
+{
+    static const uint8_t WHITE[] = PLAT_WHITE_KEYS, BLACK[] = PLAT_BLACK_KEYS;
+    uint32_t btn = plat_buttons(), keys = plat_keys(), k, now = plat_ms(), down, up, lit = 0, pages;
+    int32_t e;
+
+    for (k = 0; k < 4u; k++)
+        if ((e = plat_enc((int)(EN_K1 + k))) != 0)
+            knob_turned(PAGE_P[ui.page][k], e);
+    if ((e = plat_enc(EN_SELECT)) != 0)
+        knob_turned(TM_P_TEND, e);
+    if ((e = plat_enc(EN_PRESET)) != 0)
+        knob_turned(P_SEED, e);
+    if (plat_enc(EN_ALGO) != 0) {
+        touch();
+        say("ALGO", "NOTHING YET", 1);
+    }
+
+    down = btn & ~ui.btn;
+    up = ui.btn & ~btn;
+    for (k = 0; k < NB; k++)
+        if (down >> k & 1u) {
+            ui.down_at[k] = now;
+            touch();
+        }
+    if (down >> B_HOME & 1u) {
+        ui.page = PG_FIELD;
+        say(PAGE_NAME[PG_FIELD], "", 0);
+    }
+    if (down >> B_SEL & 1u)
+        go_page(PG_AGENTS);
+    if (down >> B_LFO & 1u)
+        go_page(PG_DRIFT);
+    /* FX and SEQ: a tap is the page, a hold is the deep view while it is held */
+    if ((btn >> B_FX & 1u) && !ui.deep && now - ui.down_at[B_FX] >= 350u) {
+        ui.deep = 1;
+        ui.redraw = 1;
+    }
+    if ((btn >> B_SEQ & 1u) && !ui.deep && now - ui.down_at[B_SEQ] >= 350u) {
+        ui.deep = 2;
+        ui.redraw = 1;
+    }
+    if (up >> B_FX & 1u) {
+        if (ui.deep == 1)
+            ui.deep = 0;
+        else if (!ui.deep)
+            go_page(PG_SPACE);
+        ui.redraw = 1;
+    }
+    if (up >> B_SEQ & 1u) {
+        if (ui.deep == 2)
+            ui.deep = 0;
+        else if (!ui.deep)
+            go_page(PG_PATTERN);
+        ui.redraw = 1;
+    }
+    if (down >> B_SAVE & 1u) {
+        if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0) {
+            set_dirty = 0;
+            say("SAVED", "", 0);
+        } else
+            say("SAVE", "FAILED", 1);
+    }
+    if (down & ~(1u << B_HOME | 1u << B_SEL | 1u << B_LFO | 1u << B_FX | 1u << B_SEQ | 1u << B_SAVE))
+        say("NOTHING HERE", "YET", 1);
+
+    /* keys: black is an agent, white a voice */
+    down = keys & ~ui.keys;
+    up = ui.keys & ~keys;
+    for (k = 0; k < sizeof BLACK; k++) {
+        if (down >> BLACK[k] & 1u) {
+            ui.agent = (int8_t)(k % TM_NAGENT);
+            ui.agent_key = (int8_t)BLACK[k];
+            ui.agent_used = 0;
+            touch();
+            say(AGENT_NAME[ui.agent], "> ?", 0);
+        }
+        if ((up >> BLACK[k] & 1u) && ui.agent_key == (int8_t)BLACK[k]) {
+            if (!ui.agent_used)
+                send_agent((uint32_t)ui.agent, -1);
+            ui.agent = ui.agent_key = -1;
+        }
+    }
+    for (k = 0; k < sizeof WHITE; k++)
+        if (down >> WHITE[k] & 1u) {
+            if (ui.agent >= 0) {
+                send_agent((uint32_t)ui.agent, (int32_t)(k % TM_NV));
+                ui.agent_used = 1;
+            } else
+                send_agent(TM_A_CHORD, (int32_t)(k % TM_NV));    /* alone: the voice speaks once */
+        }
+
+    events(now);
+    for (k = 0; k < sizeof WHITE; k++)       /* a voice that spoke lights its keys; a held agent lights them all */
+        if (ui.agent >= 0 || now < ui.lit_until[k % TM_NV])
+            lit |= 1u << WHITE[k];
+    pages = ui.page == PG_FIELD ? 1u << B_HOME : ui.page == PG_AGENTS ? 1u << B_SEL : ui.page == PG_DRIFT ? 1u << B_LFO
+            : ui.page == PG_PATTERN ? 1u << B_SEQ : 1u << B_FX;
     ui.btn = btn;
+    ui.keys = keys;
     plat_glow(1);
-    plat_leds((set_dirty ? 1u << B_SAVE : 0u) | (ui.kick_at && now - ui.kick_at < 70u ? 1u << B_PLAY : 0u), 0u);
+    plat_leds(pages | (set_dirty ? 1u << B_SAVE : 0u) | (ui.kick_at && now - ui.kick_at < 70u ? 1u << B_PLAY : 0u), lit);
 }
 
 void app_input_only(void) { input(); }
 
-static void note_name(int32_t note, char *b)
+/* ----------------------------------------------------------------- screen --- */
+/* with the itch, things on the screen sit a pixel or two off their grid */
+static int32_t off_grid(uint32_t i)
 {
-    static const char *const N[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-    char o[12];
-    b[0] = 0;
-    text_cat(b, N[note % 12]);
-    int_text(note / 12 - 1, o);
-    text_cat(b, o);
+    uint32_t h = (i * 2654435761u) ^ (plat_ms() / 700u * 40503u);
+    int32_t m = (int32_t)(eng.itch * 3.99f);
+    h ^= h >> 13;
+    return m ? (int32_t)(h % (uint32_t)(2 * m + 1)) - m : 0;
 }
 
-static void draw(void)
+static void draw_header(uint32_t now)
 {
     char t[24], u[12];
-    uint32_t i, now = plat_ms(), since = (now - ui.touched_at) / 1000u;
-    int32_t x, bat = plat_battery();
+    uint32_t i, since = (uint32_t)((float)eng.since / eng.ctrl_rate);
+    int32_t x, bat = plat_battery(), w;
+    uint16_t acc = accent();
 
-    /* the header: the name, the time since the last touch and the battery; or a message for a moment */
     cv_begin(240, 32, C_BLACK);
     if (now < ui.msg_until) {
-        x = cv_text(10, 6, &FONT_B, ui.msg[0], C_WHITE);
-        cv_text(x + 8, 6, &FONT_B, ui.msg[1], C_HI);
+        x = cv_text(10, 4, &FONT_B, ui.msg[0], C_WHITE);
+        cv_text(x + 8, 4, &FONT_B, ui.msg[1], ui.msg_red ? K_WHY : acc);
+    } else if (ui.call >= 0) {
+        cv_text(10, 4, &FONT_B, CALL_NAME[ui.call], K_AMBER);
     } else {
-        cv_text(10, 6, &FONT_B, APP_NAME, C_WHITE);
-        int_text((int32_t)(since / 60u), t);
+        cv_text(10 + off_grid(90), 4, &FONT_B, PAGE_NAME[ui.page], C_WHITE);
+        t[0] = 0;
+        text_cat(t, PHASE_NAME[ui.phase % TM_NPHASE]);
+        text_cat(t, " ");
+        int_text((int32_t)(since / 60u), u);
+        text_cat(t, u);
         text_cat(t, since % 60u < 10u ? ":0" : ":");
         int_text((int32_t)(since % 60u), u);
         text_cat(t, u);
-        cv_text(196 - text_w(&FONT_XS, t), 10, &FONT_XS, t, C_HI);
+        cv_text(196 - text_w(&FONT_T, t), 8, &FONT_T, t, acc);
         for (i = 0; i < 4u; i++)             /* battery: four bars, all lit on USB power */
-            cv_rect(204 + (int32_t)i * 7, 12, 5, 8, bat >= 4 || (int32_t)i <= bat ? C_GRAY : C_LINE);
+            cv_rect(204 + (int32_t)i * 7, 9, 5, 8, bat >= 4 || (int32_t)i <= bat ? C_GRAY : C_LINE);
     }
+    /* the arc: where the settling begins and where the itch does, and how far it has come */
+    cv_rect(10, 26, 220, 2, C_LINE);
+    w = (int32_t)(tm_arc_pos(&eng) * 220.0f);
+    cv_rect(10, 26, w, 2, acc);
+    cv_rect(10 + 26, 24, 1, 6, C_DIM);
+    cv_rect(10 + 158, 24, 1, 6, C_DIM);
     cv_blit(0, 0);
+}
 
-    /* the five state values, the plate under them, then the knobs */
-    cv_begin(240, 144, C_BLACK);
+static void draw_meters(int32_t y0, int32_t pitch)
+{
+    uint32_t i;
     for (i = 0; i < TM_NSTATE; i++) {
-        int32_t y = 2 + (int32_t)i * 15, w = (int32_t)(eng.state[i] * 150.0f);
-        cv_text(10, y, &FONT_XS, STATE_NAME[i], C_GRAY);
-        cv_rect(80, y + 3, 150, 6, C_LINE);
-        cv_rect(80, y + 3, w, 6, i == TM_ITCH ? C_AMB : C_HI);
+        int32_t y = y0 + (int32_t)i * pitch, w = (int32_t)(eng.state[i] * 150.0f), x = 80 + off_grid(i);
+        cv_text(10, y, &FONT_T, STATE_NAME[i], i == TM_ITCH && eng.itch > 0.02f ? K_PINK : C_GRAY);
+        cv_rect(x, y + 3, 150, 6, C_LINE);
+        cv_rect(x, y + 3, w, 6, i == TM_ITCH ? (eng.itch > 0.6f ? K_RED : K_PINK) : accent());
     }
-    for (i = 0; i < TM_NCELL; i++) {         /* a cell fills from the bottom with the life it has left */
-        int32_t cx = 10 + (int32_t)i * 17, h = (int32_t)(eng.life[i] * 20.0f);
-        cv_rect(cx, 82, 14, 20, C_LINE);
-        if (h > 0)
-            cv_rect(cx, 102 - h, 14, h, C_HI);
+}
+
+/* the plate: thirteen cells, each filled from the bottom with the life it has left; a sounding cell is bright */
+static void draw_plate(int32_t y0, int32_t h, int names)
+{
+    uint32_t i, k;
+    char t[8];
+    for (i = 0; i < TM_NCELL; i++) {
+        int32_t cx = 10 + (int32_t)i * 17, y = y0 + off_grid(20u + i), f = (int32_t)(eng.life[i] * (float)h);
+        int sounding = 0;
+        for (k = 0; k < TM_NVOICE; k++)
+            if (eng.v[k].cell == (int)i)
+                sounding = 1;
+        cv_rect(cx, y, 14, h, C_LINE);
+        if (f > 0)
+            cv_rect(cx, y + h - f, 14, f, sounding ? accent() : C_DIM);
+        if (names) {
+            note_name(tm_cell_note((int)i), t, 0);
+            t[2] = 0;                        /* the letter and its sharp; the octave does not fit */
+            if (t[1] != '#')
+                t[1] = 0;
+            cv_text(cx + 1, y0 + h + 3, &FONT_T, t, sounding ? C_WHITE : C_DIM);
+        }
     }
+}
+
+static void draw_knobs(void)
+{
+    uint32_t i;
+    char t[12];
     for (i = 0; i < 4u; i++) {
-        x = 10 + (int32_t)i * 58;
-        cv_text(x, 112, &FONT_XS, KNOB_NAME[i], C_GRAY);
-        knob_text(i, t);
-        cv_text(x, 126, &FONT_XS, t, C_WHITE);
+        uint32_t p = PAGE_P[ui.page][i];
+        int32_t x = 10 + (int32_t)i * 57;
+        const char *why = p == P_SEED ? 0 : needs(p);
+        cv_text(x, 100, &FONT_T, p == P_SEED ? "SEED" : PAR_NAME[p], C_GRAY);
+        par_text(p, t);
+        cv_text(x, 112, &FONT_XS, why ? why : t, why ? K_WHY : C_WHITE);
+        cv_rect(x, 132, 50, 3, C_LINE);
+        cv_rect(x, 132, p == P_SEED ? (int32_t)set.seed * 50 / 999 : (int32_t)set.par[p] / 2, 3, accent());
+    }
+}
+
+/* the state's last minutes, a column every two seconds */
+static void draw_traces(int32_t y0, int32_t row_h, int labels)
+{
+    uint32_t i, k, n = ui.hist_n < NHIST ? ui.hist_n : NHIST;
+    for (i = 0; i < TM_NSTATE; i++) {
+        int32_t base = y0 + (int32_t)(i + 1u) * row_h - 2, px = -1, py = 0;
+        uint16_t c = i == TM_ITCH ? K_PINK : i == TM_ENERGY ? K_AMBER : i == TM_TENSION ? K_BONE : accent();
+        if (labels)
+            cv_text(4, base - row_h + 3, &FONT_T, STATE_NAME[i], C_DIM);
+        cv_rect(4, base, NHIST, 1, C_LINE);
+        for (k = 0; k < n; k++) {
+            uint32_t at = (ui.hist_n - n + k) % NHIST;
+            int32_t x = 4 + (int32_t)(NHIST - n + k), y = base - (int32_t)ui.hist[i][at] * (row_h - 4) / 100;
+            if (px >= 0)
+                cv_line(px, py, x, y, c);
+            px = x;
+            py = y;
+        }
+    }
+}
+
+/* PATTERN: this bar, a row a voice, a column a 16th. The itch shows: the tick's steps slide, the hats' go */
+static void draw_grid(void)
+{
+    static const char *const ROW[5] = {"KICK", "HATS", "TICK", "BLEEP", "CHORD"};
+    uint32_t r, s, play = (eng.step + 15u) % 16u;
+    int32_t slide = (int32_t)(tm_tick_off(&eng) * 12.0f);
+    for (r = 0; r < 5u; r++) {
+        int32_t y = 4 + (int32_t)r * 18;
+        cv_text(4, y, &FONT_T, ROW[r], C_GRAY);
+        for (s = 0; s < 16u; s++)            /* the cells first: a mark that slid lies over its neighbour */
+            cv_rect(44 + (int32_t)s * 12, y + 1, 10, 10, s == play ? C_DIM : C_LINE);
+        for (s = 0; s < 16u; s++) {
+            int32_t x = 44 + (int32_t)s * 12;
+            int on = 0, gone = 0;
+            if (r == 0)
+                on = (!(s & 3u) && (eng.bar_mask >> (s >> 2) & 1)) || (int)s == eng.ghost_step;
+            else if (r == 1) {
+                on = (int)(eng.hat_mask >> s & 1u);
+                gone = (int)(eng.hat_erode >> s & 1u);
+            } else if (r == 2)
+                on = eng.tk_on && (0x2949u >> s & 1u);
+            else if (r == 3)
+                on = (int)s == eng.blip_step[0] || (int)s == eng.blip_step[1];
+            else
+                on = (int)s == eng.chord_step || (int)s == eng.chord_again;
+            if (on)
+                cv_rect(x + 1 + (r == 2 ? slide : 0), y + 2, 8, 8, r == 2 && eng.tk_free ? K_PINK : accent());
+            else if (gone)
+                cv_rect(x + 3, y + 4, 4, 4, K_RED);
+        }
+    }
+}
+
+/* SPACE: the echoes left and right, the cavern's tail, the master filter's edge */
+static void draw_space(void)
+{
+    float g = 0.15f + 1.1f * (float)set.par[TM_P_RETURN] * 0.01f, fb = eng.d_fb;
+    int32_t i, w, cut = 20 + (int32_t)set.par[TM_P_FILTER] * 2;
+    cv_text(4, 2, &FONT_T, "ECHO 3/16", C_GRAY);
+    cv_rect(4, 46, 120, 1, C_LINE);
+    for (i = 0; i < 10; i++) {               /* up is left, down is right */
+        int32_t h = (int32_t)(g * 22.0f);
+        if (h > 28)
+            h = 28;
+        if (h > 0)
+            cv_rect(6 + i * 12, i & 1 ? 47 : 46 - h, 8, h, accent());
+        g *= fb;
+    }
+    cv_text(134, 2, &FONT_T, "CAVERN", C_GRAY);
+    w = 20 + (int32_t)set.par[TM_P_REVERB] * 8 / 10;
+    for (i = 0; i < w; i += 2)
+        cv_rect(134 + i, 46 - 28 * (w - i) / w, 1, 56 * (w - i) / w, C_DIM);
+    cv_text(4, 78, &FONT_T, "FILTER", C_GRAY);
+    cv_line(60, 84, 10 + cut, 84, C_HI);
+    cv_line(10 + cut, 84, 10 + cut + 14, 96, C_HI);
+}
+
+static void draw_main(void)
+{
+    char t[40], u[12];
+    uint32_t i;
+    cv_begin(240, 144, C_BLACK);
+    if (ui.deep == 1) {                      /* FX held: the state, eight minutes of it */
+        draw_traces(2, 28, 1);
+    } else if (ui.deep == 2) {               /* SEQ held: the plate, and who sounds on it */
+        draw_plate(4, 60, 1);
+        for (i = 0; i < TM_NVOICE; i++) {
+            t[0] = 0;
+            if (eng.v[i].cell >= 0) {
+                note_name(tm_cell_note(eng.v[i].cell), t, 0);
+                text_cat(t, "  LIFE ");
+                int_text((int32_t)(eng.life[eng.v[i].cell] * 100.0f), u);
+                text_cat(t, u);
+                text_cat(t, eng.v[i].ratio > 2.5f ? "  x3" : eng.v[i].ratio > 1.5f ? "  x2" : eng.v[i].ratio < 0.8f ? "  x1/2" : "  x1");
+            } else
+                text_cat(t, "-");
+            cv_text(10 + (int32_t)(i & 1u) * 116, 88 + (int32_t)(i >> 1) * 15, &FONT_T, t, eng.v[i].cell >= 0 ? C_HI : C_DIM);
+        }
+        cv_text(10, 124, &FONT_T, "THE PLATE: EVERY NOTE IS KEPT A WHILE", C_DIM);
+    } else {
+        if (ui.page == PG_FIELD) {
+            draw_meters(2, 11);
+            draw_plate(62, 26, 0);
+        } else if (ui.page == PG_AGENTS) {
+            static const char *const MOVE[] = {"SEED", "ECHO", "MUTATE"};
+            draw_plate(20, 46, 1);
+            if (ui.last_ev) {
+                t[0] = 0;
+                text_cat(t, MOVE[ui.last_ev - TM_EV_SEED]);
+                text_cat(t, " ");
+                note_name(tm_cell_note(ui.last_a), u, 0);
+                text_cat(t, u);
+                cv_text(10, 3, &FONT_T, t, C_HI);
+            }
+        } else if (ui.page == PG_DRIFT)
+            draw_traces(0, 19, 0);
+        else if (ui.page == PG_PATTERN)
+            draw_grid();
+        else
+            draw_space();
+        draw_knobs();
     }
     cv_blit(0, 36);
+}
 
-    /* the foot: the bar, the plate's last move, the processor's load */
+static void draw_foot(uint32_t now)
+{
+    char t[24];
     cv_begin(240, 56, C_BLACK);
-    cv_text(10, 4, &FONT_XS, "BAR", C_GRAY);
-    int_text((int32_t)seen_bar + 1, t);
-    cv_text(40, 4, &FONT_XS, t, C_HI);
-    if (seen_ev) {
-        static const char *const MOVE[] = {"SEED", "ECHO", "MUTATE"};
-        cv_text(90, 4, &FONT_XS, MOVE[seen_ev - TM_EV_SEED], C_GRAY);
-        note_name(tm_cell_note(seen_cell), t);
-        cv_text(146, 4, &FONT_XS, t, C_HI);
+    cv_text(10, 1, &FONT_XS, ui.log[0], ui.call >= 0 ? K_AMBER : C_HI);
+    cv_text(10, 17, &FONT_XS, ui.log[1], ui.call >= 0 ? K_AMBER : C_GRAY);
+    if (ui.lore && now < ui.lore_until)
+        cv_text(10, 38, &FONT_T, ui.lore, K_BONE);
+    else {
+        t[0] = 0;
+        text_cat(t, "BAR ");
+        int_text((int32_t)seen_bar + 1, t + 4);
+        cv_text(10, 38, &FONT_T, t, C_DIM);
     }
     int_text((int32_t)plat_cpu_pct(), t);
     text_cat(t, "%");
-    cv_text(230 - text_w(&FONT_XS, t), 4, &FONT_XS, t, C_DIM);
+    cv_text(230 - text_w(&FONT_T, t), 38, &FONT_T, t, C_DIM);
     cv_blit(0, 184);
 }
 
 void app_ui_init(void)
 {
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    ui.touched_at = plat_ms();
+    ui.page = PG_FIELD;
+    ui.deep = 0;
+    ui.phase = TM_PH_FIDGET;
+    ui.agent = ui.agent_key = -1;
+    ui.call = -1;
+    ui.rnd = 0x1988u;
+    ui.lore_next = plat_ms() + 20000u;
+    log_add("the keepers built this.");
+    log_add("it runs on a battery now.");
     ui.redraw = 1;
 }
 
 void app_frame(void)
 {
-    uint32_t now = plat_ms();
+    uint32_t now = plat_ms(), i;
     input();
     speak();
     if (ui.msg_until && now >= ui.msg_until) {
         ui.msg_until = 0;
         ui.redraw = 1;
     }
+    if (now - ui.hist_at >= 2000u) {         /* the state's history, for the graph */
+        ui.hist_at = now;
+        for (i = 0; i < TM_NSTATE; i++)
+            ui.hist[i][ui.hist_n % NHIST] = (uint8_t)(eng.state[i] * 100.0f);
+        ui.hist_n++;
+    }
     if (now - ui.drawn_at >= 100u)           /* the values drift: ten pictures a second are plenty */
         ui.redraw = 1;
     if (ui.redraw) {
         ui.redraw = 0;
         ui.drawn_at = now;
-        draw();
+        draw_header(now);
+        draw_main();
+        draw_foot(now);
     }
 }
 
 #ifdef PLAT_HOST
 int app_expect(const char *what, int *got)
 {
+    static const char *const P[TM_NPARAM] = {"depth", "heat", "spin", "tend", "walk", "mutate", "symmetry", "decay",
+                                             "rate1", "rate2", "rate3", "amount", "density", "arc", "swing", "drops",
+                                             "reverb", "delay", "return", "filter"};
+    uint32_t i;
+    for (i = 0; i < TM_NPARAM; i++)
+        if (!strcmp(what, P[i])) {
+            *got = set.par[i];
+            return 1;
+        }
     if (!strcmp(what, "seed"))
         *got = set.seed;
-    else if (!strcmp(what, "depth"))
-        *got = set.depth;
-    else if (!strcmp(what, "heat"))
-        *got = set.heat;
-    else if (!strcmp(what, "spin"))
-        *got = set.spin;
     else if (!strcmp(what, "dirty"))
         *got = set_dirty;
+    else if (!strcmp(what, "page"))
+        *got = ui.page;
+    else if (!strcmp(what, "deep"))
+        *got = ui.deep;
     else if (!strcmp(what, "kicking"))       /* 1: a kick has played */
         *got = seen_kicks > 0u;
     else if (!strcmp(what, "sounding"))      /* 1: the plate has a living note */
         *got = tm_cells_alive(&eng) != 0u;
     else if (!strcmp(what, "bar"))
         *got = (int)seen_bar;
+    else if (!strcmp(what, "itch"))          /* 0 .. 100 */
+        *got = (int)(eng.itch * 100.0f);
+    else if (!strcmp(what, "phase"))         /* 0 FIDGET, 1 SETTLE, 2 CALL, 3 ITCH */
+        *got = eng.phase;
+    else if (!strcmp(what, "since"))         /* seconds since the last touch */
+        *got = (int)((float)eng.since / eng.ctrl_rate);
+    else if (!strcmp(what, "touches"))
+        *got = (int)ui.touches;
+    else if (!strcmp(what, "agents"))
+        *got = (int)ui.agents;
+    else if (!strcmp(what, "kick_out"))      /* bars the kick is still dropped by a key */
+        *got = eng.mute[TM_V_KICK];
+    else if (!strcmp(what, "space"))         /* 1: the delay and the cavern have their memory */
+        *got = eng.dl.buf != 0;
     else
         return 0;
     return 1;
