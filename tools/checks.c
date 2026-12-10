@@ -518,9 +518,9 @@ static void t_mod(void)
             run_init(&A, 2, 90);
             A.par[TM_P_DENSITY] = 0.9f;
             A.par[TM_PV(v, TM_VP_DEPTH)] = k ? 1.0f : 0.0f;
-            A.par[TM_PV(v, TM_VP_TARGET)] = v == TM_V_TICK ? 0.9f : 0.625f;
+            A.par[TM_PV(v, TM_VP_TARGET)] = v == TM_V_TICK ? 0.7f : 0.5f;
             if (k == 2) A.par[TM_PV(v, TM_VP_RATE)] = 0.9f;
-            if (k == 3) A.par[TM_PV(v, TM_VP_TARGET)] = v == TM_V_TICK ? 0.9f : 0.3f;
+            if (k == 3) A.par[TM_PV(v, TM_VP_TARGET)] = 0.9f;      /* the master filter */
             if (k == 4) A.par[TM_PV(v, TM_VP_SHAPE)] = 0.9f;
             add(&A, 1.0, 3, TM_A_SEED, TM_V_TICK, 0);   /* the tick is in */
             run(&A);
@@ -530,7 +530,7 @@ static void t_mod(void)
         printf("  %s: off %08x, on %08x, faster %08x, another target %08x, steps %08x\n", tm_par_name(TM_PV(v, 0)), h[0],
                h[1], h[2], h[3], h[4]);
         must(h[1] != h[0] && h[2] != h[1] && h[4] != h[1], "a modulator's depth, rate or shape does nothing");
-        must(v == TM_V_TICK || h[3] != h[1], "a modulator's target does nothing");
+        must(h[3] != h[1], "a modulator's target does nothing");
     }
 }
 

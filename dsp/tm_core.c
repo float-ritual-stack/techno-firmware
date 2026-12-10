@@ -891,10 +891,20 @@ static void tick_step(tm_engine *e)
 /* --------------------------------------------------------------- control rate --- */
 static inline void flush(float *x) { if (*x < 1e-18f && *x > -1e-18f) *x = 0.0f; }
 
+/* the master filter's g for a place on its knob: 250 Hz .. 18 kHz; g = tan(pi f / sr) by a Pade form */
+static float mf_coef(const tm_engine *e, float v)
+{
+    float x = 3.14159265f * 250.0f * tm_exp2(6.17f * v) / e->sr, x2;
+    if (x > 1.35f)
+        x = 1.35f;
+    x2 = x * x;
+    return x * (15.0f - x2) / (15.0f - 6.0f * x2);
+}
+
 static void ctrl_tick(tm_engine *e)
 {
     static const float MIX[3] = { 0.58f, 0.30f, 0.12f };
-    float en, te, me, life_d, cut, a, itch_to, settle_to, base;
+    float en, te, me, life_d, cut, a, itch_to, settle_to, base, fmod = 0.0f;
     int i, k, ph;
 
     /* filters ring down toward zero when nothing feeds them: stop them before they reach denormals */
@@ -908,8 +918,9 @@ static void ctrl_tick(tm_engine *e)
     flush(&e->bl.lo); flush(&e->bl.band); flush(&e->c_lo); flush(&e->c_band);
 
     /* the arc: FIDGET for the first eighth, SETTLE, and THE ITCH over the last quarter; it holds until a touch */
-    if (e->since < 0xFFFFFFF0u)
+    if (e->since < 0xFFFFFFF0u && e->run)
         e->since++;
+    e->run_g += ((e->run ? 1.0f : 0.0f) - e->run_g) * 0.01f;
     base = e->arc_ticks ? (float)e->arc_ticks : 25.0f * 60.0f * e->ctrl_rate;
     a = (float)e->since / base;
     if (e->arc_ticks && a >= 1.0f + TM_ITCH_HOLD) {  /* nobody came: it gives up, and settles all over again */
@@ -949,7 +960,7 @@ static void ctrl_tick(tm_engine *e)
     for (i = 0; i < TM_NV; i++) {
         const float *q = &e->par[TM_PV(i, 0)];
         float m = 0.0f;
-        int tg = (int)(q[TM_VP_TARGET] * 3.999f);
+        int tg = (int)(q[TM_VP_TARGET] * 4.999f);     /* tune, env, tone, level, or the master filter */
         if (q[TM_VP_DEPTH] > 0.0f) {
             uint32_t was = e->vlfo[i].ph, now = was + e->vlfo[i].inc;
             int sh = (int)(q[TM_VP_SHAPE] * 2.999f);
@@ -963,6 +974,13 @@ static void ctrl_tick(tm_engine *e)
         }
         for (k = 0; k < 4; k++)
             e->vp[i][k] = k == tg && m != 0.0f ? tm_clamp(q[k] + m, 0.0f, 1.0f) : q[k];
+        if (tg == 4)
+            fmod += m;
+    }
+    if (fmod != 0.0f || e->mf_mod) {     /* the modulators that point at the master filter sweep it */
+        e->mf_mod = fmod != 0.0f;
+        e->mf_v = tm_clamp(e->par[TM_P_FILTER] + fmod, 0.0f, 1.0f);
+        e->mf_g_to = mf_coef(e, e->mf_v);
     }
     e->s_tune += (vp_step(e->vp[TM_V_SUB][TM_VP_TUNE], 1) - e->s_tune) * 0.004f;
     e->s_harm = tm_exp2(4.0f * (e->vp[TM_V_SUB][TM_VP_TONE] - 0.5f));
@@ -976,6 +994,12 @@ static void ctrl_tick(tm_engine *e)
 
     for (i = 0; i < TM_NV; i++) {
         float to = e->mute[i] > 0 ? 0.0f : 1.0f;
+        if (!e->run) {                   /* stopped: the sub and the pad sound only while a key holds them open */
+            if (e->aud[i] > 0)
+                e->aud[i]--;
+            else if (i == TM_V_SUB || i == TM_V_PAD)
+                to = 0.0f;
+        }
         if (i == TM_V_SUB || i == TM_V_PAD)          /* the others take their level when they are struck */
             to *= vp_lvl(e->vp[i][TM_VP_LEVEL], i == TM_V_SUB ? 1.25f : 1.5f);
         e->vgain[i] += (to - e->vgain[i]) * 0.004f;
@@ -997,9 +1021,9 @@ static void ctrl_tick(tm_engine *e)
     e->si_lfo.ph += e->si_lfo.inc;
     e->wn_lfo.ph += e->wn_lfo.inc;
     e->si_hz = 300.0f * tm_exp2(0.5f + 0.5f * tm_sin(e->si_lfo.ph) + 0.35f * e->rise);
-    e->si_lvl = e->par[TM_P_SIREN] * (0.02f + 0.14f * e->brk + 0.05f * e->itch + 0.04f * te * te);
-    e->dm_lvl = e->par[TM_P_DOOM] * (0.07f + 0.10f * e->brk + 0.06f * e->itch + 0.14f * e->wall);
-    e->wn_lvl = e->par[TM_P_WIND] * (0.015f + 0.06f * e->brk + 0.16f * e->rise + 0.05f * e->wall);
+    e->si_lvl = e->run_g * e->par[TM_P_SIREN] * (0.02f + 0.14f * e->brk + 0.05f * e->itch + 0.04f * te * te);
+    e->dm_lvl = e->run_g * e->par[TM_P_DOOM] * (0.07f + 0.10f * e->brk + 0.06f * e->itch + 0.14f * e->wall);
+    e->wn_lvl = e->run_g * e->par[TM_P_WIND] * (0.015f + 0.06f * e->brk + 0.16f * e->rise + 0.05f * e->wall);
     e->wn_f = 6.2831853f * 350.0f * tm_exp2(1.2f + 1.2f * tm_sin(e->wn_lfo.ph) + 2.2f * e->rise) / e->sr;
     if (e->wn_f > 0.9f)
         e->wn_f = 0.9f;
@@ -1022,7 +1046,7 @@ static void ctrl_tick(tm_engine *e)
     e->s_keep = 1.0f - 0.6f * e->par[TM_P_ROLL];     /* the sub steps back for it */
     e->mf_g += (e->mf_g_to - e->mf_g) * 0.01f;
     e->mf_d = 1.0f / (1.0f + e->mf_g * (e->mf_g + 1.2f));
-    k = e->par[TM_P_FILTER] > 0.995f && e->mf_g > 0.98f * e->mf_g_to;     /* open: nothing to filter */
+    k = e->par[TM_P_FILTER] > 0.995f && !e->mf_mod && e->mf_g > 0.98f * e->mf_g_to;     /* open: nothing to filter */
     if (k && !e->mf_open)
         e->mf_s1[0] = e->mf_s1[1] = e->mf_s2[0] = e->mf_s2[1] = 0.0f;
     e->mf_open = k;
@@ -1121,14 +1145,10 @@ static void par_apply(tm_engine *e, int p)
     case TM_P_ARC:                       /* 10 to 40 minutes; the top of the knob is never */
         e->arc_ticks = v > 0.995f ? 0u : (uint32_t)((10.0f + 30.0f * v) * 60.0f * e->ctrl_rate);
         break;
-    case TM_P_FILTER: {                  /* 250 Hz .. 18 kHz; g = tan(pi f / sr) by a Pade form */
-        float x = 3.14159265f * 250.0f * tm_exp2(6.17f * v) / e->sr, x2;
-        if (x > 1.35f)
-            x = 1.35f;
-        x2 = x * x;
-        e->mf_g_to = x * (15.0f - x2) / (15.0f - 6.0f * x2);
+    case TM_P_FILTER:
+        e->mf_v = v;
+        e->mf_g_to = mf_coef(e, v);
         break;
-    }
     case TM_P_TEMPO:                     /* 120 .. 150 BPM; the delay keeps its 3/16 */
         e->step_len = e->sr * 60.0f / (120.0f + 30.0f * v) / 4.0f;
         if (e->dl.buf) {
@@ -1248,6 +1268,9 @@ void tm_agent(tm_engine *e, int agent, int voice)
         e->dust[voice] = voice == TM_V_PAD ? 4 : 2;
         break;
     case TM_A_CHORD:                     /* call: the voice speaks once, now */
+        e->aud[voice] = (int)(4.0f * e->ctrl_rate);
+        if (!e->run && voice == TM_V_PAD && pick_alive(e) < 0)
+            pad_seed(e);
         if (voice == TM_V_KICK)
             kick_trigger(e, 1.0f, (int)(e->step % 16u));
         else if (voice == TM_V_SUB)
@@ -1280,6 +1303,13 @@ void tm_agent(tm_engine *e, int agent, int voice)
     tm_emit(e, TM_EV_AGENT, agent, voice);
 }
 
+void tm_run(tm_engine *e, int on)
+{
+    if (on && !e->run)
+        e->step_acc = e->step_now;       /* the next step falls now */
+    e->run = on != 0;
+}
+
 float tm_arc_pos(const tm_engine *e)
 {
     float base = e->arc_ticks ? (float)e->arc_ticks : 25.0f * 60.0f * e->ctrl_rate;
@@ -1303,7 +1333,7 @@ void tm_init(tm_engine *e, float sample_rate, uint32_t seed)
         { 431.0f, 1289.0f, 83.0f },      /* tension */
         { 787.0f, 211.0f, 1873.0f },     /* memory */
     };
-    static const float VP0[TM_VP_N] = { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.625f, 0.0f };   /* no modulation; on TONE */
+    static const float VP0[TM_VP_N] = { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.5f, 0.0f };   /* no modulation; on TONE */
     static const float PAR0[TM_P_VOICE] = {
         0.5f, 0.5f, 0.5f, 0.5f,          /* depth, heat, spin, tend */
         0.5f, 0.5f, 0.5f, 0.5f,          /* walk, mutate, symmetry, decay */
@@ -1344,6 +1374,8 @@ void tm_init(tm_engine *e, float sample_rate, uint32_t seed)
         e->vgain[k] = 1.0f;
     e->kz = 0x51ED270Bu;
     e->gate = e->gate_to = 1.0f;
+    e->run = 1;
+    e->run_g = 1.0f;
     e->si_lfo.inc = (uint32_t)(4294967296.0f / (37.0f * e->ctrl_rate));
     e->wn_lfo.inc = (uint32_t)(4294967296.0f / (53.0f * e->ctrl_rate));
     stab_new(e, 1);
@@ -1402,12 +1434,14 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
         float kick, sub, pl = 0.0f, pr = 0.0f, hp, g, sp, mid = 0.0f, top = 0.0f, tl = 0.0f, tr = 0.0f;
         float xl, xr, fxl = 0.0f, fxr = 0.0f, rvin, ping = 0.0f;
 
-        if (e->step_acc >= e->step_now) {
-            e->step_acc -= e->step_now;
-            step_tick(e);
+        if (e->run) {
+            if (e->step_acc >= e->step_now) {
+                e->step_acc -= e->step_now;
+                step_tick(e);
+            }
+            e->step_acc += 1.0f;
         }
-        e->step_acc += 1.0f;
-        if (e->tk_free) {
+        if (e->tk_free && e->run) {
             if (e->tk_acc >= e->tk_len) {
                 e->tk_acc -= e->tk_len;
                 tick_step(e);

@@ -194,19 +194,32 @@ wait 30
 expect kick.depth 60
 turn K3 1
 wait 30
-expect kick.target 87
+expect kick.target 70
+turn K3 1
+wait 30
+expect kick.target 90
 turn K4 1
 wait 30
 expect kick.shape 50
 wait 2000
 shot mod.png
+# PLAY stops the clock and starts it; stopped, a key still speaks
+tap PLAY
+wait 600
+expect run 0
+tapkey w0
+wait 300
+shot stopped.png
+tap PLAY
+wait 60
+expect run 1
 # TICK TICK TICK keeps its sound: only its level turns
 turn ALGO -1
 wait 30
 expect voice 6
 turn K3 -2
 wait 30
-expect tick.target 87
+expect tick.target 70
 tap EDIT
 wait 60
 expect page 8
