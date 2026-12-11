@@ -402,7 +402,7 @@ static void t_corners(void)
             A.par[i] = k == 0 ? 0.0f : k == 1 ? 1.0f : (float)(rng >> 8) / 16777216.0f;
             if (k >= 8) A.par[i] = A.par[i] < 0.5f ? 0.0f : 1.0f;
             /* a level turned down is quiet on purpose: here the levels stay in their upper two thirds */
-            if (i >= TM_P_VOICE && (i - TM_P_VOICE) % TM_VP_N == TM_VP_LEVEL) A.par[i] = 0.35f + 0.65f * A.par[i];
+            if (i == TM_P_WET || (i >= TM_P_VOICE && i < TM_P_X && (i - TM_P_VOICE) % TM_VP_N == TM_VP_LEVEL)) A.par[i] = 0.35f + 0.65f * A.par[i];
         }
         A.par[TM_P_ARC] = 0.0f;
         add(&A, 120.0, 0, 0, 0, 0);
@@ -413,7 +413,7 @@ static void t_corners(void)
         must(A.peak < 0.9001, "peak over the ceiling at a knob corner");
     }
     printf("  14 knob settings (all low, all high, random, random corners), 4 minutes each: rms %.1f to %.1f dB\n", lo, hi);
-    must(lo > -22.0 && hi < -2.5, "level outside -22..-2.5 dB at some knob setting");   /* DRIVE at full is a brick, on purpose */
+    must(lo > -30.0 && hi < -1.5, "level outside -30..-1.5 dB at some knob setting");   /* all low: the filter shut and nothing sent to the space */   /* DRIVE at full is a brick, on purpose */
 }
 
 /* nobody comes: the itch holds for a quarter of the arc, gives up by itself, and comes again. No hand is counted */
@@ -518,9 +518,9 @@ static void t_mod(void)
             run_init(&A, 2, 90);
             A.par[TM_P_DENSITY] = 0.9f;
             A.par[TM_PV(v, TM_VP_DEPTH)] = k ? 1.0f : 0.0f;
-            A.par[TM_PV(v, TM_VP_TARGET)] = v == TM_V_TICK ? 0.7f : 0.5f;
+            A.par[TM_PV(v, TM_VP_TARGET)] = v == TM_V_TICK ? 0.5f : 0.36f;
             if (k == 2) A.par[TM_PV(v, TM_VP_RATE)] = 0.9f;
-            if (k == 3) A.par[TM_PV(v, TM_VP_TARGET)] = 0.9f;      /* the master filter */
+            if (k == 3) A.par[TM_PV(v, TM_VP_TARGET)] = 0.64f;      /* the master filter */
             if (k == 4) A.par[TM_PV(v, TM_VP_SHAPE)] = 0.9f;
             add(&A, 1.0, 3, TM_A_SEED, TM_V_TICK, 0);   /* the tick is in */
             run(&A);
@@ -678,6 +678,38 @@ static void t_knob(int p)
         must(dist > 0.02 || dist2 > 0.05, "the knob's two ends sound alike");
 }
 
+/* the sends, SPACE 2 and the arp: the same seed with the knob at 0 and at 1, and the stem or the count that should move */
+static void t_xknob(int p)
+{
+    double m[2] = {0, 0}, z[2] = {0, 0}, dist;
+    const char *what = "the delay's level (dB)";
+    int k;
+    for (k = 0; k < 2; k++) {
+        run_t *r = k ? &B : &A;
+        run_init(r, 1, 180);
+        r->par[TM_P_DENSITY] = 0.8f;
+        r->par[TM_P_ARC] = 0.0f;
+        if (p > TM_P_ARP) r->par[TM_P_ARP] = 0.3f;
+        r->par[p] = (float)k;
+        add(r, 1.0, 3, TM_A_SEED, TM_V_TICK, 0);
+        run(r);
+        m[k] = r->stem_db[TM_TAP_DELAY];
+        z[k] = r->zc[TM_TAP_DELAY];
+        if ((p >= TM_P_CAVE && p < TM_P_TIME) || p == TM_P_FXDUCK || p == TM_P_WET) { m[k] = r->stem_db[TM_TAP_CAVERN]; what = "the cavern's level (dB)"; }
+        if (p >= TM_P_ARP) { m[k] = r->nev[TM_EV_BLEEP]; z[k] = r->zc[TM_TAP_TOP]; what = "bleeps"; }
+    }
+    dist = env_dist(&A, &B);
+    printf("  %-11s %s: %.2f at 0, %.2f at 1; crossings %.0f and %.0f; levels differ by %.4f\n", PAR_NAME(p), what, m[0], m[1], z[0], z[1], dist);
+    if (p == TM_P_TIME || p == TM_P_ETONE || p == TM_P_ARANGE)
+        must(fabs(z[1] - z[0]) > 0.005 * z[0] || fabs(m[1] - m[0]) > 0.2, "the knob's two ends sound alike");
+    else if (p == TM_P_FXDUCK)
+        must(m[0] > m[1] + 0.3, "the duck does not push the space down");
+    else if (p >= TM_P_ARP)
+        must(m[1] > 1.3 * m[0] + 4, "no more bleeps with the knob up");
+    else
+        must(m[1] > m[0] + 0.05 || fabs(z[1] - z[0]) > 0.05 * z[0], "the send's stem is no louder with the knob up");    /* bleeps, hats and ticks are short and few */
+}
+
 int main(int argc, char **argv)
 {
     static const struct { const char *name; void (*fn)(void); } T[] = {
@@ -691,7 +723,7 @@ int main(int argc, char **argv)
         for (i = 0; i < sizeof T / sizeof T[0] - 1; i++)     /* "long" only when asked for */
             printf("%s\n", T[i].name);
         for (i = 0; i < TM_NPARAM; i++)          /* a voice's modulator knobs are in "mod" */
-            if (i < TM_P_VOICE || (i - TM_P_VOICE) % TM_VP_N < 4)
+            if (i < TM_P_VOICE || i >= TM_P_X || (i - TM_P_VOICE) % TM_VP_N < 4)
                 printf("knob:%s\n", PAR_NAME(i));
         return 0;
     }
@@ -701,7 +733,7 @@ int main(int argc, char **argv)
             if (!strcmp(name + 5, PAR_NAME(i)))
                 break;
         if (i == TM_NPARAM) { fprintf(stderr, "no knob %s\n", name + 5); return 2; }
-        if (i >= TM_P_VOICE) t_vknob((int)i); else t_knob((int)i);
+        if (i >= TM_P_X) t_xknob((int)i); else if (i >= TM_P_VOICE) t_vknob((int)i); else t_knob((int)i);
     } else {
         for (i = 0; i < sizeof T / sizeof T[0]; i++)
             if (!strcmp(name, T[i].name))

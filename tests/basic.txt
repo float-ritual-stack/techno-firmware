@@ -216,10 +216,10 @@ wait 30
 expect kick.depth 60
 turn K3 1
 wait 30
-expect kick.target 70
+expect kick.target 50
 turn K3 1
 wait 30
-expect kick.target 90
+expect kick.target 64
 turn K4 1
 wait 30
 expect kick.shape 50
@@ -274,7 +274,7 @@ wait 30
 expect voice 6
 turn K3 -2
 wait 30
-expect tick.target 70
+expect tick.target 50
 tap EDIT
 wait 60
 expect page 10
@@ -310,3 +310,63 @@ shot venn.png
 expect scene4 4
 wait 300
 shot field.png
+# pages behind a button: FX again is SPACE 2, then the sends; ARP again is the arp
+expect scene0 0
+tap HOME
+wait 60
+tap FX
+wait 60
+expect page 4
+tap FX
+wait 60
+expect page 13
+turn K1 -10
+wait 30
+expect time 12
+shot space2.png
+turn K1 10
+wait 30
+expect time 87
+tap FX
+wait 60
+expect page 14
+turn SELECT 1
+wait 30
+expect echo.kick 2
+turn K1 -1
+wait 30
+expect echo.chord 48
+shot esend.png
+turn SELECT -1
+turn K1 1
+wait 30
+expect echo.kick 0
+expect echo.chord 50
+tap FX
+wait 60
+expect page 15
+tap FX
+wait 60
+expect page 4
+tap ARP
+wait 60
+expect page 5
+tap ARP
+wait 60
+expect page 16
+turn K1 1
+wait 30
+expect arp 25
+turn K4 -1
+wait 300
+shot arp.png
+turn K4 1
+turn K1 -1
+wait 30
+expect arp 8
+tap HOME
+wait 60
+tap ARP
+wait 60
+expect page 16
+tap HOME

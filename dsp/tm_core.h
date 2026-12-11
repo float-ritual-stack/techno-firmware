@@ -81,7 +81,7 @@ enum {
     TM_P_TIME = TM_P_CAVE + TM_NV,       /* SPACE 2: the echo's time: 1/16, 1/8 triplet, 1/8, 3/16 */
     TM_P_ETONE,              /* how dark the echo's loop is */
     TM_P_FXDUCK,             /* how far the kick pushes the echo and the cavern down */
-    TM_P_WET,                /* the echo and the cavern against the dry sum: 0 dry, 0.5 as it is, 1 twice */
+    TM_P_WET,                /* the echo and the cavern against the dry sum: 0 dry, 0.5 as it is, 1 half as much again */
     TM_P_ARP,                /* ARP: the bleep plays a figure: off, up, down, up-down, answer, random */
     TM_P_ARATE,              /* on quarters, 8ths or 16ths */
     TM_P_ARANGE,             /* two to eight notes of the corridor */

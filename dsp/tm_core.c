@@ -1012,6 +1012,22 @@ static void step_tick(tm_engine *e)
         tick_play(e);
     if (live && e->mute[TM_V_BLEEP] == 0 && hit_more(e, TM_P_HITS_BLEEP, 0.2f))
         bleep_play(e, CELL_NOTE[3 + tm_rnd(e) % 6u], 0);
+    {   /* the arp: the bleep plays a figure over the corridor, a note in so many of them */
+        int st = (int)(e->par[TM_P_ARP] * 5.999f), rz = (int)(e->par[TM_P_ARATE] * 2.999f), ev = rz == 0 ? 4 : rz == 1 ? 2 : 1;
+        if (st && e->run && e->mute[TM_V_BLEEP] == 0 && e->call < 0 && !(s % ev)) {
+            int n = 2 + (int)(e->par[TM_P_ARANGE] * 6.999f), pos = (int)(e->arp_i++ % 1024u), k, down = 0;
+            if (st == 1) k = pos % n;
+            else if (st == 2) k = n - 1 - pos % n;
+            else if (st == 3) { k = pos % (2 * n - 2); if (k >= n) k = 2 * n - 2 - k; }
+            else if (st == 4) {                  /* the first half of the bar calls upward; the second answers an octave under, coming down */
+                pos = (s % 8) / ev;
+                down = s >= 8;
+                k = down ? n - 1 - pos % n : pos % n;
+            } else k = (int)(tm_rnd(e) % (uint32_t)n);
+            if (tm_rndf(e) < e->par[TM_P_ACHANCE])
+                bleep_play(e, CELL_NOTE[2 + k] - (down ? 12 : 0), 0);
+        }
+    }
     for (i = 0; i < 2; i++)
         if (s == e->blip_step[i] && !hit_less(e, TM_P_HITS_BLEEP))
             bleep_play(e, e->blip_note[i], e->blip_step[0] == 10 && e->itch > 0.15f && e->blip_note[i] == 59);
@@ -1109,7 +1125,8 @@ static void ctrl_tick(tm_engine *e)
     for (i = 0; i < TM_NV; i++) {
         const float *q = &e->par[TM_PV(i, 0)];
         float m = 0.0f;
-        int tg = (int)(q[TM_VP_TARGET] * 4.999f);     /* tune, env, tone, level, or the master filter */
+        int tg = (int)(q[TM_VP_TARGET] * 6.999f);     /* tune, env, tone, level, the master filter, its echo send, its cavern send */
+        float ve, vc;
         if (q[TM_VP_DEPTH] > 0.0f) {
             uint32_t was = e->vlfo[i].ph, now = was + e->vlfo[i].inc;
             int sh = (int)(q[TM_VP_SHAPE] * 2.999f);
@@ -1125,6 +1142,10 @@ static void ctrl_tick(tm_engine *e)
             e->vp[i][k] = k == tg && m != 0.0f ? tm_clamp(q[k] + m, 0.0f, 1.0f) : q[k];
         if (tg == 4)
             fmod += m;
+        ve = tm_clamp(e->par[TM_P_ECHO + i] + (tg == 5 ? m : 0.0f), 0.0f, 1.0f);
+        vc = tm_clamp(e->par[TM_P_CAVE + i] + (tg == 6 ? m : 0.0f), 0.0f, 1.0f);
+        e->sg_e[i] += (4.0f * ve * ve - e->sg_e[i]) * 0.05f;
+        e->sg_c[i] += (4.0f * vc * vc - e->sg_c[i]) * 0.05f;
     }
     if (fmod != 0.0f || e->mf_mod) {     /* the modulators that point at the master filter sweep it */
         e->mf_mod = fmod != 0.0f;
@@ -1209,6 +1230,12 @@ static void ctrl_tick(tm_engine *e)
             e->mf_hp = e->mf_v > 0.5f;
             e->mf_g = e->mf_g_to;
         }
+    }
+    {
+        float w = e->par[TM_P_WET];
+        e->fx_wet += ((w <= 0.5f ? 2.0f * w : 0.5f + w) - e->fx_wet) * 0.02f;     /* dry .. as it is .. half as much again */
+        e->fx_dk = e->par[TM_P_FXDUCK];
+        e->d_damp = 0.12f + 0.70f * e->par[TM_P_ETONE];
     }
     e->mf_g += (e->mf_g_to - e->mf_g) * 0.03f;       /* it follows the hand in a few hundredths of a second */
     e->mf_d = 1.0f / (1.0f + e->mf_g * (e->mf_g + e->mf_k));
@@ -1319,8 +1346,12 @@ static void par_apply(tm_engine *e, int p)
         break;
     case TM_P_TEMPO:                     /* 120 .. 150 BPM; the delay keeps its 3/16 */
         e->step_len = e->sr * 60.0f / (120.0f + 30.0f * v) / 4.0f;
+        /* the echo keeps its place on the grid */
+        /* fall through */
+    case TM_P_TIME:
         if (e->dl.buf) {
-            uint32_t n = (uint32_t)(1.5f * e->step_len + 0.5f);
+            static const float STEPS[4] = { 0.5f, 0.6667f, 1.0f, 1.5f };     /* the space runs at half the rate */
+            uint32_t n = (uint32_t)(STEPS[(int)(e->par[TM_P_TIME] * 3.999f)] * e->step_len + 0.5f);
             e->dl.len = e->dr.len = n < (uint32_t)e->d_max ? n : (uint32_t)e->d_max;
             if (e->dl.w >= e->dl.len) e->dl.w = 0;
             if (e->dr.w >= e->dr.len) e->dr.w = 0;
@@ -1344,6 +1375,9 @@ const char *tm_par_name(int param)
         "tempo", "drive", "stab", "clap", "siren", "clang", "wind", "doom",
         "hits.kick", "hits.hats", "hits.stab", "hits.bleep", "ratchet.kick", "ratchet.hats", "ratchet.stab", "ratchet.roll",
         VN("kick"), VN("sub"), VN("pad"), VN("chord"), VN("bleep"), VN("hats"), VN("tick"),
+        "echo.kick", "echo.sub", "echo.pad", "echo.chord", "echo.bleep", "echo.hats", "echo.tick",
+        "cave.kick", "cave.sub", "cave.pad", "cave.chord", "cave.bleep", "cave.hats", "cave.tick",
+        "time", "echo.tone", "fx.duck", "wet", "arp", "arp.rate", "arp.range", "arp.chance",
     };
 #undef VN
     return param >= 0 && param < TM_NPARAM ? N[param] : 0;
@@ -1522,7 +1556,14 @@ void tm_init(tm_engine *e, float sample_rate, uint32_t seed)
         { 431.0f, 1289.0f, 83.0f },      /* tension */
         { 787.0f, 211.0f, 1873.0f },     /* memory */
     };
-    static const float VP0[TM_VP_N] = { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.5f, 0.0f, 0.0f };   /* no modulation; on TONE; the first kind */
+    /* sends: the chord, the bleep and the tick already go into the echo, and all but kick and sub into the cavern */
+    static const float X0[TM_NPARAM - TM_P_X] = {
+        0.0f, 0.0f, 0.0f, 0.5f, 0.5f, 0.0f, 0.5f,
+        0.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f,
+        0.875f, 0.5f, 0.0f, 0.5f,        /* echo time 3/16, tone, duck, wet */
+        0.0f, 0.5f, 0.5f, 0.8f,          /* arp off; 8ths, five notes, four in five */
+    };
+    static const float VP0[TM_VP_N] = { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.36f, 0.0f, 0.0f };   /* no modulation; on TONE; the first kind */
     static const float PAR0[TM_P_VOICE] = {
         0.5f, 0.5f, 0.5f, 0.5f,          /* depth, heat, spin, tend */
         0.5f, 0.5f, 0.5f, 0.5f,          /* walk, mutate, symmetry, decay */
@@ -1557,11 +1598,17 @@ void tm_init(tm_engine *e, float sample_rate, uint32_t seed)
     e->vl_rnd = 0x1988u;
     e->k_lvl = e->s_tune = e->p_tune = 1.0f;
     for (k = 0; k < TM_NPARAM; k++) {
-        e->par[k] = k < TM_P_VOICE ? PAR0[k] : VP0[(k - TM_P_VOICE) % TM_VP_N];
+        e->par[k] = k < TM_P_VOICE ? PAR0[k] : k < TM_P_X ? VP0[(k - TM_P_VOICE) % TM_VP_N] : X0[k - TM_P_X];
         par_apply(e, k);
     }
     e->mf_g = e->mf_g_to;
     e->mf_k = 1.2f;
+    for (k = 0; k < TM_NV; k++) {
+        e->sg_e[k] = 4.0f * X0[k] * X0[k];
+        e->sg_c[k] = 4.0f * X0[TM_NV + k] * X0[TM_NV + k];
+    }
+    e->fx_wet = 1.0f;
+    e->d_damp = 0.47f;
     for (k = 0; k < TM_NV; k++)
         e->vgain[k] = 1.0f;
     e->kz = 0x51ED270Bu;
@@ -1623,7 +1670,7 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
 {
     int i, k;
     for (i = 0; i < n; i++) {
-        float kick, sub, pl = 0.0f, pr = 0.0f, hp, g, sp, mid = 0.0f, top = 0.0f, tl = 0.0f, tr = 0.0f;
+        float hx = 0.0f, ty = 0.0f, kick, sub, pl = 0.0f, pr = 0.0f, hp, g, sp, mid = 0.0f, top = 0.0f, tl = 0.0f, tr = 0.0f;
         float xl, xr, fxl = 0.0f, fxr = 0.0f, rvin, ping = 0.0f;
 
         if (e->run) {
@@ -1816,6 +1863,7 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
             x -= e->h_lp[1];
             e->h_amp *= e->h_ad;
             x *= e->h_amp * e->vgain[TM_V_HATS];
+            hx = x;
             tl += 2.2f * x;
             tr += 2.8f * x;
         } else
@@ -1842,6 +1890,7 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
             p->ph_m += p->inc_m;
             y = tm_sin(p->ph + (uint32_t)(int32_t)(tm_sin(p->ph_m) * p->idx * 683565275.6f)) * p->amp;
             p->amp *= p->amp_d;
+            ty = y;
             tl += y * (1.0f - p->bal);
             tr += y * (1.0f + p->bal);
             ping += y;
@@ -1956,16 +2005,27 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
         /* the space, when its memory is there. It runs at half the sample rate: every second sample takes the
          * mean of two inputs and its output is held. What it holds is dark (the loops are low-passed) */
         if (e->dl.buf) {
-            e->sp_send += mid + 0.7f * top + 0.4f * ping;
-            e->sp_dry += 0.5f * mid + 0.6f * top + 0.30f * (tl + tr) + 0.22f * (pl + pr);
+            /* each voice's own way in: what a send adds to (or takes from) what the machine already sends.
+             * Kick and sub go in without their bottom, or the loop would only boom */
+            float lo = e->sg_e[TM_V_KICK] * 0.5f * kick + e->sg_e[TM_V_SUB] * 1.2f * sub;
+            float lc = e->sg_c[TM_V_KICK] * 0.5f * kick + e->sg_c[TM_V_SUB] * 1.2f * sub;
+            e->se_lp += 0.04f * (lo - e->se_lp);
+            e->sc_lp += 0.04f * (lc - e->sc_lp);
+            e->sp_send += mid + 0.7f * top + 0.4f * ping + (lo - e->se_lp) + e->sg_e[TM_V_PAD] * 0.3f * (pl + pr)
+                          + (e->sg_e[TM_V_CHORD] - 1.0f) * mid + (e->sg_e[TM_V_BLEEP] - 1.0f) * 0.7f * top
+                          + e->sg_e[TM_V_HATS] * 2.0f * hx + (e->sg_e[TM_V_TICK] - 1.0f) * 0.4f * ty;
+            e->sp_dry += 0.5f * mid + 0.6f * top + 0.30f * (tl + tr) + 0.22f * (pl + pr) + (lc - e->sc_lp)
+                         + (e->sg_c[TM_V_PAD] - 1.0f) * 0.22f * (pl + pr) + (e->sg_c[TM_V_CHORD] - 1.0f) * 0.5f * mid
+                         + (e->sg_c[TM_V_BLEEP] - 1.0f) * 0.6f * top + (e->sg_c[TM_V_HATS] - 1.0f) * 1.5f * hx
+                         + (e->sg_c[TM_V_TICK] - 1.0f) * 0.6f * ty;
             e->sp_kick += kick;
             if (e->t & 1u) {
                 float a, b, c, d, s, y, rm;
                 /* ping-pong: what leaves the left line enters the right one, and back; the loop darkens and thins */
                 xl = ln_read(&e->dl);
                 xr = ln_read(&e->dr);
-                e->d_lp[0] += 0.47f * (xl - e->d_lp[0]);
-                e->d_lp[1] += 0.47f * (xr - e->d_lp[1]);
+                e->d_lp[0] += e->d_damp * (xl - e->d_lp[0]);
+                e->d_lp[1] += e->d_damp * (xr - e->d_lp[1]);
                 e->d_hp[0] += 0.04f * (e->d_lp[0] - e->d_hp[0]);
                 e->d_hp[1] += 0.04f * (e->d_lp[1] - e->d_hp[1]);
                 ln_write(&e->dl, 0.5f * e->sp_send + e->d_fb * tm_soft(e->d_lp[1] - e->d_hp[1]));
@@ -2008,8 +2068,9 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
                 e->rm_lp[1] += 0.026f * (e->rm_lp[0] - e->rm_lp[1]);
                 e->sp_send = e->sp_dry = e->sp_kick = 0.0f;
             }
-            fxl = e->sp_l;
-            fxr = e->sp_r;
+            g = e->fx_wet * (1.0f - e->fx_dk * e->duck);
+            fxl = g * e->sp_l;
+            fxr = g * e->sp_r;
             g = e->rm_lp[1] * e->rm_gain * (1.0f - 0.92f * e->duck);    /* ducked by the kick, it sits with the sub */
             sub += g;
 #ifdef TM_HOST_TAPS
