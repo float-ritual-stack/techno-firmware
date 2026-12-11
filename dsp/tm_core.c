@@ -1205,7 +1205,10 @@ static void ctrl_tick(tm_engine *e)
     {                                    /* it rings as it closes, and eases off again at the very bottom, under the kick */
         float d = e->mf_v <= 0.5f ? 1.0f - 2.0f * e->mf_v : 2.0f * e->mf_v - 1.0f, c = 1.0f - d;     /* how far from the middle */
         e->mf_k += (0.3f + 0.9f * c * c * c + (e->mf_v <= 0.5f ? 0.5f * d * d * d * d : 0.0f) - e->mf_k) * 0.03f;
-        e->mf_hp = e->mf_v > 0.5f;
+        if (e->mf_hp != (e->mf_v > 0.5f)) {  /* it changes sides: the corner jumps, or the high-pass would sweep down through everything */
+            e->mf_hp = e->mf_v > 0.5f;
+            e->mf_g = e->mf_g_to;
+        }
     }
     e->mf_g += (e->mf_g_to - e->mf_g) * 0.03f;       /* it follows the hand in a few hundredths of a second */
     e->mf_d = 1.0f / (1.0f + e->mf_g * (e->mf_g + e->mf_k));

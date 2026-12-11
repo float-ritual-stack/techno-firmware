@@ -75,7 +75,18 @@ enum {
     /* ratchets: how often a hit is played two, three or four times inside its 16th */
     TM_P_RAT_KICK, TM_P_RAT_HATS, TM_P_RAT_STAB, TM_P_RAT_ROLL,
     TM_P_VOICE,              /* from here: TM_VP_N values for each voice, TM_PV(voice, which) */
-    TM_NPARAM = TM_P_VOICE + TM_NV * TM_VP_N
+    TM_P_X = TM_P_VOICE + TM_NV * TM_VP_N,       /* from here: what came after the voices' block (appended, so saved knobs keep their place) */
+    TM_P_ECHO = TM_P_X,      /* a voice's send into the echo, one each: 0 none, 0.5 as the machine has it (or none), 1 four times */
+    TM_P_CAVE = TM_P_ECHO + TM_NV,       /* and into the cavern */
+    TM_P_TIME = TM_P_CAVE + TM_NV,       /* SPACE 2: the echo's time: 1/16, 1/8 triplet, 1/8, 3/16 */
+    TM_P_ETONE,              /* how dark the echo's loop is */
+    TM_P_FXDUCK,             /* how far the kick pushes the echo and the cavern down */
+    TM_P_WET,                /* the echo and the cavern against the dry sum: 0 dry, 0.5 as it is, 1 twice */
+    TM_P_ARP,                /* ARP: the bleep plays a figure: off, up, down, up-down, answer, random */
+    TM_P_ARATE,              /* on quarters, 8ths or 16ths */
+    TM_P_ARANGE,             /* two to eight notes of the corridor */
+    TM_P_ACHANCE,            /* how often a note of the figure sounds */
+    TM_NPARAM
 };
 
 enum {
@@ -169,6 +180,8 @@ typedef struct {
     float vp[TM_NV][4];
     float mf_v;                          /* the master filter's place now, 0..1: its knob and the modulators on it */
     int mf_mod;
+    float sg_e[TM_NV], sg_c[TM_NV], se_lp, sc_lp, fx_wet, fx_dk, d_damp;    /* sends (smoothed gains), their low cuts, SPACE 2 */
+    uint32_t arp_i;
     uint32_t off;                        /* voices a hand has muted: a bit each, until it lets them back */
     int run;                             /* 0: stopped. The clock stands, the drones step back, the keys still speak */
     float run_g;
