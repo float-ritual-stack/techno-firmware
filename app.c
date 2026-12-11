@@ -25,6 +25,7 @@ enum { PG_FIELD, PG_AGENTS, PG_DRIFT, PG_PATTERN, PG_SPACE, PG_LOW, PG_FLOOR, PG
        PG_SPACE2,            /* FX again: the echo's time and tone, the duck, wet against dry */
        PG_ESEND, PG_CSEND,   /* and again: every voice's send into the echo, then into the cavern, a knob each */
        PG_ARP,               /* ARP again: the bleep's figure */
+       PG_VIBES,             /* HOME again: whole settings to start from, a white key each */
        NPAGE };
 #define ON_STRIPS (ui.page == PG_MIX || ui.page == PG_ESEND || ui.page == PG_CSEND)     /* seven voices on seven knobs */
 #define IS_VP(p) ((p) != P_SEED && (p) >= TM_P_VOICE && (p) < TM_P_X)                   /* a voice's own knob */
@@ -48,6 +49,7 @@ static const uint8_t PAGE_P[NPAGE][4] = {
     {TM_P_TIME, TM_P_ETONE, TM_P_FXDUCK, TM_P_WET},
     {0, 0, 0, 0}, {0, 0, 0, 0},          /* the sends: as MIX */
     {TM_P_ARP, TM_P_ARATE, TM_P_ARANGE, TM_P_ACHANCE},
+    {TM_P_DEPTH, TM_P_HEAT, TM_P_SPIN, P_SEED},         /* VIBES: FIELD's knobs */
 };
 /* a button with pages behind it: again steps through them and round; from elsewhere it comes back to the one last used */
 static const uint8_t STACK[3][5] = {{PG_SPACE, PG_SPACE2, PG_ESEND, PG_CSEND, 255}, {PG_LOW, PG_ARP, 255, 255, 255},
@@ -60,7 +62,7 @@ static const char *const TIME_NAME[4] = {"1/16", "1/8T", "1/8", "3/16"};
 static const char *const ARP_NAME[6] = {"OFF", "UP", "DOWN", "UP-DOWN", "ANSWER", "RANDOM"};
 static const char *const ARATE_NAME[3] = {"1/4", "1/8", "1/16"};
 static const uint8_t X0[TM_NPARAM - TM_P_X] = {0, 0, 0, 50, 50, 0, 50, 0, 0, 50, 50, 50, 50, 50, 87, 50, 0, 50, 0, 50, 50, 80};
-static const char *const PAGE_NAME[NPAGE] = {"FIELD", "AGENTS", "DRIFT", "PATTERN", "SPACE", "LOW", "FLOOR", "WORLD", "HITS", "RATCHET", "VOICE", "MOD", "MIX", "SPACE 2", "ECHO SENDS", "CAVE SENDS", "ARP"};
+static const char *const PAGE_NAME[NPAGE] = {"FIELD", "AGENTS", "DRIFT", "PATTERN", "SPACE", "LOW", "FLOOR", "WORLD", "HITS", "RATCHET", "VOICE", "MOD", "MIX", "SPACE 2", "ECHO SENDS", "CAVE SENDS", "ARP", "VIBES"};
 static const char *const PAR_NAME[TM_P_VOICE] = {"DEPTH", "HEAT", "SPIN", "TEND", "WALK", "MUTATE", "SYMMETRY", "DECAY",
                                                  "RATE 1", "RATE 2", "RATE 3", "AMOUNT", "DENSITY", "ARC", "SWING", "DROPS",
                                                  "REVERB", "DELAY", "RETURN", "FILTER", "ROLL", "PLUCK", "RUMBLE", "UNZ",
@@ -251,6 +253,74 @@ static void wants_from_settings(void)
     uint32_t i;
     for (i = 0; i < TM_NPARAM; i++)
         want_par[i] = set.par[i];
+}
+
+/* VIBES: places to start from. Each is the defaults with these knobs moved (knob, value; 255 ends it). The first two
+ * white keys are not in this table: BACK (what was here before the last vibe) and SAVED (what SAVE last kept). */
+#define NVIBE 7
+static const char *const VIBE_NAME[NVIBE + 2] = {"BACK", "SAVED", "AS BUILT", "DUB ROOM", "WAREHOUSE", "ACID BATH", "BLEEP SCHOOL",
+                                                "DEEP END", "STATIC"};
+static const uint8_t VIBE[NVIBE][24][2] = {
+    {{255, 0}},
+    {{TM_P_TEMPO, 20}, {TM_P_ECHO + TM_V_CHORD, 80}, {TM_P_ECHO + TM_V_HATS, 55}, {TM_P_ECHO + TM_V_KICK, 30}, {TM_P_DELAY, 70},
+     {TM_P_RETURN, 70}, {TM_P_REVERB, 65}, {TM_P_STAB, 75}, {TM_P_DENSITY, 40}, {TM_P_DRIVE, 35}, {TM_PV(TM_V_CHORD, TM_VP_KIND), 37},
+     {TM_PV(TM_V_HATS, TM_VP_LEVEL), 40}, {TM_P_WET, 60}, {TM_P_FXDUCK, 50}, {TM_P_SWING, 45}, {255, 0}},
+    {{TM_P_TEMPO, 75}, {TM_P_DRIVE, 80}, {TM_P_RUMBLE, 85}, {TM_P_CAVE + TM_V_KICK, 45}, {TM_P_HITS_HATS, 70}, {TM_P_RAT_HATS, 40},
+     {TM_P_HEAT, 70}, {TM_P_DOOM, 70}, {TM_P_CLANG, 70}, {TM_P_DENSITY, 70}, {TM_P_STAB, 40}, {TM_P_REVERB, 60}, {255, 0}},
+    {{TM_P_ARP, 58}, {TM_P_ARATE, 83}, {TM_P_ARANGE, 70}, {TM_P_ACHANCE, 70}, {TM_PV(TM_V_BLEEP, TM_VP_LEVEL), 80},
+     {TM_PV(TM_V_BLEEP, TM_VP_DEPTH), 70}, {TM_PV(TM_V_BLEEP, TM_VP_RATE), 30}, {TM_P_ECHO + TM_V_BLEEP, 75}, {TM_P_STAB, 70},
+     {TM_PV(TM_V_CHORD, TM_VP_LEVEL), 70}, {TM_P_TEMPO, 55}, {255, 0}},
+    {{TM_P_ARP, 75}, {TM_P_ARATE, 50}, {TM_P_ARANGE, 60}, {TM_P_ACHANCE, 85}, {TM_PV(TM_V_BLEEP, TM_VP_KIND), 62},
+     {TM_PV(TM_V_BLEEP, TM_VP_LEVEL), 85}, {TM_PV(TM_V_HATS, TM_VP_KIND), 87}, {TM_PV(TM_V_KICK, TM_VP_KIND), 37},
+     {TM_PV(TM_V_TICK, TM_VP_LEVEL), 70}, {TM_P_CAVE + TM_V_BLEEP, 70}, {TM_P_TIME, 62}, {TM_P_DELAY, 60},
+     {TM_PV(TM_V_PAD, TM_VP_LEVEL), 35}, {TM_P_DENSITY, 35}, {TM_P_SIREN, 0}, {TM_P_DOOM, 0}, {255, 0}},
+    {{TM_P_TEMPO, 0}, {TM_P_DENSITY, 25}, {TM_P_DROPS, 70}, {TM_PV(TM_V_PAD, TM_VP_LEVEL), 80}, {TM_P_DEPTH, 80}, {TM_P_REVERB, 80},
+     {TM_P_CAVE + TM_V_PAD, 80}, {TM_PV(TM_V_SUB, TM_VP_KIND), 37}, {TM_PV(TM_V_SUB, TM_VP_LEVEL), 65},
+     {TM_PV(TM_V_HATS, TM_VP_LEVEL), 30}, {TM_P_FILTER, 40}, {TM_P_WET, 65}, {TM_P_STAB, 30}, {TM_P_WIND, 70}, {TM_P_ROLL, 30}, {255, 0}},
+    {{TM_PV(TM_V_HATS, TM_VP_KIND), 62}, {TM_PV(TM_V_KICK, TM_VP_KIND), 87}, {TM_P_CLANG, 90}, {TM_P_WIND, 85}, {TM_P_SIREN, 80},
+     {TM_P_RAT_KICK, 20}, {TM_P_RAT_HATS, 60}, {TM_P_RAT_STAB, 50}, {TM_P_HITS_BLEEP, 75}, {TM_PV(TM_V_BLEEP, TM_VP_KIND), 37},
+     {TM_P_MUTATE, 85}, {TM_P_WALK, 80}, {TM_P_SPIN, 80}, {TM_P_AMOUNT, 80}, {TM_P_TIME, 12}, {TM_P_ECHO + TM_V_HATS, 70},
+     {TM_P_DRIVE, 65}, {255, 0}},
+};
+static uint8_t vibe_back[TM_NPARAM], vibe_has_back, vibe_now = 255;
+static uint8_t par0(uint32_t p);
+static void say(const char *a, const char *b, int red);
+
+static void vibe_load(uint32_t k)            /* 0 BACK, 1 SAVED, then the table */
+{
+    uint8_t was[TM_NPARAM];
+    settings_t st;
+    uint32_t i;
+    for (i = 0; i < TM_NPARAM; i++)
+        was[i] = set.par[i];
+    if (k == 0u) {
+        if (!vibe_has_back) {
+            say("BACK", "NOTHING YET", 1);
+            return;
+        }
+        for (i = 0; i < TM_NPARAM; i++)
+            set.par[i] = vibe_back[i];
+    } else if (k == 1u) {
+        int got = plat_store_load(OBJ_SETTINGS, &st, sizeof st);
+        if (got != (int)sizeof st || st.magic != SET_MAGIC) {
+            say("SAVED", "NOTHING YET", 1);
+            return;
+        }
+        for (i = 0; i < TM_NPARAM; i++)
+            set.par[i] = st.par[i] <= 100u ? st.par[i] : par0(i);
+    } else {
+        for (i = 0; i < TM_NPARAM; i++)
+            set.par[i] = par0(i);
+        for (i = 0; VIBE[k - 2u][i][0] != 255u; i++)
+            set.par[VIBE[k - 2u][i][0]] = VIBE[k - 2u][i][1];
+    }
+    for (i = 0; i < TM_NPARAM; i++)
+        vibe_back[i] = was[i];
+    vibe_has_back = 1;
+    vibe_now = (uint8_t)k;
+    wants_from_settings();
+    set_dirty = 1;
+    say("VIBE", VIBE_NAME[k], 0);
 }
 
 static uint8_t par0(uint32_t p)
@@ -906,9 +976,9 @@ static void input(void)
             ui.down_at[k] = now;
             touch();
         }
-    if (down >> B_HOME & 1u) {
-        ui.page = PG_FIELD;
-        say(PAGE_NAME[PG_FIELD], "", 0);
+    if (down >> B_HOME & 1u) {               /* HOME is home; from home, again is the vibes */
+        ui.page = (uint8_t)(ui.page == PG_FIELD ? PG_VIBES : PG_FIELD);
+        say(PAGE_NAME[ui.page], ui.page == PG_VIBES ? "WHITE KEYS" : "", 0);
     }
     if (down >> B_SEL & 1u)
         go_page(PG_AGENTS);
@@ -994,6 +1064,9 @@ static void input(void)
             if (ui.agent >= 0) {
                 send_agent((uint32_t)ui.agent, (int32_t)(k % TM_NV));
                 ui.agent_used = 1;
+            } else if (ui.page == PG_VIBES) {
+                if (k < NVIBE + 2u)
+                    vibe_load(k);
             } else if (ui.page == PG_MIX) {  /* on MIX a white key takes its voice out, and lets it back */
                 want_off ^= (uint8_t)(1u << k % 8u);
                 touch();
@@ -1009,7 +1082,7 @@ static void input(void)
     for (k = 0; k < sizeof WHITE; k++)       /* a voice that spoke lights its keys; a held agent lights them all */
         if (ui.agent >= 0 || (ui.page == PG_MIX ? !(want_off >> k % 8u & 1u) : now < ui.lit_until[k % TM_NV]))
             lit |= 1u << WHITE[k];
-    pages = ui.page == PG_SPACE2 || ui.page == PG_ESEND || ui.page == PG_CSEND ? 1u << B_FX : ui.page == PG_ARP ? 1u << B_ARP
+    pages = ui.page == PG_VIBES ? 1u << B_HOME : ui.page == PG_SPACE2 || ui.page == PG_ESEND || ui.page == PG_CSEND ? 1u << B_FX : ui.page == PG_ARP ? 1u << B_ARP
             : ui.page == PG_FIELD ? 1u << B_HOME : ui.page == PG_AGENTS ? 1u << B_SEL : ui.page == PG_DRIFT ? 1u << B_LFO
             : ui.page == PG_PATTERN || ui.page == PG_HITS || ui.page == PG_RATCHET ? 1u << B_SEQ : ui.page == PG_SPACE ? 1u << B_FX : ui.page == PG_LOW ? 1u << B_ARP
             : ui.page == PG_FLOOR ? 1u << B_GLO : ui.page == PG_WORLD ? 1u << B_REC : ui.page == PG_VOICE ? 1u << B_EDIT : ui.page == PG_MIX ? 1u << B_OCTUP | 1u << B_OCTDN : 1u << B_ENV;
@@ -1610,6 +1683,24 @@ static void draw_mandala(int32_t cy)
     cv_rect(119, cy - 1, 3, 3, eng.duck > 0.3f ? C_WHITE : pal[3]);  /* the dot at the centre beats */
 }
 
+/* VIBES: nine places, a white key each; the one loaded last is lit */
+static void draw_vibes(void)
+{
+    uint32_t k;
+    char t[4];
+    for (k = 0; k < NVIBE + 2u; k++) {
+        int32_t x = k < 5u ? 6 : 124, y = 8 + (int32_t)(k % 5u) * 24;
+        int on = k == vibe_now, dead = k == 0u && !vibe_has_back;
+        cv_rect(x, y, 110, 20, on ? accent() : C_LINE);
+        cv_rect(x + 1, y + 1, 108, 18, C_BLACK);
+        int_text((int32_t)k + 1, t);
+        cv_text(x + 5, y + 6, &FONT_T, t, C_GRAY);
+        cv_text(x + 18, y + 6, &FONT_T, VIBE_NAME[k], dead ? C_DIM : on ? C_WHITE : C_GRAY);
+    }
+    cv_text(124, 108, &FONT_T, "WHITE KEYS 1-9", C_DIM);
+    cv_text(6, 132, &FONT_T, "A VIBE MOVES EVERY KNOB. 1 TAKES IT BACK", C_DIM);
+}
+
 /* ARP: the figure over one bar, low notes low; the answer (an octave under) in amber */
 static void draw_arp(void)
 {
@@ -1835,7 +1926,9 @@ static void draw_main(void)
             draw_voice();
         else if (ui.page == PG_MOD)
             draw_mod();
-        if (ON_STRIPS)
+        if (ui.page == PG_VIBES)
+            draw_vibes();
+        else if (ON_STRIPS)
             draw_mix();
         else if (ui.page == PG_AGENTS || ui.page == PG_FLOOR || ui.page == PG_WORLD)
             draw_strip();                    /* a journal page: the picture is the instrument */

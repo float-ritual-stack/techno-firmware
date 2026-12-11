@@ -370,3 +370,19 @@ tap ARP
 wait 60
 expect page 16
 tap HOME
+# HOME again: the vibes. A white key loads one, the first takes it back
+wait 60
+tap HOME
+wait 60
+expect page 17
+tapkey w3
+wait 60
+expect delay 70
+expect echo.chord 80
+shot vibes.png
+tapkey w0
+wait 60
+expect echo.chord 50
+tap HOME
+wait 60
+expect page 0
