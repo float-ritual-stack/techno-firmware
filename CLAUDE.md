@@ -72,6 +72,12 @@ renders. A user service serves `site/` on 127.0.0.1:7332 (`systemctl --user stat
 - **The presets do not follow their own voice's knobs.** WHY STILL HERE's kick ignores the kick's knobs, the CALLs'
   phrases the bleep's, and the tick has level only; `build/checks kept` is the check. Other knobs still colour
   those bars (RUMBLE under the WHY kick, the sub's and the pad's knobs).
+- **New knobs go at the end** (`TM_P_X` onward: sends, SPACE 2, the arp), never inside the voices' block: saved
+  settings keep their places. A change to a choice knob's number of places (TARGET has seven) must migrate what is
+  saved (`app_init`, `SET_MAGIC8`).
+- **Pages behind a button** are in `STACK` in `app.c` (FX: SPACE, SPACE 2, ECHO SENDS, CAVE SENDS; ARP: LOW, ARP;
+  SEQ: PATTERN, HITS, RATCHET; LFO: DRIFT, MOTION). HOME again is VIBES; OCT is MIX. New pages get new ids at the end.
+- **MOTION and the mutes live in the app,** not the engine, and are not saved. VIBES are tables in `app.c`.
 - **Names of knobs** come from `tm_par_name` in the core (`kick.tune`, `roll`): the tools, the host script and the
   renderer's `set=SEC:NAME:V` all use it.
 - **The FIELD knobs' meanings are provisional** (DEPTH leans memory, HEAT leans tension, SPIN is the drift's
