@@ -88,7 +88,6 @@ KEPT	kept as it was
 OUT	out
 DEPTH OFF	depth is off
 ROLL OFF	roll is off
-LEVEL ONLY	level only
 SAVED	saved
 NOBODY CAME	nobody came
 STOPPED	stopped
@@ -112,7 +111,6 @@ BLIP	blip
 HISS	hiss
 METAL	metal
 CLICK	click
-ONE KIND	one kind
 HITS	hits
 RATCHET	ratchet
 MIX	mix
@@ -153,6 +151,15 @@ RANDOM	random
 VIBES	vibes
 VIBE	vibe
 WHITE KEYS	white keys choose
+KEYS OR ANY KNOB	keys or any knob choose
+GLASS	glass
+SWARM	swarm
+ABYSS	abyss
+WOOD	wood
+TOM	tom
+SPIT	spit
+ARP ON	arp on
+HAND	hand
 AS BUILT	as built
 DUB ROOM	dub room
 WAREHOUSE	warehouse

@@ -147,6 +147,15 @@ static const tm_row PHRASE_BBS[16] = {        /* BBS REFUGE (1990) */
     { 0, 0, 0, 0, 0 }, { 0, 0, 0, 0, 0 }, { 43, 80, 10, 120, 0 }, { 0, 0, 0, 0, 0 },
 };
 
+/* a key: the bleep plays the note now, and the arp's figure moves to stand on it (A is home) */
+void tm_note(tm_engine *e, int note)
+{
+    int t = ((note - 57) % 12 + 12) % 12;
+    e->arp_tr = (int8_t)(t > 6 ? t - 12 : t);
+    if (e->mute[TM_V_BLEEP] == 0)
+        e->key_note = (uint8_t)note;
+}
+
 int tm_cell_note(int cell) { return cell >= 0 && cell < TM_NCELL ? CELL_NOTE[cell] : -1; }
 
 uint32_t tm_cells_alive(const tm_engine *e)
@@ -440,8 +449,15 @@ static void ping_start(tm_engine *e, tm_ping *p, float hz, float ratio, float id
 
 static void tick_play(tm_engine *e)
 {
-    float hz = 2000.0f + 500.0f * tm_rndf(e);    /* as the preset: 2 to 2.5 kHz, ratio 5, 200 Hz deep, 20 ms */
-    ping_start(e, &e->tk, hz, 5.0f, 200.0f / (hz * 5.0f), 1.0f, 0.02f, 0.085f * vp_lvl(e->vp[TM_V_TICK][TM_VP_LEVEL], 4.0f));
+    /* with its knobs in the middle and the first kind, as the preset: 2 to 2.5 kHz, ratio 5, 200 Hz deep, 20 ms */
+    static const float HZ[4] = {1.0f, 0.42f, 0.11f, 1.9f}, RAT[4] = {5.0f, 1.41f, 0.5f, 7.3f}, IX[4] = {0.0f, 1.2f, 2.5f, 4.0f},
+                       DEC[4] = {1.0f, 1.6f, 4.0f, 0.5f}, AMP[4] = {1.0f, 1.2f, 1.6f, 0.8f};
+    const float *q = e->vp[TM_V_TICK];
+    int k = vkind(e, TM_V_TICK);
+    float r = tm_rndf(e), hz = (2000.0f + 500.0f * r) * HZ[k] * tm_exp2(2.0f * (q[TM_VP_TUNE] - 0.5f));
+    float t = q[TM_VP_TONE] - 0.5f;          /* right of the middle it grows teeth; left, a hollow knock an octave under */
+    ping_start(e, &e->tk, hz, t < 0.0f ? 0.5f : RAT[k], 200.0f / (hz * 5.0f) + IX[k] + (t < 0.0f ? -5.0f * t : 9.0f * t), 1.0f,
+               0.02f * DEC[k] * tm_exp2(5.0f * (q[TM_VP_ENV] - 0.5f)), 0.085f * AMP[k] * vp_lvl(q[TM_VP_LEVEL], 4.0f));
 }
 
 static void bell_play(tm_engine *e, int note)
@@ -939,14 +955,40 @@ static void rat_fire(tm_engine *e, int i)
         roll_play(e, s);
 }
 
+/* the echo's time is so many steps of the clock as it runs now, the itch's drag included: its repeats land on the beat.
+ * A line that grows is filled across the join, so what was left there long ago is not heard */
+static void echo_fit(tm_engine *e)
+{
+    static const float STEPS[4] = { 0.5f, 0.6667f, 1.0f, 1.5f };     /* the space runs at half the rate */
+    uint32_t n = (uint32_t)(STEPS[(int)(e->par[TM_P_TIME] * 3.999f)] * e->step_len * (1.0f + 0.04f * e->itch) + 0.5f), i, k;
+    tm_line *ln[2];
+    if (!e->dl.buf)
+        return;
+    if (n > (uint32_t)e->d_max) n = (uint32_t)e->d_max;
+    if (n < 2u) n = 2u;
+    ln[0] = &e->dl; ln[1] = &e->dr;
+    for (k = 0; k < 2u; k++) {
+        tm_line *l = ln[k];
+        uint32_t old = (uint32_t)l->len;
+        if (n > old && old > 0u) {
+            float a = l->buf[old - 1u], b = l->buf[0], d = (b - a) / (float)(n - old + 1u);
+            for (i = old; i < n; i++)
+                l->buf[i] = a + d * (float)(i - old + 1u);
+        }
+        l->len = n;
+        if (l->w >= l->len) l->w = 0;
+    }
+}
+
 static void step_tick(tm_engine *e)
 {
     int live = !e->quiet && e->call < 0 && e->brk_to < 0.5f;     /* added hits keep out of breaks and memories */
     int s = (int)(e->step % 16u), i;
     float sw = 0.3f * e->par[TM_P_SWING];
     e->step_now = e->step_len * (s & 2 ? 1.0f - sw : 1.0f + sw);   /* the off-beat 8th comes late; the beat stays */
-    e->step_now *= 1.0f + 0.04f * e->itch - 0.035f * e->heat;      /* the itch drags the whole clock; hands hurry it */
+    e->step_now *= 1.0f + 0.04f * e->itch;      /* the itch drags the whole clock (hands no longer hurry it: the echo lost the beat) */
     if (s == 0) {
+        echo_fit(e);                     /* and the echo is dragged with it, a bar at a time */
         bar_start(e, e->step / 16u);
         e->gate_to = 1.0f;
     }
@@ -1025,7 +1067,7 @@ static void step_tick(tm_engine *e)
                 k = down ? n - 1 - pos % n : pos % n;
             } else k = (int)(tm_rnd(e) % (uint32_t)n);
             if (tm_rndf(e) < e->par[TM_P_ACHANCE])
-                bleep_play(e, CELL_NOTE[2 + k] - (down ? 12 : 0), 0);
+                bleep_play(e, CELL_NOTE[2 + k] + e->arp_tr - (down ? 12 : 0), 0);
         }
     }
     for (i = 0; i < 2; i++)
@@ -1065,6 +1107,9 @@ static float mf_coef(const tm_engine *e, float v)
 
 static void ctrl_tick(tm_engine *e)
 {
+    /* the pad's kinds: DRONE as built, GLASS (the modulator an octave up), SWARM (wide apart), ABYSS (an octave under, thicker) */
+    static const float PSPREAD[4] = {1.0f, 1.0f, 4.0f, 1.5f}, PRAT[4] = {1.0f, 2.0f, 1.0f, 1.0f}, PIDX[4] = {1.0f, 0.75f, 1.0f, 1.6f};
+    const int pk = vkind(e, TM_V_PAD);
     static const float MIX[3] = { 0.58f, 0.30f, 0.12f };
     float en, te, me, life_d, cut, a, itch_to, settle_to, base, fmod = 0.0f;
     int i, k, ph;
@@ -1274,16 +1319,16 @@ static void ctrl_tick(tm_engine *e)
         v->breathe.ph += v->breathe.inc;
         /* the itch: each voice leans its own way by up to 9 cents and its two carriers pull apart */
         cents = 4.0f * tm_sin(v->drift.ph) + (i & 1 ? 9.0f : -9.0f) * e->itch;
-        spread = v->spread + 14.0f * e->itch;
-        hz = v->hz * e->p_tune * (1.0f + 0.00057779f * cents);
+        spread = v->spread * PSPREAD[pk] + (pk == 2 ? 16.0f : 0.0f) + 14.0f * e->itch;
+        hz = v->hz * e->p_tune * (pk == 3 ? 0.5f : 1.0f) * (1.0f + 0.00057779f * cents);
         v->inc_l = (uint32_t)(hz * (1.0f - 0.00028889f * spread) * e->hz2inc);
         v->inc_r = (uint32_t)(hz * (1.0f + 0.00028889f * spread) * e->hz2inc);
-        v->inc_m = (uint32_t)((hz * v->ratio + v->mdet_hz) * e->hz2inc);
+        v->inc_m = (uint32_t)((hz * v->ratio * PRAT[pk] + v->mdet_hz) * e->hz2inc);
         hi = (float)v->cell / (float)(TM_NCELL - 1);
         idx_to = (0.25f + 1.7f * te * (0.5f + 0.5f * tm_sin(v->breathe.ph))) * (1.0f - 0.5f * hi);
         if (v->ratio > 2.5f)
             idx_to *= 0.6f;
-        idx_to *= e->p_idx;
+        idx_to *= e->p_idx * PIDX[pk];
         target = v->lev * v->gain * e->vgain[TM_V_PAD];
         v->amp_d = (target - v->amp) * (1.0f / TM_CTRL);
         v->idx_d = (idx_to - v->idx) * (1.0f / TM_CTRL);
@@ -1349,13 +1394,7 @@ static void par_apply(tm_engine *e, int p)
         /* the echo keeps its place on the grid */
         /* fall through */
     case TM_P_TIME:
-        if (e->dl.buf) {
-            static const float STEPS[4] = { 0.5f, 0.6667f, 1.0f, 1.5f };     /* the space runs at half the rate */
-            uint32_t n = (uint32_t)(STEPS[(int)(e->par[TM_P_TIME] * 3.999f)] * e->step_len + 0.5f);
-            e->dl.len = e->dr.len = n < (uint32_t)e->d_max ? n : (uint32_t)e->d_max;
-            if (e->dl.w >= e->dl.len) e->dl.w = 0;
-            if (e->dr.w >= e->dr.len) e->dr.w = 0;
-        }
+        echo_fit(e);
         break;
     case TM_P_DRIVE: e->drive = 1.0f + 1.3f * v; break;
     default:
@@ -1669,6 +1708,10 @@ void tm_space(tm_engine *e, float *mem, uint32_t n)
 void tm_render(tm_engine *e, float *l, float *r, int n)
 {
     int i, k;
+    if (e->key_note) {
+        bleep_play(e, e->key_note, 0);
+        e->key_note = 0;
+    }
     for (i = 0; i < n; i++) {
         float hx = 0.0f, ty = 0.0f, kick, sub, pl = 0.0f, pr = 0.0f, hp, g, sp, mid = 0.0f, top = 0.0f, tl = 0.0f, tr = 0.0f;
         float xl, xr, fxl = 0.0f, fxr = 0.0f, rvin, ping = 0.0f;

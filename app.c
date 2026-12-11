@@ -73,9 +73,9 @@ static const char *const PAR_NAME[TM_P_VOICE] = {"DEPTH", "HEAT", "SPIN", "TEND"
 static const char *const VP_NAME[TM_VP_N] = {"TUNE", "ENV", "TONE", "LEVEL", "RATE", "DEPTH", "TARGET", "SHAPE", "KIND"};
 /* a voice's characters; the pad and the tick have the one */
 static const char *const KIND_NAME[TM_NV][4] = {
-    {"HARD", "808", "ZAP", "DUSTY"}, {"SINE", "WOBBLE", "HOLLOW", "GROWL"}, {"DRONE", "", "", ""},
+    {"HARD", "808", "ZAP", "DUSTY"}, {"SINE", "WOBBLE", "HOLLOW", "GROWL"}, {"DRONE", "GLASS", "SWARM", "ABYSS"},
     {"ACID", "TONE", "BUZZ", "BRIGHT"}, {"SQUELCH", "INSECT", "BLIP", "ZAP"}, {"HISS", "METAL", "DUSTY", "CLICK"},
-    {"TICK", "", "", ""}};
+    {"TICK", "WOOD", "TOM", "SPIT"}};
 static const char *const TARGET_NAME[7] = {"TUNE", "ENV", "TONE", "LEVEL", "FILTER", "ECHO", "CAVE"};   /* the last: the master filter */
 static const char *const SHAPE_NAME[3] = {"SINE", "RAMP", "STEPS"};
 static const uint8_t PAR0[TM_P_VOICE] = {50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 30, 50, 50, 50, 50, 50,
@@ -195,6 +195,7 @@ static volatile uint32_t want_seed;      /* a seed to start from, 0: none */
 static volatile uint8_t want_run = 1;    /* PLAY: 0 stops the clock; the keys still speak */
 static volatile uint8_t want_off;        /* MIX: the voices the white keys muted, a bit each */
 static volatile uint8_t want_touch;      /* a hand was here since the last block: 1 a key or a button, 2 only a knob */
+static volatile uint8_t nq[8], nq_w, nq_r;           /* keys on ARP: notes for the bleep and the arp */
 static volatile uint8_t aq[8], aq_w, aq_r;           /* keys: agent | (voice + 1) << 4, main loop to interrupt */
 static volatile uint32_t uq[32];                     /* events: type | a << 8 | b << 16, interrupt to main loop */
 static volatile uint8_t uq_w, uq_r;
@@ -224,6 +225,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         else
             tm_hand(&eng);
         want_touch = 0;
+    }
+    while (nq_r != nq_w) {
+        tm_note(&eng, nq[nq_r & 7u]);
+        nq_r++;
     }
     while (aq_r != aq_w) {
         uint8_t a = aq[aq_r & 7u];
@@ -264,9 +269,9 @@ static const char *const VIBE_NAME[NVIBE + 2] = {"BACK", "SAVED", "AS BUILT", "D
                                                 "DEEP END", "STATIC"};
 static const uint8_t VIBE[NVIBE][24][2] = {
     {{255, 0}},
-    {{TM_P_TEMPO, 20}, {TM_P_ECHO + TM_V_CHORD, 80}, {TM_P_ECHO + TM_V_HATS, 55}, {TM_P_ECHO + TM_V_KICK, 30}, {TM_P_DELAY, 70},
+    {{TM_P_TEMPO, 20}, {TM_P_ECHO + TM_V_CHORD, 80}, {TM_P_ECHO + TM_V_HATS, 55}, {TM_P_DELAY, 70},
      {TM_P_RETURN, 70}, {TM_P_REVERB, 65}, {TM_P_STAB, 75}, {TM_P_DENSITY, 40}, {TM_P_DRIVE, 35}, {TM_PV(TM_V_CHORD, TM_VP_KIND), 37},
-     {TM_PV(TM_V_HATS, TM_VP_LEVEL), 40}, {TM_P_WET, 60}, {TM_P_FXDUCK, 50}, {TM_P_SWING, 45}, {255, 0}},
+     {TM_PV(TM_V_HATS, TM_VP_LEVEL), 40}, {TM_P_WET, 60}, {TM_P_FXDUCK, 50}, {TM_P_SWING, 15}, {255, 0}},
     {{TM_P_TEMPO, 75}, {TM_P_DRIVE, 80}, {TM_P_RUMBLE, 85}, {TM_P_CAVE + TM_V_KICK, 45}, {TM_P_HITS_HATS, 70}, {TM_P_RAT_HATS, 40},
      {TM_P_HEAT, 70}, {TM_P_DOOM, 70}, {TM_P_CLANG, 70}, {TM_P_DENSITY, 70}, {TM_P_STAB, 40}, {TM_P_REVERB, 60}, {255, 0}},
     {{TM_P_ARP, 58}, {TM_P_ARATE, 83}, {TM_P_ARANGE, 70}, {TM_P_ACHANCE, 70}, {TM_PV(TM_V_BLEEP, TM_VP_LEVEL), 80},
@@ -280,7 +285,7 @@ static const uint8_t VIBE[NVIBE][24][2] = {
      {TM_P_CAVE + TM_V_PAD, 80}, {TM_PV(TM_V_SUB, TM_VP_KIND), 37}, {TM_PV(TM_V_SUB, TM_VP_LEVEL), 65},
      {TM_PV(TM_V_HATS, TM_VP_LEVEL), 30}, {TM_P_FILTER, 40}, {TM_P_WET, 65}, {TM_P_STAB, 30}, {TM_P_WIND, 70}, {TM_P_ROLL, 30}, {255, 0}},
     {{TM_PV(TM_V_HATS, TM_VP_KIND), 62}, {TM_PV(TM_V_KICK, TM_VP_KIND), 87}, {TM_P_CLANG, 90}, {TM_P_WIND, 85}, {TM_P_SIREN, 80},
-     {TM_P_RAT_KICK, 20}, {TM_P_RAT_HATS, 60}, {TM_P_RAT_STAB, 50}, {TM_P_HITS_BLEEP, 75}, {TM_PV(TM_V_BLEEP, TM_VP_KIND), 37},
+     {TM_P_RAT_HATS, 60}, {TM_P_RAT_STAB, 50}, {TM_P_HITS_BLEEP, 75}, {TM_PV(TM_V_BLEEP, TM_VP_KIND), 37},
      {TM_P_MUTATE, 85}, {TM_P_WALK, 80}, {TM_P_SPIN, 80}, {TM_P_AMOUNT, 80}, {TM_P_TIME, 12}, {TM_P_ECHO + TM_V_HATS, 70},
      {TM_P_DRIVE, 65}, {255, 0}},
 };
@@ -413,9 +418,10 @@ static struct {
     uint32_t turn_p, turn_until, turn_ms;         /* the knob a hand is on: the foot says what it does, and when */
     uint32_t drawn_at, calls, hand_ms, frame, m_seed, m_step, force, run_ms, run_at;
     uint32_t m_lit, idle;
-    /* MOTION: a slow hand on one knob. It lives here, not in the engine: it turns the knob as a hand would */
-    uint32_t mo_p, mo_ms, mo_ph, mo_rnd;         /* its knob (P_SEED: none), the last frame, its phase */
-    int32_t mo_rate, mo_depth, mo_shape, mo_step, mo_now;
+    /* MOTION: four slow hands, a knob each (SELECT picks the hand). It lives here, not in the engine: it turns the knob as a hand would */
+    uint32_t arp_key;                             /* the key the arp stands on: 4 is A, home */
+    struct { uint32_t p, ph, rnd; int32_t rate, depth, shape, step, now; } mo[4];   /* four hands: its knob (P_SEED: none), its phase */
+    uint32_t mo_ms, mo_sel;                      /* the last frame; the hand the page shows */
     int32_t m_n, m_ink, m_flash;         /* the mandala: its strokes, how many are inked, the one just re-inked */
     uint32_t m_made;   /* when a hand was last here; pictures drawn */
     uint8_t redraw;
@@ -583,7 +589,7 @@ static void par_text(uint32_t p, char *t)
         else if (w == TM_VP_SHAPE)
             text_cat(t, SHAPE_NAME[par_zone(p)]);
         else if (w == TM_VP_KIND)
-            text_cat(t, KIND_NAME[v][v == TM_V_PAD || v == TM_V_TICK ? 0u : par_zone(p)]);
+            text_cat(t, KIND_NAME[v][par_zone(p)]);
         else
             int_text((int32_t)x, t);
     } else if (p == P_SEED)
@@ -621,10 +627,6 @@ static const char *needs(uint32_t p)
         return "ARP OFF";
     if (IS_VP(p)) {
         uint32_t v = (p - TM_P_VOICE) / TM_VP_N, w = (p - TM_P_VOICE) % TM_VP_N;
-        if (w == TM_VP_KIND && (v == TM_V_PAD || v == TM_V_TICK))
-            return "ONE KIND";
-        if (v == TM_V_TICK && w <= TM_VP_TONE)
-            return "KEPT";                   /* TICK TICK TICK sounds as it did */
         if ((w == TM_VP_RATE || w == TM_VP_TARGET || w == TM_VP_SHAPE) && set.par[TM_PV(v, TM_VP_DEPTH)] == 0u)
             return "DEPTH OFF";
         if (w <= TM_VP_LEVEL && eng.mute[v] > 0)
@@ -878,10 +880,6 @@ static void knob_turned(uint32_t p, int32_t e)
         set.seed = (uint16_t)(now = clamp(was + e, 1, 999));
         if (now != was)
             want_seed = (uint32_t)now;
-    } else if (p == (uint32_t)TM_PV(TM_V_TICK, TM_VP_TARGET) || (why && ((why[0] == 'K' && why[1] == 'E') || (why[0] == 'O' && why[1] == 'N')))) {
-        touch();                             /* the tick's sound is kept: nothing to turn */
-        say(nm, why ? why : "LEVEL ONLY", 1);
-        return;
     } else if (n) {                          /* a choice: a detent a place */
         was = set.par[p];
         now = (2 * clamp((int32_t)par_zone(p) + e, 0, (int32_t)n - 1) + 1) * 50 / (int32_t)n;
@@ -965,11 +963,21 @@ static void go_page(uint32_t page)
 }
 
 /* MOTION: one slow hand. It moves a knob around where the hand left it, by up to half its way */
+#define MO ui.mo[ui.mo_sel]
+static uint32_t motion_has(uint32_t p)    /* the hand on this knob, or 4 */
+{
+    uint32_t i;
+    for (i = 0; i < 4u; i++)
+        if (ui.mo[i].p == p)
+            break;
+    return i;
+}
+
 static void motion_aim(uint32_t p)
 {
-    if (ui.mo_p != P_SEED && ui.mo_p < TM_NPARAM)
-        want_par[ui.mo_p] = set.par[ui.mo_p];        /* the knob it leaves goes back to where the hand left it */
-    ui.mo_p = p;
+    if (MO.p != P_SEED && MO.p < TM_NPARAM)
+        want_par[MO.p] = set.par[MO.p];        /* the knob it leaves goes back to where the hand left it */
+    MO.p = p;
 }
 
 static void motion_turn(uint32_t k, int32_t e)
@@ -980,21 +988,21 @@ static void motion_turn(uint32_t k, int32_t e)
     ui.hand_ms = plat_ms();
     t[0] = 0;
     if (k == 0u) {
-        ui.mo_rate = clamp(ui.mo_rate + 2 * e, 0, 100);
-        int_text(ui.mo_rate, t);
+        MO.rate = clamp(MO.rate + 2 * e, 0, 100);
+        int_text(MO.rate, t);
     } else if (k == 1u) {
-        ui.mo_depth = clamp(ui.mo_depth + 2 * e, 0, 100);
-        if (!ui.mo_depth)
-            motion_aim(ui.mo_p);
-        int_text(ui.mo_depth, t);
+        MO.depth = clamp(MO.depth + 2 * e, 0, 100);
+        if (!MO.depth)
+            motion_aim(MO.p);
+        int_text(MO.depth, t);
     } else if (k == 2u) {
-        ui.mo_shape = clamp(ui.mo_shape + e, 0, 2);
-        text_cat(t, SHAPE_NAME[ui.mo_shape]);
+        MO.shape = clamp(MO.shape + e, 0, 2);
+        text_cat(t, SHAPE_NAME[MO.shape]);
     } else {                                 /* AIM walks the knobs; a choice (a kind, a target) is no place for it */
-        uint32_t p = ui.mo_p == P_SEED ? 0u : ui.mo_p, n = 0;
+        uint32_t p = MO.p == P_SEED ? 0u : MO.p, n = 0;
         do
             p = (p + (e > 0 ? 1u : TM_NPARAM - 1u)) % TM_NPARAM;
-        while (par_zones(p) && ++n < TM_NPARAM);
+        while ((par_zones(p) || motion_has(p) < 4u) && ++n < TM_NPARAM);
         motion_aim(p);
         par_name(p, t);
     }
@@ -1003,22 +1011,62 @@ static void motion_turn(uint32_t k, int32_t e)
 
 static void motion_run(uint32_t now)
 {
-    uint32_t dt = now - ui.mo_ms, was = ui.mo_ph, p = ui.mo_p;
+    uint32_t dt = now - ui.mo_ms, was, p, i;
     int32_t w, v;
     ui.mo_ms = now;
-    if (p == P_SEED || p >= TM_NPARAM || !ui.mo_depth || !want_run || dt > 500u)
+    if (!want_run || dt > 500u)
         return;
-    /* 0.05 .. 8 Hz: the phase is 2^32 a round */
-    ui.mo_ph += (uint32_t)((float)dt * 4294967.296f * 0.05f * fm_exp2f(0.0732f * (float)ui.mo_rate));
-    if (ui.mo_ph < was) {
-        ui.mo_rnd = ui.mo_rnd * 1664525u + 1013904223u;
-        ui.mo_step = (int32_t)(ui.mo_rnd >> 16 & 0xFFu) - 128;
+    for (i = 0; i < 4u; i++) {
+        p = ui.mo[i].p;
+        if (p == P_SEED || p >= TM_NPARAM || !ui.mo[i].depth)
+            continue;
+        was = ui.mo[i].ph;                   /* 0.05 .. 8 Hz: the phase is 2^32 a round */
+        ui.mo[i].ph += (uint32_t)((float)dt * 4294967.296f * 0.05f * fm_exp2f(0.0732f * (float)ui.mo[i].rate));
+        if (ui.mo[i].ph < was) {
+            ui.mo[i].rnd = ui.mo[i].rnd * 1664525u + 1013904223u;
+            ui.mo[i].step = (int32_t)(ui.mo[i].rnd >> 16 & 0xFFu) - 128;
+        }
+        w = ui.mo[i].shape == 0 ? (int32_t)(127.0f * fm_sin_turns((float)(ui.mo[i].ph >> 8) * (1.0f / 16777216.0f)))
+            : ui.mo[i].shape == 1 ? 127 - (int32_t)(ui.mo[i].ph >> 24) : ui.mo[i].step;
+        v = clamp((int32_t)set.par[p] + w * ui.mo[i].depth / 254, 0, 100);
+        ui.mo[i].now = v;
+        want_par[p] = (uint8_t)v;
     }
-    w = ui.mo_shape == 0 ? (int32_t)(127.0f * fm_sin_turns((float)(ui.mo_ph >> 8) * (1.0f / 16777216.0f)))
-        : ui.mo_shape == 1 ? 127 - (int32_t)(ui.mo_ph >> 24) : ui.mo_step;
-    v = clamp((int32_t)set.par[p] + w * ui.mo_depth / 254, 0, 100);
-    ui.mo_now = v;
-    want_par[p] = (uint8_t)v;
+}
+
+/* MOTION takes the knob a hand turned last: the hand already on it, else a free one */
+static void motion_take(void)
+{
+    uint32_t p = ui.turn_p, i;
+    if (!ui.turn_until || p == P_SEED || p >= TM_NPARAM || par_zones(p))
+        return;
+    if ((i = motion_has(p)) < 4u) {
+        ui.mo_sel = i;
+        return;
+    }
+    for (i = 0; i < 4u; i++)
+        if (!ui.mo[(ui.mo_sel + i) % 4u].depth) {
+            ui.mo_sel = (ui.mo_sel + i) % 4u;
+            motion_aim(p);
+            return;
+        }
+}
+
+static void vibe_step(int32_t e)
+{
+    static int32_t acc;
+    int32_t k = vibe_now == 255u ? 1 : (int32_t)vibe_now, d, n;
+    acc += e;
+    if (acc > -3 && acc < 3)
+        return;
+    d = acc > 0 ? 1 : -1;
+    acc = 0;
+    for (n = 0; n < 3; n++) {                /* a place with nothing in it (BACK, SAVED) is stepped over */
+        k = (k + d + (int32_t)NVIBE + 2) % ((int32_t)NVIBE + 2);
+        vibe_load((uint32_t)k);
+        if (vibe_now == (uint8_t)k)
+            break;
+    }
 }
 
 static void input(void)
@@ -1032,16 +1080,40 @@ static void input(void)
             if (ui.page == PG_MOTION)
                 motion_turn(k, e);
             else if (ui.page == PG_VIBES)
-                say("VIBES", "WHITE KEYS", 0);    /* no knobs here: nothing turns unseen */
+                vibe_step(e);                     /* any knob walks the vibes, three clicks a place */
             else
                 knob_turned(page_par(k), e);
         }
     motion_run(now);
+    if (ui.page == PG_MOTION) {              /* SELECT picks the hand; ALGO walks AIM a voice at a time */
+        if ((e = plat_enc(EN_SELECT)) != 0) {
+            char t[4];
+            ui.mo_sel = (uint32_t)clamp((int32_t)ui.mo_sel + (e > 0 ? 1 : -1), 0, 3);
+            int_text((int32_t)ui.mo_sel + 1, t);
+            touch();
+            say("HAND", t, 0);
+        }
+        if ((e = plat_enc(EN_ALGO)) != 0) {
+            uint32_t p = MO.p == P_SEED ? 0u : MO.p, n = 0;
+            char t[24];
+            do
+                p = (p + (e > 0 ? TM_VP_N : TM_NPARAM - TM_VP_N)) % TM_NPARAM;
+            while ((par_zones(p) || motion_has(p) < 4u) && ++n < TM_NPARAM && ((p = (p + 1u) % TM_NPARAM), 1));
+            motion_aim(p);
+            t[0] = 0;
+            par_name(p, t);
+            touch();
+            say("AIM", t, 0);
+        }
+        (void)plat_enc(EN_PRESET);
+    } else
     if ((e = plat_enc(EN_SELECT)) != 0)      /* on VOICE and MOD it picks the voice's character; on MIX the three top knobs are levels too */
         knob_turned(ON_STRIPS ? strip_par(0) : ON_VOICE ? (uint32_t)TM_PV(ui.voice, TM_VP_KIND) : (uint32_t)TM_P_TEND, e);
-    if ((e = plat_enc(EN_PRESET)) != 0)
+    if (ui.page != PG_MOTION && (e = plat_enc(EN_PRESET)) != 0)
         knob_turned(ON_STRIPS ? strip_par(1) : P_SEED, e);
-    if ((e = plat_enc(EN_ALGO)) != 0 && ON_STRIPS)
+    if (ui.page == PG_MOTION)
+        ;
+    else if ((e = plat_enc(EN_ALGO)) != 0 && ON_STRIPS)
         knob_turned(strip_par(2), e);
     else if (e != 0) {                       /* ALGO picks the voice whose sound VOICE and MOD show */
         touch();
@@ -1061,14 +1133,14 @@ static void input(void)
         }
     if (down >> B_HOME & 1u) {               /* HOME is home; from home, again is the vibes */
         ui.page = (uint8_t)(ui.page == PG_FIELD ? PG_VIBES : PG_FIELD);
-        say(PAGE_NAME[ui.page], ui.page == PG_VIBES ? "WHITE KEYS" : "", 0);
+        say(PAGE_NAME[ui.page], ui.page == PG_VIBES ? "KEYS OR ANY KNOB" : "", 0);
     }
     if (down >> B_SEL & 1u)
         go_page(PG_AGENTS);
     if (down >> B_LFO & 1u) {
         go_stack(3);
-        if (ui.page == PG_MOTION && !ui.mo_depth && ui.turn_until && ui.turn_p != P_SEED && ui.turn_p < TM_NPARAM && !par_zones(ui.turn_p))
-            motion_aim(ui.turn_p);           /* it takes the knob a hand turned last */
+        if (ui.page == PG_MOTION)
+            motion_take();
     }
     if (down >> B_ARP & 1u)
         go_stack(1);
@@ -1128,9 +1200,22 @@ static void input(void)
                  | 1u << B_EDIT | 1u << B_ENV | 1u << B_GLO | 1u << B_REC | 1u << B_PLAY | 1u << B_OCTDN | 1u << B_OCTUP))
         say("NOTHING HERE", "YET", 1);
 
-    /* keys: black is an agent, white a voice */
+    /* keys: black is an agent, white a voice. On ARP every key is a note: the bleep plays it and the arp stands on it */
     down = keys & ~ui.keys;
     up = ui.keys & ~keys;
+    if (ui.page == PG_ARP) {
+        static const char *const NOTE[12] = {"F", "F#", "G", "G#", "A", "A#", "B", "C", "C#", "D", "D#", "E"};
+        for (k = 0; k < 32u; k++)
+            if (down >> k & 1u) {
+                nq[nq_w & 7u] = (uint8_t)(53u + k);
+                nq_w++;
+                ui.arp_key = (uint8_t)(k % 12u);
+                ui.lit_until[TM_V_BLEEP] = now + 120u;
+                touch();
+                say("ARP ON", NOTE[k % 12u], 0);
+            }
+        down = up = 0;
+    }
     for (k = 0; k < sizeof BLACK; k++) {
         if (down >> BLACK[k] & 1u) {
             ui.agent = (int8_t)(k % TM_NAGENT);
@@ -1285,8 +1370,8 @@ static void draw_knobs(void)
         cv_text(x, 112, &FONT_XS, why ? why : t, why ? K_WHY : C_WHITE);
         cv_rect(x, 132, 50, 3, C_LINE);
         cv_rect(x, 132, p == P_SEED ? (int32_t)set.seed * 50 / 999 : (int32_t)set.par[p] / 2, 3, accent());
-        if (p == ui.mo_p && ui.mo_depth && want_run)     /* the slow hand is on this one: where it has it now */
-            cv_rect(x + ui.mo_now / 2 - 1, 129, 3, 9, C_WHITE);
+        if (motion_has(p) < 4u && ui.mo[motion_has(p)].depth && want_run)     /* a slow hand is on this one: where it has it now */
+            cv_rect(x + ui.mo[motion_has(p)].now / 2 - 1, 129, 3, 9, C_WHITE);
     }
 }
 
@@ -1777,9 +1862,14 @@ static void draw_motion(void)
 {
     static const char *const NAME[4] = {"RATE", "DEPTH", "SHAPE", "AIM"};
     char t[24];
-    uint32_t i, p = ui.mo_p;
+    uint32_t i, p = MO.p;
     int on = p != P_SEED && p < TM_NPARAM;
     cv_text(6, 4, &FONT_T, "A SLOW HAND ON", C_GRAY);
+    for (i = 0; i < 4u; i++) {               /* the four hands: the one shown is framed, a busy one is lit */
+        int busy = ui.mo[i].p != P_SEED && ui.mo[i].depth;
+        cv_rect(170 + (int32_t)i * 17, 3, 14, 11, i == ui.mo_sel ? C_WHITE : C_LINE);
+        cv_rect(171 + (int32_t)i * 17, 4, 12, 9, busy ? accent() : C_BLACK);
+    }
     t[0] = 0;
     if (on)
         par_name(p, t);
@@ -1787,24 +1877,24 @@ static void draw_motion(void)
     cv_rect(6, 50, 228, 12, C_LINE);
     cv_rect(7, 51, 226, 10, C_BLACK);
     if (on) {
-        int32_t c = (int32_t)set.par[p], v = ui.mo_depth && want_run ? ui.mo_now : c, half = ui.mo_depth * 113 / 100;
+        int32_t c = (int32_t)set.par[p], v = MO.depth && want_run ? MO.now : c, half = MO.depth * 113 / 100;
         cv_rect(7 + clamp(c * 226 / 100 - half, 0, 226), 60, clamp(2 * half, 0, 226), 1, C_DIM);     /* how far it reaches */
-        cv_rect(7, 51, v * 226 / 100, 10, ui.mo_depth ? accent() : C_DIM);
+        cv_rect(7, 51, v * 226 / 100, 10, MO.depth ? accent() : C_DIM);
         cv_rect(6 + c * 226 / 100, 46, 2, 20, C_WHITE);
     } else
-        cv_text(6, 68, &FONT_T, "TURN ANY KNOB, THEN LFO TWICE. OR TURN AIM", C_DIM);
+        cv_text(6, 68, &FONT_T, "TURN ANY KNOB, THEN LFO TWICE. SELECT: HAND", C_DIM);
     for (i = 0; i < 4u; i++) {
         int32_t x = 10 + (int32_t)i * 57;
         cv_text(x, 100, &FONT_T, NAME[i], C_GRAY);
         t[0] = 0;
-        if (i == 0u) int_text(ui.mo_rate, t);
-        else if (i == 1u) { if (ui.mo_depth) int_text(ui.mo_depth, t); else text_cat(t, "OFF"); }
-        else if (i == 2u) text_cat(t, SHAPE_NAME[ui.mo_shape]);
+        if (i == 0u) int_text(MO.rate, t);
+        else if (i == 1u) { if (MO.depth) int_text(MO.depth, t); else text_cat(t, "OFF"); }
+        else if (i == 2u) text_cat(t, SHAPE_NAME[MO.shape]);
         else text_cat(t, on ? "KNOB" : "-");
         cv_text(x, 112, &FONT_XS, t, C_WHITE);
         cv_rect(x, 132, 50, 3, C_LINE);
         if (i < 2u)
-            cv_rect(x, 132, (i ? ui.mo_depth : ui.mo_rate) / 2, 3, accent());
+            cv_rect(x, 132, (i ? MO.depth : MO.rate) / 2, 3, accent());
     }
 }
 
@@ -1847,6 +1937,14 @@ static void draw_arp(void)
     }
     if (!st)
         cv_text(8, 40, &FONT_T, "OFF: THE BLEEP COMES WHEN IT LIKES", C_DIM);
+    {
+        static const char *const NOTE[12] = {"F", "F#", "G", "G#", "A", "A#", "B", "C", "C#", "D", "D#", "E"};
+        char t[24];
+        t[0] = 0;
+        text_cat(t, "KEYS PLAY IT. ON ");
+        text_cat(t, NOTE[ui.arp_key % 12u]);
+        cv_text(8, 4, &FONT_T, t, ui.arp_key == 4u ? C_GRAY : C_WHITE);
+    }
 }
 
 /* a picture page keeps one line for its four knobs: the picture is the rest */
@@ -2115,9 +2213,8 @@ void app_ui_init(void)
     lcd_fill(0, 0, 240, 240, C_BLACK);
     ui.page = PG_FIELD;
     ui.voice = TM_V_KICK;
-    ui.mo_p = P_SEED;
-    ui.mo_rate = 40;
-    ui.mo_rnd = 0x1988u;
+    { uint32_t i; for (i = 0; i < 4u; i++) { ui.mo[i].p = P_SEED; ui.mo[i].rate = 30 + 10 * (int32_t)i; ui.mo[i].rnd = 0x1988u + i; } }
+    ui.arp_key = 4;
     ui.deep = 0;
     ui.phase = TM_PH_FIDGET;
     ui.agent = ui.agent_key = -1;
@@ -2169,7 +2266,11 @@ int app_expect(const char *what, int *got)
             *got = set.par[i];
             return 1;
         }
-    if (!strcmp(what, "voice"))              /* the voice VOICE and MOD show */
+    if (!strcmp(what, "hand"))
+        *got = (int32_t)ui.mo_sel;
+    else if (!strcmp(what, "arpkey"))
+        *got = (int32_t)ui.arp_key;
+    else if (!strcmp(what, "voice"))              /* the voice VOICE and MOD show */
         *got = ui.voice;
     else if (!strcmp(what, "seed"))
         *got = set.seed;

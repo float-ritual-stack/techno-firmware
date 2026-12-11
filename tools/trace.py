@@ -60,5 +60,6 @@ for g in groups:
         if g.get('name'):
             a=next(it); b=next(it)
             print(f"{ts} {PN[g['page']]:8s} {g['k']:6s} {g['name']:14s} {a:4d} -> {b:4d}  detents {g['n']:+4d} in {g['ev']} ev, {(g['t1']-g['t0'])/1000:.1f}s")
+        elif g['page']==18: print(f"{ts} MOTION   {g['k']:6s} {dict(K1='rate',K2='depth',K3='shape',K4='aim',SELECT='hand',ALGO='aim by voice').get(g['k'],'-')} ({g['n']:+d})")
         else: print(f"{ts} {PN[g['page']]:8s} ALGO picks voice ({g['n']:+d}) from {V[g['voice']]}")
     else: print(f"{ts} {PN[g['page']]:8s} {g['kind']} {g['k']}")

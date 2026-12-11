@@ -268,11 +268,14 @@ wait 30
 tap ENV
 wait 60
 expect page 11
-# TICK TICK TICK keeps its sound: only its level turns
+# the tick's knobs are live (Evan turned them in two sessions): target, tune and a kind
 turn ALGO -1
 wait 30
 expect voice 6
 turn K3 -2
+wait 30
+expect tick.target 21
+turn K3 2
 wait 30
 expect tick.target 50
 tap EDIT
@@ -280,7 +283,16 @@ wait 60
 expect page 10
 turn K1 3
 wait 30
+expect tick.tune 56
+turn K1 -3
+wait 30
 expect tick.tune 50
+turn SELECT 1
+wait 30
+expect tick.kind 37
+turn SELECT -1
+wait 30
+expect tick.kind 12
 turn K4 10
 wait 30
 expect tick.level 70
@@ -360,6 +372,13 @@ expect arp 25
 turn K4 -1
 wait 300
 shot arp.png
+# on ARP every key is a note: the arp stands on it
+tapkey 14
+wait 60
+expect arpkey 2
+tapkey 4
+wait 60
+expect arpkey 4
 turn K4 1
 turn K1 -1
 wait 30
@@ -383,6 +402,14 @@ shot vibes.png
 tapkey w0
 wait 60
 expect echo.chord 50
+# and any knob walks them: three clicks a place, from DUB ROOM back to AS BUILT
+tapkey w3
+wait 60
+turn K2 -3
+wait 60
+expect echo.chord 50
+tapkey w0
+wait 60
 tap HOME
 wait 60
 expect page 0
@@ -400,6 +427,17 @@ expect page 18
 turn K2 20
 wait 900
 shot motion.png
+# SELECT picks another hand; ALGO stays on the page and walks AIM
+expect hand 0
+turn SELECT 1
+wait 30
+expect hand 1
+turn ALGO 1
+wait 30
+expect page 18
+turn SELECT -1
+wait 30
+expect hand 0
 turn K2 -50
 wait 60
 tap FX

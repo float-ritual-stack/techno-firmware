@@ -182,6 +182,8 @@ typedef struct {
     int mf_mod;
     float sg_e[TM_NV], sg_c[TM_NV], se_lp, sc_lp, fx_wet, fx_dk, d_damp;    /* sends (smoothed gains), their low cuts, SPACE 2 */
     uint32_t arp_i;
+    int8_t arp_tr;           /* the arp's figure, moved by a key: semitones from A */
+    uint8_t key_note;        /* a key's note waiting to sound (0: none) */
     uint32_t off;                        /* voices a hand has muted: a bit each, until it lets them back */
     int run;                             /* 0: stopped. The clock stands, the drones step back, the keys still speak */
     float run_g;
@@ -296,6 +298,7 @@ void tm_hand(tm_engine *e);                                /* a hand on a knob: 
 void tm_touch(tm_engine *e);                               /* a hand: the itch drains, new decisions, the arc restarts */
 void tm_reseed(tm_engine *e, uint32_t seed);               /* new decisions from here on; what sounds, stays */
 void tm_call(tm_engine *e, int which);                     /* a CALL at the next bar (TM_CALL_*) */
+void tm_note(tm_engine *e, int note);                      /* a key: the bleep plays it, the arp stands on it */
 void tm_agent(tm_engine *e, int agent, int voice);         /* TM_A_* on TM_V_* (voice < 0: the agent's own) */
 int tm_poll(tm_engine *e, tm_event *out);                  /* 1: an event was taken from the ring */
 int tm_cell_note(int cell);                                /* MIDI note of a plate cell */

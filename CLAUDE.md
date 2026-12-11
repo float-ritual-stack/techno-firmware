@@ -72,15 +72,19 @@ renders. A user service serves `site/` on 127.0.0.1:7332 (`systemctl --user stat
   the lower-case ones.
 - **Nothing protects the defaults** (Evan, 2026-12-10): this is a toy for one. Re-voice the engine whenever it
   makes it hit harder; the checks follow the sound, not the other way round.
-- **The presets do not follow their own voice's knobs.** WHY STILL HERE's kick ignores the kick's knobs, the CALLs'
-  phrases the bleep's, and the tick has level only; `build/checks kept` is the check. Other knobs still colour
-  those bars (RUMBLE under the WHY kick, the sub's and the pad's knobs).
+- **The presets do not follow their own voice's knobs.** WHY STILL HERE's kick ignores the kick's knobs and the CALLs'
+  phrases the bleep's; `build/checks kept` is the check. Other knobs still colour those bars (RUMBLE under the WHY
+  kick, the sub's and the pad's knobs). The tick follows its own knobs now (four kinds), and so does the pad.
+- **One clock.** Only the itch drags the tempo, and the echo is dragged with it (`echo_fit`, a bar at a time). Anything
+  that bends `step_now` without the echo following puts every repeat off the beat (hands used to: Evan heard a train wreck).
 - **New knobs go at the end** (`TM_P_X` onward: sends, SPACE 2, the arp), never inside the voices' block: saved
   settings keep their places. A change to a choice knob's number of places (TARGET has seven) must migrate what is
   saved (`app_init`, `SET_MAGIC8`).
 - **Pages behind a button** are in `STACK` in `app.c` (FX: SPACE, SPACE 2, ECHO SENDS, CAVE SENDS; ARP: LOW, ARP;
   SEQ: PATTERN, HITS, RATCHET; LFO: DRIFT, MOTION). HOME again is VIBES; OCT is MIX. New pages get new ids at the end.
-- **MOTION and the mutes live in the app,** not the engine, and are not saved. VIBES are tables in `app.c`.
+- **MOTION and the mutes live in the app,** not the engine, and are not saved. MOTION is four hands (SELECT picks one,
+  ALGO walks AIM a voice at a time). VIBES are tables in `app.c`; any knob there walks them. On ARP every key is a
+  note (`tm_note`, through the `nq` queue): the bleep plays it and the arp stands on it.
 - **Names of knobs** come from `tm_par_name` in the core (`kick.tune`, `roll`): the tools, the host script and the
   renderer's `set=SEC:NAME:V` all use it.
 - **The FIELD knobs' meanings are provisional** (DEPTH leans memory, HEAT leans tension, SPIN is the drift's

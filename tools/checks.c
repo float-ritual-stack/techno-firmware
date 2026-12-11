@@ -501,11 +501,6 @@ static void t_kept(void)
     }
     printf("  CRYING IN ALGORITHMS, the bleep's knobs at 0 and at 1, from its third bar: 50 ms levels differ by at most %.3f\n", worst);
     must(n == 7u * SR && m == n && worst < 0.10, "the bleep's knobs reach CRYING IN ALGORITHMS");
-    kept_run(-1, -1, TM_V_TICK, 0.0f, &x, &n);
-    kept_run(-1, -1, TM_V_TICK, 1.0f, &y, &m);
-    for (worst = 0, i = 0; i < n && i < m; i++) if ((d = fabs(x[i] - y[i])) > worst) worst = d;
-    printf("  the tick's tune, env and tone at 0 and at 1: largest difference in the output %.2g\n", worst);
-    must(worst == 0.0, "the tick's sound follows a knob");
 }
 
 /* each voice's modulator: with depth it moves the sound, and its rate, target and shape each change what it does */
@@ -561,10 +556,6 @@ static void t_vknob(int p)
         }
     printf("  %-12s its stem: %.1f dB and %.0f crossings a second at 0, %.1f dB and %.0f at 1; the output's levels differ by %.3f\n",
            PAR_NAME(p), lvl[0], zc[0], lvl[1], zc[1], dist);
-    if (v == TM_V_TICK && w != TM_VP_LEVEL) {
-        must(h[0] == h[1], "the tick's sound follows a knob");
-        return;
-    }
     if (w == TM_VP_LEVEL)
         must(v == TM_V_SUB ? lvl[1] > lvl[0] + 8.0      /* the sub's stem keeps the kick's rumble */
                            : lvl[0] < -45.0 && lvl[1] > lvl[0] + 12.0, "level at 0 is not silence, or at 1 not sound");
