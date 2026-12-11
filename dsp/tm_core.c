@@ -2074,7 +2074,7 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
             g = e->rm_lp[1] * e->rm_gain * (1.0f - 0.92f * e->duck);    /* ducked by the kick, it sits with the sub */
             sub += g;
 #ifdef TM_HOST_TAPS
-            if (e->tap[TM_TAP_DELAY]) e->tap[TM_TAP_DELAY][i] = e->sp_dl;
+            if (e->tap[TM_TAP_DELAY]) e->tap[TM_TAP_DELAY][i] = e->fx_wet * (1.0f - e->fx_dk * e->duck) * e->sp_dl;   /* as it is heard */
             if (e->tap[TM_TAP_RUMBLE]) e->tap[TM_TAP_RUMBLE][i] = g;
 #endif
         }

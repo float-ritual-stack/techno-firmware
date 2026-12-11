@@ -285,7 +285,34 @@ static const uint8_t VIBE[NVIBE][24][2] = {
      {TM_P_DRIVE, 65}, {255, 0}},
 };
 static uint8_t vibe_back[TM_NPARAM], vibe_has_back, vibe_now = 255;
+static uint8_t vibe_touched;             /* a hand turned a knob since the last vibe: what is here is worth keeping for BACK */
 static uint8_t par0(uint32_t p);
+
+/* the saved record into *st: 1 if there is one that can be used. One from before the sends is brought up to date:
+ * its knobs are kept, the modulators still point where they did, and the new knobs stand as built */
+static int settings_read(settings_t *st)
+{
+    int got = plat_store_load(OBJ_SETTINGS, st, sizeof *st);
+    uint32_t i;
+    if (got >= 6 + TM_P_X && st->magic == SET_MAGIC8) {
+        for (i = 0; i < TM_NV; i++) {
+            uint32_t z = (uint32_t)st->par[TM_PV(i, TM_VP_TARGET)] * 5u / 100u;
+            st->par[TM_PV(i, TM_VP_TARGET)] = (uint8_t)((2u * (z > 4u ? 4u : z) + 1u) * 50u / 7u);
+        }
+        st->par[TM_PV(TM_V_TICK, TM_VP_TARGET)] = 50;
+        for (i = TM_P_X; i < TM_NPARAM; i++)
+            st->par[i] = par0(i);
+        st->magic = SET_MAGIC;
+        st->rsv[0] = st->rsv[1] = 0;
+    } else if (got != (int)sizeof *st || st->magic != SET_MAGIC)
+        return 0;
+    if (st->seed < 1u || st->seed > 999u)
+        return 0;
+    for (i = 0; i < TM_NPARAM; i++)
+        if (st->par[i] > 100u)
+            return 0;
+    return 1;
+}
 static void say(const char *a, const char *b, int red);
 
 static void vibe_load(uint32_t k)            /* 0 BACK, 1 SAVED, then the table */
@@ -303,22 +330,24 @@ static void vibe_load(uint32_t k)            /* 0 BACK, 1 SAVED, then the table 
         for (i = 0; i < TM_NPARAM; i++)
             set.par[i] = vibe_back[i];
     } else if (k == 1u) {
-        int got = plat_store_load(OBJ_SETTINGS, &st, sizeof st);
-        if (got != (int)sizeof st || st.magic != SET_MAGIC) {
+        if (!settings_read(&st)) {
             say("SAVED", "NOTHING YET", 1);
             return;
         }
         for (i = 0; i < TM_NPARAM; i++)
-            set.par[i] = st.par[i] <= 100u ? st.par[i] : par0(i);
+            set.par[i] = st.par[i];
     } else {
         for (i = 0; i < TM_NPARAM; i++)
             set.par[i] = par0(i);
         for (i = 0; VIBE[k - 2u][i][0] != 255u; i++)
             set.par[VIBE[k - 2u][i][0]] = VIBE[k - 2u][i][1];
     }
-    for (i = 0; i < TM_NPARAM; i++)
-        vibe_back[i] = was[i];
-    vibe_has_back = 1;
+    if (k != 0u && (vibe_touched || !vibe_has_back)) {       /* BACK keeps the last thing a hand made, however many vibes are tried after it */
+        for (i = 0; i < TM_NPARAM; i++)
+            vibe_back[i] = was[i];
+        vibe_has_back = 1;
+    }
+    vibe_touched = 0;
     vibe_now = (uint8_t)k;
     wants_from_settings();
     set_dirty = 1;
@@ -347,24 +376,9 @@ static void settings_defaults(uint32_t from)
 
 void app_init(void)
 {
-    int got = plat_store_load(OBJ_SETTINGS, &set, sizeof set);
-    uint32_t i, old = 0, n = TM_NPARAM;      /* older records had another sound: they load the defaults */
-    uint32_t ok;
-    if (got >= 6 + TM_P_X && set.magic == SET_MAGIC8) {     /* before the sends: its knobs are kept, and the modulators still point where they did */
-        for (i = 0; i < TM_NV; i++) {
-            uint32_t z = (uint32_t)set.par[TM_PV(i, TM_VP_TARGET)] * 5u / 100u;
-            set.par[TM_PV(i, TM_VP_TARGET)] = (uint8_t)((2u * (z > 4u ? 4u : z) + 1u) * 50u / 7u);
-        }
-        old = 1;
-        n = TM_P_X;
-    }
-    ok = (old || (got == (int)sizeof set && set.magic == SET_MAGIC)) && set.seed >= 1u && set.seed <= 999u;
-    for (i = 0; ok && i < n; i++)
-        ok = set.par[i] <= 100u;
-    if (!ok)
+    uint32_t i;
+    if (!settings_read(&set))
         settings_defaults(0);
-    else if (old)
-        settings_defaults(TM_P_X);
     wants_from_settings();
     tm_init(&eng, SR, set.seed);
     for (i = 0; i < TM_NPARAM; i++)
@@ -857,7 +871,7 @@ static void knob_turned(uint32_t p, int32_t e)
     char t[12], nm[24];
     const char *why = p == P_SEED ? 0 : needs(p);
     int32_t was, now;
-    uint32_t n = par_zones(p);
+    uint32_t n = par_zones(p), vv;
     par_name(p, nm);
     if (p == P_SEED) {
         was = set.seed;
@@ -889,13 +903,13 @@ static void knob_turned(uint32_t p, int32_t e)
     ui.turn_p = p;
     ui.turn_until = plat_ms() + 1800u;
     if (now != was)
-        set_dirty = 1;
+        set_dirty = vibe_touched = 1;
     /* a voice that speaks seldom (or the clock stands): its knob makes it speak, so the turn is heard */
-    if (IS_VP(p) && now != was && plat_ms() - ui.spoke_ms > (want_run ? 380u : 220u)
-        && (!want_run || (p - TM_P_VOICE) / TM_VP_N == TM_V_CHORD || (p - TM_P_VOICE) / TM_VP_N == TM_V_BLEEP
-            || (p - TM_P_VOICE) / TM_VP_N == TM_V_TICK)) {
+    vv = IS_VP(p) ? (p - TM_P_VOICE) / TM_VP_N : IS_SEND(p) ? (p - TM_P_ECHO) % TM_NV : 99u;   /* a send is heard on its voice too */
+    if (vv < TM_NV && now != was && plat_ms() - ui.spoke_ms > (want_run ? 380u : 220u)
+        && (!want_run || vv == TM_V_CHORD || vv == TM_V_BLEEP || vv == TM_V_TICK)) {
         ui.spoke_ms = plat_ms();
-        aq[aq_w & 7u] = (uint8_t)(TM_A_CHORD | ((p - TM_P_VOICE) / TM_VP_N + 1u) << 4);
+        aq[aq_w & 7u] = (uint8_t)(TM_A_CHORD | (vv + 1u) << 4);
         aq_w++;
     }
     par_text(p, t);
@@ -1017,6 +1031,8 @@ static void input(void)
         if ((e = plat_enc((int)(EN_K1 + k))) != 0) {
             if (ui.page == PG_MOTION)
                 motion_turn(k, e);
+            else if (ui.page == PG_VIBES)
+                say("VIBES", "WHITE KEYS", 0);    /* no knobs here: nothing turns unseen */
             else
                 knob_turned(page_par(k), e);
         }
@@ -1269,6 +1285,8 @@ static void draw_knobs(void)
         cv_text(x, 112, &FONT_XS, why ? why : t, why ? K_WHY : C_WHITE);
         cv_rect(x, 132, 50, 3, C_LINE);
         cv_rect(x, 132, p == P_SEED ? (int32_t)set.seed * 50 / 999 : (int32_t)set.par[p] / 2, 3, accent());
+        if (p == ui.mo_p && ui.mo_depth && want_run)     /* the slow hand is on this one: where it has it now */
+            cv_rect(x + ui.mo_now / 2 - 1, 129, 3, 9, C_WHITE);
     }
 }
 
@@ -1289,7 +1307,8 @@ static void draw_mix(void)
             cv_text(x + 2, 36, &FONT_T, "MUTE", K_AMBER);
         else
             cv_rect(x + 2, 97 - h, 22, h, hot ? C_WHITE : i < TM_NV ? accent() : C_DIM);
-        cv_rect(x, 56, 26, 1, C_DIM);        /* the middle: as it is */
+        if (i < TM_NV)                       /* the mark: as the machine has it */
+            cv_rect(x, 97 - (int32_t)par0(strip_par(i)) * 80 / 100, 26, 1, C_GRAY);
         if (i < TM_NV) {
             int_text(v, t);
             cv_text(x, 102, &FONT_XS, t, off ? C_DIM : C_WHITE);
@@ -1297,7 +1316,7 @@ static void draw_mix(void)
         cv_text(x, 120, &FONT_T, KNOB[i], C_GRAY);
     }
     cv_text(2, 133, &FONT_T, ui.page == PG_MIX ? "KEYS MUTE   OCT-: ALL OUT   OCT+: ALL BACK" : ui.page == PG_ESEND
-            ? "INTO THE ECHO. MIDDLE: AS THE MACHINE HAS IT" : "INTO THE CAVERN. MIDDLE: AS THE MACHINE HAS IT", C_DIM);
+            ? "INTO THE ECHO. THE MARK: AS IT WAS BUILT" : "INTO THE CAVERN. THE MARK: AS IT WAS BUILT", C_DIM);
 }
 
 /* the state's last minutes, a column every two seconds */
