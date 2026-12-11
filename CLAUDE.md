@@ -4,7 +4,9 @@ A generative hypnotic-techno firmware for the M-VAVE FM-1, on fm1-base. The spec
 concept; ask before deviating from it. `HANDOFF.md` has the milestones: M0 is done by Evan's ears; M1 (the Salience
 Curve), M2 (three beds and a space) and M3 (the control surface) are built and wait for them. So do three pages
 beyond SPEC's table that Evan asked for on 2026-12-10: LOW (roll, pluck, rumble, unz), VOICE and MOD (each voice's
-tune, env, tone, level, and one modulator), and an itch that gives up by itself after a quarter of the arc.
+tune, env, tone, level, and one modulator), and an itch that gives up by itself after a quarter of the arc. And the pages
+from his "Go wild" of the same evening: sends for every voice, SPACE 2, ARP, VIBES and MOTION (the outline's decision
+"Pages beyond SPEC" lists them).
 
 ## Where the project is tracked
 
@@ -22,6 +24,7 @@ deferred (Evan, 2026-12-09).
 | `fm1.toml`, `words.tsv` | Build settings; the screen reader's words |
 | `tests/basic.txt`, `tests/emu_test.mjs` | Host simulator script; the emulator's wasm under node |
 | `tools/render.c`, `tools/preview.sh` | Offline renderer with the measured report (knobs, touches, CALLs and keys at given seconds); publishes the preview site |
+| `tools/trace.py` | Replays a session pasted from the emulator ("Copy session") in the host simulator, a line a gesture |
 | `tools/checks.c` | The engine's checks without ears: determinism, the arc, the itch, the CALLs, the keys, and for every knob that its two ends differ. `build/checks list` |
 | `fm1-base/` | Submodule (pinned). Do not edit; its toolchains live in `fm1-base/.toolchain` and `.venv` |
 | `.emsdk/`, `ref/`, `build/`, `out/`, `site/` | Ignored: Emscripten, reference firmwares (RAND, AMB-1, HYP-1, DUB-1), outputs |
