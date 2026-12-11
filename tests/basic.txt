@@ -386,3 +386,25 @@ expect echo.chord 50
 tap HOME
 wait 60
 expect page 0
+# LFO again: MOTION, a slow hand on the knob turned last
+tap FX
+wait 60
+turn K1 1
+wait 30
+tap LFO
+wait 60
+expect page 2
+tap LFO
+wait 60
+expect page 18
+turn K2 20
+wait 900
+shot motion.png
+turn K2 -50
+wait 60
+tap FX
+wait 60
+turn K1 -1
+wait 30
+expect reverb 70
+tap HOME
