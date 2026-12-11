@@ -1113,7 +1113,7 @@ static float mf_coef(const tm_engine *e, float v)
 
 static void ctrl_tick(tm_engine *e)
 {
-    /* the pad's kinds: DRONE as built; GLASS an octave up, a bell's modulator, heard through the filter's band; SWARM wide apart,
+    /* the pad's kinds: DRONE as built; GLASS an octave up, a bell's modulator, the filter open and ringing; SWARM wide apart,
      * every voice fluttering at its own speed; ABYSS an octave under, thick, driven flat */
     static const float PSPREAD[4] = {1.0f, 0.6f, 4.0f, 1.5f}, PRAT[4] = {1.0f, 3.5f, 1.0f, 0.5f}, PIDX[4] = {1.0f, 0.8f, 1.3f, 2.4f},
                        POCT[4] = {1.0f, 2.0f, 1.0f, 0.5f};
@@ -1218,7 +1218,7 @@ static void ctrl_tick(tm_engine *e)
     e->p_idx = tm_exp2(4.0f * (e->vp[TM_V_PAD][TM_VP_TONE] - 0.5f));
     e->p_att = tm_exp2(-4.0f * (e->vp[TM_V_PAD][TM_VP_ENV] - 0.5f));
     e->p_kd = vkind(e, TM_V_PAD);
-    e->p_gdep = tm_clamp(1.0f - 2.0f * e->vp[TM_V_PAD][TM_VP_ENV], 0.0f, 1.0f);      /* ENV under the middle chops the pad to the 8ths */
+    e->p_gdep = e->run ? tm_clamp(1.0f - 2.0f * e->vp[TM_V_PAD][TM_VP_ENV], 0.0f, 1.0f) : 0.0f;      /* ENV under the middle chops the pad to the 8ths */
     e->p_gd = 1.0f - 1.0f / ((0.05f + 0.5f * e->vp[TM_V_PAD][TM_VP_ENV]) * e->sr);
     e->h_c = 0.58f + 0.4f * (e->vp[TM_V_HATS][TM_VP_TUNE] - 0.5f);
     e->h_hold = e->vp[TM_V_HATS][TM_VP_TONE] < 0.33f ? 3u : e->vp[TM_V_HATS][TM_VP_TONE] < 0.67f ? 1u : 0u;
@@ -1273,9 +1273,10 @@ static void ctrl_tick(tm_engine *e)
         e->f_c = 0.85f;
     e->f_q = 1.25f - 0.6f * te;
     if (pk == 1) {                       /* glass rings */
-        e->f_q *= 0.4f;
-        if (e->f_c > 0.7f)
-            e->f_c = 0.7f;
+        e->f_q *= 0.45f;
+        e->f_c *= 1.8f;
+        if (e->f_c > 0.8f)
+            e->f_c = 0.8f;
     } else if (pk == 3)                  /* the abyss is dark */
         e->f_c *= 0.6f;
 
@@ -1352,8 +1353,6 @@ static void ctrl_tick(tm_engine *e)
         target = v->lev * v->gain * e->vgain[TM_V_PAD];
         if (pk == 2)                     /* the swarm: each voice flutters at a speed of its own, a third of a second to a second and a bit */
             target *= 0.4f + 1.1f * (0.5f + 0.5f * tm_sin(v->breathe.ph * 37u));
-        else if (pk == 1)
-            target *= 0.8f;
         v->amp_d = (target - v->amp) * (1.0f / TM_CTRL);
         v->idx_d = (idx_to - v->idx) * (1.0f / TM_CTRL);
     }
@@ -1804,11 +1803,11 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
             }
         }
         if (e->s_fold > 0.01f) {         /* TONE folds it over, and the fold opens as the sub comes back from the kick: ENV is how fast */
-            float open = 0.25f + 0.75f * (1.0f - e->duck), fold = 1.0f + 0.95f * e->s_fold * open, y;
+            float open = 0.25f + 0.75f * (1.0f - e->duck), fold = 1.0f + 0.95f * e->s_fold * (2.0f - e->s_fold) * open, y;
             y = tm_sin((uint32_t)(int32_t)(sp * fold * 1073741824.0f));
             if (e->s_fold > 0.5f)        /* past the middle it folds a second time: a growl with teeth */
                 y = tm_sin((uint32_t)(int32_t)(y * (1.0f + 1.9f * (e->s_fold - 0.5f) * open) * 1073741824.0f));
-            sp += tm_clamp(2.0f * e->s_fold, 0.0f, 1.0f) * (y - sp);
+            sp += tm_clamp(3.0f * e->s_fold, 0.0f, 1.0f) * (y - sp);
         }
         sub = 0.34f * e->vgain[TM_V_SUB] * (1.0f - 0.9f * e->duck)
               * (sp + 0.18f * e->state[TM_TENSION] * e->s_harm * tm_sin(e->s_ph * 2u)) * e->s_keep;
@@ -1856,10 +1855,7 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
          * pump would turn that into a thump on every kick */
         {
             float sl = e->f_low[0], sr2 = e->f_low[1];
-            if (e->p_kd == 1) {          /* glass: mostly the band, thin and ringing */
-                sl = 0.25f * sl + 1.6f * e->f_band[0];
-                sr2 = 0.25f * sr2 + 1.6f * e->f_band[1];
-            } else if (e->p_kd == 3) {   /* abyss: driven flat */
+            if (e->p_kd == 3) {   /* abyss: driven flat */
                 sl = 0.55f * tm_soft(3.2f * sl);
                 sr2 = 0.55f * tm_soft(3.2f * sr2);
             }

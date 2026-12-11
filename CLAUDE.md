@@ -79,7 +79,7 @@ renders. A user service serves `site/` on 127.0.0.1:7332 (`systemctl --user stat
   that bends `step_now` without the echo following puts every repeat off the beat (hands used to hurry it, and a MOTION
   hand could sit on TEMPO: either may be the train wreck Evan heard on 2026-12-11; unconfirmed by his ears). MOTION
   cannot aim at tempo, and loading a vibe drops all four hands and the mutes (`hands_off`).
-- **The pad's kinds differ in the audio loop too** (GLASS is the filter's band, ABYSS is driven), and the pad's ENV under
+- **The pad's kinds differ in the audio loop too** (ABYSS is driven; GLASS rings through a wider filter), and the pad's ENV under
   the middle chops it to the 8ths (`p_gate`); over the middle it only swells more slowly.
 - **The chord's knobs are the stab loop's too** (ENV, TONE, TUNE, KIND), and the chord's TONE is read while a chord
   rings, not only when it is struck. The sub's TONE folds it over; the fold opens as the sub returns from the kick.
