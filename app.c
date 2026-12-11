@@ -748,9 +748,9 @@ static void knob_turned(uint32_t p, int32_t e)
     } else {
         was = set.par[p];
         {                                    /* a fast hand goes further: several detents at once, or one right after another */
-            uint32_t ms = plat_ms(), quick = ui.turn_p == p && ms - ui.turn_ms < 30u;
+            uint32_t ms = plat_ms(), gap = ui.turn_p == p ? ms - ui.turn_ms : 999u, quick = gap < 80u;
             ui.turn_ms = ms;
-            set.par[p] = (uint8_t)(now = clamp(was + e * (e > 2 || e < -2 ? 5 : e == 2 || e == -2 || quick ? 3 : 2), 0, 100));
+            set.par[p] = (uint8_t)(now = clamp(was + e * (e > 2 || e < -2 ? 5 : gap < 35u ? 4 : e == 2 || e == -2 || quick ? 3 : 2), 0, 100));
         }
         want_par[p] = set.par[p];
     }
