@@ -76,7 +76,13 @@ renders. A user service serves `site/` on 127.0.0.1:7332 (`systemctl --user stat
   phrases the bleep's; `build/checks kept` is the check. Other knobs still colour those bars (RUMBLE under the WHY
   kick, the sub's and the pad's knobs). The tick follows its own knobs now (four kinds), and so does the pad.
 - **One clock.** Only the itch drags the tempo, and the echo is dragged with it (`echo_fit`, a bar at a time). Anything
-  that bends `step_now` without the echo following puts every repeat off the beat (hands used to: Evan heard a train wreck).
+  that bends `step_now` without the echo following puts every repeat off the beat (hands used to hurry it, and a MOTION
+  hand could sit on TEMPO: either may be the train wreck Evan heard on 2026-12-11; unconfirmed by his ears). MOTION
+  cannot aim at tempo, and loading a vibe drops all four hands and the mutes (`hands_off`).
+- **The pad's kinds differ in the audio loop too** (GLASS is the filter's band, ABYSS is driven), and the pad's ENV under
+  the middle chops it to the 8ths (`p_gate`); over the middle it only swells more slowly.
+- **The chord's knobs are the stab loop's too** (ENV, TONE, TUNE, KIND), and the chord's TONE is read while a chord
+  rings, not only when it is struck. The sub's TONE folds it over; the fold opens as the sub returns from the kick.
 - **New knobs go at the end** (`TM_P_X` onward: sends, SPACE 2, the arp), never inside the voices' block: saved
   settings keep their places. A change to a choice knob's number of places (TARGET has seven) must migrate what is
   saved (`app_init`, `SET_MAGIC8`).

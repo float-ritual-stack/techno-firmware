@@ -527,16 +527,18 @@ static void stab_new(tm_engine *e, int all)
 static void stab_play(tm_engine *e, int s)
 {
     float hz = tm_note_hz(e->st_note[s]) * (e->heat > 0.7f ? 4.0f : 2.0f), te = e->state[TM_TENSION], en = e->state[TM_ENERGY];
-    float len = 1.0f, wide = 1.0f;
+    const float *q = e->vp[TM_V_CHORD];
+    float len = tm_exp2(2.0f * (q[TM_VP_ENV] - 0.5f)), wide = tm_exp2(2.4f * (q[TM_VP_TONE] - 0.5f));    /* the chord's ENV and TONE are the loop's too */
+    hz *= vp_step(q[TM_VP_TUNE], 0);
     switch (vkind(e, TM_V_CHORD)) {      /* the chord voice's character is the loop's too */
     case 0:                              /* acid: one voice an octave down, a filter that sings */
-        hz *= 0.5f; e->st_fb = 820278331.0f; e->st_res = 0.09f; e->st_drv = 2.6f; e->st_out = 0.75f; wide = 0.8f; len = 1.3f;
+        hz *= 0.5f; e->st_fb = 820278331.0f; e->st_res = 0.09f; e->st_drv = 2.6f; e->st_out = 0.75f; wide *= 0.8f; len *= 1.3f;
         break;
     case 1:                              /* tone: a bare sine, short */
-        e->st_fb = 0.0f; e->st_res = 0.9f; e->st_drv = 1.0f; e->st_out = 1.1f; wide = 4.0f; len = 0.6f;
+        e->st_fb = 0.0f; e->st_res = 0.9f; e->st_drv = 1.0f; e->st_out = 1.1f; wide *= 4.0f; len *= 0.6f;
         break;
     case 2:                              /* buzz: down an octave and driven flat, the filter nearly shut */
-        hz *= 0.5f; e->st_fb = 820278331.0f; e->st_res = 0.5f; e->st_drv = 11.0f; e->st_out = 0.5f; wide = 0.55f; len = 1.2f;
+        hz *= 0.5f; e->st_fb = 820278331.0f; e->st_res = 0.5f; e->st_drv = 11.0f; e->st_out = 0.5f; wide *= 0.55f; len *= 1.2f;
         break;
     default:                             /* bright: two saws a hair apart */
         e->st_fb = 820278331.0f; e->st_res = 0.35f; e->st_drv = 1.5f; e->st_out = 1.0f;
@@ -547,7 +549,7 @@ static void stab_play(tm_engine *e, int s)
     e->st_amp = 1.0f;
     e->st_ad = tm_fall(e, (0.07f + 0.10f * e->rise + 0.05f * te) * len);
     e->st_env = 1.0f;
-    e->st_ed = tm_fall(e, 0.045f + 0.04f * en);
+    e->st_ed = tm_fall(e, (0.045f + 0.04f * en) * len);
     /* the filter opens with tension and with a build, and closes in a break */
     e->st_cut = 6.2831853f * (350.0f + 2600.0f * e->st_open * (0.25f + 0.75f * te)) / e->sr * wide;
 }
@@ -615,13 +617,15 @@ static void chord_play(tm_engine *e)
     e->c_ad = tm_fall(e, 0.50f * len);
     e->c_env = 1.0f;
     e->c_ed = tm_fall(e, 0.14f * len);
-    e->c_tone = tm_exp2(2.4f * (q[TM_VP_TONE] - 0.5f));
+    e->c_q = 0.7f; e->c_sweep = 1.0f; e->c_rng = 2.4f;
     switch (vkind(e, TM_V_CHORD)) {
-    case 0: e->c_fb = 615208748.0f; e->c_drv = 2.5f; e->c_tone *= 0.55f; break;      /* acid: dark, a little driven */
-    case 1: e->c_fb = 0.0f; e->c_drv = 0.0f; e->c_tone *= 3.0f; break;               /* tone: four sines */
-    case 2: e->c_fb = 615208748.0f; e->c_drv = 9.0f; e->c_tone *= 0.4f; break;       /* buzz */
-    default: e->c_fb = 615208748.0f; e->c_drv = 0.0f; break;                         /* bright: the dub chord */
+    case 0: e->c_fb = 615208748.0f; e->c_drv = 3.0f; e->c_tk = 0.7f;                 /* acid: the filter rings and the envelope throws it wide */
+            e->c_q = 0.14f; e->c_sweep = 2.6f; e->c_rng = 4.4f; break;
+    case 1: e->c_fb = 0.0f; e->c_drv = 0.0f; e->c_tk = 3.0f; break;                  /* tone: four sines */
+    case 2: e->c_fb = 615208748.0f; e->c_drv = 9.0f; e->c_tk = 0.4f; break;          /* buzz */
+    default: e->c_fb = 615208748.0f; e->c_drv = 0.0f; e->c_tk = 1.0f; break;         /* bright: the dub chord */
     }
+    e->c_tone = tm_exp2(e->c_rng * (q[TM_VP_TONE] - 0.5f)) * e->c_tk;
     if (e->c_drv > 0.0f)                 /* the dark ones sit an octave down */
         for (i = 0; i < 4; i++)
             e->c_inc[i] >>= 1;
@@ -987,6 +991,8 @@ static void step_tick(tm_engine *e)
     float sw = 0.3f * e->par[TM_P_SWING];
     e->step_now = e->step_len * (s & 2 ? 1.0f - sw : 1.0f + sw);   /* the off-beat 8th comes late; the beat stays */
     e->step_now *= 1.0f + 0.04f * e->itch;      /* the itch drags the whole clock (hands no longer hurry it: the echo lost the beat) */
+    if (!(s & 1))
+        e->p_gate = 1.0f;                /* the pad's gate opens on every 8th */
     if (s == 0) {
         echo_fit(e);                     /* and the echo is dragged with it, a bar at a time */
         bar_start(e, e->step / 16u);
@@ -1107,8 +1113,10 @@ static float mf_coef(const tm_engine *e, float v)
 
 static void ctrl_tick(tm_engine *e)
 {
-    /* the pad's kinds: DRONE as built, GLASS (the modulator an octave up), SWARM (wide apart), ABYSS (an octave under, thicker) */
-    static const float PSPREAD[4] = {1.0f, 1.0f, 4.0f, 1.5f}, PRAT[4] = {1.0f, 2.0f, 1.0f, 1.0f}, PIDX[4] = {1.0f, 0.75f, 1.0f, 1.6f};
+    /* the pad's kinds: DRONE as built; GLASS an octave up, a bell's modulator, heard through the filter's band; SWARM wide apart,
+     * every voice fluttering at its own speed; ABYSS an octave under, thick, driven flat */
+    static const float PSPREAD[4] = {1.0f, 0.6f, 4.0f, 1.5f}, PRAT[4] = {1.0f, 3.5f, 1.0f, 0.5f}, PIDX[4] = {1.0f, 0.8f, 1.3f, 2.4f},
+                       POCT[4] = {1.0f, 2.0f, 1.0f, 0.5f};
     const int pk = vkind(e, TM_V_PAD);
     static const float MIX[3] = { 0.58f, 0.30f, 0.12f };
     float en, te, me, life_d, cut, a, itch_to, settle_to, base, fmod = 0.0f;
@@ -1198,14 +1206,20 @@ static void ctrl_tick(tm_engine *e)
         e->mf_g_to = mf_coef(e, e->mf_v);
     }
     e->s_tune += (vp_step(e->vp[TM_V_SUB][TM_VP_TUNE], 1) - e->s_tune) * 0.004f;
+    if (e->c_tk > 0.0f)                  /* the chord's TONE moves a chord that is already ringing */
+        e->c_tone += (tm_exp2(e->c_rng * (e->vp[TM_V_CHORD][TM_VP_TONE] - 0.5f)) * e->c_tk - e->c_tone) * 0.05f;
     e->s_harm = tm_exp2(4.0f * (e->vp[TM_V_SUB][TM_VP_TONE] - 0.5f));
+    e->s_fold = e->vp[TM_V_SUB][TM_VP_TONE];
     e->s_kind = vkind(e, TM_V_SUB);
     e->s_wob_inc = (uint32_t)(4294967296.0f * 1.5f / (4.0f * e->step_len));       /* three to every two beats */
-    e->duck_d = 1.0f - 1.0f / (0.15f * tm_exp2(3.0f * (e->vp[TM_V_SUB][TM_VP_ENV] - 0.5f)) * e->sr);
+    e->duck_d = 1.0f - 1.0f / (0.15f * tm_exp2(4.0f * (e->vp[TM_V_SUB][TM_VP_ENV] - 0.5f)) * e->sr);
     e->p_tune += (vp_step(e->vp[TM_V_PAD][TM_VP_TUNE], 0) - e->p_tune) * 0.004f;
     e->p_tone = tm_exp2(3.0f * (e->vp[TM_V_PAD][TM_VP_TONE] - 0.5f));
-    e->p_idx = tm_exp2(2.4f * (e->vp[TM_V_PAD][TM_VP_TONE] - 0.5f));
+    e->p_idx = tm_exp2(4.0f * (e->vp[TM_V_PAD][TM_VP_TONE] - 0.5f));
     e->p_att = tm_exp2(-4.0f * (e->vp[TM_V_PAD][TM_VP_ENV] - 0.5f));
+    e->p_kd = vkind(e, TM_V_PAD);
+    e->p_gdep = tm_clamp(1.0f - 2.0f * e->vp[TM_V_PAD][TM_VP_ENV], 0.0f, 1.0f);      /* ENV under the middle chops the pad to the 8ths */
+    e->p_gd = 1.0f - 1.0f / ((0.05f + 0.5f * e->vp[TM_V_PAD][TM_VP_ENV]) * e->sr);
     e->h_c = 0.58f + 0.4f * (e->vp[TM_V_HATS][TM_VP_TUNE] - 0.5f);
     e->h_hold = e->vp[TM_V_HATS][TM_VP_TONE] < 0.33f ? 3u : e->vp[TM_V_HATS][TM_VP_TONE] < 0.67f ? 1u : 0u;
 
@@ -1258,6 +1272,12 @@ static void ctrl_tick(tm_engine *e)
     if (e->f_c > 0.85f)
         e->f_c = 0.85f;
     e->f_q = 1.25f - 0.6f * te;
+    if (pk == 1) {                       /* glass rings */
+        e->f_q *= 0.4f;
+        if (e->f_c > 0.7f)
+            e->f_c = 0.7f;
+    } else if (pk == 3)                  /* the abyss is dark */
+        e->f_c *= 0.6f;
 
     /* the space follows its knobs; settled, the delay's washes lengthen */
     e->d_fb = tm_clamp(0.36f + 0.48f * e->par[TM_P_DELAY] + 0.07f * e->settle + 0.16f * (me - 0.5f), 0.0f, 0.90f);   /* memory: the tails grow */
@@ -1320,16 +1340,20 @@ static void ctrl_tick(tm_engine *e)
         /* the itch: each voice leans its own way by up to 9 cents and its two carriers pull apart */
         cents = 4.0f * tm_sin(v->drift.ph) + (i & 1 ? 9.0f : -9.0f) * e->itch;
         spread = v->spread * PSPREAD[pk] + (pk == 2 ? 16.0f : 0.0f) + 14.0f * e->itch;
-        hz = v->hz * e->p_tune * (pk == 3 ? 0.5f : 1.0f) * (1.0f + 0.00057779f * cents);
+        hz = v->hz * e->p_tune * POCT[pk] * (1.0f + 0.00057779f * cents);
         v->inc_l = (uint32_t)(hz * (1.0f - 0.00028889f * spread) * e->hz2inc);
         v->inc_r = (uint32_t)(hz * (1.0f + 0.00028889f * spread) * e->hz2inc);
         v->inc_m = (uint32_t)((hz * v->ratio * PRAT[pk] + v->mdet_hz) * e->hz2inc);
         hi = (float)v->cell / (float)(TM_NCELL - 1);
-        idx_to = (0.25f + 1.7f * te * (0.5f + 0.5f * tm_sin(v->breathe.ph))) * (1.0f - 0.5f * hi);
+        idx_to = (0.45f + 1.7f * te * (0.5f + 0.5f * tm_sin(v->breathe.ph))) * (1.0f - 0.5f * hi);
         if (v->ratio > 2.5f)
             idx_to *= 0.6f;
         idx_to *= e->p_idx * PIDX[pk];
         target = v->lev * v->gain * e->vgain[TM_V_PAD];
+        if (pk == 2)                     /* the swarm: each voice flutters at a speed of its own, a third of a second to a second and a bit */
+            target *= 0.4f + 1.1f * (0.5f + 0.5f * tm_sin(v->breathe.ph * 37u));
+        else if (pk == 1)
+            target *= 0.8f;
         v->amp_d = (target - v->amp) * (1.0f / TM_CTRL);
         v->idx_d = (idx_to - v->idx) * (1.0f / TM_CTRL);
     }
@@ -1688,7 +1712,7 @@ void tm_space(tm_engine *e, float *mem, uint32_t n)
     uint32_t len[10], need = 0, i;
     tm_line *ln[10];
     ln[0] = &e->dl; ln[1] = &e->dr;
-    len[0] = len[1] = (uint32_t)(1.5f * e->sr * 60.0f / 120.0f / 4.0f + 0.5f);   /* 3/16 a side at the slowest tempo */
+    len[0] = len[1] = (uint32_t)(1.05f * 1.5f * e->sr * 60.0f / 120.0f / 4.0f + 0.5f);   /* 3/16 a side at the slowest tempo */
     for (i = 0; i < 4; i++) { ln[2 + i] = &e->rv[i]; len[2 + i] = (uint32_t)((float)RV[i] * k); }
     for (i = 0; i < 2; i++) { ln[6 + i] = &e->ap[i]; len[6 + i] = (uint32_t)((float)AP[i] * k); }
     for (i = 0; i < 2; i++) { ln[8 + i] = &e->rm[i]; len[8 + i] = (uint32_t)((float)RM[i] * k); }
@@ -1779,6 +1803,13 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
                 sp = e->s_kind == 1 ? e->s_y * (0.55f + 0.45f * w) : 0.9f * e->s_y;
             }
         }
+        if (e->s_fold > 0.01f) {         /* TONE folds it over, and the fold opens as the sub comes back from the kick: ENV is how fast */
+            float open = 0.25f + 0.75f * (1.0f - e->duck), fold = 1.0f + 0.95f * e->s_fold * open, y;
+            y = tm_sin((uint32_t)(int32_t)(sp * fold * 1073741824.0f));
+            if (e->s_fold > 0.5f)        /* past the middle it folds a second time: a growl with teeth */
+                y = tm_sin((uint32_t)(int32_t)(y * (1.0f + 1.9f * (e->s_fold - 0.5f) * open) * 1073741824.0f));
+            sp += tm_clamp(2.0f * e->s_fold, 0.0f, 1.0f) * (y - sp);
+        }
         sub = 0.34f * e->vgain[TM_V_SUB] * (1.0f - 0.9f * e->duck)
               * (sp + 0.18f * e->state[TM_TENSION] * e->s_harm * tm_sin(e->s_ph * 2u)) * e->s_keep;
         if (e->r_amp > 1e-4f) {          /* the roll */
@@ -1823,11 +1854,22 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
         e->f_band[1] += e->f_c * hp;
         /* a 20 Hz DC blocker: a ratio-1 modulator leaves a sideband at the detune (under 1 Hz), and the
          * pump would turn that into a thump on every kick */
-        e->dc_y[0] = e->f_low[0] - e->dc_x[0] + e->dc_r * e->dc_y[0];
-        e->dc_x[0] = e->f_low[0];
-        e->dc_y[1] = e->f_low[1] - e->dc_x[1] + e->dc_r * e->dc_y[1];
-        e->dc_x[1] = e->f_low[1];
-        g = 1.0f - e->pump * e->duck;    /* the pad breathes with the kick */
+        {
+            float sl = e->f_low[0], sr2 = e->f_low[1];
+            if (e->p_kd == 1) {          /* glass: mostly the band, thin and ringing */
+                sl = 0.25f * sl + 1.6f * e->f_band[0];
+                sr2 = 0.25f * sr2 + 1.6f * e->f_band[1];
+            } else if (e->p_kd == 3) {   /* abyss: driven flat */
+                sl = 0.55f * tm_soft(3.2f * sl);
+                sr2 = 0.55f * tm_soft(3.2f * sr2);
+            }
+            e->dc_y[0] = sl - e->dc_x[0] + e->dc_r * e->dc_y[0];
+            e->dc_x[0] = sl;
+            e->dc_y[1] = sr2 - e->dc_x[1] + e->dc_r * e->dc_y[1];
+            e->dc_x[1] = sr2;
+        }
+        e->p_gate *= e->p_gd;
+        g = (1.0f - e->pump * e->duck) * (1.0f - e->p_gdep * (1.0f - e->p_gate)) * (1.0f + 1.2f * e->p_gdep);    /* the pad breathes with the kick, and ENV chops it */
         pl = e->dc_y[0] * g;
         pr = e->dc_y[1] * g;
         if (!(pl - pl == 0.0f) || !(pr - pr == 0.0f)) {   /* NaN or infinity: it would stay in the filter for good */
@@ -1858,9 +1900,11 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
             }
             e->c_amp *= e->c_ad;
             e->c_env *= e->c_ed;
-            f = 6.2831853f * (300.0f + (700.0f + 1500.0f * e->state[TM_ENERGY]) * e->c_env) / e->sr * e->c_tone;
+            f = 6.2831853f * (300.0f + (700.0f + 1500.0f * e->state[TM_ENERGY]) * e->c_env * e->c_sweep) / e->sr * e->c_tone;
+            if (f > 0.9f)
+                f = 0.9f;
             e->c_lo += f * e->c_band;
-            e->c_band += f * (0.25f * x - e->c_lo - 0.7f * e->c_band);
+            e->c_band += f * (0.25f * x - e->c_lo - e->c_q * e->c_band);
             mid += 0.36f * (e->c_drv > 0.0f ? 0.8f * tm_soft(e->c_drv * e->c_lo) : e->c_lo) * e->c_amp;
         } else if (e->c_amp > 0.0f)
             e->c_amp = e->c_lo = e->c_band = 0.0f;

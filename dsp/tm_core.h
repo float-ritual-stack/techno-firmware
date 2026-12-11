@@ -189,6 +189,10 @@ typedef struct {
     float run_g;
     int aud[TM_NV];                      /* stopped: control ticks a spoken sub or pad is still open */
     float k_lvl, s_tune, s_harm, p_tune, p_tone, p_idx, p_att, c_tone, h_c;
+    float c_q, c_sweep, c_tk, c_rng;     /* the chord's filter: its damping, how far the envelope opens it, and TONE's scale and range (live, not only at the strike) */
+    float p_gate, p_gd, p_gdep;          /* the pad's gate: struck on every 8th, how fast it falls, how deep it cuts (ENV under the middle) */
+    int p_kd;                            /* the pad's kind, for the audio loop */
+    float s_fold;            /* the sub's TONE: how far it folds over as it comes back from the kick */
     uint32_t h_hold;
 
     /* kick */

@@ -320,6 +320,7 @@ static int settings_read(settings_t *st)
 }
 static void say(const char *a, const char *b, int red);
 
+static void hands_off(void);
 static void vibe_load(uint32_t k)            /* 0 BACK, 1 SAVED, then the table */
 {
     uint8_t was[TM_NPARAM];
@@ -352,6 +353,7 @@ static void vibe_load(uint32_t k)            /* 0 BACK, 1 SAVED, then the table 
             vibe_back[i] = was[i];
         vibe_has_back = 1;
     }
+    hands_off();                             /* a vibe is a place to start from: no hand of MOTION and no mute comes along */
     vibe_touched = 0;
     vibe_now = (uint8_t)k;
     wants_from_settings();
@@ -973,6 +975,14 @@ static uint32_t motion_has(uint32_t p)    /* the hand on this knob, or 4 */
     return i;
 }
 
+static void hands_off(void)
+{
+    uint32_t i;
+    for (i = 0; i < 4u; i++)
+        ui.mo[i].depth = 0;
+    want_off = 0;
+}
+
 static void motion_aim(uint32_t p)
 {
     if (MO.p != P_SEED && MO.p < TM_NPARAM)
@@ -1002,7 +1012,7 @@ static void motion_turn(uint32_t k, int32_t e)
         uint32_t p = MO.p == P_SEED ? 0u : MO.p, n = 0;
         do
             p = (p + (e > 0 ? 1u : TM_NPARAM - 1u)) % TM_NPARAM;
-        while ((par_zones(p) || motion_has(p) < 4u) && ++n < TM_NPARAM);
+        while ((par_zones(p) || p == TM_P_TEMPO || motion_has(p) < 4u) && ++n < TM_NPARAM);    /* nor is the clock */
         motion_aim(p);
         par_name(p, t);
     }
@@ -1038,7 +1048,7 @@ static void motion_run(uint32_t now)
 static void motion_take(void)
 {
     uint32_t p = ui.turn_p, i;
-    if (!ui.turn_until || p == P_SEED || p >= TM_NPARAM || par_zones(p))
+    if (!ui.turn_until || p == P_SEED || p >= TM_NPARAM || par_zones(p) || p == TM_P_TEMPO)
         return;
     if ((i = motion_has(p)) < 4u) {
         ui.mo_sel = i;
@@ -1912,7 +1922,7 @@ static void draw_vibes(void)
         cv_text(x + 5, y + 6, &FONT_T, t, C_GRAY);
         cv_text(x + 18, y + 6, &FONT_T, VIBE_NAME[k], dead ? C_DIM : on ? C_WHITE : C_GRAY);
     }
-    cv_text(124, 108, &FONT_T, "WHITE KEYS 1-9", C_DIM);
+    cv_text(124, 108, &FONT_T, "KEYS OR ANY KNOB", C_DIM);
     cv_text(6, 132, &FONT_T, "A VIBE MOVES EVERY KNOB. 1 TAKES IT BACK", C_DIM);
 }
 
