@@ -64,5 +64,48 @@ expect same 1
 wait 5500
 expect spin 0
 tap HOME
+wait 900
+expect side 3
+expect auto 1
+wait 4100
+shot room.png
+tapkey w3
+tapkey w9
+expect marks 520
+turn PRESET 1
+wait 3000
+expect scene 1
+expect auto 0
+tap EDIT
+turn K3 2
+expect repeat 3
+shot marks.png
+tap SAVE
+tapkey w9
+tapkey b1
+expect marks 8
+expect roommute 2
+turn ALGO 1
+turn PRESET 1
+wait 500
+expect scene 2
+shot waves.png
+tap REC
+wait 400
+expect scene 1
+expect marks 520
+expect roommute 0
+turn ALGO 1
+tap LFO
 wait 700
+shot matrix.png
+tap SEQ
+expect roomhold 1
+tap ARP
+expect auto 1
+expect roomhold 0
+wait 800
+expect peak_db_min -30
+tap HOME
+wait 800
 expect side 0

@@ -10,3 +10,36 @@ VOICE	Voice
 WHEEL	Wheel
 ARC	Arc
 ANCHORED	Anchored
+ROOM	Same room
+MIX	Mixer
+FIELD	Field
+RINGS	Euclidean rings
+WIRE A	Modulation wire A
+WIRE B	Modulation wire B
+LOCKS	Automation locks
+MARK	Edit a white mark
+WEIGHT	Kick and bass weight
+HEAT	Heat
+LIGHT	Brightness
+SPACE	Space
+KICK	Kick
+BASS	Bass
+WOOD	Wood
+REED	Reed
+ROOT	Root offset
+ODDS	Odds
+GENE	Mutation
+HITS	Hits
+STEPS	Length
+SHIFT	Rotation
+LANE	Lane
+FROM	Source
+TO	Destination
+DEPTH	Bipolar depth
+RATE	Rate
+FORM	Form
+KEY	Key changes
+CV	Modulation
+PITCH	Pitch
+ROLL	Repeats
+WHEN	Trigger condition

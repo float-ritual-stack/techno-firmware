@@ -5,7 +5,8 @@ static const char *const parts[]={"PULSE","BOWS","DUST","CUTS"};
 static const char *const skies[]={"FOG","LIFT","GLASS","DUSK"};
 static uint32_t buttons,keys,paint,lastMovement;
 static int focus=-1;
-void app_init(void) { u.tick=110250; u.bias=0.23f; }
+static void sr_defaults(void);
+void app_init(void) { u.tick=110250; u.bias=0.23f; sr_defaults(); }
 void app_panic(void) { up_run=0; }
 void app_render(int32_t *lr,uint32_t n,uint32_t master_q12)
 {
@@ -24,17 +25,20 @@ static int bounded(int val,int limit) { return val<0?0:val>limit?limit:val; }
 static const uint16_t dye[]={RGB(251,126,69),RGB(239,192,107),RGB(121,179,187),RGB(205,145,148)};
 static void number(int x,int y,int n,uint16_t c);
 #include "wheel_ui.h"
+#include "room_ui.h"
 void app_input_only(void)
 {
     uint32_t k=plat_keys(),b=plat_buttons(),tap=b&~buttons,down=k&~keys;
     keys=k; buttons=b;
     if (tap>>B_PLAY&1) up_run=!up_run;
-    int change=plat_enc(EN_PRESET)+plat_enc(EN_ALGO)+(int)(tap>>B_HOME&1u);
+    int preset=plat_enc(EN_PRESET),view=plat_enc(EN_ALGO),e=plat_enc(EN_SELECT);
+    int change=(int)(tap>>B_HOME&1u);
+    if (up_side!=3) { change+=preset+view; preset=view=0; }
     if (change) {
-        up_side=((up_side+change)%3+3)%3;
-        focus=-1; up_palm=-1; cr_drop=cr_spin=anchor_down=0;
+        up_side=sr_wrap(up_side+change,4);
+        focus=-1; up_palm=-1; sr_drop=cr_drop=cr_spin=anchor_down=0;
     }
-    int e=plat_enc(EN_SELECT);
+    if (up_side==3) { sr_input(k,b,down,tap,e,preset,view); return; }
     if (up_side==2) { cr_input(k,b,down,tap,e); return; }
     if (tap>>B_SEQ&1) up_hold=!up_hold;
     if (e) { up_seed=1+bounded(up_seed+e-1,98); focus=4; lastMovement=plat_ms(); }
@@ -66,11 +70,12 @@ static void number(int x,int y,int n,uint16_t c)
 void app_frame(void)
 {
     app_input_only(); uint32_t now=plat_ms();
-    if (ann_on() && ann_where()) ann_say(up_side==2?cr_page_name[cr_page]:up_side?"HALF LIGHT":"UNDERPASS",0,ANN_NOW);
+    if (ann_on() && ann_where()) ann_say(up_side==3?sr_pages[sr_page]:up_side==2?cr_page_name[cr_page]:up_side?"HALF LIGHT":"UNDERPASS",0,ANN_NOW);
     ann_tick(now); if (now-paint<60) return; paint=now;
     static uint32_t seen[4]; static int flash[4];
     if (now-lastMovement>1200) focus=-1;
     cv_begin(240,240,NIGHT);
+    if (up_side==3) { sr_draw(now); cv_blit(0,0); return; }
     if (up_side==2) { cr_draw(now); cv_blit(0,0); return; }
     cv_text(8,5,&FONT_B,up_side?"HALF LIGHT":"UNDERPASS",LIGHT);
     cv_text(148,7,&FONT_XS,up_side==up_playing?"BPM":"NEXT",dye[2]);
@@ -114,6 +119,12 @@ void app_frame(void)
 int app_expect(const char *s,int *v)
 {
     if (!strcmp(s,"side")) *v=up_playing;
+    else if (!strcmp(s,"scene")) *v=sr_scene;
+    else if (!strcmp(s,"auto")) *v=sr_p[SR_FORM];
+    else if (!strcmp(s,"marks")) *v=(int)sr_white;
+    else if (!strcmp(s,"roommute")) *v=sr_mute;
+    else if (!strcmp(s,"roomhold")) *v=sr_hold;
+    else if (!strcmp(s,"repeat")) *v=1+sr_value(SR_N+2);
     else if (!strcmp(s,"mute")) *v=up_mute;
     else if (!strcmp(s,"weather")) *v=up_weather;
     else if (!strcmp(s,"seed")) *v=up_seed;

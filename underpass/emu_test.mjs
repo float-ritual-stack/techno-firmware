@@ -27,4 +27,20 @@ check(spin>0.02 && spin<1 && (frame().buttons & (1<<8)), 'crank spin sounding');
 emu.send({type:'keys',mask:1<<26}); emu.run(1300);
 emu.send({type:'keys',mask:0}); emu.run(150);
 check((frame().buttons & (1<<7))!==0,'crank anchor retained');
+button(6);
+const room=emu.run(1200);
+check(room>0.02 && room<1 && (frame().buttons & (1<<5)), 'Same Room active');
+function key(n) {
+  emu.send({type:'keys',mask:1<<n}); emu.run(100);
+  emu.send({type:'keys',mask:0}); emu.run(200);
+}
+key(6); key(16); key(15);
+const marks=(1<<6)|(1<<16);
+const rain=frame(); // take() drains every queued frame
+check((rain.keys & marks)===marks && (rain.keys & (1<<15)), 'two marks survive Rain');
+check(!(rain.buttons & (1<<8)), 'choosing a score takes the wheel');
+button(8);
+check((frame().buttons & (1<<8))!==0,'automatic journey resumed');
+button(10); emu.run(150);
+check(emu.run(100)===0,'Same Room stops');
 done();

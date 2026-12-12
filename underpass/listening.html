@@ -1,0 +1,26 @@
+<section id="same">
+<h2>04 / SAME ROOM · a 192-bar walk</h2>
+<p><a href="?room=1">Start here on switch-on</a> or, from Underpass, turn PRESETS one notch left. Already playing? Tap HOME until you see ARCH. Use the player below with the emulator off.</p>
+<audio id="walk" controls preload="none" src="journey.mp3"></audio>
+<div id="cuts"></div>
+<script>
+(()=>{const walk=document.querySelector('#walk'),cuts=document.querySelector('#cuts');
+ const names=['Door','Spokes','Rain','Freight','Air','Relay','Dawn','Exit'],starts=[0,16,48,72,96,112,144,176];
+ const keys=names.map((n,i)=>{const a=document.createElement('button');const t=starts[i]*240/126;a.textContent=`${Math.floor(t/60)}:${String(Math.floor(t%60)).padStart(2,'0')} ${n}`;a.onclick=()=>{walk.currentTime=t;walk.play()};cuts.appendChild(a);return a});
+ walk.ontimeupdate=()=>keys.forEach((a,i)=>a.classList.toggle('current',walk.currentTime>=starts[i]*240/126&&walk.currentTime<(starts[i+1]||192)*240/126));})();
+</script>
+<p>One drum, one room, seven ways of playing it. The offbeat bass of <b>Arch</b> gives way to 7, 11 and 13-step wheels against 16 in <b>Spokes</b>. <b>Rain</b> drops high notes in threes. <b>Freight</b> slurs between bass notes. The kick dissolves over four bars into <b>Hollow</b>, the strings move from C to F, and the room opens. In <b>Relay</b> bass can trigger wood two steps later, wood can wake the reed three steps later. <b>Dawn</b> brings the chords back to C. Arch returns stripped down. Next lap, Relay and Spokes trade places.</p>
+<div class="looks"><img src="room.png" alt="Arch on the orbits"><img src="waves.png" alt="Rain on the quiet waves"><img src="matrix.png" alt="Spokes with two white marks on the matrix"></div>
+<div class="reels"><div><b>Seven grooves · 80 seconds</b><br>PRESETS every six bars. Listen for the previous groove in the tails.<audio controls preload="none" src="tour.mp3"></audio></div><div><b>White ink · 91 seconds</b><br>Steps 4, 10 and 15 at 0:04. The last rolls three times every other bar. THROW at 0:27.<audio controls preload="none" src="marks.mp3"></audio></div></div>
+<p><b>Try this:</b> play Spokes, tap 4 and 10. Tap 15, press EDIT, turn K3 up twice and K4 up twice. Jump to Rain and then Relay. Your three white marks stay put. Turn ALGORITHM to change only the picture.</p>
+<details open><summary>Playing it with four knobs</summary>
+<p>PRESETS or black keys 5–11 pick a groove, blending the playing rules over a bar. HAND stays there. ARP toggles between HAND and AUTO. SEQ freezes the journey, pitch walk and control signals; probability still runs. Hold FX to take out the kick and throw the other players into the delay. First four black keys mute kick, bass, wood and reed (including your notes). The sustained strings have their own BOWS level. The returns ring out.</p>
+<p>SELECT scrolls pages. ENV jumps to MIX and back, LFO alternates wires, GLO goes to LOCKS. The top right counts bars. SAVE keeps one RAM snapshot of groove, trims, wires, locks, mutes, rings and marks. REC recalls those settings, not time or echo memory. HOME leaves the side.</p>
+<ul><li><b>ROOM</b> — WEIGHT shapes kick length and bass level. HEAT changes opportunities, brush and fills. LIGHT opens harmonics. SPACE sends into the shared dotted-eighth stereo delay and room.</li>
+<li><b>MIX</b> — four trims below the arrangement. A zero stays zero.</li>
+<li><b>FIELD</b> — string level, root offset from C, odds for the three generated parts after the kick, and chance of flipping a bit as the eight-bit register turns once per bar. Its taps alter phrase endings.</li>
+<li><b>RINGS</b> — K4 picks the lane, K1 distributes hits, K2 sets length, K3 rotates. Turn HITS and STEPS all the way left and SHIFT to zero to follow the score again. AUTO is one click below zero hits. A ring shows opportunities; probability may skip them.</li>
+<li><b>WIRE A/B</b> — choose a source (sine LFO, sample and hold, register bits, bar ramp, string fader, or LINK) and destination (brightness, heat, send, width, strings). 50 is neutral depth; below it inverts. RATE is bars for LFO and LINK, beats for HOLD. The other sources use the score clock. LINK is a sine whose depth follows the other wire. Try A: BITS → HEAT at 85 and B: LINK → SEND at 90 over three bars.</li>
+<li><b>LOCKS</b> — FORM chooses AUTO or HAND. KEY, GENE and CV can each be frozen independently. Try locking KEY and GENE while the filters keep moving.</li>
+<li><b>MARK</b> — tap a white key to toggle and select its step. OCT moves the cursor without toggling. Turning any knob writes a persistent note: scale degree, odds, repeats (1–4), condition (all, first or second of two bars, last of four or eight, FX held). In the pixel view, height is pitch and a roll splits the white block into teeth. A mark reserves the reed slot even when its condition skips. A tap previews it straight away.</li></ul></details>
+</section>
