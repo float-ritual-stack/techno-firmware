@@ -16,6 +16,7 @@
  * size. Writes OUT.wav (16-bit stereo), OUT.events.csv, OUT.state.csv (one row a second) and OUT.bars.csv, and prints
  * what can be measured without ears. */
 #include "tm_core.h"
+#include "../vibes.h"
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -33,7 +34,7 @@ static void w32(FILE *f, uint32_t v) { fwrite(&v, 4, 1, f); }
 static void w16(FILE *f, uint16_t v) { fwrite(&v, 2, 1, f); }
 
 static const char *EV_NAME[TM_NEVTYPE] = { "?", "kick", "sub", "seed", "echo", "mutate", "fade", "drop", "touch",
-                                           "phase", "call", "chord", "bleep", "tick", "agent", "wall" };
+                                           "phase", "call", "chord", "bleep", "tick", "agent", "wall", "cast", "fit", "sec" };
 #define PAR_NAME(i) tm_par_name((int)(i))
 static const char *PHASE_NAME[TM_NPHASE] = { "FIDGET", "SETTLE", "CALL", "ITCH" };
 static const char *CALL_NAME[TM_NCALL] = { "UNCLE HANDSOME", "WHY STILL HERE", "CRYING IN ALGORITHMS", "BBS REFUGE",
@@ -82,6 +83,11 @@ static const char *mmss(uint32_t t, char *b)
 
 int main(int argc, char **argv)
 {
+    int castfree = 0, win = 0;
+    double wq[TM_NTAP] = { 0 };
+    uint32_t wn = 0;
+    static int bleed;
+    static float par_built[TM_NPARAM];   /* the knobs as tm_init leaves them: what a vibe starts from */
     static tm_engine e;
     static float l[MAXBLOCK], r[MAXBLOCK], tap[TM_NTAP][MAXBLOCK];
     static const char *STEM[TM_NTAP] = { "kick", "sub+rumble", "pad", "middle", "top", "cavern", "delay", "rumble" };
@@ -122,6 +128,13 @@ int main(int argc, char **argv)
             double s; int ag, vo;
             if (sscanf(v, "%lf:%d:%d", &s, &ag, &vo) != 3) { fprintf(stderr, "bad option %s\n", argv[i]); return 2; }
             a->t = (uint32_t)(s * SR); a->kind = 3; a->a = ag; a->b = vo; nact++;
+        } else if (n == 4 && !strncmp(argv[i], "cast", 4)) castfree = !atoi(v);     /* cast=0  no arranger: every voice in, as before */
+        else if (n == 3 && !strncmp(argv[i], "win", 3)) win = atoi(v);     /* win=SECS  each stem's level, a line a window */
+        else if (n == 5 && !strncmp(argv[i], "bleed", 5)) bleed = atoi(v);     /* bleed=BARS  vibes cross in over so many bars (0: cut on the one) */
+        else if (n == 4 && !strncmp(argv[i], "vibe", 4)) {      /* vibe=SEC:N  the app's vibe N (0: as built) comes in */
+            double s; int id;
+            if (sscanf(v, "%lf:%d", &s, &id) != 2 || id < 0 || id >= NVIBE) { fprintf(stderr, "bad option %s\n", argv[i]); return 2; }
+            a->t = (uint32_t)(s * SR); a->kind = 4; a->a = id; nact++;
         } else if (n == 3 && !strncmp(argv[i], "set", 3)) {
             const char *c1 = strchr(v, ':'), *c2 = c1 ? strchr(c1 + 1, ':') : 0;
             if (!c2 || (p = par_index(c1 + 1, (size_t)(c2 - c1 - 1))) < 0) { fprintf(stderr, "bad option %s\n", argv[i]); return 2; }
@@ -133,6 +146,7 @@ int main(int argc, char **argv)
     qsort(act, (size_t)nact, sizeof act[0], by_time);
     if (!dry)
         tm_space(&e, space, TM_SPACE_FLOATS);
+    e.cast_free = (uint8_t)castfree;
 
     fw = fopen(out, "wb");
     if (!fw) { perror(out); return 1; }
@@ -150,6 +164,7 @@ int main(int argc, char **argv)
     fwrite("data", 1, 4, fw); w32(fw, total * 4u);
 
     for (c = 0; c < TM_NTAP; c++) e.tap[c] = tap[c];
+    for (c = 0; c < TM_NPARAM; c++) par_built[c] = e.par[c];
     printf("seed %u, %d s, block %d%s\n", seed, secs, block, dry ? ", dry" : "");
     c0 = clock();
 
@@ -161,6 +176,13 @@ int main(int argc, char **argv)
             if (a->kind == 0) tm_touch(&e);
             else if (a->kind == 1) tm_set(&e, a->a, a->v);
             else if (a->kind == 2) tm_call(&e, a->a);
+            else if (a->kind == 4) {
+                int q;
+                for (q = 0; q < TM_NPARAM; q++) tm_stage(&e, q, par_built[q]);
+                for (q = 0; VIBE[a->a][q][0] != 255u; q++) tm_stage(&e, VIBE[a->a][q][0], 0.01f * (float)VIBE[a->a][q][1]);
+                tm_bleed(&e, bleed);
+                printf("  %6s  vibe: %s%s\n", mmss(done, tb), VIBE_NAME[a->a + 2], bleed ? " (bleeding in)" : "");
+            }
             else tm_agent(&e, a->a, a->b);
         }
         if (ai < nact && act[ai].t - done < (uint32_t)n)
@@ -176,10 +198,14 @@ int main(int argc, char **argv)
             }
             if (ev.type == TM_EV_SUB) sub_note = ev.a;
             if (ev.type == TM_EV_PHASE) printf("  %6s  %s%s\n", mmss(ev.t, tb), PHASE_NAME[ev.a % TM_NPHASE], ev.b ? "  (nobody came: dark for eight bars)" : "");
+            if (ev.type == TM_EV_CAST) { static const char *const V[TM_NV + 1] = { "kick", "sub", "pad", "chord", "bleep", "hats", "tick", "DOWN TO THE BONES" };
+                printf("  %6s      %s%s\n", mmss(ev.t, tb), V[ev.a <= TM_NV ? ev.a : 0], ev.a == TM_NV ? "" : ev.b ? " comes in" : " steps out"); }
+            if (ev.type == TM_EV_SEC) printf("  %6s  -- %s, %d bars\n", mmss(ev.t, tb), tm_sec_name(ev.a), ev.b);
+            if (ev.type == TM_EV_FIT) printf("  %6s  IT LOST IT (fit %d): a bar of nothing, then %d tender bars\n", mmss(ev.t, tb), ev.a, ev.b);
             if (ev.type == TM_EV_DROP) printf("  %6s    break, %d bars\n", mmss(ev.t, tb), ev.a);
             if (ev.type == TM_EV_WALL) {
-                static const char *const WHY[5] = { "after the break", "woken by hands", "relief from the itch", "back from the dark", "after the CALL" };
-                printf("  %6s    THE WALL  (%s)\n", mmss(ev.t, tb), WHY[ev.a % 5]);
+                static const char *const WHY[7] = { "after the break", "woken by hands", "relief from the itch", "back from the dark", "after the CALL", "a vibe landed", "it came back" };
+                printf("  %6s    %s  (%s)\n", mmss(ev.t, tb), ev.a == 6 && ev.b ? "back, quietly" : "THE WALL", WHY[ev.a < 7 ? ev.a : 0]);
             }
             if (ev.type == TM_EV_CALL && ev.b) printf("  %6s  call: %s\n", mmss(ev.t, tb), CALL_NAME[ev.a % TM_NCALL]);
             if (ev.type == TM_EV_TOUCH) printf("  %6s  touch\n", mmss(ev.t, tb));
@@ -201,7 +227,14 @@ int main(int argc, char **argv)
             dc_l += l[i]; dc_r += r[i];
             for (c = 0; c < TM_NTAP; c++) {
                 sq[c] += (double)tap[c][i] * tap[c][i];
+                wq[c] += (double)tap[c][i] * tap[c][i];
                 if (fabsf(tap[c][i]) > pk[c]) pk[c] = fabsf(tap[c][i]);
+            }
+            if (win && ++wn == (uint32_t)win * SR) {
+                printf("  win %6s ", mmss(t, tb));
+                for (c = 0; c < 5; c++) { printf(" %s %6.1f", STEM[c], 10.0 * log10(wq[c] / wn + 1e-12)); wq[c] = 0; }
+                printf("   cast %02x fg %d\n", e.cast, e.fg);
+                wn = 0;
             }
             /* the sub right after a kick against the sub well after it */
             while (k_lo < nk && t - kick_t[k_lo] > (uint32_t)(0.46 * SR)) k_lo++;

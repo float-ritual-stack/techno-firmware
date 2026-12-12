@@ -152,6 +152,7 @@ void tm_note(tm_engine *e, int note)
 {
     int t = ((note - 57) % 12 + 12) % 12;
     e->arp_tr = (int8_t)(t > 6 ? t - 12 : t);
+    tm_keep(e, TM_V_BLEEP, 16);          /* a key: the bleep is in for sixteen bars after the last one */
     if (e->mute[TM_V_BLEEP] == 0)
         e->key_note = (uint8_t)note;
 }
@@ -308,6 +309,16 @@ static void pad_event(tm_engine *e)
 }
 
 /* ------------------------------------------------------------------ triggers --- */
+/* a voice's own knob (EDIT's second page), 0..1 */
+static inline float dp(const tm_engine *e, int v, int which) { return e->par[TM_DP(v, which)]; }
+
+/* a fall's time scaled: a per-sample multiplier that reaches 1/e in t seconds, made m times longer */
+static inline float fall_by(const tm_engine *e, float d, float m)
+{
+    float t = 1.0f / ((1.0f - d) * e->sr);
+    return 1.0f - 1.0f / (t * m * e->sr);
+}
+
 /* a voice's character: one of four */
 static inline int vkind(const tm_engine *e, int v)
 {
@@ -322,6 +333,8 @@ static void kick_trigger(tm_engine *e, float vel, int step_in_bar)
     float tune = tm_exp2(q[TM_VP_TUNE] - 0.5f), sweep = tm_exp2(2.4f * (q[TM_VP_TONE] - 0.5f));
     e->k_ph = 0;
     e->k_amp = vel;
+    if (vel >= 0.7f)
+        e->k_bar++;
     e->k_pe = 1.0f;
     e->k_att = 0.0f;
     e->k_ad = 1.0f - 1.0f / ((0.12f + 0.06f * en) * tm_exp2(2.0f * (q[TM_VP_ENV] - 0.5f)) * e->sr);
@@ -357,7 +370,18 @@ static void kick_trigger(tm_engine *e, float vel, int step_in_bar)
         e->k_crush = 1;
         break;
     }
+    {                                    /* its own four: CLICK, SNAP (how short and bright the click), DROP (how far the pitch falls), FALL (how fast) */
+        static const float CK[4] = { 1.0f, 0.4f, 0.4f, 1.0f };
+        e->k_click = vel * 2.0f * dp(e, TM_V_KICK, 0) * CK[vkind(e, TM_V_KICK)];
+        e->k_cd = 1.0f - 0.015f * tm_exp2(4.0f * (dp(e, TM_V_KICK, 1) - 0.5f));
+        if (e->k_crush)
+            e->k_cd = 1.0f - (1.0f - e->k_cd) * 0.27f;
+        e->k_f0 = e->k_f1 + (e->k_f0 - e->k_f1) * tm_exp2(3.0f * (dp(e, TM_V_KICK, 2) - 0.5f));
+        e->k_pd = fall_by(e, e->k_pd, tm_exp2(3.0f * (dp(e, TM_V_KICK, 3) - 0.5f)));
+    }
     e->duck_t = vel > e->duck_t ? vel : e->duck_t;
+    if (vel > 0.5f)
+        e->z_ad = e->z_choke;            /* unz: the kick shuts the open hat */
     tm_emit(e, TM_EV_KICK, (int)(vel * 127.0f), step_in_bar);
 }
 
@@ -374,8 +398,11 @@ static void why_kick(tm_engine *e)
     e->k_f0 = 120.0f;
     e->k_drive = 2.2f;
     e->k_crush = 0;
+    e->k_click = 0.0f;
+    e->k_cd = 0.985f;
     e->k_lvl = 1.0f;                     /* as the preset: the kick's knobs do not reach it */
     e->duck_t = 1.0f;
+    e->z_ad = e->z_choke;
 }
 
 static void bleep_note(tm_engine *e, int note, float cents, float cut, float cut_env, float res, float dec_s,
@@ -432,6 +459,19 @@ static void bleep_play(tm_engine *e, int note, int honk)
         e->bl_glide = 1.0f - 0.693f * 3.0f / (0.07f * e->sr);
         break;
     }
+    {   /* its own four: RES (the peak), GRIT (how hard it feeds on itself), SWEEP (how far the filter is thrown); NOISE plays live */
+        float g0 = b->gain / (0.35f + 2.2f * b->q);
+        b->q *= tm_exp2(2.0f * (0.5f - dp(e, TM_V_BLEEP, 0)));
+        if (b->q < 0.03f)
+            b->q = 0.03f;
+        if (b->q > 1.6f)                 /* past this the filter blows up at a high cutoff (INSECT and BLIP with RES low: NaN) */
+            b->q = 1.6f;
+        b->gain = g0 * (0.35f + 2.2f * b->q);
+        e->bl_fb = (e->bl_fb > 0.0f ? e->bl_fb : 300000000.0f * (dp(e, TM_V_BLEEP, 1) > 0.5f)) * tm_exp2(3.0f * (dp(e, TM_V_BLEEP, 1) - 0.5f));
+        b->cut_env *= tm_exp2(3.0f * (dp(e, TM_V_BLEEP, 2) - 0.5f));
+        if (b->cut + b->cut_env > 0.85f)
+            b->cut_env = 0.85f - b->cut;
+    }
     e->bl_finc = (float)b->inc;
 }
 
@@ -454,10 +494,19 @@ static void tick_play(tm_engine *e)
                        DEC[4] = {1.0f, 1.6f, 4.0f, 0.5f}, AMP[4] = {1.0f, 1.2f, 1.6f, 0.8f};
     const float *q = e->vp[TM_V_TICK];
     int k = vkind(e, TM_V_TICK);
-    float r = tm_rndf(e), hz = (2000.0f + 500.0f * r) * HZ[k] * tm_exp2(2.0f * (q[TM_VP_TUNE] - 0.5f));
+    float r = tm_rndf(e), ch = dp(e, TM_V_TICK, 3) - 0.5f, ixk = dp(e, TM_V_TICK, 1) - 0.5f;
+    float hz = (2000.0f + 500.0f * r) * HZ[k] * tm_exp2(2.0f * (q[TM_VP_TUNE] - 0.5f));
     float t = q[TM_VP_TONE] - 0.5f;          /* right of the middle it grows teeth; left, a hollow knock an octave under */
-    ping_start(e, &e->tk, hz, t < 0.0f ? 0.5f : RAT[k], 200.0f / (hz * 5.0f) + IX[k] + (t < 0.0f ? -5.0f * t : 9.0f * t), 1.0f,
+    float rat = tm_exp2(2.0f * (dp(e, TM_V_TICK, 0) - 0.5f)), ix = tm_exp2(2.0f * (dp(e, TM_V_TICK, 1) - 0.5f));    /* RATIO, INDEX */
+    if (hz < 200.0f)
+        hz = 200.0f;
+    ping_start(e, &e->tk, hz, (t < 0.0f ? 0.5f : RAT[k]) * rat,
+               (200.0f / (hz * 5.0f) + IX[k] + (t < 0.0f ? -5.0f * t : 9.0f * t)) * ix + (ixk > 0.0f ? 14.0f * ixk * ixk : 0.0f), 1.0f,
                0.02f * DEC[k] * tm_exp2(5.0f * (q[TM_VP_ENV] - 0.5f)), 0.085f * AMP[k] * vp_lvl(q[TM_VP_LEVEL], 4.0f));
+    e->tk_base = (float)e->tk.inc;       /* CHIRP: right of the middle it falls from up to three octaves above; left, it rises from under */
+    e->tk_ex = ch > 0.0f ? 14.0f * ch : 1.5f * ch;
+    e->tk_exd = tm_fall(e, 0.012f);
+    e->tk.bal *= 2.0f * dp(e, TM_V_TICK, 2) + 2.67f * tm_clamp(dp(e, TM_V_TICK, 2) - 0.5f, 0.0f, 0.5f);     /* PAN: from the middle to far out */
 }
 
 static void bell_play(tm_engine *e, int note)
@@ -469,8 +518,8 @@ static void hat_play(tm_engine *e, int open)
 {
     float de = e->state[TM_DENSITY];
     const float *q = e->vp[TM_V_HATS];
-    e->h_amp = (open ? 0.10f * (1.0f + e->par[TM_P_UNZ]) : 0.062f + 0.04f * tm_rndf(e)) * vp_lvl(q[TM_VP_LEVEL], 4.0f);
-    e->h_ad = tm_fall(e, (open ? 0.15f : 0.018f + 0.02f * de) * tm_exp2(3.0f * (q[TM_VP_ENV] - 0.5f)));
+    e->h_amp = (open ? 0.15f : 0.062f + 0.04f * tm_rndf(e)) * vp_lvl(q[TM_VP_LEVEL], 4.0f);
+    e->h_ad = tm_fall(e, (open ? 0.15f * tm_exp2(3.0f * (dp(e, TM_V_HATS, 2) - 0.5f)) : 0.018f + 0.02f * de) * tm_exp2(3.0f * (q[TM_VP_ENV] - 0.5f)));     /* OPEN */
     e->h_kind = vkind(e, TM_V_HATS);
     if (e->h_kind == 3) {                /* click: a millisecond or two, loud */
         e->h_ad = tm_fall(e, open ? 0.012f : 0.0025f);
@@ -480,6 +529,35 @@ static void hat_play(tm_engine *e, int open)
         e->h_ph = e->h_phm = 0;
     } else if (e->h_kind == 2)           /* dusty: few samples a second */
         e->h_amp *= 1.4f;
+    e->hat_n++;
+#ifdef TM_HOST_TAPS
+    e->hats++;
+#endif
+}
+
+/* this bar's unz, by the knob as it stands now: under 0.6 each off-beat has its own threshold, over it all four */
+static uint32_t unz_bits(const tm_engine *e)
+{
+    uint32_t m = 0;
+    int i;
+    if (e->quiet || e->swap || e->mute[TM_V_HATS] != 0)
+        return 0;
+    for (i = 0; i < 4; i++)
+        if (e->par[TM_P_UNZ] > e->z_th[i])
+            m |= 1u << (4 * i + 2);
+    return m & ~e->hat_erode;
+}
+
+/* unz: the off-beat's own voice, loud and open, the second and the fourth a little harder; the kick shuts it */
+static void unz_play(tm_engine *e, int s)
+{
+    const float *q = e->vp[TM_V_HATS];
+    e->z_kind = vkind(e, TM_V_HATS);
+    e->z_amp = (0.28f + 0.30f * e->par[TM_P_UNZ]) * ((s & 4) ? 1.0f : 0.86f) * vp_lvl(q[TM_VP_LEVEL], 1.5f)
+               * (e->call >= 0 ? 0.4f : 1.0f);          /* under a memory it steps back; LEVEL lifts it half again, no more */
+    e->z_ad = tm_fall(e, (e->z_kind == 3 ? 0.07f : 0.20f) * tm_exp2(2.0f * (q[TM_VP_ENV] - 0.5f)) * tm_exp2(2.0f * (dp(e, TM_V_HATS, 2) - 0.5f)));
+    e->z_ph = e->z_phm = 0;
+    e->hat_n++;
 #ifdef TM_HOST_TAPS
     e->hats++;
 #endif
@@ -498,6 +576,7 @@ static void clap_play(tm_engine *e)
     e->cl_ad = tm_fall(e, 0.008f);
     e->cl_n = 2;
     e->cl_t = (int)(0.011f * e->sr);
+    e->clap_n++;
 }
 
 /* the stab loop: phrygian around A, the flat second for dread */
@@ -589,13 +668,39 @@ static void roll_new(tm_engine *e)
         e->r_oct = 0x8000u;
 }
 
+/* BASS: the shapes that are not the machine's own roll (from the Low End Lab): a pulse on the off-beat, the bunker's
+ * line, and two loops shorter than the bar, which walk against the kick. Returns 1 when step s of the bar has a note */
+static int bass_at(tm_engine *e, int s, uint32_t step)
+{
+    static const struct { uint8_t len; uint16_t mask; int8_t at[2], semi[2]; float ring; } B[4] = {
+        { 16, 0x4444, { 14, -1 }, { -2, 0 }, 0.17f },      /* OFFBEAT: 2 6 10 14, the last a tone down, long */
+        { 16, 0x4C44, { 11, -1 }, { 3, 0 }, 0.10f },       /* BUNKER: 2 6 10 11 14, the 11th a minor third up */
+        { 12, 0x05AD, { 3, 7 }, { -2, 3 }, 0.085f },       /* PHASE 12: 0 2 3 5 7 8 10 */
+        { 7, 0x002D, { 5, -1 }, { -2, 0 }, 0.10f },        /* LIMP 7: 0 2 3 5 */
+    };
+    int z = (int)(e->par[TM_P_BASS] * 4.999f), i, k;
+    e->r_ratio = 1.0f;
+    e->r_long = 0.075f;
+    if (z == 0)
+        return (int)(e->r_mask >> s & 1u);
+    i = (int)(B[z - 1].len == 16 ? (uint32_t)s : step % B[z - 1].len);
+    if (!(B[z - 1].mask >> i & 1u))
+        return 0;
+    for (k = 0; k < 2; k++)
+        if (B[z - 1].at[k] == i)
+            e->r_ratio = tm_exp2((float)B[z - 1].semi[k] * (1.0f / 12.0f));
+    e->r_long = B[z - 1].ring;
+    return 1;
+}
+
 static void roll_play(tm_engine *e, int s)
 {
     float p = e->par[TM_P_PLUCK];
-    e->r_inc = (uint32_t)(e->s_hz * e->s_tune * (e->r_oct >> s & 1u ? 2.0f : e->r_flat >> s & 1u ? 1.0594631f : 1.0f) * e->hz2inc);
+    int own = e->par[TM_P_BASS] * 4.999f < 1.0f;
+    e->r_inc = (uint32_t)(e->s_hz * e->s_tune * e->r_ratio * (!own ? 1.0f : e->r_oct >> s & 1u ? 2.0f : e->r_flat >> s & 1u ? 1.0594631f : 1.0f) * e->hz2inc);
     e->r_ph = 0;
     e->r_amp = (s & 3) == 2 ? 1.0f : 0.8f;   /* the off-beat leads */
-    e->r_ad = tm_fall(e, 0.075f);
+    e->r_ad = tm_fall(e, e->r_long);
     e->r_env = 1.0f;
     e->r_ed = tm_fall(e, 0.022f + 0.03f * p);
     e->r_sweep = 6.2831853f * (250.0f + 1500.0f * p * p) / e->sr;
@@ -629,6 +734,26 @@ static void chord_play(tm_engine *e)
     if (e->c_drv > 0.0f)                 /* the dark ones sit an octave down */
         for (i = 0; i < 4; i++)
             e->c_inc[i] >>= 1;
+    {   /* its own four. METAL bends the notes off their intervals; SWELL lets it come in over up to six seconds; BITE
+         * sharpens the filter; HOLLOW rings it through two combs on the root and the fifth, an octave down */
+        static const float MR[4] = { 0.0f, 0.062f, -0.094f, 0.17f };
+        float m = dp(e, TM_V_CHORD, 1), sw = dp(e, TM_V_CHORD, 2), hz = tm_note_hz(CHORD[k][0] - 12);
+        for (i = 1; i < 4; i++)
+            e->c_inc[i] = (uint32_t)((float)e->c_inc[i] * (1.0f + m * MR[i]));
+        sw = 6.0f * sw * sw;
+        e->c_rise = sw > 0.005f ? 0.0f : 1.0f;
+        e->c_ri = sw > 0.005f ? 1.0f / (sw * e->sr) : 0.0f;
+        if (sw > 0.005f)
+            e->c_ad = tm_fall(e, 0.5f * len + 1.2f * sw);
+        e->c_q *= tm_exp2(3.0f * (0.5f - dp(e, TM_V_CHORD, 3)));
+        if (e->c_q < 0.04f)
+            e->c_q = 0.04f;
+        e->cb_d[0] = (int)(e->sr / hz + 0.5f);
+        e->cb_d[1] = (int)(e->sr / (hz * 1.4983f) + 0.5f);
+        for (i = 0; i < 2; i++)
+            if (e->cb_d[i] >= (int)e->cb[i].len)
+                e->cb_d[i] = (int)e->cb[i].len - 1;
+    }
     e->chord_root = CHORD[k][0];
     tm_emit(e, TM_EV_CHORD, CHORD[k][0], 0);
 }
@@ -689,9 +814,312 @@ void tm_call(tm_engine *e, int which)
 }
 
 /* ----------------------------------------------------------------- the clock --- */
+/* the arranger: one state for the whole, and the voices decide within it. FOUNDATION is the bones alone; DEVELOPMENT brings
+ * one percussion voice (the hats or the tick) and the pad under it; PEAK takes the pad away and brings the chord and the
+ * bleep, one of them in front; RELEASE takes it all away but a little of the pad. A section is whole phrases of 16 bars
+ * and changes only on a 16-bar line. A voice that leaves rests 16 to 32 bars before it may return; a voice comes in only
+ * after another has left (a bar line of four between them), and one that came in stays at least 16 bars. The kick and the
+ * sub are never its business; a hand's mute and level are above it (vgain), and a voice a hand holds stays (tm_keep). */
+static const char *const SEC_NAME[TM_NSEC] = { "FOUNDATION", "DEVELOPMENT", "PEAK", "RELEASE" };
+const char *tm_sec_name(int sec) { return sec >= 0 && sec < TM_NSEC ? SEC_NAME[sec] : "?"; }
+
+static const float SEC_DROP[TM_NSEC] = { 0.0f, 0.6f, 1.6f, 0.0f };
+
+static int bits(uint32_t m) { int n = 0; for (; m; m &= m - 1u) n++; return n; }
+
+static void ar_aim(tm_engine *e, int v, float to, int bars)
+{
+    float ticks = (float)bars * 16.0f * e->step_len / (float)TM_CTRL;
+    e->ar_to[v] = to;
+    e->ar_inc[v] = 1.0f / (ticks > 1.0f ? ticks : 1.0f);
+    e->pend[v] = 0;
+    if (to > 0.0f && !(e->cast >> v & 1u)) {
+        e->cast |= (uint8_t)(1u << v);
+        e->age[v] = 0;
+        tm_emit(e, TM_EV_CAST, v, 1);
+    } else if (to <= 0.0f && (e->cast >> v & 1u)) {
+        e->cast &= (uint8_t)~(1u << v);
+        e->rest[v] = (int16_t)(16 + 4 * (int)(tm_rnd(e) % 5u));
+        tm_emit(e, TM_EV_CAST, v, 0);
+        if (!(e->cast & 0x7cu))
+            tm_emit(e, TM_EV_CAST, TM_NV, 0);
+    }
+}
+
+/* the bleep's motif: three to five notes in the call's bar, each a step or two from the last; it is repeated far more
+ * often than it changes */
+static void mo_new(tm_engine *e)
+{
+    int i, c2, c = 3 + (int)(tm_rnd(e) % 4u);
+    uint16_t used = 0;
+    e->mo_n = (uint8_t)(3 + tm_rnd(e) % 3u);
+    for (i = 0; i < e->mo_n; i++) {
+        int st;
+        do st = (int)(tm_rnd(e) % 14u) + (tm_rnd(e) & 1u ? 0 : (int)(tm_rnd(e) & 1u)); while (used >> st & 1u);
+        used |= (uint16_t)(1u << st);
+    }
+    for (i = 0, c2 = 0; i < 16; i++)
+        if (used >> i & 1u)
+            e->mo_step[c2++] = (uint8_t)i;
+    for (i = 0; i < e->mo_n; i++) {
+        e->mo_note[i] = (uint8_t)c;
+        c += (int)(tm_rnd(e) % 5u) - 2;
+        c = c < 3 ? 4 : c > 9 ? 8 : c;
+    }
+    e->mo_on = 1;
+}
+
+static void mo_vary(tm_engine *e)        /* at the top of each call: mostly nothing */
+{
+    float r = tm_rndf(e);
+    int i = (int)(tm_rnd(e) % e->mo_n);
+    if (r < 0.03f)
+        mo_new(e);
+    else if (r < 0.20f) {                /* one note moves to its neighbour */
+        int c = e->mo_note[i] + (tm_rnd(e) & 1u ? 1 : -1);
+        e->mo_note[i] = (uint8_t)(c < 3 ? 4 : c > 9 ? 8 : c);
+    } else if (r < 0.27f) {              /* one note comes a 16th early or late, if the place is free */
+        int st = e->mo_step[i] + (tm_rnd(e) & 1u ? 1 : -1), k, free = st >= 0 && st < 16;
+        for (k = 0; k < e->mo_n && free; k++)
+            free = e->mo_step[k] != st;
+        if (free && (i == 0 || st > e->mo_step[i - 1]) && (i == e->mo_n - 1 || st < e->mo_step[i + 1]))
+            e->mo_step[i] = (uint8_t)st;
+    }
+}
+
+static void mo_keep(tm_engine *e, int restore)   /* a peak: half the time the old motif comes back */
+{
+    int i;
+    if (restore && e->mo_old_n) {
+        uint8_t n = e->mo_n, st[6], no[6];
+        for (i = 0; i < 6; i++) { st[i] = e->mo_step[i]; no[i] = e->mo_note[i]; e->mo_step[i] = e->mo_old_step[i]; e->mo_note[i] = e->mo_old_note[i]; }
+        e->mo_n = e->mo_old_n;
+        for (i = 0; i < 6; i++) { e->mo_old_step[i] = st[i]; e->mo_old_note[i] = no[i]; }
+        e->mo_old_n = n;
+        return;
+    }
+    for (i = 0; i < 6; i++) { e->mo_old_step[i] = e->mo_step[i]; e->mo_old_note[i] = e->mo_note[i]; }
+    e->mo_old_n = e->mo_n;
+    mo_new(e);
+}
+
+static int ar_free(tm_engine *e, int v) { return e->rest[v] <= 0 && !(e->cast >> v & 1u); }
+
+/* bring a voice in now or after a few bars (once another has had time to leave) */
+static void ar_want(tm_engine *e, int v, float to, int wait)
+{
+    e->sec_set |= (uint8_t)(1u << v);
+    if (e->keep[v] > 0)
+        return;                          /* it is in a hand already */
+    if ((e->cast >> v & 1u) || wait <= 0)
+        ar_aim(e, v, to, (e->cast >> v & 1u) ? 8 : 8 + 8 * (int)(tm_rnd(e) % 2u));
+    else {
+        e->pend[v] = (int8_t)wait;
+        e->pend_to[v] = to;
+    }
+}
+
+static void ar_sec(tm_engine *e, int sec, int bones)
+{
+    float d = e->par[TM_P_DENSITY];
+    int v, n, wait = 0, bar = (int)(e->step / 16u), budget;
+    static const uint8_t PH_LO[TM_NSEC] = { 1, 2, 2, 1 }, PH_HI[TM_NSEC] = { 2, 3, 3, 2 };
+    uint8_t was = e->cast;
+    e->sec = (uint8_t)sec;
+    e->sec_set = 0;
+    e->sec_age = 0;
+    n = PH_LO[sec] + (int)(tm_rnd(e) % (uint32_t)(PH_HI[sec] - PH_LO[sec] + 1));
+    if (sec == TM_SEC_PEAK && d > 0.66f) n++;            /* dense: the peak is longer; sparse: the bones are */
+    if (sec == TM_SEC_FOUND && d < 0.33f) n++;
+    e->sc_bars = 16 * n - (bar & 15);
+    budget = sec == TM_SEC_DEVEL ? 2 : sec == TM_SEC_PEAK ? 3 : sec == TM_SEC_RELEASE ? 1 : 0;
+    if (d < 0.25f && budget > 1) budget--;
+    if (e->rage > 0.6f && sec >= TM_SEC_DEVEL) budget++;
+    /* first who leaves: everything the new section does not want, over 4 to 8 bars (at once to the bones) */
+    {
+        uint8_t keepm = 0;
+        if (sec == TM_SEC_DEVEL) keepm = (uint8_t)((1u << TM_V_HATS) | (1u << TM_V_TICK) | (1u << TM_V_PAD));
+        if (sec == TM_SEC_PEAK) keepm = (uint8_t)((1u << TM_V_HATS) | (1u << TM_V_TICK) | (1u << TM_V_CHORD) | (1u << TM_V_BLEEP));
+        if (sec == TM_SEC_RELEASE) keepm = (uint8_t)(1u << TM_V_PAD);
+        if (sec == TM_SEC_PEAK && (e->cast >> TM_V_HATS & 1u) && (e->cast >> TM_V_TICK & 1u))
+            keepm &= (uint8_t)~(1u << TM_V_TICK);          /* one percussion voice is enough */
+        for (v = TM_V_PAD; v < TM_NV; v++) {
+            e->pend[v] = 0;
+            if ((was >> v & 1u) && !(keepm >> v & 1u) && e->keep[v] <= 0) {
+                ar_aim(e, v, 0.0f, bones ? 1 : 4 + 4 * (int)(tm_rnd(e) % 2u));
+                wait = 4;                /* and who comes, comes after */
+            }
+        }
+    }
+    for (v = TM_V_PAD; v < TM_NV; v++)
+        if (e->keep[v] > 0) budget--;    /* what a hand holds is part of the crowd */
+    if (sec == TM_SEC_DEVEL && budget > 0) {
+        int p = (e->cast >> TM_V_TICK & 1u) ? TM_V_TICK : (e->cast >> TM_V_HATS & 1u) ? TM_V_HATS
+              : tm_rnd(e) % 3u ? TM_V_HATS : TM_V_TICK;
+        if (!(e->cast >> p & 1u) && !ar_free(e, p))
+            p = p == TM_V_HATS ? TM_V_TICK : TM_V_HATS;
+        if ((e->cast >> p & 1u) || ar_free(e, p)) {
+            ar_want(e, p, 0.65f + 0.1f * tm_rndf(e), wait);
+            budget--;
+            wait += 8;
+        }
+        if (budget > 0 && ((e->cast >> TM_V_PAD & 1u) || ar_free(e, TM_V_PAD)))
+            ar_want(e, TM_V_PAD, 0.3f, wait);            /* the texture comes after the rhythm, a line of eight later */
+        e->fg = -1;
+    } else if (sec == TM_SEC_PEAK) {
+        int p = (e->cast >> TM_V_TICK & 1u) && !(e->cast >> TM_V_HATS & 1u) ? TM_V_TICK : TM_V_HATS;
+        int lead = tm_rnd(e) % 3u ? TM_V_BLEEP : TM_V_CHORD;
+        if (budget > 0) { ar_want(e, p, 0.8f, (e->cast >> p & 1u) ? 0 : wait); budget--; }
+        if (budget > 0) { ar_want(e, lead, 1.0f, wait); budget--; }
+        if (budget > 0) ar_want(e, lead == TM_V_BLEEP ? TM_V_CHORD : TM_V_BLEEP, 0.6f, wait + 4);
+        e->fg = (int8_t)lead;
+        mo_keep(e, (int)(tm_rnd(e) & 1u));               /* a new idea for the peak, or the one from before comes back */
+    } else if (sec == TM_SEC_RELEASE) {
+        if (budget > 0 && ((e->cast >> TM_V_PAD & 1u) || e->rest[TM_V_PAD] <= 8))
+            ar_want(e, TM_V_PAD, 0.22f, wait);
+        e->fg = -1;
+    } else
+        e->fg = -1;
+    e->sc_n = bits(e->sec_set);
+    tm_emit(e, TM_EV_SEC, sec, e->sc_bars > 255 ? 255 : e->sc_bars);
+}
+
+static void ar_scene(tm_engine *e, int bones)    /* the next section; to the bones: FOUNDATION at once */
+{
+    int nx = bones ? TM_SEC_FOUND : e->sec_next;
+    ar_sec(e, nx, bones);
+    e->sec_next = nx == TM_SEC_FOUND ? TM_SEC_DEVEL
+                : nx == TM_SEC_DEVEL ? (tm_rndf(e) < 0.8f ? TM_SEC_PEAK : TM_SEC_RELEASE)  /* sometimes it builds and gives it back unspent */
+                : nx == TM_SEC_PEAK ? TM_SEC_RELEASE
+                : (tm_rndf(e) < 0.6f ? TM_SEC_FOUND : TM_SEC_DEVEL);
+}
+
+/* inside a section, on the 8-bar lines: the percussion voices may trade places, and in a peak the front may pass to the
+ * other one (the call answered); the one that leaves goes first */
+static void ar_local(tm_engine *e)
+{
+    int h = TM_V_HATS, t = TM_V_TICK;
+    if (e->sec == TM_SEC_DEVEL && tm_rndf(e) < 0.3f) {
+        int out = (e->sec_set >> h & 1u) ? h : (e->sec_set >> t & 1u) ? t : -1, in = out == h ? t : h;
+        if (out >= 0 && e->age[out] >= 16 && e->keep[out] <= 0 && ar_free(e, in)) {
+            ar_aim(e, out, 0.0f, 4);
+            e->sec_set = (uint8_t)((e->sec_set & ~(1u << out)) | (1u << in));
+            e->pend[in] = 4;
+            e->pend_to[in] = 0.65f + 0.1f * tm_rndf(e);
+        }
+    } else if (e->sec == TM_SEC_PEAK && e->fg >= 0 && tm_rndf(e) < 0.25f) {
+        int o = e->fg == TM_V_BLEEP ? TM_V_CHORD : TM_V_BLEEP;
+        if ((e->cast >> o & 1u) && e->age[e->fg] >= 16) {
+            if (e->keep[e->fg] <= 0) ar_aim(e, e->fg, 0.55f, 8);
+            if (e->keep[o] <= 0) ar_aim(e, o, 1.0f, 8);
+            e->fg = (int8_t)o;
+        }
+    }
+}
+
+static void cast_bar(tm_engine *e, uint32_t bar)
+{
+    int v;
+    for (v = TM_V_PAD; v < TM_NV; v++) {
+        if (e->rest[v] > 0) e->rest[v]--;
+        if ((e->cast >> v & 1u) && e->age[v] < 30000) e->age[v]++;
+        if (e->keep[v] > 0 && --e->keep[v] == 0 && !(e->sec_set >> v & 1u) && !e->cast_free)
+            ar_aim(e, v, 0.0f, 8);       /* the hand let go: the section has it back */
+    }
+    if (e->sec_age < 30000) e->sec_age++;
+    if (e->cast_free || e->call >= 0 || e->dark != 0 || e->hush || e->ten > 0)
+        return;
+    for (v = TM_V_PAD; v < TM_NV; v++)   /* who waited for another to leave comes in on a line of four */
+        if (e->pend[v] > 1)
+            e->pend[v]--;
+        else if (e->pend[v] == 1 && (bar & 3u) == 0)
+            ar_aim(e, v, e->pend_to[v], 8 + 8 * (int)(tm_rnd(e) % 2u));
+    if (--e->sc_bars <= 0 && (bar & 15u) == 0)
+        ar_scene(e, 0);
+    else if (e->sc_bars <= 0)
+        e->sc_bars = 1;                  /* it waits for the line */
+    else if ((bar & 7u) == 0)
+        ar_local(e);
+}
+
+void tm_bones(tm_engine *e)
+{
+    int v;
+    for (v = TM_V_PAD; v < TM_NV; v++)
+        e->keep[v] = 0;
+    ar_scene(e, 1);
+}
+
+void tm_keep(tm_engine *e, int voice, int bars)
+{
+    if (voice < TM_V_PAD || voice >= TM_NV)
+        return;
+    if (e->keep[voice] < bars)
+        e->keep[voice] = bars;
+    if (e->ar_to[voice] < 0.6f)
+        ar_aim(e, voice, 0.75f, 1);
+}
+
+/* the temper, a bar at a time */
+static void temper_bar(tm_engine *e, uint32_t bar)
+{
+    float t = e->par[TM_P_TEMPER];
+    int n = e->k_bar, f = e->fits > 3 ? 3 : e->fits;
+    e->k_bar = 0;
+    e->hush = 0;
+    if (t <= 0.0f) {
+        e->rage = 0.0f;
+        e->eco = e->rot = 0;
+        e->ten = e->hunger = 0;
+        return;
+    }
+    if (e->call >= 0 || e->dark != 0 || bar < 4)
+        return;                          /* a memory and the dark are not its doing */
+    if (e->ten > 0) {
+        if (--e->ten == 0) {
+            ar_scene(e, 1);              /* to the bones, and the rest one at a time; what a hand holds stays */
+            e->back = 1 + (e->fits & 1); /* it comes back: quietly the first time, with THE WALL the second, quietly the third */
+            e->rage = 0.12f * (float)f;  /* and angrier than it began the last time */
+            if (e->fits >= 3) {          /* three fits and it is spent: a long peace, and it begins again from nothing */
+                e->fits = 0;
+                e->rage = -0.6f;
+            }
+            e->hunger = 0;
+        }
+        return;
+    }
+    if (n == 0 && e->hunger < 16)
+        e->hunger++;                     /* silence is counted, and paid for when the kick returns */
+    e->rage += t * (0.004f + 0.0012f * (float)n) * (1.0f + 0.5f * (float)f) * (1.0f + 0.1f * e->grudge);
+    e->grudge *= 0.997f;
+    if (e->rage < 0.0f)
+        e->eco = e->rot = 0;
+    if (e->rage > 0.2f) {                /* the kick's children: rule 30 round the bar, sown again from the kick every 8 bars */
+        uint16_t o = e->eco;
+        if (!o || !(bar & 7u))
+            o = e->k_show ? e->k_show : 0x1111;
+        e->eco = (uint16_t)((uint16_t)(o << 1 | o >> 15) ^ (o | (uint16_t)(o >> 1 | o << 15)));
+    } else
+        e->eco = 0;
+    if (e->rage <= 0.6f)
+        e->rot = 0;
+    else if (tm_rndf(e) < 1.5f * (e->rage - 0.6f))
+        e->rot ^= (uint16_t)(1u << (1u + tm_rnd(e) % 15u));      /* a step of the kick's bar turns over; never the one */
+    if (e->rage >= 1.0f && e->since < (uint32_t)(4.0f * e->ctrl_rate))
+        e->rage = 1.0f;                  /* it waits for the hand to let go (Evan's 2026-12-12 session: a fit ate the hats he was turning) */
+    else if (e->rage >= 1.0f) {
+        e->hush = 1;
+        e->ten = 8 + 4 * f;
+        e->fits++;
+        e->rage = 0.0f;
+        e->eco = e->rot = 0;
+        tm_emit(e, TM_EV_FIT, e->fits, e->ten);
+    }
+}
+
 static void bar_start(tm_engine *e, uint32_t bar)
 {
-    int pb = (int)(bar % 32u), in_drop, i, quiet;
+    int pb = (int)(bar % 32u), in_drop, i, quiet, tender;
     float en = e->state[TM_ENERGY], de = e->state[TM_DENSITY], te = e->state[TM_TENSION];
     float fresh = e->since < (uint32_t)(180.0f * e->ctrl_rate) ? 1.0f : 0.0f;   /* hands were here lately */
 
@@ -703,6 +1131,9 @@ static void bar_start(tm_engine *e, uint32_t bar)
     }
     if (e->phase_hold > 0)
         e->phase_hold--;
+    temper_bar(e, bar);
+    tender = e->hush || e->ten > 0;
+    cast_bar(e, bar);
 
     if (pb == 0) {                       /* a new 32-bar phrase: where does the kick step out? */
         int on;
@@ -710,7 +1141,9 @@ static void bar_start(tm_engine *e, uint32_t bar)
         if (bar == 0) {
             e->drop_start = 0;           /* the first four bars are pad and sub only */
             e->drop_len = 4;
-        } else if (tm_rndf(e) < (0.3f + 0.4f * (1.0f - en)) * 2.0f * e->par[TM_P_DROPS]) {
+        } else if (tm_rndf(e) < (0.3f + 0.4f * (1.0f - en)) * 2.0f * e->par[TM_P_DROPS]
+                                * (e->cast_free ? 1.0f : e->sec == TM_SEC_PEAK && e->sec_age < 8 ? 0.0f : SEC_DROP[e->sec])) {
+            /* breaks belong to the peak, once it has been here a while: the bones need none */
             static const uint8_t LEN[4] = { 4, 8, 8, 16 };
             e->drop_len = LEN[tm_rnd(e) & 3u];
             e->drop_start = 8 * (int)(tm_rnd(e) & 3u) + 8 - e->drop_len;   /* it ends on an 8-bar line */
@@ -742,7 +1175,15 @@ static void bar_start(tm_engine *e, uint32_t bar)
         }
     }
 
-    in_drop = e->drop_start >= 0 && pb >= e->drop_start && pb < e->drop_start + e->drop_len;
+    if (!e->cast_free && pb == e->drop_start && bar >= 4
+        && (SEC_DROP[e->sec] == 0.0f || (e->sec == TM_SEC_PEAK && e->sec_age < 8)))
+        e->drop_start = -1;              /* a break planned earlier in the phrase falls where the section wants none */
+    if (!e->cast_free && e->sec == TM_SEC_DEVEL && e->sec_next == TM_SEC_PEAK && e->sc_bars == 4 && !tender
+        && e->par[TM_P_DROPS] > 0.0f && !(e->drop_start >= 0 && pb < e->drop_start + e->drop_len)) {
+        e->drop_start = pb;              /* the development's last four bars break, and build, and the peak lands with THE WALL */
+        e->drop_len = 4;
+    }
+    in_drop = (e->drop_start >= 0 && pb >= e->drop_start && pb < e->drop_start + e->drop_len) || tender;     /* it lost it: no floor */
     if (in_drop && pb == e->drop_start)
         tm_emit(e, TM_EV_DROP, e->drop_len, 0);
     /* the break: two bars build toward it, the world swells in it, and the floor comes back with a crash */
@@ -752,12 +1193,20 @@ static void bar_start(tm_engine *e, uint32_t bar)
         e->rise_to = pb == e->drop_start - 1 ? 1.0f : 0.5f;
     if (in_drop && bar >= 4 && pb >= e->drop_start + e->drop_len - 2)        /* and its last bars build again */
         e->rise_to = pb == e->drop_start + e->drop_len - 1 ? 1.0f : 0.5f;
+    if (tender)                          /* the last two tender bars build, when it will come back with THE WALL */
+        e->rise_to = e->hush || (e->fits & 1) ? 0.0f : e->ten == 1 ? 1.0f : e->ten == 2 ? 0.5f : 0.0f;
     i = e->was_brk;
     e->was_brk = in_drop && bar >= 4;
-    if (i && !e->was_brk && e->call != TM_CALL_WHY && e->dark == 0) {
+    if (i && !e->was_brk && !e->cast_free && e->sec == TM_SEC_RELEASE && e->sec_age <= 1)
+        tm_emit(e, TM_EV_WALL, 6, 1);    /* the peak's last break was its release: the kick is simply there again, no wall */
+    else if (i && !e->was_brk && e->back == 2) {      /* back from a fit, quietly: the kick is simply there again */
+        e->back = 0;
+        tm_emit(e, TM_EV_WALL, 6, 1);
+    } else if (i && !e->was_brk && e->call != TM_CALL_WHY && e->dark == 0) {
         crash(e);
         e->wall = 1.0f;
-        tm_emit(e, TM_EV_WALL, 0, 0);
+        tm_emit(e, TM_EV_WALL, e->back ? 6 : 0, 0);
+        e->back = 0;
         if (e->par[TM_P_CLANG] > 0.0f)
             clang_play(e, 0.16f * e->par[TM_P_CLANG]);
         stab_new(e, 1);                  /* and another loop */
@@ -802,16 +1251,10 @@ static void bar_start(tm_engine *e, uint32_t bar)
         e->dark = 0;
         e->relief = 3;
     }
-    /* a memory stops the floor: two bars without the kick while it speaks, then THE WALL */
-    if (e->call >= 0 && e->call != TM_CALL_WHY && e->call_bar <= 2) {
-        in_drop = 1;
-        e->brk_to = 1.0f;
-        e->rise_to = e->call_bar == 2 ? 1.0f : 0.3f;
-    } else if (e->call >= 0 && e->call != TM_CALL_WHY && e->call_bar == 3) {
+    /* a memory rides the floor (Evan, 2026-12-12): the kick goes on under the voice, a crash marks its one, and the hats
+     * and the chord step back while it speaks (below, with the voices' levels). WHY STILL HERE keeps its own empty bars */
+    if (e->call >= 0 && e->call != TM_CALL_WHY && e->call_bar == 1)
         crash(e);
-        e->wall = 1.0f;
-        tm_emit(e, TM_EV_WALL, 4, 0);
-    }
     e->wall *= 0.78f;
 
     e->bar_mask = 0;
@@ -883,12 +1326,8 @@ static void bar_start(tm_engine *e, uint32_t bar)
             e->hat_mask |= tm_rnd(e) & tm_rnd(e) & 0xFFFFu;
         if ((e->hat_mask >> 14 & 1u) && tm_rndf(e) < 0.15f)
             e->hat_open = 1u << 14;
-        if (e->par[TM_P_UNZ] > 0.0f)     /* unz: the off-beat, open */
-            for (i = 2; i < 16; i += 4)
-                if (tm_rndf(e) < e->par[TM_P_UNZ]) {
-                    e->hat_mask |= 1u << i;
-                    e->hat_open |= 1u << i;
-                }
+        for (i = 0; i < 4; i++)          /* unz: four thresholds a bar; the knob is read against them at each off-beat */
+            e->z_th[i] = 0.6f * tm_rndf(e);
         e->hat_mask &= ~e->hat_erode;
     }
 
@@ -904,11 +1343,19 @@ static void bar_start(tm_engine *e, uint32_t bar)
 
     /* bleeps: rare; the itch repeats one note that will not resolve */
     e->blip_step[0] = e->blip_step[1] = -1;
+    e->mo_bar = 0;
     if (!quiet && e->mute[TM_V_BLEEP] == 0 && e->call != TM_CALL_CRYING && e->call != TM_CALL_BBS) {
         float p = (0.06f + 0.30f * te * en) * (1.0f - 0.7f * e->settle) + 0.15f * fresh;
         if (e->itch > 0.15f && tm_rndf(e) < 0.45f + 0.5f * e->itch) {
             e->blip_step[0] = 10;
             e->blip_note[0] = 59;        /* B3: the second, hanging over A */
+        } else if (e->mo_on && e->dust[TM_V_BLEEP] == 0) {     /* the motif: a bar that calls, a bar that answers */
+            (void)p;
+            e->mo_bar = (uint8_t)(1u + (bar & 1u));
+            if (e->mo_bar == 1)
+                mo_vary(e);
+            else if (e->cast_g[TM_V_CHORD] > 0.3f && e->mute[TM_V_CHORD] == 0 && !e->cast_free && e->chord_step < 0)
+                e->chord_step = e->mo_step[0];          /* the chord answers where the call began */
         } else if (e->dust[TM_V_BLEEP] > 0 || tm_rndf(e) < p) {
             e->blip_step[0] = (int)(tm_rnd(e) & 15u);
             e->blip_note[0] = CELL_NOTE[3 + tm_rnd(e) % 6u];
@@ -948,8 +1395,10 @@ static void rat_arm(tm_engine *e, int i, int s)
 static void rat_fire(tm_engine *e, int i)
 {
     int s = e->rat[i].step;
-    if (i == 0)
-        kick_trigger(e, 0.7f, s);
+    if (i == 0) {
+        if (!e->swap)
+            kick_trigger(e, 0.7f, s);
+    }
     else if (i == 1) {
         hat_play(e, 0);
         e->h_amp *= 0.8f;
@@ -984,11 +1433,120 @@ static void echo_fit(tm_engine *e)
     }
 }
 
+static void swap_land(tm_engine *e);
+static void par_apply(tm_engine *e, int p);
+
+/* a set that bleeds in. The knobs cross in lanes, each over half the crossing and an eighth of it after the one before:
+ * the top, the space, the middle, the low end, the floor. A knob that is a choice (a KIND, BEAT, BASS, the arp's figure)
+ * changes on a one, half way through its lane. The tempo moves only on a one, a tenth of its range at most, and the echo
+ * with it (par_apply fits it): nothing of another tempo is ever left in the line */
+int tm_lane(int p)
+{
+    static const uint8_t VL[TM_NV] = { 4, 3, 2, 2, 2, 0, 0 };
+    if (p >= TM_P_VOICE && p < TM_P_X)
+        return VL[(p - TM_P_VOICE) / TM_VP_N];
+    if (p >= TM_P_ECHO && p < TM_P_TIME)
+        return VL[(p - TM_P_ECHO) % TM_NV];
+    if (p >= TM_P_DEEP && p < TM_P_SCRUNCH)
+        return VL[(p - TM_P_DEEP) / 4];
+    switch (p) {
+    case TM_P_UNZ: case TM_P_CLAP: case TM_P_HITS_HATS: case TM_P_RAT_HATS: return 0;
+    case TM_P_STAB: case TM_P_HITS_STAB: case TM_P_HITS_BLEEP: case TM_P_RAT_STAB:
+    case TM_P_SCRUNCH: case TM_P_JUICE: case TM_P_SNAP: case TM_P_WHO:
+    case TM_P_ARP: case TM_P_ARATE: case TM_P_ARANGE: case TM_P_ACHANCE: return 2;
+    case TM_P_ROLL: case TM_P_PLUCK: case TM_P_RUMBLE: case TM_P_BASS: case TM_P_RAT_ROLL: return 3;
+    case TM_P_BEAT: case TM_P_HITS_KICK: case TM_P_RAT_KICK: case TM_P_DRIVE: case TM_P_SWING: case TM_P_DROPS: return 4;
+    default: return 1;
+    }
+}
+
+static int par_choice(int p)
+{
+    int w = p >= TM_P_VOICE && p < TM_P_X ? (p - TM_P_VOICE) % TM_VP_N : -1;
+    return p == TM_P_BEAT || p == TM_P_BASS || p == TM_P_ARP || p == TM_P_ARATE || p == TM_P_TIME || p == TM_P_WHO
+        || w == TM_VP_KIND || w == TM_VP_TARGET || w == TM_VP_SHAPE || p == TM_DP(TM_V_PAD, 3);
+}
+
+static void x_end(tm_engine *e)
+{
+    e->x_on = 0;
+    e->x_gen++;
+}
+
+static void x_walk(tm_engine *e, int s)
+{
+    float f = e->x_pos >= e->x_len ? 1.0f : (float)e->x_pos / (float)e->x_len;
+    int p, left = 0;
+    for (p = 0; p < TM_NPARAM; p++)
+        if (e->x_live[p]) {
+            float t = tm_clamp((f - 0.125f * (float)tm_lane(p)) * 2.0f, 0.0f, 1.0f), a = e->x_from[p], b = e->x_to[p], v;
+            if (p == TM_P_TEMPO) {
+                float d;
+                if (s != 0) { left = 1; continue; }
+                d = tm_clamp(a + (b - a) * f - e->par[p], -0.1f, 0.1f);
+                v = f >= 1.0f && b - e->par[p] <= 0.1f && e->par[p] - b <= 0.1f ? b : e->par[p] + d;
+            } else if (par_choice(p)) {
+                if (s != 0) { left = 1; continue; }
+                v = t >= 0.5f ? b : a;
+            } else
+                v = t >= 1.0f ? b : a + (b - a) * t;
+            if (v != e->par[p]) {
+                e->par[p] = v;
+                par_apply(e, p);
+            }
+            if (f >= 1.0f && v == b)
+                e->x_live[p] = 0;
+            else
+                left = 1;
+        }
+    if (e->x_pos < e->x_len)
+        e->x_pos++;
+    if (!left)
+        x_end(e);
+}
+
+static void x_land(tm_engine *e)         /* stopped in a crossing: there are no bars to cross in */
+{
+    int p;
+    for (p = 0; p < TM_NPARAM; p++)
+        if (e->x_live[p]) {
+            e->x_live[p] = 0;
+            if (e->par[p] != e->x_to[p]) {
+                e->par[p] = e->x_to[p];
+                par_apply(e, p);
+            }
+        }
+    x_end(e);
+}
+/* BEAT: where the kick may fall in a bar (0: on the four beats) */
+static const uint16_t BEAT[4] = { 0, 0x0101, 0x4949, 0x5555 };       /* FOUR, HALF (1 and 3), DEMBOW (3-3-2 twice), WALL (8ths) */
 static void step_tick(tm_engine *e)
 {
     int live = !e->quiet && e->call < 0 && e->brk_to < 0.5f;     /* added hits keep out of breaks and memories */
-    int s = (int)(e->step % 16u), i;
-    float sw = 0.3f * e->par[TM_P_SWING];
+    int s = (int)(e->step % 16u), i, tender;
+    float sw, sc = e->par[TM_P_SCRUNCH], ju = e->par[TM_P_JUICE];
+    /* SCRUNCH (Evan, 2026-12-12: "the juiciest scrunchiest track ever"): the knobs as they stand, and the squelch opens */
+    e->sq_on = sc > 0.0f || ju > 0.0f;
+    if (e->sq_on) {
+        e->sq_g = 1.0f + 9.0f * sc * sc;                 /* the fold: how far over itself the middle is folded */
+        e->sq_out = 1.0f / e->sq_g + 0.35f * sc * sc;     /* small, it is the same level; full, the folds come out in front */
+        e->sq_n = 1 + (int)(7.0f * sc * sc);             /* the crush: a sample held for up to eight */
+        e->sq_gb = 3.14159f * 13000.0f * tm_exp2(-4.6f * ju) / e->sr;   /* the squelch shut: 13 kHz .. 540 Hz */
+        e->sq_k = 31.0f * ju;                            /* how far it opens: up to five octaves */
+        e->sq_q = 2.0f - 1.72f * ju;                     /* and how hard it rings */
+        e->sq_dec = tm_fall(e, 0.03f * tm_exp2(4.0f * (1.0f - e->par[TM_P_SNAP])));      /* half a second .. 30 ms */
+        e->sq_env = (s & 3) == 0 ? 1.0f : (s & 1) ? 0.55f : 0.75f;
+    }
+    if (s == 0 && e->swap) {             /* the staged set lands on the one */
+        swap_land(e);
+        if (e->call != TM_CALL_WHY && e->dark == 0)      /* over the one kick, or in the dark, it lands without THE WALL */
+            e->relief = 5;
+    }
+    if (e->x_on)
+        x_walk(e, s);
+    e->k_show = BEAT[(int)(e->par[TM_P_BEAT] * 3.999f)];    /* read at every step: a turn lands on the next hit */
+    e->k_live = (uint16_t)((e->k_show ? e->k_show : 0x1111) ^ e->rot);
+    sw = 0.3f * e->par[TM_P_SWING];
     e->step_now = e->step_len * (s & 2 ? 1.0f - sw : 1.0f + sw);   /* the off-beat 8th comes late; the beat stays */
     e->step_now *= 1.0f + 0.04f * e->itch;      /* the itch drags the whole clock (hands no longer hurry it: the echo lost the beat) */
     if (!(s & 1))
@@ -996,8 +1554,9 @@ static void step_tick(tm_engine *e)
     if (s == 0) {
         echo_fit(e);                     /* and the echo is dragged with it, a bar at a time */
         bar_start(e, e->step / 16u);
-        e->gate_to = 1.0f;
+        e->gate_to = e->hush ? 0.0f : 1.0f;     /* it lost it: a bar of nothing at all */
     }
+    tender = e->hush || e->ten > 0;
     /* the hole: the last beat of a break is nothing at all */
     if (s == 12 && e->brk_to > 0.5f && e->rise_to > 0.9f && !e->quiet)
         e->gate_to = 0.0f;
@@ -1010,16 +1569,26 @@ static void step_tick(tm_engine *e)
         stab_new(e, 1);
         tm_emit(e, TM_EV_WALL, why, 0);
     }
-    if (e->k_late > 0.0f) {              /* the kick the itch held back */
+    if (e->swap)                         /* no kick of any sort in the fill */
+        e->k_late = 0.0f;
+    else if (e->k_late > 0.0f) {         /* the kick the itch held back */
         kick_trigger(e, e->k_late, s);
         e->k_late = 0.0f;
-    } else if ((s & 3) == 0 && (e->bar_mask >> (s >> 2) & 1)) {
-        float vel = e->gate < 0.5f || e->wall > 0.9f ? 1.0f : 0.75f + 0.25f * e->state[TM_ENERGY];
+    } else if ((e->k_live >> s & 1u) && (e->bar_mask >> (s >> 2) & 1)) {
+        float vel = (s & 3) && e->wall < 0.9f ? 0.72f :     /* off the beat (dembow, the wall) a kick is lighter */
+                    e->gate < 0.5f || e->wall > 0.9f ? 1.0f : 0.75f + 0.25f * e->state[TM_ENERGY];
         /* the itch rots the floor too: a kick comes a 16th late, or not at all */
         if (e->itch > 0.45f && s != 0 && e->wall < 0.45f && tm_rndf(e) < 0.7f * (e->itch - 0.45f)) {
             if (tm_rnd(e) & 1u)
                 e->k_late = 0.8f * vel;
         } else if (s == 0 || e->wall > 0.45f || !hit_less(e, TM_P_HITS_KICK)) {      /* the one always lands */
+            if (e->hunger >= 2 && e->wall < 0.5f) {      /* the longer it was gone, the harder it lands, and it is held against you */
+                e->wall = e->hunger >= 8 ? 1.0f : 0.125f * (float)e->hunger;
+                if (e->hunger >= 4)
+                    crash(e);
+                e->rage += 0.02f * (float)e->hunger * e->par[TM_P_TEMPER];
+            }
+            e->hunger = 0;
             kick_trigger(e, vel, s);
             rat_arm(e, 0, s);
         }
@@ -1029,6 +1598,19 @@ static void step_tick(tm_engine *e)
         kick_trigger(e, 0.5f, s);        /* hot: it stumbles over itself */
     else if ((s & 3) && live && e->bar_mask && e->mute[TM_V_KICK] == 0 && hit_more(e, TM_P_HITS_KICK, s & 1 ? 0.25f : 0.4f))
         kick_trigger(e, 0.6f, s);
+    /* the kick's children: ticks first, then small kicks between the kicks, more of them the angrier it is */
+    if ((e->eco >> s & 1u) && !(e->k_live >> s & 1u) && live && !tender && !e->swap && tm_rndf(e) < e->rage - 0.15f) {
+        if ((s & 1) && e->rage > 0.5f && e->bar_mask && e->mute[TM_V_KICK] == 0)
+            kick_trigger(e, 0.25f + 0.3f * e->rage, s);
+        else if (e->mute[TM_V_TICK] == 0 && e->call != TM_CALL_WHY)
+            tick_play(e);
+    }
+    if (tender && !e->hush && e->run) {  /* tender: the bleep alone, high and slow, and a chord every other bar */
+        if (!(s & 3) && e->mute[TM_V_BLEEP] == 0 && tm_rndf(e) < 0.6f)
+            bleep_play(e, CELL_NOTE[2 + tm_rnd(e) % 5u] + 12, 0);
+        if (s == 0 && (e->ten & 1))
+            chord_play(e);
+    }
 
     if ((e->call == TM_CALL_CRYING || e->call == TM_CALL_BBS) && !(s & 1)) {
         const tm_row *r = &(e->call == TM_CALL_CRYING ? PHRASE_CRYING : PHRASE_BBS)[e->call_step++ & 15];
@@ -1036,20 +1618,40 @@ static void step_tick(tm_engine *e)
             bleep_note(e, r->note, 0.0f, 10.0f * (float)r->cut, r->acc ? 4000.0f : 2000.0f, (float)r->res,
                        0.001f * (float)r->dec, r->acc ? 0.62f : 0.50f, 0);
     }
-    if ((e->r_mask >> s & 1u) && e->par[TM_P_ROLL] > 0.0f && !e->quiet && e->mute[TM_V_SUB] == 0 && e->brk_to < 0.5f) {
+    {                                    /* this bar's bass as the knob has it now, for the screen */
+        uint16_t m = 0;
+        for (i = 0; i < 16; i++)
+            if (bass_at(e, i, e->step - (uint32_t)s + (uint32_t)i))
+                m |= (uint16_t)(1u << i);
+        e->r_show = m;
+    }
+    if (bass_at(e, s, e->step) && e->par[TM_P_ROLL] > 0.0f && !e->quiet && e->mute[TM_V_SUB] == 0 && e->brk_to < 0.5f) {
         roll_play(e, s);
         rat_arm(e, 3, s);
     }
     if ((s == 4 || s == 12) && (e->clap_on || e->wall > 0.25f) && e->bar_mask && e->par[TM_P_CLAP] > 0.0f && e->mute[TM_V_KICK] == 0)
         clap_play(e);
-    if (e->par[TM_P_STAB] > 0.0f && !e->quiet && e->mute[TM_V_CHORD] == 0
+    if (e->par[TM_P_STAB] > 0.0f && !e->quiet && !tender && e->mute[TM_V_CHORD] == 0
         && ((e->st_mask >> s & 1u) ? !hit_less(e, TM_P_HITS_STAB) : live && hit_more(e, TM_P_HITS_STAB, 0.5f))) {
         stab_play(e, s);
         rat_arm(e, 2, s);
     }
     if (s == e->chord_step || s == e->chord_again)
         chord_play(e);
-    if ((e->hat_mask >> s & 1u) ? !hit_less(e, TM_P_HITS_HATS)
+    e->unz_mask = unz_bits(e);
+    if (e->swap) {                       /* a set is coming in: the hats roll up to the one, and nothing else of theirs */
+        if (!e->quiet && e->mute[TM_V_HATS] == 0) {
+            hat_play(e, 0);
+            e->h_amp *= 0.8f + 0.09f * (float)s;
+            if (e->h_amp > 0.3f)
+                e->h_amp = 0.3f;         /* whatever the hats' LEVEL and KIND */
+        }
+    } else if (tender && e->keep[TM_V_HATS] <= 0) {
+        ;                                /* no hats in the tender bars, unless a hand holds them */
+    } else if (e->unz_mask >> s & 1u) {
+        if (!hit_less(e, TM_P_HITS_HATS))
+            unz_play(e, s);
+    } else if ((e->hat_mask >> s & 1u) ? !hit_less(e, TM_P_HITS_HATS)
                                 : live && e->mute[TM_V_HATS] == 0 && hit_more(e, TM_P_HITS_HATS, 0.7f)) {
         hat_play(e, (int)(e->hat_open >> s & 1u));
         if (!(e->hat_open >> s & 1u))
@@ -1076,6 +1678,14 @@ static void step_tick(tm_engine *e)
                 bleep_play(e, CELL_NOTE[2 + k] + e->arp_tr - (down ? 12 : 0), 0);
         }
     }
+    if (e->mo_bar)
+        for (i = 0; i < e->mo_n; i++)
+            if (s == e->mo_step[i] && !hit_less(e, TM_P_HITS_BLEEP)) {
+                if (e->mo_bar == 1)
+                    bleep_play(e, CELL_NOTE[e->mo_note[i]], 0);
+                else if (e->chord_step != e->mo_step[0] && i >= e->mo_n - 2)
+                    bleep_play(e, CELL_NOTE[e->mo_note[i]] - 12, 0);   /* no chord to answer: its own last two notes, an octave down */
+            }
     for (i = 0; i < 2; i++)
         if (s == e->blip_step[i] && !hit_less(e, TM_P_HITS_BLEEP))
             bleep_play(e, e->blip_note[i], e->blip_step[0] == 10 && e->itch > 0.15f && e->blip_note[i] == 59);
@@ -1222,27 +1832,74 @@ static void ctrl_tick(tm_engine *e)
     e->p_gd = 1.0f - 1.0f / ((0.05f + 0.5f * e->vp[TM_V_PAD][TM_VP_ENV]) * e->sr);
     e->h_c = 0.58f + 0.4f * (e->vp[TM_V_HATS][TM_VP_TUNE] - 0.5f);
     e->h_hold = e->vp[TM_V_HATS][TM_VP_TONE] < 0.33f ? 3u : e->vp[TM_V_HATS][TM_VP_TONE] < 0.67f ? 1u : 0u;
+    {   /* the voices' own knobs that the audio reads as it goes */
+        static const uint8_t GR[5] = { 0, 1, 3, 7, 15 };
+        float at = 0.02f * tm_exp2(12.14f * dp(e, TM_V_PAD, 0)), r = 0.05f * tm_exp2(11.23f * dp(e, TM_V_PAD, 1)), h = dp(e, TM_V_CHORD, 0);
+        e->h_hold |= GR[(int)(dp(e, TM_V_HATS, 0) * 4.999f)];
+        e->h_w = dp(e, TM_V_HATS, 1);
+        e->h_c2 = tm_clamp(e->h_c * tm_exp2(2.0f * (dp(e, TM_V_HATS, 3) - 0.5f)), 0.05f, 0.95f);
+        e->p_up = 1.0f / (at * e->ctrl_rate);     /* ATTACK 20 ms .. 90 s */
+        e->p_dn = 1.0f / (r * e->ctrl_rate);     /* RELEASE 50 ms .. two minutes */
+        e->p_drift = 4.0f * tm_exp2(4.0f * (dp(e, TM_V_PAD, 2) - 0.5f));
+        e->p_spr = tm_exp2(3.0f * (dp(e, TM_V_PAD, 2) - 0.5f));
+        e->p_ft = (int)(dp(e, TM_V_PAD, 3) * 3.999f);
+        e->cb_fb = 0.6f + 0.37f * h;
+        e->cb_wet = h;
+        e->s_glide = 0.004f * tm_exp2(6.0f * (0.5f - dp(e, TM_V_SUB, 0)));
+        e->s_drv = dp(e, TM_V_SUB, 1);
+        e->s_body = 0.5f * tm_clamp(dp(e, TM_V_SUB, 2) - 0.5f, 0.0f, 0.5f);     /* BODY: past the middle a second harmonic of its own */
+        e->s_harm *= tm_exp2(3.0f * (dp(e, TM_V_SUB, 2) - 0.5f));
+        e->s_duck = tm_clamp(1.8f * dp(e, TM_V_SUB, 3), 0.0f, 1.0f);
+        e->bl_nz = dp(e, TM_V_BLEEP, 3);
+    }
 
     for (i = 0; i < TM_NV; i++) {
         float to;
         if (e->off >> i & 1u)            /* a hand holds it out */
             e->mute[i] = 2;
         to = e->mute[i] > 0 ? 0.0f : 1.0f;
+        if (i >= TM_V_PAD) {             /* the arranger: in over some four bars, out over two; a memory, the tender bars and a key have it in */
+            int all = e->cast_free || e->dust[i] > 0
+                      || ((e->hush || e->ten > 0) && (i == TM_V_CHORD || i == TM_V_BLEEP)) || (e->call >= 0 && i == TM_V_BLEEP);
+            float aim = all ? 1.0f : e->ar_to[i], d = all ? 0.0004f : e->ar_inc[i];   /* what the tender bars and a CALL play comes in over two seconds */
+            if (!e->run && !e->cast_free)
+                ;                        /* stopped: the arrangement waits where it is */
+            else if (e->cast_free)
+                e->cast_g[i] = 1.0f;
+            else if (e->cast_g[i] < aim)
+                e->cast_g[i] = e->cast_g[i] + d < aim ? e->cast_g[i] + d : aim;
+            else if (e->cast_g[i] > aim)
+                e->cast_g[i] = e->cast_g[i] - d > aim ? e->cast_g[i] - d : aim;
+            to *= e->cast_g[i] * e->cast_g[i];
+        }
         if (!e->run) {                   /* stopped: the sub and the pad sound only while a key holds them open */
             if (e->aud[i] > 0)
                 e->aud[i]--;
             else if (i == TM_V_SUB || i == TM_V_PAD)
                 to = 0.0f;
         }
+        if (e->call >= 0 && e->call != TM_CALL_WHY && (i == TM_V_HATS || i == TM_V_CHORD))
+            to *= 0.5f;                  /* a memory speaks: the top makes room for it, the floor does not */
         if (i == TM_V_SUB || i == TM_V_PAD)          /* the others take their level when they are struck */
             to *= vp_lvl(e->vp[i][TM_VP_LEVEL], i == TM_V_SUB ? 1.25f : 1.5f);
-        e->vgain[i] += (to - e->vgain[i]) * 0.004f;
+        if (i == TM_V_PAD) {             /* the pad comes and goes in its own time: ATTACK and RELEASE, and its filter opens as it comes */
+            float lv = vp_lvl(e->vp[i][TM_VP_LEVEL], 1.5f), sc = lv > e->vgain[i] ? lv : e->vgain[i];
+            if (sc < 0.05f)
+                sc = 0.05f;
+            if (e->vgain[i] < to)
+                e->vgain[i] = e->vgain[i] + e->p_up * sc < to ? e->vgain[i] + e->p_up * sc : to;
+            else
+                e->vgain[i] = e->vgain[i] - e->p_dn * sc > to ? e->vgain[i] - e->p_dn * sc : to;
+            e->p_sw = lv > 0.0f ? tm_clamp(e->vgain[i] / lv, 0.0f, 1.0f) : 0.0f;
+        } else
+            e->vgain[i] += (to - e->vgain[i]) * 0.004f;
     }
     if (e->call == TM_CALL_WHY)          /* the sub steps back from the one kick */
         e->vgain[TM_V_SUB] += (0.25f - e->vgain[TM_V_SUB]) * 0.02f;
 
-    e->s_hz += (e->s_hz_to - e->s_hz) * 0.004f;
-    e->pump = 0.40f + 0.35f * en;
+    e->s_hz += (e->s_hz_to - e->s_hz) * (e->s_glide > 0.0f ? e->s_glide : 0.004f);    /* GLIDE */
+    e->pump = 0.40f + 0.35f * en + (e->par[TM_P_UNZ] > 0.6f ? 0.5f * (e->par[TM_P_UNZ] - 0.6f) : 0.0f);   /* unz at the top: it pumps */
+    e->z_choke = tm_fall(e, 0.004f);
     if (e->run) {
         e->heat_t++;
         e->heat *= 0.99998f;             /* it cools in about half a minute */
@@ -1252,13 +1909,13 @@ static void ctrl_tick(tm_engine *e)
         e->rise += (e->rise_to - e->rise) * (e->rise_to > e->rise ? 0.0006f : 0.004f);
     }
     e->st_open = tm_clamp(0.35f + 0.5f * en - 0.45f * e->brk + 0.9f * e->rise + 0.6f * e->wall, 0.08f, 1.4f);
-    e->drive_now += (e->drive * (1.0f + 0.35f * e->wall + 0.25f * e->heat) - e->drive_now) * 0.01f;
+    e->drive_now += (e->drive * (1.0f + 0.35f * e->wall + 0.25f * e->heat + 0.6f * e->rage) - e->drive_now) * 0.01f;
     /* the world: louder in a break, in a build, and with the itch */
     e->si_lfo.ph += e->si_lfo.inc;
     e->wn_lfo.ph += e->wn_lfo.inc;
     e->si_hz = 300.0f * tm_exp2(0.5f + 0.5f * tm_sin(e->si_lfo.ph) + 0.35f * e->rise);
     e->si_lvl = e->run_g * e->par[TM_P_SIREN] * (0.5f + 2.0f * e->par[TM_P_SIREN] * e->par[TM_P_SIREN]) * (0.02f + 0.14f * e->brk + 0.05f * e->itch + 0.04f * te * te);
-    e->dm_lvl = e->run_g * e->par[TM_P_DOOM] * (0.5f + 2.0f * e->par[TM_P_DOOM] * e->par[TM_P_DOOM]) * (0.07f + 0.10f * e->brk + 0.06f * e->itch + 0.14f * e->wall);
+    e->dm_lvl = e->run_g * e->par[TM_P_DOOM] * (0.5f + 2.0f * e->par[TM_P_DOOM] * e->par[TM_P_DOOM]) * (0.07f + 0.10f * e->brk + 0.06f * e->itch + 0.14f * e->wall + 0.12f * e->rage);
     e->wn_lvl = e->run_g * e->par[TM_P_WIND] * (0.5f + 2.0f * e->par[TM_P_WIND] * e->par[TM_P_WIND]) * (0.015f + 0.05f * e->par[TM_P_WIND] * e->par[TM_P_WIND] + 0.06f * e->brk + 0.16f * e->rise + 0.05f * e->wall);
     e->wn_f = 6.2831853f * 350.0f * tm_exp2(1.2f + 1.2f * tm_sin(e->wn_lfo.ph) + 2.2f * e->rise) / e->sr;
     if (e->wn_f > 0.9f)
@@ -1271,6 +1928,7 @@ static void ctrl_tick(tm_engine *e)
     e->f_c = 6.2831853f * (380.0f + 3400.0f * cut * cut) / e->sr * e->p_tone;
     if (e->f_c > 0.85f)
         e->f_c = 0.85f;
+    e->f_c *= 0.15f + 0.85f * e->p_sw;   /* it opens as it swells in */
     e->f_q = 1.25f - 0.6f * te;
     if (pk == 1) {                       /* glass rings */
         e->f_q *= 0.45f;
@@ -1339,8 +1997,8 @@ static void ctrl_tick(tm_engine *e)
         v->drift.ph += v->drift.inc;
         v->breathe.ph += v->breathe.inc;
         /* the itch: each voice leans its own way by up to 9 cents and its two carriers pull apart */
-        cents = 4.0f * tm_sin(v->drift.ph) + (i & 1 ? 9.0f : -9.0f) * e->itch;
-        spread = v->spread * PSPREAD[pk] + (pk == 2 ? 16.0f : 0.0f) + 14.0f * e->itch;
+        cents = e->p_drift * tm_sin(v->drift.ph) + (i & 1 ? 9.0f : -9.0f) * e->itch;     /* DRIFT */
+        spread = e->p_spr * v->spread * PSPREAD[pk] + (pk == 2 ? 16.0f : 0.0f) + 14.0f * e->itch;
         hz = v->hz * e->p_tune * POCT[pk] * (1.0f + 0.00057779f * cents);
         v->inc_l = (uint32_t)(hz * (1.0f - 0.00028889f * spread) * e->hz2inc);
         v->inc_r = (uint32_t)(hz * (1.0f + 0.00028889f * spread) * e->hz2inc);
@@ -1439,7 +2097,11 @@ const char *tm_par_name(int param)
         VN("kick"), VN("sub"), VN("pad"), VN("chord"), VN("bleep"), VN("hats"), VN("tick"),
         "echo.kick", "echo.sub", "echo.pad", "echo.chord", "echo.bleep", "echo.hats", "echo.tick",
         "cave.kick", "cave.sub", "cave.pad", "cave.chord", "cave.bleep", "cave.hats", "cave.tick",
-        "time", "echo.tone", "fx.duck", "wet", "arp", "arp.rate", "arp.range", "arp.chance",
+        "time", "echo.tone", "fx.duck", "wet", "arp", "arp.rate", "arp.range", "arp.chance", "beat", "bass", "temper",
+        "kick.click", "kick.snap", "kick.drop", "kick.fall", "sub.glide", "sub.drive", "sub.body", "sub.duck",
+        "pad.attack", "pad.release", "pad.drift", "pad.filter", "chord.hollow", "chord.metal", "chord.swell", "chord.bite",
+        "bleep.res", "bleep.grit", "bleep.sweep", "bleep.noise", "hats.grit", "hats.width", "hats.open", "hats.air",
+        "tick.ratio", "tick.index", "tick.pan", "tick.chirp", "scrunch", "juice", "snap", "who",
     };
 #undef VN
     return param >= 0 && param < TM_NPARAM ? N[param] : 0;
@@ -1450,14 +2112,81 @@ void tm_set(tm_engine *e, int param, float v)
     if (param < 0 || param >= TM_NPARAM)
         return;
     v = tm_clamp(v, 0.0f, 1.0f);
+    e->x_live[param] = 0;                /* a hand's knob is the hand's: the crossing lets go of it */
+    if (e->swap)
+        e->stage[param] = v;             /* and the set that lands keeps it */
     if (v == e->par[param])
         return;
     e->par[param] = v;
     par_apply(e, param);
 }
 
+/* a whole set of knobs is staged, and comes in as a record is mixed in: from tm_swap on the kick steps out, the hats
+ * roll and the echo takes nothing new; on the next one the set lands, the echo is emptied, and THE WALL. Nothing of the
+ * old tempo is left in the line to fight the new */
+void tm_stage(tm_engine *e, int param, float v)
+{
+    if (param >= 0 && param < TM_NPARAM)
+        e->stage[param] = tm_clamp(v, 0.0f, 1.0f);
+}
+
+static void swap_land(tm_engine *e)
+{
+    uint32_t i;
+    for (i = 0; i < TM_NPARAM; i++)
+        tm_set(e, (int)i, e->stage[i]);
+    for (i = 0; e->dl.buf && i < (uint32_t)e->d_max; i++)
+        e->dl.buf[i] = e->dr.buf[i] = 0.0f;
+    e->d_lp[0] = e->d_lp[1] = e->d_hp[0] = e->d_hp[1] = 0.0f;
+    e->swap = 0;
+    e->x_gen++;
+}
+
+void tm_bleed(tm_engine *e, int bars)
+{
+    int p, n = 0;
+    if (bars <= 0 || !e->run) {
+        tm_swap(e);
+        return;
+    }
+    e->swap = 0;                         /* a cut that still waited is this crossing now */
+    for (p = 0; p < TM_NPARAM; p++) {
+        e->x_from[p] = e->par[p];
+        e->x_to[p] = e->stage[p];
+        n += e->x_live[p] = e->stage[p] != e->par[p];
+    }
+    e->x_pos = 0;
+    e->x_len = 16 * bars;
+    e->x_on = n > 0;
+    if (!n)
+        e->x_gen++;                      /* it was here already */
+}
+
+void tm_scrub(tm_engine *e, int bars)
+{
+    if (!e->x_on)
+        return;
+    e->x_pos += 16 * bars;
+    if (e->x_pos < 0) e->x_pos = 0;
+    if (e->x_pos > e->x_len) e->x_pos = e->x_len;
+}
+
+void tm_swap(tm_engine *e)
+{
+    int p;
+    for (p = 0; p < TM_NPARAM; p++)
+        e->x_live[p] = 0;                /* a crossing under way gives way to the cut */
+    e->x_on = 0;
+    if (e->run)
+        e->swap = 1;
+    else
+        swap_land(e);                    /* stopped: there is no one to wait for */
+}
+
 void tm_hand(tm_engine *e)
 {
+    if (e->grudge < 10.0f)
+        e->grudge += 0.25f;
     e->since = 0;
     e->gave = 0;
     e->dark = 0;
@@ -1514,6 +2243,8 @@ void tm_agent(tm_engine *e, int agent, int voice)
     if (agent < 0 || agent >= TM_NAGENT || voice >= TM_NV)
         return;
     own = voice < 0;
+    if (!own)
+        tm_keep(e, voice, 16);           /* a hand asked for it: it is in */
     if (own)
         voice = OWN[agent];
     switch (agent) {
@@ -1592,6 +2323,10 @@ void tm_run(tm_engine *e, int on)
 {
     if (on && !e->run)
         e->step_acc = e->step_now;       /* the next step falls now */
+    if (!on && e->x_on)
+        x_land(e);
+    if (!on && e->swap)
+        swap_land(e);                    /* stopped in the fill: the set lands now, there is no one to wait for */
     e->run = on != 0;
 }
 
@@ -1624,6 +2359,16 @@ void tm_init(tm_engine *e, float sample_rate, uint32_t seed)
         0.0f, 0.0f, 0.5f, 0.5f, 0.5f, 0.5f, 0.5f,
         0.875f, 0.5f, 0.0f, 0.5f,        /* echo time 3/16, tone, duck, wet */
         0.0f, 0.5f, 0.5f, 0.8f,          /* arp off; 8ths, five notes, four in five */
+        0.0f, 0.0f,                      /* four on the floor; the bass as the machine rolls it */
+        0.5f,                            /* a temper: the first fit after some seven minutes */
+        0.5f, 0.5f, 0.5f, 0.5f,          /* kick: click, snap, drop, fall as the kinds have them */
+        0.5f, 0.0f, 0.5f, 0.5f,          /* sub: glide, no drive, body, it gets out of the kick's way */
+        0.5f, 0.5f, 0.5f, 0.0f,          /* pad: a second and a bit in, two and a bit out, its drift, low-pass */
+        0.3f, 0.0f, 0.0f, 0.6f,          /* chord: a little hollow, true intervals, struck, a sharper filter */
+        0.5f, 0.5f, 0.5f, 0.0f,          /* bleep: res, grit, sweep, no noise */
+        0.0f, 0.5f, 0.5f, 0.5f,          /* hats: no grit, width, open, air */
+        0.5f, 0.5f, 0.5f, 0.5f,          /* tick: ratio, index, pan, chirp */
+        0.0f, 0.0f, 0.5f, 0.5f,          /* no scrunch, no juice; the squelch shuts in a tenth; the middle and the sub */
     };
     static const float VP0[TM_VP_N] = { 0.5f, 0.5f, 0.5f, 0.5f, 0.5f, 0.0f, 0.36f, 0.0f, 0.0f };   /* no modulation; on TONE; the first kind */
     static const float PAR0[TM_P_VOICE] = {
@@ -1671,8 +2416,21 @@ void tm_init(tm_engine *e, float sample_rate, uint32_t seed)
     }
     e->fx_wet = 1.0f;
     e->d_damp = 0.47f;
-    for (k = 0; k < TM_NV; k++)
+    for (k = 0; k < TM_NV; k++) {
         e->vgain[k] = 1.0f;
+        e->cast_g[k] = k == TM_V_PAD ? 1.0f : 0.0f;
+    }
+    e->cb_d[0] = e->cb_d[1] = 400;
+    e->k_cd = 0.985f;
+    e->cast = 1u << TM_V_PAD;            /* it begins with the pad over the bones */
+    e->ar_to[TM_V_PAD] = 1.0f;
+    e->fg = TM_V_PAD;
+    e->sc_n = 1;
+    e->sc_bars = 16;                     /* FOUNDATION, with the pad of the intro: DEVELOPMENT keeps it */
+    e->sec = TM_SEC_FOUND;
+    e->sec_next = TM_SEC_DEVEL;
+    e->sec_set = 1u << TM_V_PAD;
+    mo_new(e);
     e->kz = 0x51ED270Bu;
     e->gate = e->gate_to = 1.0f;
     e->run = 1;
@@ -1688,6 +2446,7 @@ void tm_init(tm_engine *e, float sample_rate, uint32_t seed)
     e->ghost_step = -1;
     e->chord_step = e->chord_again = -1;
     e->blip_step[0] = e->blip_step[1] = -1;
+    e->mo_bar = 0;
     e->bars_to_pad = 2;                                  /* the second note answers in bar two */
     e->bars_to_chord = 6 + (int)(tm_rnd(e) % 5u);        /* the first chord after the kick has settled in */
     e->call = -1;
@@ -1708,16 +2467,17 @@ void tm_space(tm_engine *e, float *mem, uint32_t n)
     /* at half the sample rate */
     static const uint16_t RV[4] = { 777, 939, 1103, 1309 }, AP[2] = { 71, 190 }, RM[2] = { 819, 1171 };
     float k = e->sr / 44100.0f;
-    uint32_t len[10], need = 0, i;
-    tm_line *ln[10];
+    uint32_t len[12], need = 0, i;
+    tm_line *ln[12];
     ln[0] = &e->dl; ln[1] = &e->dr;
     len[0] = len[1] = (uint32_t)(1.05f * 1.5f * e->sr * 60.0f / 120.0f / 4.0f + 0.5f);   /* 3/16 a side at the slowest tempo */
     for (i = 0; i < 4; i++) { ln[2 + i] = &e->rv[i]; len[2 + i] = (uint32_t)((float)RV[i] * k); }
     for (i = 0; i < 2; i++) { ln[6 + i] = &e->ap[i]; len[6 + i] = (uint32_t)((float)AP[i] * k); }
     for (i = 0; i < 2; i++) { ln[8 + i] = &e->rm[i]; len[8 + i] = (uint32_t)((float)RM[i] * k); }
-    for (i = 0; i < 10; i++)
+    for (i = 0; i < 2; i++) { ln[10 + i] = &e->cb[i]; len[10 + i] = (uint32_t)(1024.0f * k); }
+    for (i = 0; i < 12; i++)
         need += len[i];
-    for (i = 0; i < 10; i++) {
+    for (i = 0; i < 12; i++) {
         ln[i]->buf = mem && n >= need ? mem : 0;
         ln[i]->len = len[i];
         ln[i]->w = 0;
@@ -1737,7 +2497,7 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
     }
     for (i = 0; i < n; i++) {
         float hx = 0.0f, ty = 0.0f, kick, sub, pl = 0.0f, pr = 0.0f, hp, g, sp, mid = 0.0f, top = 0.0f, tl = 0.0f, tr = 0.0f;
-        float xl, xr, fxl = 0.0f, fxr = 0.0f, rvin, ping = 0.0f;
+        float xl, xr, fxl = 0.0f, fxr = 0.0f, rvin, ping = 0.0f, cx = 0.0f, fo[2] = { 0.0f, 0.0f };
 
         if (e->run) {
             if (e->step_acc >= e->step_now) {
@@ -1775,7 +2535,7 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
         if (e->k_click > 1e-3f) {        /* two milliseconds of noise on the front */
             e->kz = e->kz * 1664525u + 1013904223u;
             kick += 0.9f * e->k_click * (float)(int32_t)e->kz * (1.0f / 2147483648.0f);
-            e->k_click *= e->k_crush ? 0.996f : 0.985f;
+            e->k_click *= e->k_cd;
         }
         kick = tm_soft(kick);
         if (e->k_crush)
@@ -1809,8 +2569,10 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
                 y = tm_sin((uint32_t)(int32_t)(y * (1.0f + 1.9f * (e->s_fold - 0.5f) * open) * 1073741824.0f));
             sp += tm_clamp(3.0f * e->s_fold, 0.0f, 1.0f) * (y - sp);
         }
-        sub = 0.34f * e->vgain[TM_V_SUB] * (1.0f - 0.9f * e->duck)
-              * (sp + 0.18f * e->state[TM_TENSION] * e->s_harm * tm_sin(e->s_ph * 2u)) * e->s_keep;
+        if (e->s_drv > 0.0f)             /* the sub's DRIVE */
+            sp = tm_soft(sp * (1.0f + 5.0f * e->s_drv)) * (1.0f - 0.25f * e->s_drv);
+        sub = 0.34f * e->vgain[TM_V_SUB] * (1.0f - e->s_duck * e->duck)
+              * (sp + (0.18f * e->state[TM_TENSION] + e->s_body) * e->s_harm * tm_sin(e->s_ph * 2u)) * e->s_keep;
         if (e->r_amp > 1e-4f) {          /* the roll */
             float f;
             e->r_ph += e->r_inc;
@@ -1845,16 +2607,22 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
             pr += (b * e->w_main + a * e->w_cross) * (1.0f + bal);
         }
         /* a state-variable low-pass per side; the cutoff follows energy */
-        e->f_low[0] += e->f_c * e->f_band[0];
-        hp = pl - e->f_low[0] - e->f_q * e->f_band[0];
-        e->f_band[0] += e->f_c * hp;
-        e->f_low[1] += e->f_c * e->f_band[1];
-        hp = pr - e->f_low[1] - e->f_q * e->f_band[1];
-        e->f_band[1] += e->f_c * hp;
+        {   /* FILTER: low, band, high or notch out of the same filter */
+            float h0, h1;
+            e->f_low[0] += e->f_c * e->f_band[0];
+            h0 = pl - e->f_low[0] - e->f_q * e->f_band[0];
+            e->f_band[0] += e->f_c * h0;
+            e->f_low[1] += e->f_c * e->f_band[1];
+            h1 = pr - e->f_low[1] - e->f_q * e->f_band[1];
+            e->f_band[1] += e->f_c * h1;
+            hp = h1;
+            fo[0] = e->p_ft == 0 ? e->f_low[0] : e->p_ft == 1 ? 1.4f * e->f_band[0] : e->p_ft == 2 ? h0 : e->f_low[0] + h0;
+            fo[1] = e->p_ft == 0 ? e->f_low[1] : e->p_ft == 1 ? 1.4f * e->f_band[1] : e->p_ft == 2 ? h1 : e->f_low[1] + h1;
+        }
         /* a 20 Hz DC blocker: a ratio-1 modulator leaves a sideband at the detune (under 1 Hz), and the
          * pump would turn that into a thump on every kick */
         {
-            float sl = e->f_low[0], sr2 = e->f_low[1];
+            float sl = fo[0], sr2 = fo[1];
             if (e->p_kd == 3) {   /* abyss: driven flat */
                 sl = 0.55f * tm_soft(3.2f * sl);
                 sr2 = 0.55f * tm_soft(3.2f * sr2);
@@ -1896,14 +2664,30 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
             }
             e->c_amp *= e->c_ad;
             e->c_env *= e->c_ed;
+            if (e->c_rise < 1.0f)
+                e->c_rise += e->c_ri;
             f = 6.2831853f * (300.0f + (700.0f + 1500.0f * e->state[TM_ENERGY]) * e->c_env * e->c_sweep) / e->sr * e->c_tone;
             if (f > 0.9f)
                 f = 0.9f;
             e->c_lo += f * e->c_band;
             e->c_band += f * (0.25f * x - e->c_lo - e->c_q * e->c_band);
-            mid += 0.36f * (e->c_drv > 0.0f ? 0.8f * tm_soft(e->c_drv * e->c_lo) : e->c_lo) * e->c_amp;
+            cx = 0.36f * (e->c_drv > 0.0f ? 0.8f * tm_soft(e->c_drv * e->c_lo) : e->c_lo) * e->c_amp * (e->c_rise < 1.0f ? e->c_rise : 1.0f);
+            mid += cx;
         } else if (e->c_amp > 0.0f)
             e->c_amp = e->c_lo = e->c_band = 0.0f;
+        if (e->cb_wet > 0.0f && e->cb[0].buf) {      /* HOLLOW: the combs ring on after the chord has gone */
+            float y = 0.0f;
+            for (k = 0; k < 2; k++) {
+                tm_line *c = &e->cb[k];
+                uint32_t rd = (c->w + c->len - (uint32_t)e->cb_d[k]) % c->len;
+                float o = cx + e->cb_fb * c->buf[rd];
+                flush(&o);
+                c->buf[c->w] = o;
+                c->w = c->w + 1 >= c->len ? 0 : c->w + 1;
+                y += o;
+            }
+            mid += 0.5f * e->cb_wet * (1.0f - e->cb_fb) * 2.4f * y;
+        }
 
         /* a squelch: a saw-like sine into a resonant low-pass whose cutoff falls with its envelope */
         if (e->bl.amp > 1e-4f) {
@@ -1915,6 +2699,10 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
             }
             b->ph += b->inc;
             y = tm_sin(b->ph + (uint32_t)(int32_t)(b->y1 * e->bl_fb));
+            if (e->bl_nz > 0.0f) {       /* NOISE: grit in the note */
+                e->nz = e->nz * 1664525u + 1013904223u;
+                y += e->bl_nz * ((float)(int32_t)e->nz * (1.0f / 2147483648.0f) - y);
+            }
             if (e->bl_trem_inc && ((e->bl_trem += e->bl_trem_inc) & 0x80000000u))
                 y = 0.0f;
             b->y1 = 0.5f * (b->y1 + y);
@@ -1942,15 +2730,41 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
             }
             e->h_lp[0] += e->h_c * (x - e->h_lp[0]);
             x -= e->h_lp[0];
-            e->h_lp[1] += e->h_c * (x - e->h_lp[1]);
+            e->h_lp[1] += e->h_c2 * (x - e->h_lp[1]);       /* AIR: the second corner */
             x -= e->h_lp[1];
             e->h_amp *= e->h_ad;
             x *= e->h_amp * e->vgain[TM_V_HATS];
             hx = x;
-            tl += 2.2f * x;
-            tr += 2.8f * x;
+            {
+                float wv = e->h_w, wd = (wv < 0.5f ? 0.6f * wv : 0.3f) + (wv > 0.5f ? 4.4f * (wv - 0.5f) : 0.0f) * ((e->nz >> 16 & 1u) ? 1.0f : -1.0f);     /* WIDTH: each hit leans its own way */
+                tl += (2.5f - wd) * x;
+                tr += (2.5f + wd) * x;
+            }
         } else
             e->h_amp = 0.0f;
+
+        /* unz: noise and two oscillators that will not agree, high-passed as the hats are, leaning the other way */
+        if (e->z_amp > 1e-5f) {
+            float x, m;
+            if (!(e->t & (e->z_kind == 2 ? 7u : 0u))) {
+                e->zz = e->zz * 1664525u + 1013904223u;
+                e->z_nz = (float)(int32_t)e->zz * (1.0f / 2147483648.0f);
+            }
+            e->z_ph += (uint32_t)(6100.0f * e->hz2inc);
+            e->z_phm += (uint32_t)(8731.0f * e->hz2inc);
+            m = tm_sin(e->z_ph + (uint32_t)(int32_t)(tm_sin(e->z_phm) * 1.9e9f));
+            x = e->z_kind == 1 ? 0.35f * e->z_nz + 0.75f * m : 0.8f * e->z_nz + 0.3f * m;
+            e->z_lp[0] += 0.5f * e->h_c * (x - e->z_lp[0]);     /* the first corner an octave under the hats': it has a body */
+            x -= e->z_lp[0];
+            e->z_lp[1] += e->h_c * (x - e->z_lp[1]);
+            x -= e->z_lp[1];
+            e->z_amp *= e->z_ad;
+            x *= e->z_amp * e->vgain[TM_V_HATS];
+            hx += x;
+            tl += 2.8f * x;
+            tr += 2.2f * x;
+        } else
+            e->z_amp = 0.0f;
 
         if (e->cr_amp > 1e-5f) {         /* the crash: bright noise, a second long, half of it into the space */
             float x;
@@ -1969,10 +2783,20 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
         if (e->tk.amp > 1e-5f) {
             tm_ping *p = &e->tk;
             float y;
-            p->ph += p->inc;
-            p->ph_m += p->inc_m;
+            if (e->tk_ex != 0.0f) {
+                float m = 1.0f + e->tk_ex;
+                e->tk_ex *= e->tk_exd;
+                if (e->tk_ex < 1e-4f && e->tk_ex > -1e-4f)
+                    e->tk_ex = 0.0f;
+                p->ph += (uint32_t)(e->tk_base * m);
+                p->ph_m += (uint32_t)((float)p->inc_m * m);
+            } else {
+                p->ph += p->inc;
+                p->ph_m += p->inc_m;
+            }
             y = tm_sin(p->ph + (uint32_t)(int32_t)(tm_sin(p->ph_m) * p->idx * 683565275.6f)) * p->amp;
             p->amp *= p->amp_d;
+            y *= e->vgain[TM_V_TICK];
             ty = y;
             tl += y * (1.0f - p->bal);
             tr += y * (1.0f + p->bal);
@@ -2039,7 +2863,7 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
             }
             e->cl_lo += 0.17f * e->cl_band;          /* a band around 1.2 kHz */
             e->cl_band += 0.17f * (x - e->cl_lo - 0.9f * e->cl_band);
-            x = 0.50f * e->cl_band;
+            x = 0.50f * e->cl_band * e->vgain[TM_V_HATS];
             tl += x;
             tr += x;
             ping += 0.8f * x;
@@ -2111,7 +2935,7 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
                 e->d_lp[1] += e->d_damp * (xr - e->d_lp[1]);
                 e->d_hp[0] += 0.04f * (e->d_lp[0] - e->d_hp[0]);
                 e->d_hp[1] += 0.04f * (e->d_lp[1] - e->d_hp[1]);
-                ln_write(&e->dl, 0.5f * e->sp_send + e->d_fb * tm_soft(e->d_lp[1] - e->d_hp[1]));
+                ln_write(&e->dl, (e->swap ? 0.0f : 0.5f * e->sp_send) + e->d_fb * tm_soft(e->d_lp[1] - e->d_hp[1]));
                 ln_write(&e->dr, e->d_fb * tm_soft(e->d_lp[0] - e->d_hp[0]));
                 e->sp_l = e->d_ret * (xl + e->w_pp * (xr - xl));
                 e->sp_r = e->d_ret * (xr + e->w_pp * (xl - xr));
@@ -2162,6 +2986,35 @@ void tm_render(tm_engine *e, float *l, float *r, int n)
 #endif
         }
 
+        if (e->sq_on) {                  /* SCRUNCH: the middle (and what WHO adds) crumpled, crushed and squelched */
+            float x = mid + (e->par[TM_P_WHO] > 0.34f ? sub : 0.0f) + (e->par[TM_P_WHO] > 0.67f ? top : 0.0f), y = x, gc, hp2;
+            if (e->sq_g > 1.0f) {
+                float u = e->sq_g * x * 0.25f + 0.25f;
+                int fk = (int)(u + 1024.0f) - 1024;
+                u -= (float)fk;
+                y = (u < 0.5f ? 4.0f * u - 1.0f : 3.0f - 4.0f * u) * e->sq_out;    /* a triangle fold: small, it is x again */
+                if (++e->sq_cnt >= e->sq_n) {
+                    e->sq_cnt = 0;
+                    e->sq_hold = y;
+                }
+                y = e->sq_hold;
+            }
+            if (e->sq_k > 0.0f) {
+                gc = e->sq_gb * (1.0f + e->sq_k * e->sq_env * e->sq_env);
+                if (gc > 0.7f)
+                    gc = 0.7f;
+                e->sq_lp += gc * e->sq_bp;
+                hp2 = y - e->sq_lp - e->sq_q * e->sq_bp;
+                e->sq_bp = tm_soft(e->sq_bp + gc * hp2);
+                y = e->sq_lp;
+                e->sq_env *= e->sq_dec;
+            }
+            mid = y;                     /* what went in comes out changed, all of it in the middle now */
+            if (e->par[TM_P_WHO] > 0.34f)
+                sub = 0.0f;
+            if (e->par[TM_P_WHO] > 0.67f)
+                top = 0.0f;
+        }
 #ifdef TM_HOST_TAPS
         if (e->tap[TM_TAP_KICK]) e->tap[TM_TAP_KICK][i] = kick;
         if (e->tap[TM_TAP_SUB]) e->tap[TM_TAP_SUB][i] = sub;

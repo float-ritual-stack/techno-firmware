@@ -8,6 +8,7 @@ expect heat 50
 expect spin 50
 expect filter 50
 expect page 0
+expect temper 50
 expect space 1
 # it plays by itself: the pad from the first second, the kick after the four-bar intro
 wav intro.wav
@@ -207,6 +208,34 @@ expect pad.tune 70
 tapkey w0
 wait 60
 expect voice 0
+# SOUND (EDIT again): the voice's own four, which no other voice has
+tap EDIT
+wait 60
+expect page 20
+turn K1 5
+wait 30
+expect kick.click 60
+turn K3 -5
+wait 30
+expect kick.drop 40
+shot sound.png
+turn ALGO 2
+wait 30
+expect voice 2
+turn K1 10
+wait 30
+expect pad.attack 70
+turn K4 1
+wait 30
+expect pad.filter 37
+shot sound-pad.png
+turn ALGO 1
+wait 30
+expect voice 3
+shot sound-chord.png
+tapkey w0
+wait 60
+expect voice 0
 # MOD (ENV): the voice's modulator; target and shape are choices, a detent a place
 tap ENV
 wait 60
@@ -394,6 +423,9 @@ wait 60
 tap HOME
 wait 60
 expect page 17
+# BLEED down to a cut: the set is there at once
+turn K3 -4
+wait 60
 tapkey w3
 wait 60
 expect delay 70
@@ -402,12 +434,38 @@ shot vibes.png
 tapkey w0
 wait 60
 expect echo.chord 50
-# and any knob walks them: three clicks a place, from DUB ROOM back to AS BUILT
+# and K4 walks a cursor, three clicks a place; it loads where it rests: from DUB ROOM back to AS BUILT
 tapkey w3
 wait 60
-turn K2 -3
-wait 60
+turn K4 -3
+wait 700
 expect echo.chord 50
+# BLEED at 4 bars: a vibe is not there at once, and is there when the bars are over (first the cut has to land)
+wait 3000
+turn K3 2
+wait 60
+expect bleed 4
+tapkey w3
+wait 400
+expect crossing 1
+expect delay 50
+wait 12000
+expect crossing 0
+expect delay 70
+expect echo.chord 80
+# RITUAL walks by itself: PACE down to 8 bars; INSECTS bleeds in, stays, and WOBBLE (half-time) follows
+turn K2 -6
+wait 60
+expect pace 8
+tapkey w14
+wait 2000
+expect ritual 0
+wait 36000
+expect ritual 1
+expect beat 37
+# back to a cut, and to what was here
+turn K3 -4
+wait 60
 tapkey w0
 wait 60
 tap HOME
@@ -446,3 +504,27 @@ turn K1 -1
 wait 30
 expect reverb 70
 tap HOME
+# GLO again: SCRUNCH. A knob flicked fast runs on after the hand lets go; a slow one stops where it is left
+tap GLO
+wait 60
+tap GLO
+wait 60
+expect page 21
+turn K2 4
+wait 300
+expect flies 0
+expect juice 8
+turn K1 10 20
+wait 30
+expect scrunch 38
+wait 800
+expect scrunch 68
+expect flies 30
+shot scrunch.png
+# one clock: TEMPO (FLOOR, GLO from SCRUNCH) never runs on, however fast the spin
+tap GLO
+wait 60
+expect page 6
+turn K1 10 20
+wait 800
+expect flies 30

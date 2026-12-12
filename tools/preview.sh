@@ -39,6 +39,7 @@ else:
 PY
 cp -r web/words/. site/words/
 mkdir -p site/fonts && cp -r fm1-base/web/fonts/. site/fonts/      # the emulator page reads ../fonts/fonts.css
+mkdir -p site/guide && cp guide/music-feels-wrong.html site/guide/index.html      # the field guide the arranger follows
 if [ -f build/timemachine.fwsc ]; then mkdir -p site/fw && cp build/timemachine.fwsc site/fw/; fi
 
 CSS='body{background:#0b0e12;color:#cfd6dd;font:16px/1.5 system-ui,sans-serif;max-width:820px;margin:0 auto;padding:20px}
@@ -64,6 +65,7 @@ small{color:#8b96a1}'
     echo "<h1>TIME MACHINE // FM-1</h1><p><small>working tree at $COMMIT, published $(date '+%Y-%m-%d %H:%M %Z')</small></p>"
     echo "<a class=big href='emu/'>Play it: the firmware in the browser<br><small>the same app as on the FM-1; click once for sound; HOME, SEL, LFO, SEQ and FX are pages, the keys send agents</small></a>"
     echo "<a class=big href='listen/'>Listen: renders<br><small>mp3, spectrogram and the measured report per commit</small></a>"
+    echo "<a class=big href='guide/'>Music Feels Wrong: the field guide<br><small>symptom, word, what to turn; Wrong and Better played live in the browser; how the arranger answers it</small></a>"
     [ -f site/fw/timemachine.fwsc ] && echo "<a class=big href='fw/timemachine.fwsc'>Firmware package (.fwsc)<br><small>dev build, not yet run on a real FM-1</small></a>"
 } > site/index.html
 

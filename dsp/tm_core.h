@@ -19,7 +19,7 @@
 #define TM_CTRL 32           /* samples per control tick (LFOs, lives, targets) */
 #define TM_NEV 64            /* event ring for the host and the screen */
 enum { TM_TAP_KICK, TM_TAP_SUB, TM_TAP_PAD, TM_TAP_MID, TM_TAP_TOP, TM_TAP_CAVERN, TM_TAP_DELAY, TM_TAP_RUMBLE, TM_NTAP };
-#define TM_SPACE_FLOATS 24000u   /* what tm_space wants at 44.1 kHz: 94 KiB of floats (delay, cavern, rumble) */
+#define TM_SPACE_FLOATS 26000u   /* what tm_space wants at 44.1 kHz: 102 KiB of floats (delay, cavern, rumble, the chord's resonators) */
 
 enum { TM_ENERGY, TM_DENSITY, TM_TENSION, TM_MEMORY, TM_ITCH, TM_NSTATE };
 enum { TM_PH_FIDGET, TM_PH_SETTLE, TM_PH_CALL, TM_PH_ITCH, TM_NPHASE };
@@ -37,6 +37,10 @@ enum { TM_VP_TUNE, TM_VP_ENV, TM_VP_TONE, TM_VP_LEVEL, TM_VP_RATE, TM_VP_DEPTH, 
        TM_VP_KIND,           /* the voice's character, one of four (the pad and the tick have one) */
        TM_VP_N };
 #define TM_PV(voice, which) (TM_P_VOICE + (voice) * TM_VP_N + (which))
+#define TM_DP(voice, which) (TM_P_DEEP + (voice) * 4 + (which))
+/* what each voice's own four are: the kick CLICK SNAP DROP FALL; the sub GLIDE DRIVE BODY DUCK; the pad ATTACK RELEASE DRIFT
+ * FILTER (low, band, high, notch); the chord HOLLOW METAL SWELL BITE; the bleep RES GRIT SWEEP NOISE; the hats GRIT WIDTH
+ * OPEN AIR; the tick RATIO INDEX PAN CHIRP */
 
 /* what the player sets: every one 0..1, mapped inside the engine into a range where each position sounds good */
 enum {
@@ -61,7 +65,7 @@ enum {
     TM_P_ROLL,               /* LOW: a rolling bass on the three 16ths after each beat; 0: none, the sub alone */
     TM_P_PLUCK,              /* how far each of its notes opens */
     TM_P_RUMBLE,             /* the rumble under the kick: 0 none, 0.5 as it was, 1 four times that */
-    TM_P_UNZ,                /* how often the off-beat gets an open hat */
+    TM_P_UNZ,                /* the open hat on the off-beat: how often under 0.6, every one over it, louder and pumping to the top */
     TM_P_TEMPO,              /* FLOOR: 120 .. 150 BPM */
     TM_P_DRIVE,              /* how hard the sum hits the ceiling */
     TM_P_STAB,               /* the hypnotic loop: a sixteen-step stab that mutates, into the delay */
@@ -86,6 +90,14 @@ enum {
     TM_P_ARATE,              /* on quarters, 8ths or 16ths */
     TM_P_ARANGE,             /* two to eight notes of the corridor */
     TM_P_ACHANCE,            /* how often a note of the figure sounds */
+    TM_P_BEAT,               /* the kick's pattern: four on the floor, half-time, dembow (3-3-2), the wall (every 8th) */
+    TM_P_BASS,               /* BASS: the bassline's shape: as the machine rolls it, off-beat, bunker, a loop of 12 steps, of 7 */
+    TM_P_TEMPER,             /* how fast the machine loses its temper (0: it has none) */
+    TM_P_DEEP,               /* from here: each voice's own four knobs, TM_DP(voice, which) (EDIT's second page) */
+    TM_P_SCRUNCH = TM_P_DEEP + 4 * 7,    /* SCRUNCH (GLO again): the middle crumples, folded over and crushed (0: as it is) */
+    TM_P_JUICE,              /* a resonant low-pass over it that squelches open on every 16th (0: none) */
+    TM_P_SNAP,               /* how fast the squelch shuts: a slow wah .. a zap */
+    TM_P_WHO,                /* what goes in: the middle (chord, bleep, stab); and the sub; and the top */
     TM_NPARAM
 };
 
@@ -104,9 +116,14 @@ enum {
     TM_EV_BLEEP,             /* a = MIDI note, b = 1 it is the itch's honk */
     TM_EV_TICK,              /* a = 1 the tick came in, 0 it left; b = 1 it runs off the grid */
     TM_EV_AGENT,             /* a = TM_A_*, b = TM_V_* */
-    TM_EV_WALL,              /* THE WALL: a = 0 after a break, 1 woken by hands, 2 relief from the itch, 3 back from the dark, 4 after a CALL */
+    TM_EV_WALL,              /* THE WALL: a = 0 after a break, 1 woken by hands, 2 relief from the itch, 3 back from the dark, 4 after a CALL, 5 a staged set landed, 6 it came back from a fit (b = 1: quietly, no crash) */
+    TM_EV_CAST,              /* the arranger: a = TM_V_* comes in (b = 1) or steps out (b = 0); a = TM_NV: down to the bones */
+    TM_EV_FIT,               /* it lost its temper: a = how often now, b = the tender bars that follow the bar of nothing */
+    TM_EV_SEC,               /* the arranger's section: a = TM_SEC_*, b = its bars */
     TM_NEVTYPE
 };
+
+enum { TM_SEC_FOUND, TM_SEC_DEVEL, TM_SEC_PEAK, TM_SEC_RELEASE, TM_NSEC };    /* the arranger's four states */
 
 typedef struct { uint32_t t; uint8_t type, a, b, pad; } tm_event;   /* t: sample time */
 typedef struct { uint32_t ph, inc; } tm_lfo;                       /* ticked at control rate */
@@ -148,6 +165,34 @@ typedef struct {
     uint32_t rng, nz, t;                 /* t wraps after ~27 h at 44.1 kHz: only event stamps use it */
     int ctrl_n;
     float par[TM_NPARAM];
+    float stage[TM_NPARAM];              /* the set that waits for the one */
+    int swap;                            /* 1: it is coming in, and this is the fill */
+    float x_from[TM_NPARAM], x_to[TM_NPARAM];    /* a set that bleeds in (tm_bleed): where each knob left and where it goes */
+    uint8_t x_live[TM_NPARAM];           /* 1: the crossing still moves this knob (a hand on it takes it out) */
+    int x_on, x_pos, x_len;              /* the crossing, in steps */
+    /* the temper: rage builds with every kick that lands, and faster each time it has lost it. Past a fifth the kick has
+     * children (eco, a row of cells grown from the kick's own pattern), past 0.6 the pattern rots, at 1 it loses it: a bar
+     * of nothing at all, then tender bars with no floor, then it comes back (THE WALL, reason 6) */
+    /* the arranger: the kick and the sub are the bones; of the pad, the chord, the bleep, the hats and the tick only a few
+     * are in at a time. One comes in every so many bars up to a peak (DENSITY), then one leaves, or all of them do */
+    uint8_t cast, cast_free;             /* a bit a voice that is in (any level); 1: no arranger, everything is in (the checks) */
+    int8_t fg;                           /* the voice in the foreground, or -1 */
+    int sc_bars, sc_n;                   /* bars left in this scene; voices over the bones in it (0: the bones alone) */
+    uint8_t sec, sec_set, sec_next;      /* the section (TM_SEC_*) and the voices it chose (what a hand holds is outside it); the
+                                            next, decided as a section begins, so a development can build into a peak */
+    int16_t sec_age;                     /* bars since the section began */
+    int8_t pend[TM_NV];                  /* bars until a voice the section wants comes in (0: none): one leaves before another comes */
+    float pend_to[TM_NV];
+    int16_t rest[TM_NV], age[TM_NV];     /* bars a voice that left must rest before it may return; bars it has been in */
+    uint8_t mo_n, mo_step[6], mo_note[6];        /* the bleep's motif: so many notes on these 16ths of the call's bar, cells */
+    uint8_t mo_bar;                      /* this bar: 0 no motif, 1 the call, 2 the answer */
+    uint8_t mo_on, mo_old_n, mo_old_step[6], mo_old_note[6];   /* the motif before this one: a peak may bring it back */
+    int keep[TM_NV];                     /* bars a hand still holds a voice in (it was sculpted, or asked for) */
+    float cast_g[TM_NV], ar_to[TM_NV], ar_inc[TM_NV];   /* each voice's level from the arranger, where it is going, and how fast */
+    float rage, grudge;                  /* grudge: hands lately; it loses it sooner for them, minutes after */
+    int fits, ten, hush, hunger, k_bar, back;  /* fits so far; tender bars left; this bar is nothing; bars without a kick; kicks this bar */
+    uint16_t eco, rot, k_live;           /* the kick's children; the steps that rotted; the kick's bar as it is played */
+    uint32_t x_gen;                      /* counts the sets that have landed, cut or bled */
     float lfo_rate[3], life_scale, width, w_main, w_cross, w_pp;   /* derived from par when it is set */
 
     /* the state vector: three slow sines each, periods that share no beat; the itch is not one of them */
@@ -212,7 +257,10 @@ typedef struct {
 
     /* the floor: the kick's click, the clap, the stab loop */
     uint32_t kz;
-    float k_click;
+    float k_click, k_cd;                 /* the click, and how fast it dies (SNAP) */
+    float p_drift, p_spr, s_body, s_glide, s_duck, s_drv, h_w, h_c2, bl_nz;     /* the voices' own knobs as the audio reads them */
+    float tk_base, tk_ex, tk_exd;        /* the tick's CHIRP: its pitch, how far above (or under) it starts, how fast it gets there */
+    int p_ft;                            /* the pad's filter: low, band, high, notch */
     struct { int left, step; float gap, acc; } rat[4];     /* ratchets under way: kick, hats, stab, roll */
     /* the characters: what a voice's KIND set when it was last struck */
     int k_crush, s_kind, h_kind;
@@ -239,6 +287,9 @@ typedef struct {
     float heat;                          /* 0..1: how much it has been handled lately; hot, it runs fast and hard */
     uint32_t heat_t;                     /* control ticks since it last warmed: one sweep of a knob is one hand */
     float cr_amp, cr_ad, cr_lp;          /* the crash, its own voice */
+    uint16_t k_show;                     /* this bar's kicks by the BEAT knob, a bit per 16th (0: four on the floor, by bar_mask) */
+    uint16_t r_show;                     /* this bar's bass notes as they fall, a bit per 16th (for the screen) */
+    float r_ratio, r_long;               /* the note of a shape's step against the root; how long it rings */
     uint16_t r_mask, r_flat, r_oct;      /* the roll this phrase: which 16ths, which lean a semitone up, which jump */
     int r_shape;
     int was_brk;                         /* the bar before was a break's */
@@ -265,6 +316,9 @@ typedef struct {
     int touch_blip, touched;             /* a touch is answered: a bleep on the next step, a note at the next bar */
     uint32_t hat_mask, hat_open, hat_erode;   /* this bar's hats (bit per 16th), the open ones, the steps the itch took */
     float h_amp, h_ad, h_lp[2], h_nz;
+    uint32_t unz_mask, zz, z_ph, z_phm;      /* unz: the off-beats it takes this bar (bit per 16th), its noise, its metal */
+    float z_th[4], z_amp, z_ad, z_choke, z_lp[2], z_nz;
+    int z_kind;
     tm_ping tk, bell;
     int tk_on, tk_free, tk_step;         /* the tick sounds this phrase; it runs on its own clock; its 16th */
     float tk_acc, tk_len, tk_drift;      /* tk_drift: samples the tick has slid against the grid */
@@ -274,6 +328,10 @@ typedef struct {
     tm_line dl, dr;                      /* the ping-pong delay, 3/16 a side */
     tm_line rv[4], ap[2];                /* the cavern: four lines in a loop behind two all-passes */
     tm_line rm[2];                       /* the rumble: two short lines under the kick */
+    tm_line cb[2];                       /* the chord's resonators: two combs on its root and its fifth, at the full rate */
+    int cb_d[2];                         /* their lengths in samples */
+    float cb_fb, cb_wet, c_rise, c_ri;   /* HOLLOW: how long they ring, how much of them; SWELL: the chord's way in */
+    float p_up, p_dn, p_sw;              /* the pad: ATTACK and RELEASE as steps a control tick, and how far it has swelled (0..1) */
     float d_fb, d_ret, d_lp[2], d_hp[2];
     float rv_g, rv_damp, rv_send, rv_lp[4];
     float rm_lp[2], rm_gain;
@@ -284,6 +342,10 @@ typedef struct {
     /* events */
     tm_event ev[TM_NEV];
     uint32_t ev_w, ev_r;
+    uint32_t hat_n, clap_n;
+    /* SCRUNCH: set at each 16th from the knobs; the fold's gain and level, the crush's hold, the squelch */
+    int sq_on, sq_n, sq_cnt;
+    float sq_g, sq_out, sq_hold, sq_env, sq_dec, sq_gb, sq_k, sq_q, sq_lp, sq_bp;              /* hats (the unz too) and claps struck so far: the screen shimmers and flips on them */
 
 #ifdef TM_HOST_TAPS
     float *tap[TM_NTAP];                 /* host only: mono stems of the block being rendered */
@@ -296,6 +358,13 @@ void tm_space(tm_engine *e, float *mem, uint32_t n);        /* lend n zeroed flo
 void tm_render(tm_engine *e, float *l, float *r, int n);   /* overwrites l and r, any n */
 /* the player's side; call them where tm_render is called (the audio interrupt), never beside it */
 void tm_set(tm_engine *e, int param, float v);             /* TM_P_*, 0..1 */
+void tm_stage(tm_engine *e, int param, float v);           /* a knob of the set that tm_swap brings in */
+void tm_swap(tm_engine *e);                                /* the staged set lands on the next one, after a fill; at once when stopped */
+void tm_bones(tm_engine *e);                               /* down to kick and sub now; the rest comes back one at a time */
+void tm_keep(tm_engine *e, int voice, int bars);           /* a hand is working on this voice: it stays in so many bars */
+void tm_bleed(tm_engine *e, int bars);                     /* or bleeds in over so many bars, a lane after another: top, space, middle, low, floor */
+void tm_scrub(tm_engine *e, int bars);                     /* a hand pushes the crossing on, or pulls it back */
+int tm_lane(int param);                                    /* the lane a knob crosses in, 0 (top) .. 4 (floor) */
 void tm_mute(tm_engine *e, uint32_t mask);                 /* a bit a voice: silent until the bit is gone */
 void tm_run(tm_engine *e, int on);                         /* stop and start the clock */
 void tm_hand(tm_engine *e);                                /* a hand on a knob: the itch drains, and nothing else answers */
@@ -308,6 +377,7 @@ int tm_poll(tm_engine *e, tm_event *out);                  /* 1: an event was ta
 int tm_cell_note(int cell);                                /* MIDI note of a plate cell */
 uint32_t tm_cells_alive(const tm_engine *e);               /* bit per cell with life left */
 float tm_arc_pos(const tm_engine *e);                      /* 0 at the touch, 1 where the itch is whole */
+const char *tm_sec_name(int sec);                         /* "FOUNDATION" ... "RELEASE" */
 const char *tm_par_name(int param);                       /* "depth" ... "kick.tune" ... (0 past the end) */
 float tm_tick_off(const tm_engine *e);                     /* how far the tick is off the grid, in 16ths, 0..1 */
 
