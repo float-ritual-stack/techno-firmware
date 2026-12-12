@@ -1,0 +1,27 @@
+<style>
+body { background:#120c2b; color:#ffefc9; --muted:#e3daf5; --accent:#ff8fbc; --ink:#ffefc9; --card:#251950; --rule:#554477; padding-block:14px 40px }
+header h1 {color:#d9ff3b;font-weight:900;letter-spacing:-.03em}
+#playbox {display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin:12px auto;max-width:960px}
+#playbox button {background:var(--pad,#ff699c);color:#120c2b;font:bold 15px/1.1 inherit;font-weight:800;border:0;border-radius:4px;padding:12px 3px;box-shadow:0 3px 0 #60467e;touch-action:none;user-select:none;cursor:pointer}
+#playbox button:nth-child(-n+4) {grid-column:span 2;--pad:#d9ff3b}
+#playbox button:nth-child(2n+5) {--pad:#6ce4f7}
+#playbox button:nth-child(n+13) {grid-column:span 4;--pad:#ffefc9}
+#playbox button:active {transform:translateY(3px);background:#fff;box-shadow:none}
+#playbox button:disabled {opacity:.55;cursor:default}
+#carts {display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:16px;margin:1.2rem 0;line-height:1.4}
+#carts article {border-top:4px solid var(--dye);padding-top:12px}
+#carts h2 {color:var(--dye);font-size:1.2rem;margin:.5rem 0}
+#carts img {width:100%;max-width:240px;image-rendering:pixelated}
+@media (max-width:730px){#playbox{grid-template-columns:repeat(4,1fr)}#playbox button{font-size:13px}}
+</style>
+<p><b>Creature / SONGBOOK:</b> HOME once, then turn PRESETS. <a href="sugar.mp3">Sugar Rush · 132</a> / <a href="duvet.mp3">Duvet · 84</a> / <a href="sock.mp3">Sock Hop · 102</a> / <a href="puddle.mp3">Puddle Dub · 114</a>. Switches on the beat, keeping your knobs and mutes. No automatic swaps unless you tap SEQ. SELECT walks the sound pages. Turn a voice knob during a rest to hear a quiet test hit; muted parts stay muted. OCT picks a part for EDIT; touching a voice knob picks it too.</p>
+<p><b>01 / SIDE STREET.</b> One record, no DJ. <b>SELECT → SHAPE</b>: shorten it with K3, close K2, then open both. <b>PRESETS</b> swaps the focused record. On <b>DIG</b>, turn K2 one click right to layer STEAM ROOM. Go back one page for the mixer. <a href="stack.mp3">Hear them alone and together.</a></p>
+<p><b>SELECT</b> walks the pages. SHAPE, POCKET and SPACE work on the focused record plus shared swing and effects. Try 15 STEPS against 16. OCT−/+ changes focus. MIX through SHIFT show the three sides together: turning a knob focuses its side. ENV lifts or returns the focused record. On the deck, black keys 1–4 are hold solo, keep only this, shift left, shift right. The next seven are tape tricks. Hold FX for the woodchipper.</p>
+<p><b>SEQ / PATTERN:</b> K1 picks a step, K2 turns it off or on, K3 rotates the loop, K4 sets the hit level. <b>EDIT / STEP:</b> change sound, note, level and tail. OCT−/+ walks steps. White keys toggle steps on either page. ARP restores the factory pattern here; on the sculpting pages it resets the focused record’s shaping. Hit EDIT again from STEP to return.</p>
+<p><b>SEL</b> swells for one bar and drifts back for four. <b>GLO</b> picks four macro settings. <b>LFO</b> records two bars of knob moves, then loops them even across toys. Turn a knob during playback or hit LFO again to evict the ghost.</p>
+<section id="carts">
+<article style="--dye:#ff699c"><img src="shape.png" alt="Side Street’s pattern on the Shape page"><h2>01 / Locked Groove</h2>16 little records. Tap a white key to add one, again to lift it. A fourth replaces the oldest. Try 01 + 02 + 03. <a href="cuts.mp3">All sixteen, two bars each.</a></article>
+<article style="--dye:#64ddff"><img src="creature.png" alt="A blue pet with an alarming number of teeth"><h2>02 / Filthy Creature</h2>First four black keys: kick, bass, drums, mallet. Lit means playing, crossed out means muted. White keys in groups of four: BOING, YAK, KLOK, OOH. Hold one for a riff, or tap a short rhythm and pause a beat for his answer. <a href="calls.mp3">Hear the four voices and a conversation.</a> SCRUNCH bends his vowels, leaving the beat alone. Turn SELECT for MOUTH (jaw, nose, teeth, voice), BELLY (sub, glide, length, duck) and KIT (kick tuning and tail, hats, mallet ring). ENV resets that page. OCT−/+ picks the part EDIT changes. SAVE/REC stores and recalls his settings in RAM. <a href="chew.mp3">SCRUNCH sweep</a> · <a href="monster.mp3">Stock → mouth → belly → kit</a></article>
+<article style="--dye:#d9ff3b"><img src="swat.png" alt="A bug over four coloured gates"><h2>03 / Swat</h2>Hit a lit white key before the bug moves. The first four match gates 1–4, then repeat. Each bug drops a fill and shifts the marimba tune. Turn the knobs to stretch the gates.</article>
+</section>
+<p><b>SAVE</b> holds one snapshot in RAM, including all sixteen edited patterns and their settings. <b>REC</b> recalls it. Reloading clears it. <a href="sculpt.mp3">One record changing shape</a> · <a href="../wiggle-036/">Previous build</a></p>

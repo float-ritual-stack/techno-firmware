@@ -1,0 +1,10 @@
+name = "underpass"
+title = "Underpass"
+id_prefix = "FM-1_7287" # private prototype only
+usb_manufacturer = "Keepers"
+usb_product = "UNDERPASS FM-1"
+ble = false
+tagline = "Dry machinery, long shadows"
+licence = "MPL-2.0"
+credits = "fm1-base (Charles Vestal) and felucca-bsp (Leo Kuroshita, Hügelton Instruments)."
+tags = ["synth", "generative"]

@@ -1,0 +1,68 @@
+wait 1000
+shot tunnel.png
+expect side 0
+tapkey b1
+expect mute 2
+tapkey w6
+expect manual 1
+wait 2400
+expect manual 0
+tapkey b1
+turn K4 5
+expect cuts 56
+turn SELECT 2
+expect seed 3
+turn PRESET 1
+wait 700
+expect side 1
+shot light.png
+wait 38000
+expect weather 1
+tap SEQ
+wait 41000
+expect weather 1
+expect peak_db_min -30
+tap HOME
+wait 900
+expect side 2
+expect pins 7
+shot crank.png
+press ARP
+wait 1100
+expect spin 1
+shot spin.png
+release ARP
+press FX
+wait 160
+expect drop 1
+release FX
+wait 200
+expect drop 0
+press SEL
+tap LFO
+release SEL
+expect page 2
+turn K1 -2
+expect pins 5
+shot wheel.png
+turn SELECT 1
+expect page 3
+turn K2 39
+turn K3 -50
+turn SELECT -2
+expect page 1
+press SAVE
+wait 1100
+release SAVE
+expect anchor 1
+tap LFO
+wait 100
+expect same 0
+tap REC
+wait 100
+expect same 1
+wait 5500
+expect spin 0
+tap HOME
+wait 700
+expect side 0
