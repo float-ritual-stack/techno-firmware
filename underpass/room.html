@@ -1,0 +1,22 @@
+<style>
+#desk,#same{max-width:920px;margin:12px auto;color:#d9e3ed;background:#101520;padding:14px;border-radius:12px;font:15px/1.5 system-ui,sans-serif;box-sizing:border-box}#desk{padding:8px}#desk small{display:block;margin:7px 2px 2px}#same summary{list-style-position:inside}#same audio{color-scheme:dark}#desk[hidden]{display:none}#desk .bank{display:flex;flex-wrap:wrap;gap:4px;margin:5px 0}#desk button,#same button{appearance:none;flex:1;background:#192133;color:#e8eefa;border:1px solid #3a4760;border-radius:4px;padding:8px 6px;font:600 12px monospace;cursor:pointer;touch-action:manipulation;white-space:nowrap}#desk button[aria-pressed=true]{background:#62dbca;color:#101626}#desk .white button[aria-pressed=true]{background:#fff}#desk .white button{min-width:0;padding:7px 0;font-size:11px}#desk button:hover,#same button:hover{border-color:white}#same a,#same b,#desk b{color:#7fe4cf}#same h2{color:#ffe7c0;margin-top:1.6em;font-size:23px}#same audio{display:block;width:100%;margin:12px 0}#same summary{cursor:pointer;color:#ffd69d;margin-top:18px}#same .looks{display:flex;justify-content:space-between;gap:3px}#same img{width:32%;max-width:280px;image-rendering:pixelated}#same #cuts{display:flex;gap:4px;flex-wrap:wrap}#same #cuts button{color:#b4d7fa}#same #cuts button.current{background:#ffbd61;color:#0b1522}#same small{color:#98aabd}#same .reels{display:flex;gap:1em;flex-wrap:wrap}#same .reels>div{flex:1;min-width:225px}#desk .throw{touch-action:none}
+</style>
+<section id="desk" hidden aria-label="Same Room shortcuts">
+ <div class="bank" id="grooves"></div><div class="bank white" id="notes"></div><div class="bank" id="switches"></div>
+ <small>Pick a groove to stay in it. <b>AUTO</b> resumes the journey. Tap a number to add or remove a note. Hold THROW for a kick break.</small>
+</section>
+<script>
+addEventListener('DOMContentLoaded',()=>{
+ const panel=document.querySelector('#desk'),lights=[],w=[0,2,4,6,7,9,11,12,14,16,18,19,21,23,24,26];
+ const chip=(parent,name,act)=>{let b=document.createElement('button');b.textContent=name; b.onclick=act;document.querySelector('#'+parent).appendChild(b);return b};
+ function pad(parent,name,kind,bit){let id='desk-'+parent+bit; const el=chip(parent,name,()=>{holdDown(id,kind,bit); setTimeout(()=>letGo(id),76)});lights.push([el,kind==='btn'?'buttons':'keys',bit]);return el}
+ 'ARCH SPOKES RAIN FREIGHT RELAY HOLLOW DAWN'.split(' ').forEach((name,i)=>pad('grooves',name,'key',[10,13,15,17,20,22,25][i]));
+ w.forEach((v,i)=>pad('notes',String(i+1),'key',v));
+ pad('switches','AUTO','btn',8);pad('switches','HOLD','btn',9);
+ const t=chip('switches','THROW',()=>{});t.className='throw';lights.push([t,'buttons',0]);
+ t.onpointerdown=e=>{t.setPointerCapture(e.pointerId);holdDown('throw','btn',0)}; t.onlostpointercapture=()=>letGo('throw');
+ t.onkeydown=e=>{if(['Space','Enter'].includes(e.code)&&!e.repeat) holdDown('throw','btn',0)}; t.onkeyup=t.onblur=()=>letGo('throw');
+ chip('switches','VIEW',()=>turn(knobs.ALGORITHM,1));chip('switches','‹ PAGE',()=>turn(knobs.SELECT,-1));chip('switches','PAGE ›',()=>turn(knobs.SELECT,1));
+ setInterval(()=>{let f=window.emuLast;if(!f)return;panel.hidden=!(f.buttons&32);if(!panel.hidden)for(const [el,key,i] of lights)el.setAttribute('aria-pressed',String(!!(f[key]&(1<<i))))},80);
+});
+</script>

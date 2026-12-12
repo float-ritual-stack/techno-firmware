@@ -1,10 +1,10 @@
 from pathlib import Path
-from shutil import copytree
+from shutil import copytree, copyfile
 copytree('guide', '../site/underpass/guide', dirs_exist_ok=True)
 page = Path('build/emu/index.html').read_text()
 guide = '''<section style="max-width:780px;margin:auto;line-height:1.55">
 <h2>03 / Crank</h2>
-<p><b>Turn PRESETS one click left from startup, or tap HOME twice.</b> Seven pins against four kicks. <a href="crank.mp3">Two minutes untouched</a> · <a href="spin.mp3">Spin at 0:06, drop at 0:15, five pins at 0:23</a>.</p>
+<p><b>Tap HOME twice from startup.</b> Seven pins against four kicks. <a href="crank.mp3">Two minutes untouched</a> · <a href="spin.mp3">Spin at 0:06, drop at 0:15, five pins at 0:23</a>.</p>
 <p>Turn any of the four knobs to wind the wheel. The faster you turn, the more it picks up. <b>CRANK</b> opens the reeds and lifts the chance of a note. <b>GRIND</b> bends the gears out of tune. <b>GRAV</b> trades kick for drone. <b>WASH</b> sends reeds into a metal room and a three-step echo. Watch WIND fall back to 25. Your settings stay put.</p>
 <p><b>Hold ARP</b> to spin, <b>hold FX</b> to drop the kick. EDIT changes one pin, LFO cuts a new roll. Hold SAVE one second to anchor the pins and modulation phases in RAM; tap SAVE or REC to recall. SEQ freezes automatic mutation and the long walks. No flash writes.</p>
 <h3>One mouse, two buttons</h3>
@@ -18,5 +18,11 @@ guide = '''<section style="max-width:780px;margin:auto;line-height:1.55">
 <p><b>1 Pulse</b> dry weight · <b>2 Bows</b> strings and the drone under them · <b>3 Dust</b> swung surface noise · <b>4 Cuts</b> fragment level and probability. First four black keys mute these parts. Lit means playing.</p>
 <p><b>White keys</b> interrupt the fragment player for about a bar. Keep CUTS up. <b>Other black keys</b> hold a darker or brighter bloom in the bows, fading on release. <b>SELECT</b> changes the seed next bar. <b>SEQ</b> holds the weather and slow movement, not the rhythm. No external samples.</p>
 </section>'''
-page=page.replace('<h1>underpass</h1>', '<h1>UNDERPASS / 03</h1><p>Switch on → HOME twice for CRANK. Hold ARP, let go, then hold FX.</p>')
-Path('../site/underpass/index.html').write_text(page.replace('</main>',guide+'</main>'))
+for name in ('room', 'waves', 'matrix', 'marks'):
+    copyfile(f'build/host/{name}.png', f'../site/underpass/{name}.png')
+page=page.replace('<h1>underpass</h1>', '<h1>UNDERPASS / 04</h1><p><a href="?room=1">Same Room</a> · <a href="#same">Listen</a> · HOME twice from startup for Crank</p>')
+page=page.replace('<div class="bar">',Path('room.html').read_text()+'<div class="bar">',1)
+page=page.replace('    readerOn();', '''    if (new URLSearchParams(location.search).has('room')) turn(knobs.PRESETS,-1);
+    readerOn();''',1)
+page=page.replace('</main>',Path('listening.html').read_text()+guide+'</main>')
+Path('../site/underpass/index.html').write_text(page)

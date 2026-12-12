@@ -40,6 +40,7 @@ static void up_strike(int k,float gain)
     u.attack=0; u.cut=gain; up_hit[3]++;
 }
 #include "crank.h"
+#include "room_sound.h"
 static void up_advance(void)
 {
     uint32_t t=u.step++,s=t&15,bar=t>>4;
@@ -156,21 +157,24 @@ static void up_sample(int32_t *lr,float master)
     /* Only one graph runs at once. Cross the seam on a beat and use a
      * short gain ramp on both sides, not a simultaneous CPU spike. */
     static float seam=1;
-    int on_wheel=up_playing==2;
-    if ((up_side==2)!=on_wheel) {
-        int edge=on_wheel?(!(cr.step&3u) && cr.phase<cr.rate):
+    int target=up_side;
+    int graph=up_playing<2?0:up_playing;
+    if ((target<2?0:target)!=graph) {
+        int edge=graph==3?(!sq.tick && !(sq.step&3u)):
+                 graph==2?(!(cr.step&3u) && cr.phase<cr.rate):
                           (u.tick>=110250u && !(u.step&3));
         if (edge || seam<1) {
             seam-=0.006f;
             if (seam<=0) {
-                seam=0; on_wheel=!on_wheel;
-                if (on_wheel) up_playing=2;
+                seam=0; graph=target<2?0:target;
+                if (graph) up_playing=graph;
                 else { up_playing=u.side; u.step=(u.step+3u)&~3u; u.tick=110250u; }
             }
         }
     } else if (seam<1) seam=fm_minf(1,seam+0.006f);
     master*=seam;
-    if (on_wheel) { cr_sample(lr,master); return; }
+    if (graph==3) { sr_sample(lr,master); return; }
+    if (graph==2) { cr_sample(lr,master); return; }
     if (u.tick>=110250u) { u.tick-=110250u; up_advance(); }
     if (!(u.frame&31)) up_control();
     if (u.late>=0 && !u.late--) {

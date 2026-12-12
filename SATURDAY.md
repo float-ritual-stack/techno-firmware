@@ -37,7 +37,11 @@ Open `/wiggle/` or `/underpass/` on localhost:8000. Packages land in each app's 
 
 In the browser, scroll SELECT to change pages, or [latch SEL with right-click or Shift-click](underpass/guide/mouse.png), click ENV / EDIT / LFO / GLO and click SEL to release. [Full panel](underpass/guide/panel.png) · [Compiled package in the emulator](underpass/guide/fm1-spin.png).
 
-## Fidget · an idea for a fourth side, not in the firmware
+## [Same Room](underpass/SAME-ROOM.md) · 04 / the fourth side
+
+The Fidget idea below became one band playing seven scores. The question was how to jump from one to another and still sound “like they are in the same universe”. Turn PRESETS one notch left from startup, or HOME three times. The three original sides are still separate; the continuous transitions are **inside** Same Room.
+
+## Fidget · original design sketch before Same Room
 
 Open [the silent 240×240 display study](underpass/guide/fidget.html) locally in a browser. Tap the wheel, click the tunnel to fold it, drag a tile vertically. The study has one eight-step pattern and four controls shared across the tile rows. It doesn't yet implement four independent rings or twelve distinct parameters.
 
