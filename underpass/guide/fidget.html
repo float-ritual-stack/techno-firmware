@@ -1,0 +1,44 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width, initial-scale=1"><title>Fidget / three looks at one beat</title>
+<style>*{box-sizing:border-box}body{margin:4vh auto;background:#080a10;color:#e3e7ed;font:15px/1.6 monospace;max-width:1220px;padding:0 3vw}h1{font-size:clamp(20px,4vw,36px);letter-spacing:-.05em;margin:0}b{color:#69e4cd}main,section{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin:20px auto}figure{margin:0}canvas{width:100%;display:block;image-rendering:pixelated;cursor:crosshair;touch-action:none}figcaption{padding:10px 0;color:#aab8ca}section{grid-template-columns:repeat(4,1fr)}input{display:block;width:100%;accent-color:var(--ink)}label{color:var(--ink)}button{background:#192637;color:white;border:1px solid #576482;padding:8px 18px;font:inherit;cursor:pointer}p{max-width:790px}@media(max-width:680px){main{grid-template-columns:1fr}section{grid-template-columns:1fr 1fr;position:sticky;bottom:0;background:#080a10;padding:10px}figure{max-width:400px;margin:auto}}</style>
+<b>UNDERPASS / DISPLAY STUDY · SILENT</b><h1>One beat, three views</h1>
+<p>Tap a sector on the wheel to leave an accent. Click the middle screen to switch between the corridor and a folding tesseract. Drag a tile up or down to change its value.</p>
+<main><figure><canvas></canvas><figcaption>01 / Grotto · the pattern</figcaption></figure><figure><canvas></canvas><figcaption>02 / Neo Artifacts · click to fold</figcaption></figure><figure><canvas></canvas><figcaption>03 / The Maw · the hands</figcaption></figure></main><section></section><button id=pause>Pause</button> <button id=reset>Reset</button>
+<script>
+const $=s=>document.querySelector(s), cs=[...document.querySelectorAll('canvas')].map(e=>{e.width=e.height=240;return e.getContext('2d')}), ink=['#42dfcd','#ff8267','#d694ff','#fac45c'],names=['ORBIT','PULL','GRIND','WASH'],init=[38,63,29,55],val=init.slice(),pi=Math.PI,TAU=2*pi,{sin,cos,abs}=Math;
+const inputs=names.map((n,i)=>{let l=document.createElement('label');l.style.setProperty('--ink',ink[i]);l.innerHTML=n+' <output></output><input type=range min=0 max=100>';let r=l.querySelector('input');r.oninput=()=>change(i,+r.value);$('section').append(l);return r});let focus=0;
+function change(i,v){focus=i;val[i]=Math.round(Math.min(100,Math.max(0,v)));inputs[i].value=val[i];inputs[i].previousElementSibling.value=val[i]}
+let steps,beat=0,live=true,then=performance.now(),lane=0;function clear(){steps=[1,.05,.42,.08,.84,.16,.53,.27];init.forEach((v,i)=>change(i,v));focus=0;beat=0}clear();$('#reset').onclick=clear;$('#pause').onclick=e=>{live=!live;e.target.textContent=live?'Pause':'Resume'};
+let c;function box(x,y,w,h,color){c.fillStyle=color;c.fillRect(Math.round(x),Math.round(y),w,h)}function text(x,y,s,color='#e8f1ff',size=10){c.font='bold '+size+'px monospace';c.fillStyle=color;c.fillText(s,x,y)}function line(x,y,a,b,color){c.beginPath();c.moveTo(x,y);c.lineTo(a,b);c.strokeStyle=color;c.lineWidth=1;c.stroke()}function arc(r,a,b,col,w=1){c.beginPath();c.arc(120,111,r,a,b);c.strokeStyle=col;c.lineWidth=w;c.stroke()}
+function coords(e){let r=e.target.getBoundingClientRect();return [(e.clientX-r.left)*240/r.width,(e.clientY-r.top)*240/r.height]}
+cs[0].canvas.onpointerdown=e=>{let [x,y]=coords(e),i=Math.floor((Math.atan2(y-111,x-120)/TAU+1.25)%1*8);steps[i]=steps[i]<.5?1:.04};
+let fold=false;cs[1].canvas.onclick=()=>fold=!fold;
+function tesseract(t,pulse,ix){
+ const points=[];
+ for(let i=0;i<16;i++){
+  let p=[0,1,2,3].map(k=>i&(1<<k)?1:-1);
+  for(const [a,b,u] of [[0,3,t*.59],[1,2,t*.81],[2,3,t*.42+val[2]*.019],[0,1,t*.27]]){
+   const x=p[a],y=p[b];p[a]=x*cos(u)-y*sin(u);p[b]=y*cos(u)+x*sin(u)
+  }
+  const r=(34+val[0]*.15+pulse*5)/(1-.15*p[3]-.09*p[2]);points.push([120+r*p[0],110+r*p[1]])
+ }
+ for(let i=0;i<16;i++)for(let k=0;k<4;k++)if(!(i&(1<<k))){
+  const a=points[i],b=points[i|(1<<k)];c.globalAlpha=(i%8===ix?.9:.2+steps[i%8]*.44);line(...a,...b,ink[k]);
+  for(let j=1;j<=val[3]/22;j++){c.globalAlpha=.12/j;line(a[0]+j,a[1],b[0]+j,b[1],ink[k])}
+ }
+ c.globalAlpha=1;for(let i=0;i<16;i++){const [x,y]=points[i],r=i%8===ix?2+val[1]/25:1;box(x-r/2,y-r/2,r,r,'#fff')}
+}
+let start;cs[2].canvas.onpointerdown=e=>{const [x,y]=coords(e);if(y<21||y>202)return;lane=Math.floor((y-21)/61);focus=Math.min(3,Math.floor(x/60));start=[y,val[focus]];e.target.setPointerCapture(e.pointerId)};cs[2].canvas.onpointermove=e=>{if(e.target.hasPointerCapture(e.pointerId)&&start)change(focus,start[1]+(start[0]-coords(e)[1])*1.5)};
+function frame(now){if(live)beat+=Math.min(.06,(now-then)/1000)*126/60;then=now;let ix=Math.floor(beat*2)%8,sub=beat*2%1,pulse=steps[ix]*(1-sub)**2,rot=beat*.23,rad=34+val[0]*.39;
+for(let v=0;v<3;v++){
+c=cs[v];box(0,0,240,240,'#070a12');text(7,13,['FIDGET',fold?'TESSERACT':'AFTERIMAGE','THE MAW'][v],ink[0]);text(185,13,'126 BPM');
+if(!v){for(let j=0;j<8;j++){let a=j*TAU/8-pi/2;arc(87,a+.024,a+TAU/8-.024,j==ix?ink[1]:steps[j]>.4?'#345080':'#182541',3+steps[j]*7);line(120,111,120+82*cos(a),111+82*sin(a),'#172643');for(let k=0;k<4;k++){let theta=a+rot*(k%2?1:-1)*(.5+k*.15),r=28+k*15;arc(r,0,TAU,k==Math.round(val[0]*.03)?'#357074':'#142537');let size=1+Math.round(steps[j]*(1+val[k]*.035));box(120+cos(theta)*r-size/2,111+sin(theta)*r-size/2,size,size,j==ix?'#fff':ink[k])}}
+for(let i=0;i<13;i++){let t=i*.48+rot,r=14+9*pulse+val[2]*.045;c.beginPath();c.ellipse(120,111,r,5+3*sin(t),t,0,TAU);c.strokeStyle='#ff577e91';c.stroke()}arc(rad,rot,rot+val[1]*.03,ink[0],2);arc(77,-pi/2,-pi/2+TAU*(ix+sub)/8,'#faf6e9',1);
+}else if(v==1&&fold){tesseract(rot,pulse,ix)}else if(v==1){for(let j=0;j<8;j++){let a=j*TAU/8+rot*.2;line(120,111,120+114*cos(a),111+94*sin(a),'#142132')}
+for(let j=13;j>=0;j--){let d=(j+sub)/14,s=(ix+16-j)%8,r=6+101*d*d;let w=r*(.76+.004*val[0]);let h=r*.85;for(let a of [-1,1]){box(120-w,111+a*h,2*w,1,'#192b3b');box(120+a*w,111-h,1,2*h,'#192b3b')}
+let a=s*TAU/8-pi/2+rot*.08+val[2]*.003*j;for(let k=Math.floor(val[3]/9);k>=0;k--){c.globalAlpha=(.28+.72*steps[s])*(1-k/13);let q=r-k*d;let size=1+Math.round(d*(2+5*steps[s]));box(120+cos(a)*q-size/2,111+sin(a)*q-size/2,size,size,k?ink[s%4]:'#fff')}c.globalAlpha=1}
+for(let j=0;j<4;j++){let a=rot+j*pi*.5,r=6+pulse*10+val[1]*.04;line(120+r*cos(a),111+r*sin(a),120+r*cos(a+pi/2),111+r*sin(a+pi/2),ink[1])}
+}else{for(let j=0;j<3;j++)for(let k=0;k<4;k++){let x=2+59*k,y=21+61*j,m=val[k]*.01;box(x,y,57,58,focus==k&&j==lane?ink[k]:'#1d2736');box(x+1,y+1,55,56,'#080e19');for(let a=0;a<13;a++)for(let b=0;b<11;b++){
+let dx=a-6,dy=b-5,r=Math.hypot(dx,dy),p=rot+2*k+3*j;let field=j===0?cos(r*(1+m)-p+dx*m):j===1?sin(dx*.7+p)*cos(dy*(.3+m)+p):cos(abs(dx)-dy*.6+p+steps[(a+ix)%8]);c.globalAlpha=.07+Math.max(0,field)*(.22+.63*m+.14*pulse);box(x+3+a*4,y+3+b*4,4,4,ink[k])}c.globalAlpha=1;text(x+4,y+55,[names[k],['RAD','ACC','TEETH','TAIL'][k],['RING','HIT','SKEW','TRACE'][k]][j],ink[k],9);text(x+38,y+55,String(val[k]),'#fff',9)}}
+for(let i=0;i<4;i++){let x=5+i*59;text(x,220,names[i],ink[i],9);box(x,226,49,3,'#222b3c');box(x,226,val[i]*.49,3,ink[i])}}
+requestAnimationFrame(frame)}requestAnimationFrame(frame)
+</script>
