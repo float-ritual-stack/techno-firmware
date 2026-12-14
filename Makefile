@@ -9,6 +9,7 @@
 #   make vibes     every vibe, forty seconds each, mixed in one after the other: out/vibes.wav
 #   make sounds    the voices' knobs, the roll, the rumble and the unz, five and a half minutes: out/sounds.wav
 #   make long      the four-hour check
+#   make san       every engine check and four renders under the sanitizers (bounds, undefined behaviour, float-to-int)
 SHELL := /bin/bash
 CC ?= cc
 CFLAGS ?= -O2 -std=c99 -Wall -Wextra -Wshadow
@@ -44,7 +45,7 @@ EMSDK := .emsdk
 EMSDK_VERSION := 6.0.10
 # as fm1-base's template release workflow pins it
 EMSDK_COMMIT := a2b92777574c2feda07994cd4f1079a3dfc151f8
-SRC := app.c app.h vibes.h fm1.toml words.tsv dsp/tm_core.c dsp/tm_core.h
+SRC := app.c app.h vibes.h fm1.toml words.tsv dsp/tm_core.c dsp/tm_core.h dsp/tm_defaults.h
 
 all: test
 
@@ -56,7 +57,7 @@ setup:
 	$(EMSDK)/emsdk install $(EMSDK_VERSION) && $(EMSDK)/emsdk activate $(EMSDK_VERSION)
 
 # --- the engine alone, on the desktop
-build/render: tools/render.c dsp/tm_core.c dsp/tm_core.h vibes.h
+build/render: tools/render.c dsp/tm_core.c dsp/tm_core.h dsp/tm_defaults.h vibes.h
 	@mkdir -p build
 	$(CC) $(CFLAGS) -DTM_HOST_TAPS -Idsp dsp/tm_core.c tools/render.c -lm -o $@
 
@@ -64,25 +65,79 @@ m0: build/render
 	@mkdir -p out
 	build/render out/m0-seed$(SEED).wav $(SECS) $(SEED)
 
-build/checks: tools/checks.c dsp/tm_core.c dsp/tm_core.h
+build/checks: tools/checks.c dsp/tm_core.c dsp/tm_core.h dsp/tm_defaults.h vibes.h
 	@mkdir -p build
 	$(CC) $(CFLAGS) -DTM_HOST_TAPS -Idsp dsp/tm_core.c tools/checks.c -lm -o $@
 
 # the engine's checks (tools/checks.c), side by side: determinism in any block size, the arc and its itch, the CALLs,
 # touches, the keys' agents, knob corners, and for every knob that its two ends differ the way its name says.
 # Then: the core needs no libm. "make long" adds the four-hour run.
-check: build/render build/checks
+check: build/render build/checks build/checks-san
 	@mkdir -p out/chk
 	@build/checks list | xargs -P $(JOBS) -I{} sh -c 'build/checks {} > out/chk/{}.txt 2>&1 || echo {}' > out/chk/failed; \
 	 for n in $$(build/checks list); do grep -h "^  " out/chk/$$n.txt | grep -v ": ok$$"; done; \
 	 if [ -s out/chk/failed ]; then echo "engine checks FAILED:" $$(cat out/chk/failed); exit 1; fi; \
 	 echo "engine checks: $$(build/checks list | wc -l) ok"
+	@for n in $(SANQUICK); do $(SANENV) build/checks-san $$n > out/chk/san-$$n.txt 2>&1 || { tail -20 out/chk/san-$$n.txt; echo "sanitizers: $$n FAILED"; exit 1; }; done; \
+	 echo "sanitizers ($(SANQUICK); make san runs them all): ok"
+	@for b in 0 8; do build/render /dev/null 90 1 256 quiet=1 bleed=$$b set=0:temper:0.83 set=0:chord.bite:0.21 set=0:snap:0.9 vibe=5:1 vibe=40:7 vibe=65:12 \
+	   > out/chk/vibe-$$b.txt 2>&1 || { tail -30 out/chk/vibe-$$b.txt; echo "the renderer's vibes: FAILED"; exit 1; }; done; \
+	 echo "the renderer's vibes keep what the device keeps (a cut and a bleed): ok"
 	@$(CC) $(CFLAGS) -fno-stack-protector -Idsp -c dsp/tm_core.c -o build/tm_core.o && \
 	 if nm -u build/tm_core.o | grep -q .; then echo "core has undefined symbols:"; nm -u build/tm_core.o; exit 1; \
 	 else echo "core links nothing (no libm): ok"; fi
 
 long: build/checks
 	build/checks long
+
+# the checks again under the sanitizers: a write past an array, undefined behaviour, a float too big for its integer.
+# (par_apply wrote past vlfo[] for six knobs, two of them onto the kick's live ENV and LEVEL, and no check heard it.)
+# make check runs $(SANQUICK) this way; make san runs every check and four renders: about a quarter of an hour, not
+# part of make test. The checks never free their envelopes, so the leak report is off
+SANFLAGS := -O1 -g -std=c99 -Wall -Wextra -Wshadow -fno-omit-frame-pointer -fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all
+SANENV := ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1
+SANQUICK := key swap play
+build/checks-san: tools/checks.c dsp/tm_core.c dsp/tm_core.h dsp/tm_defaults.h vibes.h
+	@mkdir -p build
+	$(CC) $(SANFLAGS) -DTM_HOST_TAPS -Idsp dsp/tm_core.c tools/checks.c -lm -o $@
+
+build/render-san: tools/render.c dsp/tm_core.c dsp/tm_core.h dsp/tm_defaults.h vibes.h
+	@mkdir -p build
+	$(CC) $(SANFLAGS) -DTM_HOST_TAPS -Idsp dsp/tm_core.c tools/render.c -lm -o $@
+
+san: build/checks-san build/render-san
+	@mkdir -p out/san
+	@build/checks-san list | xargs -P $(JOBS) -I{} sh -c '$(SANENV) build/checks-san {} > out/san/{}.txt 2>&1 || echo {}' > out/san/failed; \
+	 if [ -s out/san/failed ]; then for n in $$(cat out/san/failed); do grep -h -m3 "runtime error\|ERROR: AddressSanitizer\|FAILED" out/san/$$n.txt; done; \
+	   echo "under the sanitizers FAILED:" $$(cat out/san/failed); exit 1; fi; \
+	 echo "engine checks under the sanitizers: $$(build/checks-san list | wc -l) ok"
+	@$(SANENV) build/render-san /dev/null 600 1 256 quiet=1 > out/san/render-plain.txt 2>&1 && \
+	 $(SANENV) build/render-san /dev/null 330 $(SEED) 256 quiet=1 $(TOUR) > out/san/render-tour.txt 2>&1 && \
+	 $(SANENV) build/render-san /dev/null 300 $(SEED) 256 quiet=1 $(VIBES) > out/san/render-vibes.txt 2>&1 && \
+	 $(SANENV) build/render-san /dev/null 450 $(SEED) 256 quiet=1 $(RITUAL) > out/san/render-ritual.txt 2>&1 || \
+	 { grep -h -m3 "runtime error\|ERROR: AddressSanitizer\|moved" out/san/render-*.txt; echo "renders under the sanitizers FAILED"; exit 1; }; \
+	 echo "renders under the sanitizers (plain, tour, vibes, ritual): ok"
+
+# how it goes with nobody at it: six seeds, forty minutes each, as the device is after a factory reset (the core's
+# defaults are the device's: dsp/tm_defaults.h), measured by tools/unattended.py, and the same six with DEPTH and HEAT
+# at 1 for their levels alone. The medians land in out/unattended-$(UTAG)-summary.txt, beside those of the stage before
+# (UBASE: its rows files, if they are in out/). UTAG names the stage: stage 1's files are out/unattended-s1-*, and
+# "make unattended UTAG=s1" would write over them. Minutes, 3 GB of wav; not part of make test. Nothing here is heard
+USEEDS ?= 1 2 3 4 5 6
+USECS ?= 2400
+UTAG ?= s2
+UBASE ?= s1
+U := out/unattended-$(UTAG)
+UOLD := $(if $(filter-out $(UBASE),$(UTAG)),$(wildcard $(foreach s,$(USEEDS),out/unattended-$(UBASE)-$(s).rows.tsv out/unattended-$(UBASE)-$(s)-hot.rows.tsv)))
+unattended: build/render
+	@mkdir -p out
+	@echo $(USEEDS) | tr ' ' '\n' | xargs -P $(JOBS) -I{} sh -c '\
+	  build/render $(U)-{}.wav $(USECS) {} 256 > $(U)-{}.report.txt && \
+	  build/render $(U)-{}-hot.wav $(USECS) {} 256 quiet=1 depth=1 heat=1 > $(U)-{}-hot.report.txt && \
+	  python3 tools/unattended.py $(U)-{}.wav --tsv $(U)-{}.tsv --rows $(U)-{}.rows.tsv > $(U)-{}.measure.txt && \
+	  python3 tools/unattended.py $(U)-{}-hot.wav --totals --rows $(U)-{}-hot.rows.tsv > $(U)-{}-hot.measure.txt && \
+	  rm -f $(U)-{}-hot.wav || { echo "unattended: seed {} FAILED"; exit 255; }'
+	@python3 tools/unattended.py --median $(foreach s,$(USEEDS),$(U)-$(s).rows.tsv $(U)-$(s)-hot.rows.tsv) $(if $(UOLD),--against $(UOLD)) | tee $(U)-summary.txt
 
 # every CALL and every kind of key, one after the other: a tour for the ears (out/tour.wav)
 tour: build/render
@@ -93,14 +148,19 @@ tour: build/render
 preview-tour: build/render web
 	LABEL=tour EXTRA="256 $(TOUR)" tools/preview.sh 330 $(SEED)
 
-# every vibe, forty seconds each, mixed in one after the other as the VIBES page does it (out/vibes.wav)
-VIBES := vibe=30.3:1 vibe=70.7:2 vibe=110.2:3 vibe=150.9:4 vibe=190.4:5 vibe=230.6:6 vibe=270.1:0
+# every vibe, forty seconds each, mixed in one after the other as the VIBES page does it, LOW BLOW last (out/vibes.wav)
+VIBES := vibe=30.3:1 vibe=70.7:2 vibe=110.2:3 vibe=150.9:4 vibe=190.4:5 vibe=230.6:6 vibe=270.1:0 vibe=310.4:12
 vibes: build/render
 	@mkdir -p out
-	build/render out/vibes.wav 300 $(SEED) 256 quiet=1 $(VIBES)
+	build/render out/vibes.wav 350 $(SEED) 256 quiet=1 $(VIBES)
 
 preview-vibes: build/render web
-	LABEL=vibes EXTRA="256 $(VIBES)" tools/preview.sh 300 $(SEED)
+	LABEL=vibes EXTRA="256 $(VIBES)" tools/preview.sh 350 $(SEED)
+
+# LOW BLOW from the first one, left alone for three minutes (out/lowblow.wav)
+lowblow: build/render
+	@mkdir -p out
+	build/render out/lowblow.wav 180 $(SEED) 256 vibe=0:12
 
 # RITUAL as the app walks it: the five phases bleeding into each other over 16 bars, the temper all the way up
 RITUAL := set=0:temper:1 bleed=16 vibe=0.5:7 vibe=75.3:8 vibe=150.7:9 vibe=225.2:10 vibe=300.9:11 vibe=375.4:7
@@ -152,4 +212,4 @@ test: check host web
 preview: web fw build/render
 	tools/preview.sh $(SECS) $(SEED)
 
-.PHONY: all setup m0 check long tour sounds scrunch preview-scrunch vibes preview-sounds preview-tour preview-vibes host web fw test preview
+.PHONY: all setup m0 check long san unattended tour sounds scrunch preview-scrunch vibes lowblow preview-sounds preview-tour preview-vibes host web fw test preview

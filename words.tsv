@@ -132,8 +132,8 @@ SPACE 2	space, page two
 ECHO SENDS	echo sends
 CAVE SENDS	cavern sends
 ARP	arp
-ECHO	echo send
-CAVE	cavern send
+ECHO	echo
+CAVE	cavern
 TIME	echo time
 DUCK	duck
 WET	wet
@@ -188,6 +188,7 @@ WHERE THE KICK FALLS	where the kick falls
 INSECTS	insects
 INDIA	india
 PYTHON	python
+LOW BLOW	low blow
 RITUAL	ritual
 SURPRISE	surprise
 TEMPER	temper
@@ -251,8 +252,8 @@ IT FEEDS ON ITSELF	it feeds on itself
 HOW FAR THE FILTER IS THROWN	how far the filter is thrown
 NOISE IN THE NOTE	noise in the note
 FEWER SAMPLES: DUST	fewer samples: dust
-EACH HIT LEANS ITS OWN WAY	each hit leans its own way
-THE OPEN HAT AND THE UNZ RING LONGER	the open hat and the unz ring longer
+HATS AND UNZ IN THE SIDE. 0: NONE	hats and unz in the side. zero: none
+< TIGHT   A WASH ON THE OFF-BEAT >	tight   a wash on the off-beat
 THE SECOND CORNER: THINNER	the second corner: thinner
 THE MODULATOR'S RATIO	the modulator's ratio
 HOW HARD IT MODULATES	how hard it modulates
@@ -270,3 +271,135 @@ SCRUNCH 0	scrunch and juice are at zero
 < JUICY   SCRUNCHY >	juicy   scrunchy
 A SQUELCH EVERY 16TH	a squelch every sixteenth
 WHAT GOES INTO IT	what goes into it
+GRAVITY	gravity
+< LIGHT   HEAVY >	light   heavy
+PATIENCE	patience
+< RESTLESS   THE GROOVE ALONE >	restless   the groove alone
+SEL+KEY	select and a key
+SEL+KEY OR ANY KNOB	select and a key, or any knob
+DEEP END	deep end
+THE DEEP END	the deep end
+SURFACE	surface
+FREEZE	freeze
+THAW	thaw
+THE WEATHER STANDS	the weather stands
+THIS ONE	this one
+HOLD IT	hold it
+HOLD IT LONGER	hold it longer
+NOT NOW	not now
+A SET IS COMING	a set is coming
+THE KICK WAITS FOR YOU	the kick waits for you
+THE WASH	the wash
+THE GRIT	the grit
+HOW FAR THE WEATHER GOES	how far the weather goes
+THE ROOM	the room
+# MATTER (the chord voice): its kinds and their four
+MATTER	matter
+GHOST	ghost
+BEATING	beating
+RESONANT	resonant
+MUTANT	mutant
+STRING	string
+FORMANT	formant
+EROSION	erosion
+VOID	void
+HIT	hit
+SMEAR	smear
+DARKNESS	darkness
+SEPARATE	separation
+CROWD	crowd
+SQUEEZE	squeeze
+MATERIAL	material
+STRIKE	strike
+TUNING	tuning
+DAMP	damp
+VOWEL	vowel
+THROAT	throat
+SLIDE	slide
+TALK	talk
+AGE	age
+WANDER	wander
+ERODE	erode
+NONE	none
+NOTHING	nothing
+NEVER DRY	never dry
+ONE DARK SINE < > A CLUSTER, A CLICK	one dark sine, or a cluster and a click
+HOW LONG THE REPEATS LAST	how long the repeats last
+THE REPEATS SMEAR	the repeats smear
+EACH REPEAT DARKER	each repeat darker
+HOW FAST THEY BEAT: SLOW TO A BUZZ	how fast they beat: slow, to a buzz
+MORE SINES, MORE BEATS	more sines, more beats
+THE BEAT WANDERS	the beat wanders
+THE BEATS SQUEEZED INTO PULSES	the beats squeezed into pulses
+< WOOD   METAL >	wood   metal
+A CLICK < > A BURST OF NOISE	a click, or a burst of noise
+THE HIGH MODES DIE SOONER	the high modes die sooner
+< APART   IN TUNE   APART >	apart   in tune   apart
+< SOFT   BRIGHT PLUCK >	soft   bright pluck
+THE STRING DARKER	the string darker
+THE DRONE ON THE ROOT	the drone on the root
+THE BRIDGE BUZZES	the bridge buzzes
+U O A E I	oo, oh, ah, eh, ee
+< BREATH   BUZZ   GROWL >	breath   buzz   growl
+THE VOWEL MOVES IN THE NOTE	the vowel moves in the note
+IT TALKS ON THE 8THS	it talks on the eighths
+HISS AND DUST	hiss and dust
+THE TUNING WANDERS	the tuning wanders
+HOW SLOWLY IT COMES IN	how slowly it comes in
+SATURATED, AND IT DROPS OUT	saturated, and it drops out
+NOTHING: THE VOICE IS ABSENT	nothing: the voice is absent
+200MS	200 milliseconds
+30S	30 seconds
+3.5K	3.5 kilohertz
+200	200
+MATTR	matter
+# plain words for the knobs (2026-12-14: "we are not trying to recreate a DAW on the device")
+PITCH	pitch
+LENGTH	length
+SPEED	speed
+SPEED 1	speed one
+SPEED 2	speed two
+SPEED 3	speed three
+SWAY	sway
+SWAY OFF	sway is off
+WAVE	wave
+SMOOTH	smooth
+PUMP	pump
+FADE IN	fade in
+FADE OUT	fade out
+COLOUR	colour
+DARK	dark
+MID	mid
+THIN	thin
+SCOOP	scoop
+SQUEAL	squeal
+TWANG	twang
+EDGE	edge
+ENERGY	energy
+NEW NOTE	new note
+REPEATS	repeats
+SOAK	soak
+< LOWER   HIGHER >	lower   higher
+< SHORT   LONG >	short   long
+< DARK   BRIGHT >	dark   bright
+HOW FAST IT SWAYS	how fast it sways
+HOW FAR IT SWAYS. 0: STILL	how far it sways. zero: still
+WHAT THE SWAY MOVES	what the sway moves
+SMOOTH, RAMP OR STEPS	smooth, ramp or steps
+DARK, MID, THIN OR SCOOPED	dark, mid, thin or scooped
+IT WHISTLES AND SQUEALS	it whistles and squeals
+WHAT IT RINGS LIKE	what it rings like
+HOW HARSH IT GETS	how harsh it gets
+< DARK MUD   BRIGHT RING >	dark mud   bright ring
+< DRY   AS IT IS   SOAKED >	dry   as it is   soaked
+OPENS STAB AND PAD, PUMPS	opens stab and pad, pumps
+THE CAVERN: HOW BIG, HOW MUCH	the cavern: how big, how much
+ITS CHARACTER	its character
+LOUDNESS	loudness
+THE ECHO'S TIME	the echo's time
+THE KICK PUSHES THE SPACE DOWN	the kick pushes the space down
+< DARK   OPEN   THIN >	dark   open   thin
+PAST THE MIDDLE: AN OCTAVE ON TOP	past the middle: an octave on top
+HOW FAR EACH NOTE OPENS	how far each note opens
+CRUSHED, THEN A METAL RING	crushed, then a metal ring
+< SOFT   PEAKED   WHISTLING >	soft   peaked   whistling

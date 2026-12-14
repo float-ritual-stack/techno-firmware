@@ -9,6 +9,7 @@ expect spin 50
 expect filter 50
 expect page 0
 expect temper 50
+expect gravity 50
 expect space 1
 # it plays by itself: the pad from the first second, the kick after the four-bar intro
 wav intro.wav
@@ -18,7 +19,7 @@ expect peak_db_min -30
 expect kicking 1
 expect sounding 1
 shot playing.png
-# the FIELD knobs: depth and heat lean the state, spin sets the drift's speed, seed starts new decisions
+# THE ROOM (FIELD): its knobs are the four macros, DEPTH, HEAT, SPIN and GRAVITY; PRESET is the seed. A turn stays in the room
 turn K1 5
 wait 30
 expect depth 60
@@ -29,14 +30,40 @@ expect heat 30
 turn K3 2
 wait 30
 expect spin 54
-turn K4 3
+turn K4 2
+wait 30
+expect gravity 54
+expect page 0
+turn PRESET 3
 wait 30
 expect seed 4
 shot knobs.png
+# a hand is heard exactly: detents out and as many back are where the knob began, however fast either way went
+turn K1 6 20
+turn K1 -6 90
+wait 30
+expect depth 60
+turn K1 -4 90
+turn K1 4 15
+wait 400
+expect depth 60
+expect flies 0
 # SELECT tends from any page
 turn SELECT 3
 wait 30
 expect tend 56
+# shut, the deep end is not on the buttons: SEL alone is MUTATE (one step of the hats' kept pattern) and the page stays
+tap SEL
+wait 300
+expect page 0
+expect mutated 5
+# HOME held a second opens the deep end: AGENTS, DRIFT, MOTION, SPACE 2, the sends, HITS and RATCHET
+press HOME
+wait 1100
+release HOME
+wait 60
+expect under 1
+expect page 0
 # a page a button; the same button again stays on its page (HOME is the way home)
 tap SEL
 wait 60
@@ -105,7 +132,7 @@ release FX
 wait 60
 expect deep 0
 expect page 3
-# keys: a black key is an agent, a white key a voice. DROP (the fifth black key) on the kick: four bars without it
+# keys: a black key held over a white key is an agent on a voice. DROP (the fifth black key) on the kick: four bars without it
 key b4 down
 wait 60
 tapkey w0
@@ -117,10 +144,20 @@ expect kick_out 4
 shot drop.png
 wait 9000
 expect kick_out 0
-# a white key alone: its voice speaks once
+# a white key alone is a note in the machine's key: where a page shows no voice the bleep plays it, at once
 tapkey w4
 wait 60
+expect played 1
+expect keyvoice 4
+expect agents 1
+# SEL held, a white key is the page's: here its voice speaks once
+press SEL
+wait 30
+tapkey w4
+release SEL
+wait 60
 expect agents 2
+expect played 1
 # SAVE keeps the settings across a power cycle
 tap SAVE
 wait 30
@@ -131,6 +168,8 @@ expect seed 4
 expect depth 60
 expect heat 30
 expect spin 54
+expect gravity 54
+expect under 1
 expect walk 40
 expect reverb 70
 expect amount 0
@@ -185,7 +224,7 @@ wait 60
 expect page 7
 turn K1 10
 wait 30
-expect siren 80
+expect siren 50
 shot world.png
 # VOICE (EDIT): one voice's tune, env, tone and level. ALGO or a white key picks the voice
 tap EDIT
@@ -205,7 +244,14 @@ expect voice 2
 turn K1 1
 wait 30
 expect pad.tune 70
+# a white key is the voice the page shows, playing the key's note; SEL held, it picks the voice
+tapkey w2
+wait 60
+expect keyvoice 2
+press SEL
+wait 30
 tapkey w0
+release SEL
 wait 60
 expect voice 0
 # SOUND (EDIT again): the voice's own four, which no other voice has
@@ -234,6 +280,12 @@ wait 30
 expect voice 3
 shot sound-chord.png
 tapkey w0
+wait 60
+expect keyvoice 3
+press SEL
+wait 30
+tapkey w0
+release SEL
 wait 60
 expect voice 0
 # MOD (ENV): the voice's modulator; target and shape are choices, a detent a place
@@ -271,7 +323,7 @@ shot stopped.png
 tap PLAY
 wait 60
 expect run 1
-# OCT is the mixer: seven knobs, seven levels; a white key mutes
+# OCT is the mixer: seven knobs, seven levels; SEL held, a white key mutes its voice. A key alone is the bleep's note
 tap OCT+
 wait 60
 expect page 12
@@ -281,12 +333,32 @@ expect kick.level 48
 turn K4 1
 wait 30
 expect tick.level 52
+press SEL
+wait 30
 tapkey w1
+release SEL
 wait 300
+expect off 2
 shot mix.png
 tapkey w1
+wait 60
+expect keyvoice 4
+expect off 2
+press SEL
+wait 30
+tapkey w1
+release SEL
+wait 60
+expect off 0
 tap OCT-
+wait 60
+expect off 0
+press SEL
+wait 30
+tap OCT-
+release SEL
 wait 300
+expect off 255
 shot allout.png
 tap OCT+
 wait 60
@@ -337,11 +409,12 @@ expect kick.depth 60
 expect kick.shape 50
 expect tick.level 70
 
-# nobody at the knobs: the journal's pages, held by the music
+# nobody at the knobs: the room, from any page; the journal's pictures, the field (the dark) and the eclipse (a fit)
 wait 40000
+expect idle 1
 expect scene1 1
 wait 300
-shot mandala.png
+shot room-idle.png
 expect scene2 2
 wait 300
 shot loom.png
@@ -351,6 +424,9 @@ shot venn.png
 expect scene4 4
 wait 300
 shot field.png
+expect scene5 5
+wait 300
+shot eclipse.png
 # pages behind a button: FX again is SPACE 2, then the sends; ARP again is the arp
 expect scene0 0
 tap HOME
@@ -418,7 +494,7 @@ tap ARP
 wait 60
 expect page 16
 tap HOME
-# HOME again: the vibes. A white key loads one, the first takes it back
+# HOME again: the vibes. SEL held, a white key loads one, the first takes it back
 wait 60
 tap HOME
 wait 60
@@ -426,16 +502,25 @@ expect page 17
 # BLEED down to a cut: the set is there at once
 turn K3 -4
 wait 60
+press SEL
+wait 30
 tapkey w3
+release SEL
 wait 60
 expect delay 70
 expect echo.chord 80
 shot vibes.png
+press SEL
+wait 30
 tapkey w0
+release SEL
 wait 60
 expect echo.chord 50
 # and K4 walks a cursor, three clicks a place; it loads where it rests: from DUB ROOM back to AS BUILT
+press SEL
+wait 30
 tapkey w3
+release SEL
 wait 60
 turn K4 -3
 wait 700
@@ -445,7 +530,10 @@ wait 3000
 turn K3 2
 wait 60
 expect bleed 4
+press SEL
+wait 30
 tapkey w3
+release SEL
 wait 400
 expect crossing 1
 expect delay 50
@@ -453,20 +541,44 @@ wait 12000
 expect crossing 0
 expect delay 70
 expect echo.chord 80
+# LOW BLOW has no key (the sixteen are BACK, SAVED, twelve vibes, RITUAL and SKELETON): K4 back four places from DUB ROOM,
+# past BACK, round to the last; it bleeds in and stays, PATIENCE with it; RITUAL's first place puts it back to 0
+turn K4 -12
+wait 700
+expect vibe 16
+wait 12000
+expect crossing 0
+expect patience 80
+expect tempo 7
+# SKELETON is still SEL and w15: kick and sub, no bed under them
+press SEL
+wait 30
+tapkey w15
+release SEL
+wait 200
+expect bare 1
+expect vibe 16
 # RITUAL walks by itself: PACE down to 8 bars; INSECTS bleeds in, stays, and WOBBLE (half-time) follows
 turn K2 -6
 wait 60
 expect pace 8
+press SEL
+wait 30
 tapkey w14
+release SEL
 wait 2000
 expect ritual 0
 wait 36000
 expect ritual 1
 expect beat 37
+expect patience 0
 # back to a cut, and to what was here
 turn K3 -4
 wait 60
+press SEL
+wait 30
 tapkey w0
+release SEL
 wait 60
 tap HOME
 wait 60
@@ -504,7 +616,8 @@ turn K1 -1
 wait 30
 expect reverb 70
 tap HOME
-# GLO again: SCRUNCH. A knob flicked fast runs on after the hand lets go; a slow one stops where it is left
+# GLO again: SCRUNCH. A knob thrown (sixteen fast detents and more, the hand at full speed to the last) runs on after
+# the hand lets go; ten fast ones, or a hand that slows as it arrives, stop where they are left
 tap GLO
 wait 60
 tap GLO
@@ -515,16 +628,241 @@ wait 300
 expect flies 0
 expect juice 8
 turn K1 10 20
-wait 30
-expect scrunch 38
 wait 800
-expect scrunch 68
-expect flies 30
+expect scrunch 38
+expect flies 0
+turn K1 -10 20
+wait 300
+expect scrunch 0
+turn K1 18 15
+wait 30
+expect scrunch 70
+wait 800
+expect scrunch >80
+expect flies >10
 shot scrunch.png
-# one clock: TEMPO (FLOOR, GLO from SCRUNCH) never runs on, however fast the spin
+# one clock: TEMPO (FLOOR, GLO from SCRUNCH) never runs on, however hard the throw
 tap GLO
 wait 60
 expect page 6
-turn K1 10 20
+turn K1 18 15
 wait 800
-expect flies 30
+expect flies <30
+# one clock on MOTION too: ALGO strides AIM a voice's nine knobs at a time, and DROPS (15) is nine short of TEMPO (24).
+# The stride steps over the clock, as K4's walk does
+tap SEQ
+wait 60
+expect page 3
+turn K4 1
+wait 30
+tap LFO
+wait 60
+expect page 18
+expect aim 15
+turn ALGO 1
+wait 60
+expect aim >24
+turn ALGO -1
+wait 60
+expect aim 25
+# MOTION is no hand (stage 3's review): it sends its knob every frame, and a slow hand on SPACE 2 held the throw up for as
+# long as it ran, one on the kick held the floor for good. A turn by hand throws, and holds the floor 32 bars
+tap FX
+wait 60
+tap FX
+wait 60
+expect page 13
+turn K2 1
+wait 30
+expect thrown 1
+tap LFO
+wait 60
+expect page 18
+expect aim 118
+turn K2 20
+wait 30000
+expect hands 1
+expect thrown 0
+turn K2 -20
+wait 60
+tap EDIT
+wait 60
+expect page 10
+press SEL
+wait 30
+tapkey w0
+release SEL
+wait 60
+expect voice 0
+turn K3 1
+wait 30
+expect khand 32
+tap LFO
+wait 60
+expect page 18
+expect aim 42
+turn K2 20
+wait 70000
+expect khand 0
+# on VIBES, PACE, BLEED and the cursor are hands: the page stays while one is turned, and goes six seconds after
+tap HOME
+wait 60
+tap HOME
+wait 60
+expect page 17
+turn K2 2
+wait 2500
+turn K2 -2
+wait 2500
+turn K3 2
+wait 2500
+turn K3 -2
+wait 2500
+expect idle 0
+wait 8000
+expect idle 1
+# a black key held on the way to ARP and let go there holds no agent afterwards: SEL and a white key on VIBES still load
+tap HOME
+wait 60
+key b0 down
+wait 60
+expect held 0
+tap ARP
+wait 60
+expect page 16
+key b0 up
+wait 60
+expect held -1
+tap HOME
+wait 60
+tap HOME
+wait 60
+expect page 17
+press SEL
+wait 30
+tapkey w3
+release SEL
+wait 60
+expect delay 70
+press SEL
+wait 30
+tapkey w0
+release SEL
+wait 60
+expect delay 50
+# the macros are the player's, as TEMPER is: every vibe loaded above left DEPTH, HEAT, SPIN and GRAVITY where a hand put
+# them in the room at the top of this script
+expect depth 60
+expect heat 30
+expect spin 54
+expect gravity 54
+
+# THE ROOM'S KEYS (stage 3). The deep end shuts again (HOME held a second): its pages leave the buttons, FX is SPACE
+# alone, LFO is FREEZE and SEL is MUTATE
+tap HOME
+wait 60
+expect page 0
+press HOME
+wait 1100
+release HOME
+wait 60
+expect under 0
+# and shut, MOTION is out of reach: its hands let go, their knobs back where the hand left them
+expect hands 0
+tap FX
+wait 60
+expect page 4
+tap FX
+wait 60
+expect page 4
+tap SEQ
+wait 60
+expect page 3
+tap SEQ
+wait 60
+expect page 3
+tap LFO
+wait 100
+expect page 3
+expect freeze 1
+tap LFO
+wait 100
+expect freeze 0
+tap HOME
+wait 300
+expect page 0
+shot room.png
+# a white key in the room is the bleep's note, in the machine's key; SEL held, the voice speaks once (a poke)
+tapkey w0
+wait 60
+expect keyvoice 4
+press SEL
+wait 30
+tapkey w3
+release SEL
+wait 100
+shot poke.png
+# the black keys' gestures: MUTATE (b5), ANCHOR held (b6), FREEZE (b7), DROP held (b9); the others are agents as they were
+expect gestures 3
+# MUTATE in the room changes the voice a hand last played or poked (the chord, poked just above), else the engine's pick
+tapkey b5
+wait 300
+expect mutated 3
+shot mutate.png
+key b9 down
+wait 2000
+expect dropped 1
+shot drop-held.png
+key b9 up
+wait 100
+expect dropped 0
+# THIS ONE: what the weather had on the knobs is theirs now, and the hand's: RITUAL keeps them (BACK above cleared the rest)
+expect mine 0
+key b6 down
+wait 900
+key b6 up
+wait 3000
+expect mine >0
+shot anchor.png
+tapkey b7
+wait 300
+expect freeze 1
+shot freeze.png
+tapkey b7
+wait 60
+expect freeze 0
+expect gestures 8
+# on the voice pages a key plays the voice they show: the hats, struck on the key's note
+tap EDIT
+wait 60
+press SEL
+wait 30
+tapkey w5
+release SEL
+wait 60
+expect voice 5
+tapkey w7
+wait 60
+expect keyvoice 5
+expect keynote >0
+shot voice-hats.png
+# a muted voice's key says so, and is not struck
+tap OCT+
+wait 60
+press SEL
+wait 30
+tapkey w4
+release SEL
+wait 60
+tapkey w2
+wait 60
+expect keynote 0
+press SEL
+wait 30
+tapkey w4
+release SEL
+wait 60
+expect off 0
+tap HOME
+wait 60
+expect page 0

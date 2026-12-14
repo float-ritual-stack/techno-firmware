@@ -1,20 +1,24 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* TIME MACHINE // FM-1: the app around the sound core (dsp/tm_core.c).
  * It plays by itself from power-on. A page per button, four knobs each:
- *   HOME  FIELD    depth, heat, spin, seed          LFO  DRIFT    rate 1, rate 2, rate 3, amount
- *   SEL   AGENTS   walk, mutate, symmetry, decay    SEQ  PATTERN  density, arc, swing, drops
+ *   HOME  THE ROOM depth, heat, spin, gravity       LFO  FREEZE (the deep end: DRIFT, MOTION)
+ *   SEL   MUTATE (the deep end: AGENTS)             SEQ  PATTERN  density, arc, swing, drops
  *   FX    SPACE    reverb, delay, return, filter    ARP  LOW      roll, pluck, rumble, unz
  *   EDIT  VOICE    tune, env, tone, level           ENV  MOD      rate, depth, target, shape
  *   GLO   FLOOR    tempo, drive, stab, clap         REC  WORLD    siren, clang, wind, doom
- * (a page's button again: back to FIELD). VOICE and MOD are one voice's own sound and its one modulator: ALGO or a
- * white key picks the voice. TICK TICK TICK keeps its sound: level only.
- * SELECT tends (leans energy), PRESET is the seed from any page. Held, FX shows the state's last minutes and SEQ
- * the plate. Black keys are agents (plant seed, scatter dust, call chord, call bell, drop 4 bars), white keys are
- * voices (kick, sub, pad, chord, bleep, hats, tick): a white key alone makes its voice speak, a white key under a
- * held black key sends that agent to that voice. Every knob, button and key is a touch: the itch drains.
+ * THE ROOM is the picture you play: the seven voices, the weather and the tension drawn from the engine. HOME held
+ * a second opens the deep end (AGENTS, DRIFT, MOTION, SPACE 2, the sends, HITS, RATCHET) and shuts it again.
+ * VOICE, SOUND and MOD are one voice's sound and its modulator (EDIT walks them; ALGO or SEL and a white key picks
+ * the voice). SELECT tends (leans energy), PRESET is the seed from any page. Held, FX shows the state's last minutes
+ * and SEQ the plate. A white key is a note in the machine's key (the sub's root, the corridor): the voice the page
+ * shows plays it, else the bleep; on ARP the arp stands on it. SEL and a white key is the page's: a vibe, a mute,
+ * a voice, or a poke. Black keys: MUTATE, ANCHOR (held), FREEZE, DROP (held) and the agents (plant seed, scatter
+ * dust, call chord, call bell, drop 4 bars): a white key under a held agent sends it to that voice. Every knob,
+ * button and key is a touch: the itch drains.
  * Part of the unity build (device/unity.c, host/plat_host.c), after the platform: gfx.c and announce.c are in scope. */
 #include "fastmath.h"
 #include "tm_core.h"
+#include "tm_defaults.h"
 
 #define SR 44100.0f
 
@@ -37,8 +41,12 @@ enum { PG_FIELD, PG_AGENTS, PG_DRIFT, PG_PATTERN, PG_SPACE, PG_LOW, PG_FLOOR, PG
 #define ON_VOICE (ui.page == PG_VOICE || ui.page == PG_MOD || ui.page == PG_SOUND)
 #define IS_DP(p) ((p) != P_SEED && (p) >= TM_P_DEEP && (p) < TM_P_SCRUNCH)                 /* a voice's own knob of the second page */
 #define P_SEED 255u                      /* a knob that is the seed, not an engine value */
+/* the deep end (HOME held a second opens it, and shuts it): pages a hand seldom needs. Shut, their buttons skip them, and
+ * SEL, LFO are gestures (MUTATE, FREEZE). VOICE, SOUND, MOD and MIX are always on the surface: Evan lives there */
+#define IS_DEEP(p) ((p) == PG_AGENTS || (p) == PG_DRIFT || (p) == PG_MOTION || (p) == PG_SPACE2 || (p) == PG_ESEND \
+                    || (p) == PG_CSEND || (p) == PG_HITS || (p) == PG_RATCHET)
 static const uint8_t PAGE_P[NPAGE][4] = {
-    {TM_P_DEPTH, TM_P_HEAT, TM_P_SPIN, P_SEED},
+    {TM_P_DEPTH, TM_P_HEAT, TM_P_SPIN, TM_P_GRAVITY},   /* THE ROOM: the four macros (the seed is PRESET's) */
     {TM_P_WALK, TM_P_MUTATE, TM_P_SYMMETRY, TM_P_DECAY},
     {TM_P_RATE1, TM_P_RATE2, TM_P_RATE3, TM_P_AMOUNT},
     {TM_P_DENSITY, TM_P_ARC, TM_P_SWING, TM_P_DROPS},
@@ -66,56 +74,70 @@ static const uint8_t STACK[4][5] = {{PG_SPACE, PG_SPACE2, PG_ESEND, PG_CSEND, 25
 static uint8_t stack_last[4];
 /* SOUND: each voice's own four, and what they do */
 static const char *const DP_NAME[TM_NV][4] = {
-    {"CLICK", "SNAP", "DROP", "FALL"}, {"GLIDE", "DRIVE", "BODY", "DUCK"}, {"ATTACK", "RELEASE", "DRIFT", "FILTER"},
-    {"HOLLOW", "METAL", "SWELL", "BITE"}, {"RES", "GRIT", "SWEEP", "NOISE"}, {"GRIT", "WIDTH", "OPEN", "AIR"},
-    {"RATIO", "INDEX", "PAN", "CHIRP"}};
+    {"CLICK", "SNAP", "DROP", "FALL"}, {"GLIDE", "DRIVE", "BODY", "PUMP"}, {"FADE IN", "FADE OUT", "DRIFT", "COLOUR"},
+    {"HOLLOW", "METAL", "SWELL", "BITE"}, {"SQUEAL", "GRIT", "SWEEP", "NOISE"}, {"GRIT", "WIDTH", "OPEN", "AIR"},
+    {"TWANG", "EDGE", "WIDTH", "CHIRP"}};
 static const char *const DP_DOES[TM_NV][4] = {
     {"THE CLICK ON THE FRONT", "HOW SHORT AND BRIGHT THE CLICK", "HOW FAR THE PITCH FALLS", "HOW FAST IT FALLS"},
-    {"HOW SLOWLY IT SLIDES TO A NOTE", "IT DISTORTS", "A SECOND HARMONIC PAST THE MIDDLE", "HOW FAR IT GETS OUT OF THE KICK'S WAY"},
-    {"HOW LONG IT TAKES TO COME IN", "HOW LONG IT TAKES TO GO", "ITS VOICES DRIFT APART", "LOW BAND HIGH NOTCH"},
+    {"HOW SLOWLY IT SLIDES TO A NOTE", "IT DISTORTS", "PAST THE MIDDLE: AN OCTAVE ON TOP", "HOW FAR IT GETS OUT OF THE KICK'S WAY"},
+    {"HOW LONG IT TAKES TO COME IN", "HOW LONG IT TAKES TO GO", "ITS VOICES DRIFT APART", "DARK, MID, THIN OR SCOOPED"},
     {"IT RINGS THROUGH TUNED COMBS", "ITS INTERVALS BEND TO METAL", "IT COMES IN SLOWLY", "THE FILTER SHARPENS"},
-    {"THE FILTER'S PEAK", "IT FEEDS ON ITSELF", "HOW FAR THE FILTER IS THROWN", "NOISE IN THE NOTE"},
-    {"FEWER SAMPLES: DUST", "EACH HIT LEANS ITS OWN WAY", "THE OPEN HAT AND THE UNZ RING LONGER", "THE SECOND CORNER: THINNER"},
-    {"THE MODULATOR'S RATIO", "HOW HARD IT MODULATES", "HOW FAR OUT EACH ONE LANDS", "< RISES   FALLS >"}};
-static const char *const PFILT_NAME[4] = {"LOW", "BAND", "HIGH", "NOTCH"};
-static const char *const X_NAME[15] = {"TIME", "TONE", "DUCK", "WET", "ARP", "RATE", "RANGE", "CHANCE", "BEAT", "BASS", "TEMPER",
-                                       "SCRUNCH", "JUICE", "SNAP", "WHO"};
+    {"IT WHISTLES AND SQUEALS", "IT FEEDS ON ITSELF", "HOW FAR EACH NOTE OPENS", "NOISE IN THE NOTE"},
+    {"CRUSHED, THEN A METAL RING", "HATS AND UNZ IN THE SIDE. 0: NONE", "< TIGHT   A WASH ON THE OFF-BEAT >", "< SOFT   PEAKED   WHISTLING >"},
+    {"WHAT IT RINGS LIKE", "HOW HARSH IT GETS", "HOW FAR OUT EACH ONE LANDS", "< RISES   FALLS >"}};
+/* MATTER (the chord voice): its four are its kind's own, in plain words (the engine's are in tm_core.h) */
+static const char *const MT_DP_NAME[TM_MK_N][4] = {
+    {"HIT", "REPEATS", "SMEAR", "DARKNESS"}, {"SEPARATE", "CROWD", "DRIFT", "SQUEEZE"},
+    {"MATERIAL", "STRIKE", "DAMP", "TUNING"}, {"TWANG", "EDGE", "GRIT", "DROP"}, {"PLUCK", "DAMP", "DRONE", "BUZZ"},
+    {"VOWEL", "THROAT", "SLIDE", "TALK"}, {"AGE", "WANDER", "FADE IN", "ERODE"}, {"NONE", "NONE", "NONE", "NONE"}};
+static const char *const MT_DP_DOES[TM_MK_N][4] = {
+    {"ONE DARK SINE < > A CLUSTER, A CLICK", "HOW LONG THE REPEATS LAST", "THE REPEATS SMEAR", "EACH REPEAT DARKER"},
+    {"HOW FAST THEY BEAT: SLOW TO A BUZZ", "MORE SINES, MORE BEATS", "THE BEAT WANDERS", "THE BEATS SQUEEZED INTO PULSES"},
+    {"< WOOD   METAL >", "A CLICK < > A BURST OF NOISE", "THE HIGH MODES DIE SOONER", "< APART   IN TUNE   APART >"},
+    {"WHAT IT RINGS LIKE", "HOW HARSH IT GETS", "IT FEEDS ON ITSELF", "HOW FAR THE PITCH FALLS"},
+    {"< SOFT   BRIGHT PLUCK >", "THE STRING DARKER", "THE DRONE ON THE ROOT", "THE BRIDGE BUZZES"},
+    {"U O A E I", "< BREATH   BUZZ   GROWL >", "THE VOWEL MOVES IN THE NOTE", "IT TALKS ON THE 8THS"},
+    {"HISS AND DUST", "THE TUNING WANDERS", "HOW SLOWLY IT COMES IN", "SATURATED, AND IT DROPS OUT"},
+    {"NOTHING: THE VOICE IS ABSENT", "NOTHING: THE VOICE IS ABSENT", "NOTHING: THE VOICE IS ABSENT", "NOTHING: THE VOICE IS ABSENT"}};
+static const char *const PFILT_NAME[4] = {"DARK", "MID", "THIN", "SCOOP"};
+static const char *const X_NAME[17] = {"TIME", "BRIGHT", "PUMP", "SOAK", "ARP", "SPEED", "RANGE", "CHANCE", "BEAT", "BASS", "TEMPER",
+                                       "SCRUNCH", "JUICE", "SNAP", "WHO", "GRAVITY", "PATIENCE"};
 static const char *const WHO_NAME[3] = {"MIDDLE", "+ SUB", "+ TOP"};
 static const char *const BEAT_NAME[4] = {"FOUR", "HALF", "DEMBOW", "WALL"};
 static const char *const BASS_NAME[5] = {"MACHINE", "OFFBEAT", "BUNKER", "PHASE 12", "LIMP 7"};
-static const char *const X_DOES[15] = {"THE ECHO'S TIME", "HOW DARK THE ECHO IS", "THE KICK PUSHES THE SPACE DOWN", "< DRY   AS IT IS   WET >",
+static const char *const X_DOES[17] = {"THE ECHO'S TIME", "< DARK MUD   BRIGHT RING >", "THE KICK PUSHES THE SPACE DOWN", "< DRY   AS IT IS   SOAKED >",
                                       "THE BLEEP PLAYS A FIGURE", "HOW FAST IT STEPS", "HOW MANY NOTES", "HOW OFTEN A NOTE SOUNDS", "WHERE THE KICK FALLS", "THE BASSLINE'S SHAPE",
                                     "HOW FAST IT LOSES IT. 0: IT HAS NO TEMPER", "< JUICY   SCRUNCHY >",
-                                    "A SQUELCH EVERY 16TH", "< A SLOW WAH   A ZAP >", "WHAT GOES INTO IT"};
+                                    "A SQUELCH EVERY 16TH", "< A SLOW WAH   A ZAP >", "WHAT GOES INTO IT", "< LIGHT   HEAVY >",
+                                    "< RESTLESS   THE GROOVE ALONE >"};
 static const char *const TIME_NAME[4] = {"1/16", "1/8T", "1/8", "3/16"};
 static const char *const ARP_NAME[6] = {"OFF", "UP", "DOWN", "UP-DOWN", "ANSWER", "RANDOM"};
 static const char *const ARATE_NAME[3] = {"1/4", "1/8", "1/16"};
-static const uint8_t X0[TM_NPARAM - TM_P_X] = {0, 0, 0, 50, 50, 0, 50, 0, 0, 50, 50, 50, 50, 50, 87, 50, 0, 50, 0, 50, 50, 80, 0, 0, 50,
-    50, 50, 50, 50,  50, 0, 50, 50,  50, 50, 50, 0,  30, 0, 0, 60,  50, 50, 50, 0,  0, 50, 50, 50,  50, 50, 50, 50,     /* the voices' own four (SOUND), as in the core */
-    0, 0, 50, 50};                                                                       /* SCRUNCH, JUICE, SNAP, WHO */
-static const char *const PAGE_NAME[NPAGE] = {"FIELD", "AGENTS", "DRIFT", "PATTERN", "SPACE", "LOW", "FLOOR", "WORLD", "HITS", "RATCHET", "VOICE", "MOD", "MIX", "SPACE 2", "ECHO SENDS", "CAVE SENDS", "ARP", "VIBES", "MOTION", "BASS", "SOUND", "SCRUNCH"};
-static const char *const PAR_NAME[TM_P_VOICE] = {"DEPTH", "HEAT", "SPIN", "TEND", "WALK", "MUTATE", "SYMMETRY", "DECAY",
-                                                 "RATE 1", "RATE 2", "RATE 3", "AMOUNT", "DENSITY", "ARC", "SWING", "DROPS",
-                                                 "REVERB", "DELAY", "RETURN", "FILTER", "ROLL", "PLUCK", "RUMBLE", "UNZ",
+static const char *const PAGE_NAME[NPAGE] = {"THE ROOM", "AGENTS", "DRIFT", "PATTERN", "SPACE", "LOW", "FLOOR", "WORLD", "HITS", "RATCHET", "VOICE", "MOD", "MIX", "SPACE 2", "ECHO SENDS", "CAVE SENDS", "ARP", "VIBES", "MOTION", "BASS", "SOUND", "SCRUNCH"};
+static const char *const PAR_NAME[TM_P_VOICE] = {"DEPTH", "HEAT", "SPIN", "ENERGY", "WALK", "NEW NOTE", "WIDTH", "LENGTH",
+                                                 "SPEED 1", "SPEED 2", "SPEED 3", "AMOUNT", "DENSITY", "ITCH", "SWING", "DROPS",
+                                                 "CAVE", "REPEATS", "ECHO", "FILTER", "ROLL", "PLUCK", "RUMBLE", "UNZ",
                                                  "TEMPO", "DRIVE", "STAB", "CLAP", "SIREN", "CLANG", "WIND", "DOOM",
                                                  "KICK", "HATS", "STAB", "BLEEP", "KICK", "HATS", "STAB", "ROLL"};
-static const char *const VP_NAME[TM_VP_N] = {"TUNE", "ENV", "TONE", "LEVEL", "RATE", "DEPTH", "TARGET", "SHAPE", "KIND"};
-/* a voice's characters; the pad and the tick have the one */
+static const char *const VP_NAME[TM_VP_N] = {"PITCH", "LENGTH", "BRIGHT", "LEVEL", "SPEED", "SWAY", "AIM", "WAVE", "KIND"};
+/* a voice's characters; the chord (MATTER) has eight (tm_kinds), the others four. Read them through kind_name */
 static const char *const KIND_NAME[TM_NV][4] = {
     {"HARD", "808", "ZAP", "DUSTY"}, {"SINE", "WOBBLE", "HOLLOW", "GROWL"}, {"DRONE", "GLASS", "SWARM", "ABYSS"},
-    {"ACID", "TONE", "BUZZ", "BRIGHT"}, {"SQUELCH", "INSECT", "BLIP", "ZAP"}, {"HISS", "METAL", "DUSTY", "CLICK"},
+    {0, 0, 0, 0}, {"SQUELCH", "INSECT", "BLIP", "ZAP"}, {"HISS", "METAL", "DUSTY", "CLICK"},
     {"TICK", "WOOD", "TOM", "SPIT"}};
-static const char *const TARGET_NAME[7] = {"TUNE", "ENV", "TONE", "LEVEL", "FILTER", "ECHO", "CAVE"};   /* the last: the master filter */
-static const char *const SHAPE_NAME[3] = {"SINE", "RAMP", "STEPS"};
-static const uint8_t PAR0[TM_P_VOICE] = {50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 50, 30, 50, 50, 50, 50, 50,
-                                         70, 50, 50, 86, 40, 50, 60, 50, 60, 50, 50, 50,
-                                           50, 50, 50, 50, 0, 15, 10, 0};
+static const char *const MT_KIND_NAME[TM_MK_N] = {"GHOST", "BEATING", "RESONANT", "MUTANT", "STRING", "FORMANT", "EROSION", "VOID"};
+static const char *kind_name(uint32_t v, uint32_t z)
+{
+    return v == TM_V_CHORD ? MT_KIND_NAME[z % TM_MK_N] : KIND_NAME[v % TM_NV][z & 3u];
+}
+static const char *const TARGET_NAME[7] = {"PITCH", "LENGTH", "BRIGHT", "LEVEL", "FILTER", "ECHO", "CAVE"};   /* the last: the master filter */
+static const char *const SHAPE_NAME[3] = {"SMOOTH", "RAMP", "STEPS"};
 static const char *const WHEN_NAME[5] = {"NOW", "NEXT HIT", "NEXT BAR", "SLOW", "LATER"};
 static const char *const PAR_DOES[TM_P_VOICE] = {
-    "MEMORY: NOTES LAST, TAILS GROW",
-    "TENSION: THE PAD RINGS, SIRENS",
-    "HOW FAST THE MACHINE DRIFTS",
-    "ENERGY: OPENS STAB AND PAD, PUMPS",
+    "THE WASH: SPACE, TAILS, MEMORY",
+    "THE GRIT: DRIVE, URGENCY, TENSION",
+    "HOW FAR THE WEATHER GOES. 0: NONE",
+    "OPENS STAB AND PAD, PUMPS",
     "HOW OFTEN THE PAD MOVES",
     "A MOVE CHANGES THE NOTE",
     "ONE MIDDLE, OR LEFT AND RIGHT",
@@ -128,10 +150,10 @@ static const char *const PAR_DOES[TM_P_VOICE] = {
     "MINUTES TO THE ITCH. TOP: NEVER",
     "THE OFF-BEATS COME LATE",
     "HOW OFTEN THE KICK STEPS OUT",
-    "THE CAVERN",
+    "THE CAVERN: HOW BIG, HOW MUCH",
     "THE ECHO: HOW LONG IT REPEATS",
     "THE ECHO: HOW LOUD",
-    "< LOW-PASS   OPEN   HIGH-PASS >",
+    "< DARK   OPEN   THIN >",
     "BASS NOTES BETWEEN THE KICKS",
     "THE ROLL: SHORT PLUCK OR LONG",
     "THE KICK'S TAIL, LOW AND LONG",
@@ -154,11 +176,11 @@ static const char *const PAR_DOES[TM_P_VOICE] = {
     "ROLL NOTES THAT REPEAT",
 };
 static const uint8_t PAR_WHEN[TM_P_VOICE] = {3, 0, 3, 0, 2, 2, 0, 3, 3, 3, 3, 0, 2, 4, 1, 4, 0, 0, 0, 0, 1, 1, 0, 2, 0, 0, 1, 2, 0, 4, 0, 0, 1, 1, 1, 1, 1, 1, 1, 1};
-static const char *const VP_DOES[TM_VP_N] = {"PITCH", "LENGTH", "BRIGHTNESS", "LOUDNESS", "MODULATOR: HOW FAST", "MODULATOR: HOW FAR", "MODULATOR: WHAT IT MOVES", "MODULATOR: SINE, RAMP, STEPS", "ITS CHARACTER"};
-static const uint8_t VP0[TM_VP_N] = {50, 50, 50, 50, 50, 0, 35, 16, 12};     /* no modulation; it would go to TONE */
+static const char *const VP_DOES[TM_VP_N] = {"< LOWER   HIGHER >", "< SHORT   LONG >", "< DARK   BRIGHT >", "LOUDNESS", "HOW FAST IT SWAYS", "HOW FAR IT SWAYS. 0: STILL", "WHAT THE SWAY MOVES", "SMOOTH, RAMP OR STEPS", "ITS CHARACTER"};
 static const char *const STATE_NAME[TM_NSTATE] = {"ENERGY", "DENSITY", "TENSION", "MEMORY", "ITCH"};
 static const char *const PHASE_NAME[TM_NPHASE] = {"FIDGET", "SETTLE", "CALL", "ITCH"};
-static const char *const VOICE_NAME[TM_NV] = {"KICK", "SUB", "PAD", "CHORD", "BLEEP", "HATS", "TICK"};
+static const char *const VOICE_NAME[TM_NV] = {"KICK", "SUB", "PAD", "MATTER", "BLEEP", "HATS", "TICK"};   /* the chord's screen name is MATTER */
+static const char *const VOICE_TAB[TM_NV] = {"KICK", "SUB", "PAD", "MATTR", "BLEEP", "HATS", "TICK"};      /* in a tab or a strip, 30 px wide */
 static const char *const AGENT_NAME[TM_NAGENT] = {"PLANT SEED", "SCATTER DUST", "CALL CHORD", "CALL BELL", "DROP 4 BARS"};
 
 /* the CALLs: Evan's memories, named and dated as he wrote them (grief-tracker, GRIEF_PRESETS) */
@@ -205,9 +227,11 @@ static const uint8_t VOICE_LORE[TM_NV][2] = {{0, 5}, {0, 5}, {1, 4}, {1, 4}, {0,
 #define SET_MAGIC9 0x544D4139u           /* "TMA9": before TEMPER (and, when shorter, before BEAT and BASS) */
 #define SET_MAGICA 0x544D4141u           /* "TMAA": before each voice's own four (SOUND) */
 #define SET_MAGICB 0x544D4142u           /* "TMAB": before SCRUNCH */
-#define SET_MAGIC 0x544D4143u            /* "TMAC": the settings record; another magic loads defaults */
-#define SET_MAGIC2 0x544D4132u           /* "TMA2": twenty knobs, before LOW, VOICE and MOD; its knobs are kept */
-#define SET_SIZE2 28
+#define SET_MAGICC 0x544D4143u           /* "TMAC": before GRAVITY */
+#define SET_MAGICD 0x544D4144u           /* "TMAD": before MATTER (the chord's KIND had four places, its four other meanings) */
+#define SET_MAGICE 0x544D4145u           /* "TMAE": before PATIENCE (MATTER's) */
+#define SET_NPAR_D ((uint32_t)TM_P_GRAVITY + 1u)     /* a TMAD or TMAE record's knobs: GRAVITY was its last */
+#define SET_MAGIC 0x544D4146u            /* "TMAF": the settings record; another magic loads defaults */
 typedef struct {
     uint32_t magic;
     uint16_t seed;                       /* 1 .. 999 */
@@ -231,16 +255,22 @@ static volatile uint8_t want_keep;                           /* a bit a voice a 
 static uint8_t off_was;
 static volatile int8_t want_scrub;                           /* bars a hand pushes a crossing on, or back */
 static volatile uint8_t flowed[TM_NPARAM];                   /* a crossing moved this knob: the main loop takes want_par for its own */
+static volatile uint8_t want_turn[TM_NPARAM];                /* a hand turned this knob (a count): tm_turned. MOTION's frames are not turns */
 static volatile uint8_t want_swap, want_hold;        /* a vibe: the knobs are a set that comes in on the one (tm_swap) */
 static volatile uint8_t want_off;        /* MIX: the voices the white keys muted, a bit each */
 static volatile uint8_t want_touch;      /* a hand was here since the last block: 1 a key or a button, 2 only a knob */
-static volatile uint8_t nq[8], nq_w, nq_r;           /* keys on ARP: notes for the bleep and the arp */
+static volatile uint8_t nq[8], nq_w, nq_r;           /* keys: on ARP a note for the bleep and the arp; elsewhere 0x80 | voice << 4 | place */
+static volatile uint8_t want_mut, want_mut_v;        /* MUTATE: a count, and the voice (255: the engine's choice) */
+static volatile uint8_t want_anchor;                 /* ANCHOR (THIS ONE): a count */
+static volatile uint8_t want_freeze, want_drop;      /* FREEZE and DROP: levels */
+static volatile uint32_t seen_hit[TM_NV];            /* each voice's strikes that sounded (the bodies jump) */
 static volatile uint8_t aq[8], aq_w, aq_r;           /* keys: agent | (voice + 1) << 4, main loop to interrupt */
 static volatile uint32_t uq[32];                     /* events: type | a << 8 | b << 16, interrupt to main loop */
 static volatile uint8_t uq_w, uq_r;
 static volatile uint8_t muted;           /* app_panic: silence */
 static volatile uint32_t seen_kicks, seen_bar, seen_hats, seen_claps;
 static float gain_now;                   /* glides to MASTER: no step at a block's edge */
+static int voice_muted(uint32_t v) { return (want_off >> v & 1u) || eng.mute[v] > 0; }   /* a hand's mute, or an agent's DROP */
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
@@ -279,6 +309,15 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
                 sent[i] = want_par[i];
                 tm_set(&eng, (int)i, (float)sent[i] * 0.01f);
             }
+        {   /* and what a hand turned answers as a hand, by the knob as it now is (the kick's floor, SPACE 2's throw, AGENTS'
+               plate); MOTION sends its knob every frame and is no hand (stage 3's review) */
+            static uint8_t seen_turn[TM_NPARAM];
+            for (i = 0; i < TM_NPARAM; i++)
+                if (seen_turn[i] != want_turn[i]) {
+                    seen_turn[i] = want_turn[i];
+                    tm_turned(&eng, (int)i);
+                }
+        }
         if (want_bones) {
             want_bones = 0;
             tm_bones(&eng);
@@ -307,8 +346,25 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         want_touch = 0;
     }
     while (nq_r != nq_w) {
-        tm_note(&eng, nq[nq_r & 7u]);
+        uint8_t q = nq[nq_r & 7u];
         nq_r++;
+        if (q & 0x80u)
+            tm_play(&eng, q >> 4 & 7, q & 15);
+        else
+            tm_note(&eng, q);
+    }
+    {   /* the room's gestures */
+        static uint8_t seen_mut, seen_anchor;
+        if (seen_mut != want_mut) {
+            seen_mut = want_mut;
+            tm_mutate(&eng, want_mut_v < TM_NV ? want_mut_v : -1);
+        }
+        if (seen_anchor != want_anchor) {
+            seen_anchor = want_anchor;
+            tm_anchor(&eng);
+        }
+        tm_wx_hold(&eng, want_freeze);
+        tm_drop(&eng, want_drop && want_run);
     }
     while (aq_r != aq_w) {
         uint8_t a = aq[aq_r & 7u];
@@ -337,6 +393,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     seen_bar = eng.step / 16u;
     seen_hats = eng.hat_n;
     seen_claps = eng.clap_n;
+    for (i = 0; i < TM_NV; i++)
+        seen_hit[i] = eng.hit_n[i];
     for (i = 0; i < n; i++) {
         gain_now += (gain - gain_now) * 0.004f;
         lr[2 * i] = (int32_t)(bl[i] * gain_now);
@@ -359,13 +417,15 @@ static void wants_from_settings(void)
 #include "vibes.h"
 static uint8_t vibe_back[TM_NPARAM], vibe_has_back, vibe_now = 255;
 static uint8_t vibe_touched;             /* a hand turned a knob since the last vibe: what is here is worth keeping for BACK */
+static uint8_t anchor_was[TM_NPARAM];      /* the knobs as ANCHOR was pressed: BACK on VIBES once it lands */
+static uint32_t anchor_flow_until;         /* what flows back from a landed anchor before this is the hand's (mine[]) */
 static uint8_t par0(uint32_t p);
 
 /* the saved record into *st: 1 if there is one that can be used. One from before the sends is brought up to date:
  * its knobs are kept, the modulators still point where they did, and the new knobs stand as built */
 static int settings_read(settings_t *st)
 {
-    int got = plat_store_load(OBJ_SETTINGS, st, sizeof *st);
+    int got = plat_store_load(OBJ_SETTINGS, st, sizeof *st), mt = 1;
     uint32_t i;
     if (got >= 6 + TM_P_X && st->magic == SET_MAGIC8) {
         for (i = 0; i < TM_NV; i++) {
@@ -378,10 +438,9 @@ static int settings_read(settings_t *st)
         st->magic = SET_MAGIC;
         st->rsv[0] = st->rsv[1] = 0;
     } else if (st->magic == SET_MAGIC9 && got >= 6 + (int)TM_P_BEAT && got <= (int)sizeof *st) {
-        if (got != (int)((6u + TM_NPARAM - 1u + 2u + 3u) & ~3u)) {   /* from before BEAT and BASS: four on the floor, the machine's own roll */
-            st->par[TM_P_BEAT] = par0(TM_P_BEAT);
-            st->par[TM_P_BASS] = par0(TM_P_BASS);
-        }
+        /* BEAT and BASS stay as saved. A record from before them is as long and has zeros there: four on the floor and
+         * the machine's own roll, as built. (A test on the size meant to tell the two apart; it never could, and once
+         * the record grew it reset both every time.) */
         st->par[TM_P_TEMPER] = par0(TM_P_TEMPER);
         for (i = TM_P_DEEP; i < TM_NPARAM; i++)
             st->par[i] = par0(i);
@@ -397,8 +456,29 @@ static int settings_read(settings_t *st)
             st->par[i] = par0(i);
         st->magic = SET_MAGIC;
         st->rsv[0] = st->rsv[1] = 0;
+    } else if (st->magic == SET_MAGICC && got >= 6 + (int)TM_P_GRAVITY && got <= (int)sizeof *st) {
+        for (i = TM_P_GRAVITY; i < TM_NPARAM; i++)       /* no tilt (the old record's spare byte lay where it is now), and what came after */
+            st->par[i] = par0(i);
+        st->magic = SET_MAGIC;
+        st->rsv[0] = st->rsv[1] = 0;
+    } else if ((st->magic == SET_MAGICE || st->magic == SET_MAGICD) && got >= 7 + (int)SET_NPAR_D && got <= (int)sizeof *st) {
+        /* its knobs ended with GRAVITY and its rsv[0] (the deep end) came next: read by that place, whatever knobs came after.
+         * A TMAE record is MATTER's and keeps its chord; a TMAD one is from before MATTER too (below) */
+        mt = st->magic == SET_MAGICD;
+        st->rsv[0] = st->par[SET_NPAR_D] & 1u;
+        st->rsv[1] = 0;
+        for (i = SET_NPAR_D; i < TM_NPARAM; i++)          /* PATIENCE (and any knob after it) as built */
+            st->par[i] = par0(i);
+        st->magic = SET_MAGIC;
     } else if (st->magic != SET_MAGIC || got != (int)sizeof *st)
         return 0;
+    else
+        mt = 0;
+    if (mt) {                            /* from before MATTER: the chord's KIND and its four meant other things. They stand as built */
+        st->par[TM_PV(TM_V_CHORD, TM_VP_KIND)] = par0((uint32_t)TM_PV(TM_V_CHORD, TM_VP_KIND));
+        for (i = 0; i < 4u; i++)
+            st->par[TM_DP(TM_V_CHORD, i)] = par0((uint32_t)TM_DP(TM_V_CHORD, i));
+    }
     if (st->seed < 1u || st->seed > 999u)
         return 0;
     for (i = 0; i < TM_NPARAM; i++)
@@ -412,14 +492,14 @@ static void hands_off(void);
 /* the journey: PACE is how long a place is stayed in (RITUAL), BLEED how long the way to the next takes. Not saved */
 static const uint8_t PACE_BARS[6] = {8, 16, 32, 64, 128, 0}, BLEED_BARS[5] = {0, 4, 8, 16, 32};
 static uint8_t jr_pace = 2, jr_bleed = 2, rit_on, rit_i, mine[TM_NPARAM];
-static uint32_t rit_bar0, surprise_n;
+static uint32_t rit_bar0;
 static uint32_t hash_u(uint32_t x);
 
 static void vibe_go(uint32_t k, uint32_t bars, int step)     /* step: RITUAL moved on by itself; what a hand turned lately stays */
 {
     uint8_t was[TM_NPARAM], tgt[TM_NPARAM];
     settings_t st;
-    uint32_t i, v = k - 2u;
+    uint32_t i, v = (uint32_t)SLOT_VIBE(k);
     for (i = 0; i < TM_NPARAM; i++)
         was[i] = tgt[i] = set.par[i];
     if (k == 0u) {
@@ -437,21 +517,13 @@ static void vibe_go(uint32_t k, uint32_t bars, int step)     /* step: RITUAL mov
         for (i = 0; i < TM_NPARAM; i++)
             tgt[i] = st.par[i];
     } else {
-        if (k == NVIBE + 3u)                 /* SURPRISE: one of them, and eight knobs somewhere else */
-            v = hash_u(plat_ms() + 977u * ++surprise_n) % NVIBE;
         for (i = 0; i < TM_NPARAM; i++)
             tgt[i] = par0(i);
         for (i = 0; VIBE[v][i][0] != 255u; i++)
             tgt[VIBE[v][i][0]] = VIBE[v][i][1];
-        if (k == NVIBE + 3u)
-            for (i = 0; i < 8u; i++) {
-                uint32_t h = hash_u(plat_ms() * 31u + i * 7919u + surprise_n), q = h % TM_NPARAM;
-                if (q != TM_P_TEMPO && q != TM_P_FILTER)
-                    tgt[q] = (uint8_t)((h >> 8) % 101u);
-            }
-        tgt[TM_P_TEMPER] = set.par[TM_P_TEMPER];     /* its temper is yours */
-        for (i = TM_P_DEEP; i < TM_NPARAM; i++)     /* and so is every sound you sculpted on SOUND, and the scrunch */
-            tgt[i] = set.par[i];
+        for (i = 0; i < TM_NPARAM; i++)      /* its temper is yours, and so is every sound you sculpted on SOUND, and the scrunch */
+            if (VIBE_KEEPS(i))
+                tgt[i] = set.par[i];
     }
     if (step) {
         for (i = 0; i < TM_NPARAM; i++)
@@ -491,15 +563,15 @@ static void vibe_go(uint32_t k, uint32_t bars, int step)     /* step: RITUAL mov
 
 static void vibe_load(uint32_t k)            /* 0 BACK, 1 SAVED, the table, RITUAL; the last key is SKELETON, which loads nothing */
 {
-    if (k == NVIBE + 3u) {
+    if (k == SLOT_BONES) {
         want_bones = 1;
         say("SKELETON", "KICK AND SUB", 0);
         return;
     }
-    rit_on = k == NVIBE + 2u;
+    rit_on = k == SLOT_RITUAL;
     if (rit_on) {
         rit_i = 0;
-        k = RITUAL[0] + 2u;
+        k = VIBE_SLOT(RITUAL[0]);
     }
     vibe_go(k, BLEED_BARS[jr_bleed], 0);
 }
@@ -507,17 +579,10 @@ static void vibe_load(uint32_t k)            /* 0 BACK, 1 SAVED, the table, RITU
 static void rit_next(uint32_t bars)
 {
     rit_i = (uint8_t)((rit_i + 1u) % NRITUAL);
-    vibe_go(RITUAL[rit_i] + 2u, bars, 1);
+    vibe_go(VIBE_SLOT(RITUAL[rit_i]), bars, 1);
 }
 
-static uint8_t par0(uint32_t p)
-{
-    if (p < TM_P_VOICE)
-        return PAR0[p];
-    if (p == TM_PV(TM_V_TICK, TM_VP_TARGET))
-        return 50;                           /* the tick's modulator can only reach its level */
-    return p < TM_P_X ? VP0[(p - TM_P_VOICE) % TM_VP_N] : X0[p - TM_P_X];
-}
+static uint8_t par0(uint32_t p) { return tm_par0((int)p); }     /* as built: dsp/tm_defaults.h, the core's table too */
 
 static void settings_defaults(uint32_t from)
 {
@@ -544,6 +609,7 @@ void app_init(void)
 
 /* --------------------------------------------------------------------- UI --- */
 #define NHIST 232
+#define NSTEP 48                         /* a gesture's steps kept, to retrace */
 static struct {
     char msg[2][24];                     /* a short message over the header */
     uint32_t msg_until;
@@ -574,10 +640,14 @@ static struct {
     uint32_t turn_p, turn_until, turn_ms;         /* the knob a hand is on: the foot says what it does, and when */
     /* momentum (Evan: "i keep wanting to nudge things"): a knob flicked fast keeps turning after the hand lets go,
      * slowing as a flywheel does. hv is the hand's speed (hundredths a second), fv the knob's own once let go */
-    float fly_hv, fly_v, fly_acc;
+    float fly_hv, fly_v, fly_acc, fly_last;
     uint32_t flies;                               /* hundredths the knobs moved by themselves (the host's expect) */
     uint32_t fly_p, fly_ms;
     uint8_t fly_page, fly_n;                       /* fly_n: fast detents in a row (a spin, not a nudge) */
+    /* a gesture on one knob: the steps it took out, so detents back retrace them (knob_turned) */
+    uint32_t gs_p, gs_ms;
+    uint8_t gs_n, gs_w, gs_v;                     /* gs_v: where the last step left the knob */
+    int8_t gs_st[NSTEP];
     uint32_t drawn_at, calls, hand_ms, frame, m_seed, m_step, force, run_ms, run_at;
     uint32_t m_lit, idle;
     /* MOTION: four slow hands, a knob each (SELECT picks the hand). It lives here, not in the engine: it turns the knob as a hand would */
@@ -587,6 +657,11 @@ static struct {
     int32_t m_n, m_ink, m_flash;         /* the mandala: its strokes, how many are inked, the one just re-inked */
     uint32_t m_made;   /* when a hand was last here; pictures drawn */
     uint8_t redraw;
+    /* the room (stage 3): the deep end open; SEL used as a modifier; ANCHOR's hold; the bodies' strikes; the last key and mutation */
+    uint8_t under, sel_used, anchor_done, home_used, mut_v, mut_b, key_v, key_n, poke_v;
+    uint32_t poke_at;
+    uint32_t anchor_at, mut_at, key_at, keys_played, gestures;
+    uint32_t hit_seen[TM_NV], hit_at[TM_NV];
 } ui;
 
 /* colours of his own toys: teal, amber, pink going to red, bone on near-black */
@@ -620,6 +695,13 @@ static void text_cat(char *d, const char *s)
     *d = 0;
 }
 
+static int text_same(const char *a, const char *b)  /* no libc on the device: strcmp does not link */
+{
+    while (*a && *a == *b)
+        a++, b++;
+    return *a == *b;
+}
+
 static void int_text(int32_t v, char *b)     /* signed, no padding */
 {
     char t[12];
@@ -640,6 +722,8 @@ static void note_name(int32_t note, char *b, int lower)
     static const char *const N[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
     char o[12];
     b[0] = 0;
+    if (note < 0)
+        return;
     text_cat(b, N[note % 12]);
     if (lower)
         b[0] = (char)(b[0] + 32);
@@ -672,10 +756,22 @@ static uint32_t page_par(uint32_t k)
     return ON_VOICE ? (uint32_t)TM_PV(ui.voice, p) : p;
 }
 
+static uint32_t par_zone(uint32_t p);
+/* a voice's own knob: its name (does 0) or what it does (1). MATTER's are its kind's */
+static const char *dp_name(uint32_t p, int does)
+{
+    uint32_t v = (p - TM_P_DEEP) / 4u, w = (p - TM_P_DEEP) % 4u;
+    if (v == TM_V_CHORD) {
+        uint32_t z = par_zone((uint32_t)TM_PV(TM_V_CHORD, TM_VP_KIND));
+        return does ? MT_DP_DOES[z][w] : MT_DP_NAME[z][w];
+    }
+    return does ? DP_DOES[v][w] : DP_NAME[v][w];
+}
+
 static const char *par_label(uint32_t p)
 {
     return p == P_SEED ? "SEED" : p < TM_P_VOICE ? PAR_NAME[p] : p < TM_P_X ? VP_NAME[(p - TM_P_VOICE) % TM_VP_N]
-           : p < TM_P_CAVE ? "ECHO" : p < TM_P_TIME ? "CAVE" : IS_DP(p) ? DP_NAME[(p - TM_P_DEEP) / 4u][(p - TM_P_DEEP) % 4u]
+           : p < TM_P_CAVE ? "ECHO" : p < TM_P_TIME ? "CAVE" : IS_DP(p) ? dp_name(p, 0)
            : X_NAME[p >= TM_P_SCRUNCH ? p - TM_P_SCRUNCH + 11u : p - TM_P_TIME];
 }
 
@@ -714,7 +810,7 @@ static uint32_t par_zones(uint32_t p)
     if (w == TM_VP_TUNE && v >= TM_V_SUB && v <= TM_V_BLEEP)
         return 5;
     if (w == TM_VP_KIND)
-        return 4;
+        return (uint32_t)tm_kinds((int)v);
     return w == TM_VP_TARGET ? 7u : w == TM_VP_SHAPE ? 3u : 0u;
 }
 
@@ -756,9 +852,10 @@ static void deep_text(uint32_t p, char *t)
     t[0] = 0;
     if (v == TM_V_PAD && w < 2u) secs_text(pad_secs(w), t);
     else if (v == TM_V_PAD && w == 3u) text_cat(t, PFILT_NAME[par_zone(p)]);
-    else if (v == TM_V_CHORD && w == 2u) { if (!x) text_cat(t, "STRUCK"); else secs_text(6.0f * (float)(x * x) * 0.0001f, t); }
+    else if (v == TM_V_CHORD && w == 2u && par_zone((uint32_t)TM_PV(TM_V_CHORD, TM_VP_KIND)) == TM_MK_EROSION)
+        secs_text(0.2f * fm_exp2f(7.0f * (float)x * 0.01f), t);      /* FADE IN: how long it takes to come in */
     else if (v == TM_V_KICK && w == 1u) { char u[8]; int32_t us = (int32_t)(1.0f / (0.015f * fm_exp2f(4.0f * ((float)x * 0.01f - 0.5f))) / 4.41f + 0.5f); int_text(us / 10, t); text_cat(t, "."); int_text(us % 10, u); text_cat(t, u); text_cat(t, "MS"); }
-    else if (!x && ((v == TM_V_SUB && w == 1u) || (v == TM_V_CHORD && w <= 1u) || (v == TM_V_BLEEP && w == 3u) || (v == TM_V_HATS && w == 0u))) text_cat(t, "OFF");
+    else if (!x && ((v == TM_V_SUB && w == 1u) || (v == TM_V_BLEEP && w == 3u) || (v == TM_V_HATS && w == 0u))) text_cat(t, "OFF");
     else signed_text((int32_t)x - 50, t);
 }
 
@@ -777,7 +874,7 @@ static void par_text(uint32_t p, char *t)
         else if (p == TM_P_BASS) text_cat(t, BASS_NAME[par_zone(p)]);
         else if (p == TM_P_BEAT) text_cat(t, BEAT_NAME[par_zone(p)]);
         else if (p == TM_P_ARANGE) int_text(2 + (int32_t)par_zone(p), t);
-        else if (p == TM_P_ETONE || p == TM_P_WET) signed_text((int32_t)x - 50, t);
+        else if (p == TM_P_ETONE || p == TM_P_WET || p == TM_P_GRAVITY) signed_text((int32_t)x - 50, t);
         else if (!x && p != TM_P_ACHANCE) text_cat(t, "OFF");
         else int_text((int32_t)x, t);
     } else if (p != P_SEED && p >= TM_P_VOICE) {
@@ -803,13 +900,13 @@ static void par_text(uint32_t p, char *t)
         else if (w == TM_VP_SHAPE)
             text_cat(t, SHAPE_NAME[par_zone(p)]);
         else if (w == TM_VP_KIND)
-            text_cat(t, KIND_NAME[v][par_zone(p)]);
+            text_cat(t, kind_name(v, par_zone(p)));
         else
             int_text((int32_t)x, t);
     } else if (p == P_SEED)
         int_text(set.seed, t);
-    else if ((p >= TM_P_HITS_KICK && p <= TM_P_HITS_BLEEP) || p == TM_P_FILTER)
-        signed_text((int32_t)set.par[p] - 50, t);    /* the middle is the machine's own, or the filter open */
+    else if ((p >= TM_P_HITS_KICK && p <= TM_P_HITS_BLEEP) || p == TM_P_FILTER || p == TM_P_DEPTH || p == TM_P_HEAT)
+        signed_text((int32_t)set.par[p] - 50, t);    /* the middle is the machine's own (DEPTH and HEAT: nothing leant), or the filter open */
     else if (p == TM_P_TEMPO) {
         int_text(120 + (30 * (int32_t)set.par[p] + 50) / 100, t);
         text_cat(t, " BPM");
@@ -829,7 +926,7 @@ static void par_text(uint32_t p, char *t)
 /* a knob with nothing to act on says why */
 static const char *needs(uint32_t p)
 {
-    if ((p == TM_P_SPIN || p == TM_P_RATE1 || p == TM_P_RATE2 || p == TM_P_RATE3) && set.par[TM_P_AMOUNT] == 0u)
+    if ((p == TM_P_RATE1 || p == TM_P_RATE2 || p == TM_P_RATE3) && set.par[TM_P_AMOUNT] == 0u)
         return "AMOUNT 0";
     if ((p == TM_P_WALK || p == TM_P_MUTATE || p == TM_P_DECAY) && eng.mute[TM_V_PAD] > 0)
         return "PAD OUT";
@@ -844,7 +941,7 @@ static const char *needs(uint32_t p)
     if (IS_VP(p)) {
         uint32_t v = (p - TM_P_VOICE) / TM_VP_N, w = (p - TM_P_VOICE) % TM_VP_N;
         if ((w == TM_VP_RATE || w == TM_VP_TARGET || w == TM_VP_SHAPE) && set.par[TM_PV(v, TM_VP_DEPTH)] == 0u)
-            return "DEPTH OFF";
+            return "SWAY OFF";
         if (w <= TM_VP_LEVEL && eng.mute[v] > 0)
             return "OUT";
     }
@@ -916,13 +1013,29 @@ static const char *pick(const char *const *l, uint32_t n)
 /* a screen reader that has just started listening (or asks) hears the whole screen */
 static void speak(void)
 {
-    char t[140], v[12];
+    char t[240], v[12];
     uint32_t k;
     if (ann_on() && ann_where()) {
         t[0] = 0;
         text_cat(t, APP_NAME ". ");
         text_cat(t, PAGE_NAME[ui.page]);
         text_cat(t, ".");
+        if (ui.page == PG_FIELD) {           /* the room: who is in it, who a hand holds, who is muted */
+            static const char *const HOW[3] = {" in", " held", " muted"};
+            uint32_t h, n;
+            for (h = 0; h < 3u; h++) {
+                n = 0;
+                for (k = 0; k < TM_NV; k++)
+                    if (h == 0u ? (k < TM_V_PAD || eng.cast_free || (eng.cast >> k & 1u)) && !voice_muted(k)
+                        : h == 1u ? eng.keep[k] > 0 : voice_muted(k)) {
+                        n++;
+                        text_cat(t, " ");
+                        text_cat(t, VOICE_NAME[k]);
+                    }
+                if (n)
+                    text_cat(t, HOW[h]), text_cat(t, ".");
+            }
+        }
         for (k = 0; k < 4u; k++) {
             uint32_t p = page_par(k);
             text_cat(t, " ");
@@ -1022,7 +1135,14 @@ static void events(uint32_t now)
             voice_spoke(TM_V_SUB, now);
             break;
         case TM_EV_DROP:
-            if (seen_bar < 4u)               /* the intro has no kick yet: nothing left */
+            if (b == 1u) {                   /* a hand's own drop (tm_drop): the host keeps it company */
+                text_cat(t, "the kick waits for your hand.");
+                if (!banner_up() || ui.ban_small)
+                    shout("NO KICK FOR NOW", "(TAKE YOUR TIME)", 0), ui.ban_small = 1;
+                break;
+            }
+            if (seen_bar < 4u || b)          /* the intro has no kick yet: nothing left. b 2 is the dark, which has its own lines
+                                                (TM_EV_PHASE) */
                 break;
             text_cat(t, "the kick leaves for ");
             int_text((int32_t)a, u);
@@ -1046,7 +1166,7 @@ static void events(uint32_t now)
                 text_cat(t, "nobody came.");
                 log_add(t);
                 t[0] = 0;
-                text_cat(t, "it goes dark.");
+                text_cat(t, b == 2 ? "it settles again." : "it goes dark.");     /* 2: PATIENCE, no dark */
                 ui.honked = 0;
             } else if (a == TM_PH_SETTLE)
                 text_cat(t, "it settles. it is furniture now.");
@@ -1091,6 +1211,13 @@ static void events(uint32_t now)
             break;
         case TM_EV_WALL:
             ui.m_seed++;                     /* the page turns */
+            if (a == 7u) {               /* the kick a hand held out (DROP): under two bars it is simply there again */
+                if (b == 1u)
+                    break;
+                text_cat(t, b ? "the kick comes back up." : "the kick comes back. the wall.");
+                shout(b ? "AND WE'RE BACK" : "THE KICK IS BACK", b ? "(SMOOTH AS BUTTER)" : "(AS PROMISED)", b ? 0 : 1);
+                break;
+            }
             text_cat(t, a == 1u ? "you woke it." : a == 2u ? "relief. the floor slams back." : a == 3u
                         ? "it went dark. it comes back changed." : a == 4u ? "the memory lets go. the wall."
                         : a == 5u ? "another record. on the one." : a == 6u ? "it came back." : "the wall.");
@@ -1099,7 +1226,7 @@ static void events(uint32_t now)
                   a == 6u ? 0 : 1);
             break;
         case TM_EV_CAST: {
-            static const char *const WHO[TM_NV] = {"the kick", "the sub", "the pad", "the chord", "the bleep", "the hats", "the tick"};
+            static const char *const WHO[TM_NV] = {"the kick", "the sub", "the pad", "matter", "the bleep", "the hats", "the tick"};
             static const char *const HI[] = {"HELLO, ", "WELCOME, ", "AND NOW: ", "PRESENTING: "};
             static const char *const BYE[] = {"BYE BYE, ", "THANK YOU, ", "SO LONG, ", "GOODNIGHT, "};
             static const char *const ME[] = {"(THAT WAS ME)", "(MY IDEA)", "(YOU ARE WELCOME)", "(I DID THAT)"};
@@ -1139,6 +1266,49 @@ static void events(uint32_t now)
             if (rit_on)                      /* and comes back somewhere else: the tender bars are the way there */
                 rit_next(b);
             break;
+        case TM_EV_KEY:                  /* a key's note: what it was, on the voice that played it */
+            ui.key_v = (uint8_t)(a % TM_NV);
+            ui.key_n = (uint8_t)b;
+            ui.key_at = now;
+            if (b) {
+                note_name((int32_t)b, u, 1);
+                say(VOICE_NAME[a % TM_NV], u, 0);
+                voice_spoke(a % TM_NV, now);
+            } else                       /* a mute holds, and MATTER on VOID has nothing to strike */
+                say(VOICE_NAME[a % TM_NV], a % TM_NV == TM_V_CHORD && par_zone((uint32_t)TM_PV(TM_V_CHORD, TM_VP_KIND)) == TM_MK_VOID
+                                               && !voice_muted(TM_V_CHORD) ? "NOTHING" : "MUTED", 1);
+            break;
+        case TM_EV_MUT: {
+            static const char *const NEW[3] = {"A SMALL CHANGE", "SOMETHING NEW", "ONE STEP MOVED"};
+            static const char *const SO[3] = {"(YOU WILL LIKE IT)", "(JUST A LITTLE)", "(NOBODY WILL NOTICE)"};
+            uint32_t k = ui.host_n % 3u;
+            ui.mut_v = (uint8_t)(a % TM_NV);
+            ui.mut_b = (uint8_t)b;
+            ui.mut_at = now;
+            text_cat(t, "one step of ");
+            lower_cat(t, VOICE_NAME[a % TM_NV]);
+            text_cat(t, " moved.");
+            if (!banner_up() || ui.ban_small)
+                shout(NEW[k], SO[k], 0), ui.ban_small = 1;
+            break;
+        }
+        case TM_EV_ANCHOR:
+            if (b) {
+                uint32_t i;
+                text_cat(t, "this one. it stays.");
+                shout("THIS ONE", "(KEPT FOR YOU)", 0);
+                for (i = 0; i < TM_NPARAM; i++) {    /* BACK on VIBES undoes it; a refused one leaves BACK alone */
+                    vibe_back[i] = anchor_was[i];
+                    if (set.par[i] != anchor_was[i]) {   /* it flowed back in this frame, before this line: the hand's */
+                        mine[i] = 2;
+                        vibe_touched = 1;
+                    }
+                }
+                vibe_has_back = 1;
+                anchor_flow_until = now + 1000u;     /* and what flows back after it (journey_run) */
+            } else
+                say("NOT NOW", "A SET IS COMING", 1);
+            break;
         case TM_EV_AGENT:
             if (now - ui.spoke_ms < 500u) {  /* a knob made it speak: no line for that */
                 voice_spoke(b % TM_NV, now);
@@ -1169,6 +1339,14 @@ static void events(uint32_t now)
         ui.hats = seen_hats;
         ui.hat_at = now;
     }
+    {
+        uint32_t v;
+        for (v = 0; v < TM_NV; v++)
+            if (seen_hit[v] != ui.hit_seen[v]) {
+                ui.hit_seen[v] = seen_hit[v];
+                ui.hit_at[v] = now;
+            }
+    }
     if (seen_claps != ui.claps) {
         ui.claps = seen_claps;
         ui.clap_at = now;
@@ -1185,6 +1363,7 @@ static void events(uint32_t now)
     }
 }
 
+static const uint8_t HITS_V[4] = {TM_V_KICK, TM_V_HATS, TM_V_CHORD, TM_V_BLEEP}, RAT_V[4] = {TM_V_KICK, TM_V_HATS, TM_V_CHORD, TM_V_SUB};
 static void knob_turned(uint32_t p, int32_t e)
 {
     char t[12], nm[24];
@@ -1206,17 +1385,49 @@ static void knob_turned(uint32_t p, int32_t e)
         want_par[p] = set.par[p];
     } else {
         was = set.par[p];
-        {                                    /* a fast hand goes further: several detents at once, or one right after another */
-            uint32_t ms = plat_ms(), gap = ui.turn_p == p ? ms - ui.turn_ms : 999u, quick = gap < 80u;
-            int32_t d = e * (e > 2 || e < -2 ? 5 : gap < 35u ? 4 : e == 2 || e == -2 || quick ? 3 : 2);
+        {   /* a fast hand goes further: several detents at once, or one right after another. A detent back retraces the
+             * step the last one out took, whatever its speed, so a hand that turns out and back by as many detents is where
+             * it began (Evan's session of 2026-12-14: six down and six up moved ENV by six, a hand must be heard exactly).
+             * An end begins the gesture again there; a rest of a second and a half, or another knob, begins a new one */
+            uint32_t ms = plat_ms(), gap = ui.turn_p == p ? ms - ui.turn_ms : 999u, k, a = (uint32_t)(e < 0 ? -e : e), end = 0;
+            int32_t s = e > 0 ? 1 : -1, size = e > 2 || e < -2 ? 5 : gap < 35u ? 4 : e == 2 || e == -2 || gap < 80u ? 3 : 2;
+            if (ui.gs_p != p || ms - ui.gs_ms > 1500u || ui.gs_v != set.par[p])
+                ui.gs_n = 0;                         /* (or the knob moved under the gesture: a crossing, an anchor) */
+            ui.gs_p = p;
+            ui.gs_ms = ms;
+            now = was;
+            for (k = 0; k < a; k++) {
+                int8_t *top = &ui.gs_st[(ui.gs_w + NSTEP - 1u) % NSTEP];
+                if (ui.gs_n && (*top > 0) != (s > 0)) {      /* back: undo the last step out, exactly */
+                    now = clamp(now - *top, 0, 100);
+                    ui.gs_w = (uint8_t)((ui.gs_w + NSTEP - 1u) % NSTEP);
+                    ui.gs_n--;
+                } else {
+                    int32_t to = clamp(now + s * size, 0, 100);
+                    if (to - now != s * size) {
+                        ui.gs_n = 0;                         /* the end: from here the gesture begins again */
+                        end = 1;
+                    }
+                    else {
+                        ui.gs_st[ui.gs_w] = (int8_t)(to - now);
+                        ui.gs_w = (uint8_t)((ui.gs_w + 1u) % NSTEP);
+                        if (ui.gs_n < NSTEP)
+                            ui.gs_n++;
+                    }
+                    now = to;
+                }
+            }
             ui.turn_ms = ms;
-            set.par[p] = (uint8_t)(now = clamp(was + d, 0, 100));
-            if (gap < 35u && ui.fly_p == p && (ui.fly_hv == 0.0f || (ui.fly_hv > 0.0f) == (d > 0))) {
-                ui.fly_hv = 0.5f * ui.fly_hv + 0.5f * (float)d * 1000.0f / (float)(gap < 8u ? 8u : gap);
-                if (ui.fly_n < 255u)
-                    ui.fly_n++;
+            set.par[p] = (uint8_t)now;
+            ui.gs_v = (uint8_t)now;
+            /* a flick, for momentum: fast detents in a row one way, and how fast the last of them came */
+            if (!end && gap < 35u && ui.fly_p == p && (ui.fly_hv == 0.0f || (ui.fly_hv > 0.0f) == (s > 0))) {
+                float v = (float)(s * size) * (float)a * 1000.0f / (float)(gap < 8u ? 8u : gap);
+                ui.fly_hv = 0.5f * ui.fly_hv + 0.5f * v;
+                ui.fly_last = v;
+                ui.fly_n = (uint8_t)(ui.fly_n + a > 255u ? 255u : ui.fly_n + a);
             } else {
-                ui.fly_hv = 0.0f;    /* a new knob, a slow hand or a turn back: nothing flies yet */
+                ui.fly_hv = ui.fly_last = 0.0f;    /* a new knob, a slow hand, a turn back or an end met: nothing flies yet */
                 ui.fly_n = 0;
             }
             ui.fly_p = p;
@@ -1224,10 +1435,16 @@ static void knob_turned(uint32_t p, int32_t e)
         }
         want_par[p] = set.par[p];
     }
+    if (now != was && p < TM_NPARAM)         /* a turn the engine answers as a hand's (TIME and BEAT are choices: here too) */
+        want_turn[p]++;
     if (IS_VP(p))                            /* a hand on a voice: the arranger leaves it in */
         want_keep |= (uint8_t)(1u << ((p - TM_P_VOICE) / TM_VP_N));
     else if (IS_DP(p))
         want_keep |= (uint8_t)(1u << ((p - TM_P_DEEP) / 4u));
+    else if (p >= TM_P_HITS_KICK && p <= TM_P_HITS_BLEEP)      /* HITS and RATCHET work on a voice too (the kick's and the roll's: */
+        want_keep |= (uint8_t)(1u << HITS_V[p - TM_P_HITS_KICK]);   /* the arranger never casts them out) */
+    else if (p >= TM_P_RAT_KICK && p <= TM_P_RAT_ROLL)
+        want_keep |= (uint8_t)(1u << RAT_V[p - TM_P_RAT_KICK]);
     if (!want_touch)                         /* a hand was here, whether or not the knob had room left */
         want_touch = 2;
     ui.hand_ms = plat_ms();
@@ -1253,20 +1470,25 @@ static void knob_turned(uint32_t p, int32_t e)
         say(nm, t, 0);
 }
 
-/* the knob let go spinning: it turns on by itself, slower and slower, until it stops or meets an end */
+/* the knob thrown: it turns on by itself, slower and slower, until it stops or meets an end. Only a throw: sixteen fast
+ * detents one way, the hand at full speed to the last of them. A hand that slows as it comes to where it wants to be is
+ * not throwing (Evan's session of 2026-12-14: the knob ran on nine times in six minutes, 17 to 0, 62 to 100, 74 to 100,
+ * a fifth of the knob mid-turn, and six times his next move took it back) */
 static void fly_run(uint32_t now)
 {
     uint32_t p = ui.fly_p, dt;
     int32_t n, was, to;
     char t[12], nm[24];
     if (ui.fly_hv != 0.0f && now - ui.turn_ms > 70u) {   /* the hand has let go */
-        if (ui.fly_n >= 7u && (ui.fly_hv > 90.0f || ui.fly_hv < -90.0f)) {   /* a spin: eight fast detents in a row, not a nudge */
+        float hv = ui.fly_hv < 0.0f ? -ui.fly_hv : ui.fly_hv, last = ui.fly_last < 0.0f ? -ui.fly_last : ui.fly_last;
+        if (ui.fly_n >= 16u && hv > 250.0f && last >= 0.8f * hv) {
             ui.fly_v = ui.fly_hv;
             ui.fly_ms = now;
             ui.fly_acc = 0.0f;
             ui.fly_page = ui.page;
+            ui.gs_n = 0;                 /* the gesture is the throw's now */
         }
-        ui.fly_hv = 0.0f;
+        ui.fly_hv = ui.fly_last = 0.0f;
         ui.fly_n = 0;
     }
     if (ui.fly_v == 0.0f)
@@ -1282,8 +1504,8 @@ static void fly_run(uint32_t now)
         dt = 60u;
     ui.fly_ms = now;
     ui.fly_acc += ui.fly_v * (float)dt * 0.001f;
-    ui.fly_v *= 1.0f - (float)dt / 160.0f;           /* friction: a fast spin runs on some third of the knob */
-    if (ui.fly_v < 12.0f && ui.fly_v > -12.0f)
+    ui.fly_v *= 1.0f - (float)dt / 80.0f;            /* friction: a throw runs on some fifth of the knob */
+    if (ui.fly_v < 30.0f && ui.fly_v > -30.0f)
         ui.fly_v = 0.0f;
     n = (int32_t)ui.fly_acc;
     if (!n)
@@ -1297,6 +1519,7 @@ static void fly_run(uint32_t now)
         return;
     set.par[p] = (uint8_t)to;
     want_par[p] = set.par[p];
+    want_turn[p]++;                                  /* the hand's throw: still the hand's */
     set_dirty = vibe_touched = 1;
     mine[p] = 2;
     ui.flies += (uint32_t)(to > was ? to - was : was - to);
@@ -1309,6 +1532,7 @@ static void fly_run(uint32_t now)
 
 static void pick_voice(uint32_t v)
 {
+    ui.fly_v = 0.0f;                     /* a knob thrown on the voice before stops: the page shows another now */
     ui.voice = (uint8_t)(v % TM_NV);
     say(PAGE_NAME[ui.page], VOICE_NAME[ui.voice], 0);
 }
@@ -1339,11 +1563,78 @@ static uint32_t stack_of(uint32_t page, uint32_t *pos, uint32_t *b)
 
 static void go_stack(uint32_t b)
 {
-    uint32_t pos = 0, at = 0, n = stack_of(ui.page, &pos, &at);
+    uint32_t pos = 0, at = 0, n = stack_of(ui.page, &pos, &at), len = 0, k;
+    while (STACK[b][len] != 255u)
+        len++;
     if (n && at == b)
         stack_last[b] = (uint8_t)((pos + 1u) % n);
+    for (k = 0; k < len && !ui.under && IS_DEEP(STACK[b][stack_last[b]]); k++)    /* the deep end shut: its pages are not here */
+        stack_last[b] = (uint8_t)((stack_last[b] + 1u) % len);
     ui.page = STACK[b][stack_last[b]];
     say(PAGE_NAME[ui.page], "", 0);
+}
+
+/* the deep end opens, or shuts (HOME held a second). It is kept with the settings */
+static void deep_end(uint32_t open)
+{
+    ui.under = (uint8_t)(open != 0u);
+    set.rsv[0] = ui.under;
+    set_dirty = 1;
+    if (!ui.under) {                     /* MOTION is out of reach now: its hands let go, and their knobs go back where yours are */
+        uint32_t i;
+        for (i = 0; i < 4u; i++)
+            if (ui.mo[i].depth && ui.mo[i].p < TM_NPARAM)
+                want_par[ui.mo[i].p] = set.par[ui.mo[i].p];
+        hands_off();
+    }
+    if (!ui.under && IS_DEEP(ui.page))
+        ui.page = PG_FIELD;
+    shout(ui.under ? "THE DEEP END" : "BACK ON THE SURFACE", ui.under ? "(MIND THE STEP)" : "(HOW LOVELY)", 0);
+    say(ui.under ? "DEEP END" : "SURFACE", ui.under ? "OPEN" : "SHUT", 0);
+}
+
+/* the room's gestures: MUTATE (one step of a kept pattern changes, now), FREEZE (the weather stands) */
+static void gesture_mutate(void)
+{
+    uint32_t now = plat_ms();
+    want_mut_v = ON_VOICE ? ui.voice : ui.poke_at && now - ui.poke_at < 8000u ? ui.poke_v : 255u;   /* the voice a page
+                                                 shows; else the one last played or poked, within 8 s; else the engine's */
+    want_mut++;
+    ui.gestures++;
+    touch();
+    say("MUTATE", ON_VOICE ? VOICE_NAME[ui.voice] : "", 0);
+}
+
+static void gesture_freeze(void)
+{
+    want_freeze ^= 1u;
+    ui.gestures++;
+    if (!want_touch)
+        want_touch = 2;
+    shout(want_freeze ? "FREEZE" : "THAW", want_freeze ? "(THE WEATHER WAITS)" : "(AS YOU WERE)", 0);
+    ui.ban_small = 1;
+    say(want_freeze ? "FREEZE" : "THAW", want_freeze ? "THE WEATHER STANDS" : "", 0);
+}
+
+/* a white key, a note: the voice the page shows plays the key's place in the corridor (the bleep where none is shown) */
+static void play_key(uint32_t k, uint32_t now)
+{
+    uint32_t v = ON_VOICE ? ui.voice : TM_V_BLEEP;
+    if (voice_muted(v)) {                    /* muted by a hand or an agent: it says so, and the cast is left alone */
+        ui.key_v = (uint8_t)v;
+        ui.key_n = 0;
+        ui.key_at = now;
+        say(VOICE_NAME[v], "MUTED", 1);
+        return;
+    }
+    nq[nq_w & 7u] = (uint8_t)(0x80u | v << 4 | (k & 15u));
+    nq_w++;
+    ui.keys_played++;
+    ui.lit_until[v] = now + 120u;
+    ui.poke_v = (uint8_t)v;
+    ui.poke_at = now | 1u;
+    if (!want_touch)                     /* an instrument, not a poke: no new decisions, no blip on top of the note */
+        want_touch = 2;
 }
 
 static void go_page(uint32_t page)
@@ -1354,6 +1645,12 @@ static void go_page(uint32_t page)
 
 /* MOTION: one slow hand. It moves a knob around where the hand left it, by up to half its way */
 #define MO ui.mo[ui.mo_sel]
+static int motion_may(uint32_t p)          /* a slow hand never takes a choice, the clock, the room's macros or PATIENCE (a vibe's) */
+{
+    return p != P_SEED && p < TM_NPARAM && !par_zones(p) && p != TM_P_TEMPO && p != TM_P_DEPTH && p != TM_P_HEAT
+           && p != TM_P_SPIN && p != TM_P_GRAVITY && p != TM_P_PATIENCE;
+}
+
 static uint32_t motion_has(uint32_t p)    /* the hand on this knob, or 4 */
 {
     uint32_t i;
@@ -1379,7 +1676,7 @@ static void motion_aim(uint32_t p)
 
 static void motion_turn(uint32_t k, int32_t e)
 {
-    static const char *const NAME[4] = {"RATE", "DEPTH", "SHAPE", "AIM"};
+    static const char *const NAME[4] = {"SPEED", "SWAY", "WAVE", "AIM"};
     char t[24];
     touch();
     ui.hand_ms = plat_ms();
@@ -1399,7 +1696,7 @@ static void motion_turn(uint32_t k, int32_t e)
         uint32_t p = MO.p == P_SEED ? 0u : MO.p, n = 0;
         do
             p = (p + (e > 0 ? 1u : TM_NPARAM - 1u)) % TM_NPARAM;
-        while ((par_zones(p) || p == TM_P_TEMPO || motion_has(p) < 4u) && ++n < TM_NPARAM);    /* nor is the clock */
+        while ((!motion_may(p) || motion_has(p) < 4u) && ++n < TM_NPARAM);    /* nor is the clock */
         motion_aim(p);
         par_name(p, t);
     }
@@ -1415,7 +1712,7 @@ static void motion_run(uint32_t now)
         return;
     for (i = 0; i < 4u; i++) {
         p = ui.mo[i].p;
-        if (p == P_SEED || p >= TM_NPARAM || !ui.mo[i].depth)
+        if (!motion_may(p) || !ui.mo[i].depth)     /* one clock: whatever aimed it, no hand moves the tempo (nor a macro) */
             continue;
         was = ui.mo[i].ph;                   /* 0.05 .. 8 Hz: the phase is 2^32 a round */
         ui.mo[i].ph += (uint32_t)((float)dt * 4294967.296f * 0.05f * fm_exp2f(0.0732f * (float)ui.mo[i].rate));
@@ -1435,7 +1732,7 @@ static void motion_run(uint32_t now)
 static void motion_take(void)
 {
     uint32_t p = ui.turn_p, i;
-    if (!ui.turn_until || p == P_SEED || p >= TM_NPARAM || par_zones(p) || p == TM_P_TEMPO)
+    if (!ui.turn_until || !motion_may(p))
         return;
     if ((i = motion_has(p)) < 4u) {
         ui.mo_sel = i;
@@ -1457,6 +1754,9 @@ static void vibes_turn(uint32_t k, int32_t e)
     static const char *const PACE_NAME[6] = {"8 BARS", "16 BARS", "32 BARS", "64 BARS", "128 BARS", "HOLD"};
     static const char *const BLEED_NAME[5] = {"CUT ON THE ONE", "4 BARS", "8 BARS", "16 BARS", "32 BARS"};
     int32_t d, lim = k == 3u ? 3 : 2;
+    ui.hand_ms = plat_ms();                  /* PACE, BLEED and the cursor are hands too: the page stays, the itch drains */
+    if (!want_touch)
+        want_touch = 2;
     if (k == 0u) {                           /* a crossing under way: the hand moves it. Else the temper */
         if (eng.x_on)
             want_scrub = (int8_t)(want_scrub + (e > 0 ? 1 : -1));
@@ -1476,7 +1776,7 @@ static void vibes_turn(uint32_t k, int32_t e)
         jr_bleed = (uint8_t)(jr_bleed + d < 0 ? 0 : jr_bleed + d > 4 ? 4 : jr_bleed + d);
         say("BLEED", BLEED_NAME[jr_bleed], 0);
     } else {
-        int32_t c = vibe_cur != 255u ? vibe_cur : rit_on ? (int32_t)NVIBE + 2 : vibe_now == 255u ? 1 : (int32_t)vibe_now;
+        int32_t c = vibe_cur != 255u ? vibe_cur : rit_on ? (int32_t)SLOT_RITUAL : vibe_now == 255u ? 1 : (int32_t)vibe_now;
         vibe_cur = (uint8_t)((c + d + (int32_t)NVIBE + 4) % ((int32_t)NVIBE + 4));
         vibe_cur_at = plat_ms();
     }
@@ -1491,6 +1791,10 @@ static void journey_run(uint32_t now)
         if (flowed[i]) {                     /* a crossing moved it: the knob is there now, and a turn goes on from there */
             flowed[i] = 0;
             set.par[i] = want_par[i];
+            if (anchor_flow_until && now < anchor_flow_until) {    /* an anchor's: the hand's, as a turned knob is (RITUAL keeps it) */
+                mine[i] = 2;
+                vibe_touched = 1;
+            }
         }
     if (vibe_cur != 255u && now - vibe_cur_at >= 500u) {
         uint32_t k = vibe_cur;
@@ -1534,7 +1838,7 @@ static void input(void)
             char t[24];
             do
                 p = (p + (e > 0 ? TM_VP_N : TM_NPARAM - TM_VP_N)) % TM_NPARAM;
-            while ((par_zones(p) || motion_has(p) < 4u) && ++n < TM_NPARAM && ((p = (p + 1u) % TM_NPARAM), 1));
+            while ((!motion_may(p) || motion_has(p) < 4u) && ++n < TM_NPARAM && ((p = (p + 1u) % TM_NPARAM), 1));     /* nor the clock, as K4 has it */
             motion_aim(p);
             t[0] = 0;
             par_name(p, t);
@@ -1565,18 +1869,39 @@ static void input(void)
     for (k = 0; k < NB; k++)
         if (down >> k & 1u) {
             ui.down_at[k] = now;
-            touch();
+            if (k == B_HOME || (k == B_LFO && !ui.under)) {    /* HOME's hold and FREEZE: a hand, no new decisions */
+                ui.hand_ms = now;
+                if (!want_touch)
+                    want_touch = 2;
+            } else
+                touch();
         }
-    if (down >> B_HOME & 1u) {               /* HOME is home; from home, again is the vibes */
-        ui.page = (uint8_t)(ui.page == PG_FIELD ? PG_VIBES : PG_FIELD);
-        say(PAGE_NAME[ui.page], ui.page == PG_VIBES ? "KEYS OR ANY KNOB" : "", 0);
+    if (down >> B_HOME & 1u)
+        ui.home_used = 0;
+    if ((btn >> B_HOME & 1u) && !ui.home_used && now - ui.down_at[B_HOME] >= 1000u) {   /* held a second: the deep end */
+        ui.home_used = 1;
+        deep_end(!ui.under);
     }
-    if (down >> B_SEL & 1u)
-        go_page(PG_AGENTS);
+    if ((up >> B_HOME & 1u) && !ui.home_used) {      /* a tap: HOME is home; from home, again is the vibes */
+        ui.page = (uint8_t)(ui.page == PG_FIELD ? PG_VIBES : PG_FIELD);
+        say(PAGE_NAME[ui.page], ui.page == PG_VIBES ? "SEL+KEY OR ANY KNOB" : "", 0);
+    }
+    if (down >> B_SEL & 1u)                  /* SEL is a modifier: held, a white key is the page's (MIX mutes, VIBES loads) */
+        ui.sel_used = 0;
+    if ((up >> B_SEL & 1u) && !ui.sel_used && now - ui.down_at[B_SEL] < 500u) {
+        if (ui.under)
+            go_page(PG_AGENTS);
+        else
+            gesture_mutate();
+    }
     if (down >> B_LFO & 1u) {
-        go_stack(3);
-        if (ui.page == PG_MOTION)
-            motion_take();
+        if (!ui.under)                       /* the deep end shut: LFO is FREEZE */
+            gesture_freeze();
+        else {
+            go_stack(3);
+            if (ui.page == PG_MOTION)
+                motion_take();
+        }
     }
     if (down >> B_ARP & 1u)
         go_stack(1);
@@ -1590,9 +1915,15 @@ static void input(void)
         go_page(PG_MOD);
     if ((down & (1u << B_OCTDN | 1u << B_OCTUP)) && ui.page != PG_MIX)
         go_page(PG_MIX);
-    else if (down >> B_OCTDN & 1u) {         /* on MIX: OCT- takes everything out, OCT+ lets everything back */
-        want_off = 0xFFu;
-        say("ALL OUT", "KEYS BRING IN", 0);
+    else if (down >> B_OCTDN & 1u) {         /* on MIX: SEL+OCT- takes everything out, OCT+ lets everything back */
+        /* Evan taps OCT- twice to reach MIX, and the second took everything out: the kick gone for two minutes with no
+         * idea why (sessions of 2026-12-14). Bare, it only says how */
+        if (btn >> B_SEL & 1u) {
+            ui.sel_used = 1;
+            want_off = 0xFFu;
+            say("ALL OUT", "SEL+KEY: BACK IN", 0);
+        } else
+            say("MIX", "SEL+OCT-: ALL OUT", 0);
     } else if (down >> B_OCTUP & 1u) {
         want_off = 0;
         say("ALL BACK", "", 0);
@@ -1636,7 +1967,10 @@ static void input(void)
                  | 1u << B_EDIT | 1u << B_ENV | 1u << B_GLO | 1u << B_REC | 1u << B_PLAY | 1u << B_OCTDN | 1u << B_OCTUP))
         say("NOTHING HERE", "YET", 1);
 
-    /* keys: black is an agent, white a voice. On ARP every key is a note: the bleep plays it and the arp stands on it */
+    /* keys. On ARP every key is a note: the bleep plays it and the arp stands on it. Anywhere else a white key is a note
+     * in the machine's key, played by the voice the page shows (the bleep where none is shown: tm_play); held under SEL it
+     * is the page's (MIX mutes, VIBES loads, the voice pages pick, elsewhere the voice speaks once). Black keys are agents
+     * (held over a white key: on that voice) and the room's gestures: MUTATE, ANCHOR (held), FREEZE, DROP (held) */
     down = keys & ~ui.keys;
     up = ui.keys & ~keys;
     if (ui.page == PG_ARP) {
@@ -1651,51 +1985,104 @@ static void input(void)
                 say("ARP ON", NOTE[k % 12u], 0);
             }
         down = up = 0;
+        ui.agent = ui.agent_key = -1;        /* a black key held on the way here is let go here, unseen: its agent would stay on every white key */
+        want_drop = 0;
+        ui.anchor_at = 0;
     }
     for (k = 0; k < sizeof BLACK; k++) {
+        static const int8_t BK[11] = {0, 1, 2, 3, 4, -1, -2, -3, 3, -4, 0};     /* an agent; -1 MUTATE, -2 ANCHOR, -3 FREEZE, -4 DROP */
+        int g = BK[k];
         if (down >> BLACK[k] & 1u) {
-            ui.agent = (int8_t)(k % TM_NAGENT);
-            ui.agent_key = (int8_t)BLACK[k];
-            ui.agent_used = 0;
-            touch();
-            say(AGENT_NAME[ui.agent], "> ?", 0);
+            if (g >= 0) {
+                ui.agent = (int8_t)g;
+                ui.agent_key = (int8_t)BLACK[k];
+                ui.agent_used = 0;
+                touch();
+                say(AGENT_NAME[ui.agent], "> ?", 0);
+            } else if (g == -1)
+                gesture_mutate();
+            else if (g == -2) {
+                ui.anchor_at = now | 1u;
+                ui.anchor_done = 0;
+                say("THIS ONE?", "HOLD IT", 0);
+            } else if (g == -3)
+                gesture_freeze();
+            else {
+                want_drop = 1;
+                ui.gestures++;
+                if (!want_touch)
+                    want_touch = 2;
+                say("DROP", "THE KICK WAITS FOR YOU", 0);
+            }
         }
-        if ((up >> BLACK[k] & 1u) && ui.agent_key == (int8_t)BLACK[k]) {
-            if (!ui.agent_used)
-                send_agent((uint32_t)ui.agent, -1);
-            ui.agent = ui.agent_key = -1;
+        if (up >> BLACK[k] & 1u) {
+            if (g >= 0 && ui.agent_key == (int8_t)BLACK[k]) {
+                if (!ui.agent_used)
+                    send_agent((uint32_t)ui.agent, -1);
+                ui.agent = ui.agent_key = -1;
+            } else if (g == -2) {
+                if (!ui.anchor_done)
+                    say("THIS ONE", "HOLD IT LONGER", 1);
+                ui.anchor_at = 0;
+            } else if (g == -4)
+                want_drop = 0;
         }
     }
+    if (ui.anchor_at && !ui.anchor_done && now - ui.anchor_at >= 700u) {     /* held: THIS ONE */
+        ui.anchor_done = 1;
+        ui.gestures++;
+        if (eng.x_on || eng.swap)            /* a set bleeds in or waits to land: the engine would refuse it */
+            say("NOT NOW", "A SET IS COMING", 1);
+        else {
+            for (k = 0; k < TM_NPARAM; k++)
+                anchor_was[k] = set.par[k];
+            want_anchor++;
+        }
+        if (!want_touch)
+            want_touch = 2;
+    }
+    if (want_drop || (ui.anchor_at && !ui.anchor_done))     /* a gesture held is a hand: the page stays */
+        ui.hand_ms = now;
     for (k = 0; k < sizeof WHITE; k++)
         if (down >> WHITE[k] & 1u) {
             if (ui.agent >= 0) {
                 send_agent((uint32_t)ui.agent, (int32_t)(k % TM_NV));
                 ui.agent_used = 1;
-            } else if (ui.page == PG_VIBES) {
-                if (k < NVIBE + 4u)
-                    vibe_load(k);
-            } else if (ui.page == PG_MIX) {  /* on MIX a white key takes its voice out, and lets it back */
-                want_off ^= (uint8_t)(1u << k % 8u);
-                touch();
-                say(k % 8u < TM_NV ? VOICE_NAME[k % 8u] : "WORLD", want_off >> k % 8u & 1u ? "MUTED" : "BACK", 0);
-            } else {
-                send_agent(TM_A_CHORD, (int32_t)(k % TM_NV));    /* alone: the voice speaks once */
-                if (ON_VOICE)     /* and on VOICE and MOD it is the one they show */
+            } else if (btn >> B_SEL & 1u) {  /* SEL held: the key is the page's */
+                ui.sel_used = 1;
+                if (ui.page == PG_VIBES) {
+                    if (k < NVIBE + 4u)
+                        vibe_load(k);
+                } else if (ui.page == PG_MIX) {     /* on MIX it takes its voice out, and lets it back */
+                    want_off ^= (uint8_t)(1u << k % 8u);
+                    touch();
+                    say(k % 8u < TM_NV ? VOICE_NAME[k % 8u] : "WORLD", want_off >> k % 8u & 1u ? "MUTED" : "BACK", 0);
+                } else if (ON_VOICE) {      /* the voice the page shows: the keys play it */
+                    touch();
                     pick_voice(k % TM_NV);
-            }
+                } else {
+                    send_agent(TM_A_CHORD, (int32_t)(k % TM_NV));    /* the voice speaks once */
+                    ui.poke_v = (uint8_t)(k % TM_NV);
+                    ui.poke_at = now | 1u;
+                }
+            } else
+                play_key(k, now);
         }
 
     events(now);
-    for (k = 0; k < sizeof WHITE; k++)       /* a voice that spoke lights its keys; a held agent lights them all */
-        if (ui.agent >= 0 || (ui.page == PG_MIX ? !(want_off >> k % 8u & 1u) : now < ui.lit_until[k % TM_NV]))
+    for (k = 0; k < sizeof WHITE; k++)       /* a key held lights; under SEL a voice that spoke lights its keys (on MIX: those in); a held agent all */
+        if ((keys >> WHITE[k] & 1u) || ui.agent >= 0 || ((btn >> B_SEL & 1u)
+            && (ui.page == PG_MIX ? !(want_off >> k % 8u & 1u) : now < ui.lit_until[k % TM_NV])))
             lit |= 1u << WHITE[k];
     pages = ui.page == PG_MOTION ? 1u << B_LFO : ui.page == PG_VIBES ? 1u << B_HOME : ui.page == PG_SPACE2 || ui.page == PG_ESEND || ui.page == PG_CSEND ? 1u << B_FX : ui.page == PG_ARP ? 1u << B_ARP
             : ui.page == PG_FIELD ? 1u << B_HOME : ui.page == PG_AGENTS ? 1u << B_SEL : ui.page == PG_DRIFT ? 1u << B_LFO
             : ui.page == PG_PATTERN || ui.page == PG_HITS || ui.page == PG_RATCHET ? 1u << B_SEQ : ui.page == PG_SPACE ? 1u << B_FX : ui.page == PG_LOW || ui.page == PG_BASS ? 1u << B_ARP
-            : ui.page == PG_FLOOR || ui.page == PG_SCRUNCH ? 1u << B_GLO : ui.page == PG_WORLD ? 1u << B_REC : ui.page == PG_VOICE ? 1u << B_EDIT : ui.page == PG_MIX ? 1u << B_OCTUP | 1u << B_OCTDN : 1u << B_ENV;
+            : ui.page == PG_FLOOR || ui.page == PG_SCRUNCH ? 1u << B_GLO : ui.page == PG_WORLD ? 1u << B_REC : ui.page == PG_VOICE || ui.page == PG_SOUND ? 1u << B_EDIT : ui.page == PG_MIX ? 1u << B_OCTUP | 1u << B_OCTDN : 1u << B_ENV;
     ui.btn = btn;
     ui.keys = keys;
     plat_glow(1);
+    if (!ui.under && want_freeze)            /* FREEZE is LFO's while the deep end is shut: it stays lit */
+        pages |= 1u << B_LFO;
     plat_leds(pages | (set_dirty ? 1u << B_SAVE : 0u) | (want_run ? (ui.kick_at && now - ui.kick_at < 70u ? 1u << B_PLAY : 0u) : (now / 500u & 1u) << B_PLAY), lit);
 }
 
@@ -1750,10 +2137,13 @@ static void draw_header(uint32_t now)
         cv_text(10, 4, &FONT_B, CALL_NAME[ui.call], K_AMBER);
     } else {
         {
-            uint32_t pos = 0, b = 0, n = stack_of(ui.page, &pos, &b), k;
+            uint32_t pos = 0, b = 0, n = stack_of(ui.page, &pos, &b), k, d = 0;
             int32_t x = cv_text(10 + off_grid(90), 4, &FONT_B, PAGE_NAME[ui.page], C_WHITE) + 6;
-            for (k = 0; k < n; k++)              /* a dot a page behind this button; the lit one is this */
-                cv_rect(x + (int32_t)k * 6, 10, 4, 4, k == pos ? C_WHITE : C_DIM);
+            for (k = 0; k < n; k++)              /* a dot a page behind this button; the lit one is this (the deep end's only while it is open) */
+                if (ui.under || !IS_DEEP(STACK[b][k]))
+                    cv_rect(x + (int32_t)(d++) * 6, 10, 4, 4, k == pos ? C_WHITE : C_DIM);
+            if (ui.under)                        /* the deep end is open: a step down by the name */
+                cv_rect(x + (int32_t)d * 6 + 2, 13, 6, 1, K_AMBER), cv_rect(x + (int32_t)d * 6 + 7, 13, 1, 4, K_AMBER);
         }
         t[0] = 0;
         if (!want_run || eng.wall > 0.3f || eng.rise > 0.3f || eng.brk > 0.5f) {     /* the floor's own drama outranks the arc */
@@ -1817,6 +2207,37 @@ static void draw_plate(int32_t y0, int32_t h, int names)
     }
 }
 
+static void body(uint32_t v, int32_t cx, int32_t cy, int32_t scale, uint32_t now);
+
+/* a knob as the engine reads it now, in hundredths (what the hand set and what the weather adds); -1 for the seed */
+static int32_t live_of(uint32_t p)
+{
+    return p == P_SEED || p >= TM_NPARAM ? -1 : (int32_t)(tm_live(&eng, (int)p) * 100.0f + 0.5f);
+}
+
+/* the weather's mark: where the engine has the knob, in the knob's own units, when that is not where the hand left it.
+   set.par is the main loop's alone (the audio path reads want_par), so the value is lent to par_text and given back */
+static int32_t weather_mark(uint32_t p, char *t)
+{
+    int32_t lv = live_of(p);
+    char a[24];
+    uint8_t was;
+    t[0] = 0;
+    if (lv < 0 || par_zones(p) || lv == (int32_t)set.par[p] || (motion_has(p) < 4u && ui.mo[motion_has(p)].depth && want_run))
+        return -1;                       /* (MOTION's own mark wins where it is drawn; a hand let go leaves none) */
+    if (lv > 100)
+        lv = 100;
+    was = set.par[p];
+    par_text(p, a);
+    set.par[p] = (uint8_t)lv;
+    t[0] = '~';
+    par_text(p, t + 1);
+    set.par[p] = was;
+    if (text_same(a, t + 1))             /* the same in its units: nothing to show */
+        return t[0] = 0, -1;
+    return lv;
+}
+
 static void draw_knobs(void)
 {
     uint32_t i;
@@ -1825,11 +2246,17 @@ static void draw_knobs(void)
         uint32_t p = page_par(i);
         int32_t x = 10 + (int32_t)i * 57;
         const char *why = p == P_SEED ? 0 : needs(p);
+        char w[24];
+        int32_t lv = p == P_SEED ? -1 : weather_mark(p, w), ex;
         cv_text(x, 100, &FONT_T, par_label(p), C_GRAY);
         par_text(p, t);
-        cv_text(x, 112, &FONT_XS, why ? why : t, why ? K_WHY : C_WHITE);
+        ex = cv_text(x, 112, &FONT_XS, why ? why : t, why ? K_WHY : C_WHITE);
+        if (lv >= 0 && !why)             /* the weather has it elsewhere: where, by the value and on the bar */
+            cv_text(ex + 2, 116, &FONT_T, w, K_SEA);
         cv_rect(x, 132, 50, 3, C_LINE);
         cv_rect(x, 132, p == P_SEED ? (int32_t)set.seed * 50 / 999 : (int32_t)set.par[p] / 2, 3, accent());
+        if (lv >= 0)
+            cv_rect(x + lv / 2, 130, 1, 7, K_SEA);
         if (motion_has(p) < 4u && ui.mo[motion_has(p)].depth && want_run)     /* a slow hand is on this one: where it has it now */
             cv_rect(x + ui.mo[motion_has(p)].now / 2 - 1, 129, 3, 9, C_WHITE);
     }
@@ -1845,7 +2272,7 @@ static void draw_mix(void)
     for (i = 0; i < (ui.page == PG_MIX ? 8u : 7u); i++) {
         int32_t x = 2 + (int32_t)i * 30, v = i < TM_NV ? set.par[strip_par(i)] : 50, h = v * 80 / 100;
         int off = want_off >> i & 1u, hot = i < TM_NV && now < ui.lit_until[i];
-        cv_text(x, 2, &FONT_T, i < TM_NV ? VOICE_NAME[i] : "WORLD", off ? C_DIM : hot ? C_WHITE : C_GRAY);
+        cv_text(x, 2, &FONT_T, i < TM_NV ? VOICE_TAB[i] : "WORLD", off ? C_DIM : hot ? C_WHITE : C_GRAY);
         cv_rect(x, 16, 26, 82, C_LINE);
         cv_rect(x + 1, 17, 24, 80, C_BLACK);
         if (off)
@@ -1854,13 +2281,19 @@ static void draw_mix(void)
             cv_rect(x + 2, 97 - h, 22, h, hot ? C_WHITE : i < TM_NV ? accent() : C_DIM);
         if (i < TM_NV)                       /* the mark: as the machine has it */
             cv_rect(x, 97 - (int32_t)par0(strip_par(i)) * 80 / 100, 26, 1, C_GRAY);
+        if (i < TM_NV) {                     /* the weather's: where the engine has it now; and the voice, as in the room */
+            int32_t lv = live_of(strip_par(i));
+            if (lv >= 0 && lv != v)
+                cv_rect(x + 1, 97 - lv * 80 / 100, 24, 2, K_SEA);
+            body(i, x + 13, 26, 2, now);
+        }
         if (i < TM_NV) {
             int_text(v, t);
             cv_text(x, 102, &FONT_XS, t, off ? C_DIM : C_WHITE);
         }
         cv_text(x, 120, &FONT_T, KNOB[i], C_GRAY);
     }
-    cv_text(2, 133, &FONT_T, ui.page == PG_MIX ? "KEYS MUTE   OCT-: ALL OUT   OCT+: ALL BACK" : ui.page == PG_ESEND
+    cv_text(2, 133, &FONT_T, ui.page == PG_MIX ? "SEL+KEY: MUTE  SEL+OCT-: ALL OUT  OCT+: BACK" : ui.page == PG_ESEND
             ? "INTO THE ECHO. THE MARK: AS IT WAS BUILT" : "INTO THE CAVERN. THE MARK: AS IT WAS BUILT", C_DIM);
 }
 
@@ -1888,7 +2321,7 @@ static void draw_traces(int32_t y0, int32_t row_h, int labels)
 /* PATTERN: this bar, a row a voice, a column a 16th. The itch shows: the tick's steps slide, the hats' go */
 static void draw_grid(void)
 {
-    static const char *const ROW[5] = {"KICK", "HATS", "TICK", "BLEEP", "CHORD"};
+    static const char *const ROW[5] = {"KICK", "HATS", "TICK", "BLEEP", "MATTER"};
     uint32_t r, s, play = (eng.step + 15u) % 16u;
     int32_t slide = (int32_t)(tm_tick_off(&eng) * 12.0f);
     for (r = 0; r < 5u; r++) {
@@ -1983,12 +2416,12 @@ static void draw_floor(void)
     cv_text(4, 0, &APP_BIG_FONT, t, C_WHITE);
     cv_text(4 + text_w(&APP_BIG_FONT, t) + 6, 14, &FONT_T, "BPM", C_GRAY);
     cv_rect(120, 6, 110, 8, C_LINE);         /* how hard it hits the ceiling right now */
-    cv_rect(120, 6, (int32_t)((eng.drive_now - 1.0f) * 44.0f), 8, eng.wall > 0.3f ? K_RED : accent());
+    cv_rect(120, 6, (int32_t)((eng.drive_now * (1.0f / TM_ROOM) - 1.0f) * 44.0f), 8, eng.wall > 0.3f ? K_RED : accent());   /* TM_ROOM: the core's own trim is not drive */
     cv_text(120, 18, &FONT_T, "DRIVE", C_GRAY);
     cv_text(4, 44, &FONT_T, "STAB", C_GRAY);
     cv_text(4, 76, &FONT_T, "CLAP", C_GRAY);
     for (s = 0; s < 16u; s++) {
-        int32_t x = 44 + (int32_t)s * 12, n = (int32_t)eng.st_note[s] - 44;
+        int32_t x = 44 + (int32_t)s * 12, n = (int32_t)eng.st_note[s] - 41;     /* 40..60 now: the stab's root is the sub's (E2 the lowest) */
         cv_rect(x, 36, 10, 26, s == play ? C_DIM : C_LINE);
         if (eng.st_mask >> s & 1u)           /* higher notes sit higher; the flat second is red */
             cv_rect(x + 1, 56 - n, 8, 5, eng.st_note[s] == 46u ? K_RED : accent());
@@ -2028,7 +2461,7 @@ static void draw_tabs(void)
     uint32_t i;
     for (i = 0; i < TM_NV; i++) {
         int32_t x = 4 + (int32_t)i * 34;
-        cv_text(x, 2, &FONT_T, VOICE_NAME[i], i == ui.voice ? C_WHITE : eng.mute[i] > 0 ? K_WHY : C_DIM);
+        cv_text(x, 2, &FONT_T, VOICE_TAB[i], i == ui.voice ? C_WHITE : eng.mute[i] > 0 ? K_WHY : C_DIM);
         if (i == ui.voice)
             cv_rect(x, 15, 28, 2, accent());
         if (i >= TM_V_PAD && !eng.cast_free) {   /* the arranger: how far in it is, and which way it is going; HELD by your hand */
@@ -2054,6 +2487,113 @@ static void sound_axis(int32_t x0, int32_t y0, int32_t w, const char *a, const c
     cv_rect(x0, y0, w, 1, C_LINE);
     cv_text(x0, y0 + 3, &FONT_T, a, C_DIM);
     cv_text(x0 + w - text_w(&FONT_T, b), y0 + 3, &FONT_T, b, C_DIM);
+}
+
+/* MATTER's picture on SOUND, a kind each: what its four do, from the engine's own mappings */
+static void draw_matter(uint32_t z, float k0, float k1, float k2, float k3, uint16_t acc)
+{
+    int32_t x, px = 0, py = 0, ny;
+    char t[16];
+    if (z == TM_MK_GHOST) {          /* the impulse, never heard (dim), then its repeats: REPEATS long, SMEAR wide, DARKNESS dim */
+        float fb = 0.25f + 0.7f * k1, h = 1.0f;
+        cv_rect(12, 40, 1, 40, C_DIM);
+        for (x = 1; x < 8; x++) {
+            int32_t w = 1 + (int32_t)(6.0f * k2), hh;
+            h *= fb;
+            hh = (int32_t)(40.0f * h) + 1;
+            cv_rect(12 + x * 27 - w / 2, 80 - hh, w, hh, k3 > 0.5f && x > 2 ? C_HI : acc);
+        }
+        cv_rect(10, 80, 220, 1, C_LINE);
+        cv_text(10, 84, &FONT_T, "NEVER DRY", C_DIM);
+        cv_text(230 - text_w(&FONT_T, "3/16"), 84, &FONT_T, "3/16", C_DIM);
+    } else if (z == TM_MK_INTERF) {  /* two seconds of the beat: SEPARATE how many, SQUEEZE how square */
+        float dl = 0.3f * fm_exp2f(5.7f * k0);
+        for (x = 0; x <= 220; x++) {
+            float tt = (float)x / 110.0f, c = fm_fabsf(fm_sin_turns(0.5f * dl * tt + 0.25f)), y;
+            y = fm_tanhf(c * (1.0f + 7.0f * k3)) / fm_tanhf(1.0f + 7.0f * k3);
+            y *= 1.0f - 0.3f * k1 * fm_fabsf(fm_sin_turns(0.31f * dl * tt));
+            ny = 80 - (int32_t)(45.0f * y);
+            if (x)
+                cv_line(10 + px, py, 10 + x, ny, acc);
+            px = x;
+            py = ny;
+        }
+        cv_rect(10, 80, 220, 1, C_LINE);
+        int_text((int32_t)(dl * 10.0f + 0.5f), t); text_cat(t, "/10 HZ");
+        cv_text(230 - text_w(&FONT_T, t), 84, &FONT_T, t, C_DIM);
+    } else if (z == TM_MK_RESON) {   /* the bank's four modes: MATERIAL moves them to a bar's, DAMP shortens the high ones */
+        static const float BAR[4] = {1.0f, 2.756f, 5.404f, 8.933f}, IV[4] = {1.0f, 1.26f, 1.5f, 1.89f}, SP[4] = {0.0f, 0.25f, -0.4f, 0.6f};
+        for (x = 0; x < 4; x++) {
+            float r = (IV[x] + k0 * (BAR[x] - IV[x])) * fm_exp2f(2.0f * (k3 - 0.5f) * SP[x]);
+            int32_t nx = 10 + (int32_t)(fm_log2f(fm_maxf(r, 0.5f)) * 60.0f), hh = (int32_t)(50.0f / (1.0f + 6.0f * k2 * (float)x));
+            cv_rect(nx, 80 - hh, 2, hh, x ? acc : C_HI);
+        }
+        cv_rect(10, 80, 220, 1, C_LINE);
+        cv_rect(10, 84, (int32_t)(4.0f * fm_exp2f(3.5f * k1)) + 1, 3, C_GRAY);     /* STRIKE: the burst's length */
+    } else if (z == TM_MK_FM) {      /* the pitch as it falls (DROP) over 200 ms; EDGE and GRIT as the line's teeth */
+        float te = 0.008f * fm_exp2f(4.0f * k3);
+        for (x = 0; x <= 220; x += 2) {
+            float tt = (float)x / 220.0f * 0.2f, pf = 1.0f + 5.0f * k3 * fm_exp2f(-tt / te * 1.4427f), y;
+            y = fm_log2f(pf) / 2.6f + 0.15f * k1 * fm_sin_turns((float)x * (0.05f + 0.1f * k0)) + 0.1f * k2 * ((float)(hash_u((uint32_t)x) & 255u) / 128.0f - 1.0f);
+            ny = 78 - (int32_t)(50.0f * fm_clampf(y, -0.1f, 1.0f));
+            if (x)
+                cv_line(10 + px, py, 10 + x, ny, acc);
+            px = x;
+            py = ny;
+        }
+        cv_rect(10, 80, 220, 1, C_LINE);
+        sound_axis(10, 80, 220, "0", "200MS");
+    } else if (z == TM_MK_STRING) {  /* the string as it rings down, BUZZ cutting one side; the drone under it */
+        for (x = 0; x <= 220; x++) {
+            float y = fm_sin_turns((float)x / 14.0f) * fm_exp2f(-(float)x / (40.0f + 120.0f * (1.0f - k1))), cut = 0.6f - 0.55f * k3;
+            if (k3 > 0.01f && y < -cut)
+                y = -cut + 0.12f * (y + cut);
+            ny = 52 - (int32_t)(28.0f * y * (0.6f + 0.4f * k0));
+            if (x)
+                cv_line(10 + px, py, 10 + x, ny, acc);
+            px = x;
+            py = ny;
+        }
+        cv_rect(10, 86 - (int32_t)(8.0f * k2), 220, 1 + (int32_t)(3.0f * k2), k2 > 0.01f ? C_HI : C_LINE);
+    } else if (z == TM_MK_FORMANT) { /* the mouth: three formants on a log axis, 200 Hz to 3.5 kHz, where VOWEL has them */
+        static const float VW[5][3] = {{300, 870, 2240}, {570, 840, 2410}, {730, 1090, 2440}, {530, 1840, 2480}, {270, 2290, 3010}};
+        float pos = fm_clampf(4.0f * k0, 0.0f, 3.999f), fr[3];
+        int32_t j = (int32_t)pos, i;
+        pos -= (float)j;
+        for (i = 0; i < 3; i++)
+            fr[i] = VW[j][i] + pos * (VW[j + 1][i] - VW[j][i]);
+        for (x = 0; x <= 220; x += 2) {
+            float hz = 200.0f * fm_exp2f((float)x / 220.0f * 4.13f), y = 0.0f;
+            for (i = 0; i < 3; i++) {
+                float d = fm_log2f(hz / fr[i]) * 6.0f;
+                y += (i == 0 ? 1.0f : i == 1 ? 0.7f : 0.35f) / (1.0f + d * d);
+            }
+            ny = 80 - (int32_t)(45.0f * fm_minf(1.0f, y));
+            if (x)
+                cv_line(10 + px, py, 10 + x, ny, acc);
+            px = x;
+            py = ny;
+        }
+        sound_axis(10, 80, 220, "200", "3.5K");
+    } else if (z == TM_MK_EROSION) { /* how it comes in over FADE IN: a worn line, wandering by WANDER, dust by AGE */
+        float att = 0.2f * fm_exp2f(7.0f * k2);
+        for (x = 0; x <= 220; x += 2) {
+            float tt = (float)x / 220.0f * 30.0f, y = fm_minf(1.0f, tt / att);
+            uint32_t hsh = hash_u((uint32_t)x * 977u);
+            y *= 1.0f + 0.15f * k1 * fm_sin_turns((float)x / 37.0f);
+            if ((hsh & 255u) < (uint32_t)(40.0f * k3 * k3))
+                y *= 0.15f;              /* a dropout */
+            ny = 80 - (int32_t)(45.0f * fm_clampf(y, 0.0f, 1.1f));
+            if (x)
+                cv_line(10 + px, py, 10 + x, ny, acc);
+            if ((hsh >> 8 & 255u) < (uint32_t)(200.0f * k0))
+                cv_rect(10 + x, 80 - (int32_t)(hsh >> 16 & 31u), 1, 1, C_DIM);
+            px = x;
+            py = ny;
+        }
+        sound_axis(10, 80, 220, "0", "30S");
+    } else                           /* VOID: there is nothing to draw */
+        cv_text(120 - text_w(&FONT_T, "NOTHING") / 2, 50, &FONT_T, "NOTHING", C_DIM);
 }
 
 static void draw_sound(void)
@@ -2107,26 +2647,10 @@ static void draw_sound(void)
         cv_text(150, 22, &FONT_T, PFILT_NAME[par_zone(TM_DP(TM_V_PAD, 3))], C_GRAY);
         int_text((int32_t)(4.0f * fm_exp2f(4.0f * (k2 - 0.5f)) + 0.5f), t); text_cat(t, " CENTS");
         cv_text(150, 80, &FONT_T, t, C_DIM);
-    } else if (v == TM_V_CHORD) {    /* the combs' teeth on the root and the fifth, the notes bent by METAL, the way in */
-        float fb = 0.6f + 0.37f * k0;
-        static const float MR[4] = { 0.0f, 0.062f, -0.094f, 0.17f }, IV[4] = { 1.0f, 1.19f, 1.5f, 2.0f };
-        for (x = 0; x <= 150; x++) {
-            float c1 = fm_sin_turns((float)x / 30.0f), c2 = fm_sin_turns((float)x / 20.0f), g;
-            g = k0 * (1.0f - fb) / fm_maxf(0.04f, 1.0f - fb * (0.5f + 0.25f * (c1 + c2)));
-            ny = (int32_t)(40.0f * fm_clampf(g, 0.0f, 1.0f));
-            if (ny)
-                cv_rect(10 + x, 70 - ny, 1, ny, C_LINE);
-        }
-        for (x = 0; x < 4; x++) {
-            int32_t nx = 10 + (int32_t)(fm_log2f(IV[x] * (1.0f + k1 * MR[x])) * 140.0f);
-            cv_rect(nx, 26, 1, 44, x && k1 > 0.01f ? acc : C_HI);
-        }
-        cv_rect(10, 70, 150, 1, C_LINE);
-        cv_text(10, 74, &FONT_T, k0 > 0.01f ? "HOLLOW" : "DRY", C_GRAY);
-        cv_line(170, 70, 170 + (int32_t)(50.0f * k2) + 1, 30, acc);      /* SWELL */
-        cv_line(170 + (int32_t)(50.0f * k2) + 1, 30, 230, 60, C_GRAY);
-        cv_rect(170, 70, 60, 1, C_LINE);
-        deep_text(TM_DP(TM_V_CHORD, 2), t); cv_text(170, 74, &FONT_T, t, acc);
+    } else if (v == TM_V_CHORD) {    /* MATTER: its kind's own shape, drawn from its four */
+        uint32_t z = par_zone((uint32_t)TM_PV(TM_V_CHORD, TM_VP_KIND));
+        cv_text(10, 22, &FONT_T, MT_KIND_NAME[z], acc);
+        draw_matter(z, k0, k1, k2, k3, acc);
     } else if (v == TM_V_SUB) {      /* a slide between two notes in GLIDE's time; the wave as DRIVE shapes it; the kick's dip */
         float tau = 1.0f / (0.004f * fm_exp2f(6.0f * (0.5f - k0)) * 1378.0f), span = 2.0f;
         for (x = 0; x <= 110; x += 2) {
@@ -2228,10 +2752,10 @@ static void draw_voice(void)
         px = x;
         py = ny;
     }
-    cv_text(130, 24, &FONT_T, "TONE", C_GRAY);
+    cv_text(130, 24, &FONT_T, "BRIGHT", C_GRAY);
     cv_line(130, 46, 146 + cut, 46, C_HI);
     cv_line(146 + cut, 46, 160 + cut, 60, C_HI);
-    cv_text(130, 66, &FONT_T, "TUNE", C_GRAY);
+    cv_text(130, 66, &FONT_T, "PITCH", C_GRAY);
     cv_rect(166, 70, 64, 1, C_LINE);
     cv_rect(197, 67, 1, 7, C_DIM);
     cv_rect(166 + tune, 66, 3, 9, ui.voice == TM_V_TICK ? C_DIM : accent());
@@ -2492,7 +3016,7 @@ static void draw_mandala(int32_t cy)
 /* MOTION: the knob it holds, where the hand left it (the mark) and where the slow hand has it now */
 static void draw_motion(void)
 {
-    static const char *const NAME[4] = {"RATE", "DEPTH", "SHAPE", "AIM"};
+    static const char *const NAME[4] = {"SPEED", "SWAY", "WAVE", "AIM"};
     char t[24];
     uint32_t i, p = MO.p;
     int on = p != P_SEED && p < TM_NPARAM;
@@ -2539,7 +3063,7 @@ static void draw_vibes(void)
     float f = eng.x_on && eng.x_len > 0 ? (float)eng.x_pos / (float)eng.x_len : 0.0f;
     for (k = 0; k < NVIBE + 4u; k++) {
         int32_t x = 3 + (int32_t)(k / 6u) * 78, y = 4 + (int32_t)(k % 6u) * 16;
-        int on = k == vibe_now || (k == NVIBE + 2u && rit_on), dead = k == 0u && !vibe_has_back;
+        int on = k == vibe_now || (k == SLOT_RITUAL && rit_on), dead = k == 0u && !vibe_has_back;
         cv_rect(x, y, 76, 14, k == vibe_cur ? C_WHITE : on ? accent() : C_LINE);
         cv_rect(x + 1, y + 1, 74, 12, C_BLACK);
         cv_text(x + 3, y + 3, &FONT_T, VIBE_NAME[k], dead ? C_DIM : on ? C_WHITE : C_GRAY);
@@ -2566,7 +3090,7 @@ static void draw_vibes(void)
     text_cat(t, BLEED_T[jr_bleed]);
     text_cat(t, "  PICK");
     cv_text(3, 118, &FONT_T, t, C_GRAY);
-    cv_text(3, 132, &FONT_T, eng.ten > 0 || eng.hush ? "IT LOST IT. TENDER NOW" : rit_on ? "RITUAL: IT WALKS. A NUDGE STAYS A WHILE" : "A KEY OR K4 PICKS. 1 TAKES IT BACK", C_DIM);
+    cv_text(3, 132, &FONT_T, eng.ten > 0 || eng.hush ? "IT LOST IT. TENDER NOW" : rit_on ? "RITUAL: IT WALKS. A NUDGE STAYS A WHILE" : "SEL+KEY OR K4 PICKS. SEL+1 TAKES IT BACK", C_DIM);
 }
 
 /* ARP: the figure over one bar, low notes low; the answer (an octave under) in amber */
@@ -2616,7 +3140,12 @@ static void draw_strip(void)
             if (v[j] == ' ')
                 v[j] = 0, v[j + 1] = 0;      /* the number alone: there is no room for its unit */
         text_cat(t, v);
-        cv_text(3 + (int32_t)i * 60, 134, &FONT_T, t, C_GRAY);
+        {
+            char w[24];
+            int32_t x = cv_text(3 + (int32_t)i * 60, 134, &FONT_T, t, C_GRAY);
+            if (weather_mark(p, w) >= 0)     /* the weather has it elsewhere */
+                cv_text(x + 1, 134, &FONT_T, w, K_SEA);
+        }
     }
 }
 
@@ -2725,6 +3254,250 @@ static void draw_venn(void)
 
 /* the temper as an eclipse: the angrier it is, the more of the sun is covered. When it loses it the sun is gone and a
  * ring is left; under it the kick's bar as it is played now (white), the steps that rotted (amber) and its children */
+/* THE ROOM (FIELD, and the picture when nobody is at the knobs): the seven voices are bodies in a room the weather moves
+ * through. All of it is the engine's state as it stands: the macros as the engine reads them (DEPTH the far wall, HEAT the
+ * light's tint, SPIN the motes, GRAVITY the floor), the three walks as shafts, the tension as the light, the cast and the
+ * marks a hand left on the bodies; the hats' kept pattern and the stab's ring under them. A struck voice jumps */
+static const struct { int16_t x, y; uint8_t r, rf, ro; } BODY[TM_NV] = {
+    {24, 92, 12, 12, 12}, {56, 84, 10, 10, 10}, {88, 44, 9, 13, 6}, {120, 66, 9, 13, 6},
+    {152, 44, 9, 13, 6}, {184, 32, 8, 11, 5}, {216, 56, 7, 10, 5}};
+
+static uint16_t body_col(uint32_t v)
+{
+    return v == TM_V_KICK ? K_BONE : v == TM_V_SUB ? K_SEA : v == TM_V_PAD ? K_TEAL : v == TM_V_CHORD ? K_AMBER
+         : v == TM_V_BLEEP ? K_PINK : v == TM_V_HATS ? RGB(200, 200, 255) : K_RED;
+}
+
+/* a disc whose bottom h rows are lit and the rest c (room_disc: all of it c) */
+static void room_fill(int32_t cx, int32_t cy, int32_t r, uint16_t c, uint16_t lit, int32_t h)
+{
+    int32_t dy;
+    for (dy = -r; dy <= r; dy++) {
+        int32_t w = (int32_t)fm_sqrtf((float)(r * r - dy * dy) + 0.3f);
+        cv_rect(cx - w, cy + dy, 2 * w + 1, 1, r - dy < h ? lit : c);
+    }
+}
+
+static void room_disc(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+{
+    room_fill(cx, cy, r, c, c, 0);
+}
+
+/* a dotted disc: n pixels of every two by two (one, then the diagonal, then three) */
+static void room_dots(int32_t cx, int32_t cy, int32_t r, uint16_t c, uint32_t n)
+{
+    static const uint8_t ORD[4] = {0, 2, 3, 1};
+    int32_t x, y;
+    for (y = cy - r; y <= cy + r; y++)
+        for (x = cx - r; x <= cx + r; x++)
+            if ((x - cx) * (x - cx) + (y - cy) * (y - cy) <= r * r && ORD[(x & 1) + 2 * (y & 1)] < n)
+                cv_pset(x, y, c);
+}
+
+/* k eighths of a colour */
+static uint16_t eighths(uint16_t c, int32_t k)
+{
+    int32_t r = c >> 11, g = c >> 5 & 63, b = c & 31;
+    return (uint16_t)((r * k / 8) << 11 | (g * k / 8) << 5 | b * k / 8);
+}
+
+/* a body's colour in the room: DEPTH's haze is a dimmer ink on the pad and the hats (a colour chosen, not a pass) */
+static uint16_t room_col(uint32_t v)
+{
+    float D = tm_live(&eng, TM_P_DEPTH);
+    uint16_t c = body_col(v);
+    return v != TM_V_PAD && v != TM_V_HATS ? c : D > 0.76f ? eighths(c, 4) : D > 0.52f ? eighths(c, 6) : c;
+}
+
+static void room_ring(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+{
+    int32_t i, n = 8 * r;
+    for (i = 0; i < n; i++) {
+        float a = (float)i / (float)n;
+        cv_pset(cx + (int32_t)((float)r * fm_sin_turns(a + 0.25f) + 0.5f), cy + (int32_t)((float)r * fm_sin_turns(a) + 0.5f), c);
+    }
+}
+
+/* a voice's body (docs/SWING.md, stage 3). In the cast it is whole and its size is its presence (the arranger's fader;
+ * the larger radius is the front's, in a PEAK only); out of it a ring. The pad is never a ring (it has a floor under every
+ * section): a dark bed, lit from the bottom as far as its filter is open. An entrance of the arranger's own arrives as a
+ * shape and an exit leaves as one: the chord and the bleep in their echo (two rings, then one round the disc), the hats
+ * and the tick dotted (a pixel in four, then two, then all). Struck it jumps and falls back over 90 ms; a hand's hold is
+ * a white mark at its shoulder; a mute is a cross */
+static void body(uint32_t v, int32_t cx, int32_t cy, int32_t scale, uint32_t now)
+{
+    int in = (v < TM_V_PAD || eng.cast_free || (eng.cast >> v & 1u)) && !(v == TM_V_KICK && eng.hand_drop == 1), muted = voice_muted(v);
+    int sh = v < TM_V_PAD || eng.cast_free ? 0 : eng.shape[v];      /* each read once: the engine runs on under us */
+    float cg = v < TM_V_PAD || eng.cast_free ? 1.0f : eng.cast_g[v], th = eng.thin[v], fol = eng.p_fol;
+    int dots, echo;
+    int32_t r;
+    uint16_t c = room_col(v);
+    uint32_t age = now - ui.hit_at[v];
+    cg = cg > 0.0f ? (cg < 1.0f ? cg : 1.0f) : 0.0f;                  /* (and a NaN is 0) */
+    th = th > 0.0f ? (th < 1.0f ? th : 1.0f) : 0.0f;
+    fol = fol > 0.0f ? (fol < 1.0f ? fol : 1.0f) : 0.0f;
+    dots = sh != 0 && th > 0.0f && (v == TM_V_HATS || v == TM_V_TICK);
+    echo = sh != 0 && th > 0.0f && (v == TM_V_CHORD || v == TM_V_BLEEP);
+    if (in && !eng.cast_free && eng.sec == TM_SEC_PEAK && eng.fg == (int8_t)v)
+        r = BODY[v].rf;
+    else if (in || sh)
+        r = BODY[v].ro + (int32_t)((float)(BODY[v].r - BODY[v].ro) * cg + 0.5f);
+    else
+        r = BODY[v].ro;
+    r = r * scale / 4;
+    if (r < 2)
+        r = 2;
+    if (ui.hit_at[v] && age < 90u)
+        cy -= (4 - (int32_t)age * 4 / 90) * scale / 4;
+    if (muted)
+        room_ring(cx, cy, r, K_WHY);
+    else if (v == TM_V_PAD)
+        room_fill(cx, cy, r, eighths(c, 3), c, (int32_t)((float)(2 * r + 1) * fol + 0.5f));
+    else if (dots && th > 0.33f)
+        room_dots(cx, cy, r, c, th > 0.66f ? 1u : 2u);
+    else if (echo && th > 0.5f)
+        room_ring(cx, cy, r, c);          /* the echo first, the disc after */
+    else if (in || dots || echo)
+        room_disc(cx, cy, r, c);
+    else
+        room_ring(cx, cy, r, c);
+    if (echo && !muted) {
+        room_ring(cx, cy, r + 5 * scale / 4, c);
+        if (th > 0.5f)
+            room_ring(cx, cy, r + 10 * scale / 4, c);
+    }
+    if (eng.keep[v] > 0)                 /* a hand holds it in */
+        cv_rect(cx + r + 1, cy - r, 2, 3, C_WHITE);
+    if (ui.mut_at && ui.mut_v == v && now - ui.mut_at < 300u)     /* MUTATE changed it: a white ring a moment */
+        room_ring(cx, cy, r + 2, C_WHITE);
+    if (muted) {                         /* the cross; in the room its label reads MUTED */
+        cv_line(cx - r, cy - r, cx + r, cy + r, K_WHY);
+        cv_line(cx - r, cy + r, cx + r, cy - r, K_WHY);
+    }
+}
+
+static uint32_t mote_f, mote_last;      /* SPIN's motes go by frames, but not while the weather stands */
+
+static void draw_room(int idle, uint32_t now)
+{
+    float D = tm_live(&eng, TM_P_DEPTH), H = tm_live(&eng, TM_P_HEAT), S = tm_live(&eng, TM_P_SPIN), G = tm_live(&eng, TM_P_GRAVITY);
+    float g = 22.0f + 50.0f * eng.tens, rr = g * (0.4f + 1.2f * H), bb = g * (1.6f - 1.2f * H);
+    int32_t fx = 20 + (int32_t)(60.0f * D), fy = 16 + (int32_t)(22.0f * D), fw = 200 - (int32_t)(120.0f * D), fh = 92 - (int32_t)(44.0f * D);
+    int32_t i, gy = (int32_t)((G - 0.5f) * 8.0f);
+    uint32_t s, play = (eng.step + 15u) % 16u, f = ui.frame;
+    uint16_t shaft = want_freeze ? RGB(150, 205, 255) : C_DIM;
+    /* the room: its light is the tension, its tint the heat; the far wall comes closer with DEPTH */
+    cv_rect(0, 14, 240, 96, RGB((int32_t)rr, (int32_t)g, (int32_t)bb));
+    cv_rect(fx, fy, fw, fh, RGB((int32_t)(rr * 0.6f), (int32_t)(g * 0.6f), (int32_t)(bb * 0.6f)));
+    cv_rect(fx, fy, fw, 1, C_DIM);
+    cv_rect(fx, fy + fh - 1, fw, 1, C_DIM);
+    cv_rect(fx, fy, 1, fh, C_DIM);
+    cv_rect(fx + fw - 1, fy, 1, fh, C_DIM);
+    cv_line(0, 14, fx, fy, C_DIM);
+    cv_line(239, 14, fx + fw - 1, fy, C_DIM);
+    cv_line(0, 109, fx, fy + fh - 1, C_DIM);
+    cv_line(239, 109, fx + fw - 1, fy + fh - 1, C_DIM);
+    /* the weather: three walks, three shafts 2 px wide (17 bars solid, 29 dashed, 43 dotted); FREEZE stills them, icy */
+    for (i = 0; i < 3; i++) {
+        int32_t x = 16 + (int32_t)(104.0f * (eng.wx[i] + 1.0f)), y;
+        for (y = 14; y < 110; y += i == 0 ? 96 : 8)
+            cv_rect(x, y, 2, i == 0 ? 96 : i == 1 ? 4 : 2, shaft);
+    }
+    if (f != mote_last) {                /* the motes' own clock: FREEZE stills them with the shafts */
+        if (!want_freeze)
+            mote_f += f - mote_last;
+        mote_last = f;
+    }
+    if (S > 0.0f)                        /* SPIN: motes, as fast as the weather goes */
+        for (i = 0; i < 12; i++) {
+            uint32_t h = hash_u((uint32_t)i * 2246822519u + 7u);
+            int32_t x = (int32_t)((h + (uint32_t)(S * 3.0f * (float)(mote_f * (1u + (h >> 28 & 1u))))) % 240u);
+            cv_rect(x, 16 + (int32_t)(h >> 8) % 90, 3, 1, C_GRAY);
+        }
+    cv_line(0, 110 + gy, 239, 110 - gy, !idle && clap_flip(now) ? K_PINK : C_GRAY);     /* the floor tilts with GRAVITY;
+                                                 played, it goes pink on the clap (left alone the picture flips) */
+    if (eng.par[TM_P_TEMPER] > 0.0f) {   /* the temper: a lamp over the room */
+        float rg = eng.rage > 1.0f ? 1.0f : eng.rage;
+        int lost = eng.ten > 0 || eng.hush;
+        uint16_t c = lost ? C_WHITE : rg > 0.8f ? K_RED : rg > 0.45f ? K_AMBER : RGB(90 + (int32_t)(150.0f * rg), 60 + (int32_t)(60.0f * rg), 30);
+        cv_rect(120, 14, 1, 5, C_GRAY);
+        cv_rect(116, 19, 9, 4, c);
+        if (rg > 0.45f || lost)
+            cv_rect(114, 23, 13, 1, c);
+    }
+    {   /* the stab's ring round the chord: the cell that plays is bigger; a cell a hand moved is white a moment */
+        uint32_t k = eng.st_cur % 3u, n = eng.st_loop[k].len, cur;     /* read once, and bounded: the engine runs on */
+        if (n < 1u || n > 7u)
+            n = 5u;
+        cur = (eng.step ? eng.step - 1u : 0u) % n;
+        int on = eng.st_mask >> play & 1u;
+        for (s = 0; s < n; s++) {
+            float a = (float)s / (float)n;
+            int32_t x = BODY[TM_V_CHORD].x + (int32_t)(20.0f * fm_sin_turns(a)), y = BODY[TM_V_CHORD].y - (int32_t)(20.0f * fm_sin_turns(a + 0.25f));
+            int big = on && s == cur && want_run, z = big ? 5 : 3;
+            int mut = ui.mut_v == TM_V_CHORD && ui.mut_b == s && now - ui.mut_at < 300u && ui.mut_at;
+            cv_rect(x - z / 2, y - z / 2, z, z, mut ? C_WHITE : big ? K_AMBER : (eng.st_loop[k].cell[s] & 3u) == 2u ? K_RED : C_GRAY);
+        }
+    }
+    for (s = 0; s < TM_NV; s++) {        /* the bodies; the itch moves the tick off its column */
+        int32_t x = BODY[s].x + (s == TM_V_TICK ? (int32_t)(14.0f * eng.itch) : 0);
+        body(s, x, BODY[s].y, 4, now);
+    }
+    for (s = 0; s < 16u; s++) {          /* the hats' kept pattern: a step's height is how easily it sounds; lit, it sounds this bar */
+        int32_t x = 8 + (int32_t)s * 14, h = 3 + (int32_t)(9.0f * (1.0f - (float)eng.h_th[s] * (1.0f / 256.0f)));
+        int mut = ui.mut_v == TM_V_HATS && ui.mut_b == s && now - ui.mut_at < 300u && ui.mut_at;
+        cv_rect(x, 128 - h, 12, h, mut ? C_WHITE : (eng.h_set >> s & 1u) ? room_col(TM_V_HATS) : C_LINE);
+        if (s == play && want_run)
+            cv_rect(x, 129, 12, 1, accent());
+    }
+}
+
+/* the room's words, drawn after the kick's swell, the hats' shear and the clap's flip: they stand still */
+static void room_words(int idle)
+{
+    uint32_t s;
+    int32_t i;
+    char t[48], u[12];                   /* a small line (23) and its answer (23) */
+    if (idle) {                          /* the picture: no words, but what the keys do where the hand left them */
+        const char *w = ui.page == PG_VIBES ? "VIBES: SEL+KEY LOADS" : ui.page == PG_MIX ? "MIX: SEL+KEY MUTES" : ui.page == PG_ARP ? "ARP: KEYS ARE NOTES" : 0;
+        if (w)
+            cv_text(120 - text_w(&FONT_T, w) / 2, 1, &FONT_T, w, C_DIM);
+        return;
+    }
+    /* the label row: each voice's name over its body (the keys' order: the left key pokes the left body), MUTED for a
+       muted one; the host's small lines have the row while they are up (the band would hide the entrances) */
+    if (banner_up() && ui.ban_small) {
+        t[0] = 0;
+        text_cat(t, ui.ban);
+        if (ui.ban_rep[0] && text_w(&FONT_T, t) + text_w(&FONT_T, ui.ban_rep) + 4 <= 236) {
+            text_cat(t, " ");
+            text_cat(t, ui.ban_rep);
+        }
+        cv_text(120 - text_w(&FONT_T, t) / 2, 1, &FONT_T, t, H_WALL);
+    } else
+        for (s = 0; s < TM_NV; s++) {
+            int muted = voice_muted(s), in = s < TM_V_PAD || eng.cast_free || (eng.cast >> s & 1u);
+            const char *w = muted ? "MUTED" : VOICE_NAME[s];
+            cv_text(BODY[s].x - text_w(&FONT_T, w) / 2, 1, &FONT_T, w,
+                    muted ? K_WHY : eng.keep[s] > 0 ? C_WHITE : in ? C_GRAY : C_DIM);
+        }
+    for (i = 0; i < 4; i++) {            /* the strip: the four macros as the engine reads them, signed (SPIN is an amount: 0 is none) */
+        uint32_t p = page_par((uint32_t)i);
+        int32_t x = 2 + i * 60, v = (int32_t)(tm_live(&eng, (int)p) * 100.0f + 0.5f), d = v < 50 ? 50 - v : v - 50;
+        if (p == TM_P_SPIN)
+            int_text(v, u);
+        else
+            signed_text(v - 50, u);
+        x = cv_text(x, 131, &FONT_T, par_label(p), C_GRAY) + 4;
+        cv_text(x, 131, &FONT_T, u, C_WHITE);
+        cv_rect(2 + i * 60, 143, 56, 1, C_LINE);
+        if (p == TM_P_SPIN)
+            cv_rect(2 + i * 60, 143, v * 56 / 100, 1, accent());
+        else                             /* from the middle, either way */
+            cv_rect(30 + i * 60 - (v < 50 ? d * 56 / 100 : 0), 143, d * 56 / 100 > 0 ? d * 56 / 100 : 1, 1, accent());
+    }
+}
+
 static void draw_eclipse(void)
 {
     int32_t y, R = 46, cx = 120, cy = 62, tender = eng.ten > 0 || eng.hush;
@@ -2754,20 +3527,22 @@ static void draw_eclipse(void)
     }
 }
 
-static void draw_idle(void)
+/* the picture left alone; says which (1: the room), 0 for the hole */
+static uint32_t draw_idle(void)
 {
     uint32_t sc = ui.force;
-    if (!sc)
-        sc = eng.dark != 0 || eng.itch > 0.35f ? 4u
-           : eng.wall > 0.3f || eng.rise > 0.3f || eng.heat > 0.5f ? 2u
-           : eng.brk > 0.5f || ui.call >= 0 ? 3u : 1u;
-    if (!ui.force && eng.par[TM_P_TEMPER] > 0.0f && (eng.rage > 0.45f || eng.ten > 0 || eng.hush)) draw_eclipse();
+    if (!sc)                             /* idle goes home: the room; a fit is the eclipse, the dark the field */
+        sc = eng.par[TM_P_TEMPER] > 0.0f && (eng.ten > 0 || eng.hush) ? 5u : eng.dark != 0 ? 4u : 1u;
+    if (sc == 5u) draw_eclipse();
     else if (sc == 4u) draw_field();
     else if (sc == 2u) draw_loom();
     else if (sc == 3u) draw_venn();
-    else draw_mandala(72);
-    if (eng.gate < 0.5f && eng.dark == 0)
+    else draw_room(1, plat_ms());
+    if (eng.gate < 0.5f && eng.dark == 0) {
         cv_rect(0, 0, 240, 144, C_BLACK);    /* the hole */
+        return 0;
+    }
+    return sc;
 }
 
 /* unz in the picture: on the kick the whole canvas swells from its centre, k/1024 bigger, and falls back.
@@ -2826,7 +3601,7 @@ static void draw_banner(uint32_t now)
     uint16_t ink = ui.ban_kind == 0u ? H_SUIT : H_WALL, rule = ui.ban_kind == 2u ? H_WALL : H_CURTAIN;
     int32_t w, y0 = ui.ban_rep[0] ? 40 : 50, h = ui.ban_rep[0] ? 60 : 42;
     uint32_t age = now - ui.ban_last;
-    if (!banner_up())
+    if (!banner_up() || (ui.ban_small && ui.page == PG_FIELD && !ui.idle && !ui.deep))
         return;
     w = text_w(f, ui.ban);
     if (w > 228) {
@@ -2855,12 +3630,14 @@ static void draw_main(void)
         ui.frame++;
     ui.idle = !ui.deep && ((want_run && plat_ms() - ui.hand_ms > 6000u && !(ui.page == PG_VIBES && eng.x_on)) || ui.force);     /* six seconds without a hand: the picture, not the page */
     if (ui.idle) {
-        draw_idle();
+        uint32_t sc = draw_idle();
         shear(hat_shear(plat_ms(), 6));
         if (clap_flip(plat_ms()))
             flip();
         draw_banner(plat_ms());
         thump(kick_swell(plat_ms(), 140));
+        if (sc == 1u)
+            room_words(1);
         cv_blit(0, 36);
         return;
     }
@@ -2870,22 +3647,22 @@ static void draw_main(void)
         draw_plate(4, 60, 1);
         for (i = 0; i < TM_NVOICE; i++) {
             t[0] = 0;
-            if (eng.v[i].cell >= 0) {
-                note_name(tm_cell_note(eng.v[i].cell), t, 0);
+            int c = eng.v[i].cell;           /* read once: the audio interrupt frees a cell whenever it likes */
+            if (c >= 0) {
+                note_name(tm_cell_note(c), t, 0);
                 text_cat(t, "  LIFE ");
-                int_text((int32_t)(eng.life[eng.v[i].cell] * 100.0f), u);
+                int_text((int32_t)(eng.life[c] * 100.0f), u);
                 text_cat(t, u);
                 text_cat(t, eng.v[i].ratio > 2.5f ? "  x3" : eng.v[i].ratio > 1.5f ? "  x2" : eng.v[i].ratio < 0.8f ? "  x1/2" : "  x1");
             } else
                 text_cat(t, "-");
-            cv_text(10 + (int32_t)(i & 1u) * 116, 88 + (int32_t)(i >> 1) * 15, &FONT_T, t, eng.v[i].cell >= 0 ? C_HI : C_DIM);
+            cv_text(10 + (int32_t)(i & 1u) * 116, 88 + (int32_t)(i >> 1) * 15, &FONT_T, t, c >= 0 ? C_HI : C_DIM);
         }
         cv_text(10, 124, &FONT_T, "THE PLATE: EVERY NOTE IS KEPT A WHILE", C_DIM);
     } else {
-        if (ui.page == PG_FIELD) {
-            draw_meters(2, 11);
-            draw_plate(62, 26, 0);
-        } else if (ui.page == PG_AGENTS) {
+        if (ui.page == PG_FIELD)
+            draw_room(0, plat_ms());
+        else if (ui.page == PG_AGENTS) {
             static const char *const MOVE[] = {"SEED", "ECHO", "MUTATE"};
             draw_mandala(66);                /* the plate, drawn: a ring a note */
             if (ui.last_ev) {
@@ -2925,11 +3702,15 @@ static void draw_main(void)
             draw_mix();
         else if (ui.page == PG_AGENTS || ui.page == PG_FLOOR || ui.page == PG_WORLD)
             draw_strip();                    /* a journal page: the picture is the instrument */
-        else
+        else if (ui.page != PG_FIELD)        /* the room has its strip */
             draw_knobs();
+        if (ON_VOICE)                        /* the voice the page shows, as it is in the room */
+            body(ui.voice, 226, 34, 3, plat_ms());
     }
     draw_banner(plat_ms());
     thump(kick_swell(plat_ms(), ui.deep ? 0 : 32));
+    if (!ui.deep && ui.page == PG_FIELD)
+        room_words(0);
     cv_blit(0, 36);
 }
 
@@ -2951,7 +3732,15 @@ static void draw_foot(uint32_t now)
         par_name(p, t);
         cv_text(10, 0, &FONT_XS, t, C_WHITE);
         par_text(p, t);
-        cv_text(230 - text_w(&FONT_XS, t), 0, &FONT_XS, t, K_AMBER);
+        {
+            char w[24];
+            int32_t lv = weather_mark(p, w), x = 230 - text_w(&FONT_XS, t);
+            cv_text(x, 0, &FONT_XS, t, K_AMBER);
+            if (lv >= 0) {               /* the weather has it elsewhere */
+                cv_text(x - 4 - text_w(&FONT_T, w), 4, &FONT_T, w, K_SEA);
+                cv_rect(10 + lv * 220 / 100, 17, 1, 16, K_SEA);
+            }
+        }
         cv_rect(10, 20, 220, 10, C_LINE);
         if (n)
             for (z = 0; z < n; z++)
@@ -2959,12 +3748,15 @@ static void draw_foot(uint32_t now)
         else
             cv_rect(10, 20, (int32_t)set.par[p] * 220 / 100, 10, accent());
         cv_text(10, 38, &FONT_T, p < TM_P_VOICE ? PAR_DOES[p] : p < TM_P_X ? VP_DOES[(p - TM_P_VOICE) % TM_VP_N] : p < TM_P_CAVE ? "HOW MUCH GOES INTO THE ECHO"
-                : p < TM_P_TIME ? "HOW MUCH GOES INTO THE CAVERN" : IS_DP(p) ? DP_DOES[(p - TM_P_DEEP) / 4u][(p - TM_P_DEEP) % 4u] : X_DOES[p >= TM_P_SCRUNCH ? p - TM_P_SCRUNCH + 11u : p - TM_P_TIME], C_GRAY);
+                : p < TM_P_TIME ? "HOW MUCH GOES INTO THE CAVERN" : IS_DP(p) ? dp_name(p, 1) : X_DOES[p >= TM_P_SCRUNCH ? p - TM_P_SCRUNCH + 11u : p - TM_P_TIME], C_GRAY);
         cv_text(230 - text_w(&FONT_T, w), 38, &FONT_T, w, K_AMBER);
         cv_blit(0, 184);
         return;
     }
-    if (ui.lore && now < ui.lore_until)
+    /* what a hand holds, once its small line is over: the kick out, an anchor waiting for the one, the weather standing.
+       It has the line before the lore does */
+    const char *held = eng.hand_drop == 1 ? "DROP" : eng.anchor ? "THIS ONE" : eng.wx_hold ? "FREEZE" : 0;
+    if (ui.lore && now < ui.lore_until && !held)
         cv_text(10, 38, &FONT_T, ui.lore, K_BONE);
     else {
         int32_t x;
@@ -2977,7 +3769,10 @@ static void draw_foot(uint32_t now)
             x = cv_text(x + 8, 38, &FONT_T, tm_sec_name(eng.sec), eng.sec == TM_SEC_PEAK ? accent() : C_GRAY);
             for (k = 0; k < 4u; k++)
                 cv_rect(x + 6 + (int32_t)k * 6, 42, 4, 4, (seen_bar & 15u) / 4u >= k ? C_GRAY : C_LINE);
+            x += 28;
         }
+        if (held)
+            cv_text(x + 8, 38, &FONT_T, held, eng.hand_drop == 1 ? K_WHY : eng.anchor ? C_WHITE : RGB(150, 205, 255));
     }
     int_text((int32_t)plat_cpu_pct(), t);
     text_cat(t, "%");
@@ -2993,6 +3788,7 @@ void app_ui_init(void)
     { uint32_t i; for (i = 0; i < 4u; i++) { ui.mo[i].p = P_SEED; ui.mo[i].rate = 30 + 10 * (int32_t)i; ui.mo[i].rnd = 0x1988u + i; } }
     ui.arp_key = 4;
     ui.deep = 0;
+    ui.under = set.rsv[0] & 1u;          /* the deep end as it was left */
     ui.phase = TM_PH_FIDGET;
     ui.agent = ui.agent_key = -1;
     ui.call = -1;
@@ -3031,6 +3827,10 @@ void app_frame(void)
         ui.redraw = 1;                       /* on the picture the hats and the clap move it too */
     if (banner_up() && now - ui.ban_last < 120u && now - ui.drawn_at >= 30u)
         ui.redraw = 1;                       /* the host's band pops open */
+    if ((ui.page == PG_FIELD || ui.idle || ON_VOICE) && now - ui.drawn_at >= 30u)
+        for (i = 0; i < TM_NV; i++)
+            if (ui.hit_at[i] && now - ui.hit_at[i] < 100u)
+                ui.redraw = 1;               /* a struck body jumps, and falls back over 90 ms */
     if (ui.redraw) {
         ui.redraw = 0;
         ui.drawn_at = now;
@@ -3055,12 +3855,22 @@ int app_expect(const char *what, int *got)
         *got = PACE_BARS[jr_pace];
     else if (!strcmp(what, "ritual"))
         *got = rit_on ? (int32_t)rit_i : -1;
+    else if (!strcmp(what, "vibe"))               /* the place on VIBES loaded last (-1: none yet) */
+        *got = vibe_now == 255u ? -1 : (int32_t)vibe_now;
+    else if (!strcmp(what, "bare"))               /* SKELETON asked for kick and sub, until the next section */
+        *got = eng.p_bare;
     else if (!strcmp(what, "crossing"))
         *got = eng.x_on;
     else if (!strcmp(what, "running"))
         *got = want_run;
     else if (!strcmp(what, "hand"))
         *got = (int32_t)ui.mo_sel;
+    else if (!strcmp(what, "aim"))           /* the knob that hand is on (its number in tm_core.h), -1: none */
+        *got = MO.p == P_SEED || MO.p >= TM_NPARAM ? -1 : (int32_t)MO.p;
+    else if (!strcmp(what, "idle"))          /* 1: the screen is the picture, not the page */
+        *got = ui.idle;
+    else if (!strcmp(what, "held"))          /* the agent a black key holds, -1: none */
+        *got = ui.agent;
     else if (!strcmp(what, "arpkey"))
         *got = (int32_t)ui.arp_key;
     else if (!strcmp(what, "voice"))              /* the voice VOICE and MOD show */
@@ -3087,8 +3897,42 @@ int app_expect(const char *what, int *got)
         *got = ui.calls > 0;
     else if (!strcmp(what, "deep"))
         *got = ui.deep;
-    else if (!strncmp(what, "scene", 5))     /* scene1..4: show that idle scene now (mandala, loom, plus page, field) */
+    else if (!strcmp(what, "under"))         /* 1: the deep end is open */
+        *got = ui.under;
+    else if (!strcmp(what, "played"))        /* white keys played as notes so far */
+        *got = (int)ui.keys_played;
+    else if (!strcmp(what, "keynote"))       /* the last key's MIDI note as the engine played it (0: the voice was muted) */
+        *got = ui.key_n;
+    else if (!strcmp(what, "keyvoice"))      /* and the voice that played it */
+        *got = ui.key_v;
+    else if (!strcmp(what, "gestures"))      /* MUTATE, ANCHOR, FREEZE and DROP so far */
+        *got = (int)ui.gestures;
+    else if (!strcmp(what, "freeze"))        /* 1: the weather stands */
+        *got = want_freeze;
+    else if (!strcmp(what, "dropped"))       /* 1: a hand holds the kick out */
+        *got = eng.hand_drop == 1;         /* 2: sixteen bars on, the kick is back though the key is held */
+    else if (!strcmp(what, "mutated"))       /* the voice the last mutation changed (-1: none yet) */
+        *got = ui.mut_at ? ui.mut_v : -1;
+    else if (!strcmp(what, "mine")) {        /* the knobs RITUAL keeps for the hand: turned, or an anchor's */
+        uint32_t i, n = 0;
+        for (i = 0; i < TM_NPARAM; i++)
+            n += mine[i] != 0u;
+        *got = (int)n;
+    }
+    else if (!strcmp(what, "off"))           /* the voices the mutes hold, a bit each */
+        *got = want_off;
+    else if (!strncmp(what, "scene", 5))     /* scene1..5: show that idle picture now (the room, loom, venn, field, eclipse) */
         *got = (int)(ui.force = (uint32_t)(what[5] - '0'));
+    else if (!strcmp(what, "khand"))         /* bars a hand still holds the kick's floor (tm_turned) */
+        *got = eng.k_hand;
+    else if (!strcmp(what, "thrown"))        /* 1: SPACE 2's throw is up (a hand turned it; MOTION never does) */
+        *got = eng.thr_up || eng.thr2 > 0.0f;
+    else if (!strcmp(what, "hands")) {       /* MOTION's hands that move a knob */
+        uint32_t i, n = 0;
+        for (i = 0; i < 4u; i++)
+            n += ui.mo[i].depth != 0;
+        *got = (int)n;
+    }
     else if (!strcmp(what, "flies"))         /* hundredths the knobs moved by themselves after a flick */
         *got = (int)ui.flies;
     else if (!strcmp(what, "kicks"))         /* the kicks played so far */
