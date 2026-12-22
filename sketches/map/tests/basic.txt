@@ -1,0 +1,47 @@
+# MAP in the host simulator (make sketch S=map runs it): it boots where the knobs are; a turn moves the HEADING at
+# once and NOW follows half the way left each 16th, so it arrives within half a bar (some 1 s) of the hand stopping.
+# A slow turn moves a hundredth a detent; a fast one three. DENSITY and SPACE reach the audio side; a white key
+# strikes the chord
+wait 600
+shot boot.png
+expect sound 1
+expect clips 0
+expect k1 12
+expect k2 30
+expect nowx 12
+expect headx 12
+expect nowy 30
+# a slow turn while it plays: a detent every 80 ms, a hundredth each; NOW keeps up with the hand
+turn K1 60 80
+expect k1 72
+expect headx 72
+expect nowx >62
+wait 1200
+expect nowx 72
+expect nowy 30
+# a throw: fast detents count three; NOW is on its way two 16ths later and there within a second
+turn K1 -60 5
+expect k1 0
+expect headx 0
+wait 300
+expect nowx <40
+expect nowx >0
+shot travelling.png
+wait 1200
+expect nowx 0
+turn K2 -10 5
+expect k2 2
+wait 1200
+expect heady 2
+expect nowy 2
+turn K3 45 5
+turn K4 55 5
+wait 50
+expect k3 100
+expect k4 100
+tapkey w7
+tapkey w3
+wait 2000
+shot turned.png
+expect clips 0
+expect bad 0

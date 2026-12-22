@@ -1,0 +1,64 @@
+# INC in the host simulator (make sketch S=inc runs it): it boots on the defaults (HEADING on cell 8, the hats 2 behind,
+# tone 2 4 behind), SPREAD at 0 brings them onto one cell a step a bar, HEADING at 0 walks all three to cell 1, a
+# detent of SPREAD that moves no lag moves nothing, a white key plays a note, and nothing clips
+wait 600
+shot boot.png
+expect sound 1
+expect clips 0
+expect bad 0
+expect k1 47
+expect k2 55
+expect k3 25
+expect k4 40
+expect heading 8
+expect cell1 6
+expect cell2 8
+expect cell3 4
+expect way 0
+# a one-detent nudge of SPREAD moves no lag (2.24 and 3.92 round as before): nothing moves
+turn K2 1
+wait 2200
+expect k2 56
+expect cell1 6
+expect cell3 4
+expect way 0
+# SPREAD to 0: the first step on the next beat, then one a bar; tone 2 has four to go (a bar is 1.97 s; the turn
+# itself takes the host a while, so tone 2 is somewhere on its way)
+turn K2 -56
+wait 300
+expect k2 0
+expect way 1
+expect cell3 >4
+expect cell3 <8
+wait 8000
+expect cell1 8
+expect cell2 8
+expect cell3 8
+expect way 0
+# HEADING to 0: all three walk back to cell 1, seven bars
+turn K1 -47
+wait 15000
+expect k1 0
+expect heading 1
+expect cell1 1
+expect cell2 1
+expect cell3 1
+shot unison.png
+# SPREAD to its end at HEADING 1: the others stand behind cell 1, on 13 and 10 (the ring)
+turn K2 100
+wait 16000
+expect k2 100
+expect cell1 13
+expect cell2 1
+expect cell3 10
+shot spread.png
+# a white key: one note on the tone voice
+tapkey w0
+tapkey w4
+wait 100
+expect keys 2
+spin K3 120
+spin K4 120
+wait 4000
+expect clips 0
+expect bad 0

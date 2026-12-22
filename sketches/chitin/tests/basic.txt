@@ -1,0 +1,31 @@
+# CHITIN in the host simulator (make sketch S=chitin runs it): it boots at its defaults, sounds, the four knobs reach
+# the audio side, and nothing clips
+wait 600
+shot boot.png
+expect sound 1
+expect clips 0
+expect bad 0
+expect k1 55
+expect k2 35
+expect k3 70
+expect k4 35
+wait 3000
+shot playing.png
+turn K1 -60
+wait 50
+expect k1 0
+turn K2 10
+wait 50
+expect k2 45
+spin K3 120
+wait 50
+expect k3 100
+spin K4 120
+wait 50
+expect k4 100
+spin K1 120
+spin K2 120
+wait 4000
+shot turned.png
+expect clips 0
+expect bad 0

@@ -1,0 +1,133 @@
+# RECALL in the host simulator (make sketch S=recall runs it): it boots locked on its defaults with slot 1 holding the
+# boot loop, sounds, an empty slot tapped keeps the loop, WANDER at 0 takes it away, a tap brings it back on the next bar
+# line (and LENGTH and STRAY with it), a key held to cue the one is a recall and slot 1 is never kept over, a slot held
+# 2.5 s keeps again, a held lane stays through a recall, and nothing clips
+wait 600
+shot boot.png
+expect sound 1
+expect clips 0
+expect bad 0
+expect k1 50
+expect k2 82
+expect k3 35
+expect k4 35
+expect len 16
+expect full 1
+expect from 1
+expect away 0
+# locked by default: nothing leaks
+wait 6000
+expect redraws 0
+expect away 0
+# keep into slot 3
+tapkey w2
+wait 50
+expect full 5
+expect from 3
+expect away 0
+# WANDER all the way down: most cells new every pass
+spin K1 -50
+wait 4000
+expect k1 0
+expect away >8
+shot wandered.png
+# LENGTH and STRAY elsewhere, WANDER to its middle (locked), then slot 3 back: on the next bar line, as kept, and
+# LENGTH and STRAY with it
+spin K2 -30
+spin K3 40
+spin K1 50
+wait 50
+expect k1 50
+expect k3 75
+expect len 11
+tapkey w2
+wait 50
+expect pend 3
+wait 2100
+expect pend 0
+expect from 3
+expect away 0
+expect len 16
+expect k2 82
+expect k3 35
+shot recalled.png
+# locked: nothing leaks
+wait 6000
+expect away 0
+# wander off, lock, then hold slot 1 for 1.5 s as a DJ cues the one: a recall, and slot 1 is still the boot loop
+spin K1 -50
+wait 4000
+spin K1 50
+wait 50
+expect away >8
+key w0 down
+wait 1500
+key w0 up
+wait 50
+expect pend 1
+wait 2100
+expect pend 0
+expect from 1
+expect away 0
+# slot 1 held past 2.5 s: still never kept over (a recall on release)
+spin K1 -50
+wait 4000
+spin K1 50
+wait 50
+key w0 down
+wait 2700
+key w0 up
+wait 2100
+expect from 1
+expect away 0
+# a held slot (not slot 1) keeps again after 2.5 s (no recall on its release)
+spin K1 -20
+wait 4000
+spin K1 20
+wait 50
+expect away >0
+key w2 down
+wait 2700
+key w2 up
+wait 50
+expect pend 0
+expect from 3
+expect away 0
+# HOLD the sub, wander the rest, recall slot 1: the sub stays as it was (a splice), the rest come home
+tapkey b0
+wait 50
+expect held 1
+spin K1 -50
+wait 4000
+spin K1 50
+tapkey w0
+wait 2200
+expect from 1
+expect held 1
+tapkey b0
+wait 50
+expect held 0
+# HOLD the sub and the ping, then let them go
+tapkey b0
+tapkey b2
+wait 50
+expect held 5
+shot held.png
+tapkey b0
+tapkey b2
+wait 50
+expect held 0
+# a tap on a slot nobody kept keeps; the knobs to their ends make no clip
+tapkey w15
+wait 50
+expect full 32773
+spin K1 100
+spin K2 100
+spin K3 100
+spin K4 100
+wait 4000
+spin K1 -100
+spin K3 -100
+wait 4000
+expect clips 0
+expect bad 0

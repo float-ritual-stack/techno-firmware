@@ -1,0 +1,13 @@
+# SPDX-License-Identifier: MPL-2.0
+# INC's words for a screen reader (fm1-reader): the text on the screen <TAB> what to say.
+# url: https://bbs.floatbbs.net/tm/sketch/words/
+INC	in C
+HEADING	heading
+SPREAD	spread
+TONE	tone
+SPACE	space
+HATS	hats
+TONE 1	tone one
+TONE 2	tone two
+ON THE WAY	on the way
+CELLS OVER A FLOOR	cells over a floor

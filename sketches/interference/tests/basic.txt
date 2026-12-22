@@ -1,0 +1,59 @@
+# INTERFERENCE in the host simulator (make sketch S=interference runs it): it boots on the defaults (B plays the whole
+# figure, with A, holding before its first glide), a white key puts B that many sixteenths ahead at once, DRIFT at 0
+# holds it there, CYCLE turned out and back leaves B where it was against A (it lost the relation once), DRIFT turned
+# up slides B on at once, and nothing clips
+wait 600
+shot boot.png
+expect sound 1
+expect clips 0
+expect bad 0
+expect k1 0
+expect k2 30
+expect k3 85
+expect k4 30
+expect len 16
+expect ahead 0
+# a white key: B four sixteenths ahead, at once
+tapkey w4
+wait 100
+expect keys 1
+expect ahead 4
+# DRIFT to 0: held where it is, however long
+turn K2 -30
+wait 6000
+expect k2 0
+expect ahead 4
+# w0: B back with A; held, every one of the five strikes a bar is a meeting
+tapkey w0
+wait 4500
+expect ahead 0
+expect barmeets 5
+# CYCLE out to 5 and back to 16 with no key: B is still with A, five meetings a bar
+turn K1 100
+wait 3000
+expect len 5
+turn K1 -100
+wait 4500
+expect k1 0
+expect len 16
+expect ahead 0
+expect barmeets 5
+shot unison-loop.png
+# DRIFT up: the hold ends at once, B glides on
+turn K2 100
+wait 6000
+expect k2 100
+expect ahead >0
+shot sliding.png
+spin K3 -120
+wait 2000
+expect k3 0
+shot apart.png
+spin K3 120
+wait 2000
+expect k3 100
+shot meet.png
+spin K4 120
+wait 3000
+expect clips 0
+expect bad 0

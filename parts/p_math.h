@@ -1,0 +1,94 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* parts/p_math.h - the arithmetic every part leans on, from the first engine's dsp/tm_core.c (archive/time-machine-1).
+ * No libm, no double, no libc: the same on the desktop, in the browser and on the FM-1. The sample rate is fixed. */
+#ifndef P_MATH_H
+#define P_MATH_H
+#include <stdint.h>
+
+#define P_SR 44100.0f
+#define P_TURN 4294967296.0f             /* a full turn of a 32-bit phase */
+#define P_PH_MAX 2147483520.0f           /* the largest float under 2^31 */
+
+static inline float p_clamp(float x, float lo, float hi) { return x < lo ? lo : (x > hi ? hi : x); }
+
+/* a float into a phase, never undefined (tm_pm, tm_inc): an offset held at half a turn either way; a step a sample held
+ * under half the sample rate. A NaN falls to an end too: every comparison with one is false */
+static inline uint32_t p_pm(float x) { return (uint32_t)(int32_t)(x > -P_PH_MAX ? (x < P_PH_MAX ? x : P_PH_MAX) : -P_PH_MAX); }
+static inline uint32_t p_inc(float x) { return (uint32_t)(x > 0.0f ? (x < P_PH_MAX ? x : P_PH_MAX) : 0.0f); }
+static inline uint32_t p_hz(float hz) { return p_inc(hz * (P_TURN / P_SR)); }   /* a frequency as a step a sample */
+
+/* sine of a 32-bit phase (tm_sin): fold to a quarter turn, 7th-order polynomial */
+static inline float p_sin(uint32_t ph)
+{
+    float t = (float)(int32_t)ph * (1.0f / 4294967296.0f), x, x2;
+    if (t > 0.25f)
+        t = 0.5f - t;
+    else if (t < -0.25f)
+        t = -0.5f - t;
+    x = t * 6.2831853f;
+    x2 = x * x;
+    return x * (1.0f - x2 * (0.16666667f - x2 * (0.0083333310f - x2 * 0.00019840874f)));
+}
+
+/* soft clip (tm_soft): a rational tanh, exactly +-1 from |x| = 3 */
+static inline float p_soft(float x)
+{
+    float x2;
+    if (x < -3.0f)
+        return -1.0f;
+    if (x > 3.0f)
+        return 1.0f;
+    x2 = x * x;
+    return x * (27.0f + x2) / (27.0f + 9.0f * x2);
+}
+
+/* 2^x for x in about -20..20 (tm_exp2): the whole part by doubling, the rest a 4th-order polynomial */
+static inline float p_exp2(float x)
+{
+    float f, y;
+    int n;
+    x = p_clamp(x, -60.0f, 60.0f);
+    n = (int)x;
+    if (x < (float)n)
+        n--;
+    f = x - (float)n;
+    y = 1.0f + f * (0.6931472f + f * (0.2402265f + f * (0.0555041f + f * 0.0096181f)));
+    while (n > 0) { y *= 2.0f; n--; }
+    while (n < 0) { y *= 0.5f; n++; }
+    return y;
+}
+
+/* the factor that lets a value fall to 1/e in s seconds, applied every sample */
+static inline float p_fall(float s) { return s * P_SR > 1.0f ? 1.0f - 1.0f / (s * P_SR) : 0.0f; }   /* under a sample: at once */
+
+/* a square root by Newton, for coefficients (not per sample): x > 0 */
+static inline float p_sqrt(float x)
+{
+    float r = 0.5f * (1.0f + x);
+    int i;
+    if (!(x > 0.0f))
+        return 0.0f;
+    for (i = 0; i < 8; i++)
+        r = 0.5f * (r + x / r);
+    return r;
+}
+
+/* a MIDI note's frequency (tm_note_hz) */
+static inline float p_note_hz(int note)
+{
+    static const float semi[12] = { 1.0f, 1.0594631f, 1.1224620f, 1.1892071f, 1.2599210f, 1.3348399f,
+                                    1.4142136f, 1.4983071f, 1.5874011f, 1.6817928f, 1.7817974f, 1.8877486f };
+    int d = note - 69, oct = 0;
+    float f;
+    while (d < 0) { d += 12; oct--; }
+    while (d >= 12) { d -= 12; oct++; }
+    f = 440.0f * semi[d];
+    while (oct > 0) { f *= 2.0f; oct--; }
+    while (oct < 0) { f *= 0.5f; oct++; }
+    return f;
+}
+
+/* a state that decays never runs down into denormals */
+static inline float p_tidy(float x) { return (x < 1e-15f && x > -1e-15f) ? 0.0f : x; }
+
+#endif

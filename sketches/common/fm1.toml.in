@@ -1,0 +1,13 @@
+# A TIME MACHINE sketch (make sketch S=@NAME@ writes this into build/sketch/@NAME@/; a sketch may bring its own fm1.toml)
+name = "@NAME@"                   # the build's file names: build/sketch/@NAME@/build/@NAME@.fwsc
+title = "TM SKETCH @TITLE@"       # the name people see
+id_prefix = "FM-1_2019"           # TIME MACHINE's identity: installing a sketch replaces whatever TIME MACHINE was on the FM-1
+usb_manufacturer = "Keepers"
+usb_product = "TIME MACHINE FM-1"
+o2 = ["core.c"]                   # the sound core at -O2, the same file the desktop renderer runs
+words = "words.tsv"
+ble = false
+tagline = "A TIME MACHINE sketch"
+licence = "MPL-2.0"
+credits = "Built on fm1-base (Charles Vestal) and felucca-bsp (Leo Kuroshita, Hügelton Instruments)."
+tags = ["synth", "generative"]

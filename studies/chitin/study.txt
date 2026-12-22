@@ -1,0 +1,20 @@
+# studies/chitin/study.txt - what the lab renders for CHITIN (studies/README.md has the words)
+# Over LOW BLOW's dry kick at 122 (in the sustained and sweep WAVs only); every number is the study's own stem, so the
+# numbers are CHITIN alone, and so are the level-matched files (dry, processed, set-*: 40 s each, since its walks hold
+# their targets 2 .. 50 s). No steps: it runs by itself and is struck once (a startle) at the start of every render.
+context kick 122
+sustained 60
+sweep 30
+dry 40
+set 40 shell0 shell=0
+set 40 shell1 shell=1
+set 40 crawl0 crawl=0
+set 40 crawl1 crawl=1
+set 40 swarm0 swarm=0
+set 40 swarm1 swarm=1
+set 40 threat0 threat=0
+set 40 threat1 threat=1
+set 40 approach0 approach=0
+set 40 approach1 approach=1
+oversample 20
+stability 600

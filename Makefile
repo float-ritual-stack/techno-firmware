@@ -152,4 +152,12 @@ test: check host web
 preview: web fw build/render
 	tools/preview.sh $(SECS) $(SEED)
 
+# the sanitizers' flags, for the sketches' and studies' checks
+SANFLAGS := -O1 -g -std=c99 -Wall -Wextra -Wshadow -fno-omit-frame-pointer -fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all
+SANENV := ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1
+# the sketches (the restart, 2026-12-14): make sketch S=NAME and the rest, sketches/sketch.mk
+include sketches/sketch.mk
+# the sound lab: make study S=NAME, study-check, preview-studies (studies/studies.mk)
+include studies/studies.mk
+
 .PHONY: all setup m0 check long tour sounds scrunch preview-scrunch vibes preview-sounds preview-tour preview-vibes host web fw test preview

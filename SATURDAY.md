@@ -53,6 +53,12 @@ A visual instrument alongside the firmware apps: two geometric decks, playable d
 
 From this repository root, `bun overprint/server.ts` starts the browser on localhost:8810 and `bun overprint/cli.ts --text` starts its terminal instrument. For development checks, run `cd overprint && bun install --frozen-lockfile && bun run check && bun run test`. [Playing and MIDI guide](overprint/README.md) · [visual update](overprint/WET-INK.md).
 
+## [Sketches](sketches/), [studies](studies/) and [parts](parts/) · the restart
+
+Small dark instruments with four knobs each: zero, inc, map, recall, interference, lowblow, chitin and chitin-feral (the balloon-dog strangler before it had a leash). `studies/` is the sound lab behind them: WHOMP, TOK, SMEAR, CHITIN, SLUDGE and GHOST, one voice at a time. `parts/` holds the shared voices. Nobody has run any of them on a real FM-1.
+
+Run `make sketch S=chitin` or `make study S=ghost`. The engine they restarted from is kept in [archive/time-machine-1](archive/time-machine-1/).
+
 ## Fidget · original design sketch before Same Room
 
 Open [the silent 240×240 display study](underpass/guide/fidget.html) locally in a browser. Tap the wheel, click the tunnel to fold it, drag a tile vertically. The study has one eight-step pattern and four controls shared across the tile rows. It doesn't yet implement four independent rings or twelve distinct parameters.

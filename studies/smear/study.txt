@@ -1,0 +1,11 @@
+# studies/smear/study.txt - what the lab renders for SMEAR (studies/README.md has the words)
+# on the backbeat over LOW BLOW's dry kick; the study ducks under its own 122 BPM count of that kick
+context kick 122 ....x.......x...
+sustained 60
+sweep 30
+dry 20
+set 20 close smudge=0.2 room=0.2 approach=0.1
+set 20 seep smudge=0.85 room=0.7 slither=0.75 approach=0.85
+set 20 lit dark=0.3
+oversample 20
+stability 600

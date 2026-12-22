@@ -1,0 +1,15 @@
+# studies/ghost/study.txt - what the lab renders for GHOST (studies/README.md has the words)
+# struck on every beat, as the kick would strike it; the kick in the WAVs, never in the numbers
+# "stone" is the least-damped corner (the loudest): the stability run (defaults and every param at 1) does not cover it
+context kick 122 x...x...x...x...
+sustained 60
+sweep 30
+dry 20
+set 20 absence excite=0
+set 20 grains excite=1
+set 20 cellar cavity=0.1 decay=0.8 damp=0.75
+set 20 throat cavity=0.85 damp=0.4 grip=0.2
+set 20 gripped grip=1 decay=0.8
+set 20 stone cavity=1 decay=1 damp=0 excite=1 grip=0 drift=1
+oversample 20
+stability 600
