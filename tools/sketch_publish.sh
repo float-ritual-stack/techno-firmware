@@ -6,9 +6,11 @@
 # It starts itself again detached and returns at once. In ~/sketch-publish/: SKETCH-COMMIT.log, then .done or .failed.
 # LIVE changes only after every check has passed: the sketch's tests, its engine check, the release build, and that the page
 # keeps browser saves under the same name as the live one. The old folder is kept as SKETCH-before-COMMIT, takes/ stays.
+# .done means the public address itself served the new page and its sound; until then nobody can hear the build.
 set -euo pipefail
 S=$1 C=$2 LIVE=${3%/}
 OUT=~/sketch-publish
+PUBLIC=${SK_PUBLIC:-https://bbs.floatbbs.net/tm/sketch/$S/}
 RUN=$OUT/$S-${C:0:7}
 cd "$(dirname "$0")/.."
 
@@ -44,9 +46,23 @@ store() { grep -o 'STORE_KEY = "[^"]*"' "$1/index.html"; }
 rm -rf "$LIVE.new" "$LIVE.old"
 cp -a "$NEW" "$LIVE.new"                 # whole beside it first, then two renames
 if [ -d "$LIVE/takes" ]; then rm -rf "$LIVE.new/takes"; cp -a "$LIVE/takes" "$LIVE.new/takes"; fi
+python3 tools/sketch_stamp.py up "$LIVE.new"      # the page says when it went up: now
 mv "$LIVE" "$LIVE.old"
 mv "$LIVE.new" "$LIVE" || { mv "$LIVE.old" "$LIVE"; exit 1; }
 rm -rf "$LIVE.old"
 { git rev-parse HEAD; store "$LIVE"; (cd "$LIVE" && sha256sum app.wasm firmware/*); } > "$RUN.part"
-diff -rq --exclude=takes "$NEW" "$LIVE"
-echo "live: $LIVE"
+diff -rq --exclude=takes --exclude=index.html --exclude=build.json --exclude=published.txt "$NEW" "$LIVE"
+
+# the address people open, asked as a browser asks it: the page names this build, and the sound it loads is this one's
+ID=$(python3 -c 'import json, sys; print(json.load(open(sys.argv[1]))["id"])' "$LIVE/build.json")
+GOT=$(mktemp -d)
+curl -fsS --retry 3 --max-time 60 -D "$GOT/head" -o "$GOT/index.html" "$PUBLIC"
+grep -i '^cache-control\|^etag\|^last-modified' "$GOT/head" || true
+cmp "$GOT/index.html" "$LIVE/index.html" || { echo "in place, but $PUBLIC still serves another page"; exit 1; }
+curl -fsS --retry 3 --max-time 60 -o "$GOT/app.wasm" "${PUBLIC}app.wasm?b=$ID"
+cmp "$GOT/app.wasm" "$LIVE/app.wasm" || { echo "in place, but $PUBLIC still serves another app.wasm"; exit 1; }
+curl -fsS --retry 3 --max-time 60 -o "$GOT/build.json" "${PUBLIC}build.json"
+cmp "$GOT/build.json" "$LIVE/build.json" || { echo "in place, but $PUBLIC still serves another build.json"; exit 1; }
+rm -rf "$GOT"
+{ echo "public: $PUBLIC"; cat "$LIVE/build.json"; } | tee -a "$RUN.part"
+echo "live, and seen at $PUBLIC"

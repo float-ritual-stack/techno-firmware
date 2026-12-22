@@ -76,7 +76,8 @@ PY
 ffmpeg -v error -y -i "out/sketch-$S-preview.wav" -c:a libmp3lame -b:a 128k "$D/render.mp3"
 ffmpeg -v error -y -i "out/sketch-$S-preview.wav" -lavfi "showspectrumpic=s=1200x500:legend=0:fscale=log:stop=8000:scale=log" "$D/render.png"
 rm -f "out/sketch-$S-preview.wav"
-echo "$COMMIT $(date '+%Y-%m-%d %H:%M %Z')" > "$D/published.txt"
+# which build it is, on the page and in build.json and published.txt (the name: sketches/NAME/BUILD_NAME)
+python3 tools/sketch_stamp.py stamp "$D" "$(head -1 "sketches/$S/BUILD_NAME" 2>/dev/null || echo "$S")" "$COMMIT"
 
 esc() { sed 's/&/\&amp;/g; s/</\&lt;/g; s/>/\&gt;/g'; }
 CSS='body{background:#0b0e12;color:#cfd6dd;font:16px/1.5 system-ui,sans-serif;max-width:820px;margin:0 auto;padding:20px}
