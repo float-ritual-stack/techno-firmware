@@ -3,7 +3,7 @@
 #include "core.h"
 
 const char *const SK_KNOB[] = { "TEMPO", "RUMBLE", "MURK", "LINK" };
-const float SK_DEF[] = { 0.4f, 0.5f, 0.5f, 0.5f };
+const float SK_DEF[] = { 0.2f, 0.5f, 0.5f, 0.5f };
 
 /* the stones: how hard each is struck, 0 none */
 static const float KICK[GN_SLOTS] = {
@@ -16,6 +16,10 @@ static const float MURK[GN_SLOTS] = {
 #define SLOT 134217728u                  /* a 32nd of a turn */
 #define SWING 14763950u                  /* 0.11 of a place: how late the odd ones stand */
 #define F1 43.6535f
+
+/* 2^x for the small x of a glide's step. Not p_exp2: just under 0 that is 0.00075 low, which a glide applied every sample
+ * multiplies up (the kick fell to 2 Hz in 100 ms instead of resting at 45) */
+static float step2(float x) { return 1.0f + x * (0.6931472f + x * 0.2402265f); }
 
 static float mix(float a, float b, float t) { return a + (b - a) * t; }
 
@@ -84,7 +88,7 @@ void sk_set(sk_core *c, int k, float v)
         c->link_d = p_fall(0.5f * c->beat_s);
     } else if (k == GN_RUMBLE) {         /* never none: a floor that is only felt, to one that swallows the bar */
         c->send_t = 0.9f * 3.2f * mix(0.3f, 1.45f, v);
-        c->rum_t = 0.38f * p_exp2(2.4f * (v - 0.5f));
+        c->rum_t = 0.28f * p_exp2(2.4f * (v - 0.5f));
     } else if (k == GN_MURK) {           /* buried and shut, to near and half open */
         c->wide_t = p_exp2(2.0f * (v - 0.5f));
         c->lev_t = p_exp2(2.4f * (v - 0.5f));
@@ -98,8 +102,8 @@ static void kick(sk_core *c, float vel)
     c->k_ph = 0;
     c->k_n = 0;
     c->k_f = 227.5f;
-    c->k_m1 = p_exp2(-1.9586f / (0.035f * P_SR));   /* 227.5 to 58.5 Hz */
-    c->k_m2 = p_exp2(-0.3785f / (0.165f * P_SR));   /* 58.5 to 45 */
+    c->k_m1 = step2(-1.9586f / (0.035f * P_SR));   /* 227.5 to 58.5 Hz */
+    c->k_m2 = step2(-0.3785f / (0.165f * P_SR));   /* 58.5 to 45 */
     c->k_amp = 0.95f * vel;
     c->k_e = 1.0f;
     c->k_d = p_fall(0.082f * (c->slow < 1.0f ? c->slow : 0.6f + 0.4f * c->slow));
@@ -143,7 +147,7 @@ static void murk(sk_core *c, uint32_t s, float vel)
         bend = s > 16u ? -2.0f : 3.0f;
     v->hz = 2.0f * F1 * p_exp2(semi * (1.0f / 12.0f));
     v->hz_to = v->hz * p_exp2(bend * (1.0f / 12.0f));
-    v->hz_k = p_exp2(bend * (1.0f / 12.0f) * (float)GN_CTRL / (0.2f * P_SR));   /* there in 200 ms */
+    v->hz_k = step2(bend * (1.0f / 12.0f) * (float)GN_CTRL / (0.2f * P_SR));   /* there in 200 ms */
     v->amp = 0.5f * vel + 0.14f;
     v->at = 0.0f;
     v->ak = 1.0f / (0.055f * P_SR);      /* it leans in: no pluck */

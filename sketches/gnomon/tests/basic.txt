@@ -2,15 +2,15 @@
 # audio side, and nothing clips
 wait 600
 expect sound 1
-expect k1 40
+expect k1 20
 expect k2 50
 expect k3 50
 expect k4 50
 wait 2000
 shot playing.png
-turn K1 -20
+turn K1 20
 wait 50
-expect k1 20
+expect k1 40
 spin K4 120
 wait 50
 expect k4 100
