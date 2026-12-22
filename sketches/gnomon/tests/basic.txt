@@ -7,7 +7,7 @@ expect at 2
 expect changed 0
 expect tempo 84
 expect kick-to-murk 100
-expect reach 70
+expect reach 71
 shot home.png
 # the kick
 turn K1 10
@@ -311,6 +311,31 @@ tap SAVE
 tapkey w5
 wait 50
 expect at 6
+# the twelfth key: Low End Lab's bunker rumble, and the murk's straight line, on a page behind ENV
+tapkey w11
+wait 2000
+expect at 12
+expect tempo 134
+expect murk.notes 1
+expect rumble.late 7
+tap HOME
+turn SELECT 9
+wait 50
+tap ENV
+tap ENV
+wait 300
+shot notes.png
+turn K1 -1
+wait 50
+expect murk.notes 0
+turn K1 1
+wait 50
+expect murk.notes 1
+turn SELECT -9
+wait 50
+tap HOME
+wait 400
+shot bunker.png
 # the kick moves: 3 beats, a sine: every kick is another; 1 beat: the same every time, and it says so
 tapkey w0
 wait 50

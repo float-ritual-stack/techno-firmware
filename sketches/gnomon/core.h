@@ -11,13 +11,15 @@
  *           some 150 Hz of it is ever heard. Mono.
  *   MURK    one low note that moves (F2, now and then E flat or A flat, bending on two of its places) and a bed of three
  *           saws under it (F1, F1 a quarter hertz up, C2). Nothing over some 700 Hz.
+ *           NOTES at DRIVE puts other stones in its ring: straight, between the kicks, one pitch and a pickup, as Low End
+ *           Lab's bunker rumble has its bass.
  *   KICK TO MURK   (GN_LINK) what opens the murk's filter. At 0 it sways by itself, over 13 bars. At 1 each kick opens it and it falls back
  *           over the beat (the idea is HYP-1's Links; no code of it is here). Between, some of each.
  *   VALUES  everything above that has a number can be turned: SK_PAR (core.c) has each one's name, unit, range and default.
  *           The four knobs lean on them, they do not replace them. */
 #ifndef CORE_H
 #define CORE_H
-#define SK_DEEP 70                       /* before sk.h: the knobs and the values under them */
+#define SK_DEEP 71                       /* before sk.h: the knobs and the values under them */
 #include "sk.h"
 #include "p_math.h"
 #include "p_rng.h"
@@ -46,8 +48,10 @@ enum {
     R_ROLL, R_RTIME, R_SWEEP, R_EVERY, R_SHAPE,   M_BEND, M_EVERY, M_SHAPE,
     /* what moves a sound's values, two for each (GN_MOVES): the target's place in its voice's list, how far, how often, the
      * shape. The rumble's and the murk's first are the sweep and the bend above, with a target */
-    K_AT, K_AD, K_AE, K_AS,   K_BT, K_BD, K_BE, K_BS,   R_AT,   R_BT, R_BD, R_BE, R_BS,   M_AT,   M_BT, M_BD, M_BE, M_BS
+    K_AT, K_AD, K_AE, K_AS,   K_BT, K_BD, K_BE, K_BS,   R_AT,   R_BT, R_BD, R_BE, R_BS,   M_AT,   M_BT, M_BD, M_BE, M_BS,
+    M_NOTES
 };
+enum { NT_WANDER, NT_DRIVE, GN_LINES };   /* which stones the murk's ring has */
 
 /* The movements. A value a movement has hold of goes to and fro around where its dial stands, in the dial's own places, so
  * that a swing feels the same at 60 Hz as at 600. It never leaves the dial's range */
@@ -75,6 +79,7 @@ enum { SC_KICK, SC_CLICK, SC_RUMBLE, SC_MURK, SC_OPEN, GN_SCOPES };
 #define GN_SINISTER 6                    /* "a nice sinister energy" */
 #define GN_WALK 7
 #define GN_CLIMB 8
+#define GN_BUNKER 9                      /* Low End Lab's own first patch: "a 'yes this is le techno' vibe" */
 int gn_take(int take, int p);            /* value p in take 0..4 or one of these */
 /* e detents from v: fine steps at small numbers, wider ones at large, held in the range */
 int gn_step(int p, int v, int e);

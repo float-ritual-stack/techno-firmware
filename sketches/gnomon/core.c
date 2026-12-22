@@ -45,7 +45,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "rumble.duck", "%", "HOW FAR EACH KICK PUSHES THE RUMBLE DOWN", 0, 100, 76, 0, NEEDS(R_BACK, -1, 600) },   /* (never silent; quick to come back, it hides under the kick) */
     { "rumble.back", "ms", "HOW LONG RUMBLE AND MURK TAKE TO COME BACK", 20, 700, 200, 0, FREE },
     { "rumble.low-cut", "Hz", "WHAT IS CUT FROM UNDER THE RUMBLE", 20, 100, 34, 0, FREE },
-    { "rumble.late", "ms", "HOW LONG BEFORE THE ROOM ANSWERS THE KICK", 0, 200, 0, 0, FREE },
+    { "rumble.late", "ms", "HOW LATE THE ROOM IS. A FEW MS CAN DOUBLE THE KICK OR CANCEL IT", 0, 200, 0, 0, FREE },
 
     { "murk.attack", "ms", "HOW SLOWLY EACH NOTE LEANS IN", 5, 600, 160, 0, FREE },
     { "murk.length", "ms", "HOW LONG EACH NOTE RINGS", 40, 1500, 214, 0, FREE },
@@ -83,18 +83,32 @@ const sk_par SK_PAR[SK_DEEP] = {
     MOVE("rumble.lfo-two", R_BD, 9, 16),
     { "murk.bend-target", "", "WHAT IT PUSHES", 0, 18, 0, 0, NEEDS(M_BEND, 0, 6) },
     MOVE("murk.lfo-two", M_BD, 18, 16),
+    { "murk.notes", "", "WANDER: ITS OWN LOOSE LINE. DRIVE: STRAIGHT, BETWEEN THE KICKS", 0, GN_LINES - 1, 0, 0, FREE },
 };
 
 /* two patches Evan made in Low End Lab on 2026-12-22, matched by measurement: what each has that is not at its default */
 static const struct { uint8_t p; int16_t first, sinister; } LAB[] = {
-    { GN_TEMPO, 128, 134 }, { GN_RUMBLE, 56, 41 },
-    { K_START, 220, 292 }, { K_REST, 49, 46 }, { K_DROP, 36, 33 }, { K_LENGTH, 45, 58 }, { K_CLICK, 80, 70 },
-    { K_TONE, 1800, 1800 }, { K_DRIVE, 40, 66 }, { K_LEVEL, 87, 63 }, { K_ATTACK, 5, 5 }, { K_HOLD, 30, 30 }, { K_CLEN, 28, 28 },
-    { R_LEVEL, 109, 177 }, { R_TONE, 480, 123 }, { R_DRIVE, 20, 31 }, { R_LENGTH, 314, 1100 }, { R_DUCK, 90, 42 },
-    { R_BACK, 80, 90 }, { R_LOW, 30, 30 }, { R_LATE, 12, 12 }, { R_ROLL, 62, 14 }, { R_RTIME, 3, 1 },
+    { GN_TEMPO, 128, 134 }, { GN_RUMBLE, 56, 34 },
+    { K_START, 220, 292 }, { K_REST, 49, 46 }, { K_DROP, 36, 33 }, { K_LENGTH, 45, 85 }, { K_CLICK, 80, 70 },
+    { K_TONE, 1800, 1800 }, { K_DRIVE, 40, 66 }, { K_LEVEL, 87, 78 }, { K_ATTACK, 5, 5 }, { K_HOLD, 30, 30 }, { K_CLEN, 28, 28 },
+    { R_LEVEL, 109, 192 }, { R_TONE, 480, 80 }, { R_DRIVE, 20, 25 }, { R_LENGTH, 314, 1100 }, { R_DUCK, 90, 39 },
+    { R_BACK, 80, 200 }, { R_LOW, 30, 30 }, { R_LATE, 3, 2 }, { R_ROLL, 62, 5 }, { R_RTIME, 3, 1 },
     { R_SWEEP, 24, 24 }, { R_EVERY, 8, 1 }, { R_SHAPE, 2, 3 },
     { M_LEVEL, 0, 0 }, { M_BED, 23, 0 }, { M_BOPENS, 0, 520 }, { M_TUNE, 2, 0 }, { M_DUCK, 80, 42 },
     { M_BEND, 6, 0 }, { M_EVERY, 32, 32 }, { M_SHAPE, 2, 0 },
+};
+
+/* Low End Lab's bunker rumble, its default patch, matched by measurement on 2026-12-22 (within 3 dB from 25 to 600 Hz on each
+ * 16th). What drives it is the rumble: as loud between the kicks as the kick is, in tune with it and in step with it. R_LATE
+ * keeps it in step: at 12 ms the room is upside down under the kick, and 5 dB of the beat is gone. The two patches above had that */
+static const struct { uint8_t p; int16_t v; } BUNKER[] = {
+    { GN_TEMPO, 134 }, { GN_RUMBLE, 46 }, { GN_LINK, 0 },
+    { K_START, 292 }, { K_REST, 46 }, { K_DROP, 33 }, { K_LENGTH, 84 }, { K_CLICK, 59 }, { K_TONE, 1800 }, { K_DRIVE, 68 }, { K_LEVEL, 56 },
+    { K_ATTACK, 5 }, { K_HOLD, 30 }, { K_CLEN, 28 },
+    { R_LEVEL, 200 }, { R_TONE, 102 }, { R_DRIVE, 109 }, { R_DUCK, 85 }, { R_BACK, 80 }, { R_LOW, 38 }, { R_LATE, 7 },
+    { R_ROLL, 81 }, { R_SWEEP, 6 }, { R_EVERY, 192 },
+    { M_NOTES, NT_DRIVE }, { M_TUNE, -12 }, { M_ATTACK, 5 }, { M_LENGTH, 40 }, { M_PLUCK, 174 }, { M_LEVEL, 97 }, { M_CUT, 30 }, { M_OPENS, 0 },
+    { M_RES, 7 }, { M_DUCK, 49 }, { M_CEIL, 785 }, { M_LOW, 20 }, { M_DETUNE, 0 }, { M_BED, 0 }, { L_DEPTH, 0 },
 };
 
 /* two more, by Claude, to show what moves: the default floor with a kick that is another length every beat of three and clicks
@@ -123,6 +137,12 @@ int gn_take(int take, int p)
         for (i = 0; i < sizeof CLIMB / sizeof CLIMB[0]; i++)
             if (CLIMB[i].p == p)
                 return CLIMB[i].v;
+        return SK_PAR[p].def;
+    }
+    if (take == GN_BUNKER) {
+        for (i = 0; i < sizeof BUNKER / sizeof BUNKER[0]; i++)
+            if (BUNKER[i].p == p)
+                return BUNKER[i].v;
         return SK_PAR[p].def;
     }
     if (take >= GN_LAB) {
@@ -251,6 +271,11 @@ static const float KICK[GN_SLOTS] = {
 };
 static const float MURK[GN_SLOTS] = {
     [3] = 0.8f, [6] = 0.5f, [9] = 0.9f, [14] = 0.6f, [19] = 0.8f, [22] = 0.5f, [25] = 0.9f, [30] = 0.4f,
+};
+/* the other line: every off-beat, and one pickup, three semitones up. No swing and no bends (Low End Lab's bunker rumble) */
+#define PICKUP 11u
+static const float DRIVE[GN_SLOTS] = {
+    [2] = 0.8f, [6] = 0.8f, [10] = 0.8f, [11] = 0.8f, [14] = 0.8f, [18] = 0.8f, [22] = 0.8f, [26] = 0.8f, [27] = 0.8f, [30] = 0.8f,
 };
 
 #define SLOT 134217728u                  /* a 32nd of a turn */
@@ -546,11 +571,12 @@ static float kick_run(sk_core *c)
 
 static void murk(sk_core *c, uint32_t s, float vel)
 {
+    int drive = c->val[M_NOTES] >= 1.0f;
     gn_voice *v = &c->v[c->vi];
     uint32_t s16 = s & 15u;
-    float len = (0.545f + 0.455f * vel) * 0.001f * c->val[M_LENGTH], semi = s16 == 14u ? -2.0f : s16 == 9u ? 3.0f : 0.0f, bend = 0.0f;
+    float len = (0.545f + 0.455f * vel) * 0.001f * c->val[M_LENGTH], semi = drive ? s16 == PICKUP ? 3.0f : 0.0f : s16 == 14u ? -2.0f : s16 == 9u ? 3.0f : 0.0f, bend = 0.0f;
     c->vi = (c->vi + 1u) % GN_VOICES;
-    if ((s & 7u) == 6u)
+    if (!drive && (s & 7u) == 6u)
         bend = s > 16u ? -2.0f : 3.0f;
     v->hz = 2.0f * F1 * p_exp2(semi * (1.0f / 12.0f));
     v->hz_to = v->hz * p_exp2(bend * (1.0f / 12.0f));
@@ -641,9 +667,9 @@ static float murk_run(sk_core *c)
 }
 
 /* the blade has just crossed a stone of this ring: which one, or -1 */
-static int struck(uint32_t rel, uint32_t inc)
+static int struck(uint32_t rel, uint32_t inc, uint32_t swing)
 {
-    uint32_t s = rel / SLOT, at = s * SLOT + (s & 1u ? SWING : 0u);
+    uint32_t s = rel / SLOT, at = s * SLOT + (s & 1u ? swing : 0u);
     return rel - at < inc ? (int)s : -1;
 }
 
@@ -683,16 +709,18 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
 {
     uint32_t i;
     for (i = 0; i < n; i++) {
+        const float *line;
         float k, r, m, y;
         int s;
-        if ((s = struck(c->blade - c->a_kick, c->inc)) >= 0 && KICK[s] > 0.0f) {
+        if ((s = struck(c->blade - c->a_kick, c->inc, SWING)) >= 0 && KICK[s] > 0.0f) {
             move(c, 1);
             if (c->mv_on[0] || c->mv_on[1])   /* a moved kick can still be ringing: what is cut off fades instead, in 2 ms */
                 c->k_rest = c->k_last;
             kick(c, KICK[s]);
         }
-        if ((s = struck(c->blade - c->a_murk, c->inc)) >= 0 && MURK[s] > 0.0f)
-            murk(c, (uint32_t)s, MURK[s]);
+        line = c->val[M_NOTES] >= 1.0f ? DRIVE : MURK;
+        if ((s = struck(c->blade - c->a_murk, c->inc, line == MURK ? SWING : 0u)) >= 0 && line[s] > 0.0f)
+            murk(c, (uint32_t)s, line[s]);
         c->blade += c->inc;
         c->turns += c->blade < c->inc;
         c->send += (c->send_t - c->send) * 0.001f;

@@ -68,6 +68,7 @@ static const page_t PAGE[] = {
     { V_RUMBLE, S_LFO, { { R_BT, "TARGET" }, { R_BD, "DEPTH" }, { R_BE, "EVERY" }, { R_BS, "SHAPE" } } },
     { V_MURK, S_HOME, { { GN_MURK, "AMOUNT" }, { GN_LINK, "BY KICK" }, { L_DEPTH, "DEPTH" }, { L_OPENS, "RISE" } } },
     { V_MURK, S_ENV, { { M_ATTACK, "ATTACK" }, { M_LENGTH, "LENGTH" }, { M_PLUCK, "PLUCK" }, { M_DUCK, "DUCK" } } },
+    { V_MURK, S_ENV, { { M_NOTES, "NOTES" }, { M_TUNE, "TUNE" }, { M_LEVEL, "LEVEL" }, { M_LENGTH, "LENGTH" } } },
     { V_MURK, S_LFO, { { GN_LINK, "BY KICK" }, { L_SWAY, "SWAY" }, { L_OPENS, "RISE" }, { L_FALL, "FALL" } } },
     { V_MURK, S_LFO, { { M_AT, "TARGET" }, { M_BEND, "DEPTH" }, { M_EVERY, "EVERY" }, { M_SHAPE, "SHAPE" } } },
     { V_MURK, S_LFO, { { M_BT, "TARGET" }, { M_BD, "DEPTH" }, { M_BE, "EVERY" }, { M_BS, "SHAPE" } } },
@@ -112,8 +113,8 @@ static struct {
 
 static int hold_in(int p, int v) { return v < SK_PAR[p].lo ? SK_PAR[p].lo : v > SK_PAR[p].hi ? SK_PAR[p].hi : v; }
 
-/* a key as it is out of the box: the five takes, and the two Low End Lab patches on the last two */
-static int factory(int k) { return k < GN_TAKES ? k : k == 12 ? GN_WALK : k == 13 ? GN_CLIMB : k == 14 ? GN_SINISTER : k == 15 ? GN_LAB : -1; }
+/* a key as it is out of the box: the five takes, and the two Low End Lab patches on the last two; its bunker rumble on the twelfth */
+static int factory(int k) { return k < GN_TAKES ? k : k == 11 ? GN_BUNKER : k == 12 ? GN_WALK : k == 13 ? GN_CLIMB : k == 14 ? GN_SINISTER : k == 15 ? GN_LAB : -1; }
 
 static void stock(int k)
 {
@@ -279,6 +280,8 @@ static char *put_value(char *b, int p, int v, int capitals)
     static const char *const SHAPE[GN_SHAPES] = { "SINE", "TRI", "RAMP", "STEP", "RANDOM", "RISE", "FALL" };
     const char *u = SK_PAR[p].unit;
     int m = move_of(p);
+    if (p == M_NOTES)
+        return put_s(b, v == NT_DRIVE ? "DRIVE" : "WANDER");
     if (m >= 0 && GN_MOVE[m].at == p)
         return put_target(b, gn_target(GN_MOVE[m].voice, v));
     if (m >= 0 && GN_MOVE[m].shape == p)
