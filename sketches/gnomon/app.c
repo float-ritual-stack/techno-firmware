@@ -9,6 +9,7 @@
  *   SAVE          then a white key: this sound is kept there. A white key by itself brings its sound back; the first black
  *                 key goes back to what was being turned before that, and forth again. Keys 1..5 start as the five takes,
  *                 15 and 16 as the two Low End Lab patches
+ * A knob turned slowly goes a step a click; spun, it covers ground: a flick or two is its whole range (quick).
  * While a knob turns, the line over the dials says its value and what it does, or why it can't be heard.
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants, app_render applies them at its block's start. */
 #define NP SK_DEEP
@@ -82,6 +83,9 @@ static struct {
     uint32_t drawn_at, bin;              /* when the beat was drawn, and the bin it was drawn to */
     int32_t turned;                      /* the value being turned, or -1 */
     uint32_t turned_at, note_at, btn, keys;
+    uint32_t spun_at;                    /* the last click of a dial, which value's, how fast (clicks a second), and the part of a step owed */
+    int32_t spun;
+    float speed, owed;
     int32_t at, sure;                    /* the sound we are on, or -1; the key asked twice before it is replaced */
     int16_t was[NP];                     /* what was being turned before a sound was brought back */
     int32_t was_at;
@@ -410,18 +414,57 @@ static void button(int b)
         ui.sure = -1;
         app_say(ui.scr == SCR_SAVE ? "SAVE: PRESS A WHITE KEY" : "NOT SAVED", "");
     }
+    else {
+        for (k = 0; k < NSECT && SECT_BTN[k] != b; k++)
+            ;
+        if (k == NSECT) {
+            note("NOTHING ON THIS BUTTON", 0);
+            return;
+        }
+    }
     ui.turned = -1;
     ui.redraw = 1;
+}
+
+/* e clicks as steps. A slow hand (under 35 clicks a second) gets one for one. A fast one gets more, up to where some 36 clicks are
+ * the value's whole range; a value with few places never hurries. The speed is clicks over time, not the size of e: the
+ * same spin comes as many single clicks or as a few big ones, by how often this is called. (From lf1m's session of 2026-12-22,
+ * where KICK START took 346 clicks: a deliberate turn is 10 to 30 a second, a swipe across the knob 47 in 0.2 to 0.5 s.) */
+static int32_t quick(int p, int32_t e)
+{
+    uint32_t now = plat_ms(), dt = now - ui.spun_at;
+    int32_t v, all = 0, n;
+    float most, x;
+    if (ui.spun != p || dt > 120u || (float)e * ui.speed < 0.0f) {   /* another value, a rest, a turn back: from slow */
+        ui.speed = ui.owed = 0.0f;
+    } else
+        ui.speed += 0.5f * ((float)e * 1000.0f / (float)(dt < 8u ? 8u : dt) - ui.speed);
+    ui.spun = p;
+    ui.spun_at = now;
+    for (v = SK_PAR[p].lo; v < SK_PAR[p].hi && all < 1000; all++)
+        v = gn_step(p, v, 1);
+    most = (float)all * (1.0f / 36.0f);
+    x = ((ui.speed < 0.0f ? -ui.speed : ui.speed) - 35.0f) * (1.0f / 75.0f);
+    if (most <= 1.0f || x <= 0.0f) {
+        ui.owed = 0.0f;
+        return e;
+    }
+    ui.owed += (float)e * (1.0f + (most - 1.0f) * (x > 1.0f ? 1.0f : x));
+    n = (int32_t)ui.owed;
+    ui.owed -= (float)n;
+    return n;
 }
 
 static void turn(int k, int32_t e)
 {
     int at = page_at(ui.voice, ui.sect, ui.page, 0), p, v;
     char t[48];
-    if (at < 0 || !PAGE[at].k[k].label)
+    if (at < 0 || !PAGE[at].k[k].label) {
+        note("NO DIAL ON THIS KNOB", 0);
         return;
+    }
     p = PAGE[at].k[k].p;
-    v = gn_step(p, want[p], e);
+    v = gn_step(p, want[p], quick(p, e));
     ui.scr = SCR_PAGE;
     ui.turned = p;
     ui.turned_at = plat_ms();
@@ -447,8 +490,8 @@ static void input(void)
     int k;
     ui.btn = btn;
     ui.keys = keys;
-    (void)plat_enc(EN_ALGO);             /* these two do nothing here */
-    (void)plat_enc(EN_PRESET);
+    if (plat_enc(EN_ALGO) | plat_enc(EN_PRESET))
+        note("NOTHING ON THIS KNOB", 0);
     for (k = 0; k < NB; k++)
         if (hit >> k & 1u)
             button(k);
@@ -466,6 +509,9 @@ static void input(void)
         }
     if (down >> BLACK[0] & 1u && ui.scr != SCR_SAVE)
         back();
+    for (k = 1; k < 11; k++)
+        if (down >> BLACK[k] & 1u)
+            note("NOTHING ON THIS KEY", 0);
     if (shown_step >= 0 && shown_step % 4 == 0)
         lit |= 1u << B_PLAY;             /* on the beat */
     lit |= 1u << (ui.scr == SCR_SAVE ? B_SAVE : ui.voice == V_ALL ? B_GLO : SECT_BTN[ui.sect]);
@@ -758,7 +804,7 @@ static void draw(void)
 void app_ui_init(void)
 {
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    ui.turned = ui.sure = -1;
+    ui.turned = ui.sure = ui.spun = -1;
     ui.at = set.at;
     ui.redraw = 1;
 }
