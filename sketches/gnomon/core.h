@@ -43,6 +43,11 @@ enum {
     L_DEPTH, L_OPENS, L_FALL, L_SWAY
 };
 
+/* the last beat as it sounded, for the screen: each bin the most since the one before, 0..255, written as the blade passes.
+ * The voices as the square root of their level, before EDIT's solo; the click by itself; how open the murk is (1.6 is full) */
+#define GN_BINS 112u
+enum { SC_KICK, SC_CLICK, SC_RUMBLE, SC_MURK, SC_OPEN, GN_SCOPES };
+
 /* the five takes of 2026-12-22, as what each has that is not at its default (take 2 is the default) */
 #define GN_TAKES 5
 int gn_take(int take, int p);            /* value p in take 0..4 */
@@ -93,6 +98,9 @@ struct sk_core {
     p_svf bed_f, top_f, low_f;
     p_dc dc;
     float t_kick, t_rum, t_murk;         /* the three as they go to the sum, for a measure */
+    float click, sc_env[4], sc_max[4];   /* the click alone; each one's level, held and falling; its most in this bin */
+    uint32_t sc_at;                      /* the bin the blade is in: the beat starts at 0 */
+    uint8_t sc[GN_SCOPES][GN_BINS];
 };
 
 #endif

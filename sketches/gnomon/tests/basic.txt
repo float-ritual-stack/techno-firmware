@@ -1,42 +1,29 @@
-# GNOMON's floor in the host simulator (make sketch S=gnomon): it boots on take 2, the knobs and the values behind them reach
-# the audio side, one voice can be heard alone, a sound is kept over a power-off, and nothing clips
-wait 600
+# GNOMON's floor in the host simulator (make sketch S=gnomon): it boots on take 2, SELECT picks the sound, ENV LFO FX open more
+# of it, every value has a dial and reaches the audio side, one sound can be heard alone, a sound is kept over a power-off,
+# and nothing clips
+wait 1500
 expect sound 1
 expect at 2
 expect changed 0
 expect tempo 84
 expect kick-to-murk 100
-expect murk.attack 160
-shot front.png
-# the front knobs
-turn K1 6
-wait 50
-expect tempo 90
-shot tempo.png
-wait 2000
-# with the murk buried, the knob that opens it says so
-turn K3 -40
-turn K4 -2
-wait 50
-expect quiet 2
-shot faint.png
-turn K3 40
-turn K4 -5
-wait 50
-expect quiet 0
-shot link.png
-turn K4 7
-wait 2000
-shot front.png
-# the kick's first page, its second, its third
-tap FX
-wait 50
-shot kick1.png
+expect reach 44
+shot home.png
+# the kick
 turn K1 10
 wait 50
+expect kick.click 50
+shot click.png
+turn K2 10
+wait 50
 expect kick.start 248
-shot start.png
-tap FX
+tap ENV
+turn K1 5
+wait 50
+expect kick.attack 25
+tap ENV
+wait 50
+shot env2.png
 spin K1 -120
 wait 50
 expect kick.click 0
@@ -44,28 +31,60 @@ turn K2 1
 wait 50
 expect quiet 1
 shot silent.png
-tap FX
+tap LFO
+wait 50
+shot nothing.png
 turn K1 5
 wait 50
-expect kick.attack 25
+expect kick.click 0
+tap FX
+turn K1 3
+wait 50
+expect kick.drive 13
+tap HOME
+# SELECT: down to the rumble, to the murk, no further, and up
+turn SELECT 1
+wait 1600
+shot rumble.png
+turn K2 5
+wait 50
+expect rumble.tone 114
+turn SELECT 1
+turn SELECT 1
+wait 50
+turn K1 -40
+turn K2 -2
+wait 50
+expect kick-to-murk 98
+expect quiet 2
+shot faint.png
+turn K1 40
+turn K2 2
+tap FX
+wait 1600
+shot murkfx.png
+tap HOME
+turn SELECT -1
 # alone
 tap EDIT
+wait 1500
+expect solo 2
+shot alone.png
+turn SELECT -1
 wait 50
 expect solo 1
-tap SEL
-wait 50
-expect solo 2
 tap EDIT
 wait 50
 expect solo 0
-# SELECT walks on: rumble 2/2, then murk 1/4
-turn SELECT 2
-turn K1 1
+# everything's own: the tempo, then what is changed
+tap GLO
+turn K1 6
 wait 50
-expect murk.attack 162
+expect tempo 90
+shot glo.png
 tap GLO
 wait 100
-expect changed 6
+expect changed 7
 shot changed.png
 # keep it on key 6, then a take, then back and forth
 tap SAVE
@@ -84,6 +103,7 @@ expect opening.rise 57
 tapkey w5
 wait 50
 expect kick.start 248
+tap HOME
 turn K1 1
 wait 50
 expect edited 1
@@ -92,7 +112,7 @@ wait 50
 expect kick-to-murk 0
 tapkey b0
 wait 50
-expect murk.attack 164
+expect kick.click 1
 expect edited 1
 tapkey b0
 wait 50
@@ -113,22 +133,23 @@ wait 600
 expect at 6
 expect kick.start 248
 expect kick.click 0
-expect murk.attack 162
+expect rumble.tone 114
 expect tempo 90
 # everything as far as it goes
-tap FX
 spin K1 300
-spin K3 -200
-tap SEL
+spin K2 300
+spin K3 300
+tap FX
 spin K1 200
-spin K3 200
-tap ENV
-tap ENV
+turn SELECT 1
+spin K1 200
+spin K4 200
+turn SELECT 1
 spin K2 300
 spin K3 200
 spin K4 200
-tap LFO
-spin K1 300
+tap HOME
+spin K3 300
 wait 4000
 expect clips 0
 expect bad 0

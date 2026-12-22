@@ -7,7 +7,7 @@ counts, not the code. The first engine is kept as a record on the branch `archiv
 
 These are how the first sketches were made after TIME MACHINE sprawled, not law. They grew out of a brief Evan pasted for
 the restart on 2026-12-14 ("four genuinely expressive controls", "no elaborate navigation"), and we hardened it into
-rules it never was. A sketch does whatever suits it: GNOMON has eleven pages of values and saves its sounds, because
+rules it never was. A sketch does whatever suits it: GNOMON has pages of values and saves its sounds, because
 what was wanted there was to get at the sound.
 
 1. **Four knobs.** K1 to K4, and every one worth exploring. The first sketches have no pages, modifiers or menus.

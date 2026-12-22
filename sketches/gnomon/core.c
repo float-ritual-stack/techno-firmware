@@ -13,7 +13,7 @@ const float SK_DEF[] = { 0.2f, 0.5f, 0.5f, 1.0f };
 #define KIK NEEDS(GN_LINK, 0, 100)
 #define ALN NEEDS(GN_LINK, 100, 0)
 const sk_par SK_PAR[SK_DEEP] = {
-    { "tempo", "BPM", "HOW FAST THE BLADE TURNS", 70, 140, 84, 0, FREE },
+    { "tempo", "BPM", "HOW FAST IT ALL GOES", 70, 140, 84, 0, FREE },
     { "rumble", "", "HOW MUCH OF THE FLOOR IS DROWNED KICK", 0, 100, 50, 0, FREE },
     { "murk", "", "BURIED AND SHUT, UP TO NEAR AND HALF OPEN", 0, 100, 50, 0, FREE },
     { "kick-to-murk", "", "AT 0 THE MURK SWAYS BY ITSELF. AT 100 EACH KICK OPENS IT UP", 0, 100, 100, 0, FREE },
@@ -285,7 +285,7 @@ static float kick_run(sk_core *c)
 {
     float y, n;
     if (c->k_n >= 1u << 30)
-        return 0.0f;
+        return c->click = 0.0f;
     c->k_n++;
     if (c->k_n < c->k_drop)
         c->k_f *= c->k_m1;
@@ -300,6 +300,7 @@ static float kick_run(sk_core *c)
     if (c->k_n == c->k_late)
         c->k_c = 0.00526f * c->k_amp * 0.01f * c->val[K_LEVEL] * c->val[K_CLICK];
     n = p_op_hp(&c->k_hp, c->k_hc, p_noise(&c->k_nz)) * c->k_c;
+    c->click = n;
     c->k_c *= c->k_cd;
     if (c->k_e < 1e-6f && c->k_n > c->k_late && c->k_c < 1e-6f)
         c->k_n = 1u << 30;
@@ -394,6 +395,28 @@ static int struck(uint32_t rel, uint32_t inc)
     return rel - at < inc ? (int)s : -1;
 }
 
+static uint8_t byte_of(float x) { return (uint8_t)(255.0f * p_clamp(x, 0.0f, 1.0f)); }
+
+/* what the screen draws: nothing here is heard */
+static void scope(sk_core *c)
+{
+    const float x[4] = { c->t_kick, c->click, c->t_rum, c->t_murk };
+    uint32_t i, at = (uint32_t)((uint64_t)(c->blade << 3) * GN_BINS >> 32);   /* eight beats a turn */
+    for (i = 0; i < 4u; i++) {
+        float a = x[i] < 0.0f ? -x[i] : x[i], e = c->sc_env[i] * (i < 2u ? 0.9985f : 0.9993f);   /* 15 and 32 ms: over the humps of a low note */
+        c->sc_env[i] = e = p_tidy(a > e ? a : e);
+        c->sc_max[i] = e > c->sc_max[i] ? e : c->sc_max[i];
+    }
+    if (at == c->sc_at)
+        return;
+    for (i = 0; i < 4u; i++) {
+        c->sc[i][c->sc_at] = byte_of(p_sqrt(0.8f * c->sc_max[i]));
+        c->sc_max[i] = 0.0f;
+    }
+    c->sc[SC_OPEN][c->sc_at] = byte_of(c->open * (1.0f / 1.6f));
+    c->sc_at = at;
+}
+
 void sk_render(sk_core *c, float *lr, uint32_t n)
 {
     uint32_t i;
@@ -433,6 +456,7 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
         c->t_kick = 0.95f * k;
         c->t_rum = (1.0f - c->rduck * c->duck) * c->rum * r;
         c->t_murk = (1.0f - c->mduck * c->duck) * c->lev * m;
+        scope(c);
         for (s = 0; s < 3; s++)
             c->solo[s] += (c->solo_t[s] - c->solo[s]) * 0.002f;
         y = p_dc_run(&c->dc, c->solo[0] * c->t_kick + c->solo[1] * c->t_rum + c->solo[2] * c->t_murk);

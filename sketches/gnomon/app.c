@@ -1,13 +1,14 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* GNOMON's app: four knobs in front, and behind them every value the sound is made of, in its own unit.
- *   HOME          the four knobs: TEMPO, RUMBLE, MURK, KICK TO MURK
- *   FX SEL ENV LFO   the values of the KICK, the RUMBLE, the MURK and how it OPENS, four to a page: again for its next page.
- *                 SELECT walks all the pages
- *   K1..K4        what the page shows. While one turns, the screen is that value and a sentence on what it does
- *   EDIT          hear this page's voice alone; again for all of them
- *   GLO           what is not at its default, to read a sound off the screen; again for more of it
+/* GNOMON's app. The screen is one beat as it just sounded, the kick, the rumble and the murk on the same time, and under it
+ * the four knobs as dials: always the picked sound's.
+ *   SELECT        up and down through the three sounds (the button SEL steps down too)
+ *   HOME          the picked sound's first four
+ *   ENV LFO FX    more of the same sound: its shape over time, what moves it, its dirt and colour. Again for the next page
+ *   GLO           what belongs to all of them: the tempo. Again: what is not at its default, to read a sound off the screen
+ *   EDIT          hear the picked sound alone; again for all of them
  *   SAVE          then a white key: this sound is kept there. A white key by itself brings its sound back; the first black
  *                 key goes back to what was being turned before that, and forth again. Keys 1..5 start as the five takes
+ * While a knob turns, the line over the dials says its value and what it does, or why it can't be heard.
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants, app_render applies them at its block's start. */
 #define NP SK_DEEP
 #define NSLOT 16
@@ -35,22 +36,46 @@ static struct {
 } set;
 
 /* ------------------------------------------------------------------- pages --- */
-typedef struct { const char *name; uint8_t first, pages, btn, solo; } voice_t;
-static const voice_t VOICE[] = {
-    { "GNOMON", GN_TEMPO, 1, B_HOME, 0 }, { "KICK", K_START, 3, B_FX, 1 },  { "RUMBLE", R_LEVEL, 2, B_SEL, 2 },
-    { "MURK", M_ATTACK, 4, B_ENV, 3 },    { "OPENING", L_DEPTH, 1, B_LFO, 3 },
+enum { V_KICK, V_RUMBLE, V_MURK, NVOICE, V_ALL = NVOICE };   /* V_ALL: GLO's */
+enum { S_HOME, S_ENV, S_LFO, S_FX, NSECT };
+static const char *const VOICE[NVOICE + 1] = { "KICK", "RUMBLE", "MURK", "ALL" };
+static const char *const SECT[NSECT] = { "", " ENV", " LFO", " FX" };
+static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_ENV, B_LFO, B_FX };
+
+/* four dials: which value, and its name where there is room for 9 letters. NULL: no dial. One value may be on two pages */
+typedef struct { uint8_t voice, sect; struct { uint8_t p; const char *label; } k[4]; } page_t;
+static const page_t PAGE[] = {
+    { V_KICK, S_HOME, { { K_CLICK, "CLICK" }, { K_START, "START" }, { K_LENGTH, "LENGTH" }, { K_LEVEL, "LEVEL" } } },
+    { V_KICK, S_ENV, { { K_ATTACK, "ATTACK" }, { K_HOLD, "HOLD" }, { K_DROP, "DROP" }, { K_REST, "REST" } } },
+    { V_KICK, S_ENV, { { K_CLICK, "CLICK" }, { K_CLEN, "CLICK LEN" }, { K_CLATE, "CLICK LATE" }, { 0, 0 } } },
+    { V_KICK, S_FX, { { K_DRIVE, "DRIVE" }, { K_TONE, "CLICK TONE" }, { 0, 0 }, { 0, 0 } } },
+    { V_RUMBLE, S_HOME, { { GN_RUMBLE, "AMOUNT" }, { R_TONE, "TONE" }, { R_LENGTH, "LENGTH" }, { R_DUCK, "DUCK" } } },
+    { V_RUMBLE, S_ENV, { { R_LATE, "LATE" }, { R_LENGTH, "LENGTH" }, { R_DUCK, "DUCK" }, { R_BACK, "BACK" } } },
+    { V_RUMBLE, S_FX, { { R_DRIVE, "DRIVE" }, { R_TONE, "TONE" }, { R_LOW, "LOW CUT" }, { R_LEVEL, "LEVEL" } } },
+    { V_MURK, S_HOME, { { GN_MURK, "AMOUNT" }, { GN_LINK, "BY KICK" }, { L_DEPTH, "DEPTH" }, { L_OPENS, "RISE" } } },
+    { V_MURK, S_ENV, { { M_ATTACK, "ATTACK" }, { M_LENGTH, "LENGTH" }, { M_PLUCK, "PLUCK" }, { M_DUCK, "DUCK" } } },
+    { V_MURK, S_LFO, { { GN_LINK, "BY KICK" }, { L_SWAY, "SWAY" }, { L_OPENS, "RISE" }, { L_FALL, "FALL" } } },
+    { V_MURK, S_FX, { { M_CUT, "CUTOFF" }, { M_OPENS, "OPENS" }, { M_RES, "RESO" }, { M_DRIVE, "DRIVE" } } },
+    { V_MURK, S_FX, { { M_LEVEL, "LEVEL" }, { M_CEIL, "LID" }, { M_LOW, "LOW CUT" }, { M_DETUNE, "DETUNE" } } },
+    { V_MURK, S_FX, { { M_BED, "DRONE" }, { M_BCUT, "CUTOFF" }, { M_BOPENS, "OPENS" }, { M_TUNE, "TUNE" } } },
+    { V_ALL, S_HOME, { { GN_TEMPO, "TEMPO" }, { 0, 0 }, { 0, 0 }, { 0, 0 } } },
 };
-#define NVOICE 5
+#define NPAGE ((int)(sizeof PAGE / sizeof PAGE[0]))
+#define V_X0 10                          /* the beat on the screen: two pixels a bin, the kick a little way in */
+#define V_PRE 10
+
 enum { SCR_PAGE, SCR_CHANGED, SCR_SAVE };
 
 static struct {
-    int32_t step, voice, page, scr, list;
+    int32_t voice, sect, page, scr, list;   /* page: within its section */
+    int32_t home;                        /* the sound to come back to from GLO */
+    uint32_t drawn_at, bin;              /* when the beat was drawn, and the bin it was drawn to */
     int32_t turned;                      /* the value being turned, or -1 */
     uint32_t turned_at, note_at, btn, keys;
     int32_t at, sure;                    /* the sound we are on, or -1; the key asked twice before it is replaced */
     int16_t was[NP];                     /* what was being turned before a sound was brought back */
     int32_t was_at;
-    uint8_t edited, was_ok, was_edited, redraw, redraw_steps;
+    uint8_t edited, was_ok, was_edited, redraw;
     char note[32];                       /* a word at the top, for two seconds */
 } ui;
 
@@ -200,32 +225,41 @@ static void note(const char *a, int n)   /* a: 24 letters at most */
 }
 
 /* ------------------------------------------------------------------- hands --- */
-static void go(int voice, int page)
+/* the page in PAGE for a voice's section, or -1 when it has none; how many it has in *n */
+static int page_at(int voice, int sect, int page, int *n)
 {
+    int i, at = -1, c = 0;
+    for (i = 0; i < NPAGE; i++)
+        if (PAGE[i].voice == voice && PAGE[i].sect == sect && c++ == page)
+            at = i;
+    if (n)
+        *n = c;
+    return at;
+}
+
+static void go(int voice, int sect, int page)
+{
+    char t[24];
     ui.voice = voice;
+    ui.sect = sect;
     ui.page = page;
     ui.scr = SCR_PAGE;
     ui.turned = -1;
     ui.redraw = 1;
-    if (want_solo)                       /* alone stays alone, on the voice now in hand; the front page hears them all */
-        want_solo = VOICE[voice].solo;
-    app_say(VOICE[voice].name, "");
+    if (voice != V_ALL) {
+        ui.home = voice;
+        if (want_solo)                   /* alone stays alone, on the sound now in hand */
+            want_solo = voice + 1;
+    }
+    put_s(put_s(t, VOICE[voice]), SECT[sect]);
+    app_say(t, "");
 }
 
-static void walk(int e)                  /* SELECT: every page in a row */
+/* SELECT: up and down the three, a lane a movement however fast, the section kept where this one has it */
+static void pick(int d)
 {
-    int v = ui.voice, g = ui.page;
-    for (; e > 0; e--)
-        if (++g >= VOICE[v].pages) {
-            v = (v + 1) % NVOICE;
-            g = 0;
-        }
-    for (; e < 0; e++)
-        if (--g < 0) {
-            v = (v + NVOICE - 1) % NVOICE;
-            g = VOICE[v].pages - 1;
-        }
-    go(v, g);
+    int v = ui.voice == V_ALL ? ui.home : ui.voice + (d > 0 ? 1 : -1);
+    go(v < 0 ? 0 : v >= NVOICE ? NVOICE - 1 : v, ui.voice == V_ALL ? S_HOME : ui.sect, 0);
 }
 
 static void recall(int k)
@@ -295,38 +329,47 @@ static int changed(void)
 }
 #define LIST 9                           /* lines of it on a screen */
 
+static int lists(void) { return (changed() + LIST - 1) / LIST; }
+
 static void button(int b)
 {
-    int v;
-    for (v = 0; v < NVOICE; v++)
-        if (VOICE[v].btn == b)
-            go(v, ui.scr == SCR_PAGE && ui.voice == v ? (ui.page + 1) % VOICE[v].pages : 0);
-    if (b == B_EDIT) {
-        want_solo = want_solo ? 0 : VOICE[ui.voice].solo;
-        if (!VOICE[ui.voice].solo)
-            note("PICK A VOICE FIRST", 0);
-        else
-            app_say(want_solo ? "ALONE" : "ALL", "");
-    } else if (b == B_GLO) {
-        ui.list = ui.scr == SCR_CHANGED && (ui.list + 1) * LIST < changed() ? ui.list + 1 : 0;
-        ui.scr = SCR_CHANGED;
-        app_say("WHAT IS CHANGED", "");
+    int k, n;
+    for (k = 0; k < NSECT; k++)
+        if (SECT_BTN[k] == b) {
+            (void)page_at(ui.home, k, 0, &n);
+            go(ui.home, k, n && ui.scr == SCR_PAGE && ui.voice != V_ALL && ui.sect == k ? (ui.page + 1) % n : 0);
+        }
+    if (b == B_SEL)
+        go(ui.voice == V_ALL ? ui.home : (ui.voice + 1) % NVOICE, ui.voice == V_ALL ? S_HOME : ui.sect, 0);
+    else if (b == B_EDIT) {
+        want_solo = want_solo ? 0 : ui.home + 1;
+        app_say(want_solo ? "ALONE" : "ALL", "");
+    } else if (b == B_GLO) {             /* the tempo, then what is changed, a list at a time, then the tempo */
+        if (ui.voice != V_ALL || ui.scr == SCR_SAVE)
+            go(V_ALL, S_HOME, 0);
+        else {
+            ui.list = ui.scr == SCR_CHANGED ? ui.list + 1 : 0;
+            ui.scr = ui.scr == SCR_CHANGED && ui.list >= lists() ? SCR_PAGE : SCR_CHANGED;
+            app_say(ui.scr == SCR_CHANGED ? "WHAT IS CHANGED" : "ALL", "");
+        }
     } else if (b == B_SAVE) {
         ui.scr = ui.scr == SCR_SAVE ? SCR_PAGE : SCR_SAVE;
         ui.sure = -1;
         app_say(ui.scr == SCR_SAVE ? "SAVE: PRESS A WHITE KEY" : "NOT SAVED", "");
     }
+    ui.turned = -1;
     ui.redraw = 1;
 }
 
 static void turn(int k, int32_t e)
 {
-    int p = VOICE[ui.voice].first + 4 * ui.page + k, v = gn_step(p, want[p], e);
+    int at = page_at(ui.voice, ui.sect, ui.page, 0), p, v;
     char t[48];
-    if (ui.scr != SCR_PAGE) {            /* the knobs belong to the page under a list: show it */
-        ui.scr = SCR_PAGE;
-        ui.redraw = 1;
-    }
+    if (at < 0 || !PAGE[at].k[k].label)
+        return;
+    p = PAGE[at].k[k].p;
+    v = gn_step(p, want[p], e);
+    ui.scr = SCR_PAGE;
     ui.turned = p;
     ui.turned_at = plat_ms();
     ui.redraw = 1;
@@ -357,7 +400,7 @@ static void input(void)
         if (hit >> k & 1u)
             button(k);
     if ((e = plat_enc(EN_SELECT)) != 0)
-        walk(e);
+        pick(e);
     for (k = 0; k < 4; k++)
         if ((e = plat_enc(EN_K1 + k)) != 0)
             turn(k, e);
@@ -372,7 +415,7 @@ static void input(void)
         back();
     if (shown_step >= 0 && shown_step % 4 == 0)
         lit |= 1u << B_PLAY;             /* on the beat */
-    lit |= ui.scr == SCR_PAGE ? 1u << VOICE[ui.voice].btn : ui.scr == SCR_SAVE ? 1u << B_SAVE : 1u << B_GLO;
+    lit |= 1u << (ui.scr == SCR_SAVE ? B_SAVE : ui.voice == V_ALL ? B_GLO : SECT_BTN[ui.sect]);
     if (want_solo)
         lit |= 1u << B_EDIT;
     for (k = 0; k < NSLOT; k++)
@@ -411,46 +454,6 @@ static int32_t wrap(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, in
     return y;
 }
 
-static void draw_head(void)
-{
-    const voice_t *v = &VOICE[ui.voice];
-    char t[32], *b;
-    cv_begin(240, 40, C_BLACK);
-    b = put_s(t, ui.scr == SCR_SAVE ? "SAVE" : ui.scr == SCR_CHANGED ? "CHANGED" : v->name);
-    if (ui.scr != SCR_SAVE) {            /* "KICK 1/3" */
-        int n = ui.scr == SCR_CHANGED ? (changed() + LIST - 1) / LIST : v->pages, at = ui.scr == SCR_CHANGED ? ui.list : ui.page;
-        if (n > 1)
-            put_n(put_s(put_n(put_s(b, " "), at + 1, 0), "/"), n, 0);
-    }
-    cv_text(10, 10, &FONT_B, t, C_WHITE);
-    if (ui.note[0])
-        put_s(t, ui.note);
-    else if (want_solo && ui.scr == SCR_PAGE)
-        put_s(t, "ALONE");
-    else {
-        b = put_n(put_s(t, "SOUND "), ui.at + 1, 0);
-        if (ui.edited)
-            put_s(b, " +");              /* turned since */
-    }
-    cv_text(230 - text_w(&FONT_XS, t), 12, &FONT_XS, t, ui.note[0] || want_solo ? C_WHITE : C_GRAY);
-    cv_blit(0, 0);
-}
-
-static void bar(int32_t y, int32_t h, int p, uint16_t c)
-{
-    const sk_par *q = &SK_PAR[p];
-    int32_t i, n = 0, all = 0, v;
-    for (v = q->lo, i = 0; v < q->hi && i < 1000; i++) {   /* as many detents as the hand would turn */
-        if (v < want[p])
-            n++;
-        v = gn_step(p, v, 1);
-        all++;
-    }
-    cv_rect(10, y, 220, h, C_LINE);
-    if (n)
-        cv_rect(10, y, 220 * n / all, h, c);
-}
-
 /* whether turning p can be heard as things stand: 0 yes, 1 no, 2 hardly; q: the value that is in its way */
 static int quiet(int p, int *q)
 {
@@ -476,121 +479,231 @@ static int quiet(int p, int *q)
     return 0;
 }
 
-/* the value in hand, alone and large */
-static void draw_turned(void)
+/* the layout: a head, the beat (or a list over it), the line, the dials */
+#define Y_BEAT 22
+#define H_LANE 37
+#define Y_LINE (Y_BEAT + 3 * H_LANE)
+#define Y_DIAL 180
+
+static void draw_head(void)
 {
-    int p = ui.turned, q = -1, how = quiet(p, &q);
-    char t[48], *b;
-    put_name(t, p, 0);
-    cv_text(10, 4, &FONT_M, t, C_GRAY);
-    put_value(t, p, want[p], 1);
-    cv_text(10, 32, &FONT_L, t, C_WHITE);
-    bar(72, 8, p, C_HI);
-    if (how) {
-        b = put_name(put_s(t, how == 1 ? "SILENT NOW: " : "HARD TO HEAR: "), q, 1);
-        put_n(put_s(b, " IS AT "), want[q], 0);
-        wrap(10, 92, 220, &FONT_B, 20, t, C_WHITE);
-    } else
-        wrap(10, 92, 220, &FONT_B, 20, SK_PAR[p].say, C_HI);
+    char t[32], *b;
+    int n = 0, at = ui.page;
+    cv_begin(240, Y_BEAT, C_BLACK);
+    if (ui.scr == SCR_SAVE)
+        b = put_s(t, "SAVE");
+    else if (ui.scr == SCR_CHANGED) {
+        b = put_s(t, "CHANGED");
+        n = lists();
+        at = ui.list;
+    } else {
+        b = put_s(put_s(t, VOICE[ui.voice]), SECT[ui.sect]);
+        (void)page_at(ui.voice, ui.sect, 0, &n);
+    }
+    if (n > 1)                           /* "MURK FX 1/3" */
+        put_n(put_s(put_n(put_s(b, " "), at + 1, 0), "/"), n, 0);
+    cv_text(V_X0, 3, &FONT_B, t, C_WHITE);
+    if (ui.note[0])
+        put_s(t, ui.note);
+    else if (want_solo)
+        put_s(put_s(t, VOICE[want_solo - 1]), " ALONE");
+    else {
+        b = put_n(put_s(t, "SOUND "), ui.at + 1, 0);
+        if (ui.edited)
+            put_s(b, " +");              /* turned since */
+    }
+    cv_text(230 - text_w(&FONT_XS, t), 4, &FONT_XS, t, ui.note[0] || want_solo ? C_WHITE : C_GRAY);
+    cv_blit(0, 0);
 }
 
-static void draw_rows(void)
+#define C_OPEN RGB(255, 170, 60)         /* the kick's hand on the murk: the one warm thing on the screen */
+
+/* one beat, as it sounded: what is left of the playhead is this one, what is right of it the one before */
+static void draw_beat(void)
 {
-    int k;
-    for (k = 0; k < 4; k++) {
-        int p = VOICE[ui.voice].first + 4 * ui.page + k;
-        int32_t y = 2 + k * 36;
-        char t[32];
-        put_name(t, p, 0);
-        cv_text(10, y, &FONT_XS, t, C_GRAY);
-        put_value(t, p, want[p], 0);
-        cv_text(230 - text_w(&FONT_B, t), y - 1, &FONT_B, t, want[p] == SK_PAR[p].def ? C_HI : C_WHITE);   /* white: moved */
-        bar(y + 18, 6, p, C_HI);
+    static const uint8_t OF[NVOICE] = { SC_KICK, SC_RUMBLE, SC_MURK };
+    uint32_t i, now = core.sc_at;        /* (bytes the interrupt writes: one of them a beat late is no harm) */
+    int v, last = -1;
+    int32_t y;
+    cv_begin(240, 3 * H_LANE, C_BLACK);
+    for (v = 0; v < NVOICE; v++) {
+        int32_t base = (v + 1) * H_LANE - 2, h = H_LANE - 5;
+        int in = ui.voice == v || ui.voice == V_ALL, off = want_solo && want_solo != v + 1;
+        uint16_t body = off ? C_LINE : in ? C_AMB : C_DIM, edge = off ? C_DIM : in ? C_WHITE : C_GRAY;
+        int32_t was = 0;
+        for (i = 0; i < GN_BINS - 2u; i++) {
+            uint32_t bin = (i + GN_BINS - V_PRE) % GN_BINS;
+            int32_t a = core.sc[OF[v]][bin] * h / 255, x = V_X0 + 2 * (int32_t)i;
+            cv_rect(x, base - a, 2, a, body);
+            if (i)                       /* the outline: also over a sheer side */
+                cv_line(x, base - was, x, base - a, edge);
+            cv_rect(x, base - a, 2, 1, edge);
+            was = a;
+            if (v == V_KICK) {           /* the click over the body */
+                int32_t c = core.sc[SC_CLICK][bin] * h / 255;
+                if (c > 0)
+                    cv_rect(x, base - c, 2, c, off ? C_DIM : C_HI);
+            }
+        }
+        cv_rect(V_X0, base, 220, 1, in ? C_GRAY : C_LINE);
+    }
+    for (i = 0; i < GN_BINS - 2u; i++) {   /* how open the murk is, over it */
+        uint32_t bin = (i + GN_BINS - V_PRE) % GN_BINS;
+        int32_t a = 3 * H_LANE - 2 - core.sc[SC_OPEN][bin] * (H_LANE - 5) / 255, x = V_X0 + 2 * (int32_t)i;
+        if (last >= 0)
+            cv_line(x - 2, last, x, a, C_OPEN);
+        last = a;
+    }
+    for (y = 0; y < 3 * H_LANE; y += 4)  /* the kick lands, through all three */
+        cv_rect(V_X0 + 2 * V_PRE, y, 1, 2, C_OPEN);
+    i = (now + V_PRE) % GN_BINS;
+    if (i < GN_BINS - 2u)
+        cv_rect(V_X0 + 2 * (int32_t)i, 0, 1, 3 * H_LANE, C_GRAY);
+    for (v = 0; v < NVOICE; v++) {       /* names at the right, clear of the kick */
+        int in = ui.voice == v;
+        cv_text(230 - text_w(&FONT_XS, VOICE[v]), v * H_LANE + 1, &FONT_XS, VOICE[v], in ? C_WHITE : C_GRAY);
+    }
+    cv_blit(0, Y_BEAT);
+    ui.bin = now;
+    ui.drawn_at = plat_ms();
+}
+
+/* over the dials: the value in hand and what it does; with nothing in hand, how this sound hangs on the others */
+static void draw_line(void)
+{
+    char t[64], *b;
+    int q = -1, how;
+    const char *s;
+    cv_begin(240, Y_DIAL - Y_LINE, C_BLACK);
+    if (ui.scr == SCR_SAVE) {
+        if (ui.sure >= 0)
+            put_s(put_n(put_s(t, "KEY "), ui.sure + 1, 0), " HAS A SOUND. AGAIN REPLACES IT");
+        else
+            put_s(t, "PRESS A WHITE KEY TO KEEP IT THERE");
+        wrap(V_X0, 6, 220, &FONT_B, 18, t, C_WHITE);
+    } else if (ui.turned >= 0) {
+        b = put_s(put_name(t, ui.turned, 1), "  ");
+        put_value(b, ui.turned, want[ui.turned], 0);
+        cv_text(V_X0, 2, &FONT_B, t, C_WHITE);
+        how = quiet(ui.turned, &q);
+        if (how) {
+            b = put_name(put_s(t, how == 1 ? "SILENT NOW: " : "HARD TO HEAR: "), q, 1);
+            put_n(put_s(b, " IS AT "), want[q], 0);
+        }
+        wrap(V_X0, 18, 222, &FONT_XS, 14, how ? t : SK_PAR[ui.turned].say, how ? C_OPEN : C_HI);
+    } else {
+        s = ui.voice == V_ALL ? "ONE CLOCK FOR ALL THREE"
+          : page_at(ui.voice, ui.sect, 0, 0) < 0 ? (ui.voice == V_KICK ? "NOTHING MOVES THE KICK BY ITSELF" : "THE RUMBLE ONLY MOVES WITH THE KICK")
+          : ui.voice == V_KICK ? "THE KICK DRIVES THE OTHER TWO"
+          : ui.voice == V_RUMBLE ? "THE RUMBLE IS THE KICK IN A DARK ROOM"
+          : want[GN_LINK] >= 67 ? "EACH KICK OPENS THE MURK"
+          : want[GN_LINK] <= 33 ? "THE MURK SWAYS BY ITSELF" : "THE MURK SWAYS, AND THE KICK OPENS IT";
+        cv_text(V_X0, 4, &FONT_XS, s, ui.voice == V_MURK && want[GN_LINK] > 33 ? C_OPEN : C_HI);   /* the line that shows it */
+        cv_text(V_X0, 24, &FONT_T, ui.voice == V_ALL ? "GLO AGAIN: WHAT IS CHANGED" : "SELECT: SOUND    ENV  LFO  FX: MORE OF IT", C_GRAY);
+    }
+    cv_blit(0, Y_LINE);
+}
+
+static void draw_dial(int32_t cx, int32_t cy, int p, int hot)
+{
+    const sk_par *q = &SK_PAR[p];
+    int32_t i, n = 0, all = 0, v, at;
+    for (v = q->lo, i = 0; v < q->hi && i < 1000; i++) {   /* as many detents as the hand would turn */
+        n += v < want[p];
+        v = gn_step(p, v, 1);
+        all++;
+    }
+    at = 135 * n / all;
+    for (i = 0; i <= 135; i++) {         /* 270 degrees from the lower left, 2 a step */
+        uint32_t ph = (uint32_t)(225 + 2 * i) * 11930465u;   /* a degree of a 32-bit turn, from the top */
+        float sn = p_sin(ph), cs = p_sin(ph + 0x40000000u);
+        int32_t r;
+        for (r = 20; r <= 26; r++)       /* half pixels: no holes */
+            cv_pset(cx + (int32_t)(sn * 0.5f * (float)r + 64.5f) - 64, cy - (int32_t)(cs * 0.5f * (float)r + 64.5f) + 64,
+                    i <= at ? (hot ? C_WHITE : C_HI) : C_LINE);
+        if (i == at)
+            for (r = 6; r <= 21; r++)
+                cv_rect(cx + (int32_t)(sn * 0.5f * (float)r + 64.5f) - 64, cy - (int32_t)(cs * 0.5f * (float)r + 64.5f) + 64, 2, 2, C_WHITE);
     }
 }
 
-/* on the front page, which button has what */
-static void draw_foot(void)
+static void draw_dials(void)
 {
-    static const char *const BTN[4] = { "FX", "SEL", "ENV", "LFO" };
-    int k;
-    cv_begin(240, 22, C_BLACK);
-    if (ui.scr == SCR_PAGE && !ui.voice && ui.turned < 0)
-        for (k = 0; k < 4; k++) {
-            (void)cv_text(6 + 58 * k, 5, &FONT_T, BTN[k], C_GRAY);
-            (void)cv_text(6 + 58 * k + text_w(&FONT_T, BTN[k]) + 3, 5, &FONT_T, VOICE[k + 1].name, C_HI);
-        }
-    cv_blit(0, 184);
+    int k, at = page_at(ui.voice, ui.sect, ui.page, 0);
+    char t[24];
+    cv_begin(240, 240 - Y_DIAL, C_BLACK);
+    for (k = 0; k < 4 && at >= 0; k++) {
+        const char *l = PAGE[at].k[k].label;
+        int p = PAGE[at].k[k].p, hot = ui.turned == p && l;
+        int32_t cx = 30 + 60 * k;
+        if (!l)
+            continue;
+        cv_text(cx - text_w(&FONT_T, l) / 2, 0, &FONT_T, l, hot ? C_WHITE : C_GRAY);
+        draw_dial(cx, 28, p, hot);
+        put_value(t, p, want[p], 0);
+        cv_text(cx - text_w(&FONT_XS, t) / 2, 44, &FONT_XS, t, want[p] == SK_PAR[p].def ? C_HI : C_WHITE);   /* white: moved */
+    }
+    cv_blit(0, Y_DIAL);
 }
 
 static void draw_changed(void)
 {
     int p, n = 0;
     char t[32];
+    cv_begin(240, 9 * 16, C_BLACK);
     for (p = 0; p < NP; p++) {
         if (want[p] == SK_PAR[p].def)
             continue;
         if (n / LIST == ui.list) {
             int32_t y = 16 * (n % LIST);
             put_name(t, p, 1);
-            cv_text(10, y, &FONT_XS, t, C_GRAY);
+            cv_text(V_X0, y, &FONT_XS, t, C_GRAY);
             put_value(t, p, want[p], 0);
             cv_text(230 - text_w(&FONT_XS, t), y, &FONT_XS, t, C_WHITE);
         }
         n++;
     }
     if (!n)
-        wrap(10, 20, 220, &FONT_B, 20, "NOTHING. EVERY VALUE IS WHERE IT STARTED.", C_HI);
+        wrap(V_X0, 20, 220, &FONT_B, 20, "NOTHING. EVERY VALUE IS WHERE IT STARTED.", C_HI);
+    cv_blit(0, Y_BEAT);
 }
 
 static void draw_save(void)
 {
     int k;
-    char t[48];
+    char t[8];
+    cv_begin(240, 3 * H_LANE, C_BLACK);
     for (k = 0; k < NSLOT; k++) {
-        int32_t x = 10 + 28 * (k % 8), y = 4 + 30 * (k / 8);
+        int32_t x = V_X0 + 28 * (k % 8), y = 24 + 30 * (k / 8);
         int full = (int)(set.used >> k & 1u);
         cv_rect(x, y, 24, 26, k == ui.sure ? C_WHITE : full ? C_AMB : C_LINE);
         put_n(t, k + 1, 0);
         cv_text(x + (24 - text_w(&FONT_XS, t)) / 2, y + 6, &FONT_XS, t, full || k == ui.sure ? C_BLACK : C_GRAY);
     }
-    if (ui.sure >= 0) {
-        put_s(put_n(put_s(t, "KEY "), ui.sure + 1, 0), " HAS A SOUND. PRESS IT AGAIN TO REPLACE.");
-        wrap(10, 76, 220, &FONT_B, 20, t, C_WHITE);
-    } else
-        wrap(10, 76, 220, &FONT_B, 20, "PRESS A WHITE KEY TO KEEP THIS SOUND ON IT. SAVE AGAIN TO LEAVE.", C_HI);
-}
-
-static void draw_steps(void)
-{
-    int32_t i, s = ui.step, cw = 220 / 16;
-    cv_begin(240, 20, C_BLACK);
-    for (i = 0; i < 16; i++)
-        cv_rect(10 + i * cw, 4, cw - 2, 12, i == s ? C_HI : i % 4 == 0 ? C_GRAY : C_LINE);
-    cv_blit(0, 206);
+    cv_blit(0, Y_BEAT);
 }
 
 static void draw(void)
 {
     draw_head();
-    cv_begin(240, 144, C_BLACK);         /* (the canvas holds no more) */
-    if (ui.scr == SCR_SAVE)
-        draw_save();
-    else if (ui.scr == SCR_CHANGED)
+    if (ui.scr == SCR_CHANGED) {
+        cv_begin(240, Y_DIAL - Y_BEAT - 9 * 16, C_BLACK);   /* the list ends short of the dials */
+        cv_blit(0, Y_BEAT + 9 * 16);
         draw_changed();
-    else if (ui.turned >= 0)
-        draw_turned();
-    else
-        draw_rows();
-    cv_blit(0, 40);
-    draw_foot();
-    draw_steps();
+    } else {
+        if (ui.scr == SCR_SAVE)
+            draw_save();
+        else
+            draw_beat();
+        draw_line();
+    }
+    draw_dials();
 }
 
 void app_ui_init(void)
 {
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    ui.step = ui.turned = ui.sure = -1;
+    ui.turned = ui.sure = -1;
     ui.at = set.at;
     ui.redraw = 1;
 }
@@ -608,23 +721,17 @@ void app_frame(void)
         ui.note[0] = 0;
         ui.redraw = 1;
     }
-    if (shown_step != ui.step) {
-        ui.step = shown_step;
-        ui.redraw_steps = 1;
-    }
     if (ui.redraw) {
-        ui.redraw = ui.redraw_steps = 0;
+        ui.redraw = 0;
         draw();
-    } else if (ui.redraw_steps) {
-        ui.redraw_steps = 0;
-        draw_steps();
-    }
+    } else if (ui.scr == SCR_PAGE && core.sc_at != ui.bin && now - ui.drawn_at >= 33u)
+        draw_beat();                     /* it moves: some 30 times a second */
 }
 
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name (tempo, kick.start) as the audio side has it; sound, clips, bad, step as every
  * sketch; solo; at (the sound we are on, 1..16); edited; changed (how many values are not at their default); quiet (0 what is turned
- * can be heard, 1 not, 2 hardly) */
+ * can be heard, 1 not, 2 hardly); reach (how many values have a dial) */
 int app_expect(const char *what, int *got)
 {
     int p;
@@ -649,7 +756,17 @@ int app_expect(const char *what, int *got)
         *got = ui.edited;
     else if (!strcmp(what, "changed"))
         *got = changed();
-    else if (!strcmp(what, "quiet"))
+    else if (!strcmp(what, "reach")) {   /* how many of the values have a dial somewhere */
+        int i, k, n = 0;
+        for (p = 0; p < NP; p++) {
+            int has = 0;
+            for (i = 0; i < NPAGE; i++)
+                for (k = 0; k < 4; k++)
+                    has |= PAGE[i].k[k].label && PAGE[i].k[k].p == p;
+            n += has;
+        }
+        *got = n;
+    } else if (!strcmp(what, "quiet"))
         *got = ui.turned >= 0 ? quiet(ui.turned, &p) : 0;
     else
         return 0;
