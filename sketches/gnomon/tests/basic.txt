@@ -7,7 +7,7 @@ expect at 2
 expect changed 0
 expect tempo 84
 expect kick-to-murk 100
-expect reach 52
+expect reach 70
 shot home.png
 # the kick
 turn K1 10
@@ -36,7 +36,8 @@ wait 50
 shot nothing.png
 turn K1 5
 wait 50
-expect kick.click 0
+expect kick.lfo-target 5
+turn K1 -5
 tap FX
 turn K1 3
 wait 50
@@ -179,16 +180,25 @@ wait 50
 expect rumble.tone 114
 # what moves it, and its roll
 tap LFO
-turn K1 24
-turn K2 -4
+turn K2 24
+turn K3 -4
 wait 50
 expect rumble.sweep 24
 expect rumble.sweep-every 4
-turn K3 3
+turn K4 3
 wait 50
 expect rumble.sweep-shape 3
 shot rumblelfo.png
-spin K1 -60
+tap HOME
+wait 1700
+shot rumblemoved.png
+tap LFO
+# through the middle, a spin stops there
+spin K2 -20
+wait 10
+spin K2 -20
+wait 10
+spin K2 -20
 wait 50
 expect rumble.sweep 0
 tap ENV
@@ -202,18 +212,18 @@ shot roll.png
 spin K1 -60
 turn K2 2
 tap LFO
-turn K2 4
-turn K3 -3
+turn K3 4
+turn K4 -3
 tap HOME
 turn SELECT 1
 turn SELECT 1
 tap LFO
 tap LFO
-turn K1 5
+turn K2 5
 wait 50
 expect murk.bend 5
 shot bend.png
-turn K1 -5
+turn K2 -5
 wait 1700
 tap HOME
 wait 50
@@ -292,6 +302,53 @@ wait 50
 expect at 5
 shot sure.png
 tap SAVE
+# the kick moves: 3 beats, a sine: every kick is another; 1 beat: the same every time, and it says so
+tapkey w0
+wait 50
+tap HOME
+turn SELECT -5
+turn SELECT -5
+wait 50
+expect now.kick.start 228
+tap LFO
+turn K2 30
+wait 1500
+expect kick.lfo-depth 30
+expect kick.lfo-every 12
+expect quiet 0
+shot kicklfo.png
+tap HOME
+wait 2200
+shot kickmoved.png
+expect kick.start 228
+tap LFO
+turn K3 -5
+wait 1700
+turn K2 1
+wait 50
+expect kick.lfo-every 5
+turn K3 -1
+wait 50
+expect kick.lfo-every 4
+expect quiet 3
+shot same.png
+wait 1500
+expect now.kick.start 228
+turn K4 4
+wait 1500
+expect quiet 0
+tapkey w12
+wait 3000
+expect at 13
+shot walk.png
+tapkey w13
+wait 5000
+expect at 14
+shot climb.png
+turn SELECT 1
+tap LFO
+wait 1700
+shot climblfo.png
 # the two Low End Lab patches, on the last two white keys
 tapkey w14
 wait 2000

@@ -17,7 +17,7 @@
  *           The four knobs lean on them, they do not replace them. */
 #ifndef CORE_H
 #define CORE_H
-#define SK_DEEP 52                       /* before sk.h: the knobs and the values under them */
+#define SK_DEEP 70                       /* before sk.h: the knobs and the values under them */
 #include "sk.h"
 #include "p_math.h"
 #include "p_rng.h"
@@ -43,8 +43,25 @@ enum {
     M_CEIL, M_LOW, M_DETUNE, M_TUNE,
     L_DEPTH, L_OPENS, L_FALL, L_SWAY,
     /* from Low End Lab, 2026-12-22. New values go at the end: the sounds people have saved are in this order (app.c) */
-    R_ROLL, R_RTIME, R_SWEEP, R_EVERY, R_SHAPE,   M_BEND, M_EVERY, M_SHAPE
+    R_ROLL, R_RTIME, R_SWEEP, R_EVERY, R_SHAPE,   M_BEND, M_EVERY, M_SHAPE,
+    /* what moves a sound's values, two for each (GN_MOVES): the target's place in its voice's list, how far, how often, the
+     * shape. The rumble's and the murk's first are the sweep and the bend above, with a target */
+    K_AT, K_AD, K_AE, K_AS,   K_BT, K_BD, K_BE, K_BS,   R_AT,   R_BT, R_BD, R_BE, R_BS,   M_AT,   M_BT, M_BD, M_BE, M_BS
 };
+
+/* The movements. A value a movement has hold of goes to and fro around where its dial stands, in the dial's own places, so
+ * that a swing feels the same at 60 Hz as at 600. It never leaves the dial's range */
+#define GN_MOVES 6
+typedef struct { uint8_t voice, at, depth, every, shape; } gn_move;   /* voice 0 kick, 1 rumble, 2 murk; the rest: which values */
+extern const gn_move GN_MOVE[GN_MOVES];
+enum { SH_SINE, SH_TRI, SH_RAMP, SH_STEP, SH_RAND, SH_RISE, SH_FALL, GN_SHAPES };
+int gn_targets(int voice);               /* how many values of a voice can be moved */
+int gn_target(int voice, int i);         /* the i-th of them: its place in SK_PAR */
+int gn_per_hit(int p);                   /* 1: read when the kick lands, so it moves from kick to kick */
+float gn_shape(int shape, uint32_t s16, uint32_t every, float part, uint32_t who);   /* -1..1 (0..1 RISE, FALL), at 16th s16 and a part */
+float gn_moved(int p, float v, float by);   /* v pushed by a part of its dial's range */
+float gn_place(int p, float v);          /* where v is on its dial, 0..1 */
+int gn_is_every(int p);
 
 /* the last beat as it sounded, for the screen: each bin the most since the one before, 0..255, written as the blade passes.
  * The voices as the square root of their level, before EDIT's solo; the click by itself; how open the murk is (1.6 is full) */
@@ -56,7 +73,9 @@ enum { SC_KICK, SC_CLICK, SC_RUMBLE, SC_MURK, SC_OPEN, GN_SCOPES };
 #define GN_TAKES 5
 #define GN_LAB 5
 #define GN_SINISTER 6                    /* "a nice sinister energy" */
-int gn_take(int take, int p);            /* value p in take 0..4, GN_LAB or GN_SINISTER */
+#define GN_WALK 7
+#define GN_CLIMB 8
+int gn_take(int take, int p);            /* value p in take 0..4 or one of these */
 /* e detents from v: fine steps at small numbers, wider ones at large, held in the range */
 int gn_step(int p, int v, int e);
 /* hear one voice alone: 0 all, 1 kick, 2 rumble, 3 murk */
@@ -77,12 +96,17 @@ struct sk_core {
     uint32_t blade, inc, ct;             /* two bars are a full turn; samples into this control tick */
     uint32_t a_kick, a_murk;             /* the rings' angles */
     float beat_s;                        /* a beat in seconds */
-    float val[SK_DEEP];                  /* every value, in its unit */
+    float val[SK_DEEP];                  /* every value, in its unit, as it sounds: moved or not */
+    float base[SK_DEEP];                 /* where its dial stands */
+    float tone_now, bend_now;            /* the swept tone, Hz, and the bend, semitones: for the screen */
+    float mv[GN_MOVES];                  /* how far each movement pushes now, smoothed */
+    uint8_t mv_on[GN_MOVES];             /* what it has hold of; 0 nothing (GN_TEMPO is no target) */
     float solo[3], solo_t[3];            /* kick, rumble, murk: slewed */
     /* the kick */
     uint32_t k_ph, k_n, k_nz;            /* k_n: samples since it was struck */
     uint32_t k_drop, k_settle, k_hold, k_late;   /* in samples: the first fall's end, the second's, the hold's, the click */
     float k_f, k_m1, k_m2, k_amp, k_at, k_e, k_d, k_c, k_cd, k_hc, k_dr, k_out;
+    float k_last, k_rest;                /* the kick as it was a sample ago; what is left of the one before, fading */
     p_op k_hp;
     float duck, duck_to, duck_i;         /* 1 at the kick, 0 again R_BACK later: how far the others are pushed down */
     /* the room */
@@ -101,7 +125,7 @@ struct sk_core {
     p_lfo sway;
     float link, link_t, link_hit, link_env, link_d;   /* LINK, slewed; the kick's opening, struck, smoothed, falling */
     float open, open_k, wide, wide_t, lev, lev_t;     /* how open, how fast; MURK's reach and level, slewed */
-    float bed, bed_t, cut1, cut2, res, det, tune, bend, drive, mduck, mduck_t, rdrive, rduck, rduck_t;
+    float bed, bed_t, mlev, mlev_t, cut1, cut2, res, det, tune, bend, drive, mduck, mduck_t, rdrive, rduck, rduck_t;
     p_svf_k bed_k, top_k, low_k;
     p_svf bed_f, top_f, low_f;
     p_dc dc;

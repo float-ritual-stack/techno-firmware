@@ -4,11 +4,13 @@
  *   SELECT        up and down through the three sounds (the button SEL steps down too)
  *   HOME          the picked sound's first four
  *   ENV LFO FX    more of the same sound: its shape over time, what moves it, its dirt and colour. Again for the next page
+ *                 LFO, on every sound, is what moves it: TARGET, any of its values; DEPTH, how far to each side of where that
+ *                 value's own dial stands; EVERY; SHAPE. Two at once. A moved dial shows how far (the amber ring) and where it is
  *   GLO           what belongs to all of them: the tempo. Again: what is not at its default, to read a sound off the screen
  *   EDIT          hear the picked sound alone; again for all of them
  *   SAVE          then a white key: this sound is kept there. A white key by itself brings its sound back; the first black
  *                 key goes back to what was being turned before that, and forth again. Keys 1..5 start as the five takes,
- *                 15 and 16 as the two Low End Lab patches
+ *                 15 and 16 as the two Low End Lab patches, 13 and 14 as two whose kick moves
  * A knob turned slowly goes a step a click; spun, it covers ground: a flick or two is its whole range (quick).
  * While a knob turns, the line over the dials says its value and what it does, or why it can't be heard.
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants, app_render applies them at its block's start. */
@@ -56,16 +58,20 @@ static const page_t PAGE[] = {
     { V_KICK, S_HOME, { { K_CLICK, "CLICK" }, { K_START, "START" }, { K_LENGTH, "LENGTH" }, { K_LEVEL, "LEVEL" } } },
     { V_KICK, S_ENV, { { K_ATTACK, "ATTACK" }, { K_HOLD, "HOLD" }, { K_DROP, "DROP" }, { K_REST, "REST" } } },
     { V_KICK, S_ENV, { { K_CLICK, "CLICK" }, { K_CLEN, "CLICK LEN" }, { K_CLATE, "CLICK LATE" }, { 0, 0 } } },
+    { V_KICK, S_LFO, { { K_AT, "TARGET" }, { K_AD, "DEPTH" }, { K_AE, "EVERY" }, { K_AS, "SHAPE" } } },
+    { V_KICK, S_LFO, { { K_BT, "TARGET" }, { K_BD, "DEPTH" }, { K_BE, "EVERY" }, { K_BS, "SHAPE" } } },
     { V_KICK, S_FX, { { K_DRIVE, "DRIVE" }, { K_TONE, "CLICK TONE" }, { 0, 0 }, { 0, 0 } } },
     { V_RUMBLE, S_HOME, { { GN_RUMBLE, "AMOUNT" }, { R_TONE, "TONE" }, { R_LENGTH, "LENGTH" }, { R_DUCK, "DUCK" } } },
     { V_RUMBLE, S_ENV, { { R_LATE, "LATE" }, { R_LENGTH, "LENGTH" }, { R_DUCK, "DUCK" }, { R_BACK, "BACK" } } },
     { V_RUMBLE, S_FX, { { R_DRIVE, "DRIVE" }, { R_TONE, "TONE" }, { R_LOW, "LOW CUT" }, { R_LEVEL, "LEVEL" } } },
     { V_RUMBLE, S_ENV, { { R_ROLL, "ROLL" }, { R_RTIME, "ROLL TIME" }, { 0, 0 }, { 0, 0 } } },
-    { V_RUMBLE, S_LFO, { { R_SWEEP, "SWEEP" }, { R_EVERY, "EVERY" }, { R_SHAPE, "SHAPE" }, { R_TONE, "TONE" } } },
+    { V_RUMBLE, S_LFO, { { R_AT, "TARGET" }, { R_SWEEP, "DEPTH" }, { R_EVERY, "EVERY" }, { R_SHAPE, "SHAPE" } } },
+    { V_RUMBLE, S_LFO, { { R_BT, "TARGET" }, { R_BD, "DEPTH" }, { R_BE, "EVERY" }, { R_BS, "SHAPE" } } },
     { V_MURK, S_HOME, { { GN_MURK, "AMOUNT" }, { GN_LINK, "BY KICK" }, { L_DEPTH, "DEPTH" }, { L_OPENS, "RISE" } } },
     { V_MURK, S_ENV, { { M_ATTACK, "ATTACK" }, { M_LENGTH, "LENGTH" }, { M_PLUCK, "PLUCK" }, { M_DUCK, "DUCK" } } },
     { V_MURK, S_LFO, { { GN_LINK, "BY KICK" }, { L_SWAY, "SWAY" }, { L_OPENS, "RISE" }, { L_FALL, "FALL" } } },
-    { V_MURK, S_LFO, { { M_BEND, "BEND" }, { M_EVERY, "EVERY" }, { M_SHAPE, "SHAPE" }, { M_TUNE, "TUNE" } } },
+    { V_MURK, S_LFO, { { M_AT, "TARGET" }, { M_BEND, "DEPTH" }, { M_EVERY, "EVERY" }, { M_SHAPE, "SHAPE" } } },
+    { V_MURK, S_LFO, { { M_BT, "TARGET" }, { M_BD, "DEPTH" }, { M_BE, "EVERY" }, { M_BS, "SHAPE" } } },
     { V_MURK, S_FX, { { M_CUT, "CUTOFF" }, { M_OPENS, "OPENS" }, { M_RES, "RESO" }, { M_DRIVE, "DRIVE" } } },
     { V_MURK, S_FX, { { M_LEVEL, "LEVEL" }, { M_CEIL, "LID" }, { M_LOW, "LOW CUT" }, { M_DETUNE, "DETUNE" } } },
     { V_MURK, S_FX, { { M_BED, "DRONE" }, { M_BCUT, "CUTOFF" }, { M_BOPENS, "OPENS" }, { M_TUNE, "TUNE" } } },
@@ -86,6 +92,8 @@ static struct {
     uint32_t spun_at;                    /* the last click of a dial, which value's, how fast (clicks a second), and the part of a step owed */
     int32_t spun;
     float speed, owed;
+    int32_t mid;                         /* the value a spin has stopped in the middle of; 0 none */
+    int32_t live;                        /* where the moving dials were drawn */
     int32_t at, sure;                    /* the sound we are on, or -1; the key asked twice before it is replaced */
     int16_t was[NP];                     /* what was being turned before a sound was brought back */
     int32_t was_at;
@@ -96,7 +104,7 @@ static struct {
 static int hold_in(int p, int v) { return v < SK_PAR[p].lo ? SK_PAR[p].lo : v > SK_PAR[p].hi ? SK_PAR[p].hi : v; }
 
 /* a key as it is out of the box: the five takes, and the two Low End Lab patches on the last two */
-static int factory(int k) { return k < GN_TAKES ? k : k == 14 ? GN_SINISTER : k == 15 ? GN_LAB : -1; }
+static int factory(int k) { return k < GN_TAKES ? k : k == 12 ? GN_WALK : k == 13 ? GN_CLIMB : k == 14 ? GN_SINISTER : k == 15 ? GN_LAB : -1; }
 
 static void stock(int k)
 {
@@ -236,12 +244,49 @@ static char *put_name(char *b, int p, int whole)
     return b;
 }
 
+/* the movement p belongs to, or -1 */
+static int move_of(int p)
+{
+    int m;
+    for (m = 0; m < GN_MOVES; m++)
+        if (GN_MOVE[m].at == p || GN_MOVE[m].depth == p || GN_MOVE[m].every == p || GN_MOVE[m].shape == p)
+            return m;
+    return -1;
+}
+
+static int aim(int m) { return gn_target(GN_MOVE[m].voice, want[GN_MOVE[m].at]); }
+
+static char *put_target(char *b, int p)
+{
+    int i, k;
+    if (p == M_BCUT || p == M_BOPENS)    /* (the notes have a CUTOFF and OPENS too) */
+        return put_s(b, p == M_BCUT ? "DRONE CUT" : "DRONE OPN");
+    for (i = 0; i < NPAGE; i++)
+        for (k = 0; k < 4; k++)
+            if (PAGE[i].k[k].label && PAGE[i].k[k].p == p)
+                return put_s(b, PAGE[i].k[k].label);
+    return b;
+}
+
 static char *put_value(char *b, int p, int v, int capitals)
 {
-    static const char *const SHAPE[] = { "SINE", "TRI", "RAMP", "STEP" };
+    static const char *const SHAPE[GN_SHAPES] = { "SINE", "TRI", "RAMP", "STEP", "RANDOM", "RISE", "FALL" };
     const char *u = SK_PAR[p].unit;
-    if (p == R_SHAPE || p == M_SHAPE)
-        return put_s(b, SHAPE[v & 3]);
+    int m = move_of(p);
+    if (m >= 0 && GN_MOVE[m].at == p)
+        return put_target(b, gn_target(GN_MOVE[m].voice, v));
+    if (m >= 0 && GN_MOVE[m].shape == p)
+        return put_s(b, SHAPE[v]);
+    if (m >= 0 && GN_MOVE[m].every == p) {
+        int one = v % 16 ? 4 : 16;
+        if (v % 4)
+            return put_s(put_n(b, v, 0), "/16");
+        return put_s(put_n(b, v / one, 0), one == 16 ? v == 16 ? " BAR" : " BARS" : v == 4 ? " BEAT" : " BEATS");
+    }
+    if ((p == R_SWEEP || p == M_BEND) && want[GN_MOVE[m].at]) {   /* in semitones on the tone and the tune, else a part of the dial */
+        v = v * 100 / SK_PAR[p].hi;
+        u = "%";
+    }
     b = put_n(b, v, SK_PAR[p].dec);
     if (*u)
         *b++ = ' ';
@@ -464,7 +509,14 @@ static void turn(int k, int32_t e)
         return;
     }
     p = PAGE[at].k[k].p;
+    if (p == ui.spun && plat_ms() - ui.spun_at > 150u)
+        ui.mid = 0;
     v = gn_step(p, want[p], quick(p, e));
+    if (p == ui.mid && !want[p])
+        return;                          /* still the spin that stopped in the middle */
+    ui.mid = 0;
+    if (SK_PAR[p].lo < 0 && ((v < 0 && want[p] > 0) || (v > 0 && want[p] < 0)))
+        v = 0, ui.mid = p;               /* a spin stops in the middle, until the hand rests */
     ui.scr = SCR_PAGE;
     ui.turned = p;
     ui.turned_at = plat_ms();
@@ -553,15 +605,40 @@ static int32_t wrap(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, in
     return y;
 }
 
-/* whether turning p can be heard as things stand: 0 yes, 1 no, 2 hardly; q: the value that is in its way */
+/* the kick is read when it lands, once a beat: a swing can come round to the same place every time, or push only against the end of a
+ * dial. 1: movement m gives every kick the same */
+static int frozen(int m)
+{
+    const gn_move *v = &GN_MOVE[m];
+    int p = aim(m), every = want[v->every], h, by = every > 64 ? every / 64 : 1;
+    float first = 0.0f, x;
+    if (!gn_per_hit(p))
+        return 0;
+    for (h = 0; h < 64; h++) {
+        x = gn_moved(p, (float)want[p], (float)want[v->depth] / (float)SK_PAR[v->depth].hi *
+                     gn_shape(want[v->shape], (uint32_t)(4 * h * by), (uint32_t)every, 0.0f, (uint32_t)m));
+        if (!h)
+            first = x;
+        else if (x - first > 0.4f || first - x > 0.4f)
+            return 0;
+    }
+    return 1;
+}
+
+/* whether turning p can be heard as things stand: 0 yes, 1 no, 2 hardly, 3 it moves nothing (frozen); q: the value in its way */
 static int quiet(int p, int *q)
 {
     int notes = p >= M_ATTACK && p <= M_DRIVE && p != M_LEVEL, edge = p >= M_CEIL && p <= M_DETUNE;
     int opening = p == GN_LINK || (p >= L_DEPTH && p <= L_SWAY), drone = want[M_BED] > 0;
-    int rum = (p > R_LEVEL && p <= R_LATE) || (p >= R_ROLL && p <= R_SHAPE), pitch = p == M_TUNE || (p >= M_BEND && p <= M_SHAPE);
+    int rum = (p > R_LEVEL && p <= R_LATE) || (p >= R_ROLL && p <= R_SHAPE), pitch = p == M_TUNE;
+    int m = move_of(p), on = m >= 0 ? GN_MOVE[m].voice : -1;
+    rum |= on == V_RUMBLE;
+    pitch |= on == V_MURK;
     if (SK_PAR[p].need && want[*q = SK_PAR[p].need - 1] == SK_PAR[p].need_not)
         return 1;
-    if (((p >= K_START && p <= K_CLATE) || p == GN_RUMBLE || p == R_LEVEL || rum) && p != K_LEVEL &&
+    if (m >= 0 && want[GN_MOVE[m].depth] && frozen(m))
+        return 3;
+    if (((p >= K_START && p <= K_CLATE) || on == V_KICK || p == GN_RUMBLE || p == R_LEVEL || rum) && p != K_LEVEL &&
         want[*q = K_LEVEL] == 0)         /* (the rumble is the kick: none of one, none of the other) */
         return 1;
     if ((p == GN_RUMBLE || rum) && want[*q = R_LEVEL] == 0)
@@ -669,6 +746,18 @@ static void draw_beat(void)
     ui.drawn_at = plat_ms();
 }
 
+/* what a movement does, in words */
+static const char *moves(char *t, int m)
+{
+    const gn_move *v = &GN_MOVE[m];
+    char *b;
+    if (!want[v->depth])
+        return "NOTHING MOVES YET. TURN DEPTH UP";
+    b = put_s(put_target(put_s(put_s(t, VOICE[v->voice]), " "), aim(m)), " MOVES, ");
+    put_value(put_s(b, "EVERY "), v->every, want[v->every], 1);
+    return t;
+}
+
 /* over the dials: the value in hand and what it does; with nothing in hand, how this sound hangs on the others */
 static void draw_line(void)
 {
@@ -687,22 +776,69 @@ static void draw_line(void)
         put_value(b, ui.turned, want[ui.turned], 0);
         cv_text(V_X0, 2, &FONT_B, t, C_WHITE);
         how = quiet(ui.turned, &q);
-        if (how) {
+        if (how == 3)
+            put_s(t, "EVERY KICK GETS THE SAME. TRY 3 BEATS");
+        else if (how) {
             b = put_name(put_s(t, how == 1 ? "SILENT NOW: " : "HARD TO HEAR: "), q, 1);
             put_n(put_s(b, " IS AT "), want[q], 0);
         }
         wrap(V_X0, 18, 222, &FONT_XS, 14, how ? t : SK_PAR[ui.turned].say, how ? C_OPEN : C_HI);
     } else {
         s = ui.voice == V_ALL ? "ONE CLOCK FOR ALL THREE"
-          : page_at(ui.voice, ui.sect, 0, 0) < 0 ? "NOTHING MOVES THE KICK BY ITSELF"
+          : (q = page_at(ui.voice, ui.sect, ui.page, 0)) >= 0 && (how = move_of(PAGE[q].k[0].p)) >= 0 ? moves(t, how)
           : ui.voice == V_KICK ? "THE KICK DRIVES THE OTHER TWO"
           : ui.voice == V_RUMBLE ? (want[R_SWEEP] ? "THE KICK IN A DARK ROOM, ITS TONE MOVING" : "THE RUMBLE IS THE KICK IN A DARK ROOM")
           : want[GN_LINK] >= 67 ? "EACH KICK OPENS THE MURK"
           : want[GN_LINK] <= 33 ? "THE MURK SWAYS BY ITSELF" : "THE MURK SWAYS, AND THE KICK OPENS IT";
         cv_text(V_X0, 4, &FONT_XS, s, ui.voice == V_MURK && want[GN_LINK] > 33 ? C_OPEN : C_HI);   /* the line that shows it */
-        cv_text(V_X0, 24, &FONT_T, ui.voice == V_ALL ? "GLO AGAIN: WHAT IS CHANGED" : "SELECT: SOUND    ENV  LFO  FX: MORE OF IT", C_GRAY);
+        cv_text(V_X0, 24, &FONT_T, ui.voice == V_ALL ? "GLO AGAIN: WHAT IS CHANGED"
+                : ui.sect == S_LFO && page_at(ui.voice, S_LFO, 1, 0) >= 0 ? "LFO AGAIN: MORE THAT MOVES IT" : "SELECT: SOUND    ENV  LFO  FX: MORE OF IT", C_GRAY);
     }
     cv_blit(0, Y_LINE);
+}
+
+/* how far the movements can push p to each side of its dial, parts of the dial; 0: nothing moves it */
+static int pushed(int p, float *down, float *up)
+{
+    int m, any = 0;
+    *down = *up = 0.0f;
+    for (m = 0; m < GN_MOVES; m++) {
+        const gn_move *v = &GN_MOVE[m];
+        float d;
+        int sh = want[v->shape];
+        if (!want[v->depth] || aim(m) != p)
+            continue;
+        d = (float)want[v->depth] / (float)SK_PAR[v->depth].hi;
+        if (p == R_TONE && m == 2)       /* semitones, not a part of the dial: 36 of them are most of it */
+            d *= 0.85f;
+        any = 1;
+        if (sh == SH_RISE || sh == SH_FALL) {
+            *(d > 0.0f ? up : down) += d;
+        } else {
+            *up += d < 0.0f ? -d : d;
+            *down -= d < 0.0f ? -d : d;
+        }
+    }
+    return any;
+}
+
+/* where p is now, 0..135: what sounds, not where the dial stands */
+static int live_at(int p)
+{
+    float v = core.val[p];               /* (written by the interrupt; a word) */
+    if (p == R_TONE && want[R_SWEEP] && !want[R_AT])
+        v = core.tone_now;
+    if (p == M_TUNE && want[M_BEND] && !want[M_AT])
+        v += core.bend_now;
+    return (int)(135.0f * gn_place(p, v) + 0.5f);
+}
+
+/* a dot on a dial of radius r half pixels, at i of 0..135 */
+static void dial_dot(int32_t cx, int32_t cy, int i, int r, int32_t w, uint16_t c)
+{
+    uint32_t ph = (uint32_t)(225 + 2 * i) * 11930465u;
+    float sn = p_sin(ph), cs = p_sin(ph + 0x40000000u);
+    cv_rect(cx + (int32_t)(sn * 0.5f * (float)r + 64.5f) - 64 - w / 2, cy - (int32_t)(cs * 0.5f * (float)r + 64.5f) + 64 - w / 2, w, w, c);
 }
 
 static void draw_dial(int32_t cx, int32_t cy, int p, int hot)
@@ -726,6 +862,15 @@ static void draw_dial(int32_t cx, int32_t cy, int p, int hot)
             for (r = 6; r <= 21; r++)
                 cv_rect(cx + (int32_t)(sn * 0.5f * (float)r + 64.5f) - 64, cy - (int32_t)(cs * 0.5f * (float)r + 64.5f) + 64, 2, 2, C_WHITE);
     }
+    {
+        float down, up;
+        if (pushed(p, &down, &up)) {     /* the amber ring: how far it is pushed; the amber dot: where it is now */
+            int32_t a = at + (int32_t)(135.0f * down), b = at + (int32_t)(135.0f * up);
+            for (i = a < 0 ? 0 : a; i <= (b > 135 ? 135 : b); i++)
+                dial_dot(cx, cy, i, 31, 1, C_OPEN);
+            dial_dot(cx, cy, live_at(p), 25, 5, C_OPEN);
+        }
+    }
 }
 
 static void draw_dials(void)
@@ -745,6 +890,20 @@ static void draw_dials(void)
         cv_text(cx - text_w(&FONT_XS, t) / 2, 44, &FONT_XS, t, want[p] == SK_PAR[p].def ? C_HI : C_WHITE);   /* white: moved */
     }
     cv_blit(0, Y_DIAL);
+}
+
+/* the dials again, when something on them has moved */
+static void draw_moving(void)
+{
+    int k, sum = 0, at = page_at(ui.voice, ui.sect, ui.page, 0);
+    float a, b;
+    for (k = 0; k < 4 && at >= 0; k++)
+        if (PAGE[at].k[k].label && pushed(PAGE[at].k[k].p, &a, &b))
+            sum = sum * 137 + live_at(PAGE[at].k[k].p) + 1;
+    if (sum != ui.live) {
+        ui.live = sum;
+        draw_dials();
+    }
 }
 
 static void draw_changed(void)
@@ -825,8 +984,10 @@ void app_frame(void)
     if (ui.redraw) {
         ui.redraw = 0;
         draw();
-    } else if (ui.scr == SCR_PAGE && core.sc_at != ui.bin && now - ui.drawn_at >= 33u)
+    } else if (ui.scr == SCR_PAGE && core.sc_at != ui.bin && now - ui.drawn_at >= 33u) {
         draw_beat();                     /* it moves: some 30 times a second */
+        draw_moving();
+    }
 }
 
 #ifdef PLAT_HOST
@@ -841,6 +1002,12 @@ int app_expect(const char *what, int *got)
             *got = applied[p];
             return 1;
         }
+    if (!strncmp(what, "now.", 4))       /* a value as it sounds, moved or not */
+        for (p = 0; p < NP; p++)
+            if (!strcmp(what + 4, SK_PAR[p].name)) {
+                *got = (int)(core.val[p] + 0.5f);
+                return 1;
+            }
     if (!strcmp(what, "step"))
         *got = shown_step;
     else if (!strcmp(what, "sound"))

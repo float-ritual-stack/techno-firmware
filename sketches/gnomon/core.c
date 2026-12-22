@@ -12,6 +12,13 @@ const float SK_DEF[] = { 0.2f, 0.5f, 0.5f, 1.0f };
 #define BED NEEDS(M_BED, 0, 300)
 #define KIK NEEDS(GN_LINK, 0, 100)
 #define ALN NEEDS(GN_LINK, 100, 0)
+#define SHAPES "RISE AND FALL GO ONE WAY, OVER AGAIN"
+/* a movement's four values: which of the voice's targets, how far (a part of the dial), over how many 16ths, how */
+#define MOVE(n, d, last, every) \
+    { n "-target", "", "WHAT IT PUSHES", 0, (last), 0, 0, NEEDS(d, 0, 60) }, \
+    { n "-depth", "%", "HOW FAR. UNDER 0: THE OTHER WAY", -100, 100, 0, 0, FREE }, \
+    { n "-every", "", "HOW LONG ONE SWING TAKES", 1, 1024, (every), 0, NEEDS(d, 0, 60) }, \
+    { n "-shape", "", SHAPES, 0, GN_SHAPES - 1, 0, 0, NEEDS(d, 0, 60) }
 const sk_par SK_PAR[SK_DEEP] = {
     { "tempo", "BPM", "HOW FAST IT ALL GOES", 70, 140, 84, 0, FREE },
     { "rumble", "", "HOW MUCH OF THE FLOOR IS DROWNED KICK", 0, 100, 50, 0, FREE },
@@ -64,12 +71,18 @@ const sk_par SK_PAR[SK_DEEP] = {
 
     { "rumble.roll", "%", "THE KICK AGAIN, LATE, INTO THE ROOM", 0, 90, 0, 0, FREE },
     { "rumble.roll-time", "/16", "HOW MANY 16THS LATE THE ROLL COMES", 1, 16, 3, 0, NEEDS(R_ROLL, 0, 60) },
-    { "rumble.sweep", "st", "HOW FAR ITS TONE SWINGS UP AND DOWN", 0, 36, 0, 0, FREE },
-    { "rumble.sweep-every", "/16", "16THS IN A SWING. 16 IS A BAR", 1, 128, 8, 0, NEEDS(R_SWEEP, 0, 24) },
-    { "rumble.sweep-shape", "", "SINE, TRIANGLE, RAMP OR STEP", 0, 3, 0, 0, NEEDS(R_SWEEP, 0, 24) },
-    { "murk.bend", "st", "HOW FAR ITS PITCH SLIDES UP AND DOWN", 0, 12, 0, 0, FREE },
-    { "murk.bend-every", "/16", "16THS IN A SLIDE. 16 IS A BAR", 1, 128, 32, 0, NEEDS(M_BEND, 0, 6) },
-    { "murk.bend-shape", "", "SINE, TRIANGLE, RAMP OR STEP", 0, 3, 0, 0, NEEDS(M_BEND, 0, 6) },
+    { "rumble.sweep", "st", "HOW FAR. UNDER 0: THE OTHER WAY", -36, 36, 0, 0, FREE },
+    { "rumble.sweep-every", "", "HOW LONG ONE SWING TAKES", 1, 1024, 8, 0, NEEDS(R_SWEEP, 0, 24) },
+    { "rumble.sweep-shape", "", SHAPES, 0, GN_SHAPES - 1, 0, 0, NEEDS(R_SWEEP, 0, 24) },
+    { "murk.bend", "st", "HOW FAR. UNDER 0: THE OTHER WAY", -36, 36, 0, 0, FREE },
+    { "murk.bend-every", "", "HOW LONG ONE SWING TAKES", 1, 1024, 32, 0, NEEDS(M_BEND, 0, 6) },
+    { "murk.bend-shape", "", SHAPES, 0, GN_SHAPES - 1, 0, 0, NEEDS(M_BEND, 0, 6) },
+
+    MOVE("kick.lfo", K_AD, 11, 12), MOVE("kick.lfo-two", K_BD, 11, 20),
+    { "rumble.sweep-target", "", "WHAT IT PUSHES", 0, 9, 0, 0, NEEDS(R_SWEEP, 0, 24) },
+    MOVE("rumble.lfo-two", R_BD, 9, 16),
+    { "murk.bend-target", "", "WHAT IT PUSHES", 0, 18, 0, 0, NEEDS(M_BEND, 0, 6) },
+    MOVE("murk.lfo-two", M_BD, 18, 16),
 };
 
 /* two patches Evan made in Low End Lab on 2026-12-22, matched by measurement: what each has that is not at its default */
@@ -84,9 +97,34 @@ static const struct { uint8_t p; int16_t first, sinister; } LAB[] = {
     { M_BEND, 6, 0 }, { M_EVERY, 32, 32 }, { M_SHAPE, 2, 0 },
 };
 
+/* two more, by Claude, to show what moves: the default floor with a kick that is another length every beat of three and clicks
+ * where it likes; and one whose kick climbs for eight bars, over a rumble that opens and shuts against it in fives */
+static const struct { uint8_t p; int16_t v; } WALK[] = {
+    { K_AT, 3 }, { K_AD, 30 }, { K_AE, 12 }, { K_AS, SH_SINE },
+    { K_BT, 6 }, { K_BD, 35 }, { K_BE, 4 }, { K_BS, SH_RAND },
+}, CLIMB[] = {
+    { GN_TEMPO, 118 }, { K_START, 150 }, { K_REST, 46 }, { K_LENGTH, 70 }, { K_DRIVE, 24 }, { K_ATTACK, 8 },
+    { K_AT, 0 }, { K_AD, 45 }, { K_AE, 128 }, { K_AS, SH_RISE },
+    { K_BT, 9 }, { K_BD, 30 }, { K_BE, 12 }, { K_BS, SH_RAMP },
+    { R_TONE, 130 }, { R_LENGTH, 600 }, { R_SWEEP, 14 }, { R_EVERY, 20 }, { R_SHAPE, SH_FALL },
+    { R_ROLL, 30 }, { M_LEVEL, 60 }, { M_AT, 5 }, { M_BEND, 9 }, { M_EVERY, 28 }, { M_SHAPE, SH_TRI },
+};
+
 int gn_take(int take, int p)
 {
     uint32_t i;
+    if (take == GN_WALK) {
+        for (i = 0; i < sizeof WALK / sizeof WALK[0]; i++)
+            if (WALK[i].p == p)
+                return WALK[i].v;
+        return SK_PAR[p].def;
+    }
+    if (take == GN_CLIMB) {
+        for (i = 0; i < sizeof CLIMB / sizeof CLIMB[0]; i++)
+            if (CLIMB[i].p == p)
+                return CLIMB[i].v;
+        return SK_PAR[p].def;
+    }
     if (take >= GN_LAB) {
         for (i = 0; i < sizeof LAB / sizeof LAB[0]; i++)
             if (LAB[i].p == p)
@@ -106,10 +144,98 @@ int gn_take(int take, int p)
     return SK_PAR[p].def;
 }
 
+/* what can be moved, by voice. What people save is a place in these: new ones go at the end */
+static const uint8_t KICK_T[] = { K_START, K_REST, K_DROP, K_LENGTH, K_ATTACK, K_HOLD, K_CLICK, K_TONE, K_CLEN, K_CLATE, K_DRIVE, K_LEVEL };
+static const uint8_t RUMBLE_T[] = { R_TONE, R_LEVEL, R_DRIVE, R_LENGTH, R_DUCK, R_BACK, R_LOW, R_LATE, R_ROLL, R_RTIME };
+static const uint8_t MURK_T[] = { M_TUNE, M_LEVEL, M_ATTACK, M_LENGTH, M_PLUCK, M_CUT, M_OPENS, M_RES, M_DRIVE, M_BED, M_BCUT,
+                                  M_BOPENS, M_DUCK, M_CEIL, M_LOW, M_DETUNE, L_DEPTH, L_OPENS, L_FALL };
+const gn_move GN_MOVE[GN_MOVES] = {
+    { 0, K_AT, K_AD, K_AE, K_AS }, { 0, K_BT, K_BD, K_BE, K_BS },
+    { 1, R_AT, R_SWEEP, R_EVERY, R_SHAPE }, { 1, R_BT, R_BD, R_BE, R_BS },
+    { 2, M_AT, M_BEND, M_EVERY, M_SHAPE }, { 2, M_BT, M_BD, M_BE, M_BS },
+};
+
+int gn_targets(int voice) { return voice == 0 ? (int)sizeof KICK_T : voice == 1 ? (int)sizeof RUMBLE_T : (int)sizeof MURK_T; }
+
+int gn_target(int voice, int i)
+{
+    int n = gn_targets(voice);
+    i = i < 0 ? 0 : i >= n ? n - 1 : i;
+    return voice == 0 ? KICK_T[i] : voice == 1 ? RUMBLE_T[i] : MURK_T[i];
+}
+
+/* the kick is made when it lands. The room's length, its wait, the roll's and the way back jump: under the kick, where it is hidden */
+int gn_per_hit(int p) { return (p >= K_START && p <= K_CLATE) || p == R_LENGTH || p == R_BACK || p == R_LATE || p == R_RTIME; }
+
+/* a value's place in dial steps, and back: the steps of gn_step as one line of five slopes */
+static float steps_of(float v)
+{
+    return v < 100.0f ? v : v < 300.0f ? 100.0f + (v - 100.0f) * 0.5f : v < 1000.0f ? 200.0f + (v - 300.0f) * 0.2f
+         : v < 3000.0f ? 340.0f + (v - 1000.0f) * 0.05f : 440.0f + (v - 3000.0f) * 0.02f;
+}
+
+static float of_steps(float s)
+{
+    return s < 100.0f ? s : s < 200.0f ? 100.0f + (s - 100.0f) * 2.0f : s < 340.0f ? 300.0f + (s - 200.0f) * 5.0f
+         : s < 440.0f ? 1000.0f + (s - 340.0f) * 20.0f : 3000.0f + (s - 440.0f) * 50.0f;
+}
+
+float gn_place(int p, float v)
+{
+    float lo = steps_of((float)SK_PAR[p].lo), hi = steps_of((float)SK_PAR[p].hi);
+    return p_clamp((steps_of(v) - lo) / (hi - lo), 0.0f, 1.0f);
+}
+
+float gn_moved(int p, float v, float by)
+{
+    float lo = (float)SK_PAR[p].lo, hi = (float)SK_PAR[p].hi;
+    v = p_clamp(of_steps(steps_of(v) + by * (steps_of(hi) - steps_of(lo))), lo, hi);
+    return p == R_RTIME ? (float)(int)(v + 0.5f) : v;   /* (a roll between 16ths would be off the beat) */
+}
+
+float gn_shape(int shape, uint32_t s16, uint32_t every, float part, uint32_t who)
+{
+    float x = ((float)(s16 % every) + part) / (float)every;
+    uint32_t z;
+    switch (shape) {
+    case SH_SINE: return p_sin((uint32_t)(int32_t)((x - 0.5f) * 4294967040.0f) + 0x80000000u);
+    case SH_TRI: return x < 0.25f ? 4.0f * x : x < 0.75f ? 2.0f - 4.0f * x : 4.0f * x - 4.0f;
+    case SH_RAMP: return x < 0.5f ? 2.0f * x : 2.0f * x - 2.0f;
+    case SH_STEP: return x < 0.5f ? 1.0f : -1.0f;
+    case SH_RISE: return x;
+    case SH_FALL: return 1.0f - x;
+    default: break;
+    }
+    z = (s16 / every + 1u) * 2654435761u ^ (who + 1u) * 0x9E3779B1u;   /* another place each time round, always the same ones */
+    z ^= z >> 15; z *= 0x2C1B3C6Du; z ^= z >> 12; z *= 0x297A2D39u; z ^= z >> 15;
+    return (float)(z >> 8) * (1.0f / 8388608.0f) - 1.0f;
+}
+
+int gn_is_every(int p)
+{
+    int i;
+    for (i = 0; i < GN_MOVES; i++)
+        if (GN_MOVE[i].every == p)
+            return 1;
+    return 0;
+}
+
 int gn_step(int p, int v, int e)
 {
+    static const int16_t EVERY[] = { 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 80, 96, 112, 128,
+                                     192, 256, 384, 512, 768, 1024 };   /* 16ths: beats up to two bars, then bars */
     const sk_par *q = &SK_PAR[p];
-    int d = e < 0 ? -1 : 1;
+    int d = e < 0 ? -1 : 1, i, n = (int)(sizeof EVERY / sizeof EVERY[0]);
+    if (gn_is_every(p)) {
+        for (; e; e -= d) {
+            for (i = d > 0 ? 0 : n - 1; i >= 0 && i < n && (d > 0 ? EVERY[i] <= v : EVERY[i] >= v); i += d)
+                ;
+            if (i < 0 || i >= n)
+                break;
+            v = EVERY[i];
+        }
+        return v;
+    }
     for (; e; e -= d) {
         int a = d > 0 ? v : v - 1, s = a < 100 ? 1 : a < 300 ? 2 : a < 1000 ? 5 : a < 3000 ? 20 : 50;
         v = s == 1 ? v + d : d > 0 ? (v / s + 1) * s : (v - 1) / s * s;
@@ -208,6 +334,7 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
     c->wide = c->wide_t;
     c->lev = c->lev_t;
     c->bed = c->bed_t;
+    c->mlev = c->mlev_t;
     c->rduck = c->rduck_t;
     c->mduck = c->mduck_t;
 }
@@ -222,21 +349,17 @@ void gn_solo(sk_core *c, int voice)
 static void rumble_tone(sk_core *c, float st)
 {
     float hz = p_clamp(c->val[R_TONE] * p_exp2(st * (1.0f / 12.0f)), 20.0f, 8000.0f);
+    c->tone_now = hz;
     p_svf_set(&c->rk1, 1.238f * hz, 1.08f);
     p_svf_set(&c->rk2, hz, 1.10f);
 }
 
-/* a swing locked to the blade, -1..1: every so many 16ths; 0 sine, 1 triangle, 2 ramp, 3 step, each starting at its middle */
-static float swing(const sk_core *c, int every, int shape)
+/* movement m where the blade is now, -1..1 */
+static float swing(const sk_core *c, int m)
 {
-    uint32_t n = (uint32_t)c->val[every], s16 = c->turns * GN_SLOTS + (c->blade >> 27);
-    float x = ((float)(s16 % n) + (float)(c->blade & (SLOT - 1u)) * (1.0f / (float)SLOT)) / (float)n;
-    switch ((int)c->val[shape]) {
-    case 0: return p_sin((uint32_t)(int32_t)((x - 0.5f) * 4294967040.0f) + 0x80000000u);
-    case 1: return x < 0.25f ? 4.0f * x : x < 0.75f ? 2.0f - 4.0f * x : 4.0f * x - 4.0f;
-    case 2: return x < 0.5f ? 2.0f * x : 2.0f * x - 2.0f;
-    default: return x < 0.5f ? 1.0f : -1.0f;
-    }
+    const gn_move *v = &GN_MOVE[m];
+    return gn_shape((int)c->val[v->shape], c->turns * GN_SLOTS + (c->blade >> 27), (uint32_t)c->val[v->every],
+                    (float)(c->blade & (SLOT - 1u)) * (1.0f / (float)SLOT), (uint32_t)m);
 }
 
 static void put(sk_core *c, int p, float v)
@@ -260,6 +383,7 @@ static void put(sk_core *c, int p, float v)
     case GN_LINK: c->link_t = 0.01f * v; break;
     case R_TONE:
     case R_SWEEP:
+    case R_AT:
         rumble_tone(c, 0.0f);
         break;
     case R_ROLL: c->roll_t = 0.01f * v; break;
@@ -273,6 +397,7 @@ static void put(sk_core *c, int p, float v)
     case R_BACK: c->duck_i = 1.0f / (0.001f * v * P_SR); break;
     case R_LOW: p_svf_set(&c->rk0, v, 0.71f); break;
     case R_LATE: c->late = (uint32_t)(v * (0.001f * P_SR / (float)GN_CTRL)); break;
+    case M_LEVEL: c->mlev_t = v; break;
     case M_CUT: c->cut1 = v; break;
     case M_RES: c->res = 0.1f * v; break;
     case M_DRIVE: c->drive = 0.1f * v; break;
@@ -298,17 +423,64 @@ static void put(sk_core *c, int p, float v)
         c->link_d = p_fall(0.01f * x[L_FALL] * c->beat_s);
 }
 
+static int held(const sk_core *c, int p)   /* a movement has hold of p */
+{
+    int m;
+    for (m = 0; m < GN_MOVES; m++)
+        if (c->mv_on[m] == p)
+            return 1;
+    return 0;
+}
+
 void sk_deep(sk_core *c, int p, int v)
 {
-    if (p >= 0 && p < SK_DEEP)
-        put(c, p, p_clamp((float)v, (float)SK_PAR[p].lo, (float)SK_PAR[p].hi));
+    if (p < 0 || p >= SK_DEEP)
+        return;
+    c->base[p] = p_clamp((float)v, (float)SK_PAR[p].lo, (float)SK_PAR[p].hi);
+    if (!p || !held(c, p))
+        put(c, p, c->base[p]);           /* (what is held goes there with the movement's next step) */
+}
+
+/* the movements' next step: hit, the kick lands now, for what is read then; else a control tick, for the rest. The sweep on the
+ * tone and the bend on the tune are in semitones and have their own way (tick), as they had before there were targets */
+static void move(sk_core *c, int hit)
+{
+    int m, j;
+    for (m = 0; m < GN_MOVES; m++) {
+        const gn_move *v = &GN_MOVE[m];
+        int at = (int)c->val[v->at], own = m == 2 || m == 4, p = 0, was = c->mv_on[m];
+        if (c->val[v->depth] != 0.0f && !(own && at == 0))
+            p = gn_target(v->voice, at);
+        if (p != was) {                  /* let go: back to where its dial stands, or to what the other one makes of it */
+            c->mv_on[m] = (uint8_t)p;
+            c->mv[m] = 0.0f;
+            if (was && !held(c, was))
+                put(c, was, c->base[was]);
+        }
+        if (p && gn_per_hit(p) == hit) {
+            float to = swing(c, m) * c->val[v->depth] / (float)SK_PAR[v->depth].hi;
+            c->mv[m] = hit ? to : c->mv[m] + (to - c->mv[m]) * 0.25f;   /* 3 ms: a step does not click */
+        }
+    }
+    for (m = 0; m < GN_MOVES; m++) {
+        int p = c->mv_on[m];
+        float by = 0.0f, x;
+        if (!p || gn_per_hit(p) != hit)
+            continue;
+        for (j = 0; j < GN_MOVES; j++)
+            if (c->mv_on[j] == p)
+                by += c->mv[j];
+        x = gn_moved(p, c->base[p], by);
+        if (x != c->val[p])
+            put(c, p, x);
+    }
 }
 
 void sk_set(sk_core *c, int k, float v)
 {
     v = p_clamp(v, 0.0f, 1.0f);
     if (k >= 0 && k < SK_NK)
-        put(c, k, mix((float)SK_PAR[k].lo, (float)SK_PAR[k].hi, v));
+        put(c, k, c->base[k] = mix((float)SK_PAR[k].lo, (float)SK_PAR[k].hi, v));
 }
 
 static uint32_t samples(float ms) { return (uint32_t)(0.001f * P_SR * ms + 0.5f); }
@@ -343,7 +515,7 @@ static float kick_run(sk_core *c)
 {
     float y, n;
     if (c->k_n >= 1u << 30)
-        return c->click = 0.0f;
+        return c->k_last = c->click = 0.0f;
     c->k_n++;
     if (c->k_n < c->k_drop)
         c->k_f *= c->k_m1;
@@ -362,7 +534,14 @@ static float kick_run(sk_core *c)
     c->k_c *= c->k_cd;
     if (c->k_e < 1e-6f && c->k_n > c->k_late && c->k_c < 1e-6f)
         c->k_n = 1u << 30;
-    return c->k_out * p_soft(c->k_dr * y) + n;
+    y = c->k_out * p_soft(c->k_dr * y) + n;
+    if (c->k_rest != 0.0f) {
+        y += c->k_rest;
+        c->k_rest *= 0.95f;
+        if (c->k_rest < 1e-5f && c->k_rest > -1e-5f)
+            c->k_rest = 0.0f;
+    }
+    return c->k_last = y;
 }
 
 static void murk(sk_core *c, uint32_t s, float vel)
@@ -404,9 +583,15 @@ static void tick(sk_core *c)
     }
     p_svf_set(&c->bed_k, (c->cut2 + c->val[M_BOPENS] * open2) * c->wide, 1.33f);
     /* the room: newest first, in one run */
-    if (c->val[R_SWEEP] > 0.0f)
-        rumble_tone(c, c->val[R_SWEEP] * swing(c, R_EVERY, R_SHAPE));
-    c->bend = c->val[M_BEND] > 0.0f ? c->tune * p_exp2(c->val[M_BEND] * (1.0f / 12.0f) * swing(c, M_EVERY, M_SHAPE)) : c->tune;
+    move(c, 0);
+    if (c->val[R_SWEEP] != 0.0f && c->val[R_AT] == 0.0f)
+        rumble_tone(c, c->val[R_SWEEP] * swing(c, 2));
+    c->bend = c->tune;
+    if (c->val[M_BEND] != 0.0f && c->val[M_AT] == 0.0f) {
+        float sw = swing(c, 4);
+        c->bend_now = c->val[M_BEND] * sw;
+        c->bend = c->tune * p_exp2(c->val[M_BEND] * (1.0f / 12.0f) * sw);
+    }
     room_cut(c, 16u);
     c->room_g += (c->room_t - c->room_g) * 0.02f;
     c->w = c->w ? c->w - 1u : GN_HIST - 1u;
@@ -444,7 +629,7 @@ static float murk_run(sk_core *c)
             v->amp *= v->dk;
         y += x * v->amp * (v->at < 1.0f ? v->at : 1.0f);
     }
-    y = p_svf_run(&c->low_f, &c->low_k, p_svf_run(&c->top_f, &c->top_k, y).lp).hp * 0.01f * c->val[M_LEVEL];
+    y = p_svf_run(&c->low_f, &c->low_k, p_svf_run(&c->top_f, &c->top_k, y).lp).hp * 0.01f * c->mlev;
     c->bed_ph[0] += p_hz(F1 * c->bend);
     c->bed_ph[1] += p_hz(F1 * c->bend + 0.25f);
     c->bed_ph[2] += p_hz(65.5f * c->bend);
@@ -488,8 +673,12 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
     for (i = 0; i < n; i++) {
         float k, r, m, y;
         int s;
-        if ((s = struck(c->blade - c->a_kick, c->inc)) >= 0 && KICK[s] > 0.0f)
+        if ((s = struck(c->blade - c->a_kick, c->inc)) >= 0 && KICK[s] > 0.0f) {
+            move(c, 1);
+            if (c->mv_on[0] || c->mv_on[1])   /* a moved kick can still be ringing: what is cut off fades instead, in 2 ms */
+                c->k_rest = c->k_last;
             kick(c, KICK[s]);
+        }
         if ((s = struck(c->blade - c->a_murk, c->inc)) >= 0 && MURK[s] > 0.0f)
             murk(c, (uint32_t)s, MURK[s]);
         c->blade += c->inc;
@@ -499,6 +688,7 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
         c->link += (c->link_t - c->link) * 0.001f;
         c->wide += (c->wide_t - c->wide) * 0.001f;
         c->lev += (c->lev_t - c->lev) * 0.001f;
+        c->mlev += (c->mlev_t - c->mlev) * 0.001f;
         c->bed += (c->bed_t - c->bed) * 0.001f;
         c->rduck += (c->rduck_t - c->rduck) * 0.001f;
         c->mduck += (c->mduck_t - c->mduck) * 0.001f;

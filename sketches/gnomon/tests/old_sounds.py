@@ -2,16 +2,16 @@
 """Sounds kept with an older GNOMON must come through a newer one untouched: python3 old_sounds.py GNOMON_HOST
 
 44-values.flash.gz is the FM-1's flash as the build of commit 14715b4 left it (44 values a sound), with sounds saved on keys 2, 6, 9
-and 16. This starts the simulator with it, brings back every kept key, and compares every value with what lies in that
+and 16; 52-values.flash.gz as 8f63287 left it, with sounds on keys 6 and 10. This starts the simulator with it, brings back every kept key, and compares every value with what lies in that
 flash; then it saves one more, restarts, and compares them all again. When a value is added, nothing here changes. When a
 build with more values has been published, add its flash beside this one (flash_dump in a host script) and to OLD."""
 import gzip, pathlib, re, struct, subprocess, sys, tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
-OLD = [("44-values.flash.gz", 44)]
+OLD = [("44-values.flash.gz", 44), ("52-values.flash.gz", 52)]
 SLOTS, MAGIC = 16, b"GNN1"
 
-names = re.findall(r'^\s*\{ "([a-z.-]+)", "[^"]*", "', (HERE.parent / "core.c").read_text(), re.M)
+names = re.findall(r'^\s*\{ "([a-z.-]+)", "[^"]*", (?:"|SHAPES)', (HERE.parent / "core.c").read_text(), re.M)
 host = pathlib.Path(sys.argv[1]).resolve()
 
 for name, n in OLD:
