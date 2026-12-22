@@ -222,8 +222,8 @@ int gn_is_every(int p)
 
 int gn_step(int p, int v, int e)
 {
-    static const int16_t EVERY[] = { 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40, 48, 56, 64, 80, 96, 112, 128,
-                                     192, 256, 384, 512, 768, 1024 };   /* 16ths: beats up to two bars, then bars */
+    static const int16_t EVERY[] = { 1, 2, 3, 4, 5, 6, 7, 8, 10, 12, 14, 16, 20, 24, 28, 32, 36, 40, 44, 48, 52, 56, 64, 80, 96, 112, 128,
+                                     192, 256, 384, 512, 768, 1024 };   /* 16ths: beats, the odd ones up to 13, then bars */
     const sk_par *q = &SK_PAR[p];
     int d = e < 0 ? -1 : 1, i, n = (int)(sizeof EVERY / sizeof EVERY[0]);
     if (gn_is_every(p)) {
@@ -592,6 +592,8 @@ static void tick(sk_core *c)
         c->bend_now = c->val[M_BEND] * sw;
         c->bend = c->tune * p_exp2(c->val[M_BEND] * (1.0f / 12.0f) * sw);
     }
+    if (c->only == 1 || c->only == 3)
+        return;
     room_cut(c, 16u);
     c->room_g += (c->room_t - c->room_g) * 0.02f;
     c->w = c->w ? c->w - 1u : GN_HIST - 1u;
@@ -651,6 +653,14 @@ static uint8_t byte_of(float x) { return (uint8_t)(255.0f * p_clamp(x, 0.0f, 1.0
 static void scope(sk_core *c)
 {
     const float x[4] = { c->t_kick, c->click, c->t_rum, c->t_murk };
+    if (c->only) {
+        float y = c->only == 1 ? c->t_kick : c->only == 2 ? c->t_rum : c->t_murk;
+        c->lo = y < c->lo ? y : c->lo;
+        c->hi = y > c->hi ? y : c->hi;
+        c->clo = c->click < c->clo ? c->click : c->clo;
+        c->chi = c->click > c->chi ? c->click : c->chi;
+        return;
+    }
     uint32_t i, at = (uint32_t)((uint64_t)(c->blade << 3) * GN_BINS >> 32);   /* eight beats a turn */
     for (i = 0; i < 4u; i++) {
         float a = x[i] < 0.0f ? -x[i] : x[i], e = c->sc_env[i] * (i < 2u ? 0.9985f : 0.9993f);   /* 15 and 32 ms: over the humps of a low note */
@@ -703,11 +713,15 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
             tick(c);
         if (++c->ct >= GN_CTRL)
             c->ct = 0;
-        c->room = p_tidy(c->room + c->room_i);
-        r = p_svf_run(&c->r0, &c->rk0, c->room * c->send).hp;   /* nothing under the kick's floor to drive */
-        r = p_svf_run(&c->r1, &c->rk1, r).lp;
-        r = p_svf_run(&c->r2, &c->rk2, p_soft(c->rdrive * r)).lp;
-        m = murk_run(c);
+        r = m = 0.0f;
+        if (!c->only || c->only == 2) {  /* (a kick or a murk that is only drawn needs no room) */
+            c->room = p_tidy(c->room + c->room_i);
+            r = p_svf_run(&c->r0, &c->rk0, c->room * c->send).hp;   /* nothing under the kick's floor to drive */
+            r = p_svf_run(&c->r1, &c->rk1, r).lp;
+            r = p_svf_run(&c->r2, &c->rk2, p_soft(c->rdrive * r)).lp;
+        }
+        if (!c->only || c->only == 3)
+            m = murk_run(c);
 
         c->t_kick = 0.95f * k;
         c->t_rum = (1.0f - c->rduck * c->duck) * c->rum * r;
@@ -718,6 +732,107 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
         y = p_dc_run(&c->dc, c->solo[0] * c->t_kick + c->solo[1] * c->t_rum + c->solo[2] * c->t_murk);
         lr[2u * i] = lr[2u * i + 1u] = 0.72f * p_soft(1.247f * y);
     }
+}
+
+int gn_curve(float a)
+{
+    a = p_clamp(a < 0.0f ? -a : a, 0.0f, 1.3f);
+    a = p_sqrt(a);
+    return (int)(127.0f * 0.8214f * a * p_sqrt(a) + 0.5f);   /* to the 0.75: 1 at 1.3 */
+}
+
+uint32_t gn_beat(const sk_core *c)
+{
+    uint32_t t, b;
+    do {                                 /* (the interrupt can turn the blade over between the two) */
+        t = *(const volatile uint32_t *)&c->turns;
+        b = *(const volatile uint32_t *)&c->blade;
+    } while (t != *(const volatile uint32_t *)&c->turns);
+    return t * 8u + (b >> 29);
+}
+
+void gn_columns(const sk_core *c, int voice, uint16_t *at)
+{
+    float beat = 536870912.0f / (float)c->inc;
+    uint32_t j, m = GN_COLS - GN_PRE;
+    for (j = 0; j <= GN_COLS; j++) {
+        float x = (float)j / (float)GN_COLS, a;
+        if (voice == 0 && j < m)         /* e^5u: 2^(7.2u) */
+            x = (float)m / (float)GN_COLS * (p_exp2(7.2f * (float)j / (float)m) - 1.0f) * (1.0f / 146.03f);
+        a = x * beat + 0.5f;
+        at[j] = (uint16_t)(a < 65535.0f ? a : 65535.0f);
+        if (j && at[j] <= at[j - 1u])
+            at[j] = (uint16_t)(at[j - 1u] + 1u);
+    }
+}
+
+int gn_pitch(float hz) { return (int)(255.0f * p_clamp(log_2(hz * (1.0f / 30.0f)) * (1.0f / 8.23f), 0.004f, 1.0f) + 0.5f); }
+
+void gn_ahead_start(gn_ahead *a, const sk_core *c, int voice)
+{
+    sk_core *g = a->g;
+    uint32_t i, n, tries = 0, at;
+    do {                                 /* whole, between two of the interrupt's blocks */
+        at = *(const volatile uint32_t *)&c->blade;
+        for (i = 0; i < sizeof *g / 4u; i++)
+            ((volatile uint32_t *)g)[i] = ((const volatile uint32_t *)c)[i];
+        for (i = 0, n = voice == 1 ? GN_AHEAD_FLOATS : 0u; i < n; i++)   /* (only the rumble has a room to know) */
+            ((volatile float *)a->mem)[i] = c->ir[i];
+    } while (*(const volatile uint32_t *)&c->blade != at && ++tries < 4u);
+    g->ir = a->mem;                      /* (the noise it is cut from is the other's: nobody writes that) */
+    g->hist = a->mem + GN_TAPS;
+    g->roll = g->hist + 2u * GN_HIST;
+    g->only = (uint8_t)(voice + 1);
+    g->k_nz = 1u;                        /* the same click each time: only what is turned changes the picture */
+    a->beat = gn_beat(g) + 1u;
+    a->j = GN_COLS + 1u;                 /* not begun: gn_ahead_run does, when the tempo is known */
+}
+
+static int8_t wave(float x) { return (int8_t)(x < 0.0f ? -gn_curve(x) : gn_curve(x)); }
+
+int gn_ahead_run(gn_ahead *a, uint32_t n)
+{
+    static float lr[2u * 64u];
+    sk_core *g = a->g;
+    float y;
+    if (a->j > GN_COLS) {                /* from where it is to the beat; the kick starts afresh there */
+        gn_columns(g, g->only - 1, a->at);
+        a->j = 0;
+        a->lead = (0x20000000u - (g->blade & 0x1FFFFFFFu) + g->inc - 1u) / g->inc;
+        if (g->only == 1) {
+            g->blade = a->beat << 29;
+            g->turns = a->beat >> 3;
+            a->lead = 0;
+        }
+    }
+    while (n && a->lead) {
+        uint32_t m = a->lead < 64u ? a->lead : 64u;
+        sk_render(g, lr, m);
+        a->lead -= m;
+        n = n > m ? n - m : 0u;
+    }
+    if (!a->j)
+        g->lo = g->hi = g->clo = g->chi = 0.0f;
+    while (n && a->j < GN_COLS) {
+        uint32_t left = (uint32_t)(a->at[a->j + 1u] - a->at[a->j]), i = (a->j + GN_PRE) % GN_COLS;
+        n = n > left ? n - left : 0u;
+        while (left) {
+            uint32_t m = left < 64u ? left : 64u;
+            sk_render(g, lr, m);
+            left -= m;
+        }
+        a->p.lo[i] = wave(g->lo);
+        a->p.hi[i] = wave(g->hi);
+        a->p.clo[i] = wave(g->clo);
+        a->p.chi[i] = wave(g->chi);
+        y = g->only == 1 ? (g->k_e > 0.01f ? (float)gn_pitch(g->k_f) * (1.0f / 255.0f) : 0.0f)
+          : g->only == 2 ? g->rduck * g->duck : g->open * (1.0f / 1.6f);
+        a->p.line[i] = byte_of(y);
+        g->lo = g->hi = g->only == 1 ? g->t_kick : g->only == 2 ? g->t_rum : g->t_murk;   /* a wave has no gaps */
+        g->clo = g->chi = 0.0f;
+        a->j++;
+    }
+    return a->j >= GN_COLS;
 }
 
 int sk_step(const sk_core *c) { return (int)(c->blade / SLOT & 15u); }

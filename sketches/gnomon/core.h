@@ -131,8 +131,35 @@ struct sk_core {
     p_dc dc;
     float t_kick, t_rum, t_murk;         /* the three as they go to the sum, for a measure */
     float click, sc_env[4], sc_max[4];   /* the click alone; each one's level, held and falling; its most in this bin */
+    uint8_t only;                        /* a second core, that draws: 1 + the one voice it is asked for; 0, the one that sounds */
+    float lo, hi, clo, chi;              /* its voice's wave, and the click's, since the last column */
     uint32_t sc_at;                      /* the bin the blade is in: the beat starts at 0 */
     uint8_t sc[GN_SCOPES][GN_BINS];
 };
+
+/* What a beat will be, drawn before it sounds: a second core takes the state of the one that sounds, and the main loop runs it
+ * on to the end of the next beat, only the voice that is asked for. The engine's own code, so the picture is the sound. A column holds the wave's lowest and highest
+ * there. The last GN_PRE columns' time, the end of the beat, is drawn before the hit. For the kick the time is stretched: its
+ * first 50 ms are half of the picture; the other two have it even */
+#define GN_COLS 220
+#define GN_PRE 10
+typedef struct {
+    int8_t lo[GN_COLS], hi[GN_COLS], clo[GN_COLS], chi[GN_COLS];   /* -127..127, through gn_curve */
+    uint8_t line[GN_COLS];               /* the kick: its pitch (gn_pitch), 0 when it is gone; the rumble: how far it is pushed down; the murk: how open */
+} gn_pic;
+typedef struct {
+    sk_core *g;
+    float *mem;                          /* GN_AHEAD_FLOATS of its own */
+    uint32_t beat, lead, j;              /* the beat it draws; samples to run before it; the column it is at */
+    uint16_t at[GN_COLS + 1];            /* where each column starts, in samples from the hit */
+    gn_pic p;
+} gn_ahead;
+int gn_curve(float a);                   /* a level, 0..127: a little of what is quiet lifted; 1.3 is the top */
+uint32_t gn_beat(const sk_core *c);      /* the beat it is in, counted from the start */
+void gn_columns(const sk_core *c, int voice, uint16_t *at);   /* GN_COLS + 1 starts, for this voice at this tempo */
+#define GN_AHEAD_FLOATS (SK_MEM_FLOATS - GN_TAPS)
+int gn_pitch(float hz);                  /* 1..255: 30 Hz to 9 kHz, an octave as tall everywhere */
+void gn_ahead_start(gn_ahead *a, const sk_core *c, int voice);   /* from c as it is now; then sk_deep on a->g for what is being turned */
+int gn_ahead_run(gn_ahead *a, uint32_t n);   /* n samples or so of it; 1 when the beat is drawn */
 
 #endif

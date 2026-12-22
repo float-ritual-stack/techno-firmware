@@ -78,8 +78,7 @@ static const page_t PAGE[] = {
     { V_ALL, S_HOME, { { GN_TEMPO, "TEMPO" }, { 0, 0 }, { 0, 0 }, { 0, 0 } } },
 };
 #define NPAGE ((int)(sizeof PAGE / sizeof PAGE[0]))
-#define V_X0 10                          /* the beat on the screen: two pixels a bin, the kick a little way in */
-#define V_PRE 10
+#define V_X0 10                          /* the left edge */
 
 enum { SCR_PAGE, SCR_CHANGED, SCR_SAVE };
 
@@ -100,6 +99,17 @@ static struct {
     uint8_t edited, was_ok, was_edited, redraw;
     char note[32];                       /* a word at the top, for two seconds */
 } ui;
+
+/* the picture of the beat that comes (look_ahead) */
+static sk_core ghost;
+static float ghost_mem[GN_AHEAD_FLOATS] PLAT_POOL;
+static gn_ahead ahead = { .g = &ghost, .mem = ghost_mem };
+static gn_pic front;                     /* the one on the screen */
+static struct {
+    int16_t has[NP];                     /* the values it was made with */
+    int32_t voice, busy, ready, hand;    /* whose picture; one is being made; one waits for its beat; it was asked for by a hand */
+    uint32_t fresh;                      /* counts the pictures put up */
+} pic;
 
 static int hold_in(int p, int v) { return v < SK_PAR[p].lo ? SK_PAR[p].lo : v > SK_PAR[p].hi ? SK_PAR[p].hi : v; }
 
@@ -155,6 +165,7 @@ void app_init(void)
         for (p = 0; p < NP; p++)
             set.slot[k][p] = (int16_t)hold_in(p, set.slot[k][p]);
     sk_init(&core, 1u, sk_mem);
+    pic.voice = -1;
     for (p = 0; p < NP; p++) {
         want[p] = applied[p] = set.slot[set.at][p];
         sk_deep(&core, p, applied[p]);
@@ -693,57 +704,217 @@ static void draw_head(void)
     cv_blit(0, 0);
 }
 
-#define C_OPEN RGB(255, 170, 60)         /* the kick's hand on the murk: the one warm thing on the screen */
+#define C_OPEN RGB(255, 170, 60)         /* what bends the sound in hand: the one warm thing on the screen */
 
-/* one beat, as it sounded: what is left of the playhead is this one, what is right of it the one before */
-static void draw_beat(void)
+/* --- the beat that comes. A second core draws the sound in hand as its next hit will be (core.h, gn_ahead): at once when a value is
+ * turned; when a movement changes it by itself, or for the murk, whose beats differ, as that beat begins (ahead, front, pic: above) */
+/* whether this sound can differ from beat to beat with no hand on it */
+static int restless(int voice)
 {
-    static const uint8_t OF[NVOICE] = { SC_KICK, SC_RUMBLE, SC_MURK };
-    uint32_t i, now = core.sc_at;        /* (bytes the interrupt writes: one of them a beat late is no harm) */
-    int v, last = -1;
-    int32_t y;
-    cv_begin(240, 3 * H_LANE, C_BLACK);
-    for (v = 0; v < NVOICE; v++) {
-        int32_t base = (v + 1) * H_LANE - 2, h = H_LANE - 5;
-        int in = ui.voice == v || ui.voice == V_ALL, off = want_solo && want_solo != v + 1;
-        uint16_t body = off ? C_LINE : in ? C_AMB : C_DIM, edge = off ? C_DIM : in ? C_WHITE : C_GRAY;
-        int32_t was = 0;
-        for (i = 0; i < GN_BINS - 2u; i++) {
-            uint32_t bin = (i + GN_BINS - V_PRE) % GN_BINS;
-            int32_t a = core.sc[OF[v]][bin] * h / 255, x = V_X0 + 2 * (int32_t)i;
-            cv_rect(x, base - a, 2, a, body);
-            if (i)                       /* the outline: also over a sheer side */
-                cv_line(x, base - was, x, base - a, edge);
-            cv_rect(x, base - a, 2, 1, edge);
-            was = a;
-            if (v == V_KICK) {           /* the click over the body */
-                int32_t c = core.sc[SC_CLICK][bin] * h / 255;
-                if (c > 0)
-                    cv_rect(x, base - c, 2, c, off ? C_DIM : C_HI);
+    int m;
+    if (voice == V_MURK)
+        return 1;
+    for (m = 0; m < GN_MOVES; m++)
+        if (want[GN_MOVE[m].depth] && (GN_MOVE[m].voice == V_KICK || GN_MOVE[m].voice == voice))
+            return 1;
+    return 0;
+}
+
+static void look_ahead(void)
+{
+    uint32_t now = gn_beat(&core), t0 = plat_ms(), k;
+    int p, turned = pic.voice != ui.voice;
+    if (pic.ready && (int32_t)(now - ahead.beat) >= 0) {
+        front = ahead.p;
+        pic.ready = 0;
+        pic.fresh++;
+    }
+    if (!pic.busy) {
+        for (p = 0; p < NP; p++)
+            turned |= pic.has[p] != want[p];
+        if (turned || (restless(ui.voice) && ahead.beat != now + 1u && !pic.ready)) {
+            gn_ahead_start(&ahead, &core, ui.voice);
+            for (p = 0; p < NP; p++) {
+                pic.has[p] = want[p];
+                if (ghost.base[p] != (float)want[p])
+                    sk_deep(&ghost, p, want[p]);
+            }
+            pic.voice = ui.voice;
+            pic.hand = turned;
+            pic.ready = 0;
+            pic.busy = 1;
+        }
+    }
+    for (k = 0; pic.busy && k < 64u && plat_ms() - t0 < 6u; k++)   /* a little a frame: the hands come first */
+        if (gn_ahead_run(&ahead, 256u)) {
+            pic.busy = 0;
+            pic.ready = !pic.hand;
+            if (pic.hand) {
+                front = ahead.p;
+                pic.fresh++;
             }
         }
-        cv_rect(V_X0, base, 220, 1, in ? C_GRAY : C_LINE);
+}
+
+/* --- the picture: the three sounds in one space, on one time, around one middle. The one in hand is in front, as the wave of its next
+ * hit; the others show through it, as loud as they just were. Edges last, so that nothing is covered */
+#define H_PIC (3 * H_LANE)
+#define Y_MID 61
+#define H_HALF 46
+#define Y_PITCH(b) (H_PIC - 6 - (b) * (H_PIC - 24) / 255)   /* the line over it, 0..255 */
+static const uint8_t HUE[NVOICE][3] = { { 70, 170, 255 }, { 175, 110, 255 }, { 70, 215, 140 } };
+
+static uint16_t tint(const int *rgb)
+{
+    int r = rgb[0] > 255 ? 255 : rgb[0], g = rgb[1] > 255 ? 255 : rgb[1], b = rgb[2] > 255 ? 255 : rgb[2];
+    return RGB(r, g, b);
+}
+
+static uint16_t shade(int v, int part)   /* a voice's colour, in 256ths */
+{
+    int c[3], i;
+    for (i = 0; i < 3; i++)
+        c[i] = HUE[v][i] * part / 256;
+    return tint(c);
+}
+
+static int32_t tall(int a) { return a * H_HALF / 127; }
+
+static void draw_beat(void)
+{
+    static uint16_t at[GN_COLS + 1];
+    static const uint8_t OF[NVOICE] = { SC_KICK, SC_RUMBLE, SC_MURK };
+    uint16_t mix[8];
+    int32_t was[NVOICE] = { 0, 0, 0 }, last = -1, head = 0, x, y;
+    uint32_t now = core.sc_at, t, beat;   /* (bytes the interrupt writes: one of them a beat late is no harm) */
+    int32_t y_click = 0;
+    int v, i, f = ui.voice < NVOICE ? ui.voice : -1, click = 0;
+    char w[8];
+    cv_begin(240, H_PIC, C_BLACK);
+    gn_columns(&core, ui.voice, at);
+    beat = at[GN_COLS];
+    for (i = 0; i < 8; i++) {            /* light through light: every way the three can lie over each other */
+        int c[3] = { 0, 0, 0 }, k;
+        for (v = 0; v < NVOICE; v++)
+            for (k = 0; k < 3 && i >> v & 1; k++)
+                c[k] += HUE[v][k] * (want_solo && want_solo != v + 1 ? 18 : v == f ? 110 : 60) / 256;
+        mix[i] = tint(c);
     }
-    for (i = 0; i < GN_BINS - 2u; i++) {   /* how open the murk is, over it */
-        uint32_t bin = (i + GN_BINS - V_PRE) % GN_BINS;
-        int32_t a = 3 * H_LANE - 2 - core.sc[SC_OPEN][bin] * (H_LANE - 5) / 255, x = V_X0 + 2 * (int32_t)i;
-        if (last >= 0)
-            cv_line(x - 2, last, x, a, C_OPEN);
-        last = a;
+    if (f == V_KICK) {                   /* the click's colour is its tone, and its height: a thud red, a tick white */
+        int c[3], k = (int)(256.0f * gn_place(K_TONE, core.val[K_TONE]));
+        c[0] = 255;
+        c[1] = 60 + 190 * k / 256;
+        c[2] = 90 + 165 * k / 256;
+        click = tint(c);
+        y_click = Y_PITCH(gn_pitch((float)want[K_TONE]));
     }
-    for (y = 0; y < 3 * H_LANE; y += 4)  /* the kick lands, through all three */
-        cv_rect(V_X0 + 2 * V_PRE, y, 1, 2, C_OPEN);
-    i = (now + V_PRE) % GN_BINS;
-    if (i < GN_BINS - 2u)
-        cv_rect(V_X0 + 2 * (int32_t)i, 0, 1, 3 * H_LANE, C_GRAY);
-    for (v = 0; v < NVOICE; v++) {       /* names at the right, clear of the kick */
-        int in = ui.voice == v;
-        cv_rect(227 - text_w(&FONT_XS, VOICE[v]), v * H_LANE, 6 + text_w(&FONT_XS, VOICE[v]), 13, C_BLACK);   /* a loud sound passes behind its name */
-        cv_text(230 - text_w(&FONT_XS, VOICE[v]), v * H_LANE + 1, &FONT_XS, VOICE[v], in ? C_WHITE : C_GRAY);
+    for (i = 0; i < GN_COLS; i++) {
+        uint32_t j = (uint32_t)(i + GN_COLS - GN_PRE) % GN_COLS, b;
+        int32_t top[NVOICE], low[NVOICE], yy, from;
+        float fb;
+        int m, is;
+        x = V_X0 + i;
+        t = (at[j] + at[j + 1u]) / 2u;
+        fb = (float)t * (float)GN_BINS / (float)beat;
+        b = (uint32_t)fb;
+        fb -= (float)b;
+        for (v = 0; v < NVOICE; v++) {
+            if (v == f) {
+                top[v] = -tall(front.hi[i]);
+                low[v] = -tall(front.lo[i]);
+            } else {
+                float l = ((1.0f - fb) * (float)core.sc[OF[v]][b % GN_BINS] + fb * (float)core.sc[OF[v]][(b + 1u) % GN_BINS]) * (1.0f / 255.0f);
+                low[v] = tall(gn_curve(l * l * 1.25f));   /* (the bytes are the root of 0.8 of it) */
+                top[v] = -low[v];
+            }
+        }
+        for (from = yy = -H_HALF - 1, m = 0; yy <= H_HALF + 1; yy++) {
+            is = 0;
+            for (v = 0; v < NVOICE; v++)
+                if (v == f ? (yy <= 0 && yy >= top[v]) || (yy >= 0 && yy <= low[v]) : yy >= top[v] && yy <= low[v] && low[v] > 0)
+                    is |= 1 << v;
+            if (is != m || yy > H_HALF) {
+                if (m)
+                    cv_rect(x, Y_MID + from, 1, yy - from, mix[m]);
+                m = is;
+                from = yy;
+            }
+        }
+        for (v = 0; v < NVOICE; v++)     /* the edges of what is behind */
+            if (v != f) {
+                uint16_t c = shade(v, want_solo && want_solo != v + 1 ? 70 : f < 0 ? 256 : 170);
+                if (i) {
+                    cv_line(x - 1, Y_MID - was[v], x, Y_MID - low[v], c);
+                    cv_line(x - 1, Y_MID + was[v], x, Y_MID + low[v], c);
+                }
+                was[v] = low[v];
+            }
+        if (f >= 0)
+            cv_rect(x, Y_MID + top[f], 1, low[f] - top[f] + 1, want_solo && want_solo != f + 1 ? shade(f, 110) : shade(f, 300));
+        if (f == V_KICK && (front.clo[i] || front.chi[i]))   /* the click by itself, at its tone's height */
+            cv_rect(x, y_click - tall(front.chi[i]), 1, tall(front.chi[i]) - tall(front.clo[i]) + 1, (uint16_t)click);
+    }
+    for (i = 0; i < GN_COLS && f >= 0; i++) {   /* what bends it: the kick's pitch, the rumble's duck, the murk's opening */
+        y = front.line[i] || f != V_KICK ? Y_PITCH(front.line[i]) : -1;
+        if (last >= 0 && y >= 0 && i != GN_PRE)
+            cv_line(V_X0 + i - 1, last, V_X0 + i, y, C_OPEN);
+        last = y;
+    }
+    for (y = 14; y < H_PIC; y += 4)      /* the kick lands */
+        cv_rect(V_X0 + GN_PRE, y, 1, 2, C_GRAY);
+    t = (uint32_t)(((uint64_t)(uint32_t)(core.blade << 3) * beat) >> 32);
+    for (i = 0; i < GN_COLS - 1 && at[i + 1] <= t; i++)
+        ;
+    head = V_X0 + (i + GN_PRE) % GN_COLS;
+    cv_rect(head, 14, 1, H_PIC - 14, C_GRAY);   /* now; and on it, how loud the sound in hand is as it is heard */
+    if (f >= 0) {
+        int32_t a = tall(gn_curve(core.sc_env[f == V_KICK ? 0 : f + 1]));
+        cv_rect(head - 1, Y_MID - a - 1, 3, 3, C_WHITE);
+        cv_rect(head - 1, Y_MID + a - 1, 3, 3, C_WHITE);
+    }
+    if (f == V_KICK) {                   /* its time is stretched round the hit: marks */
+        static const uint8_t MS[3] = { 3, 30, 200 };
+        for (v = 0; v < 3; v++) {
+            for (i = 0; i < GN_COLS - GN_PRE && (float)at[i] < 0.001f * P_SR * (float)MS[v]; i++)
+                ;
+            put_s(put_n(w, MS[v], 0), "ms");
+            cv_rect(V_X0 + GN_PRE + i, H_PIC - 4, 1, 4, C_GRAY);
+            cv_text(V_X0 + GN_PRE + i + 3, H_PIC - 10, &FONT_T, w, C_GRAY);
+        }
+    } else
+        for (v = 1; v < 4; v++)          /* the 16ths */
+            cv_rect(V_X0 + GN_PRE + v * GN_COLS / 4, H_PIC - 4, 1, 4, C_GRAY);
+    for (x = 230, v = NVOICE - 1; v >= 0; v--) {   /* the names, in their colours */
+        x -= text_w(&FONT_XS, VOICE[v]);
+        cv_text(x, 1, &FONT_XS, VOICE[v], shade(v, want_solo && want_solo != v + 1 ? 90 : v == f || f < 0 ? 300 : 150));
+        if (v == f)
+            cv_rect(x, 14, text_w(&FONT_XS, VOICE[v]), 1, C_WHITE);
+        x -= 10;
     }
     cv_blit(0, Y_BEAT);
     ui.bin = now;
     ui.drawn_at = plat_ms();
+}
+
+/* where a movement takes its value, lowest to highest: "120 TO 410 Hz" */
+static char *put_reach(char *b, int m)
+{
+    const gn_move *v = &GN_MOVE[m];
+    int p = aim(m), sh = want[v->shape], k;
+    float d = (float)want[v->depth], x[2];
+    for (k = 0; k < 2; k++) {
+        float s = sh == SH_RISE || sh == SH_FALL ? (float)k : k ? 1.0f : -1.0f, w = (float)want[p];
+        if (m == 2 && p == R_TONE)       /* in semitones */
+            x[k] = p_clamp(w * p_exp2(s * d * (1.0f / 12.0f)), 20.0f, 8000.0f);
+        else if (m == 4 && p == M_TUNE)
+            x[k] = w + s * d;
+        else
+            x[k] = gn_moved(p, w, s * d / (float)SK_PAR[v->depth].hi);
+    }
+    k = x[0] > x[1];
+    b = put_s(put_n(b, (int32_t)(x[k] + (x[k] < 0.0f ? -0.5f : 0.5f)), SK_PAR[p].dec), " TO ");
+    b = put_n(b, (int32_t)(x[!k] + (x[!k] < 0.0f ? -0.5f : 0.5f)), SK_PAR[p].dec);
+    return put_s(put_s(b, SK_PAR[p].unit[0] ? " " : ""), SK_PAR[p].unit);
 }
 
 /* what a movement does, in words */
@@ -753,8 +924,8 @@ static const char *moves(char *t, int m)
     char *b;
     if (!want[v->depth])
         return "NOTHING MOVES YET. TURN DEPTH UP";
-    b = put_s(put_target(put_s(put_s(t, VOICE[v->voice]), " "), aim(m)), " MOVES, ");
-    put_value(put_s(b, "EVERY "), v->every, want[v->every], 1);
+    b = put_s(put_reach(put_s(put_target(t, aim(m)), " "), m), ", EVERY ");
+    put_value(b, v->every, want[v->every], 1);
     return t;
 }
 
@@ -781,16 +952,19 @@ static void draw_line(void)
         else if (how) {
             b = put_name(put_s(t, how == 1 ? "SILENT NOW: " : "HARD TO HEAR: "), q, 1);
             put_n(put_s(b, " IS AT "), want[q], 0);
+        } else if ((q = move_of(ui.turned)) >= 0 && want[GN_MOVE[q].depth] && (GN_MOVE[q].depth == ui.turned || GN_MOVE[q].at == ui.turned)) {
+            put_reach(put_s(put_target(t, aim(q)), " GOES "), q);
+            how = -1;
         }
-        wrap(V_X0, 18, 222, &FONT_XS, 14, how ? t : SK_PAR[ui.turned].say, how ? C_OPEN : C_HI);
+        wrap(V_X0, 18, 222, &FONT_XS, 14, how ? t : SK_PAR[ui.turned].say, how > 0 ? C_OPEN : C_HI);
     } else {
         s = ui.voice == V_ALL ? "ONE CLOCK FOR ALL THREE"
           : (q = page_at(ui.voice, ui.sect, ui.page, 0)) >= 0 && (how = move_of(PAGE[q].k[0].p)) >= 0 ? moves(t, how)
-          : ui.voice == V_KICK ? "THE KICK DRIVES THE OTHER TWO"
-          : ui.voice == V_RUMBLE ? (want[R_SWEEP] ? "THE KICK IN A DARK ROOM, ITS TONE MOVING" : "THE RUMBLE IS THE KICK IN A DARK ROOM")
-          : want[GN_LINK] >= 67 ? "EACH KICK OPENS THE MURK"
-          : want[GN_LINK] <= 33 ? "THE MURK SWAYS BY ITSELF" : "THE MURK SWAYS, AND THE KICK OPENS IT";
-        cv_text(V_X0, 4, &FONT_XS, s, ui.voice == V_MURK && want[GN_LINK] > 33 ? C_OPEN : C_HI);   /* the line that shows it */
+          : ui.voice == V_KICK ? "THE NEXT KICK. ORANGE: ITS PITCH"
+          : ui.voice == V_RUMBLE ? "ORANGE: THE KICK PUSHING IT DOWN"
+          : want[GN_LINK] >= 67 ? "ORANGE: EACH KICK OPENS IT"
+          : want[GN_LINK] <= 33 ? "ORANGE: IT SWAYS OPEN BY ITSELF" : "ORANGE: IT SWAYS, AND THE KICK OPENS IT";
+        cv_text(V_X0, 4, &FONT_XS, s, s[0] == 'O' ? C_OPEN : C_HI);
         cv_text(V_X0, 24, &FONT_T, ui.voice == V_ALL ? "GLO AGAIN: WHAT IS CHANGED"
                 : ui.sect == S_LFO && page_at(ui.voice, S_LFO, 1, 0) >= 0 ? "LFO AGAIN: MORE THAT MOVES IT" : "SELECT: SOUND    ENV  LFO  FX: MORE OF IT", C_GRAY);
     }
@@ -970,9 +1144,12 @@ void app_ui_init(void)
 
 void app_frame(void)
 {
+    static uint32_t pic_drawn;
     uint32_t now = plat_ms();
     input();
     ann_tick(now);
+    if (ui.scr == SCR_PAGE && ui.voice < NVOICE)
+        look_ahead();
     if (ui.turned >= 0 && now - ui.turned_at > 1600u) {   /* let go: the page again */
         ui.turned = -1;
         ui.redraw = 1;
@@ -984,7 +1161,8 @@ void app_frame(void)
     if (ui.redraw) {
         ui.redraw = 0;
         draw();
-    } else if (ui.scr == SCR_PAGE && core.sc_at != ui.bin && now - ui.drawn_at >= 33u) {
+    } else if (ui.scr == SCR_PAGE && (core.sc_at != ui.bin || pic.fresh != pic_drawn) && now - ui.drawn_at >= 33u) {
+        pic_drawn = pic.fresh;
         draw_beat();                     /* it moves: some 30 times a second */
         draw_moving();
     }
