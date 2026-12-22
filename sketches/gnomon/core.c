@@ -2,7 +2,7 @@
 /* GNOMON's sound core. See core.h. */
 #include "core.h"
 
-const char *const SK_KNOB[] = { "TEMPO", "RUMBLE", "MURK", "LINK" };
+const char *const SK_KNOB[] = { "TEMPO", "RUMBLE", "MURK", "KICK-TO-MURK" };
 const float SK_DEF[] = { 0.2f, 0.5f, 0.5f, 1.0f };
 
 /* a value that another one silences: which, and what that one is at when it does */
@@ -16,7 +16,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "tempo", "BPM", "HOW FAST THE BLADE TURNS", 70, 140, 84, 0, FREE },
     { "rumble", "", "HOW MUCH OF THE FLOOR IS DROWNED KICK", 0, 100, 50, 0, FREE },
     { "murk", "", "BURIED AND SHUT, UP TO NEAR AND HALF OPEN", 0, 100, 50, 0, FREE },
-    { "link", "", "0: THE MURK SWAYS ALONE. 100: THE KICK OPENS IT", 0, 100, 100, 0, FREE },
+    { "kick-to-murk", "", "AT 0 THE MURK SWAYS BY ITSELF. AT 100 EACH KICK OPENS IT UP", 0, 100, 100, 0, FREE },
 
     { "kick.start", "Hz", "WHERE THE KICK FALLS FROM. HIGHER KNOCKS HARDER", 60, 800, 228, 0, FREE },
     { "kick.rest", "Hz", "THE LOW NOTE THE KICK LANDS ON", 30, 90, 45, 0, FREE },
@@ -57,10 +57,10 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "murk.detune", "ct", "TWO SOURCES PULLED APART. MORE IS WOOZIER", 0, 60, 7, 0, FREE },
     { "murk.tune", "st", "THE NOTES AND THE DRONE, UP OR DOWN", -12, 12, 0, 0, FREE },
 
-    { "link.depth", "%", "HOW FAR EACH KICK OPENS THE MURK", 0, 250, 110, 0, KIK },
-    { "link.opens", "ms", "HOW SLOWLY IT OPENS. SHORT WUBS, LONG SWELLS", 5, 600, 150, 0, KIK },
-    { "link.fall", "%", "HOW LONG IT STAYS OPEN, IN PARTS OF A BEAT", 5, 200, 50, 0, KIK },
-    { "link.sway", "bars", "HOW LONG ITS OWN SLOW SWAY TAKES", 1, 32, 13, 0, ALN },
+    { "opening.depth", "%", "HOW FAR EACH KICK OPENS THE MURK", 0, 250, 110, 0, KIK },
+    { "opening.rise", "ms", "HOW SLOWLY IT OPENS. SHORT WUBS, LONG SWELLS", 5, 600, 150, 0, KIK },
+    { "opening.fall", "%", "HOW LONG IT STAYS OPEN, IN PARTS OF A BEAT", 5, 200, 50, 0, KIK },
+    { "opening.sway", "bars", "HOW LONG ITS OWN SLOW SWAY TAKES", 1, 32, 13, 0, ALN },
 };
 
 int gn_take(int take, int p)

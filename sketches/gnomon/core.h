@@ -11,7 +11,7 @@
  *           some 150 Hz of it is ever heard. Mono.
  *   MURK    one low note that moves (F2, now and then E flat or A flat, bending on two of its places) and a bed of three
  *           saws under it (F1, F1 a quarter hertz up, C2). Nothing over some 700 Hz.
- *   LINK    what opens the murk's filter. At 0 it sways by itself, over 13 bars. At 1 each kick opens it and it falls back
+ *   KICK TO MURK   (GN_LINK) what opens the murk's filter. At 0 it sways by itself, over 13 bars. At 1 each kick opens it and it falls back
  *           over the beat (the idea is HYP-1's Links; no code of it is here). Between, some of each.
  *   VALUES  everything above that has a number can be turned: SK_PAR (core.c) has each one's name, unit, range and default.
  *           The four knobs lean on them, they do not replace them. */
@@ -25,7 +25,7 @@
 #include "p_lfo.h"
 
 #define SK_TITLE "GNOMON"
-#define SK_ABOUT "The floor of GNOMON: a kick, the same kick drowned in a dark room, and one low note that moves; LINK goes from a murk that sways by itself to one that each kick opens."
+#define SK_ABOUT "The floor of GNOMON: a kick, the same kick drowned in a dark room, and one low note that moves; KICK TO MURK goes from a murk that sways by itself to one that each kick opens."
 #define SK_NK 4
 #define GN_CTRL 32u                      /* a control tick, in samples: also the room's sample */
 #define GN_TAPS 1516u                    /* 1.1 s at 1378 Hz */

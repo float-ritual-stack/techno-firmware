@@ -1,7 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* GNOMON's app: four knobs in front, and behind them every value the sound is made of, in its own unit.
- *   HOME          the four knobs: TEMPO RUMBLE MURK LINK
- *   FX SEL ENV LFO   the values of the KICK, the RUMBLE, the MURK, the LINK, four to a page: again for its next page.
+ *   HOME          the four knobs: TEMPO, RUMBLE, MURK, KICK TO MURK
+ *   FX SEL ENV LFO   the values of the KICK, the RUMBLE, the MURK and how it OPENS, four to a page: again for its next page.
  *                 SELECT walks all the pages
  *   K1..K4        what the page shows. While one turns, the screen is that value and a sentence on what it does
  *   EDIT          hear this page's voice alone; again for all of them
@@ -11,6 +11,7 @@
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants, app_render applies them at its block's start. */
 #define NP SK_DEEP
 #define NSLOT 16
+#define FAINT 20                         /* at or under this, MURK and RUMBLE are buried under the kick (measured, not heard) */
 #define SET_MAGIC 0x314E4E47u            /* "GNN1": the values' order in SK_PAR is what is saved: a new one, a new magic */
 
 static sk_core core;                     /* the audio interrupt's alone */
@@ -37,7 +38,7 @@ static struct {
 typedef struct { const char *name; uint8_t first, pages, btn, solo; } voice_t;
 static const voice_t VOICE[] = {
     { "GNOMON", GN_TEMPO, 1, B_HOME, 0 }, { "KICK", K_START, 3, B_FX, 1 },  { "RUMBLE", R_LEVEL, 2, B_SEL, 2 },
-    { "MURK", M_ATTACK, 4, B_ENV, 3 },    { "LINK", L_DEPTH, 1, B_LFO, 3 },
+    { "MURK", M_ATTACK, 4, B_ENV, 3 },    { "OPENING", L_DEPTH, 1, B_LFO, 3 },
 };
 #define NVOICE 5
 enum { SCR_PAGE, SCR_CHANGED, SCR_SAVE };
@@ -450,18 +451,43 @@ static void bar(int32_t y, int32_t h, int p, uint16_t c)
         cv_rect(10, y, 220 * n / all, h, c);
 }
 
+/* whether turning p can be heard as things stand: 0 yes, 1 no, 2 hardly; q: the value that is in its way */
+static int quiet(int p, int *q)
+{
+    int notes = p >= M_ATTACK && p <= M_DRIVE && p != M_LEVEL, edge = p >= M_CEIL && p <= M_DETUNE;
+    int opening = p == GN_LINK || (p >= L_DEPTH && p <= L_SWAY), drone = want[M_BED] > 0;
+    if (SK_PAR[p].need && want[*q = SK_PAR[p].need - 1] == SK_PAR[p].need_not)
+        return 1;
+    if (((p >= K_START && p <= K_CLATE) || p == GN_RUMBLE || (p >= R_LEVEL && p <= R_LATE)) && p != K_LEVEL &&
+        want[*q = K_LEVEL] == 0)         /* (the rumble is the kick: none of one, none of the other) */
+        return 1;
+    if ((p == GN_RUMBLE || (p > R_LEVEL && p <= R_LATE)) && want[*q = R_LEVEL] == 0)
+        return 1;
+    if ((notes || edge) && want[*q = M_LEVEL] == 0)
+        return 1;
+    if ((p == GN_MURK || p == M_DUCK || p == M_TUNE || opening) && want[*q = M_LEVEL] == 0 && !drone)
+        return 1;
+    if (opening && want[*q = M_OPENS] == 0 && !(drone && want[M_BOPENS] > 0))
+        return 1;
+    if (((p >= M_ATTACK && p <= M_TUNE) || opening) && want[*q = GN_MURK] <= FAINT)
+        return 2;
+    if (p >= R_LEVEL && p <= R_LATE && want[*q = GN_RUMBLE] <= FAINT)
+        return 2;
+    return 0;
+}
+
 /* the value in hand, alone and large */
 static void draw_turned(void)
 {
-    int p = ui.turned, q = SK_PAR[p].need - 1;
+    int p = ui.turned, q = -1, how = quiet(p, &q);
     char t[48], *b;
     put_name(t, p, 0);
     cv_text(10, 4, &FONT_M, t, C_GRAY);
     put_value(t, p, want[p], 1);
     cv_text(10, 32, &FONT_L, t, C_WHITE);
     bar(72, 8, p, C_HI);
-    if (q >= 0 && want[q] == SK_PAR[p].need_not) {
-        b = put_name(put_s(t, "SILENT NOW: "), q, q >= SK_NK);
+    if (how) {
+        b = put_name(put_s(t, how == 1 ? "SILENT NOW: " : "HARD TO HEAR: "), q, 1);
         put_n(put_s(b, " IS AT "), want[q], 0);
         wrap(10, 92, 220, &FONT_B, 20, t, C_WHITE);
     } else
@@ -597,7 +623,8 @@ void app_frame(void)
 
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name (tempo, kick.start) as the audio side has it; sound, clips, bad, step as every
- * sketch; solo; at (the sound we are on, 1..16); edited; changed (how many values are not at their default) */
+ * sketch; solo; at (the sound we are on, 1..16); edited; changed (how many values are not at their default); quiet (0 what is turned
+ * can be heard, 1 not, 2 hardly) */
 int app_expect(const char *what, int *got)
 {
     int p;
@@ -622,6 +649,8 @@ int app_expect(const char *what, int *got)
         *got = ui.edited;
     else if (!strcmp(what, "changed"))
         *got = changed();
+    else if (!strcmp(what, "quiet"))
+        *got = ui.turned >= 0 ? quiet(ui.turned, &p) : 0;
     else
         return 0;
     return 1;

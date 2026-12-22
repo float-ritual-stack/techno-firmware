@@ -5,7 +5,7 @@ expect sound 1
 expect at 2
 expect changed 0
 expect tempo 84
-expect link 100
+expect kick-to-murk 100
 expect murk.attack 160
 shot front.png
 # the front knobs
@@ -14,6 +14,20 @@ wait 50
 expect tempo 90
 shot tempo.png
 wait 2000
+# with the murk buried, the knob that opens it says so
+turn K3 -40
+turn K4 -2
+wait 50
+expect quiet 2
+shot faint.png
+turn K3 40
+turn K4 -5
+wait 50
+expect quiet 0
+shot link.png
+turn K4 7
+wait 2000
+shot front.png
 # the kick's first page, its second, its third
 tap FX
 wait 50
@@ -28,6 +42,7 @@ wait 50
 expect kick.click 0
 turn K2 1
 wait 50
+expect quiet 1
 shot silent.png
 tap FX
 turn K1 5
@@ -65,7 +80,7 @@ wait 50
 expect at 1
 expect murk.attack 55
 expect kick.start 228
-expect link.opens 57
+expect opening.rise 57
 tapkey w5
 wait 50
 expect kick.start 248
@@ -74,7 +89,7 @@ wait 50
 expect edited 1
 tapkey w4
 wait 50
-expect link 0
+expect kick-to-murk 0
 tapkey b0
 wait 50
 expect murk.attack 164
