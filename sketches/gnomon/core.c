@@ -771,13 +771,15 @@ int gn_pitch(float hz) { return (int)(255.0f * p_clamp(log_2(hz * (1.0f / 30.0f)
 void gn_ahead_start(gn_ahead *a, const sk_core *c, int voice)
 {
     sk_core *g = a->g;
+    const uint8_t *from = (const uint8_t *)c;
+    uint8_t *to = (uint8_t *)g;
     uint32_t i, n, tries = 0, at;
     do {                                 /* whole, between two of the interrupt's blocks */
         at = *(const volatile uint32_t *)&c->blade;
-        for (i = 0; i < sizeof *g / 4u; i++)
-            ((volatile uint32_t *)g)[i] = ((const volatile uint32_t *)c)[i];
+        for (i = 0; i < sizeof *g; i++)
+            *(volatile uint8_t *)&to[i] = *(const volatile uint8_t *)&from[i];
         for (i = 0, n = voice == 1 ? GN_AHEAD_FLOATS : 0u; i < n; i++)   /* (only the rumble has a room to know) */
-            ((volatile float *)a->mem)[i] = c->ir[i];
+            *(volatile float *)&a->mem[i] = *(const volatile float *)&c->ir[i];
     } while (*(const volatile uint32_t *)&c->blade != at && ++tries < 4u);
     g->ir = a->mem;                      /* (the noise it is cut from is the other's: nobody writes that) */
     g->hist = a->mem + GN_TAPS;
