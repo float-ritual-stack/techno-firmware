@@ -1,22 +1,120 @@
-# GNOMON's floor in the host simulator (make sketch S=gnomon): it boots at its defaults, sounds, the four knobs reach the
-# audio side, and nothing clips
+# GNOMON's floor in the host simulator (make sketch S=gnomon): it boots on take 2, the knobs and the values behind them reach
+# the audio side, one voice can be heard alone, a sound is kept over a power-off, and nothing clips
 wait 600
 expect sound 1
-expect k1 20
-expect k2 50
-expect k3 50
-expect k4 50
+expect at 2
+expect changed 0
+expect tempo 84
+expect link 100
+expect murk.attack 160
+shot front.png
+# the front knobs
+turn K1 6
+wait 50
+expect tempo 90
+shot tempo.png
 wait 2000
-shot playing.png
-turn K1 20
+# the kick's first page, its second, its third
+tap FX
 wait 50
-expect k1 40
-spin K4 120
+shot kick1.png
+turn K1 10
 wait 50
-expect k4 100
-spin K2 120
-spin K3 120
-wait 3000
+expect kick.start 248
+shot start.png
+tap FX
+spin K1 -120
+wait 50
+expect kick.click 0
+turn K2 1
+wait 50
+shot silent.png
+tap FX
+turn K1 5
+wait 50
+expect kick.attack 25
+# alone
+tap EDIT
+wait 50
+expect solo 1
+tap SEL
+wait 50
+expect solo 2
+tap EDIT
+wait 50
+expect solo 0
+# SELECT walks on: rumble 2/2, then murk 1/4
+turn SELECT 2
+turn K1 1
+wait 50
+expect murk.attack 162
+tap GLO
+wait 100
+expect changed 6
+shot changed.png
+# keep it on key 6, then a take, then back and forth
+tap SAVE
+wait 50
+shot save.png
+tapkey w5
+wait 100
+expect at 6
+expect edited 0
+tapkey w0
+wait 50
+expect at 1
+expect murk.attack 55
+expect kick.start 228
+expect link.opens 57
+tapkey w5
+wait 50
+expect kick.start 248
+turn K1 1
+wait 50
+expect edited 1
+tapkey w4
+wait 50
+expect link 0
+tapkey b0
+wait 50
+expect murk.attack 164
+expect edited 1
+tapkey b0
+wait 50
+expect at 5
+# an empty key does nothing; a full one asks before it is replaced
+tapkey w9
+wait 50
+expect at 5
+tap SAVE
+tapkey w5
+wait 50
+expect at 5
+shot sure.png
+tap SAVE
+# the sound kept last is the one it starts on
+reboot
+wait 600
+expect at 6
+expect kick.start 248
+expect kick.click 0
+expect murk.attack 162
+expect tempo 90
+# everything as far as it goes
+tap FX
+spin K1 300
+spin K3 -200
+tap SEL
+spin K1 200
+spin K3 200
+tap ENV
+tap ENV
+spin K2 300
+spin K3 200
+spin K4 200
+tap LFO
+spin K1 300
+wait 4000
 expect clips 0
 expect bad 0
-shot turned.png
+shot far.png

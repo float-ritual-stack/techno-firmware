@@ -12,9 +12,12 @@
  *   MURK    one low note that moves (F2, now and then E flat or A flat, bending on two of its places) and a bed of three
  *           saws under it (F1, F1 a quarter hertz up, C2). Nothing over some 700 Hz.
  *   LINK    what opens the murk's filter. At 0 it sways by itself, over 13 bars. At 1 each kick opens it and it falls back
- *           over the beat (the idea is HYP-1's Links; no code of it is here). Between, some of each. */
+ *           over the beat (the idea is HYP-1's Links; no code of it is here). Between, some of each.
+ *   VALUES  everything above that has a number can be turned: SK_PAR (core.c) has each one's name, unit, range and default.
+ *           The four knobs lean on them, they do not replace them. */
 #ifndef CORE_H
 #define CORE_H
+#define SK_DEEP 44                       /* before sk.h: the knobs and the values under them */
 #include "sk.h"
 #include "p_math.h"
 #include "p_rng.h"
@@ -26,11 +29,27 @@
 #define SK_NK 4
 #define GN_CTRL 32u                      /* a control tick, in samples: also the room's sample */
 #define GN_TAPS 1516u                    /* 1.1 s at 1378 Hz */
-#define SK_MEM_FLOATS (3u * GN_TAPS)     /* the room, and what went into it, written twice so that it reads in one run */
+#define GN_HIST (GN_TAPS + 280u)         /* what went into it: the room, and up to 200 ms before it */
+#define SK_MEM_FLOATS (2u * GN_TAPS + 2u * GN_HIST)   /* the noise, the room cut from it, and its past, written twice so that it reads in one run */
 #define GN_SLOTS 32u
 #define GN_VOICES 2u
 
-enum { GN_TEMPO, GN_RUMBLE, GN_MURK, GN_LINK };
+enum {
+    GN_TEMPO, GN_RUMBLE, GN_MURK, GN_LINK,
+    K_START, K_REST, K_DROP, K_LENGTH,   K_CLICK, K_TONE, K_DRIVE, K_LEVEL,   K_ATTACK, K_HOLD, K_CLEN, K_CLATE,
+    R_LEVEL, R_TONE, R_DRIVE, R_LENGTH,  R_DUCK, R_BACK, R_LOW, R_LATE,
+    M_ATTACK, M_LENGTH, M_PLUCK, M_LEVEL,   M_CUT, M_OPENS, M_RES, M_DRIVE,   M_BED, M_BCUT, M_BOPENS, M_DUCK,
+    M_CEIL, M_LOW, M_DETUNE, M_TUNE,
+    L_DEPTH, L_OPENS, L_FALL, L_SWAY
+};
+
+/* the five takes of 2026-12-22, as what each has that is not at its default (take 2 is the default) */
+#define GN_TAKES 5
+int gn_take(int take, int p);            /* value p in take 0..4 */
+/* e detents from v: fine steps at small numbers, wider ones at large, held in the range */
+int gn_step(int p, int v, int e);
+/* hear one voice alone: 0 all, 1 kick, 2 rumble, 3 murk */
+void gn_solo(sk_core *c, int voice);
 
 typedef struct {
     uint32_t ph, ph2;                    /* the saw's phase, and the triangle's, 7 cents up */
@@ -46,16 +65,19 @@ struct sk_core {
     /* the clock */
     uint32_t blade, inc, ct;             /* two bars are a full turn; samples into this control tick */
     uint32_t a_kick, a_murk;             /* the rings' angles */
-    float slow, beat_s;                  /* how much longer things ring at this tempo; a beat in seconds */
-    float knob[SK_NK];
+    float beat_s;                        /* a beat in seconds */
+    float val[SK_DEEP];                  /* every value, in its unit */
+    float solo[3], solo_t[3];            /* kick, rumble, murk: slewed */
     /* the kick */
     uint32_t k_ph, k_n, k_nz;            /* k_n: samples since it was struck */
-    float k_f, k_m1, k_m2, k_amp, k_e, k_d, k_c, k_cd;
+    uint32_t k_drop, k_settle, k_hold, k_late;   /* in samples: the first fall's end, the second's, the hold's, the click */
+    float k_f, k_m1, k_m2, k_amp, k_at, k_e, k_d, k_c, k_cd, k_hc, k_dr, k_out;
     p_op k_hp;
-    float duck, duck_to, duck_i;                  /* 0.24 at the kick, 1 again 200 ms later */
+    float duck, duck_to, duck_i;         /* 1 at the kick, 0 again R_BACK later: how far the others are pushed down */
     /* the room */
-    float *ir, *hist;
-    uint32_t w;
+    float *raw, *ir, *hist;
+    uint32_t w, late, cut, cut_at;       /* where the past is written; the wait; the room's length and how far it is cut */
+    float cut_e, room_g, room_t;         /* its energy so far; the gain that levels it, slewed */
     p_svf_k dk1, dk2, rk0, rk1, rk2;
     p_svf d1, d2, r0, r1, r2;
     float dry, room, room_i;                /* what goes in; its output, and the step to the next */
@@ -65,7 +87,8 @@ struct sk_core {
     uint32_t vi, bed_ph[3];
     p_lfo sway;
     float link, link_t, link_hit, link_env, link_d;   /* LINK, slewed; the kick's opening, struck, smoothed, falling */
-    float open, wide, wide_t, lev, lev_t;             /* how open; MURK's reach and level, slewed */
+    float open, open_k, wide, wide_t, lev, lev_t;     /* how open, how fast; MURK's reach and level, slewed */
+    float bed, bed_t, cut1, cut2, res, det, tune, drive, mduck, mduck_t, rdrive, rduck, rduck_t;
     p_svf_k bed_k, top_k, low_k;
     p_svf bed_f, top_f, low_f;
     p_dc dc;

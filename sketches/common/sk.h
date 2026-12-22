@@ -8,7 +8,10 @@
  *   SK_NK           how many knobs it has, 1..4 (K1..K4; the screen shows these only)
  *   SK_MEM_FLOATS   floats of big memory it wants (delay lines): the app puts them in the pool. 0: none
  *   struct sk_core  its whole state
- * and core.c defines the five functions and the two tables below. */
+ * and core.c defines the five functions and the two tables below.
+ *
+ * A sketch that shows the values under its knobs (sketches/gnomon) also defines SK_DEEP, how many values it has in all, and
+ * in core.c SK_PAR and sk_deep, below: the renderer then takes voice.name=V and the check covers them. */
 #ifndef SK_H
 #define SK_H
 #include <stdint.h>
@@ -27,6 +30,19 @@ void sk_set(sk_core *c, int k, float v);
 void sk_render(sk_core *c, float *lr, uint32_t n);
 /* where the groove is, for the screen: 0 .. SK_STEPS-1, or -1 */
 int sk_step(const sk_core *c);
+
+#ifdef SK_DEEP
+/* one value of the sound, in its own unit and as a whole number (dec: how many of its digits are decimals) */
+typedef struct {
+    const char *name, *unit, *say;       /* "kick.start"; "Hz"; what turning it does, a plain sentence in capitals */
+    int16_t lo, hi, def;
+    uint8_t dec;
+    uint8_t need;                        /* 0, or 1 + the value that silences this one ... */
+    int16_t need_not, need_use;          /* ... when it is at need_not; the check puts it at need_use */
+} sk_par;
+extern const sk_par SK_PAR[SK_DEEP];     /* the first SK_NK are the knobs themselves */
+void sk_deep(sk_core *c, int p, int v);  /* value p to v, held in its range; when it may be called: as sk_set */
+#endif
 
 /* zero a struct or a buffer: a volatile store, since a plain loop becomes memset and the FM-1 has no libc */
 static inline void sk_zero(void *p, uint32_t bytes)
