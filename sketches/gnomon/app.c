@@ -7,13 +7,14 @@
  *   GLO           what belongs to all of them: the tempo. Again: what is not at its default, to read a sound off the screen
  *   EDIT          hear the picked sound alone; again for all of them
  *   SAVE          then a white key: this sound is kept there. A white key by itself brings its sound back; the first black
- *                 key goes back to what was being turned before that, and forth again. Keys 1..5 start as the five takes
+ *                 key goes back to what was being turned before that, and forth again. Keys 1..5 start as the five takes,
+ *                 15 and 16 as the two Low End Lab patches
  * While a knob turns, the line over the dials says its value and what it does, or why it can't be heard.
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants, app_render applies them at its block's start. */
 #define NP SK_DEEP
 #define NSLOT 16
 #define FAINT 20                         /* at or under this, MURK and RUMBLE are buried under the kick (measured, not heard) */
-#define SET_MAGIC 0x314E4E47u            /* "GNN1": the values' order in SK_PAR is what is saved: a new one, a new magic */
+#define SET_MAGIC 0x314E4E47u            /* "GNN1" */
 
 static sk_core core;                     /* the audio interrupt's alone */
 static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
@@ -28,12 +29,18 @@ static volatile uint32_t out_sound, out_clips, out_bad;
 static volatile uint32_t hush;
 static float gain_now;
 
+/* The sounds people keep. A sound is its values in SK_PAR's order, and the record's size says how many each has: one from before
+ * a value was added loads whole, with the new value at its default. So: a new value goes at SK_PAR's end, none is taken out or
+ * moved, and a default may change only for a value that was always saved (set_load). */
+#define SET_HEAD 8                       /* bytes before the sounds */
 static struct {
     uint32_t magic;
     uint16_t used;                       /* bit k: white key k holds a sound */
     int16_t at;                          /* the sound it starts on */
     int16_t slot[NSLOT][NP];
 } set;
+_Static_assert(sizeof set == SET_HEAD + 2u * NSLOT * NP, "the record's size is how set_load reads it");
+static uint8_t set_foreign;              /* what is stored is from a build that knows more than this one: it is left alone */
 
 /* ------------------------------------------------------------------- pages --- */
 enum { V_KICK, V_RUMBLE, V_MURK, NVOICE, V_ALL = NVOICE };   /* V_ALL: GLO's */
@@ -52,9 +59,12 @@ static const page_t PAGE[] = {
     { V_RUMBLE, S_HOME, { { GN_RUMBLE, "AMOUNT" }, { R_TONE, "TONE" }, { R_LENGTH, "LENGTH" }, { R_DUCK, "DUCK" } } },
     { V_RUMBLE, S_ENV, { { R_LATE, "LATE" }, { R_LENGTH, "LENGTH" }, { R_DUCK, "DUCK" }, { R_BACK, "BACK" } } },
     { V_RUMBLE, S_FX, { { R_DRIVE, "DRIVE" }, { R_TONE, "TONE" }, { R_LOW, "LOW CUT" }, { R_LEVEL, "LEVEL" } } },
+    { V_RUMBLE, S_ENV, { { R_ROLL, "ROLL" }, { R_RTIME, "ROLL TIME" }, { 0, 0 }, { 0, 0 } } },
+    { V_RUMBLE, S_LFO, { { R_SWEEP, "SWEEP" }, { R_EVERY, "EVERY" }, { R_SHAPE, "SHAPE" }, { R_TONE, "TONE" } } },
     { V_MURK, S_HOME, { { GN_MURK, "AMOUNT" }, { GN_LINK, "BY KICK" }, { L_DEPTH, "DEPTH" }, { L_OPENS, "RISE" } } },
     { V_MURK, S_ENV, { { M_ATTACK, "ATTACK" }, { M_LENGTH, "LENGTH" }, { M_PLUCK, "PLUCK" }, { M_DUCK, "DUCK" } } },
     { V_MURK, S_LFO, { { GN_LINK, "BY KICK" }, { L_SWAY, "SWAY" }, { L_OPENS, "RISE" }, { L_FALL, "FALL" } } },
+    { V_MURK, S_LFO, { { M_BEND, "BEND" }, { M_EVERY, "EVERY" }, { M_SHAPE, "SHAPE" }, { M_TUNE, "TUNE" } } },
     { V_MURK, S_FX, { { M_CUT, "CUTOFF" }, { M_OPENS, "OPENS" }, { M_RES, "RESO" }, { M_DRIVE, "DRIVE" } } },
     { V_MURK, S_FX, { { M_LEVEL, "LEVEL" }, { M_CEIL, "LID" }, { M_LOW, "LOW CUT" }, { M_DETUNE, "DETUNE" } } },
     { V_MURK, S_FX, { { M_BED, "DRONE" }, { M_BCUT, "CUTOFF" }, { M_BOPENS, "OPENS" }, { M_TUNE, "TUNE" } } },
@@ -81,18 +91,54 @@ static struct {
 
 static int hold_in(int p, int v) { return v < SK_PAR[p].lo ? SK_PAR[p].lo : v > SK_PAR[p].hi ? SK_PAR[p].hi : v; }
 
+/* a key as it is out of the box: the five takes, and the two Low End Lab patches on the last two */
+static int factory(int k) { return k < GN_TAKES ? k : k == 14 ? GN_SINISTER : k == 15 ? GN_LAB : -1; }
+
+static void stock(int k)
+{
+    int p, t = factory(k);
+    for (p = 0; p < NP; p++)
+        set.slot[k][p] = (int16_t)(t >= 0 ? gn_take(t, p) : SK_PAR[p].def);
+    if (t >= 0)
+        set.used |= (uint16_t)(1u << k);
+}
+
+/* the stored sounds into set, however few values each has; 0 when there are none to read */
+static int set_load(void)
+{
+    int size = plat_store_size(OBJ_SETTINGS), n = (size - SET_HEAD) / (2 * NSLOT), k, p;
+    int16_t *all = set.slot[0];
+    if (size <= 0)
+        return 0;
+    if (n < 1 || n > NP || size != SET_HEAD + 2 * NSLOT * n) {
+        set_foreign = 1;
+        return 0;
+    }
+    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != size)
+        return 0;
+    if (set.magic != SET_MAGIC) {
+        set_foreign = 1;
+        return 0;
+    }
+    for (k = NSLOT - 1; k >= 0; k--)     /* spread out in place: from the end, so nothing is written over before it is read */
+        for (p = NP - 1; p >= 0; p--)
+            set.slot[k][p] = p < n ? all[k * n + p] : (int16_t)SK_PAR[p].def;
+    if (set.at < 0 || set.at >= NSLOT || !(set.used >> set.at & 1u))
+        set.at = 1;
+    return 1;
+}
+
 void app_init(void)
 {
     int k, p;
-    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC || set.at < 0 ||
-        set.at >= NSLOT) {
+    if (!set_load()) {
         set.magic = SET_MAGIC;
-        set.used = (1u << GN_TAKES) - 1u;
+        set.used = 0;
         set.at = 1;                      /* take 2 */
-        for (k = 0; k < NSLOT; k++)
-            for (p = 0; p < NP; p++)
-                set.slot[k][p] = (int16_t)(k < GN_TAKES ? gn_take(k, p) : SK_PAR[p].def);
     }
+    for (k = 0; k < NSLOT; k++)
+        if (!(set.used >> k & 1u))       /* only where no one has put a sound */
+            stock(k);
     for (k = 0; k < NSLOT; k++)
         for (p = 0; p < NP; p++)
             set.slot[k][p] = (int16_t)hold_in(p, set.slot[k][p]);
@@ -188,7 +234,10 @@ static char *put_name(char *b, int p, int whole)
 
 static char *put_value(char *b, int p, int v, int capitals)
 {
+    static const char *const SHAPE[] = { "SINE", "TRI", "RAMP", "STEP" };
     const char *u = SK_PAR[p].unit;
+    if (p == R_SHAPE || p == M_SHAPE)
+        return put_s(b, SHAPE[v & 3]);
     b = put_n(b, v, SK_PAR[p].dec);
     if (*u)
         *b++ = ' ';
@@ -304,6 +353,10 @@ static void back(void)                   /* to what it was before a sound was br
 static void keep(int k)
 {
     int p;
+    if (set_foreign) {
+        note("NOT SAVED: NEWER SOUNDS", 0);   /* (saving would wipe them) */
+        return;
+    }
     if (set.used >> k & 1u && ui.sure != k) {
         ui.sure = k;
         ui.redraw = 1;
@@ -459,22 +512,23 @@ static int quiet(int p, int *q)
 {
     int notes = p >= M_ATTACK && p <= M_DRIVE && p != M_LEVEL, edge = p >= M_CEIL && p <= M_DETUNE;
     int opening = p == GN_LINK || (p >= L_DEPTH && p <= L_SWAY), drone = want[M_BED] > 0;
+    int rum = (p > R_LEVEL && p <= R_LATE) || (p >= R_ROLL && p <= R_SHAPE), pitch = p == M_TUNE || (p >= M_BEND && p <= M_SHAPE);
     if (SK_PAR[p].need && want[*q = SK_PAR[p].need - 1] == SK_PAR[p].need_not)
         return 1;
-    if (((p >= K_START && p <= K_CLATE) || p == GN_RUMBLE || (p >= R_LEVEL && p <= R_LATE)) && p != K_LEVEL &&
+    if (((p >= K_START && p <= K_CLATE) || p == GN_RUMBLE || p == R_LEVEL || rum) && p != K_LEVEL &&
         want[*q = K_LEVEL] == 0)         /* (the rumble is the kick: none of one, none of the other) */
         return 1;
-    if ((p == GN_RUMBLE || (p > R_LEVEL && p <= R_LATE)) && want[*q = R_LEVEL] == 0)
+    if ((p == GN_RUMBLE || rum) && want[*q = R_LEVEL] == 0)
         return 1;
     if ((notes || edge) && want[*q = M_LEVEL] == 0)
         return 1;
-    if ((p == GN_MURK || p == M_DUCK || p == M_TUNE || opening) && want[*q = M_LEVEL] == 0 && !drone)
+    if ((p == GN_MURK || p == M_DUCK || pitch || opening) && want[*q = M_LEVEL] == 0 && !drone)
         return 1;
     if (opening && want[*q = M_OPENS] == 0 && !(drone && want[M_BOPENS] > 0))
         return 1;
-    if (((p >= M_ATTACK && p <= M_TUNE) || opening) && want[*q = GN_MURK] <= FAINT)
+    if (((p >= M_ATTACK && p <= M_TUNE) || pitch || opening) && want[*q = GN_MURK] <= FAINT)
         return 2;
-    if (p >= R_LEVEL && p <= R_LATE && want[*q = GN_RUMBLE] <= FAINT)
+    if ((p == R_LEVEL || rum) && want[*q = GN_RUMBLE] <= FAINT)
         return 2;
     return 0;
 }
@@ -561,6 +615,7 @@ static void draw_beat(void)
         cv_rect(V_X0 + 2 * (int32_t)i, 0, 1, 3 * H_LANE, C_GRAY);
     for (v = 0; v < NVOICE; v++) {       /* names at the right, clear of the kick */
         int in = ui.voice == v;
+        cv_rect(227 - text_w(&FONT_XS, VOICE[v]), v * H_LANE, 6 + text_w(&FONT_XS, VOICE[v]), 13, C_BLACK);   /* a loud sound passes behind its name */
         cv_text(230 - text_w(&FONT_XS, VOICE[v]), v * H_LANE + 1, &FONT_XS, VOICE[v], in ? C_WHITE : C_GRAY);
     }
     cv_blit(0, Y_BEAT);
@@ -593,9 +648,9 @@ static void draw_line(void)
         wrap(V_X0, 18, 222, &FONT_XS, 14, how ? t : SK_PAR[ui.turned].say, how ? C_OPEN : C_HI);
     } else {
         s = ui.voice == V_ALL ? "ONE CLOCK FOR ALL THREE"
-          : page_at(ui.voice, ui.sect, 0, 0) < 0 ? (ui.voice == V_KICK ? "NOTHING MOVES THE KICK BY ITSELF" : "THE RUMBLE ONLY MOVES WITH THE KICK")
+          : page_at(ui.voice, ui.sect, 0, 0) < 0 ? "NOTHING MOVES THE KICK BY ITSELF"
           : ui.voice == V_KICK ? "THE KICK DRIVES THE OTHER TWO"
-          : ui.voice == V_RUMBLE ? "THE RUMBLE IS THE KICK IN A DARK ROOM"
+          : ui.voice == V_RUMBLE ? (want[R_SWEEP] ? "THE KICK IN A DARK ROOM, ITS TONE MOVING" : "THE RUMBLE IS THE KICK IN A DARK ROOM")
           : want[GN_LINK] >= 67 ? "EACH KICK OPENS THE MURK"
           : want[GN_LINK] <= 33 ? "THE MURK SWAYS BY ITSELF" : "THE MURK SWAYS, AND THE KICK OPENS IT";
         cv_text(V_X0, 4, &FONT_XS, s, ui.voice == V_MURK && want[GN_LINK] > 33 ? C_OPEN : C_HI);   /* the line that shows it */

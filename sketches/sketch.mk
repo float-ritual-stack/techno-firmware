@@ -49,6 +49,7 @@ sketch: sketch-host sketch-web
 	@if [ -f $(SKD)/tests/basic.txt ]; then mkdir -p $(SKB)/build/host-test; $(SKB)/build/host/$(SKNAME)_host $(SKD)/tests/basic.txt $(SKB)/build/host-test \
 	   > $(SKB)/host-test.log 2>&1 || { tail -20 $(SKB)/host-test.log; echo "host test FAILED"; exit 1; }; \
 	   tail -1 $(SKB)/host-test.log; else echo "(no sketches/$(S)/tests/basic.txt: no host test)"; fi
+	@if [ -f $(SKD)/tests/old_sounds.py ]; then python3 $(SKD)/tests/old_sounds.py $(SKB)/build/host/$(SKNAME)_host; fi
 	@$(NODE) tests/sketch_emu_test.mjs $(SKB)/build/emu
 
 $(SKB)/render: tools/sketch_render.c $(SK_DEPS)

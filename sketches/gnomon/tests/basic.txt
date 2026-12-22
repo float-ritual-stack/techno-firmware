@@ -1,13 +1,13 @@
 # GNOMON's floor in the host simulator (make sketch S=gnomon): it boots on take 2, SELECT picks the sound, ENV LFO FX open more
 # of it, every value has a dial and reaches the audio side, one sound can be heard alone, a sound is kept over a power-off,
-# and nothing clips
+# and nothing clips. That sounds saved by an older build come through is old_sounds.py's
 wait 1500
 expect sound 1
 expect at 2
 expect changed 0
 expect tempo 84
 expect kick-to-murk 100
-expect reach 44
+expect reach 52
 shot home.png
 # the kick
 turn K1 10
@@ -49,8 +49,45 @@ shot rumble.png
 turn K2 5
 wait 50
 expect rumble.tone 114
+# what moves it, and its roll
+tap LFO
+turn K1 24
+turn K2 -4
+wait 50
+expect rumble.sweep 24
+expect rumble.sweep-every 4
+turn K3 3
+wait 50
+expect rumble.sweep-shape 3
+shot rumblelfo.png
+spin K1 -60
+wait 50
+expect rumble.sweep 0
+tap ENV
+tap ENV
+turn K1 20
+turn K2 -2
+wait 50
+expect rumble.roll 20
+expect rumble.roll-time 1
+shot roll.png
+spin K1 -60
+turn K2 2
+tap LFO
+turn K2 4
+turn K3 -3
+tap HOME
 turn SELECT 1
 turn SELECT 1
+tap LFO
+tap LFO
+turn K1 5
+wait 50
+expect murk.bend 5
+shot bend.png
+turn K1 -5
+wait 1700
+tap HOME
 wait 50
 turn K1 -40
 turn K2 -2
@@ -127,6 +164,27 @@ wait 50
 expect at 5
 shot sure.png
 tap SAVE
+# the two Low End Lab patches, on the last two white keys
+tapkey w14
+wait 2000
+expect at 15
+expect tempo 134
+expect rumble.sweep 24
+expect rumble.sweep-every 1
+expect rumble.sweep-shape 3
+expect murk.level 0
+expect murk.drone 0
+shot sinister.png
+tapkey w15
+wait 2000
+expect at 16
+expect tempo 128
+expect rumble.sweep-shape 2
+expect rumble.roll 62
+expect murk.bend 6
+shot lab.png
+tapkey w5
+wait 50
 # the sound kept last is the one it starts on
 reboot
 wait 600

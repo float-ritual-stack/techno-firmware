@@ -17,7 +17,7 @@
  *           The four knobs lean on them, they do not replace them. */
 #ifndef CORE_H
 #define CORE_H
-#define SK_DEEP 44                       /* before sk.h: the knobs and the values under them */
+#define SK_DEEP 52                       /* before sk.h: the knobs and the values under them */
 #include "sk.h"
 #include "p_math.h"
 #include "p_rng.h"
@@ -30,7 +30,8 @@
 #define GN_CTRL 32u                      /* a control tick, in samples: also the room's sample */
 #define GN_TAPS 1516u                    /* 1.1 s at 1378 Hz */
 #define GN_HIST (GN_TAPS + 280u)         /* what went into it: the room, and up to 200 ms before it */
-#define SK_MEM_FLOATS (2u * GN_TAPS + 2u * GN_HIST)   /* the noise, the room cut from it, and its past, written twice so that it reads in one run */
+#define GN_ROLL 4728u                    /* the roll: a bar at 70 BPM, at the room's rate */
+#define SK_MEM_FLOATS (2u * GN_TAPS + 2u * GN_HIST + GN_ROLL)   /* the noise, the room cut from it, and its past, written twice so that it reads in one run */
 #define GN_SLOTS 32u
 #define GN_VOICES 2u
 
@@ -40,7 +41,9 @@ enum {
     R_LEVEL, R_TONE, R_DRIVE, R_LENGTH,  R_DUCK, R_BACK, R_LOW, R_LATE,
     M_ATTACK, M_LENGTH, M_PLUCK, M_LEVEL,   M_CUT, M_OPENS, M_RES, M_DRIVE,   M_BED, M_BCUT, M_BOPENS, M_DUCK,
     M_CEIL, M_LOW, M_DETUNE, M_TUNE,
-    L_DEPTH, L_OPENS, L_FALL, L_SWAY
+    L_DEPTH, L_OPENS, L_FALL, L_SWAY,
+    /* from Low End Lab, 2026-12-22. New values go at the end: the sounds people have saved are in this order (app.c) */
+    R_ROLL, R_RTIME, R_SWEEP, R_EVERY, R_SHAPE,   M_BEND, M_EVERY, M_SHAPE
 };
 
 /* the last beat as it sounded, for the screen: each bin the most since the one before, 0..255, written as the blade passes.
@@ -48,9 +51,12 @@ enum {
 #define GN_BINS 112u
 enum { SC_KICK, SC_CLICK, SC_RUMBLE, SC_MURK, SC_OPEN, GN_SCOPES };
 
-/* the five takes of 2026-12-22, as what each has that is not at its default (take 2 is the default) */
+/* the five takes of 2026-12-22, as what each has that is not at its default (take 2 is the default); and the two patches
+ * Evan made in Low End Lab the same day, as near as this engine comes to them */
 #define GN_TAKES 5
-int gn_take(int take, int p);            /* value p in take 0..4 */
+#define GN_LAB 5
+#define GN_SINISTER 6                    /* "a nice sinister energy" */
+int gn_take(int take, int p);            /* value p in take 0..4, GN_LAB or GN_SINISTER */
 /* e detents from v: fine steps at small numbers, wider ones at large, held in the range */
 int gn_step(int p, int v, int e);
 /* hear one voice alone: 0 all, 1 kick, 2 rumble, 3 murk */
@@ -82,6 +88,8 @@ struct sk_core {
     /* the room */
     float *raw, *ir, *hist;
     uint32_t w, late, cut, cut_at;       /* where the past is written; the wait; the room's length and how far it is cut */
+    float *roll, roll_g, roll_t;         /* the kick again, a few 16ths late and again: into the room too */
+    uint32_t roll_w, roll_n, turns;      /* where it is written, how late; whole turns of the blade */
     float cut_e, room_g, room_t;         /* its energy so far; the gain that levels it, slewed */
     p_svf_k dk1, dk2, rk0, rk1, rk2;
     p_svf d1, d2, r0, r1, r2;
@@ -93,7 +101,7 @@ struct sk_core {
     p_lfo sway;
     float link, link_t, link_hit, link_env, link_d;   /* LINK, slewed; the kick's opening, struck, smoothed, falling */
     float open, open_k, wide, wide_t, lev, lev_t;     /* how open, how fast; MURK's reach and level, slewed */
-    float bed, bed_t, cut1, cut2, res, det, tune, drive, mduck, mduck_t, rdrive, rduck, rduck_t;
+    float bed, bed_t, cut1, cut2, res, det, tune, bend, drive, mduck, mduck_t, rdrive, rduck, rduck_t;
     p_svf_k bed_k, top_k, low_k;
     p_svf bed_f, top_f, low_f;
     p_dc dc;
