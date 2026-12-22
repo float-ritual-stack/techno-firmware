@@ -41,6 +41,12 @@ In the browser, scroll SELECT to change pages, or [latch SEL with right-click or
 
 The Fidget idea below became one band playing seven scores. The question was how to jump from one to another and still sound “like they are in the same universe”. Turn PRESETS one notch left from startup, or HOME three times. The three original sides are still separate; the continuous transitions are **inside** Same Room.
 
+## [OVERPRINT](overprint/) · 03 / Wet Ink
+
+A visual instrument alongside the firmware apps: two geometric decks, playable dot-grid phrases, four macros, gesture loops, memory, MIDI and autonomous movement. WET INK is its pixel rendering update, with a 240 × 240 RGB565 screen study. The browser and terminal are playable; native OVERPRINT firmware is still pending. Saver supplied a visual reference and credited helper code; this repository is the app's home.
+
+From this repository root, `bun overprint/server.ts` starts the browser on localhost:8810 and `bun overprint/cli.ts --text` starts its terminal instrument. For development checks, run `cd overprint && bun install --frozen-lockfile && bun run check && bun run test`. [Playing and MIDI guide](overprint/README.md) · [visual update](overprint/WET-INK.md).
+
 ## Fidget · original design sketch before Same Room
 
 Open [the silent 240×240 display study](underpass/guide/fidget.html) locally in a browser. Tap the wheel, click the tunnel to fold it, drag a tile vertically. The study has one eight-step pattern and four controls shared across the tile rows. It doesn't yet implement four independent rings or twelve distinct parameters.

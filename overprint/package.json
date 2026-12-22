@@ -1,0 +1,19 @@
+{
+  "name": "overprint",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun server.ts",
+    "test": "bun test engine.spec.ts",
+    "terminal": "bun cli.ts",
+    "check": "tsc --noEmit",
+    "demo": "cd .. && bun overprint/demo.ts",
+    "check:browser": "cd .. && node overprint/check-browser.mjs",
+    "check:terminal": "cd .. && python3 overprint/check-terminal.py"
+  },
+  "devDependencies": {
+    "@types/bun": "1.4.2",
+    "typescript": "5.9.3",
+    "playwright-core": "1.65.0"
+  }
+}

@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>OVERPRINT · a drawing instrument</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <header>
+      <div class="wordmark">OVERPRINT<span>03 / WET INK</span></div>
+      <div class="live"><i></i><span id="status">CONNECTING</span></div>
+      <button id="hide" title="Escape">HIDE CONTROLS ↗</button
+      ><button id="fullscreen">FULLSCREEN</button>
+    </header>
+    <main>
+      <section class="surface">
+        <div class="paper-label">
+          <span id="composition">01 — STITCHES / SQUARE RINGS</span
+          ><span id="clock">00:00</span>
+        </div>
+        <div class="canvas-wrap">
+          <canvas id="art" aria-label="Live geometric composition"></canvas>
+          <div id="touch" aria-live="polite">
+            <span id="touchName"></span><strong id="touchValue"></strong>
+            <div class="touch-track"><i id="touchBar"></i></div>
+          </div>
+        </div>
+        <div class="caption">
+          <span id="direction">ONE BIT CAN CHANGE THE ENTIRE CLOTH.</span
+          ><span id="dimensions"></span>
+        </div>
+      </section>
+      <aside id="controls">
+        <div class="display-modes" role="group" aria-label="Drawing surface">
+          <span>SURFACE</span>
+          <button
+            data-display="ink"
+            title="Continuous strokes and coloured fields"
+          >
+            INK
+          </button>
+          <button data-display="type" title="Original terminal lettering">
+            TYPE
+          </button>
+          <button
+            data-display="fm1"
+            title="240 × 240 RGB565 browser study, not device firmware"
+          >
+            FM-1 240
+          </button>
+        </div>
+        <div class="deck-tabs">
+          <button id="deckA" class="active">A <span>STITCHES</span></button
+          ><button id="deckB">B <span>SQUARE RINGS</span></button>
+        </div>
+        <div class="row">
+          <label
+            >DRAWING<select id="instrument">
+              <option value="hitomezashi">HITOMEZASHI</option>
+              <option value="canopy">CANOPY</option>
+              <option value="loom">LOOM</option>
+            </select></label
+          ><label>INKS<select id="palette"></select></label>
+        </div>
+        <div class="knobs" id="macros"></div>
+        <details id="colourPanel" open>
+          <summary>
+            COLOUR <span id="colourName">THREE INKS / FULL RGB</span>
+          </summary>
+          <div class="ink-swatches">
+            <label
+              >LINE<input id="ink0" type="color" aria-label="Line ink" /><output
+                id="inkHex0"
+              ></output
+            ></label>
+            <label
+              >ACCENT<input
+                id="ink1"
+                type="color"
+                aria-label="Accent ink" /><output id="inkHex1"></output
+            ></label>
+            <label
+              >CLOTH<input
+                id="ink2"
+                type="color"
+                aria-label="Cloth ink" /><output id="inkHex2"></output
+            ></label>
+          </div>
+          <div class="small-ranges" id="colourParams"></div>
+          <p class="colour-help">
+            Touch a colour control, then RECORD to loop it. CYCLE moves the
+            three inks through their roles. HOLD keeps the exact colour.
+          </p>
+        </details>
+        <div class="mixer">
+          <div class="row">
+            <label>THE SPACE BETWEEN<select id="mode"></select></label
+            ><button id="isolate" title="Only the intersections remain">
+              THIRD DRAWING
+            </button>
+          </div>
+          <label class="range-label"
+            ><span>A <small id="mixValue">24%</small> B</span
+            ><input
+              id="mix"
+              type="range"
+              min="0"
+              max="1"
+              step=".005"
+              value=".24"
+              aria-label="Deck crossfade"
+          /></label>
+        </div>
+        <div class="gestures">
+          <button data-gesture="hold">HOLD <kbd>H</kbd></button
+          ><button data-gesture="keep">KEEP <kbd>K</kbd></button
+          ><button data-gesture="again">AGAIN <kbd>J</kbd></button
+          ><button data-gesture="ghost">GHOST <kbd>G</kbd></button
+          ><button data-gesture="tear">TEAR <kbd>T</kbd></button
+          ><button data-gesture="breathe">BREATHE <kbd>B</kbd></button
+          ><button data-gesture="strip">STRIP <kbd>N</kbd></button
+          ><button data-gesture="release">LET GO <kbd>Y</kbd></button>
+        </div>
+        <details open>
+          <summary>DRAW A PHRASE <span>16 DOTS / YOUR HAND</span></summary>
+          <div class="phrase">
+            <div id="dots"></div>
+            <div>
+              <p>Play the dots.<br />The line remembers.</p>
+              <select id="phraseMode" aria-label="Phrase treatment">
+                <option value="stamp">OVER THE DRAWING</option>
+                <option value="only">PHRASE ALONE</option>
+                <option value="mask">CUT A WINDOW</option></select
+              ><button id="erase">UNDO POINT</button
+              ><button id="clear">CLEAR PHRASE</button>
+            </div>
+          </div>
+          <div class="small-ranges" id="phraseParams"></div>
+          <div class="row">
+            <button data-gesture="echo">ECHO <kbd>I</kbd></button
+            ><button data-gesture="fold">ANOTHER FOLD</button
+            ><button data-gesture="fuck-it">FUCK IT <kbd>U</kbd></button>
+          </div>
+        </details>
+        <details>
+          <summary>
+            INSIDE THE RULE <span id="detailName">HITOMEZASHI</span>
+          </summary>
+          <div class="small-ranges" id="details"></div>
+          <div class="bit-controls" id="bitControls">
+            <label
+              >LINE <output id="bitValue">10</output
+              ><input
+                id="bitIndex"
+                type="range"
+                min="0"
+                max="63"
+                value="10" /></label
+            ><button id="flipX">FLIP COLUMN</button
+            ><button id="flipY">FLIP ROW</button>
+          </div>
+        </details>
+        <details open>
+          <summary>MOVEMENT LOOPS <span>HESITATION INCLUDED</span></summary>
+          <div class="row">
+            <select id="loopParam" aria-label="Gesture parameter"></select
+            ><button id="record">● RECORD <kbd>L</kbd></button
+            ><button id="overdub">OVERDUB</button>
+          </div>
+          <canvas
+            id="curve"
+            width="560"
+            height="70"
+            aria-label="Recorded knob movement"
+          ></canvas>
+          <p class="tiny" id="loopInfo">
+            Select a knob. Record, move it, stop. Record another.
+          </p>
+          <div class="row">
+            <button id="reverse">REVERSE</button
+            ><label
+              >SPEED<input
+                id="speed"
+                type="range"
+                min=".25"
+                max="2"
+                step=".01"
+                value="1" /></label
+            ><label
+              >ERODE<input
+                id="erosion"
+                type="range"
+                min="0"
+                max="1"
+                step=".01"
+                value="0" /></label
+            ><button id="loopPlay">PLAY / STOP</button>
+          </div>
+        </details>
+        <details>
+          <summary>MEMORY / CLOCK / CONNECTIONS</summary>
+          <label
+            >REMEMBER LONGER<input
+              id="forget"
+              type="range"
+              min="0"
+              max="1"
+              step=".01"
+              value=".3"
+          /></label>
+          <div class="row">
+            <label><input id="auto" type="checkbox" checked /> AUTONOMOUS</label
+            ><label
+              ><input id="simulate" type="checkbox" /> EVERY SEVENTH KICK</label
+            >
+          </div>
+          <div class="row">
+            <label
+              >CLOCK<select id="clockSource">
+                <option value="internal">INTERNAL 122 BPM</option>
+                <option value="midi">MIDI CLOCK</option>
+              </select></label
+            ><label><input id="session" type="checkbox" /> CLAUDE EVENTS</label>
+          </div>
+          <button id="midi">CONNECT MIDI</button
+          ><select id="midiPort" aria-label="MIDI input"></select>
+          <div class="row">
+            <button id="learn">LEARN LOWEST WHITE KEY</button
+            ><label
+              >CHANNEL<input
+                id="channel"
+                type="number"
+                min="1"
+                max="16"
+                value="1"
+            /></label>
+          </div>
+          <p class="tiny" id="midiInfo">
+            CTL-1: bank C → four knobs. Bank D → mix, memory, loop speed,
+            selected detail.
+          </p>
+          <div class="row">
+            <a href="/?view=a" target="_blank">DECK A ↗</a
+            ><a href="/?view=b" target="_blank">DECK B ↗</a
+            ><a href="/?view=crop" target="_blank">MICROSCOPE ↗</a
+            ><a href="/?view=residue" target="_blank">DISCARDS ↗</a>
+          </div>
+        </details>
+        <div class="exports">
+          <button id="print">PRINT PNG <kbd>P</kbd></button
+          ><button id="save">SAVE COMPOSITION</button
+          ><button id="take">SAVE PERFORMANCE</button
+          ><label class="file"
+            >OPEN<input id="load" type="file" accept=".json"
+          /></label>
+        </div>
+        <p class="tiny help">
+          F1–F4 geometry · F5–F8 colour · arrows turn · Tab changes deck · O
+          changes instrument · M changes mix rule · L records · Shift L overdubs
+          · \ reverses · − / = speed · , / . crossfade · Esc hides controls
+        </p>
+      </aside>
+    </main>
+    <button id="show" hidden>SHOW CONTROLS · ESC</button>
+    <div id="toast" role="status"></div>
+    <script type="module" src="/client.js"></script>
+  </body>
+</html>
