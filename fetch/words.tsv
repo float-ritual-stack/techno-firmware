@@ -1,0 +1,37 @@
+# url: https://localhost/words/
+# Development vocabulary; served locally with the preview. No published endpoint.
+FETCH	Fetch
+WEIGHT	Weight
+POCKET	Pocket
+FRICTION	Friction
+DRIFT	Drift
+KICK	Kick
+SUB	Sub
+WOOD	Wood
+CREATURE	Creature
+TUNE	Tune
+BODY	Body
+CLICK	Click
+LEVEL	Level
+DROP	Drop
+FALL	Fall
+DRIVE	Drive
+BEND	Bend
+ATTACK	Attack
+TICK HZ	Tick frequency
+DAMP	Damp
+TICK TAIL	Tick tail
+TAIL	Tail
+SWELL	Swell
+LEAN	Lean
+HUM	Hum
+DUCK	Duck
+HOLLOW	Hollow
+KNOCK	Knock
+ACCENT	Accent
+EDGE	Edge
+RUBBER	Rubber
+RATIO	Ratio
+FOG	Fog
+DECAY	Decay
+PURR	Purr

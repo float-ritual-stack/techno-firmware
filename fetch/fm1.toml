@@ -1,0 +1,11 @@
+name = "fetch"
+title = "FETCH"
+id_prefix = "FM-1_7291" # private development identity; not a reserved release identity
+usb_manufacturer = "Keepers"
+usb_product = "FETCH FM-1"
+ble = false
+tagline = "Teach the balloon animal to dance"
+licence = "MPL-2.0"
+credits = "fm1-base and fastmath (Charles Vestal), felucca-bsp (Leo Kuroshita, Hügelton Instruments); TIME MACHINE, Wiggle and Underpass."
+tags = ["synth", "generative"]
+o2 = ["core.c"]
