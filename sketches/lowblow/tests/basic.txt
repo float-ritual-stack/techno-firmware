@@ -1,0 +1,61 @@
+# LOW BLOW in the host simulator (make sketch S=lowblow runs it): it boots at its defaults, sounds, the four knobs
+# reach the audio side, a white key strikes the smear, the whomp plays, CHITIN's first visit is heralded by the tok from
+# the second bar, CHITIN goes at once with K4 at 0 and its herald comes back within two bars of K4 turned up, and nothing clips
+wait 600
+shot boot.png
+expect sound 1
+expect clips 0
+expect bad 0
+expect k1 20
+expect k2 55
+expect k3 50
+expect k4 50
+wait 2000
+shot playing.png
+# the herald: the tok from the second bar (2.0 s: two knocks by now); CHITIN not here yet (it is gone between visits:
+# no murmur), coming
+expect toks 2
+expect near 0
+turn K1 -30
+wait 50
+expect k1 0
+turn K2 10
+wait 50
+expect k2 65
+spin K3 120
+wait 50
+expect k3 100
+turn K4 -60
+wait 50
+expect k4 0
+wait 500
+# K4 at 0: CHITIN gone; the first herald had played whole before the hand got there (3, 4, then 2 in the approach)
+expect near 0
+expect toks 9
+shot turned.png
+# the smear plays four backbeats in five at home (K4 no longer moves it), the keys add two and the loop one more
+# meanwhile; the whomp plays two notes in every three beats
+expect smears 9
+expect whomps 16
+tapkey w0 100
+wait 100
+tapkey w7 100
+wait 50
+expect smears 12
+wait 2000
+shot keys.png
+turn K4 30
+wait 50
+expect k4 30
+wait 4500
+# K4 up from 0: the herald again within two bars (nine knocks more: the herald and the approach's first bar), CHITIN on
+# its way in (26 %)
+expect toks 18
+expect near 26
+shot herald.png
+spin K1 120
+spin K2 120
+spin K4 120
+wait 4000
+expect clips 0
+expect bad 0

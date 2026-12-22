@@ -212,4 +212,9 @@ test: check host web
 preview: web fw build/render
 	tools/preview.sh $(SECS) $(SEED)
 
+# the sketches (the restart, 2026-12-14): make sketch S=NAME and the rest, sketches/sketch.mk
+include sketches/sketch.mk
+# the sound lab: make study S=NAME, study-check, preview-studies (studies/studies.mk)
+include studies/studies.mk
+
 .PHONY: all setup m0 check long san unattended tour sounds scrunch preview-scrunch vibes lowblow preview-sounds preview-tour preview-vibes host web fw test preview

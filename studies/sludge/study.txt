@@ -1,0 +1,25 @@
+# studies/sludge/study.txt - what the lab renders for SLUDGE (studies/README.md has the words)
+# a slow heavy figure over two bars at 122 (half time), over LOW BLOW's dry kick at -18 dB on every beat
+context kick 122 x.........o.....x.......w...o... -18
+sustained 60
+sweep 30
+dry 20
+set 20 grind0 grind=0
+set 20 grind1 grind=1
+set 20 corrode0 corrode=0
+set 20 corrode1 corrode=1
+set 20 depth0 depth=0
+set 20 depth1 depth=1
+set 20 ooze0 ooze=0
+set 20 ooze1 ooze=1
+set 20 open0 open=0
+set 20 open1 open=1
+set 20 weight0 weight=0
+set 20 weight1 weight=1
+oversample 20
+stability 600
+set 20 allmid grind=0.5 corrode=0.5 depth=0.5 ooze=0.5 open=0.5 weight=0.5
+# the review's corners (2026-12-14; in place of depthmid and openmid, the lab takes 15 sets): low GRIND with CORRODE
+# up once howled 5..8 dB over the defaults
+set 20 rotclean grind=0 corrode=1
+set 20 rotopen grind=0 corrode=1 depth=0 ooze=1 open=1

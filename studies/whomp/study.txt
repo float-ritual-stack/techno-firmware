@@ -1,0 +1,12 @@
+# studies/whomp/study.txt - what the lab renders for WHOMP (studies/README.md has the words)
+# between dry kicks at 122, struck sparse over two bars on the &s and the e's, never a 16th before a beat (the rounded rise would
+# peak on the kick); three strikes in two bars, 1.1 .. 1.5 s apart, so each note dies before the next: room between them
+context kick 122 ..x..........o........w......... -12
+sustained 60
+sweep 30
+dry 20
+set 20 thud round=0.1 sag=0.1 swell=0.15 haze=0.1 weight=0.25
+set 20 seep round=0.85 sag=0.5 swell=0.6 haze=0.5 weight=0.8
+set 20 seasick sag=0.8 haze=0.95 swell=0.7 weight=0.6
+oversample 20
+stability 600

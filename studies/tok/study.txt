@@ -1,0 +1,17 @@
+# studies/tok/study.txt - what the lab renders for TOK (studies/README.md has the words)
+# a sparse figure at 122: a herald, not a groove. Two bars of 16ths, six strikes, three of them softer (o 0.6, w 0.3).
+context pattern 122 x.......o..x......w.....x..o....
+sustained 60
+sweep 30 pitch wood damp knock
+dry 20
+set 20 hollow wood=0 knock=0.25 pitch=0.25
+set 20 slat wood=0.9 knock=0.8 pitch=0.55 damp=0.15
+# murk: the click over the bed. The set is matched on the whole, so the bed's level is the one that leaves this set's
+# gain within some 0.2 dB of the defaults' (the click as loud in both; at 0.6 it was 4 dB quieter here)
+set 20 murk bed=0.35
+oversample 20
+stability 600
+set 20 corner pitch=1 knock=0
+set 20 soft knock=0
+set 20 wood0 wood=0
+set 20 wood1 wood=1
