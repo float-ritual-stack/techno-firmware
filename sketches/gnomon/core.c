@@ -98,8 +98,8 @@ static const struct { uint8_t p; int16_t first, sinister; } LAB[] = {
     { M_BEND, 6, 0 }, { M_EVERY, 32, 32 }, { M_SHAPE, 2, 0 },
 };
 
-/* Low End Lab's bunker rumble, its default patch, matched by measurement on 2026-12-22 (within 3 dB from 25 to 600 Hz on each
- * 16th). What drives it is the rumble: as loud between the kicks as the kick is, in tune with it and in step with it. R_LATE
+/* Low End Lab's bunker rumble, its default patch, matched by measurement on 2026-12-22 (on each 16th of the beat, within
+ * 3 dB under 60 Hz and 5 dB up to 600). What drives it is the rumble: as loud between the kicks as the kick is, in tune with it and in step with it. R_LATE
  * keeps it in step: at 12 ms the room is upside down under the kick, and 5 dB of the beat is gone. The two patches above had that */
 static const struct { uint8_t p; int16_t v; } BUNKER[] = {
     { GN_TEMPO, 134 }, { GN_RUMBLE, 46 }, { GN_LINK, 0 },
