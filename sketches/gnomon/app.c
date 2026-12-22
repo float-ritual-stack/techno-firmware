@@ -33,8 +33,8 @@ static volatile uint32_t hush;
 static float gain_now;
 
 /* The sounds people keep. A sound is its values in SK_PAR's order, and the record's size says how many each has: one from before
- * a value was added loads whole, with the new value at its default. So: a new value goes at SK_PAR's end, none is taken out or
- * moved, and a default may change only for a value that was always saved (set_load). */
+ * a value was added loads whole, with the new value at its default. A new value at SK_PAR's end
+ * keeps them right; while this is being tried out, reordering is fine too: change SET_MAGIC and everyone starts fresh. */
 #define SET_HEAD 8                       /* bytes before the sounds */
 static struct {
     uint32_t magic;
@@ -43,7 +43,6 @@ static struct {
     int16_t slot[NSLOT][NP];
 } set;
 _Static_assert(sizeof set == SET_HEAD + 2u * NSLOT * NP, "the record's size is how set_load reads it");
-static uint8_t set_foreign;              /* what is stored is from a build that knows more than this one: it is left alone */
 
 /* ------------------------------------------------------------------- pages --- */
 enum { V_KICK, V_RUMBLE, V_MURK, NVOICE, V_ALL = NVOICE };   /* V_ALL: GLO's */
@@ -93,7 +92,7 @@ static struct {
     float speed, owed;
     int32_t mid;                         /* the value a spin has stopped in the middle of; 0 none */
     int32_t live;                        /* where the moving dials were drawn */
-    int32_t at, sure;                    /* the sound we are on, or -1; the key asked twice before it is replaced */
+    int32_t at;                          /* the sound we are on, or -1 */
     int16_t was[NP];                     /* what was being turned before a sound was brought back */
     int32_t was_at;
     uint8_t edited, was_ok, was_edited, redraw;
@@ -132,16 +131,12 @@ static int set_load(void)
     int16_t *all = set.slot[0];
     if (size <= 0)
         return 0;
-    if (n < 1 || n > NP || size != SET_HEAD + 2 * NSLOT * n) {
-        set_foreign = 1;
-        return 0;
-    }
+    if (n < 1 || n > NP || size != SET_HEAD + 2 * NSLOT * n)
+        return 0;                        /* (another build's, not readable here: start fresh, and the next save replaces it) */
     if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != size)
         return 0;
-    if (set.magic != SET_MAGIC) {
-        set_foreign = 1;
+    if (set.magic != SET_MAGIC)
         return 0;
-    }
     for (k = NSLOT - 1; k >= 0; k--)     /* spread out in place: from the end, so nothing is written over before it is read */
         for (p = NP - 1; p >= 0; p--)
             set.slot[k][p] = p < n ? all[k * n + p] : (int16_t)SK_PAR[p].def;
@@ -413,16 +408,6 @@ static void back(void)                   /* to what it was before a sound was br
 static void keep(int k)
 {
     int p;
-    if (set_foreign) {
-        note("NOT SAVED: NEWER SOUNDS", 0);   /* (saving would wipe them) */
-        return;
-    }
-    if (set.used >> k & 1u && ui.sure != k) {
-        ui.sure = k;
-        ui.redraw = 1;
-        app_say("AGAIN TO REPLACE IT", "");
-        return;
-    }
     for (p = 0; p < NP; p++)
         set.slot[k][p] = want[p];
     set.used |= (uint16_t)(1u << k);
@@ -467,7 +452,6 @@ static void button(int b)
         }
     } else if (b == B_SAVE) {
         ui.scr = ui.scr == SCR_SAVE ? SCR_PAGE : SCR_SAVE;
-        ui.sure = -1;
         app_say(ui.scr == SCR_SAVE ? "SAVE: PRESS A WHITE KEY" : "NOT SAVED", "");
     }
     else {
@@ -862,7 +846,7 @@ static void draw_beat(void)
     }
     for (y = 14; y < H_PIC; y += 4)      /* the kick lands */
         cv_rect(V_X0 + GN_PRE, y, 1, 2, C_GRAY);
-    t = (uint32_t)(((uint64_t)(uint32_t)(core.blade << 3) * beat) >> 32);
+    t = (uint32_t)((float)((core.blade << 3) >> 8) * (1.0f / 16777216.0f) * (float)beat);   /* (no 64-bit multiply: core.c says why) */
     for (i = 0; i < GN_COLS - 1 && at[i + 1] <= t; i++)
         ;
     head = V_X0 + (i + GN_PRE) % GN_COLS;
@@ -937,10 +921,7 @@ static void draw_line(void)
     const char *s;
     cv_begin(240, Y_DIAL - Y_LINE, C_BLACK);
     if (ui.scr == SCR_SAVE) {
-        if (ui.sure >= 0)
-            put_s(put_n(put_s(t, "KEY "), ui.sure + 1, 0), " HAS A SOUND. AGAIN REPLACES IT");
-        else
-            put_s(t, "PRESS A WHITE KEY TO KEEP IT THERE");
+        put_s(t, "PRESS A WHITE KEY TO KEEP IT THERE");
         wrap(V_X0, 6, 220, &FONT_B, 18, t, C_WHITE);
     } else if (ui.turned >= 0) {
         b = put_s(put_name(t, ui.turned, 1), "  ");
@@ -1110,9 +1091,9 @@ static void draw_save(void)
     for (k = 0; k < NSLOT; k++) {
         int32_t x = V_X0 + 28 * (k % 8), y = 24 + 30 * (k / 8);
         int full = (int)(set.used >> k & 1u);
-        cv_rect(x, y, 24, 26, k == ui.sure ? C_WHITE : full ? C_AMB : C_LINE);
+        cv_rect(x, y, 24, 26, full ? C_AMB : C_LINE);
         put_n(t, k + 1, 0);
-        cv_text(x + (24 - text_w(&FONT_XS, t)) / 2, y + 6, &FONT_XS, t, full || k == ui.sure ? C_BLACK : C_GRAY);
+        cv_text(x + (24 - text_w(&FONT_XS, t)) / 2, y + 6, &FONT_XS, t, full ? C_BLACK : C_GRAY);
     }
     cv_blit(0, Y_BEAT);
 }
@@ -1137,7 +1118,7 @@ static void draw(void)
 void app_ui_init(void)
 {
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    ui.turned = ui.sure = ui.spun = -1;
+    ui.turned = ui.spun = -1;
     ui.at = set.at;
     ui.redraw = 1;
 }

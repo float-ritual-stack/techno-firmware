@@ -661,7 +661,9 @@ static void scope(sk_core *c)
         c->chi = c->click > c->chi ? c->click : c->chi;
         return;
     }
-    uint32_t i, at = (uint32_t)((uint64_t)(c->blade << 3) * GN_BINS >> 32);   /* eight beats a turn */
+    /* eight beats a turn. In 32 bits (so GN_BINS is 256 at most): the FM-1's processor now and then spoils a register where a
+     * 64-bit multiply sits among loads (fm1-base bsp/docs/CPU.md), and this runs at every sample */
+    uint32_t i, at = ((c->blade << 3) >> 8) * GN_BINS >> 24;
     for (i = 0; i < 4u; i++) {
         float a = x[i] < 0.0f ? -x[i] : x[i], e = c->sc_env[i] * (i < 2u ? 0.9985f : 0.9993f);   /* 15 and 32 ms: over the humps of a low note */
         c->sc_env[i] = e = p_tidy(a > e ? a : e);

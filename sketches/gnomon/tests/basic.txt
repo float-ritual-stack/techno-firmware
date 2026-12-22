@@ -1,6 +1,6 @@
 # GNOMON's floor in the host simulator (make sketch S=gnomon): it boots on take 2, SELECT picks the sound, ENV LFO FX open more
 # of it, every value has a dial and reaches the audio side, one sound can be heard alone, a sound is kept over a power-off,
-# and nothing clips. That sounds saved by an older build come through is old_sounds.py's
+# and nothing clips.
 wait 1500
 expect sound 1
 expect at 2
@@ -292,16 +292,25 @@ expect edited 1
 tapkey b0
 wait 50
 expect at 5
-# an empty key does nothing; a full one asks before it is replaced
+# an empty key does nothing; a full one is replaced at once
 tapkey w9
 wait 50
 expect at 5
+turn K1 1
+wait 50
+expect edited 1
+tap SAVE
+tapkey w4
+wait 50
+expect at 5
+expect edited 0
+tapkey w5
+wait 50
+expect kick.start 248
 tap SAVE
 tapkey w5
 wait 50
-expect at 5
-shot sure.png
-tap SAVE
+expect at 6
 # the kick moves: 3 beats, a sine: every kick is another; 1 beat: the same every time, and it says so
 tapkey w0
 wait 50
