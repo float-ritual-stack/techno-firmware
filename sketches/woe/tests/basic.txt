@@ -1,0 +1,205 @@
+# WOE in the host simulator (make sketch S=woe): it boots on NEW USER in latex, the piece, the genre and the row follow the knobs
+# above, every value has a dial and reaches the core, a key draws on the row and takes it off, EDIT holds the row, REC lets
+# go again, what SAVE keeps comes back after a power-off, and nothing clips.
+wait 1500
+expect sound 1
+expect at 1
+expect genre 0
+expect tempo 126
+expect reach 52
+expect wide 0
+expect cutoff 140
+shot home.png
+# the four in front, and the words
+turn K1 10
+wait 50
+expect cutoff 160
+shot turn.png
+turn K2 -5
+turn K3 -3
+turn K4 4
+wait 50
+expect reads 55
+# every page
+tap ENV
+wait 50
+expect page 1
+shot tell.png
+turn K4 3
+wait 50
+expect kick.length 565
+shot kick.png
+tap ENV
+wait 50
+expect page 2
+tap ARP
+turn K1 -2
+wait 50
+expect rubber.squelch 20
+tap ARP
+tap SEL
+turn K4 -1
+wait 50
+expect clicks.level 395
+tap SEL
+turn K1 -3
+wait 50
+expect drips.tune -3
+tap FX
+tap FX
+tap FX
+wait 50
+shot sends.png
+tap LFO
+turn K1 10
+wait 50
+expect fade 70
+shot fade.png
+tap LFO
+turn K4 1
+wait 50
+shot floor.png
+tap SEQ
+turn K1 -5
+wait 50
+expect slip 25
+shot art.png
+tap GLO
+turn K2 1
+wait 50
+expect key 3
+tap OCT-
+wait 50
+expect page 12
+tap OCT+
+tap OCT+
+wait 50
+expect page 0
+# HOME again: what every button is, every knob and key, and the art again; another button leaves it
+tap HOME
+wait 50
+expect map 1
+shot map1.png
+tap HOME
+wait 50
+expect map 2
+shot map2.png
+tap HOME
+wait 50
+expect map 0
+tap HOME
+turn SELECT 1
+wait 50
+expect map 0
+turn SELECT -1
+wait 50
+shot named.png
+tap HOME
+tap FX
+wait 50
+expect map 0
+expect page 7
+shot fx1.png
+wait 4000
+shot fxhead.png
+tap HOME
+wait 50
+expect page 0
+# another genre brings its own values, and the one left keeps its
+turn PRESET 1
+wait 600
+expect genre 1
+expect fade 60
+expect cutoff 120
+expect rubber.squelch 2
+turn PRESET -1
+wait 600
+expect genre 0
+expect cutoff 160
+expect fade 70
+expect rubber.squelch 20
+# REC held: what is turned springs back
+press REC
+wait 30
+turn K1 20
+wait 50
+expect cutoff 200
+shot temp.png
+release REC
+wait 50
+expect cutoff 160
+# EDIT holds the row; a key draws a block on it, and takes it off again
+turn ALGO 5
+tap EDIT
+wait 50
+expect loop 4
+expect held 1
+tapkey w4
+wait 100
+expect drawn 1
+expect there 219
+shot drawn.png
+tapkey w4
+wait 100
+expect drawn 0
+tapkey b5
+tapkey w6
+tapkey w9
+wait 100
+expect drawn 2
+expect there 47
+tapkey b9
+wait 60
+expect drawn 1
+tapkey w9
+wait 60
+tapkey b10
+wait 60
+expect drawn 0
+tapkey b0
+tapkey w2
+tapkey w7
+tapkey w12
+wait 100
+expect drawn 3
+tap EDIT
+wait 50
+expect loop 0
+tap SAVE
+wait 100
+# another piece, and back: what was drawn is there again
+turn SELECT 1
+wait 700
+expect at 2
+turn SELECT -1
+wait 700
+expect at 1
+expect tempo 126
+turn SELECT -1
+wait 700
+expect at 26
+turn ALGO 60
+wait 200
+expect row >59
+shot colly.png
+turn SELECT -7
+wait 900
+shot menu.png
+turn SELECT -5
+wait 900
+shot eyes.png
+# stop, start
+tap PLAY
+wait 200
+shot stopped.png
+tap PLAY
+wait 500
+power
+wait 1500
+expect at 1
+expect drawn 3
+expect cutoff 160
+expect fade 70
+expect sound 1
+expect clips 0
+expect bad 0
