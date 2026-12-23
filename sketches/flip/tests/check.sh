@@ -27,9 +27,17 @@ for way in + -; do
 done
 wait
 for s in $(cat sketches/flip/SCENES); do
-    r=$(python3 sketches/flip/tests/measure.py same "$T/own-$s.wav" "$T/here-$s.wav") || { bad=1; r="$r: FAILED"; }
+    r=$(python3 sketches/flip/tests/measure.py same "$T/own-$s.wav" "$T/here-$s.wav" "$(sed -n 's/^#define LEVEL \([0-9.]*\)f.*/\1/p' "sketches/flip/scene_${s}_app.c")") || { bad=1; r="$r: FAILED"; }
     echo "$s, here and by itself: $r"
 done
+# as loud as one another, by ear's measure (LUFS): no jump when one turns into the next
+lo=0 hi=-99
+for s in $(cat sketches/flip/SCENES); do
+    l=$(ffmpeg -hide_banner -nostats -i "$T/here-$s.wav" -af ebur128 -f null - 2>&1 | awk '/^ +I:/ { print $2 }' | tail -1)
+    echo "$s in here: $l LUFS (MASTER at the simulator's quarter)"
+    lo=$(echo "$l $lo" | awk '{ print ($1 < $2 ? $1 : $2) }') hi=$(echo "$l $hi" | awk '{ print ($1 > $2 ? $1 : $2) }')
+done
+echo "$lo $hi" | awk '{ print "loudest over quietest: " $2 - $1 " dB, under 2.5"; exit ($2 - $1 > 2.5) }' || { echo FAILED; bad=1; }
 for way in + -; do
     for t in 12 34 56; do
         r=$(python3 sketches/flip/tests/measure.py alive "$T/join$way.wav" $t $((t + 20))) || { bad=1; r="$r: FAILED"; }

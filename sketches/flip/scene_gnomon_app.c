@@ -69,10 +69,11 @@ static void set_key(int k)
     want[M_TUNE] = (int16_t)(v > 12 ? v - 12 : v < -12 ? v + 12 : v);
 }
 
+#define LEVEL 0.525f                    /* 5.6 dB down: at its sounds' usual -11 LUFS it is that much over WOE's -16.7 */
 static const uint8_t DROP[] = { 0, 1, 2, 18, 20, 22, 135, 152, 179, 181, 219, 221 };   /* empty on all its pages (so far) */
 #ifndef PLAT_HOST
 #undef app_expect
 #define app_expect 0
 #endif
-const scene SCENE_GNOMON = { "GNOMON", { 60, 180, 235 }, 2, 0, DROP, app_init, app_ui_init, app_frame, app_input_only, enter, leave, rec, where,
+const scene SCENE_GNOMON = { "GNOMON", { 60, 180, 235 }, 2, LEVEL, 0, DROP, app_init, app_ui_init, app_frame, app_input_only, enter, leave, rec, where,
                              app_expect, app_panic, app_render, to_line, from_bar, tempo, set_tempo, key, set_key };

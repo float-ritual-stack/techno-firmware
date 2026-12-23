@@ -13,7 +13,7 @@
 #define APP_CANVAS_PX (240u * 240u)
 
 /* the store: what each scene keeps, in the order of SCENE_OBJ (scene_NAME_app.c). Nowhere that a sketch by itself keeps its own:
- * WOE 0xD0000 0xD4000, NOCTURNAL 0xD2000, GNOMON 0xD8000, SINE WALL 0xDA000, TIME MACHINE 0xFC000. The panel's is shared */
+ * WOE 0xD0000, NOCTURNAL 0xD2000, GNOMON 0xD8000, SINE WALL 0xDA000, TIME MACHINE 0xFC000. SWEATBOX 0xD6000. The panel's calibration is one for all of them */
 enum { OBJ_SINEWALL, OBJ_WOE, OBJ_GNOMON, OBJ_PANEL, OBJ_NOBJ };
 #define APP_STORE_MAP {0xC8000u, 0xCA000u, 0xCC000u, 0xDC000u}
 

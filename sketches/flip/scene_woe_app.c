@@ -76,10 +76,11 @@ static void set_key(int k)
         sk_deep(&core, A_KEY, k);
 }
 
+#define LEVEL 1.0f                    /* the quietest of them: the others come down to it, since it has no room to go up */
 static const uint8_t DROP[] = { 0, 1, 15, 16, 155, 156, 182, 183, 219, 221, 223, 238 };
 #ifndef PLAT_HOST
 #undef app_expect
 #define app_expect 0
 #endif
-const scene SCENE_WOE = { "WOE", { 255, 170, 60 }, 2, 0, DROP, app_init, app_ui_init, app_frame, app_input_only, enter, leave, rec, where,
+const scene SCENE_WOE = { "WOE", { 255, 170, 60 }, 2, LEVEL, 0, DROP, app_init, app_ui_init, app_frame, app_input_only, enter, leave, rec, where,
                           app_expect, app_panic, app_render, to_line, from_bar, tempo, set_tempo, key, set_key };

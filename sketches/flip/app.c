@@ -143,7 +143,7 @@ static void chunk(int32_t *lr, uint32_t m, float gain)
             continue;
         SCENE[s]->render(buf[k], m, 4096u);
         for (i = 0; i < 2u * m; i++)
-            fbuf[k][i] = (float)buf[k][i] * (1.0f / FL_FULL);
+            fbuf[k][i] = (float)buf[k][i] * (SCENE[s]->level / FL_FULL);
         in[k].x = fbuf[k];
         in[k].u = nxt < 0 ? 1.0f : k ? pos : 1.0f - pos;
         in[k].more = w_wreck == s + 1 && !SCENE[s]->wrecks ? 0.6f : 0.0f;
@@ -194,12 +194,12 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master)
         }
         if (nxt < 0 && !w_wreck && !wrecked && low_of == cur && fl_idle(&core, cur)) {
             int32_t *o = lr + 2u * done;
-            SCENE[cur]->render(o, m, 4096u);     /* one scene, as it is by itself */
+            float level = SCENE[cur]->level;
+            SCENE[cur]->render(o, m, 4096u);     /* one scene, as it is by itself, at its level */
             for (i = 0; i < 2u * m; i++) {
                 if (!(i & 1u))
                     gain_now += (gain - gain_now) * 0.004f;
-                if (gain_now < 0.99999f)
-                    o[i] = (int32_t)((float)o[i] * gain_now);
+                o[i] = (int32_t)((float)o[i] * gain_now * level);
                 out_sound |= o[i] != 0;
             }
             done += m;

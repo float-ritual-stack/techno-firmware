@@ -14,6 +14,7 @@
 typedef struct {
     const char *name;                    /* on the tab: capitals */
     uint8_t rgb[3], palette;
+    float level;                         /* how much of it FLIP lets out, so that a flip does not jump: the quietest, WOE, is 1 */
     uint8_t wrecks;                      /* 1: holding REC breaks it by itself; 0: FLIP does it */
     const uint8_t *drop;                 /* FL_STRIP rows of its screen that carry nothing: they make room for the tabs */
     /* the main loop's */

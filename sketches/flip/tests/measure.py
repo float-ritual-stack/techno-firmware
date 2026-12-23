@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""FLIP's recordings, measured (the standard library alone). measure.py level A.wav | same A.wav B.wav | alive A.wav FROM TO"""
+"""FLIP's recordings, measured (the standard library alone). measure.py level A.wav | same A.wav B.wav LEVEL (B is A at that level) | alive A.wav FROM TO"""
 import array
 import math
 import sys
@@ -30,9 +30,10 @@ def main():
               " ".join(f"{db(rms(a[i:i + 8 * half])):.0f}" for i in range(0, len(a) - half, 8 * half)))
     elif sys.argv[1] == "same":          # after the first tenth of a second, in which the level comes up
         b = read(sys.argv[3])
-        far = max(abs(x - y) for x, y in zip(a[8820:], b[8820:]))
-        print(f"largest difference {far} of 32768 over {min(len(a), len(b)) / 88200:.0f} s, peak {max(max(a), -min(a))}")
-        return 0 if far <= 1 and len(a) == len(b) and max(a) > 500 else 1
+        level = float(sys.argv[4])
+        far = max(abs(x * level - y) for x, y in zip(a[8820:], b[8820:]))
+        print(f"at {level:g} of its level, largest difference {far:.1f} of 32768 over {min(len(a), len(b)) / 88200:.0f} s, peak {max(max(a), -min(a))}")
+        return 0 if far <= 2 and len(a) == len(b) and max(a) > 500 else 1
     else:                                # no half second of a join more than 15 dB under the quieter end of it
         t0, t1 = float(sys.argv[3]), float(sys.argv[4])
         v = [db(rms(a[i:i + half])) for i in range(int(t0 * 2) * half, int(t1 * 2) * half, half)]
