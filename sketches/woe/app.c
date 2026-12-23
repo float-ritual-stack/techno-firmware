@@ -330,6 +330,14 @@ static void hold_row(int on)             /* EDIT: the row goes round by itself *
     }
 }
 
+/* its name, and which of how many: said when it comes, not left standing */
+static void note_piece(int k)
+{
+    char t[40];
+    put_n(put_s(put_n(put_s(put_s(t, WOE_PIECE[k].name), "  "), k + 1, 0), "/"), woe_pieces(), 0);
+    note(t);
+}
+
 static void piece(int k)
 {
     int n = woe_pieces();
@@ -338,11 +346,13 @@ static void piece(int k)
     want[A_TEMPO] = (int16_t)woe_tempo(k, want[A_GENRE]);
     want[A_KEY] = (int16_t)woe_key(k);
     want[A_PIECE] = (int16_t)k;
-    note(WOE_PIECE[k].name);
+    ui.map = 0;                          /* the art is what changed: show it */
+    note_piece(k);
 }
 
 static void genre(int g)
 {
+    char t[24];
     g = (g % WOE_GENRES + WOE_GENRES) % WOE_GENRES;
     if (ui.temp)
         return;                          /* (not while what is turned is to spring back) */
@@ -350,7 +360,8 @@ static void genre(int g)
     ui.held_loop = -1;
     want[A_TEMPO] = (int16_t)woe_tempo(want[A_PIECE], g);
     bank_in(g);
-    note(GENRE[g]);
+    put_n(put_s(put_s(t, GENRE[g]), "  "), want[A_TEMPO], 0);
+    note(t);
 }
 
 static void go(int page)
@@ -710,7 +721,7 @@ static char *put_next(char *b)
     int n, next;
     (void)among(ui.page, &n, &next);
     if (PAGE[ui.page].sect == S_HOME)
-        return put_s(b, "HOME AGAIN: WHAT ALL THE BUTTONS ARE");
+        return put_s(b, "HOME AGAIN: A MAP OF ALL THE BUTTONS");
     if (n < 2)
         return put_s(b, "HOME: BACK TO THE MAIN FOUR");
     b = put_s(put_s(b, BTN[PAGE[ui.page].sect]), " AGAIN: ");
@@ -735,7 +746,7 @@ static char *put_page(char *b)           /* "ENV  KICK 1/2" */
 
 static const char *const MAP[2][12][2] = {
     { { "HOME", "THE MAIN FOUR" }, { "ENV", "KICK, 2 PAGES" }, { "ARP", "RUBBER BASS, 2 PAGES" }, { "SEL", "CLICKS, THEN DRIPS" },
-      { "FX", "ECHO, ROOM, SENDS" }, { "LFO", "MOVES, THEN FLOOR" }, { "SEQ", "HOW THE ART IS READ" }, { "GLO", "TEMPO, KEY" },
+      { "FX", "ECHO, ROOM, SENDS" }, { "LFO", "MOVES, THEN FLOOR" }, { "SEQ", "HOW THE ART IS READ" }, { "GLO", "TEMPO, KEY, GENRE, PIECE" },
       { "OCT", "THROUGH ALL THE PAGES" }, { "EDIT", "REPEAT THIS ROW" }, { "REC", "HOLD: KNOBS SPRING BACK" }, { "SAVE", "KEEP IT ALL" } },
     { { "SELECT", "THE PIECE" }, { "PRESETS", "THE GENRE" }, { "ALGORITHM", "THE ROW" }, { "WHITE KEYS", "DRAW ON THE ROW" },
       { "BLACK 1-3", "BRUSH: SHADES" }, { "BLACK 4-5", "BRUSH: BLOCKS" }, { "BLACK 6-8", "LINE, DOT, LETTER" }, { "BLACK 9", "THE COLOUR" },
@@ -821,33 +832,49 @@ static void draw_art(void)
     cv_blit(0, Y_ART);
 }
 
+/* the first line is for finding the way, on HOME too: the button and page open, the row of how many, what the same button gives next.
+ * The piece's name comes when the piece does, and stands on GLO alone, in the row's place, where its knob is */
+static char *head_left(char *b)
+{
+    if (ui.map)
+        return put_s(b, ui.map == 1 ? "HOME  THE BUTTONS" : "HOME  KNOBS AND KEYS");
+    return put_page(b);
+}
+
+static char *head_right(char *b)
+{
+    int n, next, at;
+    (void)among(ui.page, &n, &next);
+    if (PAGE[ui.page].sect == S_HOME)
+        return put_s(b, ui.map == 1 ? "AGAIN: KNOBS" : ui.map ? "AGAIN: ART" : "AGAIN: MAP");
+    if (n < 2)
+        return put_s(b, "HOME: BACK");
+    if (!same(PAGE[next].name, PAGE[ui.page].name))   /* by name, or by number where the name is the same */
+        return put_s(put_s(b, "AGAIN: "), PAGE[next].name);
+    at = among(next, &n, &next);
+    return put_n(put_s(put_n(put_s(b, "AGAIN: "), at + 1, 0), "/"), n, 0);
+}
+
 static void draw_head(void)
 {
-    char t[40], *b;
+    char l[40], r[40], t[24];
+    int32_t a, z;
     cv_begin(240, Y_ART, C_BLACK);
     if (ui.note[0])
         cv_text(V_X0, 1, &FONT_XS, ui.note, C_WHITE);
-    else {                               /* HOME: the piece. Another page: which button's, and which of how many, for as long as it is open */
-        int home = PAGE[ui.page].sect == S_HOME;
-        if (!home)
-            put_page(t);
-        cv_text(V_X0, 1, &FONT_XS, home ? ui.map == 1 ? "HOME: THE KNOBS AND KEYS" : ui.map ? "HOME: BACK TO THE ART" : WOE_PIECE[want[A_PIECE]].name : t,
-                home && !ui.map ? C_WHITE : C_OFF);
-        if (home) {
-            b = put_s(put_s(t, GENRE[want[A_GENRE]]), " ");
-            put_n(b, want[A_TEMPO], 0);
-        } else {                         /* what the same button gives next, by name, or by number where the name is the same */
-            int n, next, at;
-            (void)among(ui.page, &n, &next);
-            at = among(next, &n, &(int){ 0 });
-            if (n < 2)
-                put_s(t, "HOME: BACK");
-            else if (same(PAGE[next].name, PAGE[ui.page].name))
-                put_n(put_s(put_n(put_s(t, "AGAIN: "), at + 1, 0), "/"), n, 0);
-            else
-                put_s(put_s(t, "AGAIN: "), PAGE[next].name);
-        }
-        cv_text(240 - V_X0 - text_w(&FONT_XS, t), 1, &FONT_XS, t, C_HI);
+    else {
+        head_left(l);
+        head_right(r);
+        a = V_X0 + text_w(&FONT_XS, l);
+        z = 240 - V_X0 - text_w(&FONT_XS, r);
+        cv_text(V_X0, 1, &FONT_XS, l, C_OFF);
+        cv_text(z, 1, &FONT_XS, r, C_HI);
+        if (PAGE[ui.page].sect == S_ALL)
+            put_s(t, WOE_PIECE[want[A_PIECE]].name);
+        else
+            put_n(put_s(put_n(put_s(t, "ROW "), (int32_t)core.row + 1, 0), "/"), (int32_t)core.pc->rows, 0);
+        if (!ui.map)                     /* in the middle of what the two leave */
+            cv_text((a + z - text_w(&FONT_T, t)) / 2, 3, &FONT_T, t, C_WHITE);
     }
     cv_blit(0, 0);
 }
@@ -984,7 +1011,7 @@ void app_ui_init(void)
 
 void app_frame(void)
 {
-    static uint32_t moved, seen;
+    static uint32_t moved, seen, row;
     uint32_t now = plat_ms(), at;
     input();
     ann_tick(now);
@@ -993,7 +1020,7 @@ void app_frame(void)
         want[A_TEMPO] = (int16_t)woe_tempo(out_piece, want[A_GENRE]);
         want[A_KEY] = (int16_t)woe_key(out_piece);
         want[A_PIECE] = (int16_t)out_piece;
-        ui.redraw = 1;
+        note_piece(out_piece);
     }
     if (ui.turned >= 0 && now - ui.turned_at > 1600u) {
         ui.turned = -1;
@@ -1011,6 +1038,7 @@ void app_frame(void)
     if (ui.redraw) {
         ui.redraw = 0;
         seen = at;
+        row = core.row;
         draw_head();
         draw_art();
         draw_row();
@@ -1022,6 +1050,10 @@ void app_frame(void)
         if (at / 4u != seen / 4u) {
             draw_row();
             draw_moving();
+        }
+        if (core.row != row) {
+            row = core.row;
+            draw_head();
         }
         seen = at;
         ui.drawn_at = now;
@@ -1076,13 +1108,19 @@ int app_expect(const char *what, int *got)
                 printf("too wide: %s\n", SK_PAR[p].say);
                 ++*got;
             }
-        for (i = 0, p = ui.page; i < NPAGE; i++) {   /* and the pages', and the map's */
+        for (i = 0, p = ui.page, ui.map = 0; i < NPAGE; i++) {   /* and the pages', and the map's */
             char t[64];
             ui.page = i;
             put_next(t);
             *got += text_w(&FONT_T, t) > 232 || text_w(&FONT_T, PAGE[i].say) > 232;
             put_page(t);
             *got += text_w(&FONT_B, t) > 232;
+            head_left(t);
+            k = text_w(&FONT_XS, t);
+            head_right(t);
+            k += text_w(&FONT_XS, t) + text_w(&FONT_T, "ROW 888/888");
+            if (k > 240 - 2 * V_X0 - 12)
+                printf("too wide a first line: page %d, %d\n", i, k), ++*got;
         }
         ui.page = p;
         for (i = 0; i < 24; i++)
