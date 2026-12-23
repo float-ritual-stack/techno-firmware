@@ -319,11 +319,13 @@ shot only.png
 key b9 up
 wait 100
 expect moves 0
-# reels: PRESET, SAVE and a white key, SAVE twice to keep
+# reels: PRESET, SAVE twice and a white key to load, SAVE once to keep
 turn PRESET 1
 wait 2500
 expect at 2
 expect TEMPO 116
+tap SAVE
+wait 100
 tap SAVE
 wait 200
 shot reels.png
@@ -331,6 +333,9 @@ tapkey w5
 wait 2500
 expect at 6
 expect TEMPO 84
+# still loading: SAVE closes it, and again keeps
+tap SAVE
+wait 100
 tap SAVE
 wait 100
 shot keep.png
@@ -440,11 +445,16 @@ wait 1200
 expect KICK.KNOCK 20
 tap SAVE
 wait 100
-tap SAVE
-wait 100
+tapkey w0
+wait 400
+expect at 1
+expect KICK.KNOCK 20
 tapkey w10
 wait 400
 expect at 11
+expect KICK.KNOCK 20
+tap SAVE
+wait 100
 tap SAVE
 wait 100
 tapkey w0
@@ -467,6 +477,8 @@ expect KICK.BEND 40
 # LOW BLOW, on white key 9
 tap SAVE
 wait 100
+tap SAVE
+wait 100
 tapkey w8
 wait 2500
 expect at 9
@@ -478,6 +490,8 @@ shot lowblow-reels.png
 tap HOME
 wait 4000
 shot lowblow.png
+tap SAVE
+wait 100
 tap SAVE
 wait 100
 tapkey w0

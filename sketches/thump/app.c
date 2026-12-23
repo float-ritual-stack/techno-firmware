@@ -5,7 +5,7 @@
  *   ENV knock (fall, click)  SEL body  FX dirt  LFO tail  GLO rumble  SEQ pattern  EDIT what every key does
  *   ALGO          TUNE, on every page. BLACK 10, 11: a semitone down, up
  *   PRESET        every kick, one after the other, yours too
- *   WHITE KEYS    sixteen kicks; on SEQ the sixteen steps, each a hit, a hard one, a soft one or none. SAVE: your own sixteen; SAVE again: keep this one there
+ *   WHITE KEYS    sixteen kicks; on SEQ the sixteen steps, each a hit, a hard one, a soft one or none. SAVE: keep this one there; SAVE again: load one of your own sixteen
  *   BLACK 1       hit it. 2, held: BEFORE. 3-5, held: only the body, the click, the rumble. 6, 7: hats and a bass beside it
  *   BLACK 8, 9    a cousin of this kick; a new one out of two others
  *   OCT-, OCT+    undo, redo. REC: this is BEFORE now. ARP: the kick as it came. PLAY: stop, start
@@ -570,6 +570,7 @@ static void button(int b)
     case B_ARP: load(ui.at); break;
     case B_OCTDN: step_back(-1); break;
     case B_OCTUP: step_back(1); break;
+    /* 1: a white key keeps. 2: it loads. (Loading came first, and SAVE and a key lost what was there: lf1m, 2026-12-23, on SMEAR) */
     case B_SAVE: ui.save = (ui.save + 1) % 3; ui.turned = -1; ui.note[0] = 0; ui.redraw = 1; break;
     default: break;
     }
@@ -581,7 +582,7 @@ static const uint8_t BTN_AT[14] = { B_HOME, B_ENV, B_SEL, B_FX, B_LFO, B_GLO, B_
 static const char *const BTN_IS[14] = { "HOME", "ENV", "SEL", "FX", "LFO", "GLO", "SEQ", "OCT-", "OCT+", "REC", "ARP", "SAVE", "PLAY", "EDIT" };
 static const char *btn_says(int i)
 {
-    static const char *const SAYS[14] = { "BIG FOUR", "KNOCK", "BODY", "DIRT", "TAIL", "RUMBLE", "PATTERN", "UNDO", "REDO", "MARK", "RELOAD", "YOURS", "STOP", "KEYS" };
+    static const char *const SAYS[14] = { "BIG FOUR", "KNOCK", "BODY", "DIRT", "TAIL", "RUMBLE", "PATTERN", "UNDO", "REDO", "MARK", "RELOAD", "KEEP IT", "STOP", "KEYS" };
     return BTN_AT[i] == B_PLAY && want_stop ? "START" : SAYS[i];
 }
 
@@ -612,7 +613,7 @@ const char *web_labels(void)
         if (seq)
             b = put_s(put_n(b, i + 1, 0), !hit ? "|-" : ui.soft >> i & 1u ? "|SOFT" : ui.hard >> i & 1u ? "|HARD" : "|KICK");
         else if (ui.save)
-            b = put_s(b, ui.save == 2 ? "SAVE|HERE" : full ? "LOAD|YOURS" : "EMPTY");
+            b = put_s(b, ui.save == 1 ? "SAVE|HERE" : full ? "LOAD|YOURS" : "EMPTY");
         else
             b = put_split(b, TH_KICK[i].name);
         *b++ = '\n';
@@ -656,7 +657,7 @@ static void lights(void)
     for (k = 0; k < 16; k++)
         if (seq ? k == s : ui.save ? ui.at == TH_KICKS + k : ui.at == k)
             keys |= 1u << WHITE[k];
-        else if (seq ? ui.steps >> k & 1u : ui.save ? ui.save == 2 || (set.used >> k & 1u) : 1u)
+        else if (seq ? ui.steps >> k & 1u : ui.save ? ui.save == 1 || (set.used >> k & 1u) : 1u)
             dim |= 1u << WHITE[k];
     for (k = 0; k < 11; k++)
         if ((k == 0 && core.age < 3000u) || (k == 1 && ui.before) || (k >= 2 && k <= 4 && (int)want_only == k - 1) || (k == 5 && ui.hats) || (k == 6 && ui.bass))
@@ -680,7 +681,7 @@ static void input(void)
             button(k);
     for (k = 0; k < 16; k++)
         if (down >> WHITE[k] & 1u) {
-            if (ui.save == 2)
+            if (ui.save == 1)
                 keep(k);
             else if (ui.save) {
                 if (set.used >> k & 1u) {
@@ -694,7 +695,7 @@ static void input(void)
                             ui.pattern = e;
                     load(TH_KICKS + k);
                 } else
-                    note("EMPTY.  SAVE AGAIN: KEEP ONE HERE", "");
+                    note("EMPTY.  NOTHING IS KEPT HERE YET", "");
             } else if (PAGE[ui.page].sect == S_SEQ) {
                 uint32_t b = 1u << k;    /* off, a hit, a hard one, a soft one, off */
                 if (!(ui.steps & b))
@@ -939,10 +940,10 @@ static void draw_head(void)
     x = text_w(&FONT_XS, btn) + 8;
     cv_rect(X0, 1, x, 15, CREAM);
     cv_text(X0 + 4, 1, &FONT_XS, btn, GROUND);
-    cv_text(X0 + x + 7, 0, &FONT_B, ui.save == 1 ? "YOUR KICKS" : ui.save ? "SAVE THIS ONE" : g->name, CREAM);
+    cv_text(X0 + x + 7, 0, &FONT_B, ui.save == 2 ? "YOUR KICKS" : ui.save ? "SAVE THIS ONE" : g->name, CREAM);
     cv_text(232 - text_w(&FONT_T, who), 2, &FONT_T, who, ui.changed ? SAND : CREAM);
     if (ui.save)
-        put_s(t, ui.save == 1 ? "SAVE AGAIN: KEEP THIS KICK" : "PRESS A WHITE KEY.  SAVE: CANCEL");
+        put_s(t, ui.save == 2 ? "PRESS A WHITE KEY.  SAVE: CANCEL" : "SAVE AGAIN: LOAD ONE YOU KEPT");
     else if (n > 1)
         put_s(put_s(put_s(put_s(put_n(put_s(put_n(put_s(t, "PAGE "), pg + 1, 0), " OF "), n, 0), ".  PRESS "), SECT[g->sect]), ": "), PAGE[first + (pg + 1) % n].name);
     else
@@ -995,7 +996,7 @@ static void draw_line(void)
     const char *s;
     cv_begin(240, Y_DIAL - Y_LINE, GROUND);
     if (ui.save) {
-        cv_text(X0, 2, &FONT_XS, ui.save == 1 ? "WHITE KEYS LOAD A KICK YOU KEPT" : "WHITE KEYS KEEP IT AS IT SOUNDS NOW", CREAM);
+        cv_text(X0, 2, &FONT_XS, ui.save == 2 ? "WHITE KEYS LOAD A KICK YOU KEPT" : "WHITE KEYS KEEP IT AS IT SOUNDS NOW", CREAM);
         cv_text(X0, 19, &FONT_XS, "ITS PATTERN AND TEMPO COME WITH IT", SAND);
     } else if (ui.turned >= 0) {
         b = put_value(put_s(put_s(t, LABEL[ui.turned]), "  "), ui.turned, val(ui.turned));
