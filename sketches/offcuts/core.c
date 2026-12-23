@@ -859,8 +859,8 @@ static int lift(sk_core *c, int n, int most)
     return 1;
 }
 
-/* what the groove is made of: which of the LOW and the DUST lane's sounds and patterns, a bit each. A sub that leaves holes, and clicks that
- * are dry, on neither every 16th nor hardly any */
+/* what the groove is made of: which of the LOW and the DUST lane's sounds and patterns, a bit each. A sub that leaves holes, and short
+ * clicks, on neither every 16th nor hardly any */
 static const uint16_t GR_FIT[2][2] = {
     { 1u << 0 | 1u << 5, 1u << 0 | 1u << 1 | 1u << 2 | 1u << 4 | 1u << 6 | 1u << 7 },     /* ONE LINE, SILT; not STRETCHED, not THREES, not held */
     { 1u << 0 | 1u << 3 | 1u << 4, 1u << 1 | 1u << 2 | 1u << 4 | 1u << 5 },               /* SHARP CLICK, RIM, DOT; FIVE, SEVEN OF 16, GHOSTS, ELEVEN */
@@ -939,7 +939,6 @@ static void groove_plan(sk_core *c)
         groove_over(c);
         return;
     }
-    c->gr_went &= ~(1u << best);
     e->op = E_IN;
     e->lane = (uint8_t)best;
 }
@@ -948,7 +947,7 @@ static void groove(sk_core *c, int gr)
 {
     c->gr = (uint8_t)gr;
     if (gr == GR_DOWN)
-        c->gr_went = c->st.in & ~7u;
+        c->gr_went |= c->st.in & ~7u;      /* and those still out from the last one */
     c->will.op = E_NONE;
     c->ed_bar = (c->g16 >> 4) + 1u;
 }
@@ -1136,7 +1135,7 @@ static void edit(sk_core *c)
         b = OC_ID(l, 0);
         switch (e.op) {
         case E_OUT: enter(c, l, 0, bars); break;
-        case E_IN: bring(c, l, bars); break;
+        case E_IN: bring(c, l, bars); c->gr_went &= ~(1u << l); break;   /* (only now: a plan may yet be dropped) */
         case E_SWAP: enter(c, l, 0, 1.0f); bring(c, e.arg, 1.0f); break;   /* (the seam is short) */
         case E_TRIM: set(c, b + L_HITS, -e.arg, bars); break;
         case E_BACK: set(c, b + L_HITS, 0, bars); if (c->st.v[b + L_EVERY] > 2) set(c, b + L_EVERY, 1, bars); break;

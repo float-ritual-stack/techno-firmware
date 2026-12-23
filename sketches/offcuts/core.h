@@ -15,7 +15,7 @@
  *             controls that control a few parramatrs at once - and then being able to like, have an envvelope or lfo or something
  *             modulate the values of those". At 0 and not wandering they change nothing, to the sample
  *   GROOVE    now and then, or when a hand asks, it all goes down to four: the kick, a sub, PLATTER's rumble under it (the bed, which is no
- *             lane) and dry clicks. The rest leaves one at a time, that stays for a good while, and one at a time the rest comes back.
+ *             lane) and short clicks. The rest leaves one at a time, that stays for a good while, and one at a time the rest comes back.
  *             After lf1m, 2026-12-23, of PLATTER: "hits the less is more spot quite a bit", and of this one: "drift into that like
  *             kick, sub, rumble and some clackity hats that just grooves for a bit before building back up"
  *   HANDOVER  a new cut does not start: the old one's hits go to it, a few more each bar */

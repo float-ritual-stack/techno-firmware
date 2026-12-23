@@ -693,7 +693,7 @@ const char *web_labels(void)
         *b++ = '\n';
     }
     for (i = 0; i < 11; i++) {
-        b = put_who(b, 'k', i, i < OC_LANES ? i == ui.lane && on_lane() ? 2 : (int)(core.st.in >> i & 1u) : i == K_GROOVE ? oc_grooves(&core) : 1);
+        b = put_who(b, 'k', i, i < OC_LANES ? i == ui.lane && (on_lane() || keys_page()) ? 2 : (int)(core.st.in >> i & 1u) : i == K_GROOVE ? oc_grooves(&core) : 1);
         b = i < OC_LANES ? put_s(put_split(b, i ? cut_name(i) : "KICK"), core.st.in >> i & 1u ? "|ON" : "|OFF") : i == K_GROOVE ? put_s(b, oc_grooves(&core) ? "GROOVE|ON" : "GROOVE|OFF") : put_s(put_s(b, "HOLD|"), HOLD_KEY[i - OC_LANES]);
         *b++ = '\n';
     }
@@ -1326,9 +1326,9 @@ static void draw_keys(void)              /* THE KEYS: all of them, and they do i
         cv_text(x + 3, y, &FONT_T, t, on ? CREAM : SAND);
         cv_text(x + 10, y, &FONT_T, n, on ? CREAM : SAND);
     }
-    cv_text(X0, 59, &FONT_XS, "BLACK, HOLD:", SAND);
+    cv_text(X0, 59, &FONT_XS, "HOLD 7 TO 10:", SAND);
     for (i = 0; i < 5; i++) {
-        put_s(put_s(put_n(t, 7 + i, 0), " "), HOLD_KEY[i]);
+        put_s(put_s(put_n(put_s(t, i == 4 ? "TAP " : ""), 7 + i, 0), " "), HOLD_KEY[i]);
         cv_text(X0 + 76 * ((i + 1) % 3), 60 + 15 * ((i + 1) / 3), &FONT_T, t, (i == 4 ? oc_grooves(&core) : (int)(core.mv & HELD_IS[i])) ? SUN : CREAM);
     }
     put_s(put_s(t, "WHITE: THE 16 STEPS OF "), called(ui.lane));
