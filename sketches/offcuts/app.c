@@ -777,6 +777,7 @@ static void input(void)
                 put_s(put_n(put_s(put_s(ui.note, called(ui.lane)), ": STEP "), k + 1, 0), ui.tape[ui.lane][k].c == 1 ? " OFF" : " ON");
                 ui.note_at = plat_ms();
                 ui.redraw = 1;
+                app_say(ui.note, "");
             }
             any = 1;
         }
