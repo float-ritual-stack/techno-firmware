@@ -1,0 +1,144 @@
+# PLATTER in the host simulator (make sketch S=platter): it plays by itself; a held black key drags it and it comes back on the one; the
+# rings, the white keys, the motor, the speeds, the pages; nothing clips.
+wait 1500
+expect sound 1
+expect reach 59
+expect bare 1
+expect bpm 133
+shot first-bar.png
+wait 15000
+expect cutting 1
+expect ring 0
+expect one 1
+shot record.png
+# the red line, and back
+key b2 down
+wait 700
+shot going-down.png
+wait 3000
+expect drag 6
+shot red-line.png
+key b2 up
+wait 5600
+expect landed 1
+expect one 1
+expect drag 100
+key b0 down
+wait 2500
+expect drag 50
+shot half.png
+key b0 up
+wait 5600
+expect landed 2
+expect one 1
+# spun back
+key b4 down
+wait 2600
+expect drag -100
+shot back.png
+key b4 up
+wait 5600
+expect landed 3
+expect one 1
+# an older ring, round and round; cut again; healed; new bars
+turn SELECT -1
+wait 300
+turn SELECT -1
+wait 2500
+expect cutting 0
+expect ring 2
+expect bare 1
+shot older.png
+key w5 down
+wait 700
+key w5 up
+wait 400
+key w12 down
+wait 500
+key w12 up
+wait 1800
+shot cut-again.png
+key b2 down
+wait 3500
+shot cut-red-line.png
+key b2 up
+wait 5600
+tap ARP
+wait 100
+expect cuts 0
+# a dial cuts the ring it is on
+tap ENV
+wait 60
+expect bare 0
+turn K1 4
+wait 100
+shot kick.png
+wait 1900
+tap REC
+wait 2500
+expect cutting 1
+expect ring 0
+# the motor
+tap PLAY
+wait 6000
+expect drag 0
+expect motor 0
+expect bare 1
+shot stopped.png
+tap PLAY
+wait 5600
+expect drag 100
+expect one 1
+# speeds, records, pages
+tap OCT-
+wait 600
+expect bpm 67
+tap OCT+
+tap OCT+
+wait 600
+expect bpm 180
+tap OCT-
+wait 200
+turn ALGO -3
+wait 200
+expect deck.pitch -15
+tap HOME
+wait 60
+shot home.png
+tap HOME
+wait 60
+shot rest.png
+tap FX
+wait 60
+tap FX
+wait 60
+shot room.png
+tap SEQ
+wait 60
+turn K1 1
+wait 60
+expect cut.plays 1
+shot seq.png
+tap GLO
+wait 60
+shot deck.png
+tap LFO
+wait 60
+turn PRESET 1
+wait 60
+turn PRESET 1
+wait 60
+shot murk.png
+tapkey b7
+wait 200
+expect at 2
+expect deck.speed 0
+wait 9000
+expect bare 1
+shot run-out.png
+tapkey b10
+wait 9000
+expect at 5
+shot warped.png
+expect clips 0
+expect bad 0
