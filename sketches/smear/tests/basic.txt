@@ -511,6 +511,13 @@ shot hit-by-hit-two.png
 tap HOME
 tapkey w0
 wait 200
+expect at 1
+expect owned 16
+tap SEQ
+tap SEQ
+tap ARP
+tap HOME
+wait 200
 expect owned 0
 # TAP THEM IN: stopped, one after the other, and a hit that was off comes on
 tap SEQ
@@ -567,6 +574,13 @@ expect owned 16
 tap HOME
 tapkey w0
 wait 200
+expect at 1
+expect owned 16
+tap SEQ
+tap SEQ
+tap ARP
+tap HOME
+wait 200
 expect owned 0
 tap SEQ
 turn K1 -9
@@ -601,10 +615,65 @@ tap OCT-
 wait 300
 expect owned 50372
 expect tempo 126
+# picked hits stay put whatever is pressed: a white key, a cousin, a new one, RELOAD, the kick, HIT IT, BEFORE
 tapkey w0
 wait 300
-expect owned 0
+expect at 1
+expect owned 50372
 expect pattern 1
 expect frozen 0
+tapkey b9
+tapkey b10
+tapkey b6
+tapkey b8
+tapkey b0
+key 3 down
+wait 200
+expect owned 50372
+key 3 up
+tap ARP
+wait 200
+expect owned 50372
+tap SEQ
+tap SEQ
+tapkey w2
+expect own-tone 2900
+tapkey b9
+wait 200
+expect own-tone 2900
+expect owned 50372
+# they came with BROKEN GLASS, so PRESET takes them away again; but once a hand has picked one they are the hand's, and stay
+tap HOME
+turn PRESET 1
+wait 300
+expect owned 0
+turn PRESET -1
+turn PRESET -1
+turn PRESET -1
+turn PRESET -1
+turn PRESET -1
+wait 300
+expect at 22
+tap SEQ
+tap SEQ
+tapkey w0
+turn PRESET 1
+wait 200
+expect owned 50373
+turn PRESET -1
+wait 200
+expect at 22
+expect owned 50372
+turn PRESET 1
+tap HOME
+turn PRESET -1
+wait 300
+expect at 21
+expect owned 50373
+tap SEQ
+tap SEQ
+tap ARP
+wait 200
+expect owned 0
 expect wide 0
 expect bad 0

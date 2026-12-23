@@ -8,7 +8,7 @@
  *   PRESET        every sound, one after the other: the white keys', then LONG DROP, SHORT CLOTH, HAT GREMLIN, DRIP ROOM, LITTLE DITTY and BROKEN GLASS
  *                 (with the VARY they were made at; HAT GREMLIN to LITTLE DITTY with a held bar, the last two with their pattern, tempo and kick, BROKEN
  *                 GLASS with its hits' own sounds), then yours
- *   WHITE KEYS    sixteen sounds; on SEQ the sixteen steps, each a hit, a loud one, a soft one or none. SAVE: keep this one there, and its bar if KEEP BAR is on; SAVE again: load one of yours
+ *   WHITE KEYS    sixteen sounds, for all but the hits that have their own; on SEQ the sixteen steps, each a hit, a loud one, a soft one or none. SAVE: keep this one there, and its bar if KEEP BAR is on; SAVE again: load one of yours
  *   SEQ again     HIT BY HIT: a white key picks one of the sixteen hits, PRESET (or K2) gives it a sound of its own. TAP THEM IN: a white key puts
  *                 its sound on the hit that is nearest as you tap, held: on every hit that comes by; stopped: one hit after the other. ARP there:
  *                 all back to the bar's. The room stays the bar's, or (K3) goes along with each hit
@@ -118,8 +118,8 @@ static struct {
     uint8_t clock_of;                    /* 1, 2: LITTLE DITTY's clock is on, BROKEN GLASS's; what the hand had: */
     int16_t clock_was[T_NCLOCK];
     uint32_t steps_was, soft_was, hard_was;
-    int8_t hits[16], hits_was[16], undo_hits[NUNDO][16];   /* each hit's own sound (as at), or -1: the bar's. hits_was: before a kept sound brought its own */
-    uint8_t follow, follow_was, hits_in; /* hits_in: they are the sound's */
+    int8_t hits[16], hits_was[16], undo_hits[NUNDO][16], undo_in[NUNDO];   /* each hit's own sound (as at), or -1: the bar's. hits_was: before a kept sound brought its own */
+    uint8_t follow, follow_was, hits_in; /* hits_in: they are the sound's, and go with it. Once a hand has given one a sound they are the hand's, and stay */
     int8_t pick, tap;                    /* the hit in hand; the white key that is held on TAP THEM IN, or -1 */
     uint32_t tap_at;
     char note[48], woke[48];
@@ -361,6 +361,7 @@ static void keep_vary(int i)
     ui.was_at[i] = ui.vary_was;
     ui.undo_vary[i] = 0;
     copy_hits(ui.undo_hits[i], ui.hits);
+    ui.undo_in[i] = (int8_t)ui.hits_in;
 }
 
 static void mark(void)                   /* what is now can be come back to: call it before a change */
@@ -370,7 +371,7 @@ static void mark(void)                   /* what is now can be come back to: cal
     if (ui.undo_n == NUNDO - 1) {        /* (the last place is for the present, when OCT- leaves it) */
         for (i = 0; i < NUNDO - 2; i++)
             copy_set(&ui.undo[i], &ui.undo[i + 1]), ui.undo_from[i] = ui.undo_from[i + 1], ui.undo_vary[i] = ui.undo_vary[i + 1],
-                ui.vary_at[i] = ui.vary_at[i + 1], ui.was_at[i] = ui.was_at[i + 1], copy_hits(ui.undo_hits[i], ui.undo_hits[i + 1]);
+                ui.vary_at[i] = ui.vary_at[i + 1], ui.was_at[i] = ui.was_at[i + 1], copy_hits(ui.undo_hits[i], ui.undo_hits[i + 1]), ui.undo_in[i] = ui.undo_in[i + 1];
         ui.undo_n--;
     }
     ui.undo_from[ui.undo_n] = (int8_t)ui.at;
@@ -516,7 +517,7 @@ static void step_back(int d)
         clock_for(ui.at);
     }
     copy_hits(ui.hits, ui.undo_hits[ui.undo_at]);
-    ui.hits_in = (uint8_t)brings_hits(ui.at);
+    ui.hits_in = (uint8_t)ui.undo_in[ui.undo_at];
     send_hits();
     ui.bars = 0;
     ui.cousins = 0;
@@ -548,7 +549,7 @@ static void strike_one(int s)            /* one now: with that hit's sound, or -
     want_hits++;
 }
 
-static void load(int k)                  /* a sound off a key: and it is heard, whatever plays */
+static void load(int k, int walk)        /* a sound: and it is heard, whatever plays. walk: off PRESET or SAVE, the hits' own sounds come and go with it. A white key and RELOAD change the bar's only */
 {
     char t[40];
     mark();
@@ -557,7 +558,8 @@ static void load(int k)                  /* a sound off a key: and it is heard, 
     vary_for(k);
     bar_for(k);
     clock_for(k);
-    hits_for(k);
+    if (walk || brings_hits(k))
+        hits_for(k);
     ui.at = k;
     ui.changed = ui.cousins = 0;
     ui.bars = 0;
@@ -680,6 +682,7 @@ static void give(int s, int k)           /* hit s has this sound now (-1: the ba
         push();
     }
     ui.hits[s] = (int8_t)k;
+    ui.hits_in = 0;
     ui.changed = 1;
     send_hits();
     if (want_stop)
@@ -823,6 +826,7 @@ static float dice(void) { ui.nz = ui.nz * 1664525u + 1013904223u; return (float)
 
 static void cousin(void)                 /* six of its dials moved a little: always from the same sound, however often it is pressed */
 {
+    char t[24];
     int i, n;
     mark();
     if (!ui.cousins)
@@ -834,7 +838,11 @@ static void cousin(void)                 /* six of its dials moved a little: alw
     }
     ui.cousins = ui.changed = 1;
     push();
-    note("A COUSIN OF IT.  AGAIN: ANOTHER", "");
+    if (own_hits()) {                    /* (a picked hit is a sound off PRESET, whole: only the others are the bar's) */
+        put_s(put_n(t, own_hits(), 0), own_hits() == 1 ? " PICKED HIT STAYS" : " PICKED HITS STAY");
+        note("A COUSIN.  THE ", t);
+    } else
+        note("A COUSIN OF IT.  AGAIN: ANOTHER", "");
 }
 
 static void stranger(void)               /* each dial from one of two other sounds */
@@ -879,10 +887,11 @@ static void button(int b)
             mark();
             for (s = 0; s < 16; s++)
                 ui.hits[s] = -1;
+            ui.hits_in = 0;
             send_hits();
             note("ALL HITS HAVE THE BAR'S SOUND.  OCT-: UNDO", "");
         } else
-            load(ui.at);
+            load(ui.at, 0);
         break;
     case B_OCTDN: step_back(-1); break;
     case B_OCTUP: step_back(1); break;
@@ -1012,7 +1021,7 @@ static void input(void)
                 keep(k);
             else if (ui.save) {
                 if (set.used >> k & 1u) {
-                    load(SM_SOUNDS + k);   /* (first: it keeps what was, VARY too, for undo) */
+                    load(SM_SOUNDS + k, 1);   /* (first: it keeps what was, VARY too, for undo) */
                     if (set.sound[k].clock[T_VARY - T_CLOCK] != CLOCK(T_VARY))
                         ui.undo_vary[ui.undo_n - 1] = 1;
                     for (e = 0; e < T_NCLOCK; e++)
@@ -1047,7 +1056,7 @@ static void input(void)
                 push();
                 ui.redraw = 1;
             } else
-                load(k);
+                load(k, 0);
         }
     if (down >> BLACK[0] & 1u)
         strike_one(PAGE[ui.page].k[0] == U_HIT && !ui.save ? ui.pick : -1);
@@ -1109,7 +1118,7 @@ static void input(void)
         do
             k = (k + (e > 0 ? 1 : SM_SOUNDS + OWN - 1)) % (SM_SOUNDS + OWN);
         while (k >= SM_SOUNDS && !(set.used >> (k - SM_SOUNDS) & 1u));
-        load(k);
+        load(k, 1);
     }
     for (k = 0; k < 4; k++)
         if ((e = plat_enc(EN_K1 + k)) != 0)
