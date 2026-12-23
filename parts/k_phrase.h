@@ -70,7 +70,7 @@ static const k_phrase K_PHRASE[] = {
     { "ANSWER", "........x-----..", KL_AIR, 4, { 0, 5, 3, 0 } },
 };
 #define K_PHRASES ((int)(sizeof K_PHRASE / sizeof K_PHRASE[0]))
-static inline int k_phrase_first(int lane) { int i; for (i = 0; i < K_PHRASES && K_PHRASE[i].lane != lane; i++) ; return i; }
+static inline int k_phrase_first(int lane) { int i; for (i = 0; i < K_PHRASES && K_PHRASE[i].lane != lane; i++) { } return i; }
 static inline int k_phrase_count(int lane) { int i, n = 0; for (i = 0; i < K_PHRASES; i++) n += K_PHRASE[i].lane == lane; return n; }
 
 static inline int k_length(const k_phrase *p) { int n = 0; while (n < 32 && p->grid[n]) n++; return n; }   /* (the bound also keeps gcc from calling strlen: the FM-1 has none) */

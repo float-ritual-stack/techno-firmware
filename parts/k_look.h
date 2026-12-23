@@ -121,7 +121,7 @@ static void k_look(int look, const k_cell *q)
     case LK_STRING:                      /* a string, held at both ends */
         for (d = 0; d < 2; d++)
             for (i = 0; i < w; i += 2) {
-                float s = p_sin((uint32_t)i * (0x80000000u / (uint32_t)w)) * p_sin(q->ms * 61000043u + (uint32_t)d * 0x60000000u + (uint32_t)i * 0x02000000u);
+                float s = p_sin((uint32_t)i * (0x80000000u / (uint32_t)w)) * p_sin(q->ms * 61000043u + (uint32_t)d * 0x60000000u + ((uint32_t)i << 25));
                 cv_rect(x + i, cy + (d ? 2 : -2) + (int32_t)(16.5f + 0.42f * (float)h * on * s) - 16, 2, d ? 1 : 2, d ? low : c);
             }
         break;

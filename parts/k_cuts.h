@@ -208,6 +208,6 @@ static const k_cut K_CUT[] = {
 };
 #define K_CUTS ((int)(sizeof K_CUT / sizeof K_CUT[0]))
 
-static inline int k_cut_first(int lane) { int i; for (i = 0; i < K_CUTS && K_CUT[i].lane != lane; i++) ; return i; }
+static inline int k_cut_first(int lane) { int i; for (i = 0; i < K_CUTS && K_CUT[i].lane != lane; i++) { } return i; }
 static inline int k_cut_count(int lane) { int i, n = 0; for (i = 0; i < K_CUTS; i++) n += K_CUT[i].lane == lane; return n; }
 #endif
