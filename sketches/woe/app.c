@@ -3,10 +3,10 @@
  * character is as bright as the part it plays is up. Under it the row again, large, a character a 16th, with what each plays:
  * the kick, the rubber, the clicks, the drips. Under that, four dials.
  *   SELECT        the piece          PRESET  the genre: who plays which character          ALGO  the reader, a row at a time
- *   HOME          CUTOFF, READS, TIDE, ROOM
+ *   HOME          CUTOFF, READS, TIDE, ROOM; again: what every button is, then every knob and key, then the art
  *   ENV ARP SEL   the kick; the rubber; the clicks and the drips      FX   the echo and the room
  *   LFO           what moves with no hand on it: FADE, TIDE, and the floor going away
- *   SEQ GLO       how the art is read; tempo, key       (a button again: its next page. OCT - and +: through all of them)
+ *   SEQ GLO       how the art is read; tempo, key       (a button again: its next page, as the page says. OCT - and +: through all)
  *   white keys    a place in the row being read: puts the brush there and plays it; again: takes it away
  *   black keys    the brush, its colour, undo, and all of it off again
  *   EDIT          holds the row, to draw on it          REC  held: what you turn springs back when you let go
@@ -50,22 +50,23 @@ _Static_assert(sizeof set <= 3840, "the store holds 3840 bytes an object");
 /* ------------------------------------------------------------------- pages --- */
 enum { S_HOME, S_KICK, S_MOVE, S_SPACE, S_RUBBER, S_CLICKS, S_ART, S_ALL, NSECT };
 static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_ENV, B_LFO, B_FX, B_ARP, B_SEL, B_SEQ, B_GLO };
-typedef struct { uint8_t sect; const char *name; struct { uint8_t p; const char *label; } k[4]; } page_t;
+static const char *const BTN[NSECT] = { "HOME", "ENV", "LFO", "FX", "ARP", "SEL", "SEQ", "GLO" };   /* as the panel has them */
+typedef struct { uint8_t sect; const char *name, *say; struct { uint8_t p; const char *label; } k[4]; } page_t;
 static const page_t PAGE[] = {
-    { S_HOME, "", { { W_CUT, "CUTOFF" }, { W_READS, "READS" }, { W_TIDE, "TIDE" }, { W_ROOM, "ROOM" } } },
-    { S_KICK, "KICK", { { K_START, "START" }, { K_REST, "REST" }, { K_DROP, "DROP" }, { K_LENGTH, "LENGTH" } } },
-    { S_KICK, "KICK", { { K_CLICK, "CLICK" }, { K_DRIVE, "DRIVE" }, { K_ROOM, "TO ROOM" }, { K_LEVEL, "LEVEL" } } },
-    { S_RUBBER, "RUBBER", { { L_RES, "SQUELCH" }, { L_LENGTH, "LENGTH" }, { L_SLIDE, "SLIDE" }, { L_LEVEL, "LEVEL" } } },
-    { S_RUBBER, "RUBBER", { { L_ACCENT, "ACCENT" }, { L_BRIGHT, "BRIGHT" }, { L_TUNE, "TUNE" }, { L_MARKS, "MARKS" } } },
-    { S_CLICKS, "CLICKS", { { C_TONE, "TONE" }, { C_LENGTH, "LENGTH" }, { C_ROOM, "TO ROOM" }, { C_LEVEL, "LEVEL" } } },
-    { S_CLICKS, "DRIPS", { { V_TUNE, "TUNE" }, { V_LENGTH, "LENGTH" }, { V_ECHO, "TO ECHO" }, { V_LEVEL, "LEVEL" } } },
-    { S_SPACE, "ECHO", { { E_TIME, "TIME" }, { E_FEED, "REPEATS" }, { E_TONE, "TONE" }, { E_LEVEL, "LEVEL" } } },
-    { S_SPACE, "ROOM", { { R_LENGTH, "LENGTH" }, { R_TONE, "TONE" }, { R_LOW, "LOW CUT" }, { W_ROOM, "LEVEL" } } },
-    { S_SPACE, "SENDS", { { L_ECHO, "RUB ECHO" }, { L_ROOM, "RUB ROOM" }, { C_ECHO, "CLK ECHO" }, { V_ECHO, "DRP ECHO" } } },
-    { S_MOVE, "MOVES", { { A_FADE, "FADE" }, { F_BARS, "FADE BARS" }, { W_TIDE, "TIDE" }, { T_BARS, "TIDE BARS" } } },
-    { S_MOVE, "FLOOR", { { D_BARS, "GONE FOR" }, { D_EVERY, "EVERY" }, { D_SUB, "LAST HIT" }, { 0, 0 } } },
-    { S_ART, "ART", { { A_SLIP, "SLIP" }, { A_LOOP, "LOOP" }, { A_NEXT, "NEXT" }, { A_SWING, "SWING" } } },
-    { S_ALL, "ALL", { { A_TEMPO, "TEMPO" }, { A_KEY, "KEY" }, { A_GENRE, "GENRE" }, { A_PIECE, "PIECE" } } },
+    { S_HOME, "MAIN", "THE FOUR THAT DO THE MOST", { { W_CUT, "CUTOFF" }, { W_READS, "READS" }, { W_TIDE, "TIDE" }, { W_ROOM, "ROOM" } } },
+    { S_KICK, "KICK", "ITS PITCH AND ITS LENGTH", { { K_START, "START" }, { K_REST, "REST" }, { K_DROP, "DROP" }, { K_LENGTH, "LENGTH" } } },
+    { S_KICK, "KICK", "HOW HARD IT HITS, HOW LOUD", { { K_CLICK, "CLICK" }, { K_DRIVE, "DRIVE" }, { K_ROOM, "TO ROOM" }, { K_LEVEL, "LEVEL" } } },
+    { S_RUBBER, "RUBBER", "THE BASS LINE: SQUELCH, LENGTH, SLIDE", { { L_RES, "SQUELCH" }, { L_LENGTH, "LENGTH" }, { L_SLIDE, "SLIDE" }, { L_LEVEL, "LEVEL" } } },
+    { S_RUBBER, "RUBBER", "ACCENTS, TUNING, AND WHAT LINES PLAY", { { L_ACCENT, "ACCENT" }, { L_BRIGHT, "BRIGHT" }, { L_TUNE, "TUNE" }, { L_MARKS, "MARKS" } } },
+    { S_CLICKS, "CLICKS", "THE SMALL TICKS AND HATS", { { C_TONE, "TONE" }, { C_LENGTH, "LENGTH" }, { C_ROOM, "TO ROOM" }, { C_LEVEL, "LEVEL" } } },
+    { S_CLICKS, "DRIPS", "THE SHORT NOTES THAT LETTERS PLAY", { { V_TUNE, "TUNE" }, { V_LENGTH, "LENGTH" }, { V_ECHO, "TO ECHO" }, { V_LEVEL, "LEVEL" } } },
+    { S_SPACE, "ECHO", "THE ECHO", { { E_TIME, "TIME" }, { E_FEED, "REPEATS" }, { E_TONE, "TONE" }, { E_LEVEL, "LEVEL" } } },
+    { S_SPACE, "ROOM", "THE REVERB", { { R_LENGTH, "LENGTH" }, { R_TONE, "TONE" }, { R_LOW, "LOW CUT" }, { W_ROOM, "LEVEL" } } },
+    { S_SPACE, "SENDS", "HOW MUCH OF EACH PART GOES IN THEM", { { L_ECHO, "RUB ECHO" }, { L_ROOM, "RUB ROOM" }, { C_ECHO, "CLK ECHO" }, { V_ECHO, "DRP ECHO" } } },
+    { S_MOVE, "MOVES", "WHAT COMES AND GOES BY ITSELF", { { A_FADE, "FADE" }, { F_BARS, "FADE BARS" }, { W_TIDE, "TIDE" }, { T_BARS, "TIDE BARS" } } },
+    { S_MOVE, "FLOOR", "WHEN THE KICK LEAVES, FOR HOW LONG", { { D_BARS, "GONE FOR" }, { D_EVERY, "EVERY" }, { D_SUB, "LAST HIT" }, { 0, 0 } } },
+    { S_ART, "ART", "HOW THE ART IS READ", { { A_SLIP, "SLIP" }, { A_LOOP, "LOOP" }, { A_NEXT, "NEXT" }, { A_SWING, "SWING" } } },
+    { S_ALL, "ALL", "TEMPO, KEY, GENRE, PIECE", { { A_TEMPO, "TEMPO" }, { A_KEY, "KEY" }, { A_GENRE, "GENRE" }, { A_PIECE, "PIECE" } } },
 };
 #define NPAGE ((int)(sizeof PAGE / sizeof PAGE[0]))
 static const char *const GENRE[WOE_GENRES] = { "LATEX", "MINIMAL", "HOUSE", "ELECTRO", "ACID" };
@@ -79,6 +80,8 @@ static struct {
     int32_t brush, ink;                  /* which black key; the colour */
     int32_t letter;
     int32_t held_loop;                   /* what LOOP was before EDIT held the row; -1 when it does not */
+    uint32_t told_at;                    /* when a page was opened: it says what it is for a while; 0 no more */
+    int32_t map;                         /* HOME again: 1 what the buttons are, 2 the knobs and the keys; 0 the art */
     uint8_t redraw, temp;                /* temp: REC is down, and was[] is what comes back */
     int16_t was[NP];
     struct { uint8_t row, step; uint16_t v; } undo[16];
@@ -335,8 +338,7 @@ static void piece(int k)
     want[A_TEMPO] = (int16_t)woe_tempo(k, want[A_GENRE]);
     want[A_KEY] = (int16_t)woe_key(k);
     want[A_PIECE] = (int16_t)k;
-    ui.redraw = 1;
-    app_say(WOE_PIECE[k].name, "");
+    note(WOE_PIECE[k].name);
 }
 
 static void genre(int g)
@@ -355,13 +357,40 @@ static void go(int page)
 {
     ui.page = page;
     ui.turned = -1;
+    ui.map = 0;
+    ui.note[0] = 0;
+    ui.told_at = plat_ms() | 1u;
     ui.redraw = 1;
-    app_say(PAGE[page].name[0] ? PAGE[page].name : "HOME", "");
+    app_say(PAGE[page].name, PAGE[page].say);
 }
 
-static void section(int s)               /* its first page; again: its next */
+/* where a page is among its button's, from 0; how many they are in *n; the one its button gives next in *next */
+static int among(int page, int *n, int *next)
+{
+    int i, at = 0, first = -1;
+    *n = 0;
+    *next = -1;
+    for (i = 0; i < NPAGE; i++)
+        if (PAGE[i].sect == PAGE[page].sect) {
+            first = first < 0 ? i : first;
+            at = i == page ? *n : at;
+            *next = i > page && *next < 0 ? i : *next;
+            ++*n;
+        }
+    *next = *next < 0 ? first : *next;
+    return at;
+}
+
+static void section(int s)               /* its first page; again: its next. HOME again: what everything is */
 {
     int i, first = -1, next = -1;
+    if (s == S_HOME && PAGE[ui.page].sect == S_HOME) {
+        ui.map = (ui.map + 1) % 3;
+        ui.told_at = 0;
+        ui.turned = -1;
+        app_say(ui.map == 1 ? "WHAT THE BUTTONS ARE" : ui.map ? "THE KNOBS AND THE KEYS" : "THE ART", "");
+        return;
+    }
     for (i = 0; i < NPAGE; i++)
         if (PAGE[i].sect == s) {
             if (first < 0)
@@ -481,7 +510,8 @@ static void black(int k)
         if (k == 7 && ui.brush == 7)
             ui.letter++;
         ui.brush = k;
-        note(k < 3 ? "BRUSH: SHADE" : k < 5 ? "BRUSH: BLOCK" : k == 5 ? "BRUSH: STROKE" : k == 6 ? "BRUSH: DOT" : "BRUSH: LETTER");
+        note(k < 3 ? "BRUSH: SHADE. WHITE KEYS DRAW" : k < 5 ? "BRUSH: BLOCK. WHITE KEYS DRAW" : k == 5 ? "BRUSH: LINE. WHITE KEYS DRAW"
+             : k == 6 ? "BRUSH: DOT. WHITE KEYS DRAW" : "BRUSH: LETTER. AGAIN: ANOTHER");
     } else if (k == 8) {
         ui.ink = ui.ink % 15 + 1;
         note("ITS COLOUR IS ITS NOTE");
@@ -501,12 +531,12 @@ static void button(int b)
         go((ui.page + (b == B_OCTUP ? 1 : NPAGE - 1)) % NPAGE);
     else if (b == B_PLAY) {
         want_stop = !want_stop;
-        note(want_stop ? "STOPPED" : "PLAYING");
+        note(want_stop ? "STOPPED. PLAY: FROM THIS ROW" : "PLAYING");
     } else if (b == B_SAVE)
         keep();
     else if (b == B_EDIT) {
         hold_row(ui.held_loop < 0);
-        note(ui.held_loop >= 0 ? "THIS ROW, ROUND AND ROUND" : "ON THROUGH THE ART");
+        note(ui.held_loop >= 0 ? "THIS ROW REPEATS. EDIT: GO ON" : "ON THROUGH THE ART");
     } else if (b == B_REC) {
         for (k = 0; k < NP; k++)
             ui.was[k] = want[k];
@@ -562,6 +592,8 @@ static void turn(int k, int32_t e)
         ui.held_loop = -1;
     v = woe_step(p, want[p], quick(p, e));
     ui.turned = p;
+    ui.told_at = 0;
+    ui.map = 0;
     ui.turned_at = plat_ms();
     ui.redraw = 1;
     if (v == want[p])
@@ -649,6 +681,7 @@ static const uint16_t LANE_C[LANES] = { RGB(235, 235, 235), RGB(255, 80, 150), R
 #define H_ROW 25
 #define Y_DIAL 184
 #define H_SAY 38
+#define H_TELL 54
 
 static uint16_t mix(const uint8_t *paper, const uint8_t *ink, int cover, int part)   /* cover in 4ths, part in 256ths */
 {
@@ -671,12 +704,65 @@ static uint32_t top_row(int32_t *down)
     return t > n - ROWS ? n - ROWS : t;
 }
 
+/* what a button gives next: "ENV AGAIN: HOW HARD IT HITS" */
+static char *put_next(char *b)
+{
+    int n, next;
+    (void)among(ui.page, &n, &next);
+    if (PAGE[ui.page].sect == S_HOME)
+        return put_s(b, "HOME AGAIN: WHAT ALL THE BUTTONS ARE");
+    if (n < 2)
+        return put_s(b, "HOME: BACK TO THE MAIN FOUR");
+    b = put_s(put_s(b, BTN[PAGE[ui.page].sect]), " AGAIN: ");
+    if (next < ui.page)
+        return put_s(put_s(b, "ROUND TO "), PAGE[next].name);
+    return put_s(b, PAGE[next].say);
+}
+
+static int same(const char *a, const char *b)   /* (the FM-1 has no strcmp) */
+{
+    while (*a && *a == *b)
+        a++, b++;
+    return *a == *b;
+}
+
+static char *put_page(char *b)           /* "ENV  KICK 1/2" */
+{
+    int n, next, at = among(ui.page, &n, &next);
+    b = put_s(put_s(put_s(b, BTN[PAGE[ui.page].sect]), "  "), PAGE[ui.page].name);
+    return n > 1 ? put_n(put_s(put_n(put_s(b, " "), at + 1, 0), "/"), n, 0) : b;
+}
+
+static const char *const MAP[2][12][2] = {
+    { { "HOME", "THE MAIN FOUR" }, { "ENV", "KICK, 2 PAGES" }, { "ARP", "RUBBER BASS, 2 PAGES" }, { "SEL", "CLICKS, THEN DRIPS" },
+      { "FX", "ECHO, ROOM, SENDS" }, { "LFO", "MOVES, THEN FLOOR" }, { "SEQ", "HOW THE ART IS READ" }, { "GLO", "TEMPO, KEY" },
+      { "OCT", "THROUGH ALL THE PAGES" }, { "EDIT", "REPEAT THIS ROW" }, { "REC", "HOLD: KNOBS SPRING BACK" }, { "SAVE", "KEEP IT ALL" } },
+    { { "SELECT", "THE PIECE" }, { "PRESETS", "THE GENRE" }, { "ALGORITHM", "THE ROW" }, { "WHITE KEYS", "DRAW ON THE ROW" },
+      { "BLACK 1-3", "BRUSH: SHADES" }, { "BLACK 4-5", "BRUSH: BLOCKS" }, { "BLACK 6-8", "LINE, DOT, LETTER" }, { "BLACK 9", "THE COLOUR" },
+      { "BLACK 10", "UNDO" }, { "BLACK 11", "THE ROW AS IT WAS" }, { "PLAY", "STOP AND START" }, { "HOME", "BACK TO THE ART" } }
+};
+
+static void draw_map(void)
+{
+    int i;
+    cv_begin(240, H_ART, C_BLACK);
+    for (i = 0; i < 12; i++) {
+        cv_text(V_X0, 11 * i + 3, &FONT_T, MAP[ui.map - 1][i][0], C_OFF);
+        cv_text(82, 11 * i + 3, &FONT_T, MAP[ui.map - 1][i][1], C_WHITE);
+    }
+    cv_blit(0, Y_ART);
+}
+
 static void draw_art(void)
 {
     const woe_piece *pc = core.pc;
     int32_t down;
     uint32_t first = top_row(&down), r, x, i, j, rows = pc->rows, hand = core.row, at = core.now.col, s16 = core.step;
     int up[4], k, kick = (int)(54.0f * core.t_kick);
+    if (ui.map) {
+        draw_map();
+        return;
+    }
     if (at / 5u != s16)
         at = 5u * s16;
     for (k = 0; k < 3; k++)              /* a character is as bright as the part it plays is up */
@@ -721,32 +807,47 @@ static void draw_art(void)
         cv_text(V_X0, y + 4, &FONT_B, t, C_WHITE);
         cv_text(V_X0, y + 23, text_w(&FONT_XS, q->say) > 228 ? &FONT_T : &FONT_XS, q->say, ui.temp ? C_OFF : C_HI);
     }
+    else if (ui.told_at) {               /* a page just opened: its button, which it is, what it is for, what the next press gives */
+        char t[64];
+        int32_t y = (int32_t)(hand - first) * 6 + down > H_ART / 2 ? 0 : H_ART - H_TELL;
+        cv_rect(0, y, 240, H_TELL, C_BLACK);
+        cv_rect(0, y ? y : H_TELL - 1, 240, 1, C_OFF);
+        put_page(t);
+        cv_text(V_X0, y + 4, &FONT_B, t, C_OFF);
+        cv_text(V_X0, y + 25, &FONT_T, PAGE[ui.page].say, C_WHITE);
+        put_next(t);
+        cv_text(V_X0, y + 39, &FONT_T, t, C_HI);
+    }
     cv_blit(0, Y_ART);
 }
 
 static void draw_head(void)
 {
     char t[40], *b;
-    int k, n = 0, i;
     cv_begin(240, Y_ART, C_BLACK);
-    if (ui.note[0]) {
+    if (ui.note[0])
         cv_text(V_X0, 1, &FONT_XS, ui.note, C_WHITE);
-    } else {
-        for (i = 0; i < NPAGE; i++)
-            n += PAGE[i].sect == PAGE[ui.page].sect;
-        cv_text(V_X0, 1, &FONT_XS, WOE_PIECE[want[A_PIECE]].name, C_WHITE);
-        b = put_s(put_s(t, GENRE[want[A_GENRE]]), " ");
-        put_n(b, want[A_TEMPO], 0);
-        k = 240 - V_X0 - text_w(&FONT_XS, t);
-        cv_text(k, 1, &FONT_XS, t, C_HI);
-        if (n > 1 || PAGE[ui.page].name[0]) {
-            for (i = 0, k = ui.page; k > 0 && PAGE[k - 1].sect == PAGE[ui.page].sect; k--)
-                i++;
-            b = put_s(t, PAGE[ui.page].name);
-            if (n > 1)
-                put_n(put_s(put_n(put_s(b, " "), i + 1, 0), "/"), n, 0);
-            cv_text(120 - text_w(&FONT_XS, t) / 2 + 6, 1, &FONT_XS, t, C_OFF);
+    else {                               /* HOME: the piece. Another page: which button's, and which of how many, for as long as it is open */
+        int home = PAGE[ui.page].sect == S_HOME;
+        if (!home)
+            put_page(t);
+        cv_text(V_X0, 1, &FONT_XS, home ? ui.map == 1 ? "HOME: THE KNOBS AND KEYS" : ui.map ? "HOME: BACK TO THE ART" : WOE_PIECE[want[A_PIECE]].name : t,
+                home && !ui.map ? C_WHITE : C_OFF);
+        if (home) {
+            b = put_s(put_s(t, GENRE[want[A_GENRE]]), " ");
+            put_n(b, want[A_TEMPO], 0);
+        } else {                         /* what the same button gives next, by name, or by number where the name is the same */
+            int n, next, at;
+            (void)among(ui.page, &n, &next);
+            at = among(next, &n, &(int){ 0 });
+            if (n < 2)
+                put_s(t, "HOME: BACK");
+            else if (same(PAGE[next].name, PAGE[ui.page].name))
+                put_n(put_s(put_n(put_s(t, "AGAIN: "), at + 1, 0), "/"), n, 0);
+            else
+                put_s(put_s(t, "AGAIN: "), PAGE[next].name);
         }
+        cv_text(240 - V_X0 - text_w(&FONT_XS, t), 1, &FONT_XS, t, C_HI);
     }
     cv_blit(0, 0);
 }
@@ -877,6 +978,7 @@ void app_ui_init(void)
     ui.turned = ui.spun = -1;
     ui.brush = 3;
     ui.ink = 9;
+    ui.told_at = plat_ms() | 1u;         /* it starts by saying where the map is */
     ui.redraw = 1;
 }
 
@@ -897,6 +999,10 @@ void app_frame(void)
         ui.turned = -1;
         ui.redraw = 1;
     }
+    if (ui.told_at && now - ui.told_at > 3500u) {
+        ui.told_at = 0;
+        ui.redraw = 1;
+    }
     if (ui.note[0] && now - ui.note_at > 1800u) {
         ui.note[0] = 0;
         ui.redraw = 1;
@@ -911,7 +1017,8 @@ void app_frame(void)
         draw_dials();
         ui.drawn_at = now;
     } else if (at != seen && now - ui.drawn_at >= 25u) {
-        draw_art();
+        if (!ui.map)
+            draw_art();
         if (at / 4u != seen / 4u) {
             draw_row();
             draw_moving();
@@ -969,7 +1076,20 @@ int app_expect(const char *what, int *got)
                 printf("too wide: %s\n", SK_PAR[p].say);
                 ++*got;
             }
-    } else if (!strcmp(what, "reach")) {
+        for (i = 0, p = ui.page; i < NPAGE; i++) {   /* and the pages', and the map's */
+            char t[64];
+            ui.page = i;
+            put_next(t);
+            *got += text_w(&FONT_T, t) > 232 || text_w(&FONT_T, PAGE[i].say) > 232;
+            put_page(t);
+            *got += text_w(&FONT_B, t) > 232;
+        }
+        ui.page = p;
+        for (i = 0; i < 24; i++)
+            *got += text_w(&FONT_T, MAP[i / 12][i % 12][0]) > 72 || text_w(&FONT_T, MAP[i / 12][i % 12][1]) > 152;
+    } else if (!strcmp(what, "map"))
+        *got = ui.map;
+    else if (!strcmp(what, "reach")) {
         int n = 0;
         for (p = 0; p < NP; p++) {
             int has = 0;

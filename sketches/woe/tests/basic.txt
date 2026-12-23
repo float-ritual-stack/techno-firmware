@@ -22,6 +22,9 @@ wait 50
 expect reads 55
 # every page
 tap ENV
+wait 50
+expect page 1
+shot tell.png
 turn K4 3
 wait 50
 expect kick.length 565
@@ -70,6 +73,29 @@ wait 50
 expect page 12
 tap OCT+
 tap OCT+
+wait 50
+expect page 0
+# HOME again: what every button is, every knob and key, and the art again; another button leaves it
+tap HOME
+wait 50
+expect map 1
+shot map1.png
+tap HOME
+wait 50
+expect map 2
+shot map2.png
+tap HOME
+wait 50
+expect map 0
+tap HOME
+tap FX
+wait 50
+expect map 0
+expect page 7
+shot fx1.png
+wait 4000
+shot fxhead.png
+tap HOME
 wait 50
 expect page 0
 # another genre brings its own values, and the one left keeps its
