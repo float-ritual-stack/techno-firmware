@@ -98,13 +98,18 @@ struct sk_core {
     uint8_t stopped, hit, only, still;   /* only: 1 the hit, 2 the room. still: no hit differs */
     uint8_t frozen, brought;             /* frozen: the touches stay as they are. brought: they are a sound's own */
     sm_bar mine;                         /* the ones that were there before, for when that sound goes */
+    int16_t own[16][T_NOWN];             /* the steps with a sound of their own: its values */
+    uint16_t owned;                      /* which steps those are, a bit each */
+    uint8_t follow, moved;               /* follow: the room is each hit's own too. moved: it is another than the bar's now */
+    int8_t hit_step;
     sm_hit_t last[SM_HITS];
     volatile uint32_t struck, kicked, kick_at;   /* for the screen */
 };
 
 void sm_own(sk_core *c, const int16_t *own);
 void sm_steps(sk_core *c, uint32_t hits, uint32_t soft, uint32_t hard);
-void sm_hit(sk_core *c);
+void sm_hits(sk_core *c, const int16_t (*own)[T_NOWN], uint32_t owned, int follow);   /* a sound for a step: the hit, how near, how loud and how it varies. The room, the duck and VARY stay the bar's; follow: the room goes along */
+void sm_hit(sk_core *c, int step);       /* one now: with that step's sound, or -1: the bar's */
 void sm_stop(sk_core *c, int stop);
 void sm_only(sk_core *c, int what, int still);
 void sm_touch(sk_core *c, int freeze);   /* freeze: this bar's touches stay */

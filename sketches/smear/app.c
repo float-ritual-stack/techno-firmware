@@ -8,6 +8,9 @@
  *   PRESET        every sound, one after the other: the white keys', then LONG DROP, SHORT CLOTH, HAT GREMLIN, DRIP ROOM and LITTLE DITTY (with
  *                 the VARY they were made at; the last three with a held bar, the last with its pattern, tempo and kick too), then yours
  *   WHITE KEYS    sixteen sounds; on SEQ the sixteen steps, each a hit, a loud one, a soft one or none. SAVE: keep this one there, and its bar if KEEP BAR is on; SAVE again: load one of yours
+ *   SEQ again     HIT BY HIT: a white key picks one of the sixteen hits, PRESET (or K2) gives it a sound of its own. TAP THEM IN: a white key puts
+ *                 its sound on the hit that is nearest as you tap, held: on every hit that comes by; stopped: one hit after the other. ARP there:
+ *                 all back to the bar's. The room stays the bar's, or (K3) goes along with each hit
  *   BLACK 1       hit it. 2, held: BEFORE. 3, 4, held: only the hit, only the room. 5, held: every hit the same
  *   BLACK 6, 7    the kick on and off; another kick. 8: this bar's touches stay. 9: new ones. 10: a cousin of this sound. 11: a new one out of two
  *   OCT-, OCT+    undo, redo. REC: this is BEFORE now. ARP: the sound as it came. PLAY: stop, start
@@ -18,7 +21,7 @@
 
 #define SET_MAGIC 0x31524D53u            /* "SMR1" */
 #define OWN 16
-enum { U_FAR = SK_DEEP, U_OTHER, U_BARS, U_N };   /* the app's own dials: HOME's second page */
+enum { U_FAR = SK_DEEP, U_OTHER, U_BARS, U_HIT, U_ITS, U_FOLLOW, U_N };   /* the app's own dials: HOME's second page, and SEQ's */
 
 static sk_core core;                     /* the audio interrupt's; the main loop only reads it */
 static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
@@ -34,11 +37,16 @@ static float gain_now;
 static sm_bar bar_in;                    /* a sound's own bar, on its way to the core */
 static volatile uint32_t want_bars, want_bar_on;
 static uint32_t done_bars;
+static int16_t hit_in[16][T_NOWN];       /* the hits' own sounds, on their way too */
+static volatile uint32_t want_hitset, want_owned, want_follow;
+static volatile int32_t want_hit_step = -1;
+static uint32_t done_hitset;
 
 typedef struct { int16_t own[T_NOWN], clock[T_NCLOCK]; uint16_t steps, soft, hard; } kept_t;
 typedef struct { uint16_t lean[TW_N]; int8_t touch[TW_N][16]; } kept_bar;   /* sm_bar, small enough to keep sixteen */
-static struct { uint32_t magic; uint32_t used; kept_t sound[OWN]; kept_bar bar[OWN]; } set;   /* used: a bit a key, and from bit 16 on which came with a bar */
-#define SET_FIRST ((int)(sizeof set - sizeof set.bar))   /* the length before there were bars: what was saved then still loads */
+static struct { uint32_t magic; uint32_t used; kept_t sound[OWN]; kept_bar bar[OWN]; uint8_t hit[OWN][17]; } set;   /* used: a bit a key, and from bit 16 on which came with a bar. hit: each hit's own sound + 1, or 0; and whose room */
+#define SET_BARS ((int)(sizeof set - sizeof set.hit))   /* the length before the hits had sounds, */
+#define SET_FIRST (SET_BARS - (int)sizeof set.bar)      /* and before there were bars: what was saved then still loads */
 typedef char set_fits[sizeof set <= PLAT_STORE_MAX ? 1 : -1];
 
 /* ------------------------------------------------------------------- pages --- */
@@ -58,17 +66,23 @@ static const page_t PAGE[] = {
     { S_LFO, "HOW IT MOVES", "HOW THE DIFFERENCES THEMSELVES CHANGE", { T_CHANGE, T_WANDER, T_VARY, -1 } },
     { S_GLO, "THE KICK", "IT PUSHES THE ROOM DOWN, KICK OR NOT", { T_KICK, T_KICKLEVEL, T_DUCK, T_BACK } },
     { S_SEQ, "PATTERN", "WHITE KEYS: HIT, LOUD, SOFT, OFF", { T_PATTERN, T_TEMPO, T_SWING, T_LEVEL } },
+    { S_SEQ, "HIT BY HIT", "WHITE KEY: WHICH HIT.  PRESET: ITS SOUND", { U_HIT, U_ITS, U_FOLLOW, -1 } },
+    { S_SEQ, "TAP THEM IN", "WHITE KEYS: SOUNDS.  TAP OR HOLD", { U_HIT, U_ITS, U_FOLLOW, -1 } },
     { S_EDIT, "THE KEYS", "WHAT EVERY KEY DOES", { -1, -1, -1, -1 } },
 };
 #define NPAGE ((int)(sizeof PAGE / sizeof PAGE[0]))
+#define P_TAP (NPAGE - 2)                /* TAP THEM IN; the one before it is HIT BY HIT */
 static const char *const LABEL[U_N] = {
     "GRAIN", "SMEAR", "WET", "SWEAT", "TONE", "LENGTH", "SOFT", "FALL", "NARROW", "METAL", "GRIT", "DROP", "DRY", "ROOM", "BLUR", "RINGS FOR",
     "SIZE", "DULL", "FLUTTER", "SWAY", "LOUD +-", "SIDE +-", "TONE +-", "LENGTH +-", "WET +-", "FAR", "LATE BY", "CHANGE", "WANDER", "DUCK", "BACK",
-    "LEVEL", "VARY", "KICK", "KICK LVL", "PATTERN", "TEMPO", "SWING", "HOW FAR", "TOWARDS", "BY ITSELF" };
+    "LEVEL", "VARY", "KICK", "KICK LVL", "PATTERN", "TEMPO", "SWING", "HOW FAR", "TOWARDS", "BY ITSELF", "HIT", "ITS SOUND", "ITS ROOM" };
 static const sk_par EXTRA[U_N - SK_DEEP] = {
     { "far", "%", "HOW FAR ALONG THE WAY TO THE OTHER SOUND", 0, 100, 0, 0, 0, 0, 0 },
     { "towards", "", "WHICH SOUND IT IS ON THE WAY TO", 0, SM_SOUNDS - 1, 8, 0, 0, 0, 0 },
     { "by-itself", "BARS", "IT GOES THERE AND BACK IN SO MANY BARS.  0: NEVER", 0, 32, 0, 0, 0, 0, 0 },
+    { "hit", "", "WHICH OF THE SIXTEEN.  WHITE KEYS PICK ONE TOO", 1, 16, 1, 0, 0, 0, 0 },
+    { "its-sound", "", "THIS HIT'S OWN SOUND.  FAR LEFT: THE BAR'S", 0, SM_SOUNDS + OWN, 0, 0, 0, 0, 0 },
+    { "its-room", "", "ALL IN THE BAR'S ROOM, OR THE WALLS JUMP TO EACH HIT'S OWN", 0, 1, 0, 0, 0, 0, 0 },
 };
 static const sk_par *par(int id) { return id < SK_DEEP ? &SK_PAR[id] : &EXTRA[id - SK_DEEP]; }
 
@@ -103,6 +117,10 @@ static struct {
     uint8_t ditty;                       /* LITTLE DITTY's clock is on; what the hand had: */
     int16_t clock_was[T_NCLOCK];
     uint32_t steps_was, soft_was, hard_was;
+    int8_t hits[16], hits_was[16], undo_hits[NUNDO][16];   /* each hit's own sound (as at), or -1: the bar's. hits_was: before a kept sound brought its own */
+    uint8_t follow, follow_was, hits_in; /* hits_in: they are the sound's */
+    int8_t pick, tap;                    /* the hit in hand; the white key that is held on TAP THEM IN, or -1 */
+    uint32_t tap_at;
     char note[48], woke[48];
     /* the wall */
     float lit[TILE_H][TILE_W], spot_x[4], spot_y[4], spot[4];
@@ -118,7 +136,7 @@ void app_init(void)
 {
     int i;
     int size = plat_store_size(OBJ_SETTINGS);
-    int ok = (size == (int)sizeof set || size == SET_FIRST) && plat_store_load(OBJ_SETTINGS, &set, sizeof set) == size && set.magic == SET_MAGIC;
+    int ok = (size == (int)sizeof set || size == SET_BARS || size == SET_FIRST) && plat_store_load(OBJ_SETTINGS, &set, sizeof set) == size && set.magic == SET_MAGIC;
     if (ok && size == SET_FIRST)
         set.used &= (1u << OWN) - 1u;
     if (!ok) {
@@ -129,6 +147,9 @@ void app_init(void)
     ui.at = 0;
     ui.vary_was = -1;
     ui.brought = ui.freeze = ui.ditty = 0;
+    for (i = 0; i < 16; i++)
+        ui.hits[i] = -1;
+    ui.tap = -1;
     want_freeze = want_bar_on = 0;
     sm_load(&ui.now, SM_SOUND[ui.at].v);
     ui.now.other = 11;
@@ -175,11 +196,15 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         done_bars = want_bars;
         sm_bring(&core, want_bar_on ? &bar_in : 0);
     }
+    if (done_hitset != want_hitset) {
+        done_hitset = want_hitset;
+        sm_hits(&core, (const int16_t (*)[T_NOWN])hit_in, want_owned, (int)want_follow);
+    }
     sm_touch(&core, (int)want_freeze);
     sm_stop(&core, (int)want_stop);
     if (done_hits != want_hits) {
         done_hits = want_hits;
-        sm_hit(&core);
+        sm_hit(&core, (int)want_hit_step);
     }
     if (done_rolls != want_rolls) {
         done_rolls = want_rolls;
@@ -281,7 +306,7 @@ static void note(const char *a, const char *b)   /* (a may be ui.note itself) */
 
 static int val(int id)
 {
-    return id == U_FAR ? ui.now.far : id == U_OTHER ? ui.now.other : id == U_BARS ? ui.bars : id >= T_CLOCK ? CLOCK(id) :
+    return id == U_FAR ? ui.now.far : id == U_OTHER ? ui.now.other : id == U_BARS ? ui.bars : id == U_HIT ? ui.pick + 1 : id == U_ITS ? ui.hits[ui.pick] + 1 : id == U_FOLLOW ? ui.follow : id >= T_CLOCK ? CLOCK(id) :
            sm_value(ui.before ? &ui.was : &ui.now, id);
 }
 
@@ -292,6 +317,10 @@ static char *put_value(char *b, int id, int v)
         return put_s(b, v < 0 ? "YOURS" : SM_PATTERN[v]);
     if (id == U_OTHER)
         return put_s(b, SM_SOUND[v].name);
+    if (id == U_ITS)
+        return !v ? put_s(b, "THE BAR'S") : v <= SM_SOUNDS ? put_s(b, SM_SOUND[v - 1].name) : put_n(put_s(b, "YOURS "), v - SM_SOUNDS, 0);
+    if (id == U_FOLLOW)
+        return put_s(b, v ? "EACH ITS OWN" : "THE BAR'S");
     if (id == T_KICK)
         return put_s(b, SM_KICK[v]);
     if ((id == U_BARS || id == T_WANDER) && !v)
@@ -318,11 +347,19 @@ static void copy_set(sm_set *a, const sm_set *b)
     a->other = b->other;
 }
 
+static void copy_hits(int8_t *a, const int8_t *b)
+{
+    int i;
+    for (i = 0; i < 16; i++)
+        a[i] = b[i];
+}
+
 static void keep_vary(int i)
 {
     ui.vary_at[i] = CLOCK(T_VARY);
     ui.was_at[i] = ui.vary_was;
     ui.undo_vary[i] = 0;
+    copy_hits(ui.undo_hits[i], ui.hits);
 }
 
 static void mark(void)                   /* what is now can be come back to: call it before a change */
@@ -332,7 +369,7 @@ static void mark(void)                   /* what is now can be come back to: cal
     if (ui.undo_n == NUNDO - 1) {        /* (the last place is for the present, when OCT- leaves it) */
         for (i = 0; i < NUNDO - 2; i++)
             copy_set(&ui.undo[i], &ui.undo[i + 1]), ui.undo_from[i] = ui.undo_from[i + 1], ui.undo_vary[i] = ui.undo_vary[i + 1],
-                ui.vary_at[i] = ui.vary_at[i + 1], ui.was_at[i] = ui.was_at[i + 1];
+                ui.vary_at[i] = ui.vary_at[i + 1], ui.was_at[i] = ui.was_at[i + 1], copy_hits(ui.undo_hits[i], ui.undo_hits[i + 1]);
         ui.undo_n--;
     }
     ui.undo_from[ui.undo_n] = (int8_t)ui.at;
@@ -390,6 +427,59 @@ static void clock_for(int k)             /* it brings all of that (but VARY: var
         ui.kick = CLOCK(T_KICK);
 }
 
+/* ---- a sound for a hit --- */
+static const int16_t *values_of(int k) { return k < SM_SOUNDS ? SM_SOUND[k].v : set.sound[k - SM_SOUNDS].own; }
+static int own_hits(void)                /* how many have one */
+{
+    int s, n = 0;
+    for (s = 0; s < 16; s++)
+        n += ui.hits[s] >= 0;
+    return n;
+}
+static void send_hits(void)
+{
+    uint32_t owned = 0;
+    int s, i;
+    for (s = 0; s < 16; s++)
+        if (ui.hits[s] >= 0) {
+            owned |= 1u << s;
+            for (i = 0; i < T_NOWN; i++)
+                hit_in[s][i] = values_of(ui.hits[s])[i];
+        }
+    want_owned = owned;
+    want_follow = ui.follow;
+    want_hitset++;
+    ui.redraw = 1;
+}
+static int brings_hits(int k)
+{
+    int s;
+    for (s = 0; k >= SM_SOUNDS && s < 16; s++)
+        if (set.hit[k - SM_SOUNDS][s])
+            return 1;
+    return 0;
+}
+static void hits_for(int k)              /* one that was kept with its hits brings them; any other gives back what was there */
+{
+    int s;
+    if (brings_hits(k)) {
+        if (!ui.hits_in)
+            copy_hits(ui.hits_was, ui.hits), ui.follow_was = ui.follow;
+        for (s = 0; s < 16; s++)
+            ui.hits[s] = (int8_t)(set.hit[k - SM_SOUNDS][s] - 1);
+        ui.follow = set.hit[k - SM_SOUNDS][16];
+    } else if (ui.hits_in)
+        copy_hits(ui.hits, ui.hits_was), ui.follow = ui.follow_was;
+    else
+        return;
+    ui.hits_in = (uint8_t)brings_hits(k);
+    send_hits();
+}
+static int can_be_its(int v)             /* (as ITS SOUND counts: 0 the bar's.) As a hit LONG DROP and LITTLE DITTY are HAT GREMLIN: what sets those apart is the bar's */
+{
+    return v <= SM_SOUNDS ? v != SM_KEYS + 1 && v != SM_DITTY + 1 : (int)(set.used >> (v - SM_SOUNDS - 1) & 1u);
+}
+
 static void step_back(int d)
 {
     if (d < 0 ? !ui.undo_at : ui.undo_at + 1 >= ui.undo_n) {
@@ -415,6 +505,9 @@ static void step_back(int d)
         bar_for(ui.at);
         clock_for(ui.at);
     }
+    copy_hits(ui.hits, ui.undo_hits[ui.undo_at]);
+    ui.hits_in = (uint8_t)brings_hits(ui.at);
+    send_hits();
     ui.bars = 0;
     ui.cousins = 0;
     ui.spun = ui.turned = -1;
@@ -439,38 +532,58 @@ static void vary_for(int k)              /* those made by hand bring the VARY th
     ui.undo_vary[ui.undo_n - 1] = vary != CLOCK(T_VARY) || was != ui.vary_was;   /* (load() marked just now: undo and redo over this take VARY along) */
 }
 
+static void strike_one(int s)            /* one now: with that hit's sound, or -1: the bar's */
+{
+    want_hit_step = s;
+    want_hits++;
+}
+
 static void load(int k)                  /* a sound off a key: and it is heard, whatever plays */
 {
-    char t[24];
+    char t[40];
     mark();
-    sm_load(&ui.now, k < SM_SOUNDS ? SM_SOUND[k].v : set.sound[k - SM_SOUNDS].own);
+    sm_load(&ui.now, values_of(k));
     copy_set(&ui.was, &ui.now);
     vary_for(k);
     bar_for(k);
     clock_for(k);
+    hits_for(k);
     ui.at = k;
     ui.changed = ui.cousins = 0;
     ui.bars = 0;
     ui.turned = ui.spun = -1;
     push();
     if (want_stop)
-        want_hits++;
+        strike_one(-1);
     put_n(t, k - SM_SOUNDS + 1, 0);
-    if (k < SM_SOUNDS) {
-        note(SM_SOUND[k].name, "");
-    } else
+    if (k >= SM_SOUNDS)
         note("YOURS, WHITE KEY ", t);
+    else if (own_hits()) {
+        put_s(put_n(put_s(t, ".  "), own_hits(), 0), own_hits() == 1 ? " HIT HAS ITS OWN" : " HITS HAVE THEIR OWN");
+        note(SM_SOUND[k].name, t);
+    } else
+        note(SM_SOUND[k].name, "");
 }
 
 static void keep(int k)
 {
     static kept_t old;                   /* (static: the stack is small) */
     static kept_bar old_bar;
+    uint8_t old_hit[17];
     uint32_t used = set.used;
     char t[32];
     int i, s;
+    for (s = 0; s < 16; s++)
+        if (ui.hits[s] == SM_SOUNDS + k) {
+            note("A HIT USES THAT ONE.  TAKE ANOTHER KEY", "");
+            return;
+        }
     old = set.sound[k];
     old_bar = set.bar[k];
+    for (s = 0; s < 17; s++) {
+        old_hit[s] = set.hit[k][s];
+        set.hit[k][s] = (uint8_t)(s < 16 ? ui.hits[s] + 1 : ui.follow);
+    }
     for (i = 0; i < T_NOWN; i++)
         set.sound[k].own[i] = (int16_t)sm_value(&ui.now, T_OWN + i);
     for (i = 0; i < T_NCLOCK; i++)
@@ -491,11 +604,13 @@ static void keep(int k)
     if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) < 0) {   /* what was there stays there, and the hand keeps its sound */
         set.sound[k] = old;
         set.bar[k] = old_bar;
+        for (s = 0; s < 17; s++)
+            set.hit[k][s] = old_hit[s];
         set.used = used;
         note("IT COULD NOT BE SAVED", "");
         return;
     }
-    put_s(put_n(t, k + 1, 0), ui.freeze ? ", WITH ITS BAR" : "");
+    put_s(put_n(t, k + 1, 0), ui.freeze ? own_hits() ? ", BAR AND HITS" : ", WITH ITS BAR" : own_hits() ? ", WITH ITS HITS" : "");
     note("SAVED ON WHITE KEY ", t);
     ui.at = SM_SOUNDS + k;
     ui.changed = 0;
@@ -545,6 +660,60 @@ static void wake(int id)
     put_s(put_value(b, by, use), " TOO, SO YOU HEAR THIS");
 }
 
+static void give(int s, int k)           /* hit s has this sound now (-1: the bar's). One that was off comes on */
+{
+    if (k >= 0 && !(ui.steps >> s & 1u)) {
+        ui.steps |= 1u << s;
+        ui.soft &= ~(1u << s);
+        ui.hard &= ~(1u << s);
+        CLOCK(T_PATTERN) = -1;
+        push();
+    }
+    ui.hits[s] = (int8_t)k;
+    ui.changed = 1;
+    send_hits();
+    if (want_stop)
+        strike_one(s);
+}
+
+static void tell(int s)                  /* "HIT 5: WET CLOTH" */
+{
+    char t[32];
+    put_value(put_s(put_n(t, s + 1, 0), ": "), U_ITS, ui.hits[s] + 1);
+    note("HIT ", t);
+}
+
+static int next_on(int s)                /* the first step from s on that has a hit; s itself if none has */
+{
+    int i;
+    for (i = 0; i < 16; i++)
+        if (ui.steps >> ((s + i) & 15) & 1u)
+            return (s + i) & 15;
+    return s & 15;
+}
+
+static void tap(int k)                   /* a sound tapped onto the hit it is nearest to */
+{
+    int s = ui.pick, i, past = 0;
+    mark();
+    ui.turned = -1;
+    if (!want_stop) {
+        float gone = p_clamp(1.0f - core.due / core.len, 0.0f, 1.0f);   /* of the step we are in */
+        int next = next_on((int)(core.step & 15u)), last = (int)((core.step - 1u) & 15u), n = (int)((uint32_t)(next - (int)core.step) & 15u);
+        for (i = 0; i < 15 && !(ui.steps >> last & 1u); i++)
+            last = (last + 15) & 15;
+        past = gone + (float)i < 1.0f - gone + (float)n;
+        s = past ? last : next;
+    }
+    give(s, k);
+    if (past)                            /* it has just been: it sounds now as well, so the hand hears what it did */
+        strike_one(s);
+    tell(s);
+    ui.pick = (int8_t)(want_stop ? next_on(s + 1) : s);
+    ui.tap = (int8_t)k;
+    ui.tap_at = plat_ms();
+}
+
 static void set_to(int id, int v)
 {
     const sk_par *q = par(id);
@@ -561,6 +730,18 @@ static void set_to(int id, int v)
         }
     } else if (id == U_BARS)
         ui.bars = v;
+    else if (id == U_HIT)
+        ui.pick = (int8_t)(v - 1);
+    else if (id == U_FOLLOW)
+        ui.follow = (uint8_t)v, send_hits();
+    else if (id == U_ITS) {
+        int d = v > ui.hits[ui.pick] + 1 ? 1 : -1;
+        while (v <= q->hi && !can_be_its(v))
+            v += d;
+        if (v > q->hi)                   /* none further on: it stays */
+            v = ui.hits[ui.pick] + 1, ui.edge = 1;
+        give(ui.pick, v - 1);
+    }
     else if (id == U_FAR || id == U_OTHER) {
         if (id == U_FAR)
             ui.now.far = (int16_t)v, ui.bars = 0;
@@ -579,7 +760,7 @@ static void set_to(int id, int v)
 static void turning(int id)              /* a hand has taken this dial: from here one OCT- takes it back */
 {
     if (ui.spun != id || since(ui.spun_at) > 1500) {
-        if ((id < T_CLOCK || id >= SK_DEEP) && id != U_BARS)
+        if ((id < T_CLOCK || id >= SK_DEEP) && id != U_BARS && id != U_HIT && id != U_FOLLOW)
             mark();
     }
     ui.spun = id;
@@ -683,7 +864,16 @@ static void button(int b)
         copy_set(&ui.was, &ui.now);
         note("THIS IS BEFORE NOW.  BLACK 2: HEAR IT", "");
         break;
-    case B_ARP: load(ui.at); break;
+    case B_ARP:
+        if (PAGE[ui.page].k[0] == U_HIT && !ui.save) {
+            mark();
+            for (s = 0; s < 16; s++)
+                ui.hits[s] = -1;
+            send_hits();
+            note("ALL HITS HAVE THE BAR'S SOUND.  OCT-: UNDO", "");
+        } else
+            load(ui.at);
+        break;
     case B_OCTDN: step_back(-1); break;
     case B_OCTUP: step_back(1); break;
     case B_SAVE: ui.save = (ui.save + 1) % 3; ui.turned = -1; ui.note[0] = 0; ui.redraw = 1; break;
@@ -698,7 +888,7 @@ static const char *const BTN_IS[14] = { "HOME", "ENV", "SEL", "FX", "LFO", "GLO"
 static const char *btn_says(int i)
 {
     static const char *const SAYS[14] = { "BIG FOUR", "THE HIT", "MADE OF", "ROOM", "HIT TO HIT", "KICK", "PATTERN", "UNDO", "REDO", "MARK", "RELOAD", "KEEP IT", "STOP", "KEYS" };
-    return BTN_AT[i] == B_PLAY && want_stop ? "START" : SAYS[i];
+    return BTN_AT[i] == B_PLAY && want_stop ? "START" : BTN_AT[i] == B_ARP && PAGE[ui.page].k[0] == U_HIT ? "CLEAR HITS" : SAYS[i];
 }
 
 #ifdef PLAT_WEB
@@ -721,11 +911,19 @@ const char *web_labels(void)
 {
     static char all[2048];
     char *b = all;
-    int i, seq = PAGE[ui.page].sect == S_SEQ && !ui.save;
+    int i, seq = ui.page < P_TAP - 1 && PAGE[ui.page].sect == S_SEQ && !ui.save, pick = ui.page == P_TAP - 1 && !ui.save, tap_in = ui.page == P_TAP && !ui.save;
     for (i = 0; i < 16; i++) {
         int full = (int)(set.used >> i & 1u), hit = (int)(ui.steps >> i & 1u);
-        b = put_who(b, 'w', i, seq ? hit + (int)(ui.hard >> i & 1u) : ui.save ? (ui.at == SM_SOUNDS + i ? 2 : full) : ui.at == i ? 2 : 1);
-        if (seq)
+        b = put_who(b, 'w', i, seq ? hit + (int)(ui.hard >> i & 1u) : ui.save ? (ui.at == SM_SOUNDS + i ? 2 : full) : (pick ? ui.pick == i : tap_in ? ui.hits[ui.pick] == i : ui.at == i) ? 2 : 1);
+        if (pick) {
+            b = put_s(put_n(b, i + 1, 0), "|");
+            if (hit && ui.hits[i] >= 0) {
+                char t[24];
+                put_value(t, U_ITS, ui.hits[i] + 1);
+                b = put_split(b, t);
+            } else
+                b = put_s(b, hit ? "BAR'S" : "-");
+        } else if (seq)
             b = put_s(put_n(b, i + 1, 0), !hit ? "|-" : ui.soft >> i & 1u ? "|SOFT" : ui.hard >> i & 1u ? "|LOUD" : "|HIT");
         else if (ui.save)
             b = put_s(b, ui.save == 1 ? "SAVE|HERE" : full ? "LOAD|YOURS" : "EMPTY");
@@ -753,7 +951,7 @@ const char *web_labels(void)
             b = put_s(put_s(put_who(b, 'b', BTN_AT[i], 1), btn_says(i)), "\n");
     b = put_s(put_who(b, 'e', EN_SELECT, 1), "PAGE\n");
     b = put_s(put_value(put_s(put_who(b, 'e', EN_ALGO, 1), "VARY: "), T_VARY, val(T_VARY)), "\n");
-    b = put_s(put_who(b, 'e', EN_PRESET, 1), "WHICH SOUND\n");
+    b = put_s(put_who(b, 'e', EN_PRESET, 1), pick || tap_in ? "ITS SOUND\n" : "WHICH SOUND\n");
     for (i = 0; i < 4; i++) {
         int id = PAGE[ui.page].k[i];
         b = put_who(b, 'e', EN_K1 + i, 1);
@@ -770,11 +968,11 @@ static void lights(void)
 {
     static const uint8_t WHITE[16] = PLAT_WHITE_KEYS, BLACK[11] = PLAT_BLACK_KEYS;
     uint32_t lit = 1u << (ui.save ? B_SAVE : SECT_BTN[PAGE[ui.page].sect]), keys = 0, dim = 0;
-    int k, struck = core.struck && core.now - core.last[(core.struck - 1u) % SM_HITS].at < P_SR / 20, s = shown_step, seq = PAGE[ui.page].sect == S_SEQ && !ui.save;
+    int k, struck = core.struck && core.now - core.last[(core.struck - 1u) % SM_HITS].at < P_SR / 20, s = shown_step, seq = PAGE[ui.page].sect == S_SEQ && ui.page != P_TAP && !ui.save, tap_in = ui.page == P_TAP && !ui.save;
     if (want_stop ? plat_ms() / 400u & 1u : s >= 0 && s % 4 == 0)
         lit |= 1u << B_PLAY;
     for (k = 0; k < 16; k++)
-        if (seq ? k == s : ui.save ? ui.at == SM_SOUNDS + k : ui.at == k)
+        if (seq ? k == s || (ui.page == P_TAP - 1 && k == ui.pick) : ui.save ? ui.at == SM_SOUNDS + k : tap_in ? ui.hits[ui.pick] == k : ui.at == k)
             keys |= 1u << WHITE[k];
         else if (seq ? ui.steps >> k & 1u : ui.save ? ui.save == 1 || (set.used >> k & 1u) : 1u)
             dim |= 1u << WHITE[k];
@@ -816,6 +1014,14 @@ static void input(void)
                     push();
                 } else
                     note("EMPTY.  NOTHING IS KEPT HERE YET", "");
+            } else if (ui.page == P_TAP)
+                tap(k);
+            else if (ui.page == P_TAP - 1) {
+                ui.pick = (int8_t)k;
+                ui.turned = -1;
+                tell(k);
+                if (want_stop)
+                    strike_one(k);
             } else if (PAGE[ui.page].sect == S_SEQ) {
                 uint32_t b = 1u << k;    /* off, a hit, a hard one, a soft one, off */
                 if (!(ui.steps & b))
@@ -834,7 +1040,17 @@ static void input(void)
                 load(k);
         }
     if (down >> BLACK[0] & 1u)
-        want_hits++;
+        strike_one(PAGE[ui.page].k[0] == U_HIT && !ui.save ? ui.pick : -1);
+    if (ui.tap >= 0 && (!(keys >> WHITE[ui.tap] & 1u) || ui.page != P_TAP || ui.save))
+        ui.tap = -1;
+    if (ui.tap >= 0 && !want_stop && since(ui.tap_at) > 220) {   /* held: the hits that come by take it too */
+        k = next_on((int)(core.step & 15u));
+        if (ui.hits[k] != ui.tap) {
+            give(k, ui.tap);
+            ui.pick = (int8_t)k;
+            tell(k);
+        }
+    }
     before = (int)(keys >> BLACK[1] & 1u);
     if (before != ui.before) {
         ui.before = (uint8_t)before;
@@ -876,7 +1092,9 @@ static void input(void)
         go(ui.page + (e > 0 ? 1 : -1));
     if ((e = plat_enc(EN_ALGO)) != 0)
         turn(T_VARY, e);
-    if ((e = plat_enc(EN_PRESET)) != 0) {
+    if ((e = plat_enc(EN_PRESET)) != 0 && PAGE[ui.page].k[0] == U_HIT && !ui.save)
+        turn(U_ITS, e);
+    else if (e != 0) {
         k = ui.at;
         do
             k = (k + (e > 0 ? 1 : SM_SOUNDS + OWN - 1)) % (SM_SOUNDS + OWN);
@@ -959,6 +1177,10 @@ static void draw_picture(void)
     for (i = 0; i < 16; i++) {           /* the bar: how loud, which side, how near */
         int32_t x = 15 * i, h;
         cv_rect(x + 1, PIC_H - 1, 13, 1, i == s ? CREAM : i % 4 ? RIM : SAND);
+        if (ui.hits[i] >= 0)             /* one with a sound of its own */
+            cv_rect(x + 1, PIC_H - 3, 13, 3, i == s ? CREAM : CUT_C);
+        if (PAGE[ui.page].k[0] == U_HIT && !ui.save && i == ui.pick)
+            cv_rect(x + 5, PIC_H - 21, 5, 3, CREAM);
         if (!(ui.steps >> i & 1u))
             continue;
         h = (int32_t)(13.0f * p_clamp(0.25f + 0.55f * ui.vel[i], 0.1f, 1.0f));
@@ -1025,6 +1247,8 @@ static const char *quiet(int id)         /* why turning it is not heard, or not 
         return "STOPPED.  BLACK KEY 1 HITS IT, PLAY STARTS";
     if (id == U_OTHER && !val(U_FAR) && !ui.bars)
         return "HEARD WHEN YOU TURN HOW FAR";
+    if (id == U_FOLLOW && !own_hits())
+        return "NO HIT HAS A SOUND OF ITS OWN YET";
     return 0;
 }
 
@@ -1045,7 +1269,10 @@ static void draw_line(void)
         wrap(X0, 17, 226, &FONT_XS, 14, s ? s : par(ui.turned)->say, s ? CUT_C : CREAM);
     } else {
         cv_text(X0, 2, &FONT_XS, PAGE[ui.page].say, CREAM);
-        put_value(put_s(t, "VARY IS ALWAYS ON ALGO: "), T_VARY, val(T_VARY));
+        if (PAGE[ui.page].k[0] == U_HIT)
+            put_s(put_n(put_s(t, "WITH THEIR OWN: "), own_hits(), 0), " OF 16.  ARP CLEARS");
+        else
+            put_value(put_s(t, "VARY IS ALWAYS ON ALGO: "), T_VARY, val(T_VARY));
         cv_text(X0, 19, &FONT_XS, t, SAND);
     }
     cv_blit(0, Y_LINE);
@@ -1239,6 +1466,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "changed")) *got = ui.changed;
     else if (!strcmp(what, "still")) *got = core.still;
     else if (!strcmp(what, "frozen")) *got = core.frozen;
+    else if (!strcmp(what, "owned")) *got = core.owned;
+    else if (!strcmp(what, "own-tone")) *got = core.own[ui.pick][0];
     else if (!strcmp(what, "touch")) *got = (int)(1000.0f * core.touch[0][0]);
     else if (!strcmp(what, "wide")) *got = too_wide();
     else if (!strcmp(what, "sound")) *got = (int)out_sound;

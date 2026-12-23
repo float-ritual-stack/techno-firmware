@@ -209,14 +209,22 @@ void sm_turn(sm_set *s, int p, int v)
 #define V(p) ((float)c->v[p])
 #define SHARE(p) (0.01f * (float)c->v[p])
 
+/* a big room rings longer than a small one with the same walls: TIME is SIZE 100's. o: a sound's own values */
+#define O(p) ((float)o[(p) - T_OWN])
+static void walls(sk_core *c, const int16_t *o)
+{
+    float size = 0.01f * O(T_SIZE);
+    k_tile_set(&c->tile, O(T_BLUR), O(T_TIME) * p_sqrt(size), size, O(T_DULL), 0.01f * O(T_RING), 0.01f * O(T_SWAY));
+}
+
 static void hear(sk_core *c)
 {
     int i;
     for (i = 0; i < T_NOWN; i++)
         c->v[T_OWN + i] = (int16_t)sm_value(&c->set, T_OWN + i);
     c->level = 0.84f * k_gain(0.1f * V(T_LEVEL));
-    /* a big room rings longer than a small one with the same walls: TIME is SIZE 100's */
-    k_tile_set(&c->tile, V(T_BLUR), V(T_TIME) * p_sqrt(SHARE(T_SIZE)), SHARE(T_SIZE), V(T_DULL), SHARE(T_RING), SHARE(T_SWAY));
+    walls(c, c->v + T_OWN);
+    c->moved = 0;
 }
 
 static void kick_set(sk_core *c)
@@ -359,7 +367,23 @@ void sm_steps(sk_core *c, uint32_t hits, uint32_t soft, uint32_t hard)
     c->soft = (uint16_t)soft;
     c->hard = (uint16_t)hard;
 }
-void sm_hit(sk_core *c) { c->hit = 1; }
+void sm_hit(sk_core *c, int step)
+{
+    c->hit = 1;
+    c->hit_step = (int8_t)step;
+}
+void sm_hits(sk_core *c, const int16_t (*own)[T_NOWN], uint32_t owned, int follow)
+{
+    int s, i;
+    for (s = 0; s < 16; s++)
+        for (i = 0; i < T_NOWN; i++)
+            c->own[s][i] = own[s][i];
+    c->owned = (uint16_t)owned;
+    c->follow = (uint8_t)follow;
+    if (c->moved)
+        hear(c);
+}
+static const int16_t *sound_of(const sk_core *c, uint32_t s) { return c->owned >> s & 1u ? c->own[s] : c->v + T_OWN; }
 void sm_only(sk_core *c, int what, int still) { c->only = (uint8_t)what; c->still = (uint8_t)still; }
 void sm_stop(sk_core *c, int stop)
 {
@@ -378,33 +402,43 @@ static float lean(const sk_core *c, int what, uint32_t s)
     return c->still ? 0.0f : SHARE(T_VARY) * (0.75f * c->touch[what][s] + w);
 }
 
-static void strike(sk_core *c, uint32_t s, float force)
+static void strike(sk_core *c, uint32_t s, float force, const int16_t *o)   /* o: the sound it has */
 {
     kh_vals v;
     sm_hit_t *u = &c->last[c->struck % SM_HITS];
     uint32_t i = ++c->voice & 1u;
     float db = force < 0.0f ? -5.0f : force > 0.0f ? 2.0f : 0.0f, vel, side, wet, far, dry, l, r;
     /* LOUD +- and TONE +- lower than any of the sounds has them: the pattern's loud and soft go too, and what they do to the tone. So 0 is none */
-    float acc = c->v[T_VLOUD] < 45 ? V(T_VLOUD) * (1.0f / 45.0f) : 1.0f, bright = c->v[T_VTONE] < 25 ? V(T_VTONE) * (0.45f / 25.0f) : 0.45f;
+    float acc = o[T_VLOUD - T_OWN] < 45 ? O(T_VLOUD) * (1.0f / 45.0f) : 1.0f, bright = o[T_VTONE - T_OWN] < 25 ? O(T_VTONE) * (0.45f / 25.0f) : 0.45f;
     db *= acc;
-    db += 0.1f * V(T_VLOUD) * lean(c, TW_LOUD, s);
+    db += 0.1f * O(T_VLOUD) * lean(c, TW_LOUD, s);
     db = p_clamp(db, -26.0f, 7.0f);
     vel = k_gain(db);
-    side = p_clamp(1.15f * SHARE(T_VSIDE) * lean(c, TW_SIDE, s), -1.0f, 1.0f);
+    side = p_clamp(1.15f * (0.01f * O(T_VSIDE)) * lean(c, TW_SIDE, s), -1.0f, 1.0f);
     /* a soft one is duller and shorter too, as a hand's is */
-    v.tone = V(T_TONE) * k_semis(0.1f * V(T_VTONE) * lean(c, TW_TONE, s) + bright * db);
-    v.length = p_clamp(V(T_LENGTH) * p_exp2(1.5f * SHARE(T_VLENGTH) * lean(c, TW_LENGTH, s) + 0.045f * db), 5.0f, 600.0f);
-    v.soft = V(T_SOFT);
-    v.fall = SHARE(T_FALL);
-    v.narrow = SHARE(T_NARROW);
-    v.metal = SHARE(T_METAL);
-    v.grit = SHARE(T_GRIT);
-    v.ping = SHARE(T_PING);
+    v.tone = O(T_TONE) * k_semis(0.1f * O(T_VTONE) * lean(c, TW_TONE, s) + bright * db);
+    v.length = p_clamp(O(T_LENGTH) * p_exp2(1.5f * (0.01f * O(T_VLENGTH)) * lean(c, TW_LENGTH, s) + 0.045f * db), 5.0f, 600.0f);
+    v.soft = O(T_SOFT);
+    v.fall = (0.01f * O(T_FALL));
+    v.narrow = (0.01f * O(T_NARROW));
+    v.metal = (0.01f * O(T_METAL));
+    v.grit = (0.01f * O(T_GRIT));
+    v.ping = (0.01f * O(T_PING));
     /* further away: less of the hit, and of the room not so much less */
-    far = 1.7f * SHARE(T_VWET) * lean(c, TW_WET, s) - 0.16f * SHARE(T_VFAR) * db;
+    far = 1.7f * (0.01f * O(T_VWET)) * lean(c, TW_WET, s) - 0.16f * (0.01f * O(T_VFAR)) * db;
     far = p_clamp(far, -2.5f, 2.5f);
-    dry = SHARE(T_DRY) * p_exp2(-far);
-    wet = 2.0f * SHARE(T_ROOM) * p_exp2(0.6f * far);
+    dry = (0.01f * O(T_DRY)) * p_exp2(-far);
+    wet = 2.0f * (0.01f * O(T_ROOM)) * p_exp2(0.6f * far);
+    if (o != c->v + T_OWN) {             /* as loud beside the bar's own as the two are beside the kick */
+        /* (and a dull room takes more from a bright one: 1.5 dB an octave, fitted to all the sounds in each other's rooms. Then within 1.6 dB, mostly) */
+        l = k_gain(0.1f * (O(T_LEVEL) - V(T_LEVEL)) + (c->follow ? 0.0f : 1.5f * lg2(O(T_DULL) / V(T_DULL))));
+        dry *= l;
+        wet *= l;
+    }
+    if (c->follow ? o != c->v + T_OWN || c->moved : 0) {
+        walls(c, o);
+        c->moved = o != c->v + T_OWN;
+    }
     kh_strike(&c->h[i], &v, vel);
     k_pan(side, &l, &r);
     c->gl[i] = dry * l;
@@ -466,7 +500,7 @@ static void clock(sk_core *c)
             kick(c);
         if (c->steps >> s & 1u) {
             float late = (s & 1u ? (0.02f * V(T_SWING) - 1.0f) * c->len : 0.0f) +
-                         0.001f * P_SR * V(T_VLATE) * p_clamp(0.5f * (lean(c, TW_LATE, s) + (c->still ? 0.0f : 0.75f * p_clamp(SHARE(T_VARY), 0.0f, 1.0f))), 0.0f, 1.0f);
+                         0.001f * P_SR * (float)sound_of(c, s)[T_VLATE - T_OWN] * p_clamp(0.5f * (lean(c, TW_LATE, s) + (c->still ? 0.0f : 0.75f * p_clamp(SHARE(T_VARY), 0.0f, 1.0f))), 0.0f, 1.0f);
             c->wait = (int32_t)(late * (1.0f / (float)K_TICK));
             c->wait_step = s;
             c->wait_force = c->soft >> s & 1u ? -1.0f : c->hard >> s & 1u ? 1.0f : 0.0f;
@@ -474,7 +508,7 @@ static void clock(sk_core *c)
     }
     c->due -= (float)K_TICK;
     if (c->wait >= 0 && c->wait-- == 0)
-        strike(c, c->wait_step, c->wait_force);
+        strike(c, c->wait_step, c->wait_force, sound_of(c, c->wait_step));
 }
 
 static void tick(sk_core *c)
@@ -486,7 +520,7 @@ static void tick(sk_core *c)
     clock(c);
     if (c->hit) {
         c->hit = 0;
-        strike(c, c->step & 15u, 1.0f);
+        strike(c, c->hit_step < 0 ? c->step & 15u : (uint32_t)c->hit_step, 1.0f, c->hit_step < 0 ? c->v + T_OWN : sound_of(c, (uint32_t)c->hit_step));
     }
     for (i = 0; i < K_TICK; i++)
         c->dry[i] = l[i] = r[i] = 0.0f;

@@ -2,7 +2,7 @@
 # and back; BEFORE, the parts alone, all alike; the kick on, off, another; a bar kept; undo; saving a sound; the steps; nothing clips.
 wait 3000
 expect sound 1
-expect reach 41
+expect reach 44
 expect wide 0
 expect at 1
 expect kick 1
@@ -457,3 +457,107 @@ expect kick 0
 expect wide 0
 expect clips 0
 expect bad 0
+# HIT BY HIT: a white key picks a hit, PRESET gives it a sound; the bar's own sound does not change
+tapkey w0
+tap SEQ
+tap SEQ
+wait 100
+expect page 12
+expect owned 0
+tapkey w4
+expect hit 5
+shot hit-by-hit.png
+turn PRESET 11
+wait 200
+expect its-sound 11
+expect owned 16
+expect own-tone 1300
+expect tone 3700
+expect at 1
+# past LONG DROP, which is HAT GREMLIN as a hit
+turn PRESET 6
+wait 200
+expect its-sound 18
+tap OCT-
+wait 100
+expect owned 0
+tap OCT+
+wait 100
+expect its-sound 18
+# another sound for the bar: the hit keeps its own
+tap HOME
+tapkey w1
+wait 200
+expect at 2
+expect owned 16
+# saved with it, gone with another sound, back when it is loaded
+tap SAVE
+tapkey w5
+wait 200
+tap SEQ
+tap SEQ
+tap ARP
+wait 200
+expect owned 0
+tap SAVE
+tap SAVE
+tapkey w5
+wait 300
+expect owned 16
+expect its-sound 18
+shot hit-by-hit-two.png
+tap HOME
+tapkey w0
+wait 200
+expect owned 0
+# TAP THEM IN: stopped, one after the other, and a hit that was off comes on
+tap SEQ
+turn K1 2
+turn K1 -8
+expect pattern 0
+tapkey w0
+tapkey w0
+tapkey w0
+wait 200
+expect steps 65534
+tap SEQ
+tap SEQ
+expect page 13
+tap PLAY
+wait 200
+turn K1 -16
+expect hit 1
+tapkey w10
+tapkey w9
+tapkey w10
+wait 200
+expect owned 7
+expect steps 65535
+expect hit 4
+# held while it plays: every hit that comes by, all sixteen in the end
+tap PLAY
+key 21 down
+wait 2600
+shot tap-them-in.png
+key 21 up
+wait 200
+expect owned 65535
+expect own-tone 1700
+turn K3 1
+wait 2000
+expect its-room 1
+tap ARP
+wait 200
+expect owned 0
+turn K3 -1
+tap HOME
+expect wide 0
+expect clips 0
+expect bad 0
+reboot
+wait 300
+tap SAVE
+tap SAVE
+tapkey w5
+wait 300
+expect owned 16
