@@ -453,8 +453,8 @@ static int pick(sk_core *c, int here)
         float w = (float)(c->bar - c->since[l]) + 1.0f, r = p_rndf(&c->rng);   /* (drawn for each: a held one does not shift the rest) */
         if ((c->here_to[l] > 0.5f) != here || !with_night(c, l))
             continue;
-        if (here && (l == c->anchor || (is_low(l) && lows < 2)))
-            continue;                    /* something low is always left */
+        if (here && (l == L_KICK || l == c->anchor || (is_low(l) && lows < 2)))
+            continue;                    /* the kick, once it has come, is only a hand's to send away; without it, something low is left */
         if (!here && l == L_WALL && n < 4)
             continue;                    /* the wall needs something to lean on */
         w *= 0.35f + r;
@@ -472,7 +472,7 @@ static const int8_t FIRST[] = { L_KICK, L_HATS, L_WALL, L_TABLA, L_REACH, L_SOUL
 
 static void plan(sk_core *c)
 {
-    static const int8_t STAY[4] = { L_KICK, L_INSECTS, L_KICK, L_SUB };
+    static const int8_t STAY[4] = { L_SUB, L_INSECTS, L_SUB, L_SOUL };
     int n = count(c), most = (int)whole(c->val[G_CROWD]), i;
     c->next_in = 1;
     c->next_l = -1;
@@ -482,7 +482,7 @@ static void plan(sk_core *c)
     if (!c->ebb && n >= most) {          /* full: it thins out, down to a low mark, with one that stays */
         c->ebb = 1;
         c->anchor = STAY[p_rnd(&c->rng) & 3u];
-        c->low = (uint8_t)(1 + most / 4 + (int)(p_rnd(&c->rng) % 3u));
+        c->low = (uint8_t)(2 + most / 4 + (int)(p_rnd(&c->rng) % 2u));
     }
     if (c->ebb && n <= (c->low < most ? c->low : most - 1))
         c->ebb = 0;

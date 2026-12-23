@@ -822,10 +822,20 @@ static void draw_keep(void)
 
 static const char *verb(int l, int in)
 {
-    return l == L_HATS || l == L_INSECTS ? in ? " COME" : " GO" : in ? " COMES" : " GOES";
+    return l == L_HATS || l == L_INSECTS ? in ? " COME" : " DRIFT OUT" : in ? " COMES" : " DRIFTS OUT";
 }
 
-/* what the tide does next: "WALL GOES. IN 3 BARS: TABLA" */
+/* the layer the tide is taking away just now, or -1: said in so many words, or it is taken for something a hand did */
+static int leaving(void)
+{
+    int l, last = -1;
+    for (l = 0; l < NL; l++)
+        if (want[NA_P(l, V_IN)] == IN_NIGHT && core.here_to[l] < 0.5f && core.here[l] > 0.01f && (last < 0 || core.since[l] >= core.since[last]))
+            last = l;
+    return last;
+}
+
+/* what the tide does: "TABLA DRIFTS OUT. IT WILL BE BACK", or "WALL COMES. IN 3 BARS: TABLA COMES" */
 static void put_tide(char *b)
 {
     int l, n = core.next_l;
@@ -835,10 +845,13 @@ static void put_tide(char *b)
         return;
     }
     *b = 0;
+    if ((l = leaving()) >= 0) {
+        put_s(put_s(put_s(b, LAYER_OF[l]), verb(l, 0)), l == L_HATS || l == L_INSECTS ? ". THEY COME BACK" : ". IT COMES BACK");
+        return;
+    }
     for (l = 0; l < NL; l++) {
-        float d = core.here_to[l] - core.here[l];
-        if (d > 0.01f || d < -0.01f) {
-            b = put_s(put_s(b, LAYER_OF[l]), verb(l, d > 0.0f));
+        if (core.here_to[l] - core.here[l] > 0.01f) {
+            b = put_s(put_s(b, LAYER_OF[l]), verb(l, 1));
             b = put_s(b, ". ");
             break;
         }
@@ -909,8 +922,9 @@ static void draw_low(void)
     for (l = 0; l < NL; l++) {           /* the ten, as they stand: how much of it is here, and whose it is */
         int32_t x = 24 * l + 2, w = near(20.0f * core.here[l]);
         int mine = want[NA_P(l, V_IN)] != IN_NIGHT, moving = core.here_to[l] != core.here[l];
+        int out = !mine && core.here_to[l] < 0.5f && core.here[l] > 0.01f;   /* the tide is taking it: its name blinks amber */
         ink in = ink_of(l, comes(l) ? 1.0f : 0.45f);
-        cv_text(x + (20 - text_w(&FONT_T, SHORT[l])) / 2, 1, &FONT_T, SHORT[l], comes(l) || core.here[l] > 0.0f ? solid(in) : C_GRAY);
+        cv_text(x + (20 - text_w(&FONT_T, SHORT[l])) / 2, 1, &FONT_T, SHORT[l], out ? (plat_ms() / 500u & 1u ? C_OPEN : C_GRAY) : comes(l) || core.here[l] > 0.0f ? solid(in) : C_GRAY);
         cv_rect(x, 13, 20, 3, C_LINE);
         cv_rect(x, 13, w, 3, solid(in));
         if (moving && (plat_ms() / 250u & 1u))
@@ -951,6 +965,8 @@ static void draw_low(void)
                 put_s(put_s(t, "GLO AGAIN: "), GLO[(ui.glo + 1) % NGLO]);
         } else if (want_solo)
             put_s(put_s(t, LAYER_OF[want_solo - 1]), " ALONE. EDIT: ALL OF THEM");
+        else if (want[G_NIGHT] && leaving() >= 0)
+            put_s(put_n(put_s(t, "THE TIDE DID THAT, NOT YOU. KEY "), leaving() + 1, 0), " KEEPS IT");
         else if (want[NA_P(ui.layer, V_IN)] != IN_NIGHT)
             put_s(put_s(t, LAYER_OF[ui.layer]), " IS YOURS. HOLD ITS KEY: THE TIDE'S");
         else

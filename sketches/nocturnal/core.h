@@ -4,7 +4,7 @@
  *   LAYERS   ten, each with a fixed pattern that never changes by itself: insects, kick, sub, hats, wall, reach, tabla, dembow,
  *            soul, melody. The script's kick steps a beat at a time through [1,0,0,0], so it lands once a bar: kept.
  *   NIGHT    what brings them and takes them. First the script's order, then for ever: it fills up to CROWD, thins out one at
- *            a time, and fills again in another order. One of the low, steady ones stays through each thinning. The wall never
+ *            a time, and fills again in another order. The kick, once it has come, stays: only a hand sends it away. One more stays through each thinning. The wall never
  *            stays long. Nothing cuts in: a layer comes up over FADE bars, from far off (dull, and more echo than itself).
  *   IN       a layer is the night's, or a hand put it there (HERE, AWAY): then the night leaves it alone.
  *   WANDER   one movement for each layer pushes any one of its values around where its dial stands; it starts as the script's slow
