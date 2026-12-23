@@ -7,7 +7,7 @@
 #include <stdint.h>
 
 #define FL_FULL 8300000.0f               /* a sketch's app_render at MASTER 4096: this is full scale */
-#define FL_FAR 0xFFFFFFFFu
+#define SCENE_FAR 0xFFFFFFFFu
 #define FL_LO 70                         /* the tempos that all of them can play, BPM */
 #define FL_HI 140
 
@@ -29,7 +29,7 @@ typedef struct {
     /* the audio interrupt's */
     void (*panic)(void);
     void (*render)(int32_t *lr, uint32_t n, uint32_t master);
-    uint32_t (*to_line)(int beats);      /* how many samples until its next beat (1) or bar (4) begins; FL_FAR: not within a 16th */
+    uint32_t (*to_line)(int beats);      /* how many samples until its next beat (1) or bar (4) begins; SCENE_FAR: not within a 16th */
     void (*from_bar)(void);              /* the next sample it renders is the first of its next bar */
     int (*tempo)(void);
     void (*set_tempo)(int bpm);

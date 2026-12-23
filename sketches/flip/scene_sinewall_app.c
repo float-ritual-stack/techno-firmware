@@ -30,7 +30,7 @@ static uint32_t to_line(int beats)
 {
     uint32_t left = 0u - core.ph, last = beats == 4 ? 15u : 3u;
     if ((core.s & last) != last || !left)
-        return FL_FAR;
+        return SCENE_FAR;
     return (left - 1u) / core.inc;
 }
 
@@ -54,6 +54,7 @@ static void set_key(int k)
 
 static const uint8_t DROP[] = { 0, 1, 15, 33, 178, 180, 192, 194, 219, 221, 223, 236 };
 #ifndef PLAT_HOST
+#undef app_expect
 #define app_expect 0
 #endif
 const scene SCENE_SINEWALL = { "SINE WALL", { 255, 40, 60 }, 4, 1, DROP, app_init, app_ui_init, app_frame, app_input_only, enter, leave, rec, where,

@@ -50,7 +50,7 @@ static uint32_t to_line(int beats)       /* the clock turns over on the line's f
     if (core.stopped)
         return 0;
     if ((core.step & last) != last || !left)
-        return FL_FAR;
+        return SCENE_FAR;
     return (left - 1u) / core.inc;
 }
 
@@ -78,6 +78,7 @@ static void set_key(int k)
 
 static const uint8_t DROP[] = { 0, 1, 15, 16, 155, 156, 182, 183, 219, 221, 223, 238 };
 #ifndef PLAT_HOST
+#undef app_expect
 #define app_expect 0
 #endif
 const scene SCENE_WOE = { "WOE", { 255, 170, 60 }, 2, 0, DROP, app_init, app_ui_init, app_frame, app_input_only, enter, leave, rec, where,

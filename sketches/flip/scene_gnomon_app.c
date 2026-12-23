@@ -49,7 +49,7 @@ static uint32_t to_line(int beats)       /* the sample that finds the blade at o
     uint32_t turn = 0x20000000u * (uint32_t)beats, at = core.blade & (turn - 1u), left = turn - at;
     if (at < core.inc)
         return 0;
-    return left > 0x08000000u ? FL_FAR : (left + core.inc - 1u) / core.inc;
+    return left > 0x08000000u ? SCENE_FAR : (left + core.inc - 1u) / core.inc;
 }
 
 static void from_bar(void)               /* two bars are a turn */
@@ -71,6 +71,7 @@ static void set_key(int k)
 
 static const uint8_t DROP[] = { 0, 1, 2, 18, 20, 22, 135, 152, 179, 181, 219, 221 };   /* empty on all its pages (so far) */
 #ifndef PLAT_HOST
+#undef app_expect
 #define app_expect 0
 #endif
 const scene SCENE_GNOMON = { "GNOMON", { 60, 180, 235 }, 2, 0, DROP, app_init, app_ui_init, app_frame, app_input_only, enter, leave, rec, where,
