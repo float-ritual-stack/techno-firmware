@@ -24,6 +24,7 @@ audio{width:100%}img{width:100%;border-radius:4px}pre{font-size:12px;overflow-x:
         echo "&middot; published $(esc < "$d/published.txt")</small></p>"
         echo "<a class=big href='$n/'>Play it</a>"
         [ -f "$d/install/index.html" ] && echo " <a class=big href='$n/install/'>Install on your FM-1</a>"
+        [ -f "$d/takes/index.html" ] && echo " <a class=big href='$n/takes/'>Compare the takes</a>"
         for f in "$d"/*.fwsc; do [ -f "$f" ] && echo " <a class=big href='$n/$(basename "$f")' download>dev firmware (.fwsc, FM-1_201900)</a>"; done
         if [ -f "$d/install/index.html" ]; then
             prod=$(grep -o '"product": *"[^"]*"' "$d/install/index.html" | head -1 | sed 's/.*"\([^"]*\)"$/\1/')
