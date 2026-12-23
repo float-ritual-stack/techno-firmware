@@ -7,8 +7,7 @@
    "by": "Claude Opus 5.6"
   },
   "sinewall": {
-   "by": "Claude Opus 5.6",
-   "says": "play the sinewave .. omg yaaass"
+   "by": "Claude Opus 5.6"
   },
   "nocturnal": {
    "by": "Claude Opus 5.6"
@@ -81,7 +80,6 @@
      "line": "Heavy strings, swinging crackle and a kick you can pull away and bring back.",
      "url": "../underpass/",
      "when": "2026-12-12",
-     "says": "that sounds better",
      "links": [
       [
        "Same Room",
@@ -110,8 +108,7 @@
      "line": "Dusk insects, booty wobble, a wall of sine, a breakbeat climb, a tropical melt. Mutates each time round.",
      "url": "https://claude.ai/artifact/M4g9zaHSFDaKPNb8oKkwYw",
      "by": "Claude",
-     "when": "2026-09-26",
-     "says": "much yes"
+     "when": "2026-09-26"
     },
     {
      "id": "pixel-eden",
