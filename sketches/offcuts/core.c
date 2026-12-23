@@ -341,6 +341,8 @@ static void load(sk_core *c, const oc_state *s, float bars)
     for (i = 0; i < KB_N; i++)
         *(volatile float *)&c->st.base[i] = s->base[i];
     c->st.home = s->home;
+    for (l = 0; l < OC_LANES; l++)
+        c->smears |= K_CUT[oc_cut_of(c, l)].voice == KV_HISS;
     settle(c);
 }
 
@@ -360,6 +362,7 @@ static void groove_over(sk_core *c)
 void oc_load(sk_core *c, const oc_state *s)
 {
     remember(c);
+    c->smears = 0;
     load(c, s, 1.0f);
     c->will.op = E_NONE;
     c->anchor = KL_LOW;
@@ -446,6 +449,8 @@ void oc_set(sk_core *c, int id, int v)
         return;
     was = c->st.v[id];
     set(c, id, v, 0.0f);
+    if (id >= G_N && (id - G_N) % L_N == L_CUT && K_CUT[oc_cut_of(c, (id - G_N) / L_N)].voice == KV_HISS)
+        c->smears = 1;
     if (id == G_CROWD && v > 0 && oc_grooves(c))   /* more, says the hand: then it is over */
         groove_over(c);
     if (id >= G_N)
@@ -634,7 +639,8 @@ static uint32_t read_at(const sk_core *c, int l, uint32_t n, float *late)
 /* does a cut hiss: noise let through in slabs, or noise that takes its time to go. A click is not a hiss */
 static int hisses(int cut)
 {
-    return K_CUT[cut].voice == KV_WALL || (K_CUT[cut].voice == KV_GRAIN && K_CUT[cut].v[KG_LENGTH] >= 55);
+    return K_CUT[cut].voice == KV_WALL || (K_CUT[cut].voice == KV_GRAIN && K_CUT[cut].v[KG_LENGTH] >= 55) ||
+           (K_CUT[cut].voice == KV_HISS && K_CUT[cut].v[KY_LENGTH] >= 100);
 }
 
 /* DUST on every 16th is not there on every 16th: it breathes over eight bars, and in the last of them it holds its breath. HITS to the
@@ -823,9 +829,18 @@ static void crowd(sk_core *c, float bars)
     }
 }
 
+/* The cuts the editor picks from. SMEAR's hats came later: until a hand picks one they are not among them, so that the reels go on as
+ * they always have. They are the last of their lane */
+static int choice(const sk_core *c, int l)
+{
+    int n = k_cut_count(l), f = k_cut_first(l);
+    while (!c->smears && n > 1 && K_CUT[f + n - 1].voice == KV_HISS)
+        n--;
+    return n;
+}
 static int another(sk_core *c, int l, int p)  /* another cut, or pattern that fits */
 {
-    int n = bin(l, p), now = c->st.v[OC_ID(l, p)], i, k = now;
+    int n = p == L_CUT ? choice(c, l) : bin(l, p), now = c->st.v[OC_ID(l, p)], i, k = now;
     for (i = 0; i < 24; i++) {
         k = (int)(roll(c, 60u + (uint32_t)i) * (float)n);
         if (p == L_CUT && hisses(k_cut_first(l) + k) && (hisses(oc_cut_of(c, l)) || roll(c, 110u + (uint32_t)i) < 0.3f))
@@ -1358,7 +1373,7 @@ static void props(sk_core *c, int l, float at)
     oc_deck *d = &q->deck[q->on];
     const int16_t *v = &c->st.v[OC_ID(l, 0)];
     const k_voice *k = &K_VOICE[K_CUT[d->cut].voice];
-    static const uint8_t LONG[KV_N] = { 4, KB_LENGTH, KR_LENGTH, KM_LENGTH, KU_LENGTH, KG_LENGTH, KP_LENGTH, KD_LENGTH, KT_RING, KZ_LENGTH, 7, KW_LENGTH, KS_LENGTH };   /* which prop is how long it lasts */
+    static const uint8_t LONG[KV_N] = { 4, KB_LENGTH, KR_LENGTH, KM_LENGTH, KU_LENGTH, KG_LENGTH, KP_LENGTH, KD_LENGTH, KT_RING, KZ_LENGTH, 7, KW_LENGTH, KS_LENGTH, KY_LENGTH };   /* which prop is how long it lasts */
     int i, w = v[L_DAT] - 1;
     if (q->wait_cut)
         return;
@@ -1409,7 +1424,7 @@ static int deck_run(sk_core *c, int l, int k, k_env *e)   /* 0: it added nothing
     k_hit h;
     int heard = 0;
     for (i = 0; i < K_TICK; i++)
-        c->tl[i] = c->tr[i] = 0.0f;
+        c->tl[i] = c->tr[i] = c->sr[i] = 0.0f;
     for (;;) {
         int first = -1, j;
         for (j = 0; j < OC_NDUE; j++)
@@ -1421,7 +1436,8 @@ static int deck_run(sk_core *c, int l, int k, k_env *e)   /* 0: it added nothing
                 e->floor = c->fb + pos;
                 e->wet = c->wet + pos;
             }
-            heard |= l ? vo->run(&d->s, d->v, e, c->tl + pos, c->tr + pos, to - pos) : kx_run(&c->kick[k].k, &c->kick[k].v, c->tl + pos, to - pos, 0u);
+            heard |= vo->run == kv_hiss_run ? kv_hiss_in(&d->s, c->tl + pos, c->tr + pos, c->sr + pos, to - pos) :
+                     l ? vo->run(&d->s, d->v, e, c->tl + pos, c->tr + pos, to - pos) : kx_run(&c->kick[k].k, &c->kick[k].v, c->tl + pos, to - pos, 0u);
         }
         pos = to;
         if (first < 0)
@@ -1456,7 +1472,7 @@ static void make(sk_core *c)
     static const float NORM[OC_LANES] = { 1.3f, 1.6f, 6.0f, 4.0f, 4.0f, 5.0f };
     const int16_t *g = c->st.v;
     uint32_t i;
-    int l, k, need = 0;
+    int l, k, need = 0, own_room;
     float at, x, a, w, lid, face, loud;
     k_env e;
     if (!c->stopped) {
@@ -1505,6 +1521,7 @@ static void make(sk_core *c)
             need |= l == KL_LOW && K_CUT[d->cut].voice == KV_RUMBLE;
             if (!deck_run(c, l, k, &e))
                 continue;                /* (most decks, most of the time) */
+            own_room = K_CUT[d->cut].voice == KV_HISS;   /* it says itself how much of it goes to the room */
             /* its level: a straight line over the tick */
             g0 = d->g * d->amp * q->gain * (1.0f - push * c->duck);
             w = d->g * d->amp * (q->gain + (gain - q->gain) * ((float)K_TICK / 256.0f)) * (1.0f - push * c->duck * 0.9949f);
@@ -1516,7 +1533,7 @@ static void make(sk_core *c)
                 x = k_abs(m);
                 top = x > top ? x : top;
                 c->ein[i] += se * m;
-                c->rin[i] += ro * m;
+                c->rin[i] += ro * (own_room ? y * c->sr[i] : m);
                 if (l) {
                     c->lb[i] += yl;
                     c->rb[i] += yr;

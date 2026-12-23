@@ -34,6 +34,7 @@ from, a level, a look); a **phrase** is when it is struck, written as text; a **
 | `k_low.h` | KICK, BASS, RUBBER, MURK, RUMBLE |
 | `k_kick.h` | The same KICK opened up: BEND, GLUE, SQUARE, FOLD, GROWL, SKIN, DARK, SHUT, NOISE, SHAPE, DRIFT, and a soft or a hard touch. With those at 0 it is `k_low.h`'s, sample for sample. `sketches/thump` plays it |
 | `k_hiss.h` | One small airy hit: noise, thin metal, grains or a drop, in a band, with a front edge as soft as you like. Made to be heard through `k_tile.h`. `sketches/smear` plays it |
+| `k_smear.h` | HISS: `k_hiss.h` as a voice of the kit, with SMEAR's touch per 16th: no two hits alike, the same line all the same. It can say how much of each hit a room should get (`kv_hiss_in`) |
 | `k_tile.h` | A tiled basement for such hits: reflections that thicken and thin over up to 120 ms so there is no front edge, a small dull room that sways, two bare walls. Its two sides share next to nothing. 98 KB of pool |
 | `k_top.h` | GRAIN (clicks, hats, shakers, brushes), PING (pips, bells, skins), DRIP, METAL (sixteen ducts, pipes and sheets), BUZZ |
 | `k_air.h` | HUM, WALL (noise in slabs), STRINGS |

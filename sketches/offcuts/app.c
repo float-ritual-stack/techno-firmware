@@ -615,7 +615,7 @@ static int wake(int id)
         { KV_GRAIN, KG_AT, KG_BODY, 90, "BODY WAS AT 0: IT IS UP NOW" },
     };
     /* the dial of each voice that is heard best as it moves: from 1, in KV_ order */
-    static const uint8_t PLAIN[KV_N] = { 5, 3, 2, 4, 2, 1, 2, 2, 4, 6, 4, 1, 3 };
+    static const uint8_t PLAIN[KV_N] = { 5, 3, 2, 4, 2, 1, 2, 2, 4, 6, 4, 1, 3, 1 };
     const int16_t *g = core.st.v, *v;
     int l = (id - G_N) / L_N, p = (id - G_N) % L_N;
     uint32_t i;
