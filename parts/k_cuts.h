@@ -156,6 +156,7 @@ typedef struct {
 #define WOE_ 206, 222, 110
 #define NOCT_ 188, 176, 255
 #define UNDER_ 226, 200, 156
+#define THUMP_ 255, 110, 90
 static const k_cut K_CUT[] = {
     /* the floor */
     { "HEARTBEAT", "SINE WALL", KV_KICK, KL_FLOOR, LK_BAR, SINE_, -73, { 64, 460, 130, 0, 400, 45, 2000, 10 } },
@@ -164,7 +165,7 @@ static const k_cut K_CUT[] = {
     { "BUNKER", "GNOMON", KV_KICK, KL_FLOOR, LK_EMBER, GNOM_, -78, { 228, 450, 13, 35, 730, 40, 2200, 10 } },
     { "SHYPHT", "WOE", KV_KICK, KL_FLOOR, LK_BLOCKS, WOE_, -74, { 120, 400, 40, 0, 550, 18, 1800, 10 } },
     { "NIGHT WALK", "NOCTURNAL", KV_KICK, KL_FLOOR, LK_DISC, NOCT_, -80, { 150, 410, 40, 0, 890, 25, 4000, 15 } },
-    { "SIMMER", "THUMP", KV_KICK, KL_FLOOR, LK_EMBER, 255, 110, 90, -112, { 116, 375, 74, 40, 430, 50, 1800, 30 } },   /* lf1m's, 2026-12-23: what else it has is in sketches/offcuts/kick.h */
+    { "SIMMER", "THUMP", KV_KICK, KL_FLOOR, LK_EMBER, THUMP_, -112, { 116, 375, 74, 40, 430, 50, 1800, 30 } },   /* lf1m's, 2026-12-23; the rest of it is in sketches/offcuts/kick.h. Its level is set by hand: kit_level says -85, too loud in OFFCUTS */
     /* low */
     { "ONE LINE", "SWEATBOX", KV_BASS, KL_LOW, LK_RAMP, SWEAT_, -157, { 0, 130, 190, 22, 35, 20, 3, 40 } },
     { "LATEX", "WOE", KV_RUBBER, KL_LOW, LK_BLOCKS, WOE_, -180, { 12, 140, 200, 260, 130, 60, 100, 0 } },
