@@ -28,7 +28,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "fade", "%", "HOW FAR THE PARTS SINK AND COME BACK OVER THE KICK", 0, 100, 60, 0, FREE },
     { "fade.bars", "", "HOW LONG A PART TAKES TO GO AND COME BACK", 4, 64, 24, 0, FREE },
     { "tide.bars", "", "HOW LONG THE TIDE TAKES", 1, 64, 16, 0, NEEDS(W_TIDE, 0, 1500) },
-    { "drop.bars", "", "HOW MANY BARS THE KICK STAYS AWAY", 0, 16, 4, 0, NEEDS(D_EVERY, 99, 8) },
+    { "drop.bars", "", "HOW MANY BARS THE KICK STAYS AWAY", 0, 16, 0, 0, NEEDS(D_EVERY, 99, 8) },
     { "drop.every", "", "HOW OFTEN IT GOES", 4, 64, 16, 0, NEEDS(D_BARS, 0, 4) },
     { "drop.sub", "%", "THE LONG LOW HIT AS THE FLOOR GOES", 0, 200, 100, 0, NEEDS(D_BARS, 4, 12) },
 
