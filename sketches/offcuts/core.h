@@ -10,6 +10,10 @@
  *             LEAST and MOST lanes, so it takes away as often as it adds. It never takes the floor. What a hand has touched it
  *             leaves alone for 16 bars; one lane is the anchor, and stays as it is for some 40. It listens too: when what is in is
  *             hardly there it lifts it, and it never trims what plays little already
+ *   BIG FOUR  CROWD, MELT, SINK, FAR: each moves several values at once and the floor too (or brings lanes in), so that it is heard
+ *             whatever plays; each can wander by itself, on slow waves, the kick or the editor's cuts. After lf1m, 2026-12-23: "macro
+ *             controls that control a few parramatrs at once - and then being able to like, have an envvelope or lfo or something
+ *             modulate the values of those". At 0 and not wandering they change nothing, to the sample
  *   HANDOVER  a new cut does not start: the old one's hits go to it, a few more each bar */
 #ifndef CORE_H
 #define CORE_H
@@ -24,17 +28,19 @@
 #define SK_MEM_FLOATS (KR_SPACE_FLOATS + KR_LOW_FLOATS)
 #define OC_LANES KL_N
 
-enum { G_LESS, G_BEND, G_LID, G_ECHO,    /* the four the renderer turns */
-       G_TEMPO, G_KEY, G_SWING, G_DIRT, G_ETIME, G_AGAIN, G_ETONE, G_ROOM, G_RTIME, G_RTONE, G_HEAD, G_STUT, G_REPT,
+enum { G_CROWD, G_MELT, G_SINK, G_FAR,   /* the big four: each moves several things, the floor too, so that it is heard whatever is in */
+       G_MOVE, G_MBARS = G_MOVE + 4, G_MSHAPE, G_APART,   /* how far each of them wanders by itself; in how many bars, how, and how unalike */
+       G_BEND, G_FILT, G_TEMPO, G_KEY, G_SWING, G_DIRT, G_ECHO, G_ETIME, G_AGAIN, G_ETONE, G_ROOM, G_RTIME, G_RTONE, G_HEAD, G_STUT, G_REPT,
        G_OFTEN, G_LEAST, G_MOST, G_NERVE, G_FADE, G_N };
-enum { L_CUT, L_PHRASE, L_LEVEL, L_SEND, L_ROOM, L_TURN, L_LOOP, L_TRIM, L_EVERY, L_SPLIT, L_LOOSE, L_ACCENT, L_TIE, L_TO, L_OPENS, L_PUSH,
+enum { L_CUT, L_PHRASE, L_LEVEL, L_SEND, L_ROOM, L_TURN, L_LOOP, L_HITS, L_EVERY, L_SPLIT, L_LOOSE, L_ACCENT, L_TIE, L_TO, L_OPENS, L_PUSH,
        L_DAT, L_DEPTH, L_DBARS, L_DSHAPE, L_V, L_N = L_V + K_PROPS };
 #define OC_NV (G_N + OC_LANES * L_N)
 #define OC_ID(lane, p) (G_N + (lane) * L_N + (p))
 
+#define OC_WHOLE 17                      /* LOOP: as long as the pattern is */
 enum { T_FREE, T_WITH, T_GAPS, T_AFTER, T_NTIE };
 enum { H_STRAIGHT, H_SLANT, H_SINE, H_TEAR, H_NHEAD };
-enum { D_SINE, D_RAMP, D_STEPS, D_WALK, D_NSHAPE };
+enum { D_SINE, D_RAMP, D_STEPS, D_WALK, D_NSHAPE, D_KICK = D_NSHAPE, D_CUTS, D_NMOVE };   /* the last two only for the big four */
 enum { MV_EIGHTH = 1, MV_SIXTEENTH = 2, MV_BACK = 4, MV_UNDER = 8, MV_ONLY = 16 };   /* held keys */
 
 typedef struct {                         /* all that a reel is, and all that undo brings back */
@@ -86,7 +92,16 @@ struct sk_core {
     p_svf_k lid_k;
     p_svf lid[2];
     float lid_hz, env, glue, eout, rout, under;
+    p_svf_k thin_k;
+    p_svf thin[2];
+    float thin_by;                       /* FILTER to the left: how far, 0..1 */
     p_dc dc[2];
+    /* the big four as they are now, -1..1: where they were put, and how far they have wandered */
+    float mac[4], cuts;                  /* cuts: 1 at each of the editor's, and down from there */
+    int32_t mhand[4];                    /* 16ths until one a hand has turned wanders again */
+    p_svf_k floor_k;
+    p_svf floor_f;
+    float floor_by;
     /* moves */
     uint32_t mv, mv_at;
     uint8_t solo;                        /* MV_ONLY: the lane that stays with the floor */
@@ -122,6 +137,7 @@ int oc_undo(sk_core *c);
 void oc_stop(sk_core *c, int stop);
 int oc_shows(const sk_core *c, int lane, int step, k_read_t *o);   /* its tape, this bar: 0 nothing, 1 a hit, 2 one that is trimmed away */
 int oc_fits(int cut, int phrase);
+int oc_is_long(int cut);                 /* held rather than struck: it has no hits to thin, tie or loop */
 void oc_copy(oc_state *to, const oc_state *from);
 static inline int oc_cut_of(const sk_core *c, int lane) { return k_cut_first(lane) + c->st.v[OC_ID(lane, L_CUT)]; }
 static inline int oc_phrase_of(const sk_core *c, int lane) { return k_phrase_first(lane) + c->st.v[OC_ID(lane, L_PHRASE)]; }

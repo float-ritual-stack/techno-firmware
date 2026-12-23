@@ -214,7 +214,7 @@ static void kv_metal_strike(void *s, const float *v, const k_env *e, const k_hit
     q->sh = 1.0f;
     q->loose = LOOSE[kind];
     k_pan(k_side(h, v[KT_WIDE], 31u), &q->l, &q->r);
-    t->thud += h->vel * 0.008f * v[KT_HAND];   /* the hand itself */
+    t->thud += h->vel * 0.008f * v[KT_HAND] * (v[KT_HAND] > 100.0f ? 1.0f + 0.07f * (v[KT_HAND] - 100.0f) : 1.0f);   /* the hand itself */
     t->tl = q->l;
     t->tr = q->r;
     t->tc = p_op_coef(p_clamp(2.4f * with, 80.0f, 5000.0f));
