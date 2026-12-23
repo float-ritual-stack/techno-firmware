@@ -387,7 +387,15 @@ shot groove-keys.png
 tapkey b10
 wait 300
 expect groove 3
+# pressed again on the way up, and once more: what left is all back in the end
+tapkey b10
+wait 500
+expect groove 2
+tapkey b10
+wait 300
+expect groove 3
 wait 20000
 expect groove 0
+expect in 4
 expect clips 0
 expect bad 0
