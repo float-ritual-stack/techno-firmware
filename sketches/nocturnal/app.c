@@ -6,7 +6,8 @@
  *   BLACK 1..3    while held: drown it, thin it, smear it into the echo.   The last: back to before the night was changed
  *   SELECT        picks a layer (SEL steps on);  ALGO: how many the tide brings;  PRESET: walks the six nights as they came
  *   HOME ENV LFO FX   one page each, for the picked layer: its first four values, its other four, what moves it, its echo
- *   GLO           four pages, one after the other: speed, the tide, the echo, what is changed
+ *   GLO           five pages, one after the other: speed, the tide, how it evolves, the echo, what is changed
+ * What EVOLVE has done to a value is on its dial, the number in amber; a hand turning it goes on from there, and SAVE keeps it so.
  *   EDIT          the picked layer alone;  PLAY: the tide stands still, and again: it has every layer back
  * The head has the page buttons by name, the one that is open lit. A layer that is away comes in when one of its dials is turned.
  * After a while without a hand the picture has the whole screen.
@@ -24,6 +25,8 @@ static float sk_buf[2u * APP_BLOCK];
 static volatile int16_t want[NP];        /* the main loop's values */
 static volatile int16_t applied[NP];     /* what the audio side last sent the core */
 static volatile int32_t want_solo, want_hold;
+static volatile uint8_t want_plain[NP], want_fresh;   /* a hand on a value, another night: what EVOLVE did is undone */
+static volatile uint32_t want_seed;
 static int32_t applied_solo, applied_hold;
 static volatile int32_t shown_step = -1;
 static volatile uint32_t out_sound, out_clips, out_bad;
@@ -36,17 +39,19 @@ static struct {
     int16_t base[NSLOT];                 /* which of the core's each was made from */
     int16_t slot[NSLOT][NP];
 } set;
+#define NG_1 13                          /* the values of the whole there were in the first two builds: theirs still load */
+#define NP_1 (NP - NG + NG_1)
 
 /* ------------------------------------------------------------------- pages --- */
 enum { S_HOME, S_ENV, S_LFO, S_FX, S_GLO, NSECT };
-enum { GLO_SPEED, GLO_TIDE, GLO_ECHO, GLO_CHANGED, NGLO };
+enum { GLO_SPEED, GLO_TIDE, GLO_EVOLVE, GLO_ECHO, GLO_CHANGED, NGLO };
 static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_ENV, B_LFO, B_FX, B_GLO };
 static const char *const SECT[NSECT] = { "HOME", "ENV", "LFO", "FX", "GLO" };
-static const char *const GLO[NGLO] = { "SPEED", "THE TIDE", "THE ECHO", "CHANGED" };
+static const char *const GLO[NGLO] = { "SPEED", "THE TIDE", "EVOLVE", "THE ECHO", "CHANGED" };
 static const char *const LAYER_OF[NL] = { "INSECTS", "KICK", "SUB", "HATS", "WALL", "REACH", "TABLA", "DEMBOW", "SOUL", "MELODY" };
 static const char *const SHORT[NL] = { "INS", "KIK", "SUB", "HAT", "WAL", "REA", "TAB", "DEM", "SOU", "MEL" };
 static const uint8_t GLO_P[NGLO - 1][4] = {
-    { G_TEMPO, G_SWING, G_DARK, G_DUCK }, { G_CROWD, G_PACE, G_FADE, G_FAR }, { G_ECHO, G_ETIME, G_EDAMP, G_EBLUR },
+    { G_TEMPO, G_SWING, G_DARK, G_DUCK }, { G_CROWD, G_PACE, G_FADE, G_FAR }, { G_EVOLVE, G_CHAPTER, G_GUEST, 255 }, { G_ECHO, G_ETIME, G_EDAMP, G_EBLUR },
 };
 static const uint8_t RGB_OF[NL][3] = {   /* the script's palettes: insects, body, wall, reach, resolve */
     { 0, 220, 80 }, { 140, 80, 220 }, { 200, 100, 255 }, { 170, 190, 200 }, { 255, 40, 30 },
@@ -62,12 +67,13 @@ static struct {
     uint32_t held_at, hand_at;           /* the last time anything was touched */
     int32_t turned;                      /* the value being turned, or -1 */
     uint32_t turned_at, note_at, spun_at, pic_at, low_at;
-    int32_t spun, mid, live;
+    int32_t spun, mid;
+    uint32_t live;
     float speed, owed;
     int32_t at, base;                    /* the night we are on: 0..5 a key's, or -1; and which of the core's it was made from */
     int16_t was[NP];
     int32_t was_at, was_base;
-    uint8_t edited, was_ok, was_edited, redraw, full;
+    uint8_t edited, was_ok, was_edited, redraw, full, sown;
     char note[40];
     uint32_t seen[NL];                   /* the strikes, as the picture noticed them */
     struct { uint32_t s; int8_t note; float pan; } ev[NL][NEV];
@@ -83,16 +89,36 @@ static int dial(int k)
 {
     static const uint8_t V[S_GLO][4] = { { V_LEVEL, V_A, V_B, V_C }, { V_D, V_E, V_F, V_G }, { V_AT, V_DEPTH, V_EVERY, V_SHAPE }, { V_SEND, 0, 0, 0 } };
     if (ui.sect == S_GLO)
-        return ui.glo == GLO_CHANGED ? -1 : GLO_P[ui.glo][k];
+        return ui.glo == GLO_CHANGED || GLO_P[ui.glo][k] == 255 ? -1 : GLO_P[ui.glo][k];
     if (ui.sect == S_FX && k)
         return k == 1 ? G_ETIME : k == 2 ? G_ECHO : G_DARK;
     return NA_P(ui.layer, V[ui.sect][k]);
 }
 
+/* what p stands at, as it is heard: its dial, or where EVOLVE has it */
+static int stands(int p)
+{
+    float v = want[p] == applied[p] && core.evo[p] != 0.0f ? na_heard(&core, p) : (float)want[p];
+    return hold_in(p, (int)(v < 0.0f ? v - 0.5f : v + 0.5f));
+}
+
+static int set_load(void)
+{
+    int size = plat_store_size(OBJ_SETTINGS), old = (int)sizeof set - 2 * NSLOT * (NP - NP_1), k, p;
+    int16_t *all = set.slot[0];
+    if ((size != (int)sizeof set && size != old) || plat_store_load(OBJ_SETTINGS, &set, sizeof set) != size || set.magic != SET_MAGIC)
+        return 0;
+    if (size == old)                     /* spread out in place, from the end */
+        for (k = NSLOT - 1; k >= 0; k--)
+            for (p = NP - 1; p >= 0; p--)
+                set.slot[k][p] = p >= NG ? all[k * NP_1 + p - NG + NG_1] : p >= NG_1 ? (int16_t)SK_PAR[p].def : all[k * NP_1 + p];
+    return 1;
+}
+
 void app_init(void)
 {
     int k, p;
-    if (plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC) {
+    if (!set_load()) {
         set.magic = SET_MAGIC;
         set.at = set.spare = 0;
         for (k = 0; k < NSLOT; k++) {
@@ -121,8 +147,20 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     uint32_t i, done = 0;
     float gain = (float)master_q12 * (1.0f / 4096.0f) * 8300000.0f;   /* MASTER: full scale is 2^23 */
     int p;
+    if (want_seed) {
+        na_seed(&core, want_seed);
+        want_seed = 0;
+    }
+    if (want_fresh) {
+        want_fresh = 0;
+        na_fresh(&core);
+    }
     for (p = 0; p < NP; p++) {
         int16_t w = want[p];
+        if (want_plain[p]) {
+            want_plain[p] = 0;
+            na_plain(&core, p);
+        }
         if (w != applied[p]) {
             applied[p] = w;
             sk_deep(&core, p, w);
@@ -314,6 +352,7 @@ static void recall(int k)                /* a kept night */
 {
     int p;
     remember();
+    want_fresh = 1;
     for (p = 0; p < NP; p++)
         want[p] = set.slot[k][p];
     ui.at = k;
@@ -331,6 +370,7 @@ static void walk(int e)                  /* the six as they came, a detent each 
         return;
     }
     remember();
+    want_fresh = 1;
     for (p = 0; p < NP; p++)
         want[p] = (int16_t)na_night(n, p);
     ui.at = -1;
@@ -346,6 +386,7 @@ static void back(void)                   /* to before the night was changed; aga
         note("NOTHING TO GO BACK TO", "");
         return;
     }
+    want_fresh = 1;
     for (p = 0; p < NP; p++) {
         int16_t v = want[p];
         want[p] = ui.was[p];
@@ -361,7 +402,7 @@ static void keep(int k)
     char t[4];
     int p;
     for (p = 0; p < NP; p++)
-        set.slot[k][p] = want[p];
+        set.slot[k][p] = (int16_t)stands(p);   /* as it is heard now */
     set.base[k] = (int16_t)ui.base;
     set.at = (int16_t)k;
     ui.at = k;
@@ -448,7 +489,7 @@ static int32_t quick(int p, int32_t e)
 
 static void turn(int p, int32_t e)
 {
-    int v, l = p < 0 ? -1 : layer_of(p);
+    int v, at, l = p < 0 ? -1 : layer_of(p);
     char t[48], u[24];
     ui.scr = SCR_PAGE;
     if (p < 0) {
@@ -457,19 +498,21 @@ static void turn(int p, int32_t e)
     }
     if (p == ui.spun && plat_ms() - ui.spun_at > 150u)
         ui.mid = 0;
-    v = na_step(p, want[p], quick(p, e));
+    at = stands(p);
+    v = na_step(p, at, quick(p, e));
     if (l >= 0 && want[NA_P(l, V_IN)] == IN_NIGHT && !comes(l))      /* a hand on it: it is wanted here */
         put_in(l, IN_HERE);
-    if (p == ui.mid && !want[p])
+    if (p == ui.mid && !at)
         return;                          /* still the spin that stopped in the middle */
     ui.mid = 0;
-    if (SK_PAR[p].lo < 0 && ((v < 0 && want[p] > 0) || (v > 0 && want[p] < 0)))
+    if (SK_PAR[p].lo < 0 && ((v < 0 && at > 0) || (v > 0 && at < 0)))
         v = 0, ui.mid = p;               /* a spin stops in the middle, until the hand rests */
     ui.turned = p;
     ui.turned_at = plat_ms();
     ui.redraw = 1;
-    if (v == want[p])
+    if (v == at)
         return;
+    want_plain[p] = 1;                   /* (the audio side undoes first, then sets) */
     want[p] = (int16_t)v;
     ui.edited = 1;
     put_name(t, p, 1);
@@ -533,6 +576,10 @@ static void input(void)
     for (k = 3; k < 10; k++)
         if (down >> BLACK[k] & 1u)
             note("NOTHING ON THIS KEY", "");
+    if (any && !ui.sown) {               /* the first touch comes when it comes: no two evenings run the same course */
+        ui.sown = 1;
+        want_seed = now | 1u;
+    }
     if (any)
         ui.hand_at = now;
     if (want[G_NIGHT])
@@ -711,6 +758,14 @@ static void scene(int32_t h)
                 dot(cx + i, cy + k - i - l, in); dot(cx - i, cy + k - i - l, in);
             }
     }
+    /* a guest: far off, high up */
+    if (core.g_amp[0] > 0.01f && !want_solo) {
+        a = p_clamp(core.g_amp[0] * 2.0f, 0.0f, 1.0f);
+        x = near(120.0f + 150.0f * core.g_pan);
+        k = near(H * (0.10f - 0.07f * a)) + 1;
+        circle(x, near(0.17f * H), k, ink_of(L_HATS, 0.7f * a));
+        circle(x, near(0.17f * H), 2 * k, ink_of(L_HATS, 0.3f * a));
+    }
     /* the insects */
     for (i = 0; i < 15 && see.here[L_INSECTS] > 0.0f; i++) {
         a = see.here[L_INSECTS] * (0.35f + 0.2f * turnf(81u, 0.16f * (float)i));
@@ -836,10 +891,24 @@ static int leaving(void)
 }
 
 /* what the tide does: "TABLA DRIFTS OUT. IT WILL BE BACK", or "WALL COMES. IN 3 BARS: TABLA COMES" */
+static int news(void) { return want[G_NIGHT] && core.news && core.bar - core.news_bar < 4u ? core.news : NEWS_NONE; }
+
 static void put_tide(char *b)
 {
+    static const char *const NEWS[] = { "", "EVERY NOTE MOVES. THE ROOT IS ", "THE KICK COMES EVERY ", "IT GETS DARKER", "IT OPENS UP A LITTLE", "THE ECHO SWELLS",
+        "THE ECHO DRIES UP", "FEWER LAYERS FOR A WHILE", "MORE LAYERS FOR A WHILE", "THE SUB CHANGES SHAPE", "SOMEONE KNOCKS ON A FAR PIPE", "SOMETHING DRIPS NEXT DOOR",
+        "THE VISITOR LEAVES" };
+    static const char *const NOTE[12] = { "F", "G FLAT", "G", "A FLAT", "A", "B FLAT", "B", "C", "D FLAT", "D", "E FLAT", "E" };
     int l, n = core.next_l;
     uint32_t in = core.next_bar - core.bar;
+    if (news()) {
+        b = put_s(b, NEWS[news()]);
+        if (news() == NEWS_ROOT)
+            put_s(b, NOTE[((int)(core.root + 24.5f)) % 12]);
+        if (news() == NEWS_KICK)
+            put_bars(b, 4 * (int)(core.val[NA_P(L_KICK, KIK_EVERY)] + 0.5f));
+        return;
+    }
     if (!want[G_NIGHT]) {
         put_s(b, "THE TIDE STANDS STILL. PLAY: IT MOVES");
         return;
@@ -965,6 +1034,8 @@ static void draw_low(void)
                 put_s(put_s(t, "GLO AGAIN: "), GLO[(ui.glo + 1) % NGLO]);
         } else if (want_solo)
             put_s(put_s(t, LAYER_OF[want_solo - 1]), " ALONE. EDIT: ALL OF THEM");
+        else if (news())
+            put_s(t, "IT EVOLVES BY ITSELF. GLO 3: HOW MUCH");
         else if (want[G_NIGHT] && leaving() >= 0)
             put_s(put_n(put_s(t, "THE TIDE DID THAT, NOT YOU. KEY "), leaving() + 1, 0), " KEEPS IT");
         else if (want[NA_P(ui.layer, V_IN)] != IN_NIGHT)
@@ -1002,7 +1073,7 @@ static void draw_dials(void)
         int32_t cx = 30 + 60 * k;
         if (p < 0)
             continue;
-        at = at_of(p, (float)want[p]);
+        at = at_of(p, (float)stands(p));
         put_label(t, p);
         cv_text(cx - text_w(&FONT_T, t) / 2, 0, &FONT_T, t, hot ? C_WHITE : C_GRAY);
         for (i = 0; i <= 135; i++)
@@ -1017,15 +1088,24 @@ static void draw_dials(void)
                 dial_dot(cx, 28, i, 31, 1, C_OPEN);
             dial_dot(cx, 28, at_of(p, core.val[p]), 25, 5, C_OPEN);
         }
-        put_value(t, p, want[p]);
-        cv_text(cx - text_w(&FONT_XS, t) / 2, 44, &FONT_XS, t, want[p] == na_night(ui.base, p) ? C_HI : C_WHITE);   /* white: changed */
+        if (stands(p) != want[p])        /* where the hand left it */
+            dial_dot(cx, 28, at_of(p, (float)want[p]), 31, 3, C_GRAY);
+        put_value(t, p, stands(p));
+        cv_text(cx - text_w(&FONT_XS, t) / 2, 44, &FONT_XS, t, stands(p) != want[p] ? C_OPEN : want[p] == na_night(ui.base, p) ? C_HI : C_WHITE);   /* white: changed */
     }
     cv_blit(0, Y_DIAL);
 }
 
+/* the dark behind it all has a tint of its own for each root */
+static uint16_t room(void)
+{
+    int r = (int)(core.root + (core.root < 0.0f ? -0.5f : 0.5f));
+    return r == 0 ? C_BLACK : r == -2 ? RGB(0, 8, 24) : r == 3 ? RGB(0, 16, 16) : r == -4 ? RGB(16, 0, 24) : r == 5 ? RGB(16, 12, 0) : RGB(20, 0, 10);
+}
+
 static void draw_top(void)
 {
-    cv_begin(240, H_HEAD + H_PIC, C_BLACK);
+    cv_begin(240, H_HEAD + H_PIC, ui.scr == SCR_SAVE || (ui.sect == S_GLO && ui.glo == GLO_CHANGED) ? C_BLACK : room());
     if (ui.scr == SCR_SAVE)
         draw_keep();
     else if (ui.sect == S_GLO && ui.glo == GLO_CHANGED)
@@ -1046,7 +1126,7 @@ static void draw_full(void)              /* nobody's hands on it: the picture al
     char t[64];
     int k;
     for (k = 0; k < 2; k++) {
-        cv_begin(240, 120, C_BLACK);
+        cv_begin(240, 120, room());
         cv_oy = -120 * k;
         scene(240);
         if (k) {
@@ -1072,7 +1152,8 @@ void app_ui_init(void)
 void app_frame(void)
 {
     uint32_t now;
-    int k, sum = 0, full;
+    int k, full;
+    uint32_t sum = 0;
     input();
     now = plat_ms();
     ann_tick(now);
@@ -1100,8 +1181,8 @@ void app_frame(void)
     }
     draw_top();
     for (k = 0; k < 4; k++)
-        if (dial(k) >= 0 && moves(dial(k)))
-            sum = sum * 137 + at_of(dial(k), core.val[dial(k)]) + 1;
+        if (dial(k) >= 0)
+            sum = sum * 137u + (uint32_t)( (moves(dial(k)) ? at_of(dial(k), core.val[dial(k)]) : 0) + 3 * stands(dial(k)) + 1);
     if (ui.redraw || sum != ui.live) {
         ui.live = sum;
         draw_dials();
@@ -1153,6 +1234,14 @@ int app_expect(const char *what, int *got)
         *got = ui.layer + 1;
     else if (!strcmp(what, "full"))
         *got = ui.full;
+    else if (!strcmp(what, "root"))
+        *got = (int)core.root;
+    else if (!strcmp(what, "chapters"))
+        *got = (int)core.chaps;
+    else if (!strcmp(what, "strayed")) {
+        for (*got = 0, p = 0; p < NP; p++)
+            *got += core.evo[p] != 0.0f;
+    }
     else if (!strcmp(what, "here")) {
         for (*got = 0, l = 0; l < NL; l++)
             *got += core.here_to[l] > 0.5f;

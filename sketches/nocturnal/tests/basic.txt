@@ -3,7 +3,7 @@
 # picture takes the screen when nobody's hands are on it, every value can be reached, nothing clips.
 wait 2500
 expect sound 1
-expect reach 153
+expect reach 156
 expect base 0
 expect changed 0
 expect here 1
@@ -71,6 +71,12 @@ turn K2 -2
 wait 50
 expect pace 6
 shot tide.png
+tap GLO
+wait 50
+expect evolve 50
+shot evolve.png
+turn K4 1
+wait 50
 tap GLO
 turn K4 5
 wait 50
@@ -203,3 +209,43 @@ wait 1500
 expect at 16
 expect crowd 6
 expect clips 0
+# left alone at a quick pace, it evolves: a few bars to a chapter, and it says so. A hand goes on from where a value stands
+tapkey w10
+tap GLO
+tap GLO
+tap GLO
+spin K1 40
+wait 100
+spin K2 -20
+wait 16
+spin K2 -20
+wait 16
+spin K2 -20
+wait 16
+spin K2 -20
+wait 16
+spin K2 -20
+wait 60
+spin K2 3
+wait 9000
+shot news1.png
+wait 9000
+shot news2.png
+wait 14000
+shot news3.png
+wait 9000
+shot news4.png
+wait 30000
+shot news5.png
+tap FX
+wait 100
+shot strayed.png
+expect clips 0
+expect bad 0
+expect chapters 8
+expect strayed 10
+# and another night starts as it is written
+turn PRESET 1
+wait 60
+expect strayed 0
+expect root 0

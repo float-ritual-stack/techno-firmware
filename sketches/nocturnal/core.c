@@ -40,6 +40,9 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "fade", "BARS", "HOW LONG A LAYER TAKES TO COME OR GO", 1, 32, 6, 0, QUICK },
     { "far", "%", "HOW FAR OFF A LAYER IS WHEN IT STARTS TO COME", 0, 100, 70, 0, QUICK },
     { "night", "", "THE TIDE: WHETHER LAYERS COME AND GO BY THEMSELVES", 0, 1, 1, 0, QUICK },
+    { "evolve", "%", "HOW FAR IT STRAYS FROM THE DIALS OVER A LONG TIME", 0, 100, 50, 0, NEEDS(G_CHAPTER, -1, 1) },
+    { "chapter", "BARS", "HOW OFTEN SOMETHING LARGER CHANGES", 1, 256, 64, 0, FREE },
+    { "guest", "%", "THE FAR PIPE OR DRIP THAT VISITS LATE ON. 0: NOBODY", 0, 200, 100, 0, FREE },
 
     LAYER(L_INSECTS, "insects", 100, 40),
     TUNE(L_INSECTS, "insects", 0),
@@ -367,7 +370,7 @@ static void put(sk_core *c, int p, float v)
         break;
     case L_WALL:
         if (k == WAL_TUNE)
-            c->wal_inc = p_hz(F1 * semis(v));
+            c->wal_inc = p_hz(F1 * semis(v + c->root));
         if (k == WAL_DRIVE)
             c->wal_dr = 0.1f * v;
         if (k == WAL_MTONE)
@@ -378,7 +381,7 @@ static void put(sk_core *c, int p, float v)
             p_svf_set(&c->rea_f, v, 0.75f);
         if (k == REA_TUNE)
             for (i = 0; i < 5; i++)
-                c->rea_inc[i] = p_hz(REACH[i] * semis(v));
+                c->rea_inc[i] = p_hz(REACH[i] * semis(v + c->root));
         break;
     case L_MELODY:
         if (k == MEL_TONE)
@@ -388,15 +391,282 @@ static void put(sk_core *c, int p, float v)
     }
 }
 
+static int with_night(const sk_core *c, int l) { return (int)X(l, V_IN) == IN_NIGHT; }
+
+/* ------------------------------------------------------------------ evolve --- */
+float na_heard(const sk_core *c, int p) { return c->evo[p] != 0.0f ? na_moved(p, c->base[p], c->evo[p]) : c->base[p]; }
+
+static void stand(sk_core *c, int p)     /* p as it is with what has been done to it */
+{
+    int l = p < NG ? -1 : (p - NG) / NV;
+    if (l >= 0 && c->mv_on[l] == p)
+        put(c, p, na_moved(p, c->base[p], c->evo[p] + c->mv[l]));
+    else
+        put(c, p, na_heard(c, p));
+}
+
+void na_plain(sk_core *c, int p)
+{
+    if (c->evo[p] == 0.0f && c->evo_t[p] == 0.0f)
+        return;
+    c->evo[p] = c->evo_t[p] = 0.0f;
+    stand(c, p);
+}
+
+static void root_to(sk_core *c, float st)
+{
+    c->root = st;                        /* the others read it when they are struck */
+    stand(c, NA_P(L_WALL, WAL_TUNE));
+    stand(c, NA_P(L_REACH, REA_TUNE));
+}
+
+static void tell(sk_core *c, int news)
+{
+    if (news == NEWS_NONE)
+        return;
+    c->news = (uint8_t)news;
+    c->news_bar = c->bar;
+}
+
+void na_fresh(sk_core *c)
+{
+    int p;
+    for (p = 0; p < SK_DEEP; p++)
+        na_plain(c, p);
+    root_to(c, 0.0f);
+    c->news = NEWS_NONE;
+    c->g_to = 0.0f;
+    c->chaps = 0;
+    c->chap = c->bar + whole(c->val[G_CHAPTER]);
+}
+
+void na_seed(sk_core *c, uint32_t seed)
+{
+    p_rng_seed(&c->rng, seed * 7919u);
+    p_rng_seed(&c->erng, seed * 104729u);
+}
+
+/* the offset that puts p at v */
+static float part_of(const sk_core *c, int p, float v)
+{
+    return (steps_of(p_clamp(v, (float)SK_PAR[p].lo, (float)SK_PAR[p].hi)) - steps_of(c->base[p])) /
+           (steps_of((float)SK_PAR[p].hi) - steps_of((float)SK_PAR[p].lo));
+}
+
+static void at_once(sk_core *c, int p, float part)
+{
+    c->evo[p] = c->evo_t[p] = part;
+    stand(c, p);
+}
+
+static float stray(sk_core *c, float most) { return 0.02f * c->base[G_EVOLVE] * most * (2.0f * p_rndf(&c->erng) - 1.0f); }   /* most: at 50 % */
+
+/* how a layer can differ when it comes back: counts and pitches, each one of four steps from its dial, and parts of a dial either way */
+#define T4 0, -12, -7, -5                /* pitches that sit with the others: an octave, a fifth, a fourth under */
+static const struct { uint8_t p; int8_t by[4]; } STEP_OF[] = {
+    { NA_P(L_INSECTS, INS_HITS), { 0, -2, 1, 2 } }, { NA_P(L_INSECTS, INS_DHITS), { 0, -6, -2, -8 } }, { NA_P(L_INSECTS, INS_TUNE), { T4 } },
+    { NA_P(L_SUB, SUB_STEP), { 0, -5, 2, -3 } },
+    { NA_P(L_HATS, HAT_EVERY), { 0, 1, 3, 1 } }, { NA_P(L_HATS, HAT_PLAY), { 0, -30, -55, -15 } },
+    { NA_P(L_WALL, WAL_HITS), { 0, -5, -3, -10 } }, { NA_P(L_WALL, WAL_TUNE), { 0, 3, -2, 7 } },
+    { NA_P(L_REACH, REA_HITS), { 0, -4, -6, 2 } }, { NA_P(L_REACH, REA_TUNE), { T4 } }, { NA_P(L_REACH, REA_VOICES), { 0, -2, -1, 0 } },
+    { NA_P(L_TABLA, TAB_HITS), { 0, -2, 2, -1 } }, { NA_P(L_TABLA, TAB_NOTES), { 0, 2, 1, -1 } }, { NA_P(L_TABLA, TAB_TUNE), { 0, -5, -3, 2 } },
+    { NA_P(L_DEMBOW, KIK_EVERY), { 0, -2, -1, 0 } },
+    { NA_P(L_SOUL, SOU_EVERY), { 0, 1, 3, 1 } }, { NA_P(L_SOUL, SOU_TUNE), { T4 } },
+    { NA_P(L_MELODY, MEL_HITS), { 0, -1, 2, -2 } }, { NA_P(L_MELODY, MEL_NOTES), { 0, -1, 1, 3 } }, { NA_P(L_MELODY, MEL_EVERY), { 0, 2, -1, 1 } },
+    { NA_P(L_MELODY, MEL_TUNE), { T4 } },
+};
+static const struct { uint8_t p, most; } PART_OF[] = {   /* hundredths of the dial */
+    { NA_P(L_INSECTS, INS_LEN), 18 }, { NA_P(L_INSECTS, INS_FALL), 15 }, { NA_P(L_SUB, SUB_CUT), 12 }, { NA_P(L_SUB, SUB_DRIVE), 10 },
+    { NA_P(L_HATS, HAT_TONE), 10 }, { NA_P(L_HATS, HAT_LEN), 10 }, { NA_P(L_HATS, HAT_OPEN), 20 }, { NA_P(L_WALL, WAL_LEN), 15 },
+    { NA_P(L_WALL, WAL_DRIVE), 12 }, { NA_P(L_WALL, WAL_MTONE), 25 }, { NA_P(L_REACH, REA_CUT), 12 }, { NA_P(L_REACH, REA_LEN), 18 },
+    { NA_P(L_REACH, REA_GATE), 25 }, { NA_P(L_TABLA, TAB_LEN), 18 }, { NA_P(L_TABLA, TAB_BEND), 20 }, { NA_P(L_DEMBOW, KIK_START), 12 },
+    { NA_P(L_DEMBOW, KIK_LEN), 12 }, { NA_P(L_SOUL, SOU_ATT), 15 }, { NA_P(L_SOUL, SOU_WARM), 25 }, { NA_P(L_MELODY, MEL_TONE), 12 },
+    { NA_P(L_MELODY, MEL_LEN), 20 }, { NA_P(L_MELODY, V_SEND), 20 }, { NA_P(L_TABLA, V_SEND), 20 },
+};
+
+static void again(sk_core *c, int l)     /* l is about to come back, and nothing of it sounds: it may differ */
+{
+    uint32_t i;
+    float e = 0.013f * c->base[G_EVOLVE];
+    for (i = 0; i < sizeof STEP_OF / sizeof STEP_OF[0]; i++) {
+        int p = STEP_OF[i].p, by = STEP_OF[i].by[p_rnd(&c->erng) & 3u];
+        float dice = p_rndf(&c->erng);
+        if ((p - NG) / NV == l)
+            at_once(c, p, dice < e ? part_of(c, p, c->base[p] + (float)by) : 0.0f);
+    }
+    for (i = 0; i < sizeof PART_OF / sizeof PART_OF[0]; i++) {
+        float t = stray(c, 0.01f * (float)PART_OF[i].most);
+        if ((PART_OF[i].p - NG) / NV == l)
+            at_once(c, PART_OF[i].p, t);
+    }
+}
+
+static void comes_by(sk_core *c, int who)   /* a guest */
+{
+    static const uint8_t LOOP[4] = { 14, 22, 11, 13 };
+    c->guest = (uint8_t)who;
+    c->guest_loop = LOOP[p_rnd(&c->erng) & 3u];
+    c->g_pan = 1.2f * p_rndf(&c->erng) - 0.6f;
+    c->g_to = 1.0f;
+}
+
+/* the script's order: the insects are there already */
+static const int8_t FIRST[] = { L_KICK, L_HATS, L_WALL, L_TABLA, L_REACH, L_SOUL, L_DEMBOW, L_MELODY };
+#define NFIRST ((int)sizeof FIRST)
+
+static int turned(sk_core *c, int theme) /* one thing changes; what it was */
+{
+    static const int8_t ROOT[6] = { 0, -2, 3, -4, 5, -5 };
+    float x, was;
+    int p;
+    switch (theme) {
+    case 0:
+        x = (float)ROOT[p_rnd(&c->erng) % 6u];
+        if (x == c->root || x - c->root > 5.5f || c->root - x > 5.5f)
+            x = c->root == 0.0f ? -2.0f : 0.0f;   /* never far at once: home first */
+        root_to(c, x);
+        return NEWS_ROOT;
+    case 1:                              /* fewer layers, down to about half; after fewer, as many as there were */
+        if (c->stage < NFIRST)
+            return NEWS_NONE;            /* they are still arriving */
+        was = c->val[G_CROWD];
+        x = c->base[G_CROWD];
+        if (was >= x)
+            x = p_clamp(x * (1.0f - 0.01f * c->base[G_EVOLVE] * (0.4f + 0.6f * p_rndf(&c->erng))), x < 4.0f ? x : 4.0f, x);
+        at_once(c, G_CROWD, part_of(c, G_CROWD, (float)whole(x)));
+        return c->val[G_CROWD] < was ? NEWS_FEWER : c->val[G_CROWD] > was ? NEWS_MORE : NEWS_NONE;
+    case 2:
+        x = c->evo[G_DARK];
+        c->evo_t[G_DARK] = stray(c, 0.17f);
+        return c->evo_t[G_DARK] > x ? NEWS_DARKER : NEWS_OPENER;
+    case 3:                              /* the kick: twice as often, half as often, or as its dial says. It never leaves */
+        if (!with_night(c, L_KICK))
+            return NEWS_NONE;
+        p = NA_P(L_KICK, KIK_EVERY);
+        was = c->val[p];
+        x = c->base[p];
+        if (x > 3.5f && was == 0.5f * x && p_chance(&c->erng, 0.4f))
+            x = 0.25f * x;               /* a bar, half a bar, a beat: it can go on that way */
+        else if (was == x)
+            x = x > 1.5f && (x > 3.5f || p_chance(&c->erng, 0.5f)) ? 0.5f * x : 2.0f * x;
+        at_once(c, p, part_of(c, p, (float)whole(x)));
+        c->evo_t[NA_P(L_KICK, KIK_START)] = stray(c, 0.08f);
+        c->evo_t[NA_P(L_KICK, KIK_LEN)] = stray(c, 0.09f);
+        return c->val[p] != was ? NEWS_KICK : NEWS_NONE;
+    case 4:
+        x = c->evo[G_ECHO];
+        c->evo_t[G_ECHO] = stray(c, 0.2f);
+        c->evo_t[G_EDAMP] = stray(c, 0.12f);
+        c->evo_t[G_EBLUR] = stray(c, 0.3f);
+        return c->evo_t[G_ECHO] > x ? NEWS_WETTER : NEWS_DRIER;
+    case 5:
+        if (!with_night(c, L_SUB))
+            return NEWS_NONE;
+        c->evo_t[NA_P(L_SUB, SUB_CUT)] = stray(c, 0.16f);
+        c->evo_t[NA_P(L_SUB, SUB_DRIVE)] = stray(c, 0.1f);
+        c->evo_t[NA_P(L_SUB, SUB_PULL)] = stray(c, 0.12f);
+        return NEWS_SUB;
+    default:
+        if (c->chaps < 4u || c->g_to > 0.0f || c->g_in > 0.0f || c->val[G_GUEST] <= 0.0f)
+            return NEWS_NONE;
+        comes_by(c, p_chance(&c->erng, 0.5f) ? GUEST_PIPE : GUEST_DRIP);
+        return c->guest == GUEST_PIPE ? NEWS_PIPE : NEWS_DRIP;
+    }
+}
+
+static void chapters(sk_core *c)         /* each bar's start */
+{
+    uint32_t len = whole(c->val[G_CHAPTER]);
+    int n;
+    if (c->val[G_NIGHT] < 0.5f || c->base[G_EVOLVE] < 0.5f) {
+        c->chap = c->bar + len;
+        return;
+    }
+    if ((int32_t)(c->chap - c->bar) > (int32_t)len)       /* CHAPTER turned down: sooner */
+        c->chap = c->bar + len;
+    if ((int32_t)(c->bar - c->chap) < 0 || (c->bar % 4u && len >= 4u))
+        return;                          /* and only where four bars begin */
+    c->chap = c->bar + len;
+    c->chaps++;
+    if (c->g_to > 0.0f && p_chance(&c->erng, 0.6f)) {
+        c->g_to = 0.0f;
+        tell(c, NEWS_ALONE);
+    }
+    for (n = p_chance(&c->erng, 0.01f * c->base[G_EVOLVE]) ? 2 : 1; n; n--) {   /* the themes in turn, now and then one is passed over */
+        c->theme = (uint8_t)((c->theme + 1u + (p_rnd(&c->erng) & 1u)) % 7u);
+        tell(c, turned(c, c->theme));
+    }
+}
+
+static void glide(sk_core *c)            /* one of the values a tick, round and round: 15 % of a dial takes some 16 bars */
+{
+    int p = (int)c->evo_i;
+    float d = c->evo_t[p] - c->evo[p], most;
+    c->evo_i = c->evo_i + 1u < SK_DEEP ? c->evo_i + 1u : 0u;
+    if (d == 0.0f)
+        return;
+    most = 0.0094f * (float)(NA_CTRL * SK_DEEP) / (4.0f * c->beat_s * P_SR);
+    c->evo[p] = d > most ? c->evo[p] + most : d < -most ? c->evo[p] - most : c->evo_t[p];
+    stand(c, p);
+}
+
+/* a guest's hit: a pipe is a few sines out of tune with each other, each pair a hair apart; a drip is one that slides up */
+static void knock(sk_core *c, uint32_t s)
+{
+    static const float RATIO[4] = { 1.0f, 1.006f, 2.76f, 5.4f }, PART[4] = { 0.5f, 0.42f, 0.34f, 0.12f }, SECS[4] = { 0.55f, 0.47f, 0.24f, 0.09f };
+    static const int8_t DRIP[5] = { 12, 7, 15, 12, 19 };
+    uint32_t at = s % c->guest_loop, lap = s / c->guest_loop;
+    float hz, v;
+    int i;
+    if (c->g_in <= 0.01f || !(at == 0 || at == 3u || (at == 8u && lap % 3u)) || (c->guest == GUEST_PIPE && at == 3u && lap % 2u))
+        return;
+    v = c->g_in * (at ? 0.6f : 1.0f);
+    hz = c->guest == GUEST_PIPE ? 130.8f * semis(c->root) : 174.6f * semis(c->root + (float)DRIP[(lap * 2u + at) % 5u]);
+    c->guest_n++;
+    c->g_bend = c->guest == GUEST_DRIP ? 0.45f : 0.0f;
+    for (i = 0; i < 4; i++) {
+        int one = c->guest == GUEST_DRIP;
+        c->g_ph[i] = 0;
+        c->g_inc[i] = p_hz(hz * RATIO[i]);
+        c->g_amp[i] = one ? i ? 0.0f : v : v * PART[i];
+        c->g_d[i] = p_fall(one ? 0.045f : SECS[i]);
+    }
+}
+
+static float guest(sk_core *c)
+{
+    float y = 0.0f;
+    int i;
+    for (i = 0; i < 4; i++) {
+        if (c->g_amp[i] < 1e-4f)
+            continue;
+        c->g_ph[i] += c->g_inc[i] + (c->g_bend > 0.0f ? (uint32_t)((float)c->g_inc[i] * (0.45f - c->g_bend)) : 0u);
+        y += c->g_amp[i] * p_sin(c->g_ph[i]);
+        c->g_amp[i] *= c->g_d[i];
+    }
+    c->g_bend *= 0.9995f;
+    return p_op_lp(&c->g_lp, 0.16f, y);   /* through a wall: 1.2 kHz */
+}
+
+void na_try(sk_core *c, int p)
+{
+    if (p != G_GUEST)
+        return;
+    comes_by(c, GUEST_PIPE);
+    c->g_in = 1.0f;
+}
+
 void sk_deep(sk_core *c, int p, int v)
 {
     int k, l;
     if (p < 0 || p >= SK_DEEP)
         return;
+    if ((float)v != c->base[p])
+        c->evo[p] = c->evo_t[p] = 0.0f;  /* what a hand sets is what it is */
     c->base[p] = p_clamp((float)v, (float)SK_PAR[p].lo, (float)SK_PAR[p].hi);
     k = kind(p);
     if (k < 0 || c->mv_on[(p - NG) / NV] != p)
-        put(c, p, c->base[p]);
+        put(c, p, na_heard(c, p));
     if (k != V_IN)
         return;
     l = (p - NG) / NV;                   /* a hand: at once, part of the way, and all of it within a bar */
@@ -413,20 +683,22 @@ void sk_deep(sk_core *c, int p, int v)
 
 void sk_set(sk_core *c, int k, float v)
 {
-    if (k >= 0 && k < SK_NK)
-        put(c, k, c->base[k] = mix((float)SK_PAR[k].lo, (float)SK_PAR[k].hi, p_clamp(v, 0.0f, 1.0f)));
+    if (k < 0 || k >= SK_NK)
+        return;
+    c->evo[k] = c->evo_t[k] = 0.0f;
+    put(c, k, c->base[k] = mix((float)SK_PAR[k].lo, (float)SK_PAR[k].hi, p_clamp(v, 0.0f, 1.0f)));
 }
 
 void na_solo(sk_core *c, int layer) { c->solo = (uint8_t)layer; }
 void na_hold(sk_core *c, int mask) { c->hold = (uint8_t)mask; }
 
 /* ---------------------------------------------------------------- the night --- */
-static int with_night(const sk_core *c, int l) { return (int)X(l, V_IN) == IN_NIGHT; }
-
 static void send_to(sk_core *c, int l, int in)
 {
     if (l < 0 || (c->here_to[l] > 0.5f) == in)
         return;
+    if (in && c->stage >= NFIRST && c->here[l] <= 0.0f)
+        again(c, l);
     c->here_to[l] = in ? 1.0f : 0.0f;
     c->here_d[l] = (float)NA_CTRL / (4.0f * c->beat_s * P_SR * (float)whole(c->val[G_FADE]));
     c->since[l] = c->bar;
@@ -465,10 +737,6 @@ static int pick(sk_core *c, int here)
     }
     return best;
 }
-
-/* the script's order: the insects are there already */
-static const int8_t FIRST[] = { L_KICK, L_HATS, L_WALL, L_TABLA, L_REACH, L_SOUL, L_DEMBOW, L_MELODY };
-#define NFIRST ((int)sizeof FIRST)
 
 static void plan(sk_core *c)
 {
@@ -603,8 +871,11 @@ static void strike(sk_core *c, uint32_t s)
     c->s16 = s;
     if (s % 16u == 0) {
         c->bar = s / 16u;
+        chapters(c);
         night(c);
     }
+    if (c->guest)
+        knock(c, s);
     for (l = 0; l < NL; l++) {           /* what is read when it is struck */
         const float *v = c->val + NA_P(l, 0);
         if (l == L_INSECTS && spread(s, whole(v[INS_DHITS]), 16u)) {
@@ -614,7 +885,7 @@ static void strike(sk_core *c, uint32_t s)
         }
         on = na_on(c->val, l, s);
         if (l == L_SUB && s % 16u == 0) {
-            c->sub_to = F1 * semis(v[SUB_TUNE] + (on == 2 ? v[SUB_STEP] : 0.0f));
+            c->sub_to = F1 * semis(v[SUB_TUNE] + c->root + (on == 2 ? v[SUB_STEP] : 0.0f));
             if (c->here[l] <= 0.0f)
                 c->sub_hz = c->sub_to;
         }
@@ -623,7 +894,7 @@ static void strike(sk_core *c, uint32_t s)
         switch (l) {
         case L_INSECTS:
             i = s & 3u;
-            g = ping(&c->ins, CLICK[i] * semis(v[INS_TUNE]), p_fall(0.0001f * v[INS_FALL]), side(s, 1u, v[INS_WIDE]));
+            g = ping(&c->ins, CLICK[i] * semis(v[INS_TUNE] + c->root), p_fall(0.0001f * v[INS_FALL]), side(s, 1u, v[INS_WIDE]));
             g->len = samples(v[INS_LEN]);
             mark(c, l, (int)i, g->pan);
             break;
@@ -669,14 +940,14 @@ static void strike(sk_core *c, uint32_t s)
             break;
         case L_SOUL:
             i = s / (16u * whole(v[SOU_EVERY])) % 4u;
-            g = ping(&c->sol[c->sol_i++ % 2u], SOUL[i] * semis(v[SOU_TUNE]), 1.0f / (0.001f * v[SOU_FADE] * P_SR + 1.0f), 0.0f);
+            g = ping(&c->sol[c->sol_i++ % 2u], SOUL[i] * semis(v[SOU_TUNE] + c->root), 1.0f / (0.001f * v[SOU_FADE] * P_SR + 1.0f), 0.0f);
             g->len = (uint32_t)(4.0f * (float)whole(v[SOU_EVERY]) * c->beat_s * P_SR);
             g->ak = 1.0f / (0.001f * v[SOU_ATT] * P_SR + 1.0f);
             mark(c, l, (int)i, 0.0f);
             break;
         default:                         /* the melody */
             i = s % whole(v[MEL_NOTES]);
-            g = ping(&c->mel[c->mel_i++ % 3u], MEL[i % 7u] * semis(v[MEL_TUNE]), p_fall(0.001f * v[MEL_LEN]), 0.6f * na_shape(SH_WANDER, s, 176u, 0.0f, 9u));
+            g = ping(&c->mel[c->mel_i++ % 3u], MEL[i % 7u] * semis(v[MEL_TUNE] + c->root), p_fall(0.001f * v[MEL_LEN]), 0.6f * na_shape(SH_WANDER, s, 176u, 0.0f, 9u));
             g->ph = 1u << 30;            /* from the middle of its rise: no step at the start */
             g->ak = 1.0f / (0.001f * v[MEL_SOFT] * P_SR);
             mark(c, l, (int)i, g->pan);
@@ -704,12 +975,12 @@ static void tick(sk_core *c)
             c->mv_on[l] = (uint8_t)p;
             c->mv[l] = 0.0f;
             if (was)
-                put(c, was, c->base[was]);
+                stand(c, was);
         }
         if (p) {
             to = 0.01f * dep * na_shape((int)X(l, V_SHAPE), c->n32 >> 1, whole(X(l, V_EVERY)), part, (uint32_t)l);
             c->mv[l] += (to - c->mv[l]) * 0.3f;   /* 4 ms: a step does not click */
-            x = na_moved(p, c->base[p], c->mv[l]);
+            x = na_moved(p, c->base[p], c->evo[p] + c->mv[l]);
             if (x != c->val[p])
                 put(c, p, x);
         }
@@ -723,6 +994,9 @@ static void tick(sk_core *c)
         c->far_k[l] = h >= 1.0f || far <= 0.0f ? 1.0f : p_op_coef(18000.0f * p_exp2(-7.5f * far * (1.0f - h)));
         c->send[l] = 0.01f * X(l, V_SEND) * (1.0f + 1.5f * far * (1.0f - h));
     }
+    glide(c);
+    c->g_in += p_clamp(c->g_to - c->g_in, -1.0f, 1.0f) * (float)NA_CTRL / (16.0f * c->beat_s * P_SR);   /* in and out over some bars */
+    c->g_in = c->g_in < 0.004f && c->g_to <= 0.0f ? 0.0f : c->g_in;
     c->sub_hz += (c->sub_to - c->sub_hz) * c->sub_k;
     for (l = 0; l < 5; l++)
         c->rea_v[l] = p_clamp(c->rea_v[l] + ((float)l < X(L_REACH, REA_VOICES) - 0.5f ? 0.06f : -0.06f), 0.0f, 1.0f);
@@ -985,6 +1259,13 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
             e = e < 0.0f ? -e : e;
             c->env[l] = e > c->env[l] ? e : p_tidy(c->env[l] * 0.9993f);
         }
+        if (c->g_amp[0] >= 1e-4f && c->solo == 0) {   /* mostly heard off the walls */
+            two o = at(0.0011f * c->val[G_GUEST] * guest(c), c->g_pan);
+            y[0] += o.l;
+            y[1] += o.r;
+            c->ein[0] += 1.6f * o.l;
+            c->ein[1] += 1.6f * o.r;
+        }
         if (c->eq == 0) {
             c->fb += (c->fb_t - c->fb) * 0.004f;
             c->ret += (c->ret_t - c->ret) * 0.004f;
@@ -1013,7 +1294,7 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
             c->ap[k][i] = mem + 2u * NA_LINE + ((uint32_t)k * NA_AP + i) * NA_APN;
     }
     c->nz = seed * 2u + 1u;
-    p_rng_seed(&c->rng, seed * 7919u);
+    na_seed(c, seed);
     c->beat_s = 60.0f / (float)SK_PAR[G_TEMPO].def;
     for (k = 0; k < SK_DEEP; k++)
         sk_deep(c, k, SK_PAR[k].def);
@@ -1022,6 +1303,7 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
     c->ret = c->ret_t;
     c->duck_d = p_fall(0.14f);
     c->sub_hz = c->sub_to = F1;
+    c->chap = whole(c->val[G_CHAPTER]);
     c->anchor = L_KICK;
     c->low = 3;
     c->here_to[L_INSECTS] = 1.0f;        /* the insects are there when it starts */

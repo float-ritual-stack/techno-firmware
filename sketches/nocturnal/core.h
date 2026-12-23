@@ -9,15 +9,23 @@
  *   IN       a layer is the night's, or a hand put it there (HERE, AWAY): then the night leaves it alone.
  *   WANDER   one movement for each layer pushes any one of its values around where its dial stands; it starts as the script's slow
  *            random curves. The patterns stand still, the sounds in them drift.
+ *   EVOLVE   over tens of minutes. A layer that has been away comes back a little different: its count, its pitch, its sound. And
+ *            every CHAPTER something larger turns: the root all the notes stand on, how often the kick lands, the dark, the echo, the
+ *            sub, how many layers there are. All of it is an offset round where the dials stand, never a walk away from them. What a
+ *            hand holds is left alone.
+ *   GUEST    now and then, once the night is well on, something from next door for a chapter or two: a far pipe being knocked, or a
+ *            drip, in a loop that is not sixteen long. (The idea is SWEATBOX's; the sound is made here.)
  *   ECHO     one dark stereo echo at a quarter of the rate, a little blurrier each time round. Everything can be sent to it.
  *   VALUES   all that has a number is in SK_PAR (core.c). */
 #ifndef CORE_H
 #define CORE_H
 #define NL 10                            /* layers */
 #define NV 14                            /* values a layer has */
-#define NG 13                            /* values of the whole */
+#define NG 16                            /* values of the whole */
 #define SK_DEEP (NG + NL * NV)
 #include "sk.h"
+#define SK_AUD_START(c) ((void)(c))
+#define SK_AUD_ALONE(c, p) na_try((c), (p))   /* the renderer's audibility check: GUEST is tried with the guest there */
 #include "p_math.h"
 #include "p_rng.h"
 #include "p_filter.h"
@@ -31,7 +39,7 @@
 #define NA_APN 512u
 #define SK_MEM_FLOATS (2u * NA_LINE + 2u * NA_AP * NA_APN)
 
-enum { G_TEMPO, G_DARK, G_ECHO, G_SWING, G_ETIME, G_EDAMP, G_EBLUR, G_DUCK, G_PACE, G_CROWD, G_FADE, G_FAR, G_NIGHT };
+enum { G_TEMPO, G_DARK, G_ECHO, G_SWING, G_ETIME, G_EDAMP, G_EBLUR, G_DUCK, G_PACE, G_CROWD, G_FADE, G_FAR, G_NIGHT, G_EVOLVE, G_CHAPTER, G_GUEST };
 enum { L_INSECTS, L_KICK, L_SUB, L_HATS, L_WALL, L_REACH, L_TABLA, L_DEMBOW, L_SOUL, L_MELODY };
 enum { V_IN, V_LEVEL, V_SEND, V_A, V_B, V_C, V_D, V_E, V_F, V_G, V_AT, V_DEPTH, V_EVERY, V_SHAPE };
 #define NA_P(l, v) (NG + (l) * NV + (v))
@@ -66,6 +74,15 @@ void na_solo(sk_core *c, int layer);     /* hear one layer alone: 0 all, else 1 
 enum { NA_DROWN = 1, NA_THIN = 2, NA_SMEAR = 4 };
 void na_hold(sk_core *c, int mask);      /* what is done to all of it while a key is held */
 
+/* what a chapter turned, for the screen: c->news, since c->news_bar */
+enum { NEWS_NONE, NEWS_ROOT, NEWS_KICK, NEWS_DARKER, NEWS_OPENER, NEWS_WETTER, NEWS_DRIER, NEWS_FEWER, NEWS_MORE, NEWS_SUB, NEWS_PIPE, NEWS_DRIP, NEWS_ALONE };
+enum { GUEST_NONE, GUEST_PIPE, GUEST_DRIP };
+float na_heard(const sk_core *c, int p); /* where p stands with what EVOLVE has done to it, before its movement */
+void na_plain(sk_core *c, int p);        /* p back to its dial */
+void na_fresh(sk_core *c);               /* all of them, and the root: another night starts as it is written */
+void na_seed(sk_core *c, uint32_t seed); /* another course from here on */
+void na_try(sk_core *c, int p);
+
 /* The patterns, for the engine and for the screen alike: whether layer l is struck on 16th s (counted from the start), 0 no, 1 or 2 (louder,
  * or the open hat, or the stepped note). na_cells: a loop of it as cells of *unit 16ths each */
 int na_on(const float *val, int l, uint32_t s);
@@ -96,6 +113,16 @@ struct sk_core {
     uint32_t next_bar;                   /* when the night does its next thing, and what: a layer and which way, or -1 */
     int8_t next_l, next_in, anchor, ebb;
     uint8_t stage, low;
+    /* what EVOLVE has done */
+    float evo[SK_DEEP], evo_t[SK_DEEP];  /* parts of the dial, now and where it glides to */
+    float root;                          /* semitones, under every note */
+    uint32_t evo_i, chap, chaps, news_bar;   /* the value looked at next; the bar of the next chapter; how many there were */
+    uint8_t theme, news;
+    p_rng erng;                          /* its own dice: EVOLVE at 0 leaves the tide's course as it was */
+    uint8_t guest, guest_loop;
+    float g_in, g_to, g_amp[4], g_d[4], g_bend, g_pan;
+    uint32_t g_ph[4], g_inc[4], guest_n;
+    p_op g_lp;
     /* the layers */
     na_ping ins, tab[3], mel[3], sol[2];
     uint32_t tab_i, mel_i, sol_i;
