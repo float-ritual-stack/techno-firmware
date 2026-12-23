@@ -215,7 +215,7 @@ static void kit(void)
                     }
                 }
             }
-            if (most < 0.02) {
+            if (most < 0.01) {
                 printf("       %s: %s does nothing (%.4f)\n", K_VOICE[c].name, K_VOICE[c].prop[i].label, most);
                 dead++;
             }
