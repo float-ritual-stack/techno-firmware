@@ -7,7 +7,7 @@ expect at 1
 expect lane 2
 expect in 4
 expect TEMPO 122
-expect reach 50
+expect reach 49
 expect wide 0
 expect editor 1
 shot first.png
@@ -37,13 +37,21 @@ tap HOME
 wait 300
 expect full 0
 expect page 1
-turn K1 60
+turn K1 -30
 wait 400
-expect LESS 60
+expect HITS -60
 shot less.png
-turn K1 -80
-wait 200
-expect LESS 0
+# the middle holds it for a moment, so that it can be found again
+turn K1 45
+wait 400
+expect HITS 0
+turn K1 25
+wait 400
+expect HITS 50
+shot more.png
+turn K1 -40
+wait 400
+expect HITS 0
 turn K2 45
 wait 300
 expect BEND 60
@@ -103,20 +111,14 @@ wait 200
 shot page13.png
 turn SELECT 1
 wait 200
-shot page14.png
-turn SELECT 1
-wait 200
-shot page15.png
-turn SELECT 1
-wait 200
 expect page 1
 # a button goes there, again to its next page
 tap FX
 wait 100
-expect page 10
+expect page 9
 tap FX
 wait 100
-expect page 11
+expect page 10
 tap SEL
 wait 100
 expect page 5
@@ -143,14 +145,65 @@ wait 400
 expect VOICE.PATTERN 2
 turn K4 -100
 wait 400
-turn K4 40
+turn K4 30
 wait 300
-expect VOICE.TRIM 40
+expect VOICE.HITS -40
 shot trimmed.png
 # a white key: a hit in
 tapkey w5
 wait 2200
 shot step.png
+# a hand on a dial keeps its page: nobody is gone until nobody has turned anything for a minute
+turn K3 1
+wait 20000
+expect full 0
+turn K3 -1
+wait 50000
+expect full 0
+# a dial of a lane that is out brings it in; one that needs another turns that one on
+tapkey b4
+wait 200
+tap LFO
+wait 200
+turn K3 5
+wait 300
+expect METAL.WHAT 4
+tap FX
+wait 100
+tap FX
+wait 100
+tap FX
+wait 100
+turn K4 1
+wait 300
+expect STUTTER 60
+shot woke.png
+turn K3 -100
+wait 200
+tap FX
+wait 100
+turn K2 2
+wait 300
+expect TIME 5
+tap SEL
+wait 200
+turn K3 -120
+wait 300
+expect METAL.LEVEL 0
+turn K1 1
+wait 300
+expect METAL.LEVEL 100
+# the editor's own dials: at once
+tap EDIT
+wait 100
+turn K3 -5
+wait 300
+expect in 1
+turn K2 3
+wait 300
+expect in 4
+tapkey b3
+wait 100
 # held
 key b6 down
 wait 700

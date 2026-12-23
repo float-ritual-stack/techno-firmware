@@ -24,14 +24,15 @@
 #define SK_MEM_FLOATS (KR_SPACE_FLOATS + KR_LOW_FLOATS)
 #define OC_LANES KL_N
 
-enum { G_LESS, G_BEND, G_LID, G_ECHO,    /* the four the renderer turns */
-       G_TEMPO, G_KEY, G_SWING, G_DIRT, G_ETIME, G_AGAIN, G_ETONE, G_ROOM, G_RTIME, G_RTONE, G_HEAD, G_STUT, G_REPT,
+enum { G_HITS, G_BEND, G_FILT, G_SPACE,  /* the four the renderer turns */
+       G_TEMPO, G_KEY, G_SWING, G_DIRT, G_ECHO, G_ETIME, G_AGAIN, G_ETONE, G_ROOM, G_RTIME, G_RTONE, G_HEAD, G_STUT, G_REPT,
        G_OFTEN, G_LEAST, G_MOST, G_NERVE, G_FADE, G_N };
-enum { L_CUT, L_PHRASE, L_LEVEL, L_SEND, L_ROOM, L_TURN, L_LOOP, L_TRIM, L_EVERY, L_SPLIT, L_LOOSE, L_ACCENT, L_TIE, L_TO, L_OPENS, L_PUSH,
+enum { L_CUT, L_PHRASE, L_LEVEL, L_SEND, L_ROOM, L_TURN, L_LOOP, L_HITS, L_EVERY, L_SPLIT, L_LOOSE, L_ACCENT, L_TIE, L_TO, L_OPENS, L_PUSH,
        L_DAT, L_DEPTH, L_DBARS, L_DSHAPE, L_V, L_N = L_V + K_PROPS };
 #define OC_NV (G_N + OC_LANES * L_N)
 #define OC_ID(lane, p) (G_N + (lane) * L_N + (p))
 
+#define OC_WHOLE 17                      /* LOOP: as long as the pattern is */
 enum { T_FREE, T_WITH, T_GAPS, T_AFTER, T_NTIE };
 enum { H_STRAIGHT, H_SLANT, H_SINE, H_TEAR, H_NHEAD };
 enum { D_SINE, D_RAMP, D_STEPS, D_WALK, D_NSHAPE };
@@ -86,6 +87,9 @@ struct sk_core {
     p_svf_k lid_k;
     p_svf lid[2];
     float lid_hz, env, glue, eout, rout, under;
+    p_svf_k thin_k;
+    p_svf thin[2];
+    float thin_by;                       /* FILTER to the left: how far, 0..1 */
     p_dc dc[2];
     /* moves */
     uint32_t mv, mv_at;
@@ -122,6 +126,7 @@ int oc_undo(sk_core *c);
 void oc_stop(sk_core *c, int stop);
 int oc_shows(const sk_core *c, int lane, int step, k_read_t *o);   /* its tape, this bar: 0 nothing, 1 a hit, 2 one that is trimmed away */
 int oc_fits(int cut, int phrase);
+int oc_is_long(int cut);                 /* held rather than struck: it has no hits to thin, tie or loop */
 void oc_copy(oc_state *to, const oc_state *from);
 static inline int oc_cut_of(const sk_core *c, int lane) { return k_cut_first(lane) + c->st.v[OC_ID(lane, L_CUT)]; }
 static inline int oc_phrase_of(const sk_core *c, int lane) { return k_phrase_first(lane) + c->st.v[OC_ID(lane, L_PHRASE)]; }

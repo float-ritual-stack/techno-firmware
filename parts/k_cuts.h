@@ -150,12 +150,12 @@ typedef struct {
 } k_cut;
 
 #define SINE_ 236, 236, 230
-#define SWEAT_ 255, 96, 52
-#define PLAT_ 232, 40, 40
-#define GNOM_ 255, 150, 50
-#define WOE_ 120, 214, 190
-#define NOCT_ 130, 140, 255
-#define UNDER_ 214, 178, 116
+#define SWEAT_ 255, 128, 64             /* (bright enough to be told apart on the FM-1's own screen, and none of them cyan) */
+#define PLAT_ 246, 84, 80
+#define GNOM_ 255, 184, 64
+#define WOE_ 206, 222, 110
+#define NOCT_ 188, 176, 255
+#define UNDER_ 226, 200, 156
 static const k_cut K_CUT[] = {
     /* the floor */
     { "HEARTBEAT", "SINE WALL", KV_KICK, KL_FLOOR, LK_BAR, SINE_, -73, { 64, 46, 130, 0, 400, 45, 2000, 10 } },

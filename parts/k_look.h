@@ -63,17 +63,11 @@ static void k_look(int look, const k_cell *q)
             cv_rect(cx - d, y + h - 2 - i, 2 * d, 2, k_ink(q, e * (1.0f - 0.3f * up)));
         }
         break;
-    case LK_BLOCKS:                      /* WOE: the four shades of an ANSI block */
-        n = on > 0.55f ? 4 : on > 0.25f ? 3 : q->weight > 0.7f ? 2 : 1;
-        if (n == 4)
-            cv_rect(x + 1, y + 1, w - 2, h - 2, c);
-        else
-            for (d = 0; d < h - 2; d += 2)
-                for (i = (n == 3 ? 0 : (d >> 1 & 1) * (n == 1 ? 2 : 1)) * 2; i < w - 2; i += n == 1 ? 8 : 4) {
-                    cv_rect(x + 1 + i, y + 1 + d, 2, 2, c);
-                    if (n == 3 && (d >> 1 & 1))
-                        cv_rect(x + 3 + i, y + 1 + d, 2, 2, c);
-                }
+    case LK_BLOCKS:                      /* WOE: a stack of bricks, lit from the foot as far as it is loud */
+        n = (h - 1) / 7 < 1 ? 1 : (h - 1) / 7;
+        d = (int32_t)((0.35f + 0.25f * q->weight + 0.8f * on) * (float)n + 0.5f);
+        for (i = 0; i < n; i++)
+            cv_rect(x + 2, y + h - h * (i + 1) / n + 1, w - 4, h / n - 2 < 1 ? 1 : h / n - 2, i < d || !i ? c : k_ink(q, 0.22f * rest));
         break;
     case LK_BAR:                         /* SINE WALL: a white bar, there or not */
         d = on > 0.3f ? w - 2 : 2 + (int32_t)(3.0f * q->weight);
