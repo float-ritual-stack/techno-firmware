@@ -10,15 +10,18 @@
  *   SEQ GLO       how the art is read; tempo, key       (a button again: its next page, as the page says)
  *   white keys    a place in the row being read: puts the brush there and plays it; again: takes it away
  *   black keys    the brush, its colour, undo, and all of it off again
+ *   SEL held      with ALGO: takes lines, from the row in hand up or down, and puts them at the end of the SCRAP, the scene after the
+ *                 last piece; in the SCRAP it carries the line in hand. With OCT: to the SCRAP, and back. Black 11 there drops a line
  *   EDIT          holds the row, to draw on it          REC  held: what you turn springs back when you let go
  *   PLAY SAVE     stop and start; keep all of it for the next power-on
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants, app_render applies them at its block's start. */
 #include "glyphs.h"
 
 #define NP SK_DEEP
-#define SET_MAGIC 0x32454F57u            /* "WOE2" */
+#define SET_MAGIC 0x33454F57u            /* "WOE3" */
+#define SET_MAGIC2 0x32454F57u           /* "WOE2": no SCRAP, and 32 more places drawn on */
 #define SET_MAGIC1 0x31454F57u           /* "WOE1": the kick left by itself, 4 bars of 16 or 32 */
-#define NED 800                          /* places drawn on, over all the pieces */
+#define NED 768                          /* places drawn on, over all the pieces */
 #define NASK 32u
 
 static sk_core core;                     /* the audio interrupt's alone (the screen reads it) */
@@ -37,14 +40,22 @@ static float gain_now;
 static volatile struct { uint8_t row, step, strike; uint16_t v; } ask[NASK];
 static volatile uint32_t ask_in, ask_out;
 
-/* what SAVE keeps. ed: a place drawn on, piece << 27 | row << 19 | step << 15 | the colour << 8 | the character */
+/* the SCRAP's lines, on their way to the core: mailed is 1 from when they are all written until it has them */
+static volatile woe_scrap mail;
+static volatile uint32_t mailed;
+
+/* what SAVE keeps. ed: a place drawn on, piece << 27 | row << 19 | step << 15 | the colour << 8 | the character; on the SCRAP the
+ * row is its line's id, so what was drawn goes where the line is carried */
 static struct {
     uint32_t magic;
     int16_t piece, genre, tempo, key;
     int16_t bank[WOE_GENRES][NP];        /* each genre's values as they were left */
     volatile int32_t n;
     uint32_t ed[NED];
+    woe_scrap scrap;
 } set;
+#define SIZE2 (sizeof set - (sizeof(woe_scrap) + 3u) / 4u * 4u + 128u)   /* as WOE2 kept it */
+_Static_assert(SIZE2 == 3736, "WOE2's length");
 _Static_assert(sizeof set <= 3840, "the store holds 3840 bytes an object");
 #define ED_AT(piece, row, step) ((uint32_t)(piece) << 27 | (uint32_t)(row) << 19 | (uint32_t)(step) << 15)
 #define ED_PLACE 0xFFFF8000u
@@ -91,11 +102,26 @@ static struct {
     int32_t bare;                        /* the controls are off: the art and the row alone */
     uint8_t redraw, temp;                /* temp: REC is down, and was[] is what comes back */
     int16_t was[NP];
-    struct { uint8_t row, step; uint16_t v; } undo[16];
-    uint32_t undos;
+    struct { uint8_t row, step; uint16_t v; uint32_t deed; } undo[16];   /* (row: on the SCRAP, the line's id) */
+    uint32_t undos, deed;                /* deed: counts what can be taken back, so the last goes first */
+    uint32_t sel_at;                     /* SEL went down: a tap turns its page when it comes up; 0 not, or done */
+    int32_t sel_used, sel_hint;          /* ALGO or OCT was turned under it; it has said what it is for */
+    int32_t sel_piece, sel_row;          /* the row that was in hand; on the SCRAP its line's id */
+    int32_t sel_n;                       /* lines taken, up (below 0) or down from there; on the SCRAP: 1, one is carried */
+    int32_t posted;                      /* the SCRAP is on its way to the core */
+    int32_t back;                        /* the piece SEL and OCT go back to */
     int32_t undo_piece;
     char note[32];
 } ui;
+
+/* the SCRAP as it was before each of the last things done to it */
+#define NPAST 8u
+static struct { woe_scrap s; uint32_t deed; } past[NPAST];
+static uint32_t pasts;                   /* how many there are, at most NPAST */
+static int scrap(void) { return woe_pieces(); }   /* its number: after the last piece */
+
+/* ms since t. A t may be 1 ahead of the clock (they are made odd, as 0 is "not"): that is -1, not 49 days */
+static int32_t since(uint32_t t) { return (int32_t)(plat_ms() - t); }
 
 static int hold_in(int p, int v) { return v < SK_PAR[p].lo ? SK_PAR[p].lo : v > SK_PAR[p].hi ? SK_PAR[p].hi : v; }
 
@@ -110,10 +136,21 @@ static int ed_find(int piece, uint32_t row, uint32_t step)
     return -1;
 }
 
-/* (the interrupt's, as a piece lands: all that was drawn on it) */
+/* (the interrupt's, as a piece lands or the SCRAP changes: all that was drawn on it) */
 static void on_land(sk_core *c)
 {
-    int i;
+    int i, k;
+    if (c->piece == scrap()) {
+        uint8_t at[256];                 /* a line's place, from 1 */
+        for (i = 0; i < 256; i++)
+            at[i] = 0;
+        for (k = 0; k < c->sc.n; k++)
+            at[c->sc.l[k].id] = (uint8_t)(k + 1);
+        for (i = 0; i < set.n; i++)
+            if (set.ed[i] >> 27 == (uint32_t)scrap() && (k = at[set.ed[i] >> 19 & 255u]) != 0)
+                woe_draw(c, (uint32_t)k - 1u, set.ed[i] >> 15 & 15u, set.ed[i] & 0xFFFu);
+        return;
+    }
     for (i = 0; i < set.n; i++)
         if (set.ed[i] >> 27 == (uint32_t)c->piece)
             woe_draw(c, set.ed[i] >> 19 & 255u, set.ed[i] >> 15 & 15u, set.ed[i] & 0xFFFu);
@@ -139,9 +176,12 @@ static void bank_out(void)
 
 void app_init(void)
 {
-    int g, p, i;
+    int g, p, i, size = plat_store_size(OBJ_SETTINGS), old = size == (int)SIZE2;
     ui.held_loop = -1;
-    if (plat_store_size(OBJ_SETTINGS) != (int)sizeof set || plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || (set.magic != SET_MAGIC && set.magic != SET_MAGIC1)) {
+    if ((size != (int)sizeof set && !old) || plat_store_load(OBJ_SETTINGS, &set, sizeof set) != size
+        || (old ? set.magic != SET_MAGIC2 && set.magic != SET_MAGIC1 : set.magic != SET_MAGIC)) {
+        set.scrap.n = 0;
+        old = 0;
         set.magic = SET_MAGIC;
         set.piece = set.genre = 0;
         set.tempo = (int16_t)woe_tempo(0, 0);
@@ -158,17 +198,28 @@ void app_init(void)
             set.bank[g][D_EVERY] = SK_PAR[D_EVERY].def;
         }
     }
+    if (old)
+        set.scrap.n = 0;                 /* (drawings lay there) */
+    set.magic = SET_MAGIC;
+    for (i = 0; i < set.scrap.n; i++)
+        if (set.scrap.n > WOE_SCRAP || set.scrap.l[i].piece >= scrap() || set.scrap.l[i].row >= WOE_PIECE[set.scrap.l[i].piece].rows
+            || woe_index(&set.scrap, set.scrap.l[i].id) != i)
+            set.scrap.n = 0;
     set.piece = (int16_t)hold_in(A_PIECE, set.piece);
     set.genre = (int16_t)hold_in(A_GENRE, set.genre);
     set.n = set.n < 0 || set.n > NED ? 0 : set.n;
     for (i = 0; i < set.n; i++)
-        if ((set.ed[i] >> 27) >= (uint32_t)woe_pieces())
+        if ((set.ed[i] >> 27) > (uint32_t)scrap())
             set.n = i;
+    for (i = 0; i < set.n; i++)          /* what was drawn on a line dropped since */
+        if (set.ed[i] >> 27 == (uint32_t)scrap() && woe_index(&set.scrap, (int)(set.ed[i] >> 19 & 255u)) < 0)
+            set.ed[i--] = set.ed[--set.n];
     for (g = 0; g < WOE_GENRES; g++)
         for (p = 0; p < NP; p++)
             set.bank[g][p] = (int16_t)hold_in(p, set.bank[g][p]);
     sk_init(&core, 1u, sk_mem);
     core.landed = on_land;
+    woe_scene(&core, &set.scrap);
     bank_in(set.genre);
     want[D_BARS] = set.bank[set.genre][D_BARS];
     want[D_EVERY] = set.bank[set.genre][D_EVERY];
@@ -220,6 +271,17 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             woe_strike(&core, st, v);
     }
     ask_out = i;
+    if (mailed) {
+        static woe_scrap got;
+        got.n = mail.n;
+        for (i = 0; i < got.n; i++) {
+            got.l[i].id = mail.l[i].id;
+            got.l[i].piece = mail.l[i].piece;
+            got.l[i].row = mail.l[i].row;
+        }
+        woe_scene(&core, &got);
+        mailed = 0;
+    }
     if (want_stop != applied_stop)
         woe_stop(&core, applied_stop = want_stop);
     while (done < n) {
@@ -293,7 +355,7 @@ static char *put_value(char *b, int p, int v)
 {
     static const char *const NOTE[12] = { "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B" };
     switch (p) {
-    case A_PIECE: return put_n(b, v + 1, 0);
+    case A_PIECE: return v == scrap() ? put_s(b, "SCRAP") : put_n(b, v + 1, 0);
     case A_GENRE: return put_s(b, GENRE[v]);
     case A_KEY: return put_s(b, NOTE[v]);
     case A_LOOP: return v ? put_s(put_n(b, woe_loop(v), 0), v == 4 ? " ROW" : " ROWS") : put_s(b, "ALL");
@@ -353,17 +415,25 @@ static void hold_row(int on)             /* EDIT: the row goes round by itself *
 static void note_piece(int k)
 {
     char t[40];
-    put_n(put_s(put_n(put_s(put_s(t, WOE_PIECE[k].name), "  "), k + 1, 0), "/"), woe_pieces(), 0);
+    if (k < scrap())
+        put_n(put_s(put_n(put_s(put_s(t, WOE_PIECE[k].name), "  "), k + 1, 0), "/"), woe_pieces(), 0);
+    else if (set.scrap.n)
+        put_s(put_n(put_s(t, "SCRAP: YOUR OWN  "), set.scrap.n, 0), set.scrap.n == 1 ? " LINE" : " LINES");
+    else
+        put_s(t, "SCRAP: YOUR OWN, EMPTY");
     note(t);
 }
 
 static void piece(int k)
 {
-    int n = woe_pieces();
+    int n = woe_pieces() + 1;            /* (and the SCRAP) */
     k = (k % n + n) % n;
+    ui.sel_n = 0;                        /* (what was being taken was from the other) */
     hold_row(0);
-    want[A_TEMPO] = (int16_t)woe_tempo(k, want[A_GENRE]);
-    want[A_KEY] = (int16_t)woe_key(k);
+    want[A_TEMPO] = (int16_t)woe_tempo(woe_lead(&set.scrap, k), want[A_GENRE]);
+    want[A_KEY] = (int16_t)woe_key(woe_lead(&set.scrap, k));
+    if (want[A_PIECE] != scrap())
+        ui.back = want[A_PIECE];
     want[A_PIECE] = (int16_t)k;
     ui.map = 0;                          /* the art is what changed: show it */
     note_piece(k);
@@ -377,7 +447,7 @@ static void genre(int g)
         return;                          /* (not while what is turned is to spring back) */
     bank_out();
     ui.held_loop = -1;
-    want[A_TEMPO] = (int16_t)woe_tempo(want[A_PIECE], g);
+    want[A_TEMPO] = (int16_t)woe_tempo(woe_lead(&set.scrap, want[A_PIECE]), g);
     bank_in(g);
     put_n(put_s(put_s(t, GENRE[g]), "  "), want[A_TEMPO], 0);
     note(t);
@@ -432,7 +502,7 @@ static void section(int s)               /* its first page; again: its next. HOM
 }
 
 /* HOME: on another page it goes home at once; on HOME it waits to see whether it is held */
-#define HOLD_MS 700u
+#define HOLD_MS 700
 static void home_down(void)
 {
     ui.home_at = plat_ms() | 1u;
@@ -445,7 +515,7 @@ static void home_held(int down)
 {
     if (!ui.home_at)
         return;
-    if (down && plat_ms() - ui.home_at >= HOLD_MS) {
+    if (down && since(ui.home_at) >= HOLD_MS) {
         ui.home_at = 0;
         ui.bare = !ui.bare;
         ui.map = 0;
@@ -492,10 +562,16 @@ static void send(uint32_t row, uint32_t step, uint32_t v, int strike)
     ask_in++;
 }
 
-/* v on a place of the piece being played; 0: the art's own again */
-static int put_ed(uint32_t row, uint32_t step, uint32_t v)
+/* what a row being played is kept under: itself, or on the SCRAP its line's id; -1: the SCRAP is empty */
+static int kept_as(uint32_t row)
 {
-    int i = ed_find(core.piece, row, step);
+    return core.piece < scrap() ? (int)row : row < core.sc.n ? core.sc.l[row].id : -1;
+}
+
+/* v on a place of a piece; 0: the art's own again. row: as kept_as has it */
+static int put_ed(int piece, uint32_t row, uint32_t step, uint32_t v)
+{
+    int i = ed_find(piece, row, step);
     if (!v) {
         if (i >= 0) {
             set.ed[i] = set.ed[set.n - 1];
@@ -506,29 +582,42 @@ static int put_ed(uint32_t row, uint32_t step, uint32_t v)
     if (i < 0 && set.n >= NED)
         return 0;
     if (i >= 0)
-        set.ed[i] = ED_AT(core.piece, row, step) | v;
+        set.ed[i] = ED_AT(piece, row, step) | v;
     else {
-        set.ed[set.n] = ED_AT(core.piece, row, step) | v;
+        set.ed[set.n] = ED_AT(piece, row, step) | v;
         set.n++;
     }
     return 1;
 }
 
+static const uint8_t *art_at(uint32_t row, uint32_t step)   /* the character and colour the art has there */
+{
+    uint32_t at;
+    const woe_piece *p = woe_from(&core, row, &at);
+    return &p->cell[2u * (at * WOE_W + 5u * step)];
+}
+
 static void press(uint32_t step)         /* a white key: the brush on that place, or off it */
 {
     uint32_t row = core.row, was = core.drawn[row][step], v = brush_ch(ui.brush) | (uint32_t)ui.ink << 8, now;
-    const uint8_t *a = &core.pc->cell[2u * (row * WOE_W + 5u * step)];
+    const uint8_t *a = art_at(row, step);
+    int as = kept_as(row);
+    if (as < 0) {
+        note("NO LINE HERE YET TO DRAW ON");
+        return;
+    }
     now = was ? was : (uint32_t)a[0] | (uint32_t)(a[1] & 15u) << 8;
     if ((now & 255u) == (v & 255u) && (was || (now & 0xFFFu) == v))
         v = was ? 0u : 32u | 7u << 8;    /* the brush again: the art's own, or nothing where the art has just that */
-    if (!put_ed(row, step, v)) {
+    if (!put_ed(core.piece, (uint32_t)as, step, v)) {
         note("NO ROOM FOR MORE DRAWING");
         return;
     }
     if (ui.undo_piece != core.piece)
         ui.undos = 0;
     ui.undo_piece = core.piece;
-    ui.undo[ui.undos % 16u].row = (uint8_t)row;
+    ui.undo[ui.undos % 16u].row = (uint8_t)as;
+    ui.undo[ui.undos % 16u].deed = ++ui.deed;
     ui.undo[ui.undos % 16u].step = (uint8_t)step;
     ui.undo[ui.undos % 16u].v = (uint16_t)was;
     ui.undos++;
@@ -536,16 +625,217 @@ static void press(uint32_t step)         /* a white key: the brush on that place
     ui.redraw = 1;
 }
 
+/* --- the SCRAP: a scene of lines from the others --- */
+static void post(void)                   /* as it is now, to the core */
+{
+    int i;
+    mailed = 0;
+    mail.n = set.scrap.n;
+    for (i = 0; i < set.scrap.n; i++) {
+        mail.l[i].id = set.scrap.l[i].id;
+        mail.l[i].piece = set.scrap.l[i].piece;
+        mail.l[i].row = set.scrap.l[i].row;
+    }
+    mailed = 1;
+    ui.posted = 1;
+}
+
+static void scrap_note(const char *a)    /* and how many lines it has now */
+{
+    char t[40];
+    put_s(put_n(put_s(t, a), set.scrap.n, 0), set.scrap.n == 1 ? " LINE" : " LINES");
+    note(t);
+}
+
+static void remember(void)               /* before anything is done to it */
+{
+    uint32_t i;
+    if (pasts == NPAST)
+        for (pasts--, i = 0; i < pasts; i++)
+            past[i] = past[i + 1u];
+    past[pasts].s = set.scrap;
+    past[pasts].deed = ++ui.deed;
+    pasts++;
+}
+
+static int new_id(void)                  /* one no line has, nor one that undo could bring back; what was drawn under it goes */
+{
+    int id, i;
+    uint32_t k;
+    for (id = 0; id < 255; id++) {
+        for (k = 0; k < pasts && woe_index(&past[k].s, id) < 0; k++)
+            ;
+        if (k == pasts && woe_index(&set.scrap, id) < 0)
+            break;
+    }
+    for (i = 0; i < set.n; i++)
+        if (set.ed[i] >> 19 == ((uint32_t)scrap() << 8 | (uint32_t)id))
+            set.ed[i--] = set.ed[--set.n];
+    return id;
+}
+
+/* the rows from .. to of a piece go to its end, with what a hand drew on them */
+static void take_lines(int k, int from, int to)
+{
+    char t[40];
+    int r, n = to - from + 1;
+    uint32_t s;
+    remember();
+    for (r = from; r <= to; r++) {
+        int id = new_id(), i, at = set.scrap.n;
+        for (s = 0; s < 16u; s++)
+            if ((i = ed_find(k, (uint32_t)r, s)) >= 0)
+                (void)put_ed(scrap(), (uint32_t)id, s, set.ed[i] & 0xFFFu);
+        set.scrap.l[at].id = (uint8_t)id;
+        set.scrap.l[at].piece = (uint8_t)k;
+        set.scrap.l[at].row = (uint8_t)r;
+        set.scrap.n++;
+    }
+    post();
+    put_n(put_s(put_n(put_s(put_n(t, n, 0), n == 1 ? " LINE TO SCRAP  " : " LINES TO SCRAP  "), set.scrap.n, 0), "/"), WOE_SCRAP, 0);
+    note(t);
+}
+
+static void drop(void)                   /* the line carried, or the one in hand */
+{
+    int i = woe_index(&set.scrap, ui.sel_n ? ui.sel_row : kept_as(core.row));
+    if (i < 0) {
+        note("NO LINE HERE TO DROP");
+        return;
+    }
+    remember();
+    for (set.scrap.n--; i < set.scrap.n; i++)
+        set.scrap.l[i] = set.scrap.l[i + 1];
+    ui.sel_n = 0;
+    post();
+    note("DROPPED. BLACK 10: BACK");
+}
+
+static void sel_down(void)
+{
+    ui.sel_at = plat_ms() | 1u;
+    ui.sel_used = ui.sel_hint = ui.sel_n = 0;
+    ui.sel_piece = core.piece;
+    ui.sel_row = kept_as(core.row);
+}
+
+/* ALGO under SEL. On a piece: that many lines more, or fewer, or up from there. On the SCRAP: the line goes with it */
+static void sel_turn(int e)
+{
+    char t[40];
+    int i, to, room = WOE_SCRAP - set.scrap.n;
+    ui.sel_used = 1;
+    ui.map = 0;
+    ui.told_at = 0;
+    ui.turned = -1;
+    if (core.piece != ui.sel_piece || core.piece != want[A_PIECE]) {
+        ui.sel_n = 0;                    /* (another piece came while it was held) */
+        note("ANOTHER PIECE. LET GO FIRST");
+        return;
+    }
+    if (core.piece == scrap()) {
+        struct { uint8_t id, piece, row; } was;
+        i = woe_index(&set.scrap, ui.sel_row);
+        if (i < 0) {
+            note("NO LINE HERE TO CARRY");
+            return;
+        }
+        to = i + e < 0 ? 0 : i + e >= set.scrap.n ? set.scrap.n - 1 : i + e;
+        if (to != i && !ui.sel_n)
+            remember();                  /* (one hold is one thing to take back) */
+        ui.sel_n |= to != i;
+        was.id = set.scrap.l[i].id;
+        was.piece = set.scrap.l[i].piece;
+        was.row = set.scrap.l[i].row;
+        for (; i != to; i += to > i ? 1 : -1)
+            set.scrap.l[i] = set.scrap.l[to > i ? i + 1 : i - 1];
+        set.scrap.l[i].id = was.id;
+        set.scrap.l[i].piece = was.piece;
+        set.scrap.l[i].row = was.row;
+        post();
+        put_n(put_s(put_n(put_s(t, "CARRIED TO "), to + 1, 0), " OF "), set.scrap.n, 0);
+        note(t);
+        return;
+    }
+    if (!room) {
+        note("SCRAP IS FULL: 64 LINES");
+        return;
+    }
+    i = ui.sel_n + e;
+    to = (int)core.pc->rows - ui.sel_row;   /* (how many there are down; up) */
+    i = i > to ? to : i < -(ui.sel_row + 1) ? -(ui.sel_row + 1) : i;
+    ui.sel_n = i > room ? room : i < -room ? -room : i;
+    if (ui.sel_n)
+        put_s(put_n(t, ui.sel_n < 0 ? -ui.sel_n : ui.sel_n, 0), ui.sel_n == 1 || ui.sel_n == -1 ? " LINE. LET GO: TO SCRAP" : " LINES. LET GO: TO SCRAP");
+    else
+        put_s(t, "NONE. LET GO: NOTHING TAKEN");
+    note(t);
+}
+
+/* SEL: a tap is its page, as it comes up; held, it says what ALGO and OCT do under it; and what was taken lands as it is let go */
+#define SEL_MS 500
+static void sel_held(int down)
+{
+    if (!ui.sel_at)
+        return;
+    if (down) {
+        if (!ui.sel_used && !ui.sel_hint && since(ui.sel_at) >= SEL_MS) {
+            ui.sel_hint = 1;
+            note(core.piece == scrap() ? "ALGO: CARRY IT. OCT: BACK" : "ALGO: TAKE LINES. OCT: SCRAP");
+        }
+        if (ui.sel_n || (ui.sel_hint && !ui.sel_used))
+            ui.note_at = plat_ms();      /* (it stands as long as the hand is there) */
+        return;
+    }
+    if (!ui.sel_used && !ui.sel_hint)
+        section(S_CLICKS);
+    else if (ui.sel_n && ui.sel_piece < scrap() && core.piece == ui.sel_piece)
+        take_lines(ui.sel_piece, ui.sel_n > 0 ? ui.sel_row : ui.sel_row + ui.sel_n + 1, ui.sel_n > 0 ? ui.sel_row + ui.sel_n - 1 : ui.sel_row);
+    ui.sel_at = 0;
+    ui.sel_n = 0;
+    ui.redraw = 1;
+}
+
+/* whether row r of what is played is one being taken, or carried */
+static int taken(int r)
+{
+    if (!ui.sel_at || !ui.sel_n || core.piece != ui.sel_piece)
+        return 0;
+    if (core.piece == scrap())
+        return kept_as((uint32_t)r) == ui.sel_row;
+    return ui.sel_n > 0 ? r >= ui.sel_row && r < ui.sel_row + ui.sel_n : r <= ui.sel_row && r > ui.sel_row + ui.sel_n;
+}
+
+/* the row the screen is around: the reader's, or the end of what is being taken */
+static uint32_t eye(void)
+{
+    int r;
+    if (!ui.sel_at || !ui.sel_n || core.piece != ui.sel_piece)
+        return core.row;
+    r = core.piece == scrap() ? woe_index(&core.sc, ui.sel_row) : ui.sel_row + ui.sel_n + (ui.sel_n > 0 ? -1 : 1);
+    return r < 0 ? core.row : (uint32_t)r;
+}
+
 static void undo(void)
 {
     uint32_t k = (ui.undos - 1u) % 16u, u;
-    if (!ui.undos || ui.undo_piece != core.piece) {
+    int row, drew = ui.undos && ui.undo_piece == core.piece;
+    if (pasts && (!drew || past[pasts - 1u].deed > ui.undo[k].deed)) {
+        set.scrap = past[--pasts].s;
+        ui.sel_n = 0;
+        post();
+        scrap_note("SCRAP: ONE BACK. ");
+        return;
+    }
+    if (!drew) {
         note("NOTHING TO TAKE BACK");
         return;
     }
     u = ui.undo[k].v;
-    (void)put_ed(ui.undo[k].row, ui.undo[k].step, u);
-    send(ui.undo[k].row, ui.undo[k].step, u, 0);
+    row = core.piece < scrap() ? ui.undo[k].row : woe_index(&core.sc, ui.undo[k].row);
+    (void)put_ed(core.piece, ui.undo[k].row, ui.undo[k].step, u);
+    if (row >= 0)
+        send((uint32_t)row, ui.undo[k].step, u, 0);
     ui.undos--;
     if (ui.undos % 16u == 0u)            /* (sixteen are kept) */
         ui.undos = 0;
@@ -555,9 +845,13 @@ static void undo(void)
 static void clean(void)                  /* the row in hand, as it was drawn in 1997 */
 {
     uint32_t s, n = 0;
+    if (core.piece == scrap()) {
+        drop();
+        return;
+    }
     for (s = 0; s < 16u; s++)
         if (core.drawn[core.row][s]) {
-            (void)put_ed(core.row, s, 0);
+            (void)put_ed(core.piece, core.row, s, 0);
             send(core.row, s, 0, 0);
             n++;
         }
@@ -586,11 +880,16 @@ static void button(int b)
 {
     int k;
     for (k = 0; k < NSECT; k++)
-        if (SECT_BTN[k] == b && b != B_HOME)
+        if (SECT_BTN[k] == b && b != B_HOME && b != B_SEL)
             section(k);
+    if (b == B_SEL)
+        sel_down();
     if (b == B_HOME)
         home_down();
-    if (b == B_OCTUP || b == B_OCTDN)
+    if ((b == B_OCTUP || b == B_OCTDN) && ui.sel_at) {
+        ui.sel_used = 1;                 /* to the SCRAP from anywhere, and back */
+        piece(want[A_PIECE] == scrap() ? ui.back : scrap());
+    } else if (b == B_OCTUP || b == B_OCTDN)
         piece(want[A_PIECE] + (b == B_OCTUP ? 1 : -1));
     else if (b == B_PLAY) {
         want_stop = !want_stop;
@@ -699,8 +998,13 @@ static void input(void)
     }
     if ((e = plat_enc(EN_PRESET)) != 0)
         genre(want[A_GENRE] + (e > 0 ? 1 : -1));
-    if ((e = plat_enc(EN_ALGO)) != 0)
-        want_rows += e;
+    if ((e = plat_enc(EN_ALGO)) != 0) {
+        if (ui.sel_at)
+            sel_turn((int)e);
+        else
+            want_rows += e;
+    }
+    sel_held((int)(btn >> B_SEL & 1u));
     for (k = 0; k < 4; k++)
         if ((e = plat_enc(EN_K1 + k)) != 0)
             turn(k, e);
@@ -712,7 +1016,7 @@ static void input(void)
             black(k);
     for (k = 0; k < 16; k++) {           /* the keys are the row: lit where it is, half where a character stands */
         uint32_t v = core.drawn[core.row][k];
-        v = v ? v & 255u : core.pc->cell[2u * (core.row * WOE_W + 5u * (uint32_t)k)];
+        v = v ? v & 255u : art_at(core.row, (uint32_t)k)[0];
         if (!want_stop && (uint32_t)k == core.step)
             klit |= 1u << WHITE[k];
         else if (woe_part(v) != WOE_NONE)
@@ -769,7 +1073,7 @@ static uint16_t mix(const uint8_t *paper, const uint8_t *ink, int cover, int par
 /* the first row on the screen, and how far down a short piece starts */
 static uint32_t top_row(int32_t *down, uint32_t fit, uint32_t h, int32_t high)
 {
-    uint32_t n = core.pc->rows, r = core.row, t;
+    uint32_t n = core.pc->rows, r = eye(), t;
     *down = n < fit ? (high - (int32_t)(h * n)) / 2 : 0;
     if (n <= fit)
         return 0;
@@ -807,12 +1111,12 @@ static char *put_page(char *b)           /* "ENV  KICK 1/2" */
 }
 
 static const char *const MAP[2][12][2] = {
-    { { "HOME", "MAIN FOUR. HOLD: ONLY ART" }, { "ENV", "KICK, 2 PAGES" }, { "ARP", "RUBBER BASS, 2 PAGES" }, { "SEL", "CLICKS, THEN DRIPS" },
+    { { "HOME", "MAIN FOUR. HOLD: ONLY ART" }, { "ENV", "KICK, 2 PAGES" }, { "ARP", "RUBBER BASS, 2 PAGES" }, { "SEL", "CLICKS, DRIPS. HOLD: LINES" },
       { "FX", "ECHO, ROOM, SENDS" }, { "LFO", "MOVES, THEN FLOOR" }, { "SEQ", "HOW THE ART IS READ" }, { "GLO", "TEMPO, KEY, GENRE, PIECE" },
-      { "OCT", "THE PIECE" }, { "EDIT", "REPEAT THIS ROW" }, { "REC", "HOLD: KNOBS SPRING BACK" }, { "SAVE", "KEEP IT ALL" } },
-    { { "SELECT", "EVERY PAGE IN A LINE" }, { "PRESETS", "THE GENRE" }, { "ALGORITHM", "THE ROW" }, { "WHITE KEYS", "DRAW ON THE ROW" },
+      { "OCT", "THE PIECE. LAST: YOUR SCRAP" }, { "EDIT", "REPEAT THIS ROW" }, { "REC", "HOLD: KNOBS SPRING BACK" }, { "SAVE", "KEEP IT ALL" } },
+    { { "SELECT", "EVERY PAGE IN A LINE" }, { "PRESETS", "THE GENRE" }, { "ALGORITHM", "THE ROW. SEL HELD: TAKE IT" }, { "WHITE KEYS", "DRAW ON THE ROW" },
       { "BLACK 1-3", "BRUSH: SHADES" }, { "BLACK 4-5", "BRUSH: BLOCKS" }, { "BLACK 6-8", "LINE, DOT, LETTER" }, { "BLACK 9", "THE COLOUR" },
-      { "BLACK 10", "UNDO" }, { "BLACK 11", "THE ROW AS IT WAS" }, { "PLAY", "STOP AND START" }, { "HOME", "BACK TO THE ART" } }
+      { "BLACK 10", "UNDO" }, { "BLACK 11", "ROW AS IT WAS. SCRAP: DROP IT" }, { "PLAY", "STOP AND START" }, { "HOME", "BACK TO THE ART" } }
 };
 
 static void draw_map(void)
@@ -829,8 +1133,7 @@ static void draw_map(void)
 /* the art as a picture high points high, its rows h (6 or 8) high: the part of it from y0, on a canvas of 240 x hc */
 static void art_part(uint32_t first, uint32_t fit, uint32_t h, int32_t down, int32_t y0, int32_t hc)
 {
-    const woe_piece *pc = core.pc;
-    uint32_t r, x, i, j, rows = pc->rows, hand = core.row, at = core.now.col, s16 = core.step;
+    uint32_t r, x, i, j, rows = core.pc->rows, hand = core.row, at = core.now.col, s16 = core.step;
     int up[4], k, kick = (int)(54.0f * core.t_kick);
     if (at / 5u != s16)
         at = 5u * s16;
@@ -839,24 +1142,34 @@ static void art_part(uint32_t first, uint32_t fit, uint32_t h, int32_t down, int
     up[3] = 200;
     cv_begin(240, hc, C_BLACK);
     for (i = 0; i < fit && first + i < rows; i++) {
-        int here;
+        int here, mine;
+        const woe_piece *from_p;
+        uint32_t at_r;
         int32_t top = down + (int32_t)(h * i) - y0, from = top < 0 ? -top : 0, to = hc - top < (int32_t)h ? hc - top : (int32_t)h;
         r = first + i;
         here = r == hand;
         if (from >= to)
             continue;                    /* (in the other half) */
+        mine = taken((int)r);
+        from_p = woe_from(&core, r, &at_r);
         for (x = 0; x < WOE_W; x++) {
             uint32_t v = core.drawn[r][x / 5u];
-            const uint8_t *c = &pc->cell[2u * (r * WOE_W + x)], *g;
+            const uint8_t *c = &from_p->cell[2u * (at_r * WOE_W + x)], *g;
             uint8_t paper[3];
             uint16_t col[5];
             int ch = v ? (int)(v & 255u) : c[0], fg = v ? (int)(v >> 8 & 15u) : c[1] & 15, bg = v ? 0 : c[1] >> 4 & 7, part, lit = here && x == at && !want_stop;
             uint32_t made = 0;
-            if (!here && !bg && (ch == 32 || !ch))
+            if (!here && !mine && !bg && (ch == 32 || !ch))
                 continue;
             part = here ? 340 : up[core.val[A_GENRE] == (float)G_LATEX ? woe_part((uint32_t)ch) : 3];
             for (k = 0; k < 3; k++)
                 paper[k] = lit ? 255 : (uint8_t)(here ? 26 + kick + INK[bg][k] / 2 : INK[bg][k]);
+            if (mine && !lit) {          /* in hand: on amber */
+                paper[0] = (uint8_t)(paper[0] / 2 + 110);
+                paper[1] = (uint8_t)(paper[1] / 2 + 58);
+                paper[2] = paper[2] / 2;
+                part = part < 256 ? 256 : part;
+            }
             g = h == 8u ? &TALL[24u * (uint32_t)ch] : &TINY[18u * (uint32_t)ch];
             for (j = 3u * (uint32_t)from; j < 3u * (uint32_t)to; j++) {
                 int cover = g[j];
@@ -868,6 +1181,16 @@ static void art_part(uint32_t first, uint32_t fit, uint32_t h, int32_t down, int
             }
         }
     }
+}
+
+/* the SCRAP before there is a line on it: how one gets there */
+static void draw_empty(int32_t y)
+{
+    static const char *const T[3] = { "NO LINES YET. IN ANY PIECE:", "HOLD SEL AND TURN ALGO TO TAKE SOME.", "LET GO, AND THEY LAND HERE." };
+    int i;
+    if (core.piece == scrap() && !core.sc.n)
+        for (i = 0; i < 3; i++)
+            cv_text((240 - text_w(&FONT_T, T[i])) / 2, y + 13 * i, &FONT_T, T[i], i == 1 ? C_OFF : C_WHITE);
 }
 
 /* the value in hand, in words, with its top at y */
@@ -895,10 +1218,12 @@ static void draw_bare(void)
 {
     int32_t down, y0, hc, y;
     uint32_t h = core.pc->rows * 8u > H_BARE ? 6u : 8u, fit = H_BARE / h, first = top_row(&down, fit, h, H_BARE);
-    int low = (int32_t)(core.row - first) * (int32_t)h + down <= H_BARE / 2;   /* the words go under */
+    int low = (int32_t)(eye() - first) * (int32_t)h + down <= H_BARE / 2;   /* the words go under */
     for (y0 = 0; y0 < H_BARE; y0 += H_HALF) {
         hc = H_BARE - y0 < H_HALF ? H_BARE - y0 : H_HALF;
         art_part(first, fit, h, down, y0, hc);
+        if (y0)
+            draw_empty(20);
         if (low == (y0 != 0)) {
             y = low ? hc : 0;
             if (ui.turned >= 0)
@@ -942,8 +1267,9 @@ static void draw_art(void)
         return;
     }
     first = top_row(&down, ROWS, 6u, H_ART);
-    low = (int32_t)(core.row - first) * 6 + down <= H_ART / 2;
+    low = (int32_t)(eye() - first) * 6 + down <= H_ART / 2;
     art_part(first, ROWS, 6u, down, 0, H_ART);
+    draw_empty(18);
     if (ui.turned >= 0)                  /* over the end of the art the reader is not at */
         draw_say(low ? H_ART - H_SAY : 0, low);
     else if (ui.told_at) {               /* a page just opened: its button, which it is, what it is for, what the next press gives */
@@ -1011,7 +1337,7 @@ static void draw_head(void)
         cv_text(V_X0, 1, &FONT_XS, l, C_OFF);
         cv_text(z, 1, &FONT_XS, r, C_HI);
         if (PAGE[ui.page].sect == S_ALL)
-            put_s(t, WOE_PIECE[want[A_PIECE]].name);
+            put_s(t, want[A_PIECE] < scrap() ? WOE_PIECE[want[A_PIECE]].name : "SCRAP");
         else
             put_n(put_s(put_n(put_s(t, "ROW "), (int32_t)core.row + 1, 0), "/"), (int32_t)core.pc->rows, 0);
         if (!ui.map)                     /* in the middle of what the two leave */
@@ -1162,7 +1488,7 @@ void app_ui_init(void)
 void app_frame(void)
 {
     static uint32_t moved, seen, row;
-    static int32_t bare;
+    static int32_t bare, on = -1;
     uint32_t now = plat_ms(), at;
     input();
     ann_tick(now);
@@ -1173,15 +1499,23 @@ void app_frame(void)
         want[A_PIECE] = (int16_t)out_piece;
         note_piece(out_piece);
     }
-    if (ui.turned >= 0 && now - ui.turned_at > 1600u) {
+    if (core.piece != on) {              /* it landed: also while it is stopped */
+        on = core.piece;
+        ui.redraw = 1;
+    }
+    if (ui.posted && !mailed) {          /* the core has the SCRAP as it is now: show that, also while it is stopped */
+        ui.posted = 0;
+        ui.redraw = 1;
+    }
+    if (ui.turned >= 0 && since(ui.turned_at) > 1600) {
         ui.turned = -1;
         ui.redraw = 1;
     }
-    if (ui.told_at && now - ui.told_at > 3500u) {
+    if (ui.told_at && since(ui.told_at) > 3500) {
         ui.told_at = 0;
         ui.redraw = 1;
     }
-    if (ui.note[0] && now - ui.note_at > 1800u) {
+    if (ui.note[0] && since(ui.note_at) > 1800) {
         ui.note[0] = 0;
         ui.redraw = 1;
     }
@@ -1221,7 +1555,7 @@ void app_frame(void)
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name (tempo, kick.start) as the audio side has it; sound, clips, bad; step, row, bar, at (the
  * piece being played, from 1); held (EDIT); drawn (places drawn on, in all); there (the character at the last place a key
- * drew on); struck.PART (what the row in hand plays: kick, rubber, clicks, drips, how many of the 16); reach (values with a dial); wide (words too long for
+ * drew on); scrap, line.N, taking (the SCRAP); inked (drawn on, in the piece being played); struck.PART (what the row in hand plays: kick, rubber, clicks, drips, how many of the 16); reach (values with a dial); wide (words too long for
  * their line) */
 int app_expect(const char *what, int *got)
 {
@@ -1250,8 +1584,20 @@ int app_expect(const char *what, int *got)
         *got = ui.held_loop >= 0;
     else if (!strcmp(what, "drawn"))
         *got = set.n;
-    else if (!strcmp(what, "there"))
-        *got = ui.undos ? core.drawn[ui.undo[(ui.undos - 1u) % 16u].row][ui.undo[(ui.undos - 1u) % 16u].step] & 255 : 0;
+    else if (!strcmp(what, "there")) {
+        i = ui.undo[(ui.undos - 1u) % 16u].row;
+        i = core.piece == scrap() ? woe_index(&core.sc, i) : i;
+        *got = ui.undos && i >= 0 ? core.drawn[i][ui.undo[(ui.undos - 1u) % 16u].step] & 255 : 0;
+    } else if (!strcmp(what, "scrap"))   /* lines on it, if the core has the same */
+        *got = core.sc.n == set.scrap.n ? core.sc.n : -999;
+    else if (!strcmp(what, "taking"))
+        *got = ui.sel_at ? ui.sel_n : 0;
+    else if (!strncmp(what, "line.", 5)) {   /* line.N: where the SCRAP's Nth is from, its piece * 1000 + its row, both from 1 */
+        i = atoi(what + 5) - 1;
+        *got = i >= 0 && i < core.sc.n ? 1000 * (core.sc.l[i].piece + 1) + core.sc.l[i].row + 1 : 0;
+    } else if (!strcmp(what, "inked"))   /* places drawn on in the piece being played, as the core has them */
+        for (*got = 0, p = 0; p < WOE_ROWS * 16; p++)
+            *got += core.drawn[p / 16][p % 16] != 0;
     else if (!strcmp(what, "page"))
         *got = ui.page;
     else if (!strcmp(what, "sound"))

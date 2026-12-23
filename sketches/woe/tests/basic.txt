@@ -367,6 +367,11 @@ expect tempo 126
 tap OCT-
 wait 30
 wait 700
+expect at 27
+shot empty.png
+tap OCT-
+wait 30
+wait 700
 expect at 26
 turn ALGO 60
 wait 200
@@ -414,4 +419,184 @@ expect cutoff 160
 expect fade 70
 expect sound 1
 expect clips 0
+expect bad 0
+# the SCRAP: SEL held and ALGO turned takes lines, a click a line, from the row in hand up or down; a tap is still its page
+expect scrap 0
+tap PLAY
+wait 100
+turn ALGO 3
+wait 100
+expect row 3
+press SEL
+wait 50
+expect page 0
+turn ALGO 2
+wait 50
+expect taking 2
+turn ALGO -4
+wait 50
+expect taking -2
+turn ALGO 2
+wait 50
+expect taking 0
+release SEL
+wait 100
+expect scrap 0
+expect page 0
+tap SEL
+wait 50
+expect page 5
+tap HOME
+press SEL
+wait 600
+shot selhint.png
+turn ALGO 3
+wait 50
+shot taking.png
+release SEL
+wait 100
+shot took.png
+expect scrap 3
+expect line.1 1004
+expect line.3 1006
+expect page 0
+# from another piece, and what a hand drew comes along
+tap OCT+
+wait 700
+turn ALGO 8
+wait 50
+tapkey w5
+wait 100
+expect inked 1
+press SEL
+wait 50
+turn ALGO -2
+wait 50
+release SEL
+wait 100
+expect scrap 5
+expect line.4 2008
+expect line.5 2009
+# SEL and OCT: there, and back
+press SEL
+wait 50
+tap OCT+
+wait 50
+release SEL
+wait 700
+expect at 27
+expect inked 1
+expect page 0
+expect tempo 126
+turn ALGO 4
+wait 100
+expect row 4
+expect row.kick 4
+shot scrap.png
+# there the same hold carries the line in hand, its drawing with it, and the reader stays on it
+press SEL
+wait 50
+turn ALGO -3
+wait 100
+shot carry.png
+release SEL
+wait 100
+expect row 1
+expect line.2 2009
+expect line.5 2008
+expect inked 1
+# a hold is one thing to undo; black 11 drops, black 10 brings it back
+tapkey b9
+wait 100
+expect line.5 2009
+expect row 4
+tapkey b10
+wait 100
+expect scrap 4
+expect inked 0
+expect row 3
+shot dropped.png
+tapkey b9
+wait 100
+expect scrap 5
+expect inked 1
+expect line.5 2009
+# a drawing and a drop are taken back in the order they were done
+turn ALGO 2
+wait 100
+expect row 0
+tapkey w3
+wait 100
+expect inked 2
+turn ALGO 1
+wait 50
+tapkey b10
+wait 100
+expect scrap 4
+tapkey b9
+wait 100
+expect scrap 5
+expect inked 2
+tapkey b9
+wait 100
+expect inked 1
+press SEL
+wait 50
+tap OCT+
+wait 50
+release SEL
+wait 700
+expect at 2
+press SEL
+wait 50
+tap OCT-
+wait 50
+release SEL
+wait 700
+expect at 27
+# it goes round by itself, and is kept
+tap PLAY
+wait 12000
+expect at 27
+expect bar >4
+expect sound 1
+expect clips 0
+expect bad 0
+press HOME
+wait 900
+release HOME
+wait 2000
+shot scrapbare.png
+tap SAVE
+wait 200
+power
+wait 1500
+expect at 27
+expect scrap 5
+expect line.4 2008
+expect line.5 2009
+expect inked 1
+expect sound 1
+# empty again by hand: nothing falls over, and it takes lines again
+tapkey b10
+wait 60
+tapkey b10
+wait 60
+tapkey b10
+wait 60
+tapkey b10
+wait 60
+tapkey b10
+wait 60
+expect scrap 0
+expect row 0
+tapkey b10
+wait 60
+tapkey w3
+wait 60
+expect inked 0
+tapkey b9
+wait 60
+expect scrap 1
+wait 3000
 expect bad 0
