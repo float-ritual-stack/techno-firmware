@@ -16,6 +16,7 @@ SK_SCRIPT ?=
 SK_AUD_woe := 32                         # (a row is a bar, and the sparse pieces play a few notes in each)
 SK_AUD ?= $(or $(SK_AUD_$(S)),16)                             # seconds each audibility render lasts: longer for a knob on a slow process
 SKD := sketches/$(S)
+SK_SCENES := $(shell cat $(SKD)/SCENES 2>/dev/null)      # sketches this one holds whole (sketches/flip): staged as folders inside it
 SKB := build/sketch/$(S)
 SKBUILD := $(PY) fm1-base/tools/build.py $(SKB)
 SKNAME := $(shell echo $(S) | tr A-Z a-z)
@@ -30,6 +31,7 @@ sketch-stage:
 	@mkdir -p $(SKB)
 	@find $(SKB) -maxdepth 1 -type f -delete; rm -rf $(SKB)/tests
 	@cp -p sketches/common/sk.h sketches/common/app.h sketches/common/sk_app.c sketches/common/words.tsv parts/*.h $(SKB)/
+	@for n in $(SK_SCENES); do rm -rf $(SKB)/$$n; cp -pr sketches/$$n $(SKB)/$$n; done
 	@cp -pr $(SKD)/. $(SKB)/
 	@test -f $(SKD)/fm1.toml || sed -e 's/@NAME@/$(SKNAME)/g' -e 's/@TITLE@/$(shell echo $(S) | tr a-z A-Z)/g' \
 	  sketches/common/fm1.toml.in > $(SKB)/fm1.toml
@@ -53,10 +55,17 @@ sketch: sketch-host sketch-web
 	@if [ -f $(SKD)/tests/picture_test.c ]; then $(CC) $(SK_CFLAGS) $(SKD)/core.c $(SKD)/tests/picture_test.c -o $(SKB)/picture_test && $(SKB)/picture_test; fi
 	@$(NODE) tests/sketch_emu_test.mjs $(SKB)/build/emu
 
+# (a sketch that is more than its core.c brings its own renderer and its own check: sketches/flip/tests/render.sh, check.sh)
+ifneq ($(wildcard $(SKD)/tests/render.sh),)
+$(SKB)/render: sketch-host
+	@cp -p $(SKD)/tests/render.sh $@
+else
 $(SKB)/render: tools/sketch_render.c $(SK_DEPS)
 	@mkdir -p $(SKB)
 	$(CC) $(SK_CFLAGS) $(SK_CORE_WARN) -c $(SKD)/core.c -o $(SKB)/core-host.o
 	$(CC) $(SK_CFLAGS) $(SKB)/core-host.o tools/sketch_render.c -lm -o $@
+
+endif
 
 $(SKB)/render-san: tools/sketch_render.c $(SK_DEPS)
 	@mkdir -p $(SKB)
@@ -69,6 +78,10 @@ sketch-render: $(SKB)/render
 # the core alone: nothing linked (no libm, no libc: nm -u), the largest stack frame (the audio interrupt's stack is
 # 7936 bytes; SK_FRAME_MAX is what a core may take of it), then the renderer's checks, the last of them under the sanitizers
 SK_FRAME_MAX ?= 1024
+ifneq ($(wildcard $(SKD)/tests/check.sh),)
+sketch-check:
+	@$(SKD)/tests/check.sh
+else
 sketch-check: $(SKB)/render $(SKB)/render-san
 	@$(CC) -O2 -std=c99 -fno-stack-protector -fstack-usage $(SK_INC) -c $(SKD)/core.c -o $(SKB)/core.o
 	@if nm -u $(SKB)/core.o | grep -q .; then echo "core links something (no libm, no libc on the FM-1):"; nm -u $(SKB)/core.o; exit 1; \
@@ -78,6 +91,7 @@ sketch-check: $(SKB)/render $(SKB)/render-san
 	@$(SKB)/render check seed=$(SK_SEED) aud=$(SK_AUD)
 	@$(SANENV) $(SKB)/render-san check seed=$(SK_SEED) aud=$(SK_AUD) > $(SKB)/check-san.txt 2>&1 || { tail -20 $(SKB)/check-san.txt; echo "under the sanitizers FAILED"; exit 1; }; \
 	 echo "the whole check again under the sanitizers (bounds, undefined behaviour, float-to-int): ok"
+endif
 
 # parts/: each compiles with the core's warnings as errors, links nothing, and runs finite and in range (tools/parts_test.c)
 parts-check:
