@@ -1,0 +1,115 @@
+# FLIP in the host simulator (make sketch S=flip): OCT is the next scene, the sound follows from the bar over eight bars, a second tap
+# hurries, the other OCT turns back, a scene is found as it was left, REC lets go of what was turned, each keeps its own sounds.
+wait 1000
+expect scene 0
+expect there 0
+expect alone 1
+turn K1 4
+wait 200
+expect buzz.ring 278
+# on: the hands go at once, the sound from the next bar
+tap OCT+
+wait 100
+expect scene 1
+expect there 0
+wait 2500
+expect coming 1
+expect bpm 120
+expect 1:tempo 120
+expect 1:key 9
+shot joining.png
+# again: it hurries
+tap OCT+
+wait 4500
+expect there 1
+expect coming -1
+expect joins 1
+expect low 1
+wait 6000
+expect alone 1
+# its page stays as it was left
+tap FX
+wait 100
+expect page 7
+# a tempo turned here is everyone's
+tap GLO
+wait 50
+turn K1 4
+wait 100
+expect bpm 128
+tap FX
+# back to the first: as it was
+tap OCT-
+wait 100
+expect scene 0
+expect buzz.ring 278
+wait 1500
+tap OCT-
+wait 5000
+expect there 0
+expect 0:tempo 128
+# started and turned back before the bar: nothing happened
+tap OCT+
+tap OCT-
+wait 3000
+expect scene 0
+expect there 0
+expect coming -1
+# half way, then back
+tap OCT-
+wait 7000
+expect scene 2
+expect coming 2
+tap OCT+
+wait 100
+expect scene 0
+wait 10000
+expect there 0
+expect coming -1
+expect low 0
+# by hand: half way, and both stay
+press OCT+
+wait 500
+shot join-page.png
+turn K1 24
+wait 3000
+release OCT+
+wait 6000
+expect scene 1
+expect coming 1
+expect join 50
+expect page 7
+tap OCT+
+wait 9000
+expect there 1
+# REC: what is turned springs back
+tap GLO
+wait 50
+tap HOME
+wait 50
+press REC
+wait 500
+turn K2 5
+wait 1000
+release REC
+wait 3000
+expect alone 1
+# on to the third; a key and its own way of saving
+tap OCT+
+wait 200
+tap OCT+
+wait 7000
+expect there 2
+expect scene 2
+press REC
+wait 400
+turn K1 6
+wait 400
+release REC
+wait 200
+# (its tempo and its key, which are everyone's)
+expect 2:changed 2
+wait 4000
+expect alone 1
+shot gnomon.png
+expect clips_all 0
