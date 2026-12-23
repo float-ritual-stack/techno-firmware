@@ -83,12 +83,12 @@ static int kv_ping_run(void *s, const float *v, const k_env *e, float *l, float 
     kv_ping *p = (kv_ping *)s;
     uint32_t i, j;
     float up = 1.0f / (0.0001f * P_SR * v[KP_SOFT] + 24.0f), m = 0.012f * v[KP_METAL] * (P_TURN / 6.2831853f) * p_clamp(e->open, 0.2f, 3.0f), y;
-    if (p->v[0].e < 1e-5f && p->v[1].e < 1e-5f)
+    if (p->v[0].e < 1e-5f && p->v[1].e < 1e-5f && p->v[0].sk < 1e-5f && p->v[1].sk < 1e-5f)
         return 0;
     for (j = 0; j < 2u; j++) {
         kv_ping_v *q = &p->v[j];
         uint32_t two;
-        if (q->e < 1e-5f)
+        if (q->e < 1e-5f && q->sk < 1e-5f)   /* (the hand on a short one outlasts its note) */
             continue;
         two = p_hz(q->hz * 0.01f * v[KP_RATIO]);
         for (i = 0; i < n; i++) {
@@ -138,7 +138,7 @@ static int kv_drip_run(void *s, const float *v, const k_env *e, float *l, float 
     kv_drip *d = (kv_drip *)s;
     uint32_t i;
     float b = 0.01f * v[KD_BRIGHT], up = 1.0f - p_fall(0.0001f * v[KD_SOFT] + 0.0004f), y;
-    if (d->e < 1e-5f)
+    if (d->e < 1e-5f && k_abs(d->f.s1) + k_abs(d->f.s2) < 1e-5f)   /* (its filter may ring on after it) */
         return 0;
     p_svf_set(&d->k, k_open(e, v[KD_TONE] * (0.25f + 1.2f * d->w)), 0.1f * v[KD_RESO]);
     d->w *= 1.0f - 0.7f / (0.03f * v[KD_FALL] * (0.001f * P_SR) + 1.0f);

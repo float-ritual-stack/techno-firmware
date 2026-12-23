@@ -21,11 +21,14 @@ int main(int argc, char **argv)
     double band[5] = { 0 }, was[5] = { 0 }; float z[4] = { 0 }, peak = 0;
     FILE *w = 0;
     oc_state s;
+    if (!(mins > 0 && mins < 1440) || reel < 0 || reel >= OC_REELS) { fprintf(stderr, "MINUTES up to 1440, REEL 0 to %d\n", OC_REELS - 1); return 2; }
     for (i = 4; i < argc; i++) {
+        if ((!strcmp(argv[i], "only") || !strcmp(argv[i], "wav")) && i + 1 >= argc) { fprintf(stderr, "%s what?\n", argv[i]); return 2; }
         if (!strcmp(argv[i], "edits")) say = 1;
         if (!strcmp(argv[i], "only")) only = atoi(argv[i + 1]);      /* one lane, the editor off */
-        if (!strcmp(argv[i], "wav")) w = fopen(argv[i + 1], "wb");
+        if (!strcmp(argv[i], "wav")) if (!(w = fopen(argv[i + 1], "wb"))) { perror(argv[i + 1]); return 2; }
     }
+    if (only >= KL_N) { fprintf(stderr, "LANE 0 to %d\n", KL_N - 1); return 2; }
     if (w) { fwrite("RIFF", 1, 4, w); le(w, 36 + frames / 32 * 32 * 4, 4); fwrite("WAVEfmt ", 1, 8, w); le(w, 16, 4); le(w, 1, 2); le(w, 2, 2); le(w, 44100, 4); le(w, 176400, 4); le(w, 4, 2); le(w, 16, 2); fwrite("data", 1, 4, w); le(w, frames / 32 * 32 * 4, 4); }
     memset(&c, 0x5a, sizeof c);
     sk_init(&c, (uint32_t)seed, mem);
@@ -62,7 +65,7 @@ int main(int argc, char **argv)
         }
     }
     (void)prev;
-    if (w) fclose(w);
+    if (w) { int bad = ferror(w); if (fclose(w) || bad) { fputs("the wav is not whole\n", stderr); return 1; } }
     printf("%-13s rms %.1f peak %.2f | halves %.1f..%.1f dB, change %.1f dB a band | longest without the floor %.2f s | edits %u:", OC_REEL[reel], 10 * log10(sum / frames), peak, lo, hi, change / (halves > 1 ? halves - 1 : 1), worst / 44100.0, did);
     for (i = 1; i < E_NKIND; i++) if (op[i]) printf(" %s %d", OP[i], op[i]);
     printf("\n   lanes in, of 5:"); for (i = 0; i < 6; i++) printf(" %d: %.0f%%", i, 100 * per[i] * 32 / frames);

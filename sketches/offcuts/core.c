@@ -339,7 +339,7 @@ static void set(sk_core *c, int id, int v, float bars)
 static void hand_on(sk_core *c, int l)
 {
     c->lane[l].hand = 16 * 16;
-    if (c->will.op && c->will.lane == l && c->will.op != E_HEAD)
+    if (c->will.op && (c->will.lane == l || (c->will.op == E_SWAP && c->will.arg == l)) && c->will.op != E_HEAD)
         c->will.op = E_NONE;             /* it had plans for it */
 }
 
@@ -887,8 +887,11 @@ static void on_step(sk_core *c, float off)
     uint32_t n = c->g16;
     int l;
     if (!(n & 15u) && c->ed_on) {
-        if (c->will.op == E_NONE)
+        if (c->will.op == E_NONE) {      /* a new plan: it is said for two bars before it is done */
             plan(c);
+            if (c->ed_bar < (n >> 4) + 2u)
+                c->ed_bar = (n >> 4) + 2u;
+        }
         if ((n >> 4) >= c->ed_bar)
             edit(c);
     }

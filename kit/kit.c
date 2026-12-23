@@ -79,10 +79,10 @@ OUT(run) void run(void)                 /* 128 frames, left then right */
     for (i = 0; i < 128; i++) { out[i] = lr[2 * i]; out[128 + i] = lr[2 * i + 1]; }
 }
 /* a cut's picture: w by h, its phrase's cells, the one at `at` as loud as lit */
-OUT(draw) void draw(int c, int p, int w, int h, int at, float lit, uint32_t ms)
+OUT(draw) void draw(int c, int p, int turn, int loop, float trim, int w, int h, int at, float lit, uint32_t ms)
 {
     const k_cut *k = &K_CUT[c];
-    k_how how = { 0, 0, 0.0f, 0, 0 };
+    k_how how = { turn, loop, trim, 0, 0 };
     k_read_t o;
     k_cell q;
     int i, n = w / 16, any = 0;
@@ -94,7 +94,7 @@ OUT(draw) void draw(int c, int p, int w, int h, int at, float lit, uint32_t ms)
         if (o.c == '.') continue;
         q.x = i * n; q.y = 3; q.h = h - 6;
         q.w = n * (o.hold > 1 ? (o.hold > 16 - i ? 16 - i : o.hold) : 1);
-        q.lit = at >= i && at < i + 1 + (o.hold > 1 ? o.hold : 0) ? lit : 0.0f;
+        q.lit = at >= i && at < i + (o.hold > 1 ? o.hold : 1) ? lit : 0.0f;
         q.weight = o.c == 'X' ? 1.0f : o.c == 'o' ? 0.0f : 0.5f;
         q.dim = 1.0f; q.r = k->r; q.g = k->g; q.b = k->b;
         q.seed = (uint32_t)(c * 16 + i); q.ms = ms;

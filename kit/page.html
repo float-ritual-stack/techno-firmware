@@ -93,7 +93,7 @@ registerProcessor("kit", class extends AudioWorkletProcessor {
     return true; } });`;
 
 const send = (...m) => node && node.port.postMessage(m);
-const sendLane = l => { const q = lane[l]; if (q.cut >= 0) send(...q.v.map((v, i) => ["prop", l, i, v]), ["phrase", l, q.phrase, q.turn, q.loop, q.trim / 100], ["cut", l, q.cut]); else send(["cut", l, -1]); };
+const sendLane = l => { const q = lane[l]; if (q.cut >= 0) send(["cut", l, q.cut], ...q.v.map((v, i) => ["prop", l, i, v]), ["phrase", l, q.phrase, q.turn, q.loop, q.trim / 100]); else send(["cut", l, -1]); };
 const sendSpace = () => send(["space", +$("bpm").value, $("room").value / 100]);
 
 function sound(on) {
@@ -171,7 +171,7 @@ function show() {
   });
   const paint = (i, ms) => {
     const c = K.cuts[i], q = lane[c.lane], on = q.cut === i;
-    x.draw(i, on ? q.phrase : suits(c), 160, 52, on ? at : -1, on ? lev[c.lane] : 0, ms);
+    x.draw(i, on ? q.phrase : suits(c), on ? q.turn : 0, on ? q.loop : 0, on ? q.trim / 100 : 0, 160, 52, on ? at : -1, on ? lev[c.lane] : 0, ms);
     img.data.set(new Uint8ClampedArray(x.memory.buffer, x.px_at(), 160 * 64 * 4)); cards[i].cv.putImageData(img, 0, 0);
   };
   const live = new Set();

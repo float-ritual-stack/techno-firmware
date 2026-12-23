@@ -21,10 +21,12 @@ static sk_core core;                     /* the audio interrupt's; the main loop
 static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
 static float sk_buf[2u * APP_BLOCK];
 
-enum { Q_SET, Q_STEP, Q_IN, Q_OUT, Q_MOVE, Q_EDITOR, Q_NOW, Q_UNDO, Q_STOP, Q_LOAD };
+enum { Q_SET, Q_STEP, Q_IN, Q_OUT, Q_MOVE, Q_EDITOR, Q_NOW, Q_UNDO, Q_STOP, Q_LOAD, Q_KEEP };
 #define NQ 32u
 static volatile struct { uint8_t what, a; int16_t b, v; } q_do[NQ];
 static volatile uint32_t q_in, q_out;
+static oc_state keeping;                 /* one to be kept: the interrupt copies it whole, then says so */
+static volatile int kept;
 static oc_state loading;                 /* a reel on its way: the main loop writes it, then asks */
 static volatile int32_t shown_step = -1;
 static volatile uint32_t out_sound, out_clips, out_bad, hush, step_ms;
@@ -81,19 +83,29 @@ static struct {
     scrap_t scrap[NSCRAP];
     uint8_t pile[60];                    /* how high the scraps lie, by four pixels */
     float tall[OC_LANES];                /* how high each strip stands now: what plays takes the room of what does not */
+    int keep_on;                         /* the white key a reel is about to be kept on, 0: none */
 } ui;
 
 /* ------------------------------------------------------------------- audio --- */
+static int sane(const oc_state *s)       /* a kept one may be from an older table: does all it names still exist? */
+{
+    int i;
+    for (i = 0; i < OC_LANES; i++)
+        if (s->v[OC_ID(i, L_CUT)] < 0 || s->v[OC_ID(i, L_CUT)] >= k_cut_count(i) || s->v[OC_ID(i, L_PHRASE)] < 0 || s->v[OC_ID(i, L_PHRASE)] >= k_phrase_count(i))
+            return 0;
+    return 1;
+}
+
 void app_init(void)
 {
-    int k, i, ok = plat_store_size(OBJ_SETTINGS) == (int)sizeof set && plat_store_load(OBJ_SETTINGS, &set, sizeof set) == (int)sizeof set && set.magic == SET_MAGIC;
+    int k, ok = plat_store_size(OBJ_SETTINGS) == (int)sizeof set && plat_store_load(OBJ_SETTINGS, &set, sizeof set) == (int)sizeof set && set.magic == SET_MAGIC;
     if (!ok) {
         set.magic = SET_MAGIC;
         set.used = 0;
         set.at = 0;
     }
     for (k = 0; k < OWN; k++)
-        if (!(set.used >> k & 1u))
+        if (!(set.used >> k & 1u) || !sane(&set.reel[k]))
             oc_reel(&set.reel[k], k);
     if (set.at < 0 || set.at >= OC_REELS + OWN || (set.at >= OC_REELS && !(set.used >> (set.at - OC_REELS) & 1u)))
         set.at = 0;
@@ -103,9 +115,6 @@ void app_init(void)
             oc_reel(&loading, set.at);
         else
             oc_copy(&loading, &set.reel[set.at - OC_REELS]);
-        for (i = 0; i < OC_LANES; i++)   /* (a kept one may be from an older table: hold it in) */
-            if (loading.v[OC_ID(i, L_CUT)] >= k_cut_count(i) || loading.v[OC_ID(i, L_PHRASE)] >= k_phrase_count(i) || loading.v[OC_ID(i, L_CUT)] < 0 || loading.v[OC_ID(i, L_PHRASE)] < 0)
-                oc_reel(&loading, 0);
         oc_load(&core, &loading);
     }
 }
@@ -128,6 +137,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         case Q_UNDO: oc_undo(&core); break;
         case Q_STOP: oc_stop(&core, a); break;
         case Q_LOAD: oc_load(&core, &loading); break;
+        case Q_KEEP: oc_copy(&keeping, &core.st); kept = 1; break;
         default: break;
         }
         q_out++;
@@ -375,7 +385,17 @@ static void keep_on(int k)
         note("YOURS ARE WHITE KEYS 9 TO 16", "");
         return;
     }
-    oc_copy(&set.reel[k - OC_REELS], &core.st);
+    if (ui.keep_on || !ask(Q_KEEP, 0, 0, 0))
+        return;
+    ui.keep_on = k;                      /* (0 is a factory reel: never kept on) */
+}
+
+static void keep(void)                   /* the copy is whole: into the flash with it */
+{
+    int k = ui.keep_on;
+    kept = 0;
+    ui.keep_on = 0;
+    oc_copy(&set.reel[k - OC_REELS], &keeping);
     set.used |= (uint16_t)(1u << (k - OC_REELS));
     set.at = (int16_t)k;
     ui.at = k;
@@ -1100,6 +1120,8 @@ void app_frame(void)
     uint32_t now = plat_ms();
     int full, l;
     input();
+    if (kept)
+        keep();
     ann_tick(now);
     if (ui.turned >= 0 && now - ui.turned_at > 2200u) {
         ui.turned = -1;

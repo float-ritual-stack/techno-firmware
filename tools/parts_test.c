@@ -149,7 +149,7 @@ static int kit_play(const k_voice *v, const float *p, double *band, float *peak)
         float x = buf[i], b;
         if (!isfinite(x) || !isfinite(r[i]))
             return 0;
-        *peak = fmaxf(*peak, fabsf(x));
+        *peak = fmaxf(*peak, fmaxf(fabsf(x), fabsf(r[i])));
         band[4] += (x - r[i]) * (x - r[i]);
         for (k = 0; k < 3; k++) {
             b = z[k];
@@ -166,7 +166,7 @@ static void kit(void)
 {
     static float was[N];
     char t[160];
-    int c, i, k, m, fin = 1, dead = 0, bad = 0;
+    int c, i, k, m, fin = 1, dead = 0, bad = 0, all, left;
     float pk, p[K_PROPS];
     double a[5];
     for (c = 0; c < K_CUTS; c++) {       /* every cut, each of its props at both ends */
@@ -221,10 +221,11 @@ static void kit(void)
             }
         }
     ok(!dead, "every prop of every voice is heard somewhere");
+    all = left = 0;
     for (c = fin = 0; c < K_PHRASES; c++) {
         k_how h = { 0, 0, 0.0f, 0, 0 };
         k_read_t o;
-        int hits = 0, less = 0;
+        int hits = 0, less = 0;   /* (one with a single hit keeps it: so it is all of them together that must lose some) */
         for (i = 0; i < 32; i++) {
             h.trim = 0.0f;
             k_read(&K_PHRASE[c], &h, (uint32_t)i, &o);
@@ -233,10 +234,11 @@ static void kit(void)
             k_read(&K_PHRASE[c], &h, (uint32_t)i, &o);
             less += o.c != '.';
         }
+        all += hits; left += less;
         fin += !hits || !less || less > hits || K_PHRASE[c].nn < 1 || K_PHRASE[c].nn > 8;
     }
     snprintf(t, sizeof t, "%d phrases: each plays, and trimmed it plays less, not nothing", K_PHRASES);
-    ok(!fin, t);
+    ok(!fin && left < all, t);
 }
 
 int main(void)

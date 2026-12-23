@@ -96,8 +96,11 @@ int main(int argc, char **argv)
     if (argc > 2 && !strcmp(argv[1], "write")) {
         static char buf[1 << 20], out[1 << 20];
         FILE *f = fopen(argv[2], "r");
-        size_t n = fread(buf, 1, sizeof buf - 1, f);
-        char *s = buf, *o = out;
+        size_t n;
+        char *s = buf, *o = out, tmp[1024];
+        int bad;
+        if (!f) { perror(argv[2]); return 1; }
+        n = fread(buf, 1, sizeof buf - 1, f);
         fclose(f);
         buf[n] = 0;
         for (c = 0; c < K_CUTS; c++) {           /* { "NAME", "FROM", KV, KL, LK, TOY_, DB, { */
@@ -111,9 +114,11 @@ int main(int argc, char **argv)
             s = strchr(e, ',');
         }
         strcpy(o, s);
-        f = fopen(argv[2], "w");
-        fputs(out, f);
-        fclose(f);
+        snprintf(tmp, sizeof tmp, "%s.new", argv[2]);   /* whole beside it first, then in its place */
+        if (!(f = fopen(tmp, "w"))) { perror(tmp); return 1; }
+        bad = fputs(out, f) < 0;
+        bad |= fclose(f) != 0;
+        if (bad || rename(tmp, argv[2])) { perror(argv[2]); remove(tmp); return 1; }
     }
     return 0;
 }
