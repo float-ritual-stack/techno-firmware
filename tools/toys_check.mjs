@@ -31,7 +31,7 @@ const browser = await chromium.launch({
   executablePath: process.env.CHROME || undefined,
   args: ["--use-gl=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"],
 });
-const START = /^\W*(play|start|enter|begin|dial|tap|click|initiate|run|engage|press)/i;
+const START = /^\W*(play|start|enter|begin|dial|tap|click|initiate|run|switch on|engage|press)/i;
 
 async function one(j) {
   const ctx = await browser.newContext({ viewport: { width: 960, height: 600 }, ignoreHTTPSErrors: false });

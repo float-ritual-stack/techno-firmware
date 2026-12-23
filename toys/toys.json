@@ -349,6 +349,13 @@
      "line": "A synth that draws its own sound as spinning polygons.",
      "url": "https://sound-shapes.ep0ch.sh/",
      "by": "Gemini, in Google AI Studio"
+    },
+    {
+     "id": "tech-what-no",
+     "name": "Metric Vertex Generator",
+     "line": "Moving green wireframes with a four-channel, eight-step minimal techno sequencer, at 118 BPM.",
+     "url": "https://tech-what-no.ep0ch.sh/",
+     "by": "Gemini, in Google AI Studio"
     }
    ]
   },
@@ -395,7 +402,7 @@
     {
      "id": "unz-grotto",
      "name": "Techno Grotto, about that unz",
-     "line": "Another one from AI Studio.",
+     "line": "A 3D grotto with a five-track step sequencer and a dub reverb. Looks like a twin of i should be sleeping.",
      "url": "https://about-that-unz.ai.studio/",
      "by": "Gemini, in Google AI Studio"
     },
@@ -503,7 +510,7 @@
     {
      "id": "gargantua",
      "name": "Gargantua",
-     "line": "Deep space drawn in text characters.",
+     "line": "A black hole drawn in text characters. Drag it.",
      "url": "https://claude.ai/artifact/8oWsxn1cT75V37VM9bSimz",
      "by": "Claude",
      "when": "2026-09-30"
@@ -511,7 +518,7 @@
     {
      "id": "pen-dots",
      "name": "Pen on Dots",
-     "line": "Pen lines on a dot grid.",
+     "line": "Gel-pen lines on a black dot-grid notebook. T turns the paper white.",
      "url": "https://claude.ai/artifact/V4kXmYDtBYx7FAFL1dpRqD",
      "by": "Claude",
      "when": "2026-10-03"
@@ -566,13 +573,13 @@
     {
      "id": "neo",
      "name": "Neo Artifacts",
-     "line": "Generative pixel pieces.",
+     "line": "Thirteen black and white patterns that cycle by themselves.",
      "url": "https://pixelated-mystic-artifacts.ep0ch.sh/"
     },
     {
      "id": "cosmic-turtle",
      "name": "Ultimate Cosmic Turtle",
-     "line": "A turtle, cosmic.",
+     "line": "A glowing turtle in text characters, stepping through dimensions, with a cellular automaton under it.",
      "url": "https://cosmic-turtle-canvas.ep0ch.sh/",
      "by": "Lovable"
     },
@@ -600,7 +607,7 @@
     {
      "id": "spectral",
      "name": "Spectral Pulse Timer",
-     "line": "A timer that pulses.",
+     "line": "A countdown of 5, 15, 25 or 45 minutes over a pulsing neon grid.",
      "url": "https://spectral-pulse-timer.lovable.app/",
      "by": "Lovable",
      "when": "2025-10"
@@ -616,20 +623,14 @@
     {
      "id": "plastik-loop",
      "name": "plastik-loop",
-     "line": "An early web VJ toy, from May 2025.",
+     "line": "An early web VJ toy: five scenes on a 70-second timeline.",
      "url": "https://plastik-loop.ep0ch.sh/",
      "when": "2025-05-21"
     },
     {
-     "id": "tech-what-no",
-     "name": "what the techno",
-     "line": "No notes on this one. Open it and find out.",
-     "url": "https://tech-what-no.ep0ch.sh/"
-    },
-    {
      "id": "banners",
-     "name": "Sacred banners",
-     "line": "Banners, sacred.",
+     "name": "Canon",
+     "line": "Eight black and white sacred geometry plates, to copy or download as SVG.",
      "url": "https://sacred-banners.ep0ch.sh/"
     }
    ]
@@ -740,7 +741,8 @@
      "by": "Claude",
      "when": "2026-11-24"
     }
-   ]
+   ],
+   "held": true
   },
   {
    "id": "missing",
@@ -832,7 +834,8 @@
      "name": "saver",
      "line": "Textmode art in a side panel, driven by what Claude Code is doing."
     }
-   ]
+   ],
+   "held": true
   }
  ]
 }

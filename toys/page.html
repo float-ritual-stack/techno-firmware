@@ -3,6 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex">
+<link rel="icon" href="data:,">
 <title>All the toys</title>
 <style>
 :root{color-scheme:dark;--ink:#d8d8d4;--dim:#8d8d88;--line:#2b2b2b;--red:#ff4a3d}
@@ -47,7 +48,7 @@ footer{padding-top:56px;padding-bottom:72px;font-size:14px}
 <nav aria-label="Sections"><!--NAV--></nav>
 </header>
 <div class="bar"><div>
-<input id="q" type="search" placeholder="find: grotto, latex, gemini, 132" aria-label="Find a toy">
+<input id="q" type="search" placeholder="grotto, gemini, 132" aria-label="Find a toy">
 <button id="any" type="button">Pick one for me</button>
 </div></div>
 <main>
@@ -62,6 +63,14 @@ footer{padding-top:56px;padding-bottom:72px;font-size:14px}
 (function(){
 var META=/*SKETCHES*/{};
 var $=function(i){return document.getElementById(i)};
+/* A list says "2026-12-20 14:02 ..." or "Tue 22 Dec, 8:20 PM Toronto", with no year: then it is the latest such day. */
+function stamp(x){
+  var m=/(\d{4}-\d\d-\d\d)(?:\D+(\d\d:\d\d))?/.exec(x);if(m)return m[1]+' '+(m[2]||'00:00');
+  m=/(\d{1,2}) ([A-Z][a-z]{2})[a-z]*(?: (\d{4}))?,? (\d{1,2}):(\d\d) ?([AP])M/.exec(x);if(!m)return '';
+  var two=function(n){return (n<10?'0':'')+n},now=new Date(),y=+m[3]||now.getFullYear();
+  var mo='JanFebMarAprMayJunJulAugSepOctNovDec'.indexOf(m[2])/3;
+  if(!m[3]&&new Date(y,mo,+m[1])>new Date(+now+2*864e5))y--;
+  return y+'-'+two(mo+1)+'-'+two(+m[1])+' '+two(+m[4]%12+(m[6]==='P'?12:0))+':'+m[5]}
 function el(t,c,s){var e=document.createElement(t);if(c)e.className=c;if(s!=null)e.textContent=s;return e}
 /* The sketches come from ../sketch/, the list each publish remakes, whichever branch it is published from. */
 fetch('../sketch/',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return r.text()}).then(function(t){
@@ -74,10 +83,13 @@ fetch('../sketch/',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return 
       if(n.tagName==='A')s.links.push([n.textContent.trim(),n.getAttribute('href')]);
     }
     var p=s.links.filter(function(l){return /^[\w-]+\/$/.test(l[1])})[0];
-    if(p){s.name=p[1].slice(0,-1);all.push(s)}
+    if(p){s.name=p[1].slice(0,-1);s.at=stamp(s.date);
+      /* FLIP's list entry has no title line, so its description stands where the title should */
+      if(s.title.length>40){s.line=s.title;s.title=s.name.toUpperCase()}
+      all.push(s)}
   });
   if(!all.length)return;
-  all.sort(function(a,b){var x=/\d{4}-\d\d-\d\d.*/,p=(x.exec(a.date)||[''])[0],q=(x.exec(b.date)||[''])[0];return p<q?1:p>q?-1:0});
+  all.sort(function(a,b){return a.at<b.at?1:a.at>b.at?-1:0});
   $('sk').textContent='';
   all.forEach(function(s){
     var m=META[s.name]||{},base='../sketch/',li=el('li'),a=el('a','pic'),img=el('img'),b=el('div');
@@ -87,7 +99,7 @@ fetch('../sketch/',{cache:'no-cache'}).then(function(r){if(!r.ok)throw 0;return 
     a.append(img);
     var h=el('h3'),t=el('a','play',s.title);t.href=a.href;h.append(t);b.append(h,el('p','',s.line));
     if(m.says)b.append(el('p','says','“'+m.says+'”'));
-    var day=(/\d{4}-\d\d-\d\d/.exec(s.date)||[''])[0];
+    var day=s.at.slice(0,10);
     var meta=[m.by,day].filter(Boolean).join(' · ');if(meta)b.append(el('p','meta',meta));
     var l=el('p','links');s.links.forEach(function(x){if(x[1]===s.name+'/'||/\.fwsc$/.test(x[1]))return;
       var k=el('a','',x[0]);k.href=base+x[1];l.append(k)});if(l.children.length)b.append(l);
