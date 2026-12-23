@@ -66,6 +66,7 @@ typedef struct {
     float left, e, a, l, r, crack;       /* crack: the one that falls on the strike, still to come */
     p_svf_k k, h;
     p_svf f, g;
+    uint8_t dry;                         /* the hiss swelled after the filter, not before it (no SPECKS) */
 } kv_wall;
 
 static void kv_wall_strike(void *s, const float *v, const k_env *e, const k_hit *h)
@@ -88,6 +89,11 @@ static int kv_wall_run(void *s, const float *v, const k_env *e, float *l, float 
         return 0;
     p_svf_set(&w->k, k_open(e, v[KW_TONE]), 0.1f * v[KW_RESO]);
     p_svf_set(&w->h, v[KW_THIN], 0.7f);
+    if (w->dry && sp > 0.0f) {           /* SPECKS came up in mid-sound: what the filters still hold has not been turned down yet */
+        w->f.s1 *= w->e, w->f.s2 *= w->e;
+        w->g.s1 *= w->e, w->g.s2 *= w->e;
+    }
+    w->dry = sp <= 0.0f;
     for (i = 0; i < n; i++) {
         to = w->left > 0.0f ? w->a : 0.0f;
         w->left -= 1.0f;
@@ -96,10 +102,10 @@ static int kv_wall_run(void *s, const float *v, const k_env *e, float *l, float 
         y = (1.0f - sp) * x;
         if (sp > 0.0f) {                 /* the hiss swells, a crack does not */
             y = y * w->e + KW_CRACK * sp * w->crack;
-            w->crack = 0.0f;
             if (to > 0.0f && (float)(w->nz >> 8 & 0xFFFFu) < KW_OFTEN * sp)
                 y += KW_CRACK * sp * to * x * (0.15f + 0.85f * x * x);
         }
+        w->crack = 0.0f;                 /* on its strike or not at all */
         y = p_svf_run(&w->g, &w->h, p_svf_run(&w->f, &w->k, y).lp).hp * lev;
         y = p_soft(gr * y) * (sp > 0.0f ? 1.0f : w->e);
         l[i] += y * w->l;

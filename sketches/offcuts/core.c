@@ -1058,8 +1058,14 @@ static void plan(sk_core *c)
         return;
     for (l = KL_LOW; l < OC_LANES; l++)  /* what the reel is about is never long away */
         if ((c->st.home >> l & 1u) && !(c->st.in >> l & 1u) && !c->lane[l].hand) {
-            e->op = E_IN;
-            e->lane = (uint8_t)l;
+            for (held = 0, i = KL_LOW; i < OC_LANES; i++)   /* no more than MOST: a guest makes room, or it waits */
+                if (n >= most && (c->st.in >> i & 1u) && !(c->st.home >> i & 1u) && !c->lane[i].hand && (!held || c->lane[i].since > c->lane[held].since))
+                    held = i;
+            if (n >= most && !held)
+                break;
+            e->op = held ? E_SWAP : E_IN;
+            e->lane = (uint8_t)(held ? held : l);
+            e->arg = (int16_t)(held ? l : 0);
             return;
         }
     /* a hiss that has been here for 20 bars has been heard: a click or a pad in its place, or it goes */
