@@ -7,7 +7,7 @@
  *                 and the row alone, large; held again, tapped, or another page: the controls again
  *   ENV ARP SEL   the kick; the rubber; the clicks and the drips      FX   the echo and the room
  *   LFO           what moves with no hand on it: FADE, TIDE, and the floor going away
- *   SEQ GLO       how the art is read; tempo, key       (a button again: its next page, as the page says)
+ *   SEQ GLO       how the art is read, the head's shape and its stutter; tempo, key       (a button again: its next page, as the page says)
  *   white keys    a place in the row being read: puts the brush there and plays it; again: takes it away
  *   black keys    the brush, its colour, undo, and all of it off again
  *   SEL held      with ALGO: takes lines, from the row in hand up or down, and puts them at the end of the SCRAP, the scene after the
@@ -18,6 +18,7 @@
 #include "glyphs.h"
 
 #define NP SK_DEEP
+#define NBANK H_SHAPE                    /* a genre's own are those before the head's, which stay as they are in every genre */
 #define SET_MAGIC 0x33454F57u            /* "WOE3" */
 #define SET_MAGIC2 0x32454F57u           /* "WOE2": no SCRAP, and 32 more places drawn on */
 #define SET_MAGIC1 0x31454F57u           /* "WOE1": the kick left by itself, 4 bars of 16 or 32 */
@@ -49,12 +50,15 @@ static volatile uint32_t mailed;
 static struct {
     uint32_t magic;
     int16_t piece, genre, tempo, key;
-    int16_t bank[WOE_GENRES][NP];        /* each genre's values as they were left */
+    int16_t bank[WOE_GENRES][NBANK];      /* each genre's values as they were left */
     volatile int32_t n;
     uint32_t ed[NED];
     woe_scrap scrap;
+    int16_t head[NP - NBANK];
 } set;
-#define SIZE2 (sizeof set - (sizeof(woe_scrap) + 3u) / 4u * 4u + 128u)   /* as WOE2 kept it */
+#define SIZE3 (sizeof set - sizeof set.head)   /* as WOE3 was before there was a head */
+#define SIZE2 (SIZE3 - (sizeof(woe_scrap) + 3u) / 4u * 4u + 128u)   /* as WOE2 kept it */
+_Static_assert(SIZE3 == 3804, "WOE3's length without the head");
 _Static_assert(SIZE2 == 3736, "WOE2's length");
 _Static_assert(sizeof set <= 3840, "the store holds 3840 bytes an object");
 #define ED_AT(piece, row, step) ((uint32_t)(piece) << 27 | (uint32_t)(row) << 19 | (uint32_t)(step) << 15)
@@ -79,11 +83,13 @@ static const page_t PAGE[] = {
     { S_MOVE, "MOVES", "WHAT COMES AND GOES BY ITSELF", { { A_FADE, "FADE" }, { F_BARS, "FADE BARS" }, { W_TIDE, "TIDE" }, { T_BARS, "TIDE BARS" } } },
     { S_MOVE, "FLOOR", "THE KICK STAYS, UNLESS YOU SEND IT OUT", { { D_BARS, "GONE FOR" }, { D_EVERY, "EVERY" }, { D_SUB, "LAST HIT" }, { 0, 0 } } },
     { S_ART, "ART", "HOW THE ART IS READ", { { A_SLIP, "SLIP" }, { A_LOOP, "LOOP" }, { A_NEXT, "NEXT" }, { A_SWING, "SWING" } } },
+    { S_ART, "HEAD", "BENDS WHERE EACH PART READS", { { H_SHAPE, "SHAPE" }, { H_BEND, "BEND" }, { H_STUT, "STUTTER" }, { H_SIZE, "REPEATS" } } },
     { S_ALL, "ALL", "TEMPO, KEY, GENRE, PIECE", { { A_TEMPO, "TEMPO" }, { A_KEY, "KEY" }, { A_GENRE, "GENRE" }, { A_PIECE, "PIECE" } } },
 };
 #define P_FLOOR 11                       /* (its place in PAGE) */
 #define NPAGE ((int)(sizeof PAGE / sizeof PAGE[0]))
 static const char *const GENRE[WOE_GENRES] = { "LATEX", "MINIMAL", "HOUSE", "ELECTRO", "ACID" };
+static const char *const SHAPE[WOE_SHAPES] = { "STRAIGHT", "SLANT", "SINE", "TEAR" };
 #define V_X0 8
 
 static struct {
@@ -159,7 +165,7 @@ static void on_land(sk_core *c)
 static void bank_in(int g)               /* the values of a genre to the hands; the piece stays, and so does the kick, or its breaks (FLOOR) */
 {
     int p;
-    for (p = 0; p < NP; p++)
+    for (p = 0; p < NBANK; p++)
         if (p != A_PIECE && p != A_GENRE && p != A_TEMPO && p != A_KEY && p != D_BARS && p != D_EVERY)
             want[p] = set.bank[g][p];
     want[A_GENRE] = (int16_t)g;
@@ -168,8 +174,10 @@ static void bank_in(int g)               /* the values of a genre to the hands; 
 static void bank_out(void)
 {
     int p, g = want[A_GENRE];
-    for (p = 0; p < NP; p++)
+    for (p = 0; p < NBANK; p++)
         set.bank[g][p] = want[p];
+    for (p = NBANK; p < NP; p++)
+        set.head[p - NBANK] = want[p];
     if (ui.held_loop >= 0)
         set.bank[g][A_LOOP] = (int16_t)ui.held_loop;
 }
@@ -178,17 +186,17 @@ void app_init(void)
 {
     int g, p, i, size = plat_store_size(OBJ_SETTINGS), old = size == (int)SIZE2;
     ui.held_loop = -1;
-    if ((size != (int)sizeof set && !old) || plat_store_load(OBJ_SETTINGS, &set, sizeof set) != size
+    if ((size != (int)sizeof set && size != (int)SIZE3 && !old) || plat_store_load(OBJ_SETTINGS, &set, sizeof set) != size
         || (old ? set.magic != SET_MAGIC2 && set.magic != SET_MAGIC1 : set.magic != SET_MAGIC)) {
         set.scrap.n = 0;
-        old = 0;
+        old = size = 0;
         set.magic = SET_MAGIC;
         set.piece = set.genre = 0;
         set.tempo = (int16_t)woe_tempo(0, 0);
         set.key = (int16_t)woe_key(0);
         set.n = 0;
         for (g = 0; g < WOE_GENRES; g++)
-            for (p = 0; p < NP; p++)
+            for (p = 0; p < NBANK; p++)
                 set.bank[g][p] = (int16_t)woe_stock(g, p);
     }
     if (set.magic == SET_MAGIC1) {       /* nobody asked for that: the kick stays in what was kept too */
@@ -198,6 +206,9 @@ void app_init(void)
             set.bank[g][D_EVERY] = SK_PAR[D_EVERY].def;
         }
     }
+    if (size != (int)sizeof set)         /* kept before there was a head */
+        for (p = NBANK; p < NP; p++)
+            set.head[p - NBANK] = SK_PAR[p].def;
     if (old)
         set.scrap.n = 0;                 /* (drawings lay there) */
     set.magic = SET_MAGIC;
@@ -215,12 +226,14 @@ void app_init(void)
         if (set.ed[i] >> 27 == (uint32_t)scrap() && woe_index(&set.scrap, (int)(set.ed[i] >> 19 & 255u)) < 0)
             set.ed[i--] = set.ed[--set.n];
     for (g = 0; g < WOE_GENRES; g++)
-        for (p = 0; p < NP; p++)
+        for (p = 0; p < NBANK; p++)
             set.bank[g][p] = (int16_t)hold_in(p, set.bank[g][p]);
     sk_init(&core, 1u, sk_mem);
     core.landed = on_land;
     woe_scene(&core, &set.scrap);
     bank_in(set.genre);
+    for (p = NBANK; p < NP; p++)
+        want[p] = (int16_t)hold_in(p, set.head[p - NBANK]);
     want[D_BARS] = set.bank[set.genre][D_BARS];
     want[D_EVERY] = set.bank[set.genre][D_EVERY];
     want[A_PIECE] = set.piece;
@@ -360,6 +373,10 @@ static char *put_value(char *b, int p, int v)
     case A_KEY: return put_s(b, NOTE[v]);
     case A_LOOP: return v ? put_s(put_n(b, woe_loop(v), 0), v == 4 ? " ROW" : " ROWS") : put_s(b, "ALL");
     case A_NEXT: return v ? put_s(put_s(b, "AFTER "), v == 1 ? "8" : v == 2 ? "4" : v == 3 ? "2" : "1") : put_s(b, "STAY");
+    case H_SHAPE: return put_s(b, SHAPE[v]);
+    case H_BEND: return put_s(put_n(b, v, 0), v == 1 ? " STEP" : " STEPS");
+    case H_STUT: if (!v) return put_s(b, "NEVER"); break;
+    case H_SIZE: return v ? put_s(put_n(b, 16 >> v, 0), v == 4 ? " STEP" : " STEPS") : put_s(b, "MIXED");
     case A_SLIP: if (!v) return put_s(b, "THE ART"); break;
     case T_BARS: case F_BARS: case D_BARS: case D_EVERY:
         if (!v)
@@ -1112,7 +1129,7 @@ static char *put_page(char *b)           /* "ENV  KICK 1/2" */
 
 static const char *const MAP[2][12][2] = {
     { { "HOME", "MAIN FOUR. HOLD: ONLY ART" }, { "ENV", "KICK, 2 PAGES" }, { "ARP", "RUBBER BASS, 2 PAGES" }, { "SEL", "CLICKS, DRIPS. HOLD: LINES" },
-      { "FX", "ECHO, ROOM, SENDS" }, { "LFO", "MOVES, THEN FLOOR" }, { "SEQ", "HOW THE ART IS READ" }, { "GLO", "TEMPO, KEY, GENRE, PIECE" },
+      { "FX", "ECHO, ROOM, SENDS" }, { "LFO", "MOVES, THEN FLOOR" }, { "SEQ", "HOW IT IS READ, THE HEAD" }, { "GLO", "TEMPO, KEY, GENRE, PIECE" },
       { "OCT", "THE PIECE. LAST: YOUR SCRAP" }, { "EDIT", "REPEAT THIS ROW" }, { "REC", "HOLD: KNOBS SPRING BACK" }, { "SAVE", "KEEP IT ALL" } },
     { { "SELECT", "EVERY PAGE IN A LINE" }, { "PRESETS", "THE GENRE" }, { "ALGORITHM", "THE ROW. SEL HELD: TAKE IT" }, { "WHITE KEYS", "DRAW ON THE ROW" },
       { "BLACK 1-3", "BRUSH: SHADES" }, { "BLACK 4-5", "BRUSH: BLOCKS" }, { "BLACK 6-8", "LINE, DOT, LETTER" }, { "BLACK 9", "THE COLOUR" },
@@ -1135,8 +1152,14 @@ static void art_part(uint32_t first, uint32_t fit, uint32_t h, int32_t down, int
 {
     uint32_t r, x, i, j, rows = core.pc->rows, hand = core.row, at = core.now.col, s16 = core.step;
     int up[4], k, kick = (int)(54.0f * core.t_kick);
+    uint8_t head[16];                    /* where the head is off the clock: a bit a part */
     if (at / 5u != s16)
         at = 5u * s16;
+    for (k = 0; k < 16; k++)
+        head[k] = 0;
+    if (want[H_SHAPE] || want[H_STUT])
+        for (k = 0; k < 3; k++)
+            head[woe_place(&core, k, core.bar, s16)] |= (uint8_t)(1 << k);
     for (k = 0; k < 3; k++)              /* a character is as bright as the part it plays is up */
         up[k] = 80 + (int)(190.0f * p_clamp(core.up[k], 0.0f, 1.0f));
     up[3] = 200;
@@ -1164,6 +1187,15 @@ static void art_part(uint32_t first, uint32_t fit, uint32_t h, int32_t down, int
             part = here ? 340 : up[core.val[A_GENRE] == (float)G_LATEX ? woe_part((uint32_t)ch) : 3];
             for (k = 0; k < 3; k++)
                 paper[k] = lit ? 255 : (uint8_t)(here ? 26 + kick + INK[bg][k] / 2 : INK[bg][k]);
+            if (here && !lit && !want_stop && head[x / 5u])   /* a part reads there: in its colour, or theirs together */
+                for (k = 0; k < 3; k++) {
+                    static const uint8_t C[3][3] = { { 200, 40, 110 }, { 40, 160, 170 }, { 190, 130, 20 } };
+                    int j3, sum = 0, n3 = 0;
+                    for (j3 = 0; j3 < 3; j3++)
+                        if (head[x / 5u] >> j3 & 1)
+                            sum += C[j3][k], n3++;
+                    paper[k] = (uint8_t)(sum / n3);
+                }
             if (mine && !lit) {          /* in hand: on amber */
                 paper[0] = (uint8_t)(paper[0] / 2 + 110);
                 paper[1] = (uint8_t)(paper[1] / 2 + 58);
@@ -1590,6 +1622,9 @@ int app_expect(const char *what, int *got)
         *got = ui.undos && i >= 0 ? core.drawn[i][ui.undo[(ui.undos - 1u) % 16u].step] & 255 : 0;
     } else if (!strcmp(what, "scrap"))   /* lines on it, if the core has the same */
         *got = core.sc.n == set.scrap.n ? core.sc.n : -999;
+    else if (!strcmp(what, "apart"))     /* how many of a bar's reads are off the clock */
+        for (*got = 0, p = 0; p < 48; p++)
+            *got += woe_place(&core, p % 3, core.bar, (uint32_t)p / 3u) != p / 3;
     else if (!strcmp(what, "taking"))
         *got = ui.sel_at ? ui.sel_n : 0;
     else if (!strncmp(what, "line.", 5)) {   /* line.N: where the SCRAP's Nth is from, its piece * 1000 + its row, both from 1 */

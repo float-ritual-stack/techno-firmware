@@ -6,7 +6,7 @@ expect sound 1
 expect at 1
 expect genre 0
 expect tempo 126
-expect reach 52
+expect reach 56
 expect wide 0
 expect cutoff 140
 shot home.png
@@ -74,7 +74,7 @@ expect key 3
 # SELECT walks every page in a line and round again, whichever button opened one; the piece is on OCT - and +
 turn SELECT -1
 wait 50
-expect page 12
+expect page 13
 shot walk1.png
 turn SELECT 1
 wait 50
@@ -600,3 +600,50 @@ wait 60
 expect scrap 1
 wait 3000
 expect bad 0
+
+# HEAD, SEQ's second page: each part reads the row from its own place, the kick from the clock; straight again, it is the art
+tap OCT+
+wait 700
+tap SEQ
+tap SEQ
+wait 50
+expect page 13
+expect apart 0
+shot headpage.png
+turn K1 1
+wait 600
+expect head 1
+expect apart >0
+expect row.kick 4
+shot slant.png
+turn K1 1
+wait 2000
+expect head 2
+shot sine.png
+turn K1 1
+wait 2000
+expect head 3
+shot tear.png
+turn PRESET 1
+wait 100
+expect head 3
+expect row.kick 4
+turn PRESET -1
+turn K1 -3
+wait 50
+expect apart 0
+turn K3 100
+turn K4 3
+wait 2500
+expect stutter 100
+expect stutter.size 3
+expect row.kick 4
+shot stutter.png
+tap SAVE
+wait 100
+power
+wait 1000
+expect stutter 100
+expect head 0
+expect bad 0
+expect clips 0
