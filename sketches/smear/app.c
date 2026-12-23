@@ -759,7 +759,7 @@ void app_input_only(void) { input(); }
 #define TILE 12
 #define WALL_H (TILE * TILE_H)
 
-static void splash(const sm_hit_t *u)    /* a hit lands on the wall */
+static void lands(const sm_hit_t *u)    /* a hit lands on the wall */
 {
     float x = 10.0f + 8.5f * u->side, y = p_clamp(6.6f - 1.45f * fm_log2f(u->tone * (1.0f / 380.0f)), 0.5f, 6.4f);
     float far = u->wet / (u->wet + u->dry + 1e-6f), r = 0.7f + far * (0.8f + 0.035f * (float)val(T_BLUR)), k = 1.0f / (r * r), a;
@@ -797,7 +797,7 @@ static void draw_picture(void)
     if (n - ui.seen > SM_HITS)
         ui.seen = n - SM_HITS;
     while (ui.seen != n) {
-        splash(&core.last[ui.seen % SM_HITS]);
+        lands(&core.last[ui.seen % SM_HITS]);
         ui.seen++;
     }
     duck = 1.0f - 0.0075f * (float)val(T_DUCK) * core.ducked;
