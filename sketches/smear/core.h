@@ -44,7 +44,9 @@ typedef char sm_all_there[T_ALL == SK_DEEP ? 1 : -1];
 #define T_NOWN (T_LEVEL - T_TONE + 1)
 #define T_CLOCK T_VARY                   /* from here on: sent one by one */
 #define T_NCLOCK (T_ALL - T_VARY)
-#define SM_SOUNDS 16
+#define SM_KEYS 16                       /* the sounds on the white keys, all as loud (tests/level.c) */
+#define SM_SOUNDS (SM_KEYS + 2)          /* and two made by hand on the toy, as they were left: at the end of PRESET's walk */
+#define SM_HAND_VARY 186                 /* the VARY those two were made at */
 #define SM_KICKS 5                       /* KICK: 0 is none */
 #define SM_PATTERNS 8
 #define SM_HITS 8
@@ -81,7 +83,7 @@ struct sk_core {
     float rv[K_PROPS];
     float touch[TW_N][16];               /* -1..1 */
     uint32_t wph[TW_N], wnz;
-    float due, len, level, k_level, g_kick, g_room, rumble, k_gain, duck, ducked, g_dry, g_wet, wet_now;
+    float due, len, level, k_level, g_kick, g_room, rumble, k_gain, duck, ducked, held, g_dry, g_wet, wet_now;
     float dry[K_TICK], wet[K_TICK], l[K_TICK], r[K_TICK], il[K_TICK], ir[K_TICK], tl[K_TICK], tr[K_TICK], one[K_TICK], out[2 * K_TICK];
     uint32_t step, at, now, voice;
     int32_t wait;                        /* ticks until the hit that is due, or -1 */

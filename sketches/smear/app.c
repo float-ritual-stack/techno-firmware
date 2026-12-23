@@ -5,7 +5,7 @@
  *   HOME          the four big dials; again: on the way to another sound. SELECT turns through every page, the buttons are shortcuts
  *   ENV the hit   SEL what it is made of   FX the room, the walls   LFO hit to hit, near and far, how it moves   GLO the kick   SEQ pattern
  *   ALGO          VARY, on every page: how different the hits are
- *   PRESET        every sound, one after the other, yours too
+ *   PRESET        every sound, one after the other: the white keys', then LONG DROP and SHORT CLOTH (with the VARY they were made at), then yours
  *   WHITE KEYS    sixteen sounds; on SEQ the sixteen steps, each a hit, a loud one, a soft one or none. SAVE: your own sixteen; SAVE again: keep this one there
  *   BLACK 1       hit it. 2, held: BEFORE. 3, 4, held: only the hit, only the room. 5, held: every hit the same
  *   BLACK 6, 7    the kick on and off; another kick. 8: this bar's touches stay. 9: new ones. 10: a cousin of this sound. 11: a new one out of two
@@ -87,6 +87,7 @@ static struct {
     uint32_t turned_at, note_at, drawn_at, spun_at, btn, keys, nz, steps, soft, hard;
     int32_t undo_n, undo_at;             /* how many are kept; where in them we are (undo_n: at the newest) */
     int8_t undo_from[NUNDO];             /* the sound (at) each was made from: its name comes back with it */
+    int16_t vary_was;                    /* the hand's VARY before LONG DROP or SHORT CLOTH brought theirs; -1: they are not on */
     uint8_t redraw, before, changed, cousins, freeze;
     int8_t edge;
     char note[48], woke[48];
@@ -110,6 +111,7 @@ void app_init(void)
     }
     sk_init(&core, 1u, sk_mem);
     ui.at = 0;
+    ui.vary_was = -1;
     sm_load(&ui.now, SM_SOUND[ui.at].v);
     ui.now.other = 11;
     ui.was = ui.base = ui.now;
@@ -308,6 +310,19 @@ static void mark(void)                   /* what is now can be come back to: cal
     ui.undo_at = ui.undo_n;
 }
 
+static void vary_for(int k)              /* the two made by hand bring the VARY they were made at; a white key gives back the hand's, if nobody turned it since */
+{
+    if (k >= SM_KEYS && k < SM_SOUNDS) {
+        if (ui.vary_was < 0)
+            ui.vary_was = CLOCK(T_VARY);
+        CLOCK(T_VARY) = SM_HAND_VARY;
+    } else if (k < SM_KEYS) {
+        if (ui.vary_was >= 0 && CLOCK(T_VARY) == SM_HAND_VARY)
+            CLOCK(T_VARY) = ui.vary_was;
+        ui.vary_was = -1;
+    }
+}
+
 static void step_back(int d)
 {
     if (d < 0 ? !ui.undo_at : ui.undo_at + 1 >= ui.undo_n) {
@@ -321,6 +336,8 @@ static void step_back(int d)
     }
     ui.undo_at += d;
     copy_set(&ui.now, &ui.undo[ui.undo_at]);
+    if (ui.at != ui.undo_from[ui.undo_at])
+        vary_for(ui.undo_from[ui.undo_at]);
     ui.at = ui.undo_from[ui.undo_at];
     ui.bars = 0;
     ui.cousins = 0;
@@ -337,6 +354,7 @@ static void load(int k)                  /* a sound off a key: and it is heard, 
     mark();
     sm_load(&ui.now, k < SM_SOUNDS ? SM_SOUND[k].v : set.sound[k - SM_SOUNDS].own);
     copy_set(&ui.was, &ui.now);
+    vary_for(k);
     ui.at = k;
     ui.changed = ui.cousins = 0;
     ui.bars = 0;
@@ -525,7 +543,7 @@ static void cousin(void)                 /* six of its dials moved a little: alw
 
 static void stranger(void)               /* each dial from one of two other sounds */
 {
-    int a = (int)(dice() * (float)SM_SOUNDS), b = (a + 1 + (int)(dice() * (float)(SM_SOUNDS - 1))) % SM_SOUNDS, i, g;
+    int a = (int)(dice() * (float)SM_KEYS), b = (a + 1 + (int)(dice() * (float)(SM_KEYS - 1))) % SM_KEYS, i, g;
     int16_t own[T_NOWN];
     mark();
     for (g = 0; g < T_NOWN; g += 4) {    /* by the page, so that what belongs together stays so */
@@ -1054,7 +1072,7 @@ void app_frame(void)
 
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name as the audio side has it (grain.. sweat as the hand has them); far, towards; step; at (the sound, from
- * 1; 17 on: yours); page (from 1); before; only; steps; stopped; struck (hits so far); still; frozen; undo; reach (values with a dial); wide (words too wide
+ * 1; 17, 18: LONG DROP, SHORT CLOTH; 19 on: yours); page (from 1); before; only; steps; stopped; struck (hits so far); still; frozen; undo; reach (values with a dial); wide (words too wide
  * for their place, on every page); sound, clips, bad as every sketch */
 static int too_wide(void)
 {

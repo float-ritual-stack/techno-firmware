@@ -39,9 +39,9 @@ static double loud(int s, int level)     /* s -1: the kick alone */
 }
 int main(int argc, char **argv)
 {
-    int s, i, set[SM_SOUNDS];
+    int s, i, set[SM_KEYS];
     double kick = loud(-1, 0);
-    for (s = 0; s < SM_SOUNDS; s++) {
+    for (s = 0; s < SM_KEYS; s++) {
         int v = SM_SOUND[s].v[T_NOWN - 1];
         for (i = 0; i < 2; i++) {
             v += (int)lround(10.0 * (WANT - (loud(s, v) - kick)));
@@ -61,7 +61,7 @@ int main(int argc, char **argv)
         in[fread(in, 1, sizeof in - 1, f)] = 0;
         fclose(f);
         for (s = 0, line = strtok(in, "\n"); line; line = strtok(NULL, "\n")) {
-            if (!strstr(line, "{ \"")) {   /* (the comment) */
+            if (!strstr(line, "{ \"") || s >= SM_KEYS) {   /* (a comment; the two made by hand keep theirs) */
                 o += sprintf(o, "%s\n", line);
                 continue;
             }

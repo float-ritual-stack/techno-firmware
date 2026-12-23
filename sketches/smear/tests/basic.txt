@@ -145,7 +145,7 @@ wait 100
 shot save.png
 tapkey w2
 wait 300
-expect at 19
+expect at 21
 turn K1 1
 tap SEQ
 wait 100
@@ -213,4 +213,55 @@ expect kick 0
 turn K2 -3
 wait 200
 expect kick 2
+expect bad 0
+# LONG DROP and SHORT CLOTH: PRESET goes on past the white keys to them; they bring their VARY, a white key gives the hand's back, and undo does both
+tapkey w15
+wait 200
+turn ALGO -99
+turn ALGO 10
+wait 200
+expect vary 20
+turn PRESET 1
+wait 1500
+expect at 17
+expect drop 68
+expect vary 186
+shot long-drop.png
+turn PRESET 1
+wait 1500
+expect at 18
+expect vary 186
+shot short-cloth.png
+tap OCT-
+wait 200
+expect at 17
+expect vary 186
+tap OCT-
+wait 200
+expect at 16
+expect vary 20
+tap OCT+
+wait 200
+expect vary 186
+turn ALGO -5
+wait 200
+expect vary 176
+tapkey w0
+wait 200
+expect at 1
+expect vary 176
+# every dial that got a longer way, at its far end: nothing clips, nothing breaks
+tapkey w1
+wait 200
+tap FX
+turn K4 99
+wait 200
+turn K4 99
+wait 200
+tap FX
+turn K4 99
+wait 200
+turn K4 99
+wait 3000
+expect clips 0
 expect bad 0

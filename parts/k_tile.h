@@ -21,7 +21,7 @@ typedef struct {
     float *line[KB_LINES], *early[2], *ring[2], *ap[4];
     uint32_t w, ew, rw, aw[4], lfo[4], tick;
     float len[KB_LINES], to[KB_LINES], g[KB_LINES], d[KB_LINES];
-    float spread, spread_to, damp, r, rn[2], rl[2], hp[2], lpin[2], y0[2], sway, lev;
+    float spread, spread_to, damp, loose, swing, r, rn[2], rl[2], hp[2], lpin[2], y0[2], sway, lev;
     uint16_t tap[2][KB_TAPS];
     float tg[2][KB_TAPS];
 } k_tile;
@@ -36,11 +36,13 @@ static inline void k_tile_init(k_tile *s, float *mem)
     s->spread = 400.0f;
 }
 
-/* smear_ms 0..120, time_ms: down 60 dB in (its lows), size 0.4..2, dull HZ, ring 0..1, sway 0..1 */
+/* smear_ms 0..120, time_ms: down 60 dB in (its lows), size 0.4..2, dull HZ, ring 0..1, sway 0..4.
+ * Past 4000 ms the walls also let more of the top go round and the room gets louder: under a hit every 16th a longer tail alone is not heard.
+ * Past 1 the sway is wider and quicker, and the sound swings from one side to the other. Up to there neither changes a thing */
 static inline void k_tile_set(k_tile *s, float smear_ms, float time_ms, float size, float dull, float ring, float sway)
 {
     int i;
-    float e = 0.0f;
+    float e = 0.0f, over = p_clamp((time_ms - 4000.0f) * (1.0f / 20000.0f), 0.0f, 1.0f);
     s->spread_to = p_clamp(0.5f * P_SR * 0.001f * smear_ms, 40.0f, (float)(KB_EARLY - 4u));
     for (i = 0; i < KB_LINES; i++) {
         s->to[i] = p_clamp((float)KB_LEN[i] * size, 40.0f, (float)(KB_LINE - 60u));
@@ -48,11 +50,14 @@ static inline void k_tile_set(k_tile *s, float smear_ms, float time_ms, float si
         e += s->g[i] * s->g[i] * 0.125f;
     }
     s->lev = p_sqrt(1.0f - 0.94f * e);   /* a long room is longer, not much louder */
+    s->lev *= 1.0f + 1.5f * p_sqrt(over);
     s->damp = p_op_coef(2.0f * dull);
+    s->loose = over > 0.0f ? p_op_coef(p_clamp(2.0f * dull * (1.0f + 3.0f * p_sqrt(over)), 0.0f, 20000.0f)) : s->damp;
     s->r = 0.88f * ring;
     s->rn[0] = p_clamp(171.0f * size, 20.0f, (float)(KB_RINGN - 2u));
     s->rn[1] = p_clamp(187.0f * size, 20.0f, (float)(KB_RINGN - 2u));
-    s->sway = 22.0f * sway;
+    s->swing = p_clamp((sway - 1.0f) * (1.0f / 3.0f), 0.0f, 1.0f);
+    s->sway = 22.0f * p_clamp(sway, 0.0f, 1.0f) + 60.0f * s->swing;
 }
 
 static inline void kb_taps(k_tile *s)    /* where the reflections are, for the spread as it is now */
@@ -97,7 +102,7 @@ static inline void k_tile_run(k_tile *s, const float *il, const float *ir, float
     if (!(s->tick++ & 3u))
         kb_taps(s);
     for (i = 0; i < 4; i++)
-        s->lfo[i] += (uint32_t)((float)n * (P_TURN / P_SR) * (0.23f + 0.17f * (float)i));
+        s->lfo[i] += (uint32_t)((float)n * (P_TURN / P_SR) * (0.23f + 0.17f * (float)i) * (1.0f + 2.0f * s->swing));
     for (c = 0; c < 2; c++) {            /* 1. the smear */
         const float *in = c ? ir : il;
         float *x = e[c], lp = s->lpin[c];
@@ -138,6 +143,7 @@ static inline void k_tile_run(k_tile *s, const float *il, const float *ir, float
         /* (the walls move to where they are going, 0.9 of a sample a tick at the most: it bends and does not tear) */
         s->len[i] += p_clamp(0.02f * (s->to[i] - s->len[i]), -0.9f, 0.9f);
         off = s->len[i] + (i & 1 ? s->sway * (1.0f + p_sin(s->lfo[i >> 1])) : 0.0f);
+        off = off < (float)(KB_LINE - 4u) ? off : (float)(KB_LINE - 4u);
         at = (float)s->w - off;
         at = at < 0.0f ? at + (float)KB_LINE : at;
         k = (uint32_t)at;
@@ -145,7 +151,7 @@ static inline void k_tile_run(k_tile *s, const float *il, const float *ir, float
         k = k >= KB_LINE ? k - KB_LINE : k;
         for (j = 0; j < m; j++) {
             k1 = k + 1u < KB_LINE ? k + 1u : 0u;
-            d += s->damp * (b[k] + fr * (b[k1] - b[k]) - d);
+            d += s->loose * (b[k] + fr * (b[k1] - b[k]) - d);
             y[i][j] = g * d;
             sum[j] += g * d;
             k = k1;
@@ -176,6 +182,11 @@ static inline void k_tile_run(k_tile *s, const float *il, const float *ir, float
             o[j] = v - hp;
             w = w + 1u < KB_RINGN ? w + 1u : 0u;
             at = at + 1u < KB_RINGN ? at + 1u : 0u;
+        }
+        if (s->swing > 0.0f) {
+            float v = 1.0f + (c ? -0.8f : 0.8f) * s->swing * p_sin(s->lfo[1]);
+            for (j = 0; j < m; j++)
+                o[j] *= v;
         }
         s->rl[c] = p_tidy(rl);
         s->hp[c] = p_tidy(hp);
