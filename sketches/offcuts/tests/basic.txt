@@ -7,7 +7,7 @@ expect at 1
 expect lane 2
 expect in 4
 expect TEMPO 122
-expect reach 58
+expect reach 78
 expect wide 0
 expect editor 1
 shot first.png
@@ -334,9 +334,9 @@ expect TEMPO 84
 tap SAVE
 wait 100
 shot keep.png
-tapkey w8
+tapkey w9
 wait 300
-expect at 9
+expect at 10
 tap OCT-
 wait 600
 expect TEMPO 116
@@ -357,11 +357,131 @@ wait 200
 tapkey b0
 wait 300
 expect lane 1
+expect page 5
 shot kick.png
+# its four big ones: each turns several, and back in the middle all is as it was
+turn K1 30
+wait 2500
+expect KICK.KNOCK 60
+expect KICK.BEND -36
+shot kick-knock.png
+turn K2 -40
+wait 3000
+turn K3 50
+wait 4000
+expect KICK.SHUT 35
+shot kick-dirt.png
+turn K1 -30
+wait 2500
+turn K2 40
+wait 3000
+turn K3 -50
+wait 4000
+expect KICK.KNOCK 0
+expect KICK.BEND 0
+expect KICK.SHUT 0
+expect KICK.TOP 64
+expect KICK.TUNE 460
+expect KICK.LENGTH 400
+expect KICK.DRIVE 10
+turn K4 50
+wait 4000
+expect KICK.RUMBLE 75
+shot kick-tail.png
+turn K4 -50
+wait 4000
+expect KICK.RUMBLE 0
+# ENV again: its tune, on K2
+tap ENV
+wait 200
+expect page 6
 turn K2 4
 wait 200
 shot kick-tune.png
-expect KICK.TUNE 50
+expect KICK.TUNE 480
+turn K2 -4
+wait 300
+# a dial of the rumble turns the rumble on
+tap ENV
+wait 100
+tap ENV
+wait 100
+tap ENV
+wait 100
+tap ENV
+wait 100
+tap ENV
+wait 100
+expect page 11
+turn K2 3
+wait 1500
+expect KICK.RUMBLE 60
+shot kick-rumble.png
+# the other sounds have their own pages there, and none of these
+tapkey b1
+wait 200
+expect page 5
+expect lane 2
+tapkey b0
+wait 200
+expect page 5
+# lf1m's own kick; kept, and played again
+tap SEL
+wait 200
+turn K1 6
+wait 2500
+expect KICK.SOUND 6
+expect KICK.TUNE 375
+expect KICK.RUMBLE 62
+tap ENV
+wait 100
+turn K1 10
+wait 1200
+expect KICK.KNOCK 20
+tap SAVE
+wait 100
+tap SAVE
+wait 100
+tapkey w10
+wait 400
+expect at 11
+tap SAVE
+wait 100
+tapkey w0
+wait 2500
+expect KICK.RUMBLE 0
+expect KICK.KNOCK 0
+tapkey w10
+wait 2500
+expect KICK.KNOCK 20
+expect KICK.TUNE 375
+expect KICK.BEND 28
+expect KICK.RUMBLE 62
+tap HOME
+wait 100
+tap ENV
+wait 100
+turn K1 -10
+wait 1200
+expect KICK.BEND 40
+# LOW BLOW, on white key 9
+tap SAVE
+wait 100
+tapkey w8
+wait 2500
+expect at 9
+expect KICK.TUNE 412
+expect KICK.KNOCK 0
+expect VOICE.EVERY 2
+expect in 4
+shot lowblow-reels.png
+tap HOME
+wait 4000
+shot lowblow.png
+tap SAVE
+wait 100
+tapkey w0
+wait 2500
 tap ENV
 wait 5000
 shot kick-more.png

@@ -3,20 +3,21 @@
  * from draws it, as bright as it sounds. The white line that reads them bends with the head. What the editor takes away falls off
  * its strip and lies on the floor under them; what it puts back goes up again. The line at the foot says what it will do next.
  *   HOME          the big four, each moving a lot at once; again: how far each wanders by itself. HOME held: only the tape. SELECT turns through every page, the buttons are shortcuts
- *   ENV sound  ARP tie  SEL bin  LFO drift  SEQ pattern  FX echo, room, head  GLO tempo, key  EDIT the editor
+ *   ENV sound (the KICK has seven pages there: its four big dials, then all that they turn)
+ *   ARP tie  SEL bin  LFO drift  SEQ pattern  FX echo, room, head  GLO tempo, key  EDIT the editor
  *   ALGO, BLACK 1-6   which lane, and its dials; the same black key again: out, or back in
  *   WHITE KEYS    that lane's sixteen 16ths: a hit out, or in
  *   BLACK 7-10    held: stutter, faster, backwards, only this lane and the floor
  *   BLACK 11      the groove: down to the kick, a sub, its rumble and clicks; again: the rest comes back, one at a time
- *   PRESET        the reels. SAVE: white keys play one; SAVE again: white 9-16 keep one
+ *   PRESET        the reels. SAVE: white keys play one; SAVE again: white 10-16 keep one
  *   REC           the editor on, off. OCT-: take its last cut back. OCT+: the next one now. PLAY: stop, start on the one
  * Two contexts, as in sketches/common/sk_app.c: app_frame asks (a queue), app_render does it at its block's start.
  * The words, the dials and the speed of a spun knob are sketches/sweatbox/app.c's. */
 #include "app.h"
 #include "k_look.h"
 
-#define SET_MAGIC 0x3243464Fu            /* "OFC2" */
-#define OWN 8                            /* reels of one's own */
+#define SET_MAGIC 0x3343464Fu            /* "OFC3" */
+#define OWN 7                            /* reels of one's own */
 
 static sk_core core;                     /* the audio interrupt's; the main loop only reads it */
 static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
@@ -33,36 +34,92 @@ static volatile int32_t shown_step = -1;
 static volatile uint32_t out_sound, out_clips, out_bad, hush, step_ms;
 static float gain_now;
 
+/* a reel as it lies in the flash, where an object is 3840 bytes at most: what a lane is told in a byte each, over its least */
+typedef struct {
+    float base[KB_N];
+    uint32_t add[OC_LANES], cut[OC_LANES], in, home;
+    int16_t g[G_N], own[OC_LANES][K_PROPS];
+    uint8_t l[OC_LANES][L_V];
+} saved_t;
+
 static struct {
     uint32_t magic;
     uint16_t used;                       /* bit k: reel k is kept */
-    int16_t at;                          /* the reel it starts on: 0..7 the factory's, 8.. one's own */
-    oc_state reel[OWN];
+    int16_t at;                          /* the reel it starts on: 0..8 the factory's, 9.. one's own */
+    saved_t reel[OWN];
 } set;
+typedef char set_fits[sizeof set <= PLAT_STORE_MAX ? 1 : -1];
+
+/* (volatile, as in oc_copy: a plain loop becomes memcpy, and the FM-1 has none) */
+static void pack(saved_t *t, const oc_state *s)
+{
+    int i, l;
+    for (i = 0; i < KB_N; i++)
+        *(volatile float *)&t->base[i] = s->base[i];
+    for (i = 0; i < G_N; i++)
+        *(volatile int16_t *)&t->g[i] = s->v[i];
+    for (l = 0; l < OC_LANES; l++) {
+        for (i = 0; i < L_V; i++)
+            *(volatile uint8_t *)&t->l[l][i] = (uint8_t)(s->v[OC_ID(l, i)] - OC_LANE[i].lo);
+        for (i = 0; i < K_PROPS; i++)
+            *(volatile int16_t *)&t->own[l][i] = s->v[OC_ID(l, L_V + i)];
+        *(volatile uint32_t *)&t->add[l] = s->add[l];
+        *(volatile uint32_t *)&t->cut[l] = s->cut[l];
+    }
+    t->in = s->in;
+    t->home = s->home;
+}
+static void unpack(oc_state *s, const saved_t *t)
+{
+    int i, l;
+    for (i = 0; i < KB_N; i++)
+        *(volatile float *)&s->base[i] = t->base[i];
+    for (i = 0; i < G_N; i++)
+        *(volatile int16_t *)&s->v[i] = t->g[i];
+    for (l = 0; l < OC_LANES; l++) {
+        for (i = 0; i < L_V; i++)
+            *(volatile int16_t *)&s->v[OC_ID(l, i)] = (int16_t)(t->l[l][i] + OC_LANE[i].lo);
+        for (i = 0; i < K_PROPS; i++)
+            *(volatile int16_t *)&s->v[OC_ID(l, L_V + i)] = t->own[l][i];
+        *(volatile uint32_t *)&s->add[l] = t->add[l];
+        *(volatile uint32_t *)&s->cut[l] = t->cut[l];
+    }
+    s->in = t->in;
+    s->home = t->home;
+}
 
 /* ------------------------------------------------------------------- pages --- */
 enum { S_HOME, S_ENV, S_ARP, S_SEL, S_LFO, S_SEQ, S_FX, S_GLO, S_EDIT, NSECT };
 static const char *const SECT[NSECT] = { "HOME", "ENV", "ARP", "SEL", "LFO", "SEQ", "FX", "GLO", "EDIT" };
 static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_ENV, B_ARP, B_SEL, B_LFO, B_SEQ, B_FX, B_GLO, B_EDIT };
 #define L(p) (100 + (p))                 /* the lane's in hand */
-typedef struct { uint8_t sect; const char *name, *say; int16_t k[4]; } page_t;   /* -1: no dial */
+#define K(p) L(L_V + KK_##p)
+enum { P_ALL, P_KICK, P_REST };          /* whose page: anybody's, the kick's, everybody else's */
+typedef struct { uint8_t sect; const char *name, *say; int16_t k[4]; uint8_t whose; } page_t;   /* -1: no dial */
 static const page_t PAGE[] = {
-    { S_HOME, "THE BIG FOUR", "EACH MOVES A LOT AT ONCE, THE KICK TOO", { G_CROWD, G_MELT, G_SINK, G_FAR } },
-    { S_HOME, "LET THEM WANDER", "HOW FAR EACH ONE MOVES BY ITSELF", { G_MOVE, G_MOVE + 1, G_MOVE + 2, G_MOVE + 3 } },
-    { S_HOME, "HOW THEY WANDER", "SLOW WAVES, THE KICK, OR THE AUTO CHANGES", { G_MBARS, G_MSHAPE, G_APART, -1 } },
-    { S_HOME, "THE KEYS", "WHAT EVERY KEY DOES", { -1, -1, -1, -1 } },   /* a map: draw_keys() */
-    { S_ENV, "TUNE IT", "WHAT THIS SOUND IS MADE OF", { L(L_V), L(L_V + 1), L(L_V + 2), L(L_V + 3) } },
-    { S_ENV, "TUNE IT MORE", "THE OTHER HALF OF ITS SOUND", { L(L_V + 4), L(L_V + 5), L(L_V + 6), L(L_V + 7) } },
-    { S_ARP, "TIED TO", "THIS SOUND FOLLOWS ANOTHER ONE", { L(L_TIE), L(L_TO), L(L_OPENS), L(L_PUSH) } },
-    { S_SEL, "PICK A SOUND", "WHICH SOUND, WHICH PATTERN, HOW LOUD", { L(L_CUT), L(L_PHRASE), L(L_LEVEL), L(L_HITS) } },
-    { S_SEL, "HOW IT SITS", "HOW MUCH RINGS ON, HOW EXACT IT IS", { L(L_SEND), L(L_ROOM), L(L_LOOSE), L(L_SPLIT) } },
-    { S_LFO, "DRIFT", "ONE OF ITS DIALS TURNS BY ITSELF", { L(L_DAT), L(L_DEPTH), L(L_DBARS), L(L_DSHAPE) } },
-    { S_SEQ, "ITS LOOP", "WHITE KEYS: STEPS ON AND OFF", { L(L_LOOP), L(L_TURN), L(L_HITS), L(L_EVERY) } },
-    { S_FX, "ECHO", "ONE ECHO, FOR EVERY SOUND", { G_ECHO, G_ETIME, G_AGAIN, G_ETONE } },
-    { S_FX, "WAREHOUSE", "THE ROOM IT ALL STANDS IN", { G_ROOM, G_RTIME, G_RTONE, G_FILT } },
-    { S_FX, "THE HEAD", "THE WHITE LINE THAT READS THE TAPE", { G_HEAD, G_BEND, G_STUT, G_REPT } },
-    { S_GLO, "THE CLOCK", "WHAT EVERY SOUND SHARES", { G_TEMPO, G_KEY, G_SWING, G_DIRT } },
-    { S_EDIT, "AUTO CHANGES", "REC: ON OR OFF.  OCT-: UNDO.  OCT+: NOW", { G_OFTEN, G_LEAST, G_MOST, G_NERVE } },
+    { S_HOME, "THE BIG FOUR", "EACH MOVES A LOT AT ONCE, THE KICK TOO", { G_CROWD, G_MELT, G_SINK, G_FAR }, P_ALL },
+    { S_HOME, "LET THEM WANDER", "HOW FAR EACH ONE MOVES BY ITSELF", { G_MOVE, G_MOVE + 1, G_MOVE + 2, G_MOVE + 3 }, P_ALL },
+    { S_HOME, "HOW THEY WANDER", "SLOW WAVES, THE KICK, OR THE AUTO CHANGES", { G_MBARS, G_MSHAPE, G_APART, -1 }, P_ALL },
+    { S_HOME, "THE KEYS", "WHAT EVERY KEY DOES", { -1, -1, -1, -1 }, P_ALL },   /* a map: draw_keys() */
+    { S_ENV, "THE KICK", "EACH TURNS SEVERAL.  ENV AGAIN: TUNE IT", { X_KNOCK, X_BODY, X_DIRT, X_TAIL }, P_KICK },
+    { S_ENV, "TUNE IT", "K2 IS ITS NOTE.  IT FALLS THERE FROM TOP", { K(TOP), K(REST), K(DROP), X_BEND }, P_KICK },
+    { S_ENV, "ITS CLICK", "THE TICK ON THE VERY FRONT", { K(CLICK), K(TONE), X_CLICKMS, X_GLUE }, P_KICK },
+    { S_ENV, "ITS BODY", "WHAT IS FALLING: A SINE, OR WORSE", { X_SQUARE, X_FOLD, X_GROWL, X_SKIN }, P_KICK },
+    { S_ENV, "ITS DIRT", "DRIVE IT, THEN PUT A LID ON IT", { K(DRIVE), X_DARK, X_SHUT, X_NOISE }, P_KICK },
+    { S_ENV, "ITS TAIL", "HOW IT FADES", { K(HOLD), K(LENGTH), X_SHAPE, X_VARY }, P_KICK },
+    { S_ENV, "ITS RUMBLE", "THE KICK IN A LOW ROOM, UNDER ITSELF", { X_RUMBLE, X_RTONE, X_RGRIT, X_RBACK }, P_KICK },
+    { S_ENV, "TUNE IT", "WHAT THIS SOUND IS MADE OF", { L(L_V), L(L_V + 1), L(L_V + 2), L(L_V + 3) }, P_REST },
+    { S_ENV, "TUNE IT MORE", "THE OTHER HALF OF ITS SOUND", { L(L_V + 4), L(L_V + 5), L(L_V + 6), L(L_V + 7) }, P_REST },
+    { S_ARP, "TIED TO", "THIS SOUND FOLLOWS ANOTHER ONE", { L(L_TIE), L(L_TO), L(L_OPENS), L(L_PUSH) }, P_ALL },
+    { S_SEL, "PICK A SOUND", "WHICH SOUND, WHICH PATTERN, HOW LOUD", { L(L_CUT), L(L_PHRASE), L(L_LEVEL), L(L_HITS) }, P_ALL },
+    { S_SEL, "HOW IT SITS", "HOW MUCH RINGS ON, HOW EXACT IT IS", { L(L_SEND), L(L_ROOM), L(L_LOOSE), L(L_SPLIT) }, P_ALL },
+    { S_LFO, "DRIFT", "ONE OF ITS DIALS TURNS BY ITSELF", { L(L_DAT), L(L_DEPTH), L(L_DBARS), L(L_DSHAPE) }, P_ALL },
+    { S_SEQ, "ITS LOOP", "WHITE KEYS: STEPS ON AND OFF", { L(L_LOOP), L(L_TURN), L(L_HITS), L(L_EVERY) }, P_ALL },
+    { S_FX, "ECHO", "ONE ECHO, FOR EVERY SOUND", { G_ECHO, G_ETIME, G_AGAIN, G_ETONE }, P_ALL },
+    { S_FX, "WAREHOUSE", "THE ROOM IT ALL STANDS IN", { G_ROOM, G_RTIME, G_RTONE, G_FILT }, P_ALL },
+    { S_FX, "THE HEAD", "THE WHITE LINE THAT READS THE TAPE", { G_HEAD, G_BEND, G_STUT, G_REPT }, P_ALL },
+    { S_GLO, "THE CLOCK", "WHAT EVERY SOUND SHARES", { G_TEMPO, G_KEY, G_SWING, G_DIRT }, P_ALL },
+    { S_EDIT, "AUTO CHANGES", "REC: ON OR OFF.  OCT-: UNDO.  OCT+: NOW", { G_OFTEN, G_LEAST, G_MOST, G_NERVE }, P_ALL },
 };
 #define NPAGE ((int)(sizeof PAGE / sizeof PAGE[0]))
 #define X0 8
@@ -98,11 +155,11 @@ static struct {
 } ui;
 
 /* ------------------------------------------------------------------- audio --- */
-static int sane(const oc_state *s)       /* a kept one may be from an older table: does all it names still exist? */
+static int sane(const saved_t *s)        /* a kept one may be from an older table: does all it names still exist? */
 {
     int i;
     for (i = 0; i < OC_LANES; i++)
-        if (s->v[OC_ID(i, L_CUT)] < 0 || s->v[OC_ID(i, L_CUT)] >= k_cut_count(i) || s->v[OC_ID(i, L_PHRASE)] < 0 || s->v[OC_ID(i, L_PHRASE)] >= k_phrase_count(i))
+        if (s->l[i][L_CUT] >= k_cut_count(i) || s->l[i][L_PHRASE] >= k_phrase_count(i))
             return 0;
     return 1;
 }
@@ -116,8 +173,8 @@ void app_init(void)
         set.at = 0;
     }
     for (k = 0; k < OWN; k++)
-        if (!(set.used >> k & 1u) || !sane(&set.reel[k]))
-            oc_reel(&set.reel[k], k);
+        if ((set.used >> k & 1u) && !sane(&set.reel[k]))
+            set.used &= (uint16_t)~(1u << k);
     if (set.at < 0 || set.at >= OC_REELS + OWN || (set.at >= OC_REELS && !(set.used >> (set.at - OC_REELS) & 1u)))
         set.at = 0;
     sk_init(&core, 1u, sk_mem);
@@ -125,7 +182,7 @@ void app_init(void)
         if (set.at < OC_REELS)
             oc_reel(&loading, set.at);
         else
-            oc_copy(&loading, &set.reel[set.at - OC_REELS]);
+            unpack(&loading, &set.reel[set.at - OC_REELS]);
         oc_load(&core, &loading);
     }
 }
@@ -256,7 +313,8 @@ static void note_n(const char *a, int n)
 }
 
 static int lane_id(int k) { return k >= 100 ? OC_ID(ui.lane, k - 100) : k; }
-static int on_lane(void) { return PAGE[ui.page].k[0] >= 100; }
+static int on_lane(void) { return PAGE[ui.page].k[0] >= 100 || PAGE[ui.page].whose == P_KICK; }
+static int there(int page) { return PAGE[page].whose == P_ALL || (PAGE[page].whose == P_KICK) == (ui.lane == KL_FLOOR); }   /* is it one of the sound in hand's */
 static int keys_page(void) { return PAGE[ui.page].k[0] < 0; }
 static const char *cut_name(int l) { return K_CUT[oc_cut_of(&core, l)].name; }
 /* the same, where a hand asks: the kick is called the kick (lf1m, 2026-12-23: "cant figure out where to like, just tune the sound of the kick") */
@@ -314,7 +372,7 @@ static int pages(int s, int *first)      /* how many a button has */
 {
     int i, n = 0;
     for (i = 0; i < NPAGE; i++)
-        if (PAGE[i].sect == s && !n++)
+        if (PAGE[i].sect == s && there(i) && !n++)
             *first = i;
     return n;
 }
@@ -323,7 +381,11 @@ static int32_t since(uint32_t t) { return (int32_t)(plat_ms() - t); }   /* signe
 
 static void go(int page)
 {
-    ui.page = (page + NPAGE) % NPAGE;
+    int by = page < ui.page ? NPAGE - 1 : 1;
+    page = (page + NPAGE) % NPAGE;
+    while (!there(page))
+        page = (page + by) % NPAGE;
+    ui.page = page;
     ui.turned = -1;
     ui.save = ui.bare = 0;
     ui.note[0] = 0;
@@ -378,19 +440,19 @@ static void note_lane(int l, int plays)
 
 static void lane(int l)                  /* a strip in hand: its own four, if the page has none of its dials */
 {
-    int first = 0;
-    if (PAGE[ui.page].k[0] < 100 && !keys_page()) {
+    int first = 0, was = on_lane() || keys_page();
+    ui.lane = (l + OC_LANES) % OC_LANES;
+    if (!was || !there(ui.page)) {
         pages(S_ENV, &first);
         go(first);
     }
-    ui.lane = (l + OC_LANES) % OC_LANES;
     ui.turned = -1;
     ui.redraw = 1;
     ui.name_at[ui.lane] = plat_ms() | 1u;
     note_lane(ui.lane, (int)(core.st.in >> ui.lane & 1u));
 }
 
-static void reel(int k)                  /* 0..7 the factory's, 8..15 one's own */
+static void reel(int k)                  /* 0..8 the factory's, 9..15 one's own */
 {
     if (q_in != q_out)
         return;                          /* (loading is one buffer) */
@@ -401,7 +463,7 @@ static void reel(int k)                  /* 0..7 the factory's, 8..15 one's own 
     if (k < OC_REELS)
         oc_reel(&loading, k);
     else
-        oc_copy(&loading, &set.reel[k - OC_REELS]);
+        unpack(&loading, &set.reel[k - OC_REELS]);
     if (!ask(Q_LOAD, 0, 0, 0))
         return;
     ui.at = k;
@@ -414,7 +476,7 @@ static void reel(int k)                  /* 0..7 the factory's, 8..15 one's own 
 static void keep_on(int k)
 {
     if (k < OC_REELS) {
-        note("SAVE IT ON WHITE KEY 9 TO 16", "");
+        note("SAVE IT ON WHITE KEY 10 TO 16", "");
         return;
     }
     if (ui.keep_on || !ask(Q_KEEP, 0, 0, 0))
@@ -427,7 +489,7 @@ static void keep(void)                   /* the copy is whole: into the flash wi
     int k = ui.keep_on;
     kept = 0;
     ui.keep_on = 0;
-    oc_copy(&set.reel[k - OC_REELS], &keeping);
+    pack(&set.reel[k - OC_REELS], &keeping);
     set.used |= (uint16_t)(1u << (k - OC_REELS));
     set.at = (int16_t)k;
     ui.at = k;
@@ -482,6 +544,8 @@ static int step_of(int id, int v)
     char u = oc_prop(&core, id)->unit[0];
     if (all <= 130)
         return 1;
+    if (id == OC_ID(KL_FLOOR, L_V + KK_REST))
+        return 5;                        /* half a Hz, a fifth of a semitone: fine enough to tune by, and heard */
     if (u == 'H' || u == 'M') {
         s = (v < 0 ? -v : v) / 24;
         return s < 1 ? 1 : s;
@@ -527,6 +591,23 @@ static int also(int id, int v, const char *say)
     return 1;
 }
 
+static int wake_lane(int l, int id)      /* the lane itself: is it in, and up, and struck at all */
+{
+    const int16_t *v = &core.st.v[OC_ID(l, 0)];
+    if (!(core.st.in >> l & 1u)) {
+        if (!ask(Q_IN, l, 0, 0))
+            return 0;
+        put_s(put_s(ui.woke, cut_name(l)), " WAS SILENT: IT PLAYS NOW");
+        app_say(ui.woke, "");
+        return 1;
+    }
+    if (v[L_LEVEL] < 10 && id != OC_ID(l, L_LEVEL))
+        return also(OC_ID(l, L_LEVEL), 100, "ITS LEVEL WAS AT 0: UP NOW");
+    if (v[L_HITS] < -90 && id != OC_ID(l, L_HITS) && id != OC_ID(l, L_LEVEL))
+        return also(OC_ID(l, L_HITS), 0, "ITS HITS WERE GONE: THEY ARE BACK");
+    return 0;
+}
+
 static int wake(int id)
 {
     static const struct { uint8_t voice, prop, needs, to; const char *say; } NEEDS[] = {
@@ -549,22 +630,23 @@ static int wake(int id)
             return also(G_FAR, 0, "FAR WAS AT DRY: IT IS BACK IN THE MIDDLE");
         if (id == G_REPT && g[G_STUT] < 30)
             return also(G_STUT, 60, "STUTTER WAS OFF: IT IS ON NOW");
+        if (id >= X_FIRST) {
+            if (wake_lane(KL_FLOOR, id))
+                return 1;
+            if ((id == X_CLICKMS || id == X_GLUE) && !g[OC_ID(KL_FLOOR, L_V + KK_CLICK)])
+                return also(OC_ID(KL_FLOOR, L_V + KK_CLICK), 60, "ITS CLICK WAS AT 0: IT IS UP NOW");
+            if (id == X_SHUT && g[OC_ID(KL_FLOOR, L_V + KK_DRIVE)] < 12)
+                return also(OC_ID(KL_FLOOR, L_V + KK_DRIVE), 40, "NOTHING TO SHUT IN: DRIVE IS UP NOW");
+            if (id >= X_RTONE && !g[X_RUMBLE])
+                return also(X_RUMBLE, 60, "RUMBLE WAS AT 0: IT IS UP NOW");
+        }
         if (id == G_BEND && g[G_HEAD] == H_STRAIGHT)
             return also(G_HEAD, H_SLANT, "SHAPE WAS STRAIGHT: IT IS SLANT NOW");
         return 0;
     }
     v = &g[OC_ID(l, 0)];
-    if (!(core.st.in >> l & 1u)) {
-        if (!ask(Q_IN, l, 0, 0))
-            return 0;
-        put_s(put_s(ui.woke, cut_name(l)), " WAS SILENT: IT PLAYS NOW");
-        app_say(ui.woke, "");
+    if (wake_lane(l, id))
         return 1;
-    }
-    if (v[L_LEVEL] < 10 && p != L_LEVEL)
-        return also(OC_ID(l, L_LEVEL), 100, "ITS LEVEL WAS AT 0: UP NOW");
-    if (v[L_HITS] < -90 && p != L_HITS && p != L_LEVEL)
-        return also(OC_ID(l, L_HITS), 0, "ITS HITS WERE GONE: THEY ARE BACK");
     if (p == L_SEND && g[G_ECHO] < 20)
         return also(G_ECHO, 90, "THE ECHO WAS LOW: IT IS UP NOW");
     if (p == L_ROOM && g[G_ROOM] < 20)
@@ -783,7 +865,7 @@ static void input(void)
         }
     for (k = 0; k < OC_LANES; k++)
         if (down >> BLACK[k] & 1u) {
-            if (k == ui.lane && !ui.full && !ui.save && (PAGE[ui.page].k[0] >= 100 || keys_page())) {   /* (only where it can be seen to be the one in hand) */
+            if (k == ui.lane && !ui.full && !ui.save && (on_lane() || keys_page())) {   /* (only where it can be seen to be the one in hand) */
                 int in = (int)(core.st.in >> k & 1u);
                 ask(in ? Q_OUT : Q_IN, k, 0, 0);
                 note_lane(k, !in);
@@ -1081,7 +1163,7 @@ static void draw_foot(void)              /* one line under the whole tape */
     } else if (ui.note[0])
         cv_text(X0, 1, &FONT_XS, ui.note, CREAM);
     else {
-        static const char *const HINT[5] = { "TURN SELECT TO SEE EVERY PAGE", "BLACK KEYS 1 TO 6: PICK A SOUND", "TUNE THE KICK: BLACK KEY 1, THEN K2", "BLACK KEY 11: DOWN TO THE GROOVE", "PRESS HOME FOR THE FOUR BIG DIALS" };
+        static const char *const HINT[5] = { "TURN SELECT TO SEE EVERY PAGE", "BLACK KEYS 1 TO 6: PICK A SOUND", "TUNE THE KICK: BLACK KEY 1, ENV, K2", "BLACK KEY 11: DOWN TO THE GROOVE", "PRESS HOME FOR THE FOUR BIG DIALS" };
         uint32_t s = plat_ms() / 4000u;
         put_next(t);
         if (!ui.touched_at && s & 1u)    /* until somebody has touched it: where to begin, every other line */
@@ -1129,7 +1211,7 @@ static void draw_head(void)
         cv_rect(x - 10, 5, 6, 8, shade(k, 1.0f));
     }
     if (ui.save)
-        put_s(t, ui.save == 1 ? "PRESS SAVE AGAIN TO SAVE THIS ONE" : "PRESS WHITE KEY 9 TO 16.  SAVE: CANCEL");
+        put_s(t, ui.save == 1 ? "PRESS SAVE AGAIN TO SAVE THIS ONE" : "PRESS WHITE KEY 10 TO 16.  SAVE: CANCEL");
     else
         where_words(t, ui.page);
     if (ui.note[0])
@@ -1179,6 +1261,8 @@ static const char *quiet(int id)
         return "AUTO CHANGES ARE OFF.  REC: ON";
     if (id == G_OFTEN || id == G_NERVE)
         return "HEARD AT THE NEXT CHANGE.  OCT+: NOW";
+    if (id >= X_RUMBLE && id <= X_RBACK && oc_low_rumbles(&core))
+        return "LOW RUMBLES ALREADY.  BLACK 2, TWICE: STOP";
     if (id < G_N)
         return 0;
     k = oc_cut_of(&core, l);
@@ -1212,7 +1296,7 @@ static void draw_line(void)
         else
             put_n(put_s(t, "PLAYING: YOURS, WHITE KEY "), ui.at + 1, 0);
         cv_text(X0, 2, &FONT_XS, t, CREAM);
-        cv_text(X0, 19, &FONT_XS, ui.save == 1 ? "WHITE 1 TO 8: BUILT IN.  9 TO 16: YOURS" : "IT IS SAVED THE WAY IT SOUNDS NOW", SAND);
+        cv_text(X0, 19, &FONT_XS, ui.save == 1 ? "WHITE 1 TO 9: BUILT IN.  10 TO 16: YOURS" : "IT IS SAVED THE WAY IT SOUNDS NOW", SAND);
     } else if (ui.turned >= 0) {
         const k_prop *q = oc_prop(&core, ui.turned);
         put_value(put_s(put_s(t, q->label), "  "), ui.turned, val(ui.turned));
@@ -1267,10 +1351,10 @@ static void draw_dials(void)
     char t[48];
     int k, i, r;
     cv_begin(240, 240 - Y_DIAL, GROUND);
-    if (ui.save) {                       /* no dials here: what is on the first eight keys, by name */
+    if (ui.save) {                       /* no dials here: what is on the first nine keys, by name */
         for (k = 0; k < OC_REELS; k++) {
             put_s(put_s(put_n(t, k + 1, 0), "  "), OC_REEL[k]);
-            cv_text(X0 + 116 * (k / 4), 14 * (k % 4), &FONT_XS, t, k == ui.at ? CREAM : SAND);
+            cv_text(X0 + 78 * (k / 3), 2 + 17 * (k % 3), &FONT_T, t, k == ui.at ? CREAM : SAND);
         }
         cv_blit(0, Y_DIAL);
         return;
@@ -1460,19 +1544,19 @@ void app_frame(void)
 #ifdef PLAT_HOST
 /* the host's expect: a value by its name (CROWD), or a lane's (LOW.HITS), as the core has it; in (how many lanes, the floor too); edits;
  * editor; full; bare; page (from 1); at (the reel, from 1); lane (from 1); missing (hits of the lane in hand that are out); wide
- * (words too wide for the screen, over every page, lane and cut); reach (how many of the 60 values have a dial); sound, clips, bad */
+ * (words too wide for the screen, over every page, lane and cut); reach (how many of the 80 values have a dial); sound, clips, bad */
 static const char *const LONGEST[] = {   /* of what wake() and quiet() say, which is one line */
     "HEARD WHEN THIS SOUND NEXT STARTS", "ONE LONG SOUND: IT HAS NO HITS FOR THIS", "NO SLIDES HERE.  TRY PATTERN STRETCHED",
-    "NO DIALS HERE.  TURN SELECT FOR MORE PAGES", "BLACK 1 TO 6: A SOUND.  AGAIN: ON, OFF", "AUTO CHANGES OFF.  REC TURNS THEM ON", "AUTO CHANGES ON.  REC TURNS THEM OFF", "PRESS WHITE KEY 9 TO 16.  SAVE: CANCEL",
-    "THE GROOVE.  BLACK KEY 11: BUILD IT UP", "DOWN TO KICK, SUB, RUMBLE AND CLICKS", "TUNE THE KICK: BLACK KEY 1, THEN K2",
-    "NOTHING DRIFTED: SOMETHING DOES NOW", "ITS HITS WERE GONE: THEY ARE BACK", "FAR WAS AT DRY: IT IS BACK IN THE MIDDLE", "SHAPE WAS STRAIGHT: IT IS SLANT NOW",
+    "NO DIALS HERE.  TURN SELECT FOR MORE PAGES", "BLACK 1 TO 6: A SOUND.  AGAIN: ON, OFF", "AUTO CHANGES OFF.  REC TURNS THEM ON", "AUTO CHANGES ON.  REC TURNS THEM OFF", "PRESS WHITE KEY 10 TO 16.  SAVE: CANCEL",
+    "THE GROOVE.  BLACK KEY 11: BUILD IT UP", "DOWN TO KICK, SUB, RUMBLE AND CLICKS", "TUNE THE KICK: BLACK KEY 1, ENV, K2",
+    "NOTHING DRIFTED: SOMETHING DOES NOW", "NOTHING TO SHUT IN: DRIVE IS UP NOW", "LOW RUMBLES ALREADY.  BLACK 2, TWICE: STOP", "ITS HITS WERE GONE: THEY ARE BACK", "FAR WAS AT DRY: IT IS BACK IN THE MIDDLE", "SHAPE WAS STRAIGHT: IT IS SLANT NOW",
 };
 int app_expect(const char *what, int *got)
 {
     int p, i, k, l, n = 0;
     char t[96];
     for (p = 0; p < G_N; p++)
-        if (!strcmp(what, OC_GLOBAL[p].label)) {
+        if (!strcmp(what, OC_GLOBAL[p].label) || (p >= X_FIRST && !strncmp(what, "KICK.", 5) && !strcmp(what + 5, OC_GLOBAL[p].label))) {
             *got = core.st.v[p];
             return 1;
         }
@@ -1499,7 +1583,11 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "moves")) *got = (int)core.mv;
     else if (!strcmp(what, "full")) *got = ui.full;
     else if (!strcmp(what, "bare")) *got = ui.bare;
-    else if (!strcmp(what, "page")) *got = ui.page + 1;
+    else if (!strcmp(what, "page")) {    /* as SELECT counts them for the sound in hand */
+        for (i = 0; i <= ui.page; i++)
+            n += there(i);
+        *got = n;
+    }
     else if (!strcmp(what, "at")) *got = ui.at + 1;
     else if (!strcmp(what, "lane")) *got = ui.lane + 1;
     else if (!strcmp(what, "sound")) *got = (int)out_sound;
@@ -1507,10 +1595,15 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "bad")) *got = (int)out_bad;
     else if (!strcmp(what, "wide")) {
 #define WIDE(font, w) do { if (text_w(font, t) > (w)) { printf("wide: %s\n", t); n++; } } while (0)
-        for (i = 0; i <= G_APART; i++) { /* the big four say it in one line */
+        int was = ui.lane;
+        for (i = 0; i < G_N; i++) {      /* the big four say it in one line, the kick's too */
+            if (i > G_APART && (i < X_KNOCK || i > X_TAIL))
+                continue;
             put_s(t, OC_GLOBAL[i].say); WIDE(&FONT_XS, 230);
         }
         for (i = 0; i < NPAGE; i++) {
+            ui.lane = PAGE[i].whose == P_KICK ? KL_FLOOR : KL_LOW;
+            put_s(t, PAGE[i].name); WIDE(&FONT_B, PAGE[i].whose == P_KICK ? 105 : 150);
             put_s(t, PAGE[i].say); WIDE(&FONT_XS, 230);
             where_words(t, i); WIDE(&FONT_XS, 230);
             put_s(put_s(t, SECT[PAGE[i].sect]), " HAS ONE PAGE.  TURN SELECT FOR MORE"); WIDE(&FONT_XS, 230);
@@ -1544,7 +1637,10 @@ int app_expect(const char *what, int *got)
         for (i = 0; i < 14; i++) {
             put_s(put_s(t, BTN_IS[i]), btn_says(i)); WIDE(&FONT_T, 69);
         }
-        put_s(t, "WHITE 1 TO 8: BUILT IN.  9 TO 16: YOURS"); WIDE(&FONT_XS, 230);
+        for (i = 0; i < OC_REELS; i++) {
+            put_s(put_s(put_n(t, i + 1, 0), "  "), OC_REEL[i]); WIDE(&FONT_T, 76);
+        }
+        put_s(t, "WHITE 1 TO 9: BUILT IN.  10 TO 16: YOURS"); WIDE(&FONT_XS, 230);
         for (i = 0; i < (int)(sizeof LONGEST / sizeof LONGEST[0]); i++) {
             put_s(t, LONGEST[i]); WIDE(&FONT_XS, 230);
         }
@@ -1556,6 +1652,7 @@ int app_expect(const char *what, int *got)
                 put_s(put_s(put_s(t, "IN 32 BARS: "), K_CUT[k_cut_first(l) + i].name), " FITS AROUND METAL"); WIDE(&FONT_XS, 230);
                 put_s(put_s(put_s(put_s(t, "IN 32 BARS: "), OC_LANE_NAME[l]), " BECOMES "), K_CUT[k_cut_first(l) + i].name); WIDE(&FONT_XS, 230);
             }
+        ui.lane = was;
         *got = n;
     } else if (!strcmp(what, "reach")) {
         for (p = 0; p < G_N + L_N; p++) {

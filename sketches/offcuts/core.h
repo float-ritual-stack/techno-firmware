@@ -23,6 +23,7 @@
 #define CORE_H
 #include "sk.h"
 #include "k_cuts.h"
+#include "k_kick.h"
 #include "k_phrase.h"
 #include "k_room.h"
 
@@ -35,12 +36,17 @@
 enum { G_CROWD, G_MELT, G_SINK, G_FAR,   /* the big four: each moves several things, the floor too, so that it is heard whatever is in */
        G_MOVE, G_MBARS = G_MOVE + 4, G_MSHAPE, G_APART,   /* how far each of them wanders by itself; in how many bars, how, and how unalike */
        G_BEND, G_FILT, G_TEMPO, G_KEY, G_SWING, G_DIRT, G_ECHO, G_ETIME, G_AGAIN, G_ETONE, G_ROOM, G_RTIME, G_RTONE, G_HEAD, G_STUT, G_REPT,
-       G_OFTEN, G_LEAST, G_MOST, G_NERVE, G_FADE, G_N };
+       G_OFTEN, G_LEAST, G_MOST, G_NERVE, G_FADE,
+       X_KNOCK, X_BODY, X_DIRT, X_TAIL,  /* the kick's, over the eight its lane has (kick.h): four that turn several, */
+       X_BEND, X_CLICKMS, X_GLUE, X_SQUARE, X_FOLD, X_GROWL, X_SKIN, X_DARK, X_SHUT, X_NOISE, X_SHAPE, X_VARY,   /* its own, */
+       X_RUMBLE, X_RTONE, X_RGRIT, X_RBACK,   /* and the rumble under it */
+       G_N, X_FIRST = X_KNOCK, X_N = G_N - X_FIRST };
 enum { L_CUT, L_PHRASE, L_LEVEL, L_SEND, L_ROOM, L_TURN, L_LOOP, L_HITS, L_EVERY, L_SPLIT, L_LOOSE, L_ACCENT, L_TIE, L_TO, L_OPENS, L_PUSH,
        L_DAT, L_DEPTH, L_DBARS, L_DSHAPE, L_V, L_N = L_V + K_PROPS };
 #define OC_NV (G_N + OC_LANES * L_N)
 #define OC_ID(lane, p) (G_N + (lane) * L_N + (p))
 
+#define KB_N 17
 #define OC_WHOLE 17                      /* LOOP: as long as the pattern is */
 enum { T_FREE, T_WITH, T_GAPS, T_AFTER, T_NTIE };
 enum { H_STRAIGHT, H_SLANT, H_SINE, H_TEAR, H_NHEAD };
@@ -51,6 +57,8 @@ typedef struct {                         /* all that a reel is, and all that und
     int16_t v[OC_NV];
     uint32_t add[OC_LANES], cut[OC_LANES];
     uint32_t in;                         /* bit: the lane is in */
+    uint32_t home;                       /* bit: the lane is what this reel is: the editor takes it out less, and brings it back next */
+    float base[KB_N];                    /* where the kick's own dials stand without its big four (kick.h) */
 } oc_state;
 
 enum { E_NONE, E_OUT, E_IN, E_TRIM, E_BACK, E_SOUND, E_PHRASE, E_TIE, E_UNTIE, E_TURN, E_SHORT, E_LONG, E_HEAD, E_SWAP, E_NKIND };
@@ -88,6 +96,7 @@ struct sk_core {
     oc_lane lane[OC_LANES];
     k_space sp;
     k_lowroom low;
+    struct { kx_kick k; kx_vals v; float x[X_N]; } kick[2];   /* the floor's two decks: this instead of the kit's KICK */
     /* the clock */
     float next, step_n;                  /* samples until the next 16th; in one */
     uint32_t g16, pos;                   /* 16ths since the start; samples of the block given out */
@@ -120,6 +129,7 @@ struct sk_core {
     uint8_t gr, gr_hand;                 /* the groove; a hand sent it there, and a hand lets it go */
     uint32_t gr_went, gr_to;             /* the lanes that left for it; the bar it lasts to, or the next begins at */
     float bed, bed_v[K_PROPS];           /* how much of the rumble under it is in, 0..1; its props */
+    float rum;                           /* how much of it the kick's own RUMBLE asks for: there is one rumble, never two */
     kv_rumble bed_s;
     float tide;                          /* how much it wants in now, 0..1 */
     oc_state undo[OC_UNDO];
@@ -129,7 +139,7 @@ struct sk_core {
 
 extern const k_prop OC_GLOBAL[G_N], OC_LANE[L_V];
 extern const char *const OC_LANE_NAME[OC_LANES];
-#define OC_REELS 8
+#define OC_REELS 9
 extern const char *const OC_REEL[OC_REELS];
 
 const k_prop *oc_prop(const sk_core *c, int id);         /* what value id is; a cut's own props change with the cut */
@@ -150,6 +160,7 @@ int oc_undo(sk_core *c);
 void oc_stop(sk_core *c, int stop);
 int oc_shows(const sk_core *c, int lane, int step, k_read_t *o);   /* its tape, this bar: 0 nothing, 1 a hit, 2 one that is trimmed away */
 int oc_fits(int cut, int phrase);
+int oc_low_rumbles(const sk_core *c);    /* the LOW that plays is a rumble itself: then the kick has none of its own */
 int oc_is_long(int cut);                 /* held rather than struck: it has no hits to thin, tie or loop */
 void oc_copy(oc_state *to, const oc_state *from);
 static inline int oc_cut_of(const sk_core *c, int lane) { return k_cut_first(lane) + c->st.v[OC_ID(lane, L_CUT)]; }

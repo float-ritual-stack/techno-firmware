@@ -14,6 +14,7 @@
 #define SR 44100
 #define N (SR * 60 / 122 * 32 / 32 * 32)
 static float want[KL_N] = { -6.0f, -20.0f, -33.0f, -30.0f, -31.0f, -33.0f };   /* floor: the peak. Others: loudest tenth, dBFS */
+#define AIR_PEAK -13.4f
 static float low_hz[KL_N] = { 20, 45, 300, 200, 200, 160 };
 static float kick[N], wet[N], l[N], r[N], mem[KR_LOW_FLOATS];
 static int cmp(const void *a, const void *b) { double d = *(const double *)a - *(const double *)b; return d < 0 ? 1 : d > 0 ? -1 : 0; }
@@ -91,6 +92,8 @@ int main(int argc, char **argv)
         loud = 10 * log10(sum / top + 1e-12);
         if (k->lane == KL_LOW) loud += 5 * log10(mid / tot + 0.02) + 6.0;
         db[c] = want[k->lane] - (k->lane ? loud : 20 * log10f(pk + 1e-9f));
+        if (k->lane == KL_AIR)                   /* what cracks is as loud as its cracks, however few they are */
+            db[c] = fminf(db[c], AIR_PEAK - 20 * log10f(pk + 1e-9f));
         printf("%-13s %-10s %8.1f %8.1f %8.1f  (has %.1f)\n", k->name, k->from, 20 * log10f(pk + 1e-9f), loud, db[c], k->db * 0.1);
     }
     if (argc > 2 && !strcmp(argv[1], "write")) {

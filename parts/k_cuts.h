@@ -14,7 +14,7 @@ enum { KV_KICK, KV_BASS, KV_RUBBER, KV_MURK, KV_RUMBLE, KV_GRAIN, KV_PING, KV_DR
 static const k_voice K_VOICE[KV_N] = {
     { "KICK", "A sine that falls, a grain of noise on its front", sizeof(kv_kick), {
         { "TOP", "HZ", 48, 400, 150, 0, "WHERE ITS FALL STARTS" },
-        { "TUNE", "HZ", 32, 70, 45, 0, "THE NOTE THE KICK LANDS ON" },
+        { "TUNE", "HZ", 300, 900, 450, 1, "THE NOTE THE KICK LANDS ON" },
         { "DROP", "MS", 4, 200, 30, 0, "HOW SLOWLY IT GETS THERE" },
         { "HOLD", "MS", 0, 200, 0, 0, "HOW LONG IT STAYS FULL BEFORE IT FADES" },
         { "LENGTH", "MS", 60, 1500, 600, 0, "HOW LONG IT TAKES TO FADE" },
@@ -158,12 +158,13 @@ typedef struct {
 #define UNDER_ 226, 200, 156
 static const k_cut K_CUT[] = {
     /* the floor */
-    { "HEARTBEAT", "SINE WALL", KV_KICK, KL_FLOOR, LK_BAR, SINE_, -73, { 64, 46, 130, 0, 400, 45, 2000, 10 } },
-    { "WAREHOUSE", "SWEATBOX", KV_KICK, KL_FLOOR, LK_DISC, SWEAT_, -82, { 170, 46, 20, 0, 570, 55, 1300, 16 } },
-    { "RED LINE", "PLATTER", KV_KICK, KL_FLOOR, LK_GROOVE, PLAT_, -85, { 150, 46, 34, 11, 950, 40, 3000, 14 } },
-    { "BUNKER", "GNOMON", KV_KICK, KL_FLOOR, LK_EMBER, GNOM_, -78, { 228, 45, 13, 35, 730, 40, 2200, 10 } },
-    { "SHYPHT", "WOE", KV_KICK, KL_FLOOR, LK_BLOCKS, WOE_, -74, { 120, 40, 40, 0, 550, 18, 1800, 10 } },
-    { "NIGHT WALK", "NOCTURNAL", KV_KICK, KL_FLOOR, LK_DISC, NOCT_, -80, { 150, 41, 40, 0, 890, 25, 4000, 15 } },
+    { "HEARTBEAT", "SINE WALL", KV_KICK, KL_FLOOR, LK_BAR, SINE_, -73, { 64, 460, 130, 0, 400, 45, 2000, 10 } },
+    { "WAREHOUSE", "SWEATBOX", KV_KICK, KL_FLOOR, LK_DISC, SWEAT_, -82, { 170, 460, 20, 0, 570, 55, 1300, 16 } },
+    { "RED LINE", "PLATTER", KV_KICK, KL_FLOOR, LK_GROOVE, PLAT_, -85, { 150, 460, 34, 11, 950, 40, 3000, 14 } },
+    { "BUNKER", "GNOMON", KV_KICK, KL_FLOOR, LK_EMBER, GNOM_, -78, { 228, 450, 13, 35, 730, 40, 2200, 10 } },
+    { "SHYPHT", "WOE", KV_KICK, KL_FLOOR, LK_BLOCKS, WOE_, -74, { 120, 400, 40, 0, 550, 18, 1800, 10 } },
+    { "NIGHT WALK", "NOCTURNAL", KV_KICK, KL_FLOOR, LK_DISC, NOCT_, -80, { 150, 410, 40, 0, 890, 25, 4000, 15 } },
+    { "SIMMER", "THUMP", KV_KICK, KL_FLOOR, LK_EMBER, 255, 110, 90, -112, { 116, 375, 74, 40, 430, 50, 1800, 30 } },   /* lf1m's, 2026-12-23: what else it has is in sketches/offcuts/kick.h */
     /* low */
     { "ONE LINE", "SWEATBOX", KV_BASS, KL_LOW, LK_RAMP, SWEAT_, -157, { 0, 130, 190, 22, 35, 20, 3, 40 } },
     { "LATEX", "WOE", KV_RUBBER, KL_LOW, LK_BLOCKS, WOE_, -180, { 12, 140, 200, 260, 130, 60, 100, 0 } },
@@ -199,7 +200,7 @@ static const k_cut K_CUT[] = {
     { "CRUSHED", "SINE WALL", KV_BUZZ, KL_METAL, LK_BAR, SINE_, -219, { 7, 171, 45, 14, 200, 2400, 20, 60 } },
     /* air */
     { "WHITE WALL", "SINE WALL", KV_WALL, KL_AIR, LK_BAR, SINE_, -185, { 1100, 11, 60, 100, 0, 0, 0, 30 } },
-    { "SPECKS", "PLATTER", KV_WALL, KL_AIR, LK_SPECK, PLAT_, -90, { 5000, 7, 300, 100, 60, 90, 0, 40 } },
+    { "SPECKS", "PLATTER", KV_WALL, KL_AIR, LK_SPECK, PLAT_, -90, { 3400, 7, 300, 100, 60, 90, 0, 40 } },
     { "THE AC", "SWEATBOX", KV_WALL, KL_AIR, LK_PIPE, SWEAT_, -133, { 420, 9, 60, 100, 400, 0, 0, 10 } },
     { "BOWED", "UNDERPASS", KV_STRINGS, KL_AIR, LK_STRING, UNDER_, -241, { 24, 6, 620, 14, 700, 1400, 40, 100 } },
     { "REACH", "NOCTURNAL", KV_STRINGS, KL_AIR, LK_RAMP, NOCT_, -222, { 24, 4, 620, 10, 8, 180, 24, 70 } },

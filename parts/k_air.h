@@ -55,13 +55,18 @@ static int kv_hum_run(void *s, const float *v, const k_env *e, float *l, float *
 
 /* ---------------------------------------------------------------------- WALL ---
  * SINE WALL's white bars, and the hiss, steam and dust of the others: noise behind a filter, let through in slabs. SPECKS: how
- * much of it is single cracks */
+ * much of it is single cracks. One falls on the strike, so that they lean on the beat; the others fall where they like, few and
+ * mostly small, as PLATTER's dust does (lf1m, 2026-12-23, of 24 a second and all of them flat out: "something about the specks
+ * sound isnt sitting right in the mix") */
 enum { KW_TONE, KW_RESO, KW_THIN, KW_LENGTH, KW_SOFT, KW_SPECKS, KW_GRIT, KW_WIDE };
+#define KW_CRACK 4.0f                    /* how loud the loudest is, before the filter */
+#define KW_OFTEN 9.0f                    /* of 65536 samples, how many: six a second */
 typedef struct {
     uint32_t nz;
-    float left, e, a, l, r;
+    float left, e, a, l, r, crack;       /* crack: the one that falls on the strike, still to come */
     p_svf_k k, h;
     p_svf f, g;
+    uint8_t dry;                         /* the hiss swelled after the filter, not before it (no SPECKS) */
 } kv_wall;
 
 static void kv_wall_strike(void *s, const float *v, const k_env *e, const k_hit *h)
@@ -70,6 +75,7 @@ static void kv_wall_strike(void *s, const float *v, const k_env *e, const k_hit 
     (void)e;
     w->a = h->vel;
     w->left = h->len * 0.01f * v[KW_LENGTH];
+    w->crack = h->vel * (0.35f + 0.35f * k_hash(h->n, h->col, 47u));
     k_pan(k_side(h, v[KW_WIDE], 47u), &w->l, &w->r);
 }
 
@@ -83,16 +89,25 @@ static int kv_wall_run(void *s, const float *v, const k_env *e, float *l, float 
         return 0;
     p_svf_set(&w->k, k_open(e, v[KW_TONE]), 0.1f * v[KW_RESO]);
     p_svf_set(&w->h, v[KW_THIN], 0.7f);
+    if (w->dry && sp > 0.0f) {           /* SPECKS came up in mid-sound: what the filters still hold has not been turned down yet */
+        w->f.s1 *= w->e, w->f.s2 *= w->e;
+        w->g.s1 *= w->e, w->g.s2 *= w->e;
+    }
+    w->dry = sp <= 0.0f;
     for (i = 0; i < n; i++) {
         to = w->left > 0.0f ? w->a : 0.0f;
         w->left -= 1.0f;
         w->e += (to - w->e) * up;
         x = p_noise(&w->nz);
         y = (1.0f - sp) * x;
-        if (sp > 0.0f && (w->nz >> 8 & 0xFFFFu) < 36u)
-            y += 18.0f * sp * x;
+        if (sp > 0.0f) {                 /* the hiss swells, a crack does not */
+            y = y * w->e + KW_CRACK * sp * w->crack;
+            if (to > 0.0f && (float)(w->nz >> 8 & 0xFFFFu) < KW_OFTEN * sp)
+                y += KW_CRACK * sp * to * x * (0.15f + 0.85f * x * x);
+        }
+        w->crack = 0.0f;                 /* on its strike or not at all */
         y = p_svf_run(&w->g, &w->h, p_svf_run(&w->f, &w->k, y).lp).hp * lev;
-        y = p_soft(gr * y) * w->e;
+        y = p_soft(gr * y) * (sp > 0.0f ? 1.0f : w->e);
         l[i] += y * w->l;
         r[i] += y * w->r;
     }

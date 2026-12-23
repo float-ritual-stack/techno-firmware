@@ -39,6 +39,26 @@ const k_prop OC_GLOBAL[G_N] = {
     { "MOST", "LANES", 0, 5, 4, 0, "HOW MUCH IT EVER BUILDS UP TO, OVER THE FLOOR" },
     { "NERVE", "%", 0, 100, 50, 0, "0: IT ONLY TAKES OUT AND PUTS BACK. MORE: NEW SOUNDS, NEW PATTERNS, TIES" },
     { "FADE", "BARS", 0, 16, 2, 0, "HOW LONG A CHANGE TAKES, HIT BY HIT" },
+    { "KNOCK", "%", -100, 100, 0, 0, "LEFT: SOFT, ROUND. RIGHT: A HARD KNOCK" },
+    { "BODY", "%", -100, 100, 0, 0, "LEFT: A SMALL DRUM. RIGHT: A FAT GROWL" },
+    { "DIRT", "%", -100, 100, 0, 0, "LEFT: DARK, CLEAN. RIGHT: DRIVEN, DUSTY" },
+    { "TAIL", "%", -100, 100, 0, 0, "LEFT: SHORT, DRY. RIGHT: LONG, IT RUMBLES" },
+    { "BEND", "%", -100, 100, 0, 0, "LEFT: SNAPS DOWN, THEN TRAILS. RIGHT: HANGS, THEN SAGS" },
+    { "CLICK FOR", "MS", 5, 400, 30, 1, "HOW LONG THE CLICK LASTS: A TICK, OR A SPIT" },
+    { "GLUE", "%", 0, 100, 0, 0, "THE CLICK GOES THROUGH THE DRIVE AND THE LID TOO" },
+    { "SQUARE", "%", 0, 100, 0, 0, "ROUNDS THE SINE INTO A SQUARE: FATTER, LOUDER" },
+    { "FOLD", "%", 0, 100, 0, 0, "BENDS THE TOPS OF THE WAVE BACK IN: HOLLOW, HONKY" },
+    { "GROWL", "%", 0, 100, 0, 0, "THE WAVE SHAKES ITS OWN PITCH: A SNARL IN THE LOWS" },
+    { "SKIN", "%", 0, 100, 0, 0, "A DRUM HEAD'S SECOND NOTE ON THE FRONT" },
+    { "DARK", "HZ", 60, 12000, 12000, 0, "A LID AFTER THE DRIVE: LOWER IS DARKER" },
+    { "SHUT", "%", 0, 100, 0, 0, "THE LID FALLS WITH THE PITCH: DIRT ON THE FRONT ONLY" },
+    { "NOISE", "%", 0, 100, 0, 0, "DUST THAT HANGS ON THE KICK AND FADES WITH IT" },
+    { "SHAPE", "%", -100, 100, 0, 0, "LEFT: DROPS, THEN RINGS ON. RIGHT: STAYS, THEN STOPS" },
+    { "VARY", "%", 0, 100, 0, 0, "EVERY HIT A LITTLE DIFFERENT" },
+    { "RUMBLE", "%", 0, 100, 0, 0, "THE KICK, DROWNED IN A LOW ROOM UNDER ITSELF" },
+    { "TONE", "HZ", 50, 600, 105, 0, "HOW DARK THE RUMBLE IS" },
+    { "GRIT", "", 5, 200, 30, 1, "HOW HARD THE RUMBLE IS DRIVEN" },
+    { "BACK", "MS", 20, 600, 200, 0, "HOW LONG AFTER A KICK THE RUMBLE COMES BACK" },
 };
 const k_prop OC_LANE[L_V] = {
     { "SOUND", "", 0, 9, 0, 0, "WHICH CUT" },
@@ -63,9 +83,11 @@ const k_prop OC_LANE[L_V] = {
     { "SHAPE", "", 0, D_NSHAPE - 1, 0, 0, "HOW IT WANDERS" },
 };
 
+#include "kick.h"
+
 /* ---------------------------------------------------------------- the reels --- */
 #define OF(l, p) OC_ID(l, p)
-const char *const OC_REEL[OC_REELS] = { "WEDNESDAY", "GARBAGE BAGS", "RUBBER ROOM", "HALF LIGHT", "RUN-OUT", "FOUR AM", "NIGHT SHIFT", "ONE PIPE" };
+const char *const OC_REEL[OC_REELS] = { "WEDNESDAY", "GARBAGE BAGS", "RUBBER ROOM", "HALF LIGHT", "RUN-OUT", "FOUR AM", "NIGHT SHIFT", "ONE PIPE", "LOW BLOW" };
 static const struct { uint8_t tempo; int8_t key; uint8_t swing, cut[OC_LANES], phrase[OC_LANES], in; } REEL[OC_REELS] = {
     { 122, 0, 55, { 0, 1, 2, 4, 0, 3 }, { 0, 3, 4, 0, 0, 1 }, 0x0F },   /* one of each: SINE WALL, WOE, PLATTER, NOCTURNAL, SWEATBOX, UNDERPASS */
     { 116, 0, 57, { 1, 2, 2, 5, 2, 5 }, { 0, 10, 0, 3, 4, 0 }, 0x23 },
@@ -75,6 +97,7 @@ static const struct { uint8_t tempo; int8_t key; uint8_t swing, cut[OC_LANES], p
     { 84, 0, 60, { 5, 7, 7, 5, 2, 6 }, { 4, 9, 5, 3, 4, 1 }, 0x2B },
     { 124, 0, 53, { 1, 7, 7, 6, 3, 4 }, { 0, 9, 1, 5, 6, 5 }, 0x0F },
     { 128, 0, 51, { 0, 6, 0, 2, 0, 0 }, { 0, 8, 1, 1, 5, 4 }, 0x13 },
+    { 122, -1, 53, { 3, 0, 4, 2, 4, 2 }, { 0, 0, 4, 1, 4, 0 }, 0x0F },
 };
 static const struct { uint8_t reel; uint8_t id; int16_t v; } MORE[] = {
     { 0, OF(3, L_SEND), 80 }, { 0, OF(3, L_DAT), 2 }, { 0, OF(3, L_DEPTH), 45 }, { 0, OF(3, L_DBARS), 23 }, { 0, OF(4, L_ROOM), 110 }, { 0, OF(1, L_DAT), 2 }, { 0, OF(1, L_DEPTH), 22 }, { 0, OF(1, L_DBARS), 13 },
@@ -91,6 +114,16 @@ static const struct { uint8_t reel; uint8_t id; int16_t v; } MORE[] = {
     { 6, OF(4, L_EVERY), 3 }, { 6, G_NERVE, 60 },
     { 7, G_ECHO, 20 }, { 7, G_ROOM, 80 }, { 7, G_LEAST, 1 }, { 7, G_MOST, 3 }, { 7, G_BEND, 0 }, { 7, G_HEAD, H_STRAIGHT }, { 7, OF(4, L_DAT), 2 }, { 7, OF(4, L_DEPTH), 60 }, { 7, OF(4, L_DBARS), 19 }, { 7, OF(4, L_SPLIT), 12 }, { 7, OF(3, L_EVERY), 2 },
     { 7, OF(5, L_LEVEL), 80 }, { 7, OF(5, L_DAT), 1 }, { 7, OF(5, L_DEPTH), 50 }, { 7, OF(5, L_DBARS), 29 },
+    /* LOW BLOW, after a text lf1m brought about the record of that name (2026-12-23) as saying what they hear in it better than they could:
+     * three or four things, and room. The kick lands on the sub's own note, E, so that the two cannot beat, and the sub stands in its gaps.
+     * One glassy thing every other bar, high up, that is mostly its echo; what it is made of strays over 23 bars, its note never. The
+     * editor finds no new sounds (NERVE 0): it takes out, and puts back */
+    { 8, OF(0, L_V + KK_TOP), 196 }, { 8, OF(0, L_V + KK_REST), 412 }, { 8, OF(0, L_V + KK_DROP), 16 }, { 8, OF(0, L_V + KK_HOLD), 25 }, { 8, OF(0, L_V + KK_LENGTH), 430 }, { 8, OF(0, L_V + KK_CLICK), 30 }, { 8, OF(0, L_V + KK_DRIVE), 14 }, { 8, X_GLUE, 60 }, { 8, X_DARK, 3000 },
+    { 8, OF(1, L_V + KB_LENGTH), 260 }, { 8, OF(1, L_V + KB_TONE), 110 }, { 8, OF(1, L_V + KB_DRIVE), 12 }, { 8, OF(1, L_V + KB_CORNER), 10 }, { 8, OF(1, L_V + KB_SOFT), 25 }, { 8, OF(1, L_PUSH), 95 }, { 8, OF(1, L_ROOM), 0 },
+    { 8, OF(3, L_V + KP_TUNE), 60 }, { 8, OF(3, L_V + KP_LENGTH), 260 }, { 8, OF(3, L_V + KP_METAL), 70 }, { 8, OF(3, L_V + KP_RATIO), 271 }, { 8, OF(3, L_V + KP_SOFT), 40 }, { 8, OF(3, L_EVERY), 2 }, { 8, OF(3, L_SEND), 190 }, { 8, OF(3, L_ROOM), 110 }, { 8, OF(3, L_LEVEL), 120 }, { 8, OF(3, L_PUSH), 45 },
+    { 8, OF(3, L_DAT), KP_METAL + 1 }, { 8, OF(3, L_DEPTH), 45 }, { 8, OF(3, L_DBARS), 23 },
+    { 8, OF(2, L_LEVEL), 60 }, { 8, OF(2, L_SEND), 25 }, { 8, OF(4, L_V + KZ_THIN), 1000 }, { 8, OF(4, L_V + KZ_TONE), 2800 }, { 8, OF(4, L_EVERY), 2 }, { 8, OF(4, L_SEND), 150 }, { 8, OF(4, L_LEVEL), 50 }, { 8, OF(5, L_LEVEL), 50 },
+    { 8, G_ECHO, 110 }, { 8, G_AGAIN, 78 }, { 8, G_ETONE, 2200 }, { 8, G_ROOM, 80 }, { 8, G_RTIME, 3400 }, { 8, G_BEND, 0 }, { 8, G_HEAD, H_STRAIGHT }, { 8, G_OFTEN, 8 }, { 8, G_LEAST, 1 }, { 8, G_MOST, 3 }, { 8, G_NERVE, 0 }, { 8, G_FADE, 4 },
 };
 
 static int bin(int lane, int p) { return p == L_CUT ? k_cut_count(lane) : k_phrase_count(lane); }
@@ -151,6 +184,7 @@ const char *oc_word(const sk_core *c, int id, int v)
     return 0;
 }
 
+int oc_low_rumbles(const sk_core *c) { return (c->st.in >> KL_LOW & 1u) && K_CUT[oc_cut_of(c, KL_LOW)].voice == KV_RUMBLE; }
 static int is_long(int voice) { return voice == KV_RUMBLE || voice == KV_HUM || voice == KV_STRINGS || voice == KV_WALL; }
 int oc_is_long(int cut) { return is_long(K_CUT[cut].voice); }
 static int loop_of(const sk_core *c, int l) { int v = c->st.v[OC_ID(l, L_LOOP)]; return v < OC_WHOLE ? v : 0; }   /* 0: its own */
@@ -183,6 +217,9 @@ void oc_copy(oc_state *to, const oc_state *from)   /* (a volatile store: a plain
         *(volatile uint32_t *)&to->cut[i] = from->cut[i];
     }
     to->in = from->in;
+    to->home = from->home;
+    for (i = 0; i < KB_N; i++)
+        *(volatile float *)&to->base[i] = from->base[i];
 }
 
 static void own_props(oc_state *s, int lane)   /* a new cut comes as it was made */
@@ -191,6 +228,8 @@ static void own_props(oc_state *s, int lane)   /* a new cut comes as it was made
     int i;
     for (i = 0; i < K_PROPS; i++)
         *(volatile int16_t *)&s->v[OC_ID(lane, L_V + i)] = k->v[i];
+    if (!lane)
+        kick_new(s);
 }
 
 void oc_reel(oc_state *s, int reel)
@@ -216,9 +255,13 @@ void oc_reel(oc_state *s, int reel)
         own_props(s, (int)l);
     }
     s->in = REEL[reel].in;
+    s->home = reel == 8 ? 1u << KL_LOW | 1u << KL_VOICE : 0u;
     for (i = 0; i < sizeof MORE / sizeof MORE[0]; i++)
         if (MORE[i].reel == reel)
             s->v[MORE[i].id] = MORE[i].v;
+    if (reel == 8)
+        s->cut[KL_VOICE] = 0x15;         /* of FOUR IN A ROW the last one */
+    kick_base(s);
 }
 
 static void remember(sk_core *c)
@@ -242,6 +285,12 @@ static void lay(sk_core *c, int l)
     d->amp = 1.0f;
     for (i = 0; i < K_PROPS; i++)
         d->v[i] = (float)c->st.v[OC_ID(l, L_V + i)];
+    if (!l) {
+        sk_zero(&c->kick[q->on].k, sizeof c->kick[0].k);
+        for (i = 0; i < X_N; i++)
+            c->kick[q->on].x[i] = (float)c->st.v[X_FIRST + i];
+        kick_vals(d->v, c->kick[q->on].x, &c->kick[q->on].v);
+    }
     q->swaps++;
 }
 
@@ -289,6 +338,9 @@ static void load(sk_core *c, const oc_state *s, float bars)
     }
     for (i = 0; i < G_N; i++)
         *(volatile int16_t *)&c->st.v[i] = s->v[i];
+    for (i = 0; i < KB_N; i++)
+        *(volatile float *)&c->st.base[i] = s->base[i];
+    c->st.home = s->home;
     settle(c);
 }
 
@@ -360,6 +412,8 @@ static void set(sk_core *c, int id, int v, float bars)
     if (c->st.v[id] == v)
         return;
     c->st.v[id] = (int16_t)v;
+    if ((id >= X_FIRST && id < G_N) || (id >= OCK(0) && id < OCK(K_PROPS)))
+        kick_set(&c->st, id);
     if (id < G_N) {
         settle(c);
         return;
@@ -498,6 +552,8 @@ void oc_stop(sk_core *c, int stop)
  * own note, and reaching up from there, so that small speakers have some of it */
 static const int16_t BED[K_PROPS] = { 0, 90, 60, 100, 90, 100, 34, 100 };
 #define OC_BED 0.20f
+static const uint8_t RUM[K_PROPS] = { 100, 105, 14, 30, 200, 82, 34, 100 };   /* THUMP's, all of it the drowned kick */
+#define OC_RUM 0.45f                     /* measured: at its loudest 3 dB under where THUMP has it, since there is a mix over it here */
 
 void sk_init(sk_core *c, uint32_t seed, float *mem)
 {
@@ -744,6 +800,8 @@ static int longest(sk_core *c, int in)
             continue;
         if (hisses(oc_cut_of(c, l)))     /* it goes sooner than the others, and is longer away */
             w *= in ? 1.4f : 0.7f;
+        if (in && (c->st.home >> l & 1u))
+            w *= 0.3f;
         if (w > top)
             top = w, best = l;
     }
@@ -998,6 +1056,18 @@ static void plan(sk_core *c)
     }
     if (nerve > 0.0f && lift(c, n, most))
         return;
+    for (l = KL_LOW; l < OC_LANES; l++)  /* what the reel is about is never long away */
+        if ((c->st.home >> l & 1u) && !(c->st.in >> l & 1u) && !c->lane[l].hand) {
+            for (held = 0, i = KL_LOW; i < OC_LANES; i++)   /* no more than MOST: a guest makes room, or it waits */
+                if (n >= most && (c->st.in >> i & 1u) && !(c->st.home >> i & 1u) && !c->lane[i].hand && (!held || c->lane[i].since > c->lane[held].since))
+                    held = i;
+            if (n >= most && !held)
+                break;
+            e->op = held ? E_SWAP : E_IN;
+            e->lane = (uint8_t)(held ? held : l);
+            e->arg = (int16_t)(held ? l : 0);
+            return;
+        }
     /* a hiss that has been here for 20 bars has been heard: a click or a pad in its place, or it goes */
     for (l = KL_DUST; l < OC_LANES; l += KL_AIR - KL_DUST) {
         if (!(c->st.in >> l & 1u) || c->lane[l].hand || c->lane[l].since < 20 * 16 || !hisses(oc_cut_of(c, l)))
@@ -1304,6 +1374,11 @@ static void props(sk_core *c, int l, float at)
             x = p_clamp(x * p_exp2((l ? 2.0f : 1.1f) * c->mac[1]), lo, hi);
         d->v[i] += (x - d->v[i]) * (k->prop[i].unit[0] == 'S' || !k->prop[i].unit[0] ? 1.0f : 0.25f);
     }
+    if (!l) {
+        for (i = 0; i < X_N; i++)
+            c->kick[q->on].x[i] += ((float)c->st.v[X_FIRST + i] - c->kick[q->on].x[i]) * 0.25f;
+        kick_vals(d->v, c->kick[q->on].x, &c->kick[q->on].v);
+    }
 }
 
 /* A click is on a note of the key, and no two next to each other are the same one: higher, lower, shorter, longer, in a figure of two
@@ -1346,7 +1421,7 @@ static int deck_run(sk_core *c, int l, int k, k_env *e)   /* 0: it added nothing
                 e->floor = c->fb + pos;
                 e->wet = c->wet + pos;
             }
-            heard |= vo->run(&d->s, d->v, e, c->tl + pos, c->tr + pos, to - pos);
+            heard |= l ? vo->run(&d->s, d->v, e, c->tl + pos, c->tr + pos, to - pos) : kx_run(&c->kick[k].k, &c->kick[k].v, c->tl + pos, to - pos, 0u);
         }
         pos = to;
         if (first < 0)
@@ -1363,11 +1438,16 @@ static int deck_run(sk_core *c, int l, int k, k_env *e)   /* 0: it added nothing
             continue;
         if (l == KL_DUST && K_CUT[d->cut].voice == KV_GRAIN)
             clack(c, d, e, &h);
+        else if (!l)
+            kx_strike(&c->kick[k].k, &c->kick[k].v, h.vel);
         else
             vo->strike(&d->s, d->v, e, &h);
         if (!l)
             c->duck = 1.0f;
     }
+    if (!l)                              /* (it stands in the middle) */
+        for (i = 0; i < K_TICK; i++)
+            c->tr[i] = c->tl[i];
     return heard;
 }
 
@@ -1416,6 +1496,8 @@ static void make(sk_core *c)
         gain = 0.01f * (float)v[L_LEVEL] * less * p_sqrt(x);
         if ((c->mv & MV_ONLY) && l && l != c->solo)
             gain = 0.0f;
+        if (!l && g[X_DIRT] > 0)         /* what is driven is louder: up to 3.6 dB back */
+            gain *= k_gain(-0.036f * (float)g[X_DIRT]);
         for (k = 0; k < 2; k++) {
             oc_deck *d = &q->deck[k];
             if (d->g <= 0.0f)
@@ -1461,11 +1543,21 @@ static void make(sk_core *c)
                     c->wet[i] = 0.0f;
         }
     }
-    /* the bed: a bar's fade in eight, out in eight. Not under a LOW that is a rumble itself */
-    x = oc_grooves(c) && !((c->st.in >> KL_LOW & 1u) && K_CUT[oc_cut_of(c, KL_LOW)].voice == KV_RUMBLE) ? 1.0f : 0.0f;
+    /* the rumble: one, whether the groove wants it or the kick's own RUMBLE. The groove's is a bar's fade in eight, out in eight. None
+     * under a LOW that is a rumble itself */
+    k = !oc_low_rumbles(c);
+    c->rum += 0.02f * ((k ? 0.01f * (float)g[X_RUMBLE] : 0.0f) - c->rum);
+    c->rum = p_tidy(c->rum);
+    x = k && oc_grooves(c) ? 1.0f : 0.0f;
     a = (float)K_TICK / (128.0f * c->step_n);
     c->bed = x > c->bed ? (c->bed + a > x ? x : c->bed + a) : (c->bed - a < x ? x : c->bed - a);
-    if (c->bed > 0.0f) {
+    if (c->bed > 0.0f || c->rum > 1e-4f) {
+        float bed = OC_BED * c->bed, own_ = OC_RUM * c->rum, to;
+        for (i = 0; i < K_PROPS; i++) {  /* THUMP's as soon as the dial is up, the bed's as long as it is not */
+            to = c->rum > 1e-4f ? i == KU_TONE ? (float)g[X_RTONE] : i == KU_GRIT ? (float)g[X_RGRIT] : i == KU_BACK ? (float)g[X_RBACK] : (float)RUM[i] : (float)BED[i];
+            c->bed_v[i] += (to - c->bed_v[i]) * (c->bed > 0.0f ? 0.02f : 1.0f);
+        }
+        bed = own_ > bed ? own_ : bed;
         for (i = 0; i < K_TICK; i++)
             c->tl[i] = c->tr[i] = 0.0f;
         c->bed_s.a = 1.0f;
@@ -1477,11 +1569,11 @@ static void make(sk_core *c)
         e.open = 1.0f;
         kv_rumble_run(&c->bed_s, c->bed_v, &e, c->tl, c->tr, K_TICK);
         for (i = 0; i < K_TICK; i++) {
-            c->lb[i] += OC_BED * c->bed * c->tl[i];
-            c->rb[i] += OC_BED * c->bed * c->tr[i];
+            c->lb[i] += bed * c->tl[i];
+            c->rb[i] += bed * c->tr[i];
         }
     }
-    c->wet_on = need ? 1.0f : 0.0f;
+    c->wet_on = need || g[X_RUMBLE] || c->rum > 1e-4f ? 1.0f : 0.0f;
     c->duck = p_tidy(c->duck * 0.9949f); /* 140 ms */
 
     /* the space, the lid, the floor back in, the glue */
