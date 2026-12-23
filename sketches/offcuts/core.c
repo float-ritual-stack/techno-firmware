@@ -402,13 +402,20 @@ static float filling(const sk_core *c, int l)
 }
 static int filled(const sk_core *c, int l, int i) { return !(c->st.cut[l] >> i & 1u) && k_hash((uint32_t)i, (uint32_t)l, 55u) < 0.9f * filling(c, l); }
 
+/* TURN as steps forward, never negative: back by one in a loop of five is on by four, whole loops added until it is */
+static int turn_of(const sk_core *c, int l, int loop)
+{
+    int t = c->st.v[OC_ID(l, L_TURN)];
+    return t < 0 ? t + (15 + loop) / loop * loop : t;
+}
+
 void oc_step(sk_core *c, int l, int step)
 {
     const k_phrase *p = &K_PHRASE[oc_phrase_of(c, l)];
     int len = k_length(p), loop = loop_of(c, l) ? loop_of(c, l) : len, i;
     k_how none = { 0, 0, 0.0f, 0, 0 };
     char w;
-    i = (int)(((c->g16 & ~15u) + (uint32_t)step + ((uint32_t)c->st.v[OC_ID(l, L_TURN)] & 15u)) % (uint32_t)loop);
+    i = (int)(((c->g16 & ~15u) + (uint32_t)step + (uint32_t)turn_of(c, l, loop)) % (uint32_t)loop);
     none.add = c->st.add[l];
     none.cut = c->st.cut[l];
     w = k_written(p, len, &none, i);
@@ -537,8 +544,8 @@ static int own(const sk_core *c, int l, int phrase, float trim, uint32_t n, k_re
 {
     const int16_t *v = &c->st.v[OC_ID(l, 0)];
     k_how h;
-    h.turn = v[L_TURN] & 15;
     h.loop = loop_of(c, l);
+    h.turn = turn_of(c, l, h.loop ? h.loop : k_length(&K_PHRASE[phrase]));
     h.trim = trim;
     h.add = c->st.add[l];
     h.cut = c->st.cut[l];

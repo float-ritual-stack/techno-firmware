@@ -218,6 +218,7 @@ wait 200
 turn K3 5
 wait 300
 expect METAL.WHAT 4
+expect METAL.HOW_FAR 50
 tap FX
 wait 100
 tap FX
@@ -243,6 +244,21 @@ expect METAL.LEVEL 0
 turn K1 1
 wait 300
 expect METAL.LEVEL 100
+# with the warehouse at nothing, a lane's own ROOM brings it up
+tap FX
+wait 100
+tap FX
+wait 100
+turn K1 -120
+wait 300
+expect ROOM 0
+tap SEL
+wait 100
+tap SEL
+wait 100
+turn K2 1
+wait 300
+expect ROOM 140
 # the editor's own dials: at once
 tap EDIT
 wait 100

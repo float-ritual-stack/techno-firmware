@@ -545,6 +545,8 @@ static int wake(int id)
         return also(OC_ID(l, L_HITS), 0, "ITS HITS WERE GONE: THEY ARE BACK");
     if (p == L_SEND && g[G_ECHO] < 20)
         return also(G_ECHO, 90, "THE ECHO WAS LOW: IT IS UP NOW");
+    if (p == L_ROOM && g[G_ROOM] < 20)
+        return also(G_ROOM, 140, "THE ROOM WAS LOW: IT IS UP NOW");
     if ((p == L_SEND || p == L_ROOM) && g[G_FAR] < -60)
         return also(G_FAR, 0, "FAR WAS AT DRY: IT IS BACK IN THE MIDDLE");
     if (p == L_TO && v[L_TIE] == T_FREE && !v[L_OPENS] && l && !oc_is_long(oc_cut_of(&core, l)))
@@ -553,6 +555,8 @@ static int wake(int id)
         return also(OC_ID(l, L_DEPTH), 50, "HOW FAR WAS AT 0: IT IS UP NOW");
     if (p >= L_DEPTH && p <= L_DSHAPE && !v[L_DAT])
         return also(OC_ID(l, L_DAT), PLAIN[K_CUT[oc_cut_of(&core, l)].voice], "NOTHING DRIFTED: SOMETHING DOES NOW");
+    if ((p == L_DBARS || p == L_DSHAPE) && !v[L_DEPTH])
+        return also(OC_ID(l, L_DEPTH), 50, "HOW FAR WAS AT 0: IT IS UP NOW");
     if (p >= L_V)
         for (i = 0; i < sizeof NEEDS / sizeof NEEDS[0]; i++)
             if (NEEDS[i].voice == K_CUT[oc_cut_of(&core, l)].voice && NEEDS[i].prop == p - L_V && v[L_V + NEEDS[i].needs] < 20)
@@ -1317,6 +1321,9 @@ int app_expect(const char *what, int *got)
     for (l = 0; l < OC_LANES; l++)
         for (p = 0; p < L_N; p++) {
             put_s(put_s(put_s(t, OC_LANE_NAME[l]), "."), oc_prop(&core, OC_ID(l, p))->label);
+            for (i = 0; t[i]; i++)
+                if (t[i] == ' ')
+                    t[i] = '_';          /* (the script's words end at a space) */
             if (!strcmp(what, t)) {
                 *got = core.st.v[OC_ID(l, p)];
                 return 1;
