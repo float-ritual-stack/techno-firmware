@@ -115,12 +115,28 @@ expect tune 375
 shot simmer.png
 tapkey w11
 wait 200
-# yours
-tap SAVE
-wait 100
+# yours: SAVE and a white key keeps, and never loads; SAVE twice loads
+turn ALGO 3
+wait 200
+expect changed 1
 tap SAVE
 wait 100
 shot save.png
+tapkey w2
+wait 300
+expect at 20
+expect changed 0
+tapkey w0
+wait 300
+expect at 1
+tap SAVE
+wait 100
+tap SAVE
+wait 100
+shot load.png
+tapkey w5
+wait 200
+expect at 1
 tapkey w2
 wait 300
 expect at 20

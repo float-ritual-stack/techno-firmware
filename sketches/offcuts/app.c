@@ -9,7 +9,7 @@
  *   WHITE KEYS    that lane's sixteen 16ths: a hit out, or in
  *   BLACK 7-10    held: stutter, faster, backwards, only this lane and the floor
  *   BLACK 11      the groove: down to the kick, a sub, its rumble and clicks; again: the rest comes back, one at a time
- *   PRESET        the reels. SAVE: white keys play one; SAVE again: white 10-16 keep one
+ *   PRESET        the reels. SAVE: white 10-16 keep what sounds now; SAVE again: white keys play one
  *   REC           the editor on, off. OCT-: take its last cut back. OCT+: the next one now. PLAY: stop, start on the one
  * Two contexts, as in sketches/common/sk_app.c: app_frame asks (a queue), app_render does it at its block's start.
  * The words, the dials and the speed of a spun knob are sketches/sweatbox/app.c's. */
@@ -476,7 +476,7 @@ static void reel(int k)                  /* 0..8 the factory's, 9..15 one's own 
 static void keep_on(int k)
 {
     if (k < OC_REELS) {
-        note("SAVE IT ON WHITE KEY 10 TO 16", "");
+        note("THAT ONE IS BUILT IN.  SAVE AGAIN: LOAD IT", "");
         return;
     }
     if (ui.keep_on || !ask(Q_KEEP, 0, 0, 0))
@@ -522,7 +522,8 @@ static void button(int b)
         note(core.ed_on ? "AUTO CHANGES OFF.  REC TURNS THEM ON" : "AUTO CHANGES ON.  REC TURNS THEM OFF", "");
         break;
     case B_SAVE:
-        ui.save = (ui.save + 1) % 3;
+        ui.save = (ui.save + 1) % 3;     /* 1: a white key keeps. 2: it loads. (Loading came first, and SAVE and a key lost what was there: lf1m, 2026-12-23, on SMEAR) */
+        ui.note[0] = 0;                  /* which of the two it is has to be readable at once */
         ui.bare = 0;
         break;
     case B_OCTDN:
@@ -769,9 +770,9 @@ const char *web_labels(void)
         if (!ui.save)
             b = put_s(put_n(b, i + 1, 0), hit ? "|HIT" : "|-");
         else if (i < OC_REELS)
-            b = put_split(b, ui.save == 1 ? OC_REEL[i] : "-");
+            b = put_split(b, ui.save == 2 ? OC_REEL[i] : "-");
         else
-            b = put_s(b, ui.save == 2 ? "SAVE|HERE" : full ? "LOAD|YOURS" : "EMPTY");
+            b = put_s(b, ui.save == 1 ? "SAVE|HERE" : full ? "LOAD|YOURS" : "EMPTY");
         *b++ = '\n';
     }
     for (i = 0; i < 11; i++) {
@@ -812,7 +813,7 @@ static void lights(void)
         if (ui.save) {
             if (k == ui.at)
                 keys |= 1u << WHITE[k];
-            else if (ui.save == 2 ? k >= OC_REELS : k < OC_REELS || (set.used >> (k - OC_REELS) & 1u))
+            else if (ui.save == 1 ? k >= OC_REELS : k < OC_REELS || (set.used >> (k - OC_REELS) & 1u))
                 dim |= 1u << WHITE[k];
         } else if ((int)(core.lane[ui.lane].at & 15u) == k && !core.stopped)
             keys |= 1u << WHITE[k];
@@ -850,7 +851,7 @@ static void input(void)
     home_held((int)(btn >> B_HOME & 1u));
     for (k = 0; k < 16; k++)
         if (down >> WHITE[k] & 1u) {
-            if (ui.save == 2)
+            if (ui.save == 1)
                 keep_on(k);
             else if (ui.save)
                 reel(k);
@@ -1201,7 +1202,7 @@ static void draw_head(void)
     x = text_w(&FONT_XS, btn) + 8;
     cv_rect(X0, 1, x, 15, CREAM);
     cv_text(X0 + 4, 1, &FONT_XS, btn, GROUND);
-    cv_text(X0 + x + 7, 0, &FONT_B, ui.save == 1 ? "LOAD A REEL" : ui.save ? "SAVE THIS ONE" : g->name, CREAM);
+    cv_text(X0 + x + 7, 0, &FONT_B, ui.save == 2 ? "LOAD A REEL" : ui.save ? "SAVE THIS ONE" : g->name, CREAM);
     if (!ui.save && on_lane()) {         /* whose dials these are */
         const k_cut *k = &K_CUT[oc_cut_of(&core, ui.lane)];
         char who[24];
@@ -1211,7 +1212,7 @@ static void draw_head(void)
         cv_rect(x - 10, 5, 6, 8, shade(k, 1.0f));
     }
     if (ui.save)
-        put_s(t, ui.save == 1 ? "PRESS SAVE AGAIN TO SAVE THIS ONE" : "PRESS WHITE KEY 10 TO 16.  SAVE: CANCEL");
+        put_s(t, ui.save == 2 ? "PRESS A WHITE KEY.  SAVE: CANCEL" : "WHITE KEY 10 TO 16.  SAVE AGAIN: LOAD ONE");
     else
         where_words(t, ui.page);
     if (ui.note[0])
@@ -1296,7 +1297,7 @@ static void draw_line(void)
         else
             put_n(put_s(t, "PLAYING: YOURS, WHITE KEY "), ui.at + 1, 0);
         cv_text(X0, 2, &FONT_XS, t, CREAM);
-        cv_text(X0, 19, &FONT_XS, ui.save == 1 ? "WHITE 1 TO 9: BUILT IN.  10 TO 16: YOURS" : "IT IS SAVED THE WAY IT SOUNDS NOW", SAND);
+        cv_text(X0, 19, &FONT_XS, ui.save == 2 ? "WHITE 1 TO 9: BUILT IN.  10 TO 16: YOURS" : "IT IS SAVED THE WAY IT SOUNDS NOW", SAND);
     } else if (ui.turned >= 0) {
         const k_prop *q = oc_prop(&core, ui.turned);
         put_value(put_s(put_s(t, q->label), "  "), ui.turned, val(ui.turned));
@@ -1436,7 +1437,7 @@ static void draw_reels(void)
     for (k = 0; k < OC_REELS + OWN; k++) {
         int32_t x = X0 + 28 * (k % 8), y = 10 + 44 * (k / 8);
         int full = k < OC_REELS || (set.used >> (k - OC_REELS) & 1u), on = k == ui.at;
-        uint16_t c = on ? CREAM : ui.save == 2 && k >= OC_REELS ? CUT_C : full ? SAND : RIM;
+        uint16_t c = on ? CREAM : ui.save == 1 && k >= OC_REELS ? CUT_C : full ? SAND : RIM;
         cv_rect(x, y, 25, 36, c);
         put_n(t, k + 1, 0);
         cv_text(x + (25 - text_w(&FONT_XS, t)) / 2, y + 11, &FONT_XS, t, c == RIM ? SAND : GROUND);
@@ -1547,7 +1548,7 @@ void app_frame(void)
  * (words too wide for the screen, over every page, lane and cut); reach (how many of the 80 values have a dial); sound, clips, bad */
 static const char *const LONGEST[] = {   /* of what wake() and quiet() say, which is one line */
     "HEARD WHEN THIS SOUND NEXT STARTS", "ONE LONG SOUND: IT HAS NO HITS FOR THIS", "NO SLIDES HERE.  TRY PATTERN STRETCHED",
-    "NO DIALS HERE.  TURN SELECT FOR MORE PAGES", "BLACK 1 TO 6: A SOUND.  AGAIN: ON, OFF", "AUTO CHANGES OFF.  REC TURNS THEM ON", "AUTO CHANGES ON.  REC TURNS THEM OFF", "PRESS WHITE KEY 10 TO 16.  SAVE: CANCEL",
+    "NO DIALS HERE.  TURN SELECT FOR MORE PAGES", "BLACK 1 TO 6: A SOUND.  AGAIN: ON, OFF", "AUTO CHANGES OFF.  REC TURNS THEM ON", "AUTO CHANGES ON.  REC TURNS THEM OFF", "WHITE KEY 10 TO 16.  SAVE AGAIN: LOAD ONE", "THAT ONE IS BUILT IN.  SAVE AGAIN: LOAD IT",
     "THE GROOVE.  BLACK KEY 11: BUILD IT UP", "DOWN TO KICK, SUB, RUMBLE AND CLICKS", "TUNE THE KICK: BLACK KEY 1, ENV, K2",
     "NOTHING DRIFTED: SOMETHING DOES NOW", "NOTHING TO SHUT IN: DRIVE IS UP NOW", "LOW RUMBLES ALREADY.  BLACK 2, TWICE: STOP", "ITS HITS WERE GONE: THEY ARE BACK", "FAR WAS AT DRY: IT IS BACK IN THE MIDDLE", "SHAPE WAS STRAIGHT: IT IS SLANT NOW",
 };
