@@ -60,12 +60,14 @@ function draw() {
 // Holding a key, where the page loses count (lf1m's session of 2026-12-23: a key held for four seconds went down once more by itself as
 // it was let go). Shift-click or right-click still keeps a key down on purpose.
 function holding() {
-  const down = new Set(), device = document.getElementById("device");
-  addEventListener("pointerdown", (e) => down.add(e.pointerId), true);
+  const down = new Map(), device = document.getElementById("device");   // each pointer that is down, and the key or button it went down on
+  addEventListener("pointerdown", (e) =>
+    down.set(e.pointerId, [...panel.keys, ...panel.buttons].find((c) => c && c.hit && c.hit.contains(e.target))), true);
   for (const what of ["pointerup", "pointercancel"]) addEventListener(what, (e) => {
+    const c = down.get(e.pointerId);
     down.delete(e.pointerId);
     // the page takes a click over two seconds after its press for a screen reader's, and presses the key again: so count from here
-    for (const c of [...panel.keys, ...panel.buttons]) if (c) c.pointerAt = performance.now();
+    if (c) c.pointerAt = performance.now();
   }, true);
   addEventListener("pointermove", (e) => {            // the mouse has no button down any more, and nobody said so
     if (e.pointerType !== "mouse" || e.buttons || !down.delete(e.pointerId)) return;
