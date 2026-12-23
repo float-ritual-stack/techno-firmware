@@ -19,7 +19,9 @@ HOME, held, is the scene's (WOE: only the art). Every other button, all the keys
 - There is one low end (under 180 Hz) at a time, never faded: it changes hands in 8 ms on the beat half way. If the kick of the one
   that has it stops by itself, the other's takes over on the next beat.
 - All over 180 Hz fades, darkens and goes to the echo, the one mirrored on the other.
-- With one scene there and the echo rung out, `app_render` gives out that scene's samples and nothing else touches them.
+- With one scene there and the echo rung out, `app_render` gives out that scene's samples at its LEVEL, and nothing else touches them.
+- LEVEL (`scene_NAME_app.c`) makes them as loud as one another: WOE, the quietest, as it is, SINE WALL 3.1 dB down, GNOMON 5.6. They were up to 6 dB
+  apart, which jumped at a flip.
 - Over 92 % load in a join (`plat_cpu_pct`), it is over within half a bar. The load is always at the top right.
 
 ## A fourth scene

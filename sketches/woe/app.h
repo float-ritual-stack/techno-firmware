@@ -11,10 +11,10 @@
 #define APP_PALETTE 2
 #define APP_BLOCK 256u                   /* frames per audio block: 5.8 ms at 44.1 kHz */
 
-/* the store, in two sectors of its own: not TIME MACHINE's (0xFC000) and not GNOMON's (0xD8000, 0xDC000), so that neither's
- * first save wipes the other's */
+/* the store: what you drew and turned, in two sectors of its own, not TIME MACHINE's (0xFC000) and not GNOMON's (0xD8000), so that
+ * neither's first save wipes the other's. The panel's calibration is where all the sketches have it: done in one, done in all */
 enum { OBJ_SETTINGS, OBJ_PANEL, OBJ_NOBJ };
-#define APP_STORE_MAP {0xD0000u, 0xD4000u}
+#define APP_STORE_MAP {0xD0000u, 0xDC000u}
 
 void app_init(void);
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12);

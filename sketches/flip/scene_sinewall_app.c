@@ -52,10 +52,11 @@ static void set_key(int k)
     want[H_TUNE] = (int16_t)(v > 12 ? v - 12 : v < -12 ? v + 12 : v);
 }
 
+#define LEVEL 0.7f                    /* 3.1 dB down: -13.6 LUFS over two minutes of its tides */
 static const uint8_t DROP[] = { 0, 1, 15, 33, 178, 180, 192, 194, 219, 221, 223, 236 };
 #ifndef PLAT_HOST
 #undef app_expect
 #define app_expect 0
 #endif
-const scene SCENE_SINEWALL = { "SINE WALL", { 255, 40, 60 }, 4, 1, DROP, app_init, app_ui_init, app_frame, app_input_only, enter, leave, rec, where,
+const scene SCENE_SINEWALL = { "SINE WALL", { 255, 40, 60 }, 4, LEVEL, 1, DROP, app_init, app_ui_init, app_frame, app_input_only, enter, leave, rec, where,
                                app_expect, app_panic, app_render, to_line, from_bar, tempo, set_tempo, key, set_key };
