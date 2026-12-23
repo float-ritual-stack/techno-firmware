@@ -55,10 +55,13 @@ turn K1 10
 wait 50
 expect fade 70
 shot fade.png
+# the kick stays, in this genre and the next, until FLOOR sends it out; the screen counts it back; off again, it is off in all
 tap LFO
 turn K4 1
 wait 50
 shot floor.png
+expect drop.bars 0
+expect away 0
 tap SEQ
 turn K1 -5
 wait 50
@@ -153,6 +156,52 @@ shot fxhead.png
 tap HOME
 wait 50
 expect page 0
+# FLOOR: turned on, the kick leaves where enough is left to hold the room (EPOCH MENU's top is full), the screen counts it back, and it
+# waits where nothing is; off again, it is off in every genre
+turn SELECT 18
+wait 700
+tap LFO
+tap LFO
+turn K1 4
+turn K2 -7
+wait 5000
+expect away >0
+wait 1905
+expect away >0
+expect row.kick 0
+shot away.png
+press HOME
+wait 900
+release HOME
+wait 100
+expect bare 1
+expect away >0
+wait 5200
+expect away 0
+expect row.kick 4
+wait 5000
+expect waits 1
+expect away 0
+tap LFO
+tap LFO
+wait 3700
+shot waits.png
+turn PRESET 1
+wait 100
+expect drop.bars 4
+turn K1 -4
+wait 100
+expect drop.bars 0
+expect waits 0
+turn PRESET -1
+turn K2 7
+wait 100
+expect drop.bars 0
+expect drop.every 16
+turn SELECT -18
+wait 700
+tap HOME
+wait 50
 # another genre brings its own values, and the one left keeps its
 turn PRESET 1
 wait 600

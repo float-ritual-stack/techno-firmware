@@ -384,6 +384,12 @@ static int audibility(uint32_t seed, double secs, int ctx, int print)
             for (j = 0; j < SK_NK; j++)
                 s.k0[j] = ctx == 0 ? SK_DEF[j] : ctx == 1 ? 0.0f : 1.0f;
             s.k0[k] = POS[p];
+#ifdef SK_DEEP
+            if (SK_PAR[k].need) {        /* (what would hide it out of the way, as for the values under the knobs) */
+                s.ev[s.nev].k = SK_NK + SK_PAR[k].need - 1;
+                s.ev[s.nev++].v = SK_PAR[k].need_use;
+            }
+#endif
             run(&s, lr, frames);
             measure(lr, frames, &m[p]);
             if (m[p].peak > g_peak) g_peak = m[p].peak;

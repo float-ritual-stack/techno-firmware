@@ -12,7 +12,7 @@ const float SK_DEF[] = { 0.1164f, 0.6f, 0.5916f, 0.33333f };
 #define FREE 0, 0, 0
 #define NEEDS(p, not, use) 1 + (p), (not), (use)
 const sk_par SK_PAR[SK_DEEP] = {
-    { "cutoff", "Hz", "HOW DARK THE RUBBER IS", 90, 4000, 140, 0, FREE },
+    { "cutoff", "Hz", "HOW DARK THE RUBBER IS", 90, 4000, 140, 0, NEEDS(K_LEVEL, 999, 0) },
     { "reads", "%", "HOW MUCH OF THE ART IS PLAYED", 0, 100, 60, 0, FREE },
     { "tide", "Hz", "HOW FAR THE SLOW TIDE OPENS THE RUBBER", 0, 2000, 700, 0, FREE },
     { "room", "%", "HOW MUCH OF THE ROOM YOU HEAR", 0, 300, 100, 0, FREE },
@@ -28,9 +28,9 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "fade", "%", "HOW FAR THE PARTS SINK AND COME BACK OVER THE KICK", 0, 100, 60, 0, FREE },
     { "fade.bars", "", "HOW LONG A PART TAKES TO GO AND COME BACK", 4, 64, 24, 0, FREE },
     { "tide.bars", "", "HOW LONG THE TIDE TAKES", 1, 64, 16, 0, NEEDS(W_TIDE, 0, 1500) },
-    { "drop.bars", "", "HOW MANY BARS THE KICK STAYS AWAY", 0, 16, 4, 0, NEEDS(D_EVERY, 99, 8) },
+    { "drop.bars", "", "HOW MANY BARS THE KICK TAKES OFF. 0: IT STAYS", 0, 16, 0, 0, NEEDS(A_PIECE, 99, 18) },
     { "drop.every", "", "HOW OFTEN IT GOES", 4, 64, 16, 0, NEEDS(D_BARS, 0, 4) },
-    { "drop.sub", "%", "THE LONG LOW HIT AS THE FLOOR GOES", 0, 200, 100, 0, NEEDS(D_BARS, 4, 12) },
+    { "drop.sub", "%", "THE LONG LOW HIT AS THE FLOOR GOES", 0, 300, 100, 0, NEEDS(D_BARS, 0, 12) },
 
     { "kick.start", "Hz", "WHERE THE KICK FALLS FROM. HIGHER KNOCKS HARDER", 50, 800, 120, 0, FREE },
     { "kick.rest", "Hz", "THE LOW NOTE THE KICK LANDS ON", 28, 90, 40, 0, FREE },
@@ -58,7 +58,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "clicks.echo", "%", "HOW MUCH CLICK GOES IN THE ECHO", 0, 100, 50, 0, NEEDS(C_LEVEL, 0, 1600) },
     { "clicks.level", "%", "HOW LOUD THE CLICKS ARE", 0, 1600, 400, 0, FREE },
 
-    { "drips.tune", "st", "THE DRIPS, UP OR DOWN", -24, 12, 0, 0, NEEDS(V_LEVEL, 0, 300) },
+    { "drips.tune", "st", "THE DRIPS, UP OR DOWN", -24, 24, 0, 0, NEEDS(V_LEVEL, 0, 300) },
     { "drips.length", "ms", "HOW LONG A DRIP IS", 10, 1000, 90, 0, NEEDS(V_LEVEL, 0, 300) },
     { "drips.echo", "%", "HOW MUCH DRIP GOES IN THE ECHO", 0, 150, 100, 0, NEEDS(V_LEVEL, 0, 300) },
     { "drips.level", "%", "HOW LOUD THE DRIPS ARE", 0, 300, 100, 0, FREE },
@@ -76,7 +76,7 @@ const sk_par SK_PAR[SK_DEEP] = {
 /* the genres, where they are not latex (SK_PAR's defaults): minimal, house, electro, acid */
 static const struct { uint8_t p; int16_t v[4]; } STOCK[] = {
     { W_CUT, { 120, 220, 300, 260 } }, { W_READS, { 55, 80, 100, 100 } }, { W_TIDE, { 0, 0, 0, 1600 } },
-    { A_SWING, { 7, 7, 0, 0 } }, { D_EVERY, { 32, 32, 32, 32 } }, { D_SUB, { 0, 0, 0, 0 } },
+    { A_SWING, { 7, 7, 0, 0 } }, { D_SUB, { 0, 0, 0, 0 } },
     { K_START, { 130, 150, 110, 150 } }, { K_REST, { 46, 44, 38, 44 } }, { K_LENGTH, { 300, 420, 650, 420 } }, { K_ROOM, { 0, 0, 0, 0 } },
     { K_LEVEL, { 95, 100, 100, 100 } }, { K_CLICK, { 12, 8, 8, 8 } },
     { L_RES, { 2, 9, 6, 16 } }, { L_LENGTH, { 80, 90, 70, 90 } }, { L_BRIGHT, { 500, 1400, 900, 900 } },
@@ -193,18 +193,15 @@ static float fullness(const sk_core *c, uint32_t row)
     return p_clamp((float)n * (1.0f / 80.0f), 0.0f, 1.0f);
 }
 
-/* the kick is away: the last bars of so many */
-static int away(const sk_core *c, uint32_t bar)
-{
-    uint32_t every = (uint32_t)c->val[D_EVERY], n = (uint32_t)c->val[D_BARS];
-    return bar % every + n >= every;
-}
+/* FLOOR: bars until the kick is back (0: it is in); whether it is due to leave and finds too little to leave the room to */
+int woe_away(const sk_core *c) { return (int)c->gone; }
+int woe_waits(const sk_core *c) { return c->gone_due; }
 
 woe_cell woe_at(const sk_core *c, uint32_t row, uint32_t pass, uint32_t bar, uint32_t s)
 {
     const woe_piece *p = c->pc;
     uint32_t col, next = 32u, v = read_at(c, row, pass, s, &col), ch = v & 255u, fg = v >> 8 & 15u, o = 0, x;
-    int g = (int)c->val[A_GENRE], gone = away(c, bar);
+    int g = (int)c->val[A_GENRE], gone = c->gone > 0u;
     uint32_t dice = slipped(c, row, pass, s) ? bar : row;   /* the first time through a row is a bar: from then on, the same throw unless it slipped */
     float h = h01(p->seed, dice, s), all = c->val[W_READS] / (float)woe_stock(g, W_READS), t = all > 1.0f ? all : 1.0f;
     int shade = ch >= 176u && ch <= 178u, block = ch >= 219u && ch <= 223u, letter = ch > 47u && ch < 123u;
@@ -223,7 +220,7 @@ woe_cell woe_at(const sk_core *c, uint32_t row, uint32_t pass, uint32_t bar, uin
         int word = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9');
         if (s % 4u == 0u && !gone)
             o |= DO_KICK;
-        if (gone && s == 0u && (bar == 0u || !away(c, bar - 1u)))
+        if (gone && s == 0u && c->gone_new)
             o |= DO_SUB;
         if (shade && h < 0.55f * t && some)
             o |= DO_RIM;
@@ -654,6 +651,7 @@ static void put(sk_core *c, int p, float v)
         put(c, A_TEMPO, (float)woe_tempo(c->piece_to, (int)v));
         break;
     case A_LOOP: c->loop_at = c->row; break;
+    case D_BARS: case D_EVERY: c->gone = c->ahead = 0; c->gone_due = 0; break;   /* (and the kick is in) */
     case A_TEMPO: case E_TIME: clock_set(c); break;
     case E_FEED: c->fb_t = 0.01f * v; break;
     case E_LEVEL: c->e_out_t = 0.01f * v; break;
@@ -674,6 +672,8 @@ static void land(sk_core *c, int32_t piece)
         for (s = 0; s < 16u; s++)
             c->drawn[i][s] = 0;
     c->bar = c->row = c->pass = c->times = c->loop_at = 0;
+    c->gone = c->ahead = 0;
+    c->gone_due = 0;
     c->last_hz = 0.0f;
     if (c->landed)
         c->landed(c);
@@ -729,6 +729,7 @@ void woe_row(sk_core *c, int by)
     int32_t n = c->pc->rows, r = (int32_t)c->row + by % n;
     c->row = (uint32_t)(r < 0 ? r + n : r >= n ? r - n : r);
     c->loop_at = c->row;
+    c->ahead = 0;
 }
 
 void woe_draw(sk_core *c, uint32_t row, uint32_t step, uint32_t v)
@@ -746,6 +747,7 @@ void woe_stop(sk_core *c, int stopped)
         c->bar--;
         c->fresh = 1;
         c->due = 0;
+        c->gone = c->ahead = 0;
     }
 }
 
@@ -771,22 +773,85 @@ static void fades(sk_core *c)
     }
 }
 
+/* the row after row: 1 if it is round again */
+static int row_after(const sk_core *c, uint32_t *row)
+{
+    uint32_t rows = c->pc->rows, loop = (uint32_t)woe_loop((int)c->val[A_LOOP]), end = loop ? c->loop_at + loop : rows;
+    end = end > rows ? rows : end;
+    if (++*row < end)
+        return 0;
+    *row = loop ? c->loop_at : 0u;
+    return 1;
+}
+
+/* whether a bar has enough in it without the kick: six clicks or drips, or three notes of the rubber, or some of each, as loud as
+ * FADE and their levels have them now */
+static int holds(const sk_core *c, uint32_t row, uint32_t pass, uint32_t bar)
+{
+    float marks = c->val[A_GENRE] == (float)G_LATEX ? 0.01f * c->val[L_MARKS] : 1.0f, sum = 0.0f, r, k, d;
+    uint32_t s;
+    r = 2.0f * p_clamp(0.01f * c->val[L_LEVEL] * c->up[0], 0.0f, 1.0f);
+    k = p_clamp(0.01f * c->val[C_LEVEL] * c->up[1], 0.0f, 1.0f);
+    d = p_clamp(0.01f * c->val[V_LEVEL] * c->up[2], 0.0f, 1.0f);
+    marks = p_clamp(marks, 0.0f, 1.0f);
+    for (s = 0; s < 16u; s++) {
+        uint32_t o = woe_at(c, row, pass, bar, s).plays;
+        sum += (o & DO_LINE ? r : o & DO_THIN ? r * marks : 0.0f) + (o & DO_CLICKS ? k : 0.0f) + (o & DO_DRIPS ? d * marks : 0.0f);
+    }
+    return sum >= 6.0f;
+}
+
+/* FLOOR, as a bar begins: the last bars of so many are the kick's to leave, if two of them in a row at least hold without it; if they
+ * do not it waits for some that do. It is back early when what held them is gone (faded, turned down, another row) */
+static void floor_bar(sk_core *c)
+{
+    uint32_t every = (uint32_t)c->val[D_EVERY], n = (uint32_t)c->val[D_BARS];
+    n = n < every ? n : every - 1u;
+    c->gone_new = 0;
+    if (c->gone && --c->gone && !holds(c, c->row, c->pass, c->bar))
+        c->gone = 0;
+    if (!n || c->gone)
+        return;
+    if (c->bar % every == every - n)
+        c->gone_due = 1;
+    if (c->gone_due && c->ahead >= (n < 2u ? n : 2u)) {
+        c->gone = c->ahead < n ? c->ahead : n;
+        c->gone_due = 0;
+        c->gone_new = 1;
+    }
+}
+
+/* and through the bar before, a row a 16th: how many of the bars to come hold, one after another */
+static void look_ahead(sk_core *c)
+{
+    if (c->step == 0u) {
+        c->ahead = 0;
+        c->a_row = c->row;
+        c->a_pass = c->pass;
+        c->a_on = c->val[D_BARS] > 0.0f && !c->gone;
+    }
+    if (!c->a_on)
+        return;
+    c->a_pass += (uint32_t)row_after(c, &c->a_row);
+    if (holds(c, c->a_row, c->a_pass, c->bar + 1u + c->step))
+        c->ahead++;
+    else
+        c->a_on = 0;
+}
+
 static void next_bar(sk_core *c)
 {
-    uint32_t rows = c->pc->rows, loop = (uint32_t)woe_loop((int)c->val[A_LOOP]), end, over = 0;
+    uint32_t over = 0;
     c->bar++;
     if (c->fresh) {                      /* the start: this row, not the one after */
         c->fresh = 0;
         return;
     }
-    c->row++;
-    end = loop ? c->loop_at + loop : rows;
-    end = end > rows ? rows : end;
-    if (c->row >= end) {
-        c->row = loop ? c->loop_at : 0u;
+    if (row_after(c, &c->row)) {
         c->pass++;
-        over = !loop;
+        over = !woe_loop((int)c->val[A_LOOP]);
     }
+    floor_bar(c);
     if (over) {
         uint32_t n = (uint32_t)woe_next((int)c->val[A_NEXT]);
         c->times++;
@@ -810,6 +875,7 @@ static void sixteenth(sk_core *c)
     fades(c);
     c->now = woe_at(c, c->row, c->pass, c->bar, c->step);
     strike(c, &c->now, c->step, fullness(c, c->row));
+    look_ahead(c);
 }
 
 void woe_strike(sk_core *c, uint32_t step, uint32_t v)
