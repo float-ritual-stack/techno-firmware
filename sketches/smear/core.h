@@ -45,9 +45,10 @@ typedef char sm_all_there[T_ALL == SK_DEEP ? 1 : -1];
 #define T_CLOCK T_VARY                   /* from here on: sent one by one */
 #define T_NCLOCK (T_ALL - T_VARY)
 #define SM_KEYS 16                       /* the sounds on the white keys, all as loud (tests/level.c) */
-#define SM_SOUNDS (SM_KEYS + 4)          /* and those made by hand on the toy, as they were left: at the end of PRESET's walk */
+#define SM_SOUNDS (SM_KEYS + 5)          /* and those made by hand on the toy, as they were left: at the end of PRESET's walk */
 #define SM_GREMLIN (SM_KEYS + 2)         /* HAT GREMLIN: LONG DROP with one bar held. It and those after it bring that bar */
-#define SM_HAND_VARY 186                 /* the VARY those were made at */
+#define SM_DITTY (SM_KEYS + 4)           /* LITTLE DITTY: the same again, with its own VARY, pattern, tempo and kick */
+#define SM_HAND_VARY 186                 /* the VARY those were made at, all but LITTLE DITTY */
 #define SM_KICKS 5                       /* KICK: 0 is none */
 #define SM_PATTERNS 8
 #define SM_HITS 8

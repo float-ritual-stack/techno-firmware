@@ -143,7 +143,7 @@ wait 100
 shot save.png
 tapkey w2
 wait 300
-expect at 23
+expect at 24
 turn K1 1
 tap SEQ
 wait 100
@@ -291,7 +291,7 @@ tap SAVE
 wait 100
 tapkey w2
 wait 300
-expect at 23
+expect at 24
 expect vary 100
 tap OCT-
 wait 100
@@ -305,7 +305,7 @@ wait 100
 expect vary 176
 tap OCT+
 wait 100
-expect at 23
+expect at 24
 expect vary 100
 tap HOME
 wait 100
@@ -377,7 +377,7 @@ tap SAVE
 wait 100
 tapkey w4
 wait 300
-expect at 25
+expect at 26
 tapkey w3
 wait 200
 expect at 4
@@ -388,7 +388,7 @@ tap SAVE
 wait 100
 tapkey w4
 wait 300
-expect at 25
+expect at 26
 expect frozen 1
 expect touch 818
 expect drop 68
@@ -399,9 +399,61 @@ expect at 1
 expect frozen 0
 turn PRESET -1
 wait 300
-expect at 25
+expect at 26
 expect frozen 1
 expect touch 818
+expect wide 0
+expect clips 0
+expect bad 0
+# LITTLE DITTY brings its clock as well, and gives back the hand's; what a hand turned meanwhile stays turned
+tapkey w0
+wait 200
+tap SEQ
+turn K1 1
+turn K2 4
+wait 200
+expect pattern 1
+expect tempo 130
+tap HOME
+turn PRESET -1
+wait 200
+turn PRESET -1
+wait 300
+expect at 21
+expect frozen 1
+expect touch 815
+expect vary 74
+expect pattern 3
+expect steps 21845
+expect tempo 111
+expect swing 65
+expect kick 1
+shot little-ditty.png
+turn PRESET -1
+wait 300
+expect at 20
+expect vary 186
+expect pattern 1
+expect steps 65535
+expect tempo 130
+tap OCT-
+wait 300
+expect at 21
+expect vary 74
+expect tempo 111
+tap SEQ
+turn K2 5
+wait 200
+expect tempo 116
+tapkey b5
+tap HOME
+tapkey w0
+wait 300
+expect at 1
+expect tempo 116
+expect pattern 1
+expect frozen 0
+expect kick 0
 expect wide 0
 expect clips 0
 expect bad 0

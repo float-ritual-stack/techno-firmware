@@ -22,3 +22,5 @@
     { "HAT GREMLIN", { 1407, 30, 8, -80, 1, 28, 76, 68, 0, 147, 120, 4000, 99, 700, 63, 100, 67, 94, 120, 100, 35, 40, 5, 2, 16, 78, 200, 16 } },
     /* what they had turned that into four minutes later, and tried to keep: SAVE and a white key loaded over it then */
     { "DRIP ROOM", { 1407, 45, 18, -80, 31, 15, 47, 100, 0, 102, 120, 8375, 99, 700, 63, 100, 130, 73, 202, 29, 35, 40, 5, 2, 16, 101, 88, -12 } },
+    /* HAT GREMLIN slowed down, with half its hits: they left it running for ten minutes, "grovin a little ditty". It brings its clock too (app.c, DITTY) */
+    { "LITTLE DITTY", { 1407, 30, 8, -80, 1, 28, 76, 68, 0, 147, 120, 4000, 99, 700, 63, 100, 67, 94, 120, 100, 35, 40, 5, 2, 16, 78, 200, 16 } },

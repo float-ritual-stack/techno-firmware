@@ -5,8 +5,8 @@
  *   HOME          the four big dials; again: on the way to another sound. SELECT turns through every page, the buttons are shortcuts
  *   ENV the hit   SEL what it is made of   FX the room, the walls   LFO hit to hit, near and far, how it moves   GLO the kick   SEQ pattern
  *   ALGO          VARY, on every page: how different the hits are
- *   PRESET        every sound, one after the other: the white keys', then LONG DROP, SHORT CLOTH, HAT GREMLIN and DRIP ROOM (with the VARY they
- *                 were made at; the last two with a held bar of their own), then yours
+ *   PRESET        every sound, one after the other: the white keys', then LONG DROP, SHORT CLOTH, HAT GREMLIN, DRIP ROOM and LITTLE DITTY (with
+ *                 the VARY they were made at; the last three with a held bar, the last with its pattern, tempo and kick too), then yours
  *   WHITE KEYS    sixteen sounds; on SEQ the sixteen steps, each a hit, a loud one, a soft one or none. SAVE: keep this one there, and its bar if KEEP BAR is on; SAVE again: load one of yours
  *   BLACK 1       hit it. 2, held: BEFORE. 3, 4, held: only the hit, only the room. 5, held: every hit the same
  *   BLACK 6, 7    the kick on and off; another kick. 8: this bar's touches stay. 9: new ones. 10: a cousin of this sound. 11: a new one out of two
@@ -100,6 +100,9 @@ static struct {
     int16_t vary_was;                    /* the hand's VARY before one of the hand-made sounds brought its own; -1: none is on */
     uint8_t redraw, before, changed, cousins, freeze, brought, freeze_was;   /* brought: the bar is the sound's own; freeze_was: KEEP BAR before it */
     int8_t edge;
+    uint8_t ditty;                       /* LITTLE DITTY's clock is on; what the hand had: */
+    int16_t clock_was[T_NCLOCK];
+    uint32_t steps_was, soft_was, hard_was;
     char note[48], woke[48];
     /* the wall */
     float lit[TILE_H][TILE_W], spot_x[4], spot_y[4], spot[4];
@@ -125,7 +128,7 @@ void app_init(void)
     sk_init(&core, 1u, sk_mem);
     ui.at = 0;
     ui.vary_was = -1;
-    ui.brought = ui.freeze = 0;
+    ui.brought = ui.freeze = ui.ditty = 0;
     want_freeze = want_bar_on = 0;
     sm_load(&ui.now, SM_SOUND[ui.at].v);
     ui.now.other = 11;
@@ -360,6 +363,33 @@ static void bar_for(int k)               /* a sound with a bar of its own brings
     want_freeze = ui.freeze;
 }
 
+/* LITTLE DITTY's clock, from T_VARY on: VARY, KICK and its level, PATTERN, TEMPO, SWING */
+static const int16_t DITTY[T_NCLOCK] = { 74, 1, 0, 3, 111, 65 };
+static void clock_for(int k)             /* it brings all of that (but VARY: vary_for); any other sound gives back what the hand had, where no hand has been since */
+{
+    int i;
+    if ((k == SM_DITTY) == ui.ditty)
+        return;
+    ui.ditty = k == SM_DITTY;
+    for (i = 1; i < T_NCLOCK; i++) {
+        int pattern = i == T_PATTERN - T_CLOCK;
+        if (ui.ditty) {
+            ui.clock_was[i] = ui.clock[i];
+            ui.clock[i] = DITTY[i];
+            if (pattern) {
+                ui.steps_was = ui.steps, ui.soft_was = ui.soft, ui.hard_was = ui.hard;
+                ui.steps = SM_STEPS[DITTY[i]], ui.soft = SM_SOFT[DITTY[i]], ui.hard = SM_HARD[DITTY[i]];
+            }
+        } else if (ui.clock[i] == DITTY[i]) {
+            ui.clock[i] = ui.clock_was[i];
+            if (pattern)
+                ui.steps = ui.steps_was, ui.soft = ui.soft_was, ui.hard = ui.hard_was;
+        }
+    }
+    if (CLOCK(T_KICK))
+        ui.kick = CLOCK(T_KICK);
+}
+
 static void step_back(int d)
 {
     if (d < 0 ? !ui.undo_at : ui.undo_at + 1 >= ui.undo_n) {
@@ -383,6 +413,7 @@ static void step_back(int d)
     if (ui.at != ui.undo_from[ui.undo_at]) {
         ui.at = ui.undo_from[ui.undo_at];
         bar_for(ui.at);
+        clock_for(ui.at);
     }
     ui.bars = 0;
     ui.cousins = 0;
@@ -399,9 +430,9 @@ static void vary_for(int k)              /* those made by hand bring the VARY th
     if (k >= SM_KEYS && k < SM_SOUNDS) {
         if (ui.vary_was < 0)
             ui.vary_was = CLOCK(T_VARY);
-        CLOCK(T_VARY) = SM_HAND_VARY;
+        CLOCK(T_VARY) = k == SM_DITTY ? DITTY[0] : SM_HAND_VARY;
     } else if (k < SM_KEYS) {
-        if (ui.vary_was >= 0 && CLOCK(T_VARY) == SM_HAND_VARY)
+        if (ui.vary_was >= 0 && (CLOCK(T_VARY) == SM_HAND_VARY || CLOCK(T_VARY) == DITTY[0]))
             CLOCK(T_VARY) = ui.vary_was;
         ui.vary_was = -1;
     }
@@ -416,6 +447,7 @@ static void load(int k)                  /* a sound off a key: and it is heard, 
     copy_set(&ui.was, &ui.now);
     vary_for(k);
     bar_for(k);
+    clock_for(k);
     ui.at = k;
     ui.changed = ui.cousins = 0;
     ui.bars = 0;
@@ -1148,7 +1180,7 @@ void app_frame(void)
 
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name as the audio side has it (grain.. sweat as the hand has them); far, towards; step; at (the sound, from
- * 1; 17..20: LONG DROP, SHORT CLOTH, HAT GREMLIN, DRIP ROOM; 21 on: yours); touch: the bar's first touch, in thousandths); page (from 1); before; only; steps; stopped; struck (hits so far); still; frozen; undo; reach (values with a dial); wide (words too wide
+ * 1; 17..21: LONG DROP, SHORT CLOTH, HAT GREMLIN, DRIP ROOM, LITTLE DITTY; 22 on: yours); touch: the bar's first touch, in thousandths); page (from 1); before; only; steps; stopped; struck (hits so far); still; frozen; undo; reach (values with a dial); wide (words too wide
  * for their place, on every page); sound, clips, bad as every sketch */
 static int too_wide(void)
 {
