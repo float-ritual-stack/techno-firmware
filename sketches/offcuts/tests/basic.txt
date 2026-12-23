@@ -40,19 +40,26 @@ wait 3100
 expect CROWD -60
 shot less.png
 # the middle holds it for a moment, so that it can be found again
-turn K1 45
-wait 4450
+turn K1 32
+wait 5490
 expect CROWD 0
 turn K1 50
 wait 4900
 expect CROWD 100
 expect in 5
 shot more.png
-turn K1 -80
-wait 7600
+turn K1 -52
+wait 9840
 expect CROWD 0
-turn K2 30
-wait 3100
+# a long fast spin goes through the middle, it does not end there
+turn K2 -50 8
+wait 700
+expect MELT -100
+turn K2 100 8
+wait 1200
+expect MELT 100
+turn K2 -20
+wait 800
 expect MELT 60
 turn K3 30
 wait 3100

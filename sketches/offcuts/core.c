@@ -8,9 +8,9 @@ const char *const OC_LANE_NAME[OC_LANES] = { "FLOOR", "LOW", "DUST", "VOICE", "M
 
 const k_prop OC_GLOBAL[G_N] = {
     { "CROWD", "%", -100, 100, 0, 0, "LEFT: ONLY THE KICK. RIGHT: ALL, BUSY" },
-    { "MELT", "%", -100, 100, 0, 0, "LEFT: SHORT AND TIGHT. RIGHT: LONG AND LOOSE" },
+    { "MELT", "%", -100, 100, 0, 0, "LEFT: SHORT, TIGHT. RIGHT: LONG, LOOSE" },
     { "SINK", "%", -100, 100, 0, 0, "LEFT: THIN, NO BOTTOM. RIGHT: UNDER WATER" },
-    { "FAR", "%", -100, 100, 0, 0, "LEFT: DRY, IN YOUR FACE. RIGHT: DOWN THE HALL" },
+    { "FAR", "%", -100, 100, 0, 0, "LEFT: DRY, CLOSE. RIGHT: DOWN THE HALL" },
     { "CROWD", "%", 0, 100, 0, 0, "HOW FAR CROWD WANDERS BY ITSELF" },
     { "MELT", "%", 0, 100, 0, 0, "HOW FAR MELT WANDERS BY ITSELF" },
     { "SINK", "%", 0, 100, 0, 0, "HOW FAR SINK WANDERS BY ITSELF" },

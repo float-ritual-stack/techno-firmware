@@ -79,7 +79,7 @@ typedef struct { int16_t x, y, vx, vy; uint8_t on, lane, w, h; } scrap_t;   /* x
 
 static struct {
     int32_t page, save, bare, lane;      /* save: 1 the reels, 2 which to keep. bare: 1 the hand is gone, 2 HOME was held */
-    uint32_t drawn_at, touched_at, turned_at, note_at, btn, keys, spun_at, home_at, name_at[OC_LANES], line_at;
+    uint32_t mid_at, drawn_at, touched_at, turned_at, note_at, btn, keys, spun_at, home_at, name_at[OC_LANES], line_at;
     int32_t home_waits, turned, spun, mid;
     float speed, owed;
     int32_t at, asked_id, asked_v;
@@ -574,7 +574,7 @@ static void turn(int k, int32_t e)
         return;
     }
     id = lane_id(id);
-    if (id != ui.spun || since(ui.spun_at) > 150)
+    if (id != ui.spun || since(ui.spun_at) > 150 || since(ui.mid_at) > 250)
         ui.mid = 0;
     was = v = val(id);
     lo = oc_range(&core, id, 0);
@@ -588,7 +588,7 @@ static void turn(int k, int32_t e)
         return;                          /* still the spin that stopped in the middle */
     ui.mid = 0;
     if (lo < 0 && ((v <= 0 && was > 0) || (v >= 0 && was < 0)))
-        v = 0, ui.mid = 1;
+        v = 0, ui.mid = 1, ui.mid_at = plat_ms();   /* a quarter of a second at most: a longer stop feels like a dead knob */
     ui.save = 0;
     if (ui.turned != id)
         ui.woke[0] = 0;
@@ -1340,6 +1340,9 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "bad")) *got = (int)out_bad;
     else if (!strcmp(what, "wide")) {
 #define WIDE(font, w) do { if (text_w(font, t) > (w)) { printf("wide: %s\n", t); n++; } } while (0)
+        for (i = 0; i <= G_APART; i++) { /* the big four say it in one line */
+            put_s(t, OC_GLOBAL[i].say); WIDE(&FONT_XS, 230);
+        }
         for (i = 0; i < NPAGE; i++) {
             put_s(t, PAGE[i].say); WIDE(&FONT_XS, 230);
             where_words(t, i); WIDE(&FONT_XS, 230);
