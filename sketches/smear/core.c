@@ -18,26 +18,26 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "narrow", "%", "LEFT: OPEN AIR.  RIGHT: IT RINGS ON ONE NOTE", 0, 100, 18, 0, NONE },
     { "metal", "%", "FROM NOISE TO A THIN SHEET OF METAL", 0, 100, 25, 0, NONE },
     { "grit", "%", "THE NOISE BREAKS UP INTO GRAINS", 0, 100, 0, 0, NONE },
-    { "drop", "%", "FROM NOISE TO A WATER DROP", 0, 100, 0, 0, NONE },
+    { "drop", "%", "FROM NOISE TO A WATER DROP.  LEVEL FOLLOWS IT", 0, 100, 0, 0, NONE },
     { "dry", "%", "THE HIT ITSELF, WITHOUT THE ROOM", 0, 100, 12, 0, NONE },
     { "room", "%", "HOW MUCH OF THE ROOM YOU HEAR", 0, 150, 100, 0, NONE },
     { "blur", "MS", "THE FIRST ECHOES SPREAD OUT OVER THIS LONG", 2, 120, 45, 0, NEED(T_ROOM, 0, 80) },
-    { "ring-out", "MS", "HOW LONG THE ROOM RINGS ON", 100, 4000, 900, 0, NEED(T_ROOM, 0, 80) },
+    { "ring-out", "MS", "HOW LONG THE ROOM RINGS ON.  FAR RIGHT: IT NEVER QUITE STOPS", 100, 24000, 900, 0, NEED(T_ROOM, 0, 80) },
     { "size", "%", "LEFT: A TOILET STALL.  RIGHT: AN EMPTY POOL", 40, 200, 100, 0, NEED(T_ROOM, 0, 80) },
     { "dull", "HZ", "HOW MUCH TOP THE WALLS LEAVE.  LOWER: STEAMED UP", 700, 11000, 3900, 0, NEED(T_ROOM, 0, 80) },
     { "flutter", "%", "TWO BARE WALLS THROW IT BACK AND FORTH", 0, 100, 25, 0, NEED(T_ROOM, 0, 80) },
-    { "sway", "%", "THE WALLS MOVE A LITTLE: IT NEVER SITS STILL", 0, 100, 40, 0, NEED(T_ROOM, 0, 80) },
-    { "loud-by", "DB", "HOW MUCH LOUDER OR SOFTER EACH HIT IS", 0, 120, 50, 1, NEED(T_VARY, 0, 100) },
+    { "sway", "%", "THE WALLS MOVE.  OVER 100: IT SWINGS FROM SIDE TO SIDE", 0, 400, 40, 0, NEED(T_ROOM, 0, 80) },
+    { "loud-by", "DB", "HOW MUCH LOUDER OR SOFTER EACH HIT IS.  0: ALL AS LOUD", 0, 240, 50, 1, NEED(T_VARY, 0, 100) },
     { "side-by", "%", "HOW FAR LEFT AND RIGHT THE HITS LAND", 0, 100, 60, 0, NEED(T_VARY, 0, 100) },
-    { "tone-by", "ST", "HOW MUCH HIGHER OR LOWER EACH HIT IS", 0, 120, 40, 1, NEED(T_VARY, 0, 100) },
+    { "tone-by", "ST", "HOW MUCH HIGHER OR LOWER EACH HIT IS.  0: ALL ON ONE NOTE", 0, 240, 40, 1, NEED(T_VARY, 0, 100) },
     { "length-by", "%", "HOW MUCH LONGER OR SHORTER EACH HIT IS", 0, 100, 40, 0, NEED(T_VARY, 0, 100) },
     { "wet-by", "%", "SOME HITS CLOSE BY, SOME DEEP IN THE ROOM", 0, 100, 45, 0, NEED(T_VARY, 0, 100) },
     { "far", "%", "LEFT: LOUD HITS SPLASH.  RIGHT: SOFT HITS ARE FAR AWAY", -100, 100, 50, 0, NEED(T_VLOUD, 0, 60) },
     { "late-by", "MS", "HOW LATE A HIT MAY COME.  NEVER EARLY", 0, 25, 4, 0, NEED(T_VARY, 0, 100) },
     { "change", "A BAR", "HOW MANY OF THE 16 HITS GET A NEW TOUCH EACH BAR", 0, 16, 2, 0, NEED(T_VARY, 0, 100) },
     { "wander", "BARS", "ALL HITS LEAN ONE WAY AND BACK IN SO LONG.  0: NEVER", 0, 64, 16, 0, NEED(T_VARY, 0, 100) },
-    { "duck", "%", "HOW HARD THE KICK PUSHES THE ROOM DOWN", 0, 100, 82, 0, NONE },
-    { "back", "MS", "HOW LONG THE ROOM TAKES TO SWELL BACK UP", 40, 500, 200, 0, NEED(T_DUCK, 0, 80) },
+    { "duck", "%", "HOW HARD THE KICK PUSHES THE ROOM DOWN.  OVER 100: AND HOLDS IT", 0, 200, 82, 0, NONE },
+    { "back", "MS", "HOW LONG THE ROOM TAKES TO SWELL BACK UP", 40, 1500, 200, 0, NEED(T_DUCK, 0, 80) },
     { "level", "DB", "HOW LOUD THIS SOUND IS", -240, 120, 40, 1, NONE },
     { "vary", "%", "HOW DIFFERENT THE HITS ARE FROM EACH OTHER.  0: ALL THE SAME", 0, 200, 100, 0, NONE },
     { "kick", "", "WHICH KICK IS UNDER IT, OR NONE", 0, SM_KICKS, 1, 0, NONE },
@@ -68,26 +68,42 @@ static const int16_t KICK[SM_KICKS][25] = {
 
 /* ------------------------------------------------------------------ dials --- */
 /* what is wide goes by its ratios, near enough (sketches/thump/core.c) */
-static float taper(int p)
+static float taper(int p, float r)
 {
     const char u = SK_PAR[p].unit[0];
-    float r = (float)(SK_PAR[p].hi - SK_PAR[p].lo);
     return p == T_SOFT || p == T_VLATE ? 0.4f * r : u == 'H' || u == 'M' ? 0.22f * r : 0.0f;
+}
+/* six dials go further than they did in the first build. Up to where each ended then, the first 0.4 of its travel is its whole old travel, as it
+ * was: a push, a mix of two sounds or a cousin (all by sm_part) comes out where it did. The new part has the rest */
+#define OLD_PART 0.4f
+static float old_hi(int p)               /* 0: it goes as far as it always did */
+{
+    return p == T_TIME ? 4000.0f : p == T_BACK ? 500.0f : p == T_SWAY || p == T_DUCK ? 100.0f : p == T_VLOUD || p == T_VTONE ? 120.0f : 0.0f;
+}
+float sm_part(int p) { return old_hi(p) > 0.0f ? OLD_PART : 1.0f; }
+static float bend(float x, float r, float k) { return k > 0.0f ? x / (x + k) * (r + k) / r : x / r; }
+static float unbend(float q, float r, float k)
+{
+    if (k <= 0.0f)
+        return q * r;
+    q *= r / (r + k);
+    return k * q / (1.0f - q);
 }
 float sm_pos(int p, float v)
 {
-    float k = taper(p), r = (float)(SK_PAR[p].hi - SK_PAR[p].lo), x = v - (float)SK_PAR[p].lo;
-    return k > 0.0f ? x / (x + k) * (r + k) / r : x / r;
+    float lo = (float)SK_PAR[p].lo, hi = (float)SK_PAR[p].hi, old = old_hi(p);
+    if (old > 0.0f && v > old)
+        return OLD_PART + (1.0f - OLD_PART) * bend(v - old, hi - old, p == T_TIME ? 0.22f * (hi - old) : 0.0f);
+    hi = old > 0.0f ? old : hi;
+    return sm_part(p) * bend(v - lo, hi - lo, taper(p, hi - lo));
 }
 int sm_at(int p, float pos)
 {
-    float k = taper(p), r = (float)(SK_PAR[p].hi - SK_PAR[p].lo), q = p_clamp(pos, 0.0f, 1.0f);
-    if (k > 0.0f) {
-        q *= r / (r + k);
-        q = k * q / (1.0f - q);
-    } else
-        q *= r;
-    return SK_PAR[p].lo + (int)(q + 0.5f);
+    float lo = (float)SK_PAR[p].lo, hi = (float)SK_PAR[p].hi, old = old_hi(p), q = p_clamp(pos, 0.0f, 1.0f);
+    if (old > 0.0f && q > OLD_PART)
+        return (int)(old + unbend((q - OLD_PART) * (1.0f / (1.0f - OLD_PART)), hi - old, p == T_TIME ? 0.22f * (hi - old) : 0.0f) + 0.5f);
+    hi = old > 0.0f ? old : hi;
+    return SK_PAR[p].lo + (int)(unbend(q / sm_part(p), hi - lo, taper(p, hi - lo)) + 0.5f);
 }
 
 /* what each fat dial pushes, and how far along that value's own dial at -100 and at 100 */
@@ -107,7 +123,7 @@ static float pushed(const sm_set *s, int p)
             float f = 0.01f * (float)s->fat[PUSH[i].fat];
             d += 0.01f * (f < 0.0f ? -f * (float)PUSH[i].lo : f * (float)PUSH[i].hi);
         }
-    return d;
+    return d * sm_part(p);
 }
 void sm_load(sm_set *s, const int16_t *own)
 {
@@ -128,9 +144,31 @@ int sm_value(const sm_set *s, int p)
         x = k_mix(x, sm_pos(p, (float)SM_SOUND[s->other].v[p - T_OWN]), 0.01f * (float)s->far);
     return sm_at(p, x + pushed(s, p));
 }
+static float lg2(float x)                /* log2 to 0.01, x > 0 */
+{
+    union { float f; uint32_t u; } b;
+    float m;
+    int e;
+    b.f = x;
+    e = (int)(b.u >> 23) - 127;
+    b.u = (b.u & 0x7FFFFFu) | 0x3F800000u;
+    m = b.f;
+    return (float)e + (-0.33582878f * m + 2.0f) * m - 1.65871022f;
+}
+/* how loud a hit is, in dB beside itself without a drop in it. The drop is a clean note: beside open or gritty air it is up to 17 dB
+ * louder, beside a narrow band about as loud. (Fitted to 260 sounds as they come out of the room: within 2 dB, mostly) */
+static float drop_db(const sm_set *s)
+{
+    float d = 0.01f * (float)sm_value(s, T_PING), n = 0.01f * (float)sm_value(s, T_NARROW), m = 0.01f * (float)sm_value(s, T_METAL);
+    float soft = lg2(1.0f + 5.0f * (float)sm_value(s, T_SOFT) / ((float)sm_value(s, T_LENGTH) + 5.0f));
+    float k = 15.7f - (27.0f + 8.5f * n) * n + (10.4f - 8.6f * m) * m + 0.049f * (float)sm_value(s, T_GRIT) - 3.3f * soft + 2.3f * lg2((float)sm_value(s, T_TONE) * (1.0f / 2000.0f));
+    float air = 1.0f - 0.85f * d;
+    return 3.0103f * lg2(air * air + d * d * k_gain(2.0f * k));   /* (twice: a power) */
+}
 void sm_turn(sm_set *s, int p, int v)
 {
     const sk_par *q = &SK_PAR[p];
+    float was;
     int i;
     v = v < q->lo ? q->lo : v > q->hi ? q->hi : v;
     if (p < T_OWN) {
@@ -142,7 +180,10 @@ void sm_turn(sm_set *s, int p, int v)
             s->pos[i] = k_mix(s->pos[i], sm_pos(T_OWN + i, (float)SM_SOUND[s->other].v[i]), 0.01f * (float)s->far);
         s->far = 0;
     }
+    was = p == T_PING ? drop_db(s) : 0.0f;
     s->pos[p - T_OWN] = sm_pos(p, (float)v) - pushed(s, p);
+    if (p == T_PING)                     /* DROP takes LEVEL along: another sound, not a louder one. (And back again, with what a hand did to LEVEL) */
+        s->pos[T_LEVEL - T_OWN] += (was - drop_db(s)) * 10.0f / (float)(SK_PAR[T_LEVEL].hi - SK_PAR[T_LEVEL].lo);
 }
 
 /* --------------------------------------------------------------- the core --- */
@@ -300,12 +341,15 @@ static void strike(sk_core *c, uint32_t s, float force)
     sm_hit_t *u = &c->last[c->struck % SM_HITS];
     uint32_t i = ++c->voice & 1u;
     float db = force < 0.0f ? -5.0f : force > 0.0f ? 2.0f : 0.0f, vel, side, wet, far, dry, l, r;
+    /* LOUD +- and TONE +- lower than any of the sounds has them: the pattern's loud and soft go too, and what they do to the tone. So 0 is none */
+    float acc = c->v[T_VLOUD] < 45 ? V(T_VLOUD) * (1.0f / 45.0f) : 1.0f, bright = c->v[T_VTONE] < 25 ? V(T_VTONE) * (0.45f / 25.0f) : 0.45f;
+    db *= acc;
     db += 0.1f * V(T_VLOUD) * lean(c, TW_LOUD, s);
     db = p_clamp(db, -26.0f, 7.0f);
     vel = k_gain(db);
     side = p_clamp(1.15f * SHARE(T_VSIDE) * lean(c, TW_SIDE, s), -1.0f, 1.0f);
     /* a soft one is duller and shorter too, as a hand's is */
-    v.tone = V(T_TONE) * k_semis(0.1f * V(T_VTONE) * lean(c, TW_TONE, s) + 0.45f * db);
+    v.tone = V(T_TONE) * k_semis(0.1f * V(T_VTONE) * lean(c, TW_TONE, s) + bright * db);
     v.length = p_clamp(V(T_LENGTH) * p_exp2(1.5f * SHARE(T_VLENGTH) * lean(c, TW_LENGTH, s) + 0.045f * db), 5.0f, 600.0f);
     v.soft = V(T_SOFT);
     v.fall = SHARE(T_FALL);
@@ -342,6 +386,7 @@ static void kick(sk_core *c)
     kx_strike(&c->k, &c->kv, 1.0f);
     kv_rumble_strike(&c->rum, c->rv, &e, &h);
     c->duck = 1.0f;
+    c->held = c->v[T_DUCK] > 100 ? 0.028f * (V(T_DUCK) - 100.0f) * c->len : 0.0f;   /* 200: shut for 0.7 of the beat */
     c->kicked++;
     c->kick_at = c->now;
 }
@@ -439,8 +484,11 @@ static void tick(sk_core *c)
     k_tile_run(&c->tile, c->il, c->ir, c->tl, c->tr, K_TICK);
     /* the kick leans on the room, and half as hard on the hit: down in some 3 ms, up as it lets go */
     c->ducked += 0.25f * (c->duck - c->ducked);
-    c->duck *= 1.0f - (float)K_TICK / (0.45f * 0.001f * P_SR * V(T_BACK));
-    x = SHARE(T_DUCK) * c->ducked;
+    if (c->held > 0.0f)
+        c->held -= (float)K_TICK;
+    else
+        c->duck *= 1.0f - (float)K_TICK / (0.45f * 0.001f * P_SR * V(T_BACK));
+    x = (c->v[T_DUCK] < 100 ? SHARE(T_DUCK) : 1.0f) * c->ducked;
     d0 = c->g_dry, w0 = c->g_wet;
     d1 = c->only == 2 ? 0.0f : c->level * (1.0f - 0.5f * x);
     w1 = c->only == 1 ? 0.0f : c->level * (1.0f - x) * (1.0f - 0.35f * x);

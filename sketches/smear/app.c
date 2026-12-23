@@ -5,7 +5,7 @@
  *   HOME          the four big dials; again: on the way to another sound. SELECT turns through every page, the buttons are shortcuts
  *   ENV the hit   SEL what it is made of   FX the room, the walls   LFO hit to hit, near and far, how it moves   GLO the kick   SEQ pattern
  *   ALGO          VARY, on every page: how different the hits are
- *   PRESET        every sound, one after the other, yours too
+ *   PRESET        every sound, one after the other: the white keys', then LONG DROP and SHORT CLOTH (with the VARY they were made at), then yours
  *   WHITE KEYS    sixteen sounds; on SEQ the sixteen steps, each a hit, a loud one, a soft one or none. SAVE: your own sixteen; SAVE again: keep this one there
  *   BLACK 1       hit it. 2, held: BEFORE. 3, 4, held: only the hit, only the room. 5, held: every hit the same
  *   BLACK 6, 7    the kick on and off; another kick. 8: this bar's touches stay. 9: new ones. 10: a cousin of this sound. 11: a new one out of two
@@ -87,6 +87,9 @@ static struct {
     uint32_t turned_at, note_at, drawn_at, spun_at, btn, keys, nz, steps, soft, hard;
     int32_t undo_n, undo_at;             /* how many are kept; where in them we are (undo_n: at the newest) */
     int8_t undo_from[NUNDO];             /* the sound (at) each was made from: its name comes back with it */
+    uint8_t undo_vary[NUNDO];            /* the change after it moved VARY by itself: undo takes that along. A VARY turned by hand stays */
+    int16_t vary_at[NUNDO], was_at[NUNDO];   /* VARY and vary_was as they were there */
+    int16_t vary_was;                    /* the hand's VARY before LONG DROP or SHORT CLOTH brought theirs; -1: they are not on */
     uint8_t redraw, before, changed, cousins, freeze;
     int8_t edge;
     char note[48], woke[48];
@@ -110,6 +113,7 @@ void app_init(void)
     }
     sk_init(&core, 1u, sk_mem);
     ui.at = 0;
+    ui.vary_was = -1;
     sm_load(&ui.now, SM_SOUND[ui.at].v);
     ui.now.other = 11;
     ui.was = ui.base = ui.now;
@@ -294,16 +298,25 @@ static void copy_set(sm_set *a, const sm_set *b)
     a->other = b->other;
 }
 
+static void keep_vary(int i)
+{
+    ui.vary_at[i] = CLOCK(T_VARY);
+    ui.was_at[i] = ui.vary_was;
+    ui.undo_vary[i] = 0;
+}
+
 static void mark(void)                   /* what is now can be come back to: call it before a change */
 {
     int i;
     ui.undo_n = ui.undo_at;              /* (what was undone and not redone is gone) */
     if (ui.undo_n == NUNDO - 1) {        /* (the last place is for the present, when OCT- leaves it) */
         for (i = 0; i < NUNDO - 2; i++)
-            copy_set(&ui.undo[i], &ui.undo[i + 1]), ui.undo_from[i] = ui.undo_from[i + 1];
+            copy_set(&ui.undo[i], &ui.undo[i + 1]), ui.undo_from[i] = ui.undo_from[i + 1], ui.undo_vary[i] = ui.undo_vary[i + 1],
+                ui.vary_at[i] = ui.vary_at[i + 1], ui.was_at[i] = ui.was_at[i + 1];
         ui.undo_n--;
     }
     ui.undo_from[ui.undo_n] = (int8_t)ui.at;
+    keep_vary(ui.undo_n);
     copy_set(&ui.undo[ui.undo_n++], &ui.now);
     ui.undo_at = ui.undo_n;
 }
@@ -316,11 +329,18 @@ static void step_back(int d)
     }
     if (d < 0 && ui.undo_at == ui.undo_n) {   /* from the present: it is kept too, to come back to */
         ui.undo_from[ui.undo_n] = (int8_t)ui.at;
+        keep_vary(ui.undo_n);
         copy_set(&ui.undo[ui.undo_n++], &ui.now);
         ui.undo_at = ui.undo_n - 1;
     }
+    ui.vary_at[ui.undo_at] = CLOCK(T_VARY);   /* (a hand may have turned it since we came here) */
+    ui.was_at[ui.undo_at] = ui.vary_was;
     ui.undo_at += d;
     copy_set(&ui.now, &ui.undo[ui.undo_at]);
+    if (ui.undo_vary[d < 0 ? ui.undo_at : ui.undo_at - 1]) {
+        CLOCK(T_VARY) = ui.vary_at[ui.undo_at];
+        ui.vary_was = ui.was_at[ui.undo_at];
+    }
     ui.at = ui.undo_from[ui.undo_at];
     ui.bars = 0;
     ui.cousins = 0;
@@ -331,12 +351,28 @@ static void step_back(int d)
 
 static const char *name_at(int k) { return k < SM_SOUNDS ? SM_SOUND[k].name : "YOURS"; }
 
+static void vary_for(int k)              /* the two made by hand bring the VARY they were made at; a white key gives back the hand's, if nobody turned it since */
+{
+    const int16_t vary = CLOCK(T_VARY), was = ui.vary_was;
+    if (k >= SM_KEYS && k < SM_SOUNDS) {
+        if (ui.vary_was < 0)
+            ui.vary_was = CLOCK(T_VARY);
+        CLOCK(T_VARY) = SM_HAND_VARY;
+    } else if (k < SM_KEYS) {
+        if (ui.vary_was >= 0 && CLOCK(T_VARY) == SM_HAND_VARY)
+            CLOCK(T_VARY) = ui.vary_was;
+        ui.vary_was = -1;
+    }
+    ui.undo_vary[ui.undo_n - 1] = vary != CLOCK(T_VARY) || was != ui.vary_was;   /* (load() marked just now: undo and redo over this take VARY along) */
+}
+
 static void load(int k)                  /* a sound off a key: and it is heard, whatever plays */
 {
     char t[24];
     mark();
     sm_load(&ui.now, k < SM_SOUNDS ? SM_SOUND[k].v : set.sound[k - SM_SOUNDS].own);
     copy_set(&ui.was, &ui.now);
+    vary_for(k);
     ui.at = k;
     ui.changed = ui.cousins = 0;
     ui.bars = 0;
@@ -516,7 +552,7 @@ static void cousin(void)                 /* six of its dials moved a little: alw
     copy_set(&ui.now, &ui.base);
     for (n = 0; n < 6; n++) {
         i = T_OWN + (int)(dice() * (float)(T_LEVEL - T_OWN));
-        sm_turn(&ui.now, i, sm_at(i, sm_pos(i, (float)sm_value(&ui.now, i)) + 0.36f * (dice() - 0.5f)));
+        sm_turn(&ui.now, i, sm_at(i, sm_pos(i, (float)sm_value(&ui.now, i)) + 0.36f * sm_part(i) * (dice() - 0.5f)));
     }
     ui.cousins = ui.changed = 1;
     push();
@@ -525,7 +561,7 @@ static void cousin(void)                 /* six of its dials moved a little: alw
 
 static void stranger(void)               /* each dial from one of two other sounds */
 {
-    int a = (int)(dice() * (float)SM_SOUNDS), b = (a + 1 + (int)(dice() * (float)(SM_SOUNDS - 1))) % SM_SOUNDS, i, g;
+    int a = (int)(dice() * (float)SM_KEYS), b = (a + 1 + (int)(dice() * (float)(SM_KEYS - 1))) % SM_KEYS, i, g;
     int16_t own[T_NOWN];
     mark();
     for (g = 0; g < T_NOWN; g += 4) {    /* by the page, so that what belongs together stays so */
@@ -681,13 +717,16 @@ static void input(void)
                 keep(k);
             else if (ui.save) {
                 if (set.used >> k & 1u) {
+                    load(SM_SOUNDS + k);   /* (first: it keeps what was, VARY too, for undo) */
+                    if (set.sound[k].clock[T_VARY - T_CLOCK] != CLOCK(T_VARY))
+                        ui.undo_vary[ui.undo_n - 1] = 1;
                     for (e = 0; e < T_NCLOCK; e++)
                         ui.clock[e] = set.sound[k].clock[e];
                     ui.kick = CLOCK(T_KICK) ? CLOCK(T_KICK) : ui.kick;
                     ui.steps = set.sound[k].steps;
                     ui.soft = set.sound[k].soft;
                     ui.hard = set.sound[k].hard;
-                    load(SM_SOUNDS + k);
+                    push();
                 } else
                     note("EMPTY.  SAVE AGAIN: KEEP ONE HERE", "");
             } else if (PAGE[ui.page].sect == S_SEQ) {
@@ -1054,7 +1093,7 @@ void app_frame(void)
 
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name as the audio side has it (grain.. sweat as the hand has them); far, towards; step; at (the sound, from
- * 1; 17 on: yours); page (from 1); before; only; steps; stopped; struck (hits so far); still; frozen; undo; reach (values with a dial); wide (words too wide
+ * 1; 17, 18: LONG DROP, SHORT CLOTH; 19 on: yours); page (from 1); before; only; steps; stopped; struck (hits so far); still; frozen; undo; reach (values with a dial); wide (words too wide
  * for their place, on every page); sound, clips, bad as every sketch */
 static int too_wide(void)
 {
