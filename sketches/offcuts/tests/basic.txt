@@ -367,6 +367,7 @@ wait 5000
 shot kick-more.png
 expect editor 0
 expect in 4
+expect lanes 15
 tapkey b10
 wait 500
 expect groove 1
@@ -397,5 +398,6 @@ expect groove 3
 wait 20000
 expect groove 0
 expect in 4
+expect lanes 15
 expect clips 0
 expect bad 0

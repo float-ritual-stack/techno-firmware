@@ -1492,6 +1492,7 @@ int app_expect(const char *what, int *got)
         *got = n;
     } else if (!strcmp(what, "edits")) *got = (int)core.did_n;
     else if (!strcmp(what, "editor")) *got = core.ed_on;
+    else if (!strcmp(what, "lanes")) *got = (int)core.st.in;   /* which: a bit each, the kick 1 */
     else if (!strcmp(what, "groove")) *got = core.gr;
     else if (!strcmp(what, "stopped")) *got = core.stopped;
     else if (!strcmp(what, "moves")) *got = (int)core.mv;

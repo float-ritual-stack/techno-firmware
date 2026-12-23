@@ -1134,7 +1134,7 @@ static void edit(sk_core *c)
         l = e.lane;
         b = OC_ID(l, 0);
         switch (e.op) {
-        case E_OUT: enter(c, l, 0, bars); break;
+        case E_OUT: enter(c, l, 0, bars); if (c->gr == GR_DOWN) c->gr_went |= 1u << l; break;   /* (a hand may have added it since) */
         case E_IN: bring(c, l, bars); c->gr_went &= ~(1u << l); break;   /* (only now: a plan may yet be dropped) */
         case E_SWAP: enter(c, l, 0, 1.0f); bring(c, e.arg, 1.0f); break;   /* (the seam is short) */
         case E_TRIM: set(c, b + L_HITS, -e.arg, bars); break;
