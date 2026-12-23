@@ -32,7 +32,7 @@ enum {
 typedef char th_all_there[T_ALL == SK_DEEP ? 1 : -1];
 #define T_OWN T_TUNE                     /* the first of a kick's own values, and how many */
 #define T_NOWN (T_LEVEL - T_TUNE + 1)
-#define TH_KICKS 16
+#define TH_KICKS 17                      /* a white key each, and the rest after them on PRESET */
 #define TH_PATTERNS 7
 
 typedef struct { const char *name, *from; int16_t v[T_NOWN]; } th_kick;

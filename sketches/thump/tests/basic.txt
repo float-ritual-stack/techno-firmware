@@ -105,6 +105,16 @@ shot towards.png
 turn K3 4
 wait 3000
 shot by-itself.png
+# the one after the white keys
+tapkey w15
+wait 200
+turn PRESET 1
+wait 700
+expect at 17
+expect tune 375
+shot simmer.png
+tapkey w11
+wait 200
 # yours
 tap SAVE
 wait 100
@@ -113,7 +123,7 @@ wait 100
 shot save.png
 tapkey w2
 wait 300
-expect at 19
+expect at 20
 tap SEQ
 wait 100
 tapkey w14

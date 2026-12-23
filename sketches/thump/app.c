@@ -4,6 +4,7 @@
  *   HOME          the four big dials; again: on the way to another kick. SELECT turns through every page, the buttons are shortcuts
  *   ENV knock (fall, click)  SEL body  FX dirt  LFO tail  GLO rumble  SEQ pattern  EDIT what every key does
  *   ALGO          TUNE, on every page. BLACK 10, 11: a semitone down, up
+ *   PRESET        every kick, one after the other, yours too
  *   WHITE KEYS    sixteen kicks; on SEQ the sixteen steps, each a hit, a hard one, a soft one or none. SAVE: your own sixteen; SAVE again: keep this one there
  *   BLACK 1       hit it. 2, held: BEFORE. 3-5, held: only the body, the click, the rumble. 6, 7: hats and a bass beside it
  *   BLACK 8, 9    a cousin of this kick; a new one out of two others
@@ -346,7 +347,7 @@ static void load(int k)                  /* a kick off a key: and it is heard, w
     push();
     if (want_stop)
         want_hits++;
-    put_n(t, k % TH_KICKS + 1, 0);
+    put_n(t, k - TH_KICKS + 1, 0);
     if (k < TH_KICKS) {
         put_s(put_s(put_s(ui.note, TH_KICK[k].name), ", "), TH_KICK[k].from);
         note(ui.note, "");

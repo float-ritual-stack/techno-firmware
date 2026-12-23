@@ -47,7 +47,8 @@ const uint16_t TH_HARD[TH_PATTERNS] = { 0, 0, 0, 0, 0, 0, 0x1000 };
 
 /* TUNE TOP DROP BEND, CLICK TONE LENGTH GLUE, SQUARE FOLD GROWL SKIN, DRIVE DARK SHUT NOISE, HOLD LENGTH SHAPE DRIFT,
  * RUMBLE TONE GRIT BACK, LEVEL (tests/level.c measures it). 1-6: the kit's six (k_cuts.h) as they are. 7-12: six old names, from a table
- * lf1m brought (2026-12-23), its times and pitches fitted to these dials and the last ones darkened. 13-16: made with what is new here */
+ * lf1m brought (2026-12-23), its times and pitches fitted to these dials and the last ones darkened. 13-16: made with what is new here.
+ * 17: where lf1m left RUMBLE after some two minutes with it (2026-12-23), replayed from the session's log; its level as it was heard */
 const th_kick TH_KICK[TH_KICKS] = {
 #include "kicks.h"
 };
