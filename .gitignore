@@ -1,8 +1,35 @@
+# Build outputs, renders, the preview site, at any depth
 ref/
 out/
 build/
 .emsdk/
 site/
+
+# The same at the root with no trailing slash: in a worktree some are symlinks to the
+# main checkout's, and "name/" only matches a real directory.
+/build
+/out
+/site
+
+# Toolchain and other people's firmwares, fetched per machine
+/.emsdk
+/ref
+
+# Audio, and the logs the renderer writes beside it (OUT.wav.bars.csv, .events.csv, .state.csv)
 *.wav
+*.wav.*.csv
 *.opus
 *.mp3
+
+# The screen reader's words: every build whose words changed writes one more <id>.json.
+# A released firmware points at its own for good, so on a release commit that one:
+#   git add -f web/words/<id>.json
+/web/words/*.json
+
+# Claude's worktrees (the rest of .claude can be committed)
+/.claude/worktrees/
+
+# Python, macOS
+__pycache__/
+*.pyc
+.DS_Store
