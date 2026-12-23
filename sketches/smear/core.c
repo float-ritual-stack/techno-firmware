@@ -93,7 +93,7 @@ float sm_pos(int p, float v)
 {
     float lo = (float)SK_PAR[p].lo, hi = (float)SK_PAR[p].hi, old = old_hi(p);
     if (old > 0.0f && v > old)
-        return OLD_PART + (1.0f - OLD_PART) * bend(v - old, hi - old, taper(p, hi - old));
+        return OLD_PART + (1.0f - OLD_PART) * bend(v - old, hi - old, p == T_TIME ? 0.22f * (hi - old) : 0.0f);
     hi = old > 0.0f ? old : hi;
     return sm_part(p) * bend(v - lo, hi - lo, taper(p, hi - lo));
 }
@@ -101,7 +101,7 @@ int sm_at(int p, float pos)
 {
     float lo = (float)SK_PAR[p].lo, hi = (float)SK_PAR[p].hi, old = old_hi(p), q = p_clamp(pos, 0.0f, 1.0f);
     if (old > 0.0f && q > OLD_PART)
-        return (int)(old + unbend((q - OLD_PART) * (1.0f / (1.0f - OLD_PART)), hi - old, taper(p, hi - old)) + 0.5f);
+        return (int)(old + unbend((q - OLD_PART) * (1.0f / (1.0f - OLD_PART)), hi - old, p == T_TIME ? 0.22f * (hi - old) : 0.0f) + 0.5f);
     hi = old > 0.0f ? old : hi;
     return SK_PAR[p].lo + (int)(unbend(q / sm_part(p), hi - lo, taper(p, hi - lo)) + 0.5f);
 }
