@@ -1,0 +1,125 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* OFFCUTS, for the FM-1: parts cut out of the other toys (SINE WALL, SWEATBOX, PLATTER, GNOMON, WOE, NOCTURNAL, UNDERPASS) and
+ * spliced to one clock, after lf1m, 2026-12-23: "like de9 closer to the edit - parts, what things could be combined / synced in
+ * interesting ways", and "things that also cut / edit / minimize and not just add more and more and more".
+ *   LANES     six: FLOOR, LOW, DUST, VOICE, METAL, AIR. A lane plays one CUT (parts/k_cuts.h) to one PHRASE (parts/k_phrase.h)
+ *   HOW       each phrase can be turned, shortened, trimmed of its least hits, played every so many laps, tied to another lane
+ *             (with it, in its gaps, after it), pushed down by the floor, opened by another lane's loudness
+ *   HEAD      the line that reads the lanes: straight, slanted, a sine, torn. The floor is always read straight
+ *   EDITOR    left alone, it makes one edit every few bars, says it first, and can be undone. How much plays breathes between
+ *             LEAST and MOST lanes, so it takes away as often as it adds. It never takes the floor. What a hand has touched it
+ *             leaves alone for 16 bars; one lane is the anchor, and stays as it is for some 64
+ *   HANDOVER  a new cut does not start: the old one's hits go to it, a few more each bar */
+#ifndef CORE_H
+#define CORE_H
+#include "sk.h"
+#include "k_cuts.h"
+#include "k_phrase.h"
+#include "k_room.h"
+
+#define SK_TITLE "OFFCUTS"
+#define SK_ABOUT "Parts cut from the other toys, spliced to one clock. Six lanes, a head you can bend, and an editor that takes away as often as it adds."
+#define SK_NK 4
+#define SK_MEM_FLOATS (KR_SPACE_FLOATS + KR_LOW_FLOATS)
+#define OC_LANES KL_N
+
+enum { G_LESS, G_BEND, G_LID, G_ECHO,    /* the four the renderer turns */
+       G_TEMPO, G_KEY, G_SWING, G_DIRT, G_ETIME, G_AGAIN, G_ETONE, G_ROOM, G_RTIME, G_RTONE, G_HEAD, G_STUT, G_REPT,
+       G_OFTEN, G_LEAST, G_MOST, G_NERVE, G_FADE, G_N };
+enum { L_CUT, L_PHRASE, L_LEVEL, L_SEND, L_ROOM, L_TURN, L_LOOP, L_TRIM, L_EVERY, L_SPLIT, L_LOOSE, L_ACCENT, L_TIE, L_TO, L_OPENS, L_PUSH,
+       L_DAT, L_DEPTH, L_DBARS, L_DSHAPE, L_V, L_N = L_V + K_PROPS };
+#define OC_NV (G_N + OC_LANES * L_N)
+#define OC_ID(lane, p) (G_N + (lane) * L_N + (p))
+
+enum { T_FREE, T_WITH, T_GAPS, T_AFTER, T_NTIE };
+enum { H_STRAIGHT, H_SLANT, H_SINE, H_TEAR, H_NHEAD };
+enum { D_SINE, D_RAMP, D_STEPS, D_WALK, D_NSHAPE };
+enum { MV_EIGHTH = 1, MV_SIXTEENTH = 2, MV_BACK = 4, MV_UNDER = 8, MV_ONLY = 16 };   /* held keys */
+
+typedef struct {                         /* all that a reel is, and all that undo brings back */
+    int16_t v[OC_NV];
+    uint32_t add[OC_LANES], cut[OC_LANES];
+    uint32_t in;                         /* bit: the lane is in */
+} oc_state;
+
+enum { E_NONE, E_OUT, E_IN, E_TRIM, E_BACK, E_SOUND, E_PHRASE, E_TIE, E_UNTIE, E_TURN, E_SHORT, E_LONG, E_HEAD, E_NKIND };
+typedef struct { uint8_t op, lane; int16_t arg; } oc_edit;
+
+typedef struct { int32_t wait; float vel, hz, len; uint8_t deck, col, slide, accent, on; } oc_due;
+#define OC_NDUE 12
+typedef struct {
+    k_state s;
+    float v[K_PROPS], g;                 /* its props as they are now; its level */
+    float amp;                           /* 1; to 0 when the deck is wanted for another cut */
+    uint8_t cut, phrase;                 /* in all the cuts, in all the phrases */
+} oc_deck;
+typedef struct {
+    oc_deck deck[2];
+    uint8_t on, wait_cut;                /* the deck in hand; one is waiting to be laid (1 + its number) */
+    float xf, xf_by;                     /* how much of the handover is done, 0..1, and by how much a 16th */
+    float here, here_to, here_by;        /* how much of it is in */
+    oc_due due[OC_NDUE];
+    float lev, peak, gain, drift, last;  /* how loud it is now, 0..1; of the last tick; the smoothed gain; where the drift is */
+    float glow[16];                      /* the same, by the column it sounded in: the screen's */
+    uint32_t n, swaps, col;
+    int32_t hand;                        /* 16ths a hand still has it for */
+    int32_t since;                       /* 16ths since it last came or went */
+    uint8_t missed[16];                  /* the screen's: 1 it was struck here, 2 trimmed away here, in the bar that is read */
+} oc_lane;
+
+#define OC_UNDO 8
+struct sk_core {
+    oc_state st;
+    oc_lane lane[OC_LANES];
+    k_space sp;
+    k_lowroom low;
+    /* the clock */
+    float next, step_n;                  /* samples until the next 16th; in one */
+    uint32_t g16, pos;                   /* 16ths since the start; samples of the block given out */
+    uint8_t fresh, stopped;
+    float lb[K_TICK], rb[K_TICK], tl[K_TICK], tr[K_TICK], fb[K_TICK], wet[K_TICK], ein[K_TICK], rin[K_TICK], ml[K_TICK], mr[K_TICK];
+    float duck, wet_on;
+    /* the master */
+    p_svf_k lid_k;
+    p_svf lid[2];
+    float lid_hz, env, glue, eout, rout, under;
+    p_dc dc[2];
+    /* moves */
+    uint32_t mv, mv_at;
+    /* the editor */
+    uint8_t ed_on, ed_now;
+    uint32_t anchor, anchor_to, ed_n, ed_bar, seed;   /* the lane that stays, until which bar; edits so far; the bar of the next */
+    oc_edit did, will;
+    uint32_t did_n;                      /* counts edits, a hand's undo too: what the screen looks at */
+    float tide;                          /* how much it wants in now, 0..1 */
+    oc_state undo[OC_UNDO];
+    uint32_t undo_n, undo_i;
+    float lfo;                           /* a slow lean, -1..1 */
+};
+
+extern const k_prop OC_GLOBAL[G_N], OC_LANE[L_V];
+extern const char *const OC_LANE_NAME[OC_LANES];
+#define OC_REELS 8
+extern const char *const OC_REEL[OC_REELS];
+
+const k_prop *oc_prop(const sk_core *c, int id);         /* what value id is; a cut's own props change with the cut */
+const char *oc_word(const sk_core *c, int id, int v);    /* v in words, where it is one of a few. Or 0 */
+int oc_range(const sk_core *c, int id, int hi);          /* its two ends, as they are now */
+void oc_set(sk_core *c, int id, int v);                  /* a hand's. The lane is left alone by the editor for a while */
+void oc_reel(oc_state *s, int reel);                     /* factory reel, written out */
+void oc_load(sk_core *c, const oc_state *s);             /* handed over, in a bar; can be undone */
+void oc_in(sk_core *c, int lane, int in);                /* put in or taken out, now */
+void oc_step(sk_core *c, int lane, int step);            /* a hand on one 16th of its phrase: out if it is there, in if it is not */
+void oc_audition(sk_core *c, int lane);                  /* struck once, now */
+void oc_move(sk_core *c, uint32_t mv);
+void oc_editor(sk_core *c, int on);
+void oc_edit_now(sk_core *c);
+int oc_undo(sk_core *c);
+void oc_stop(sk_core *c, int stop);
+int oc_shows(const sk_core *c, int lane, int step, k_read_t *o);   /* 0 nothing, 1 a hit, 2 one that is trimmed or cut away: this bar */
+float oc_bent(const sk_core *c, int lane);               /* how many 16ths late the head reads it */
+int oc_fits(int cut, int phrase);
+void oc_copy(oc_state *to, const oc_state *from);
+static inline int oc_cut_of(const sk_core *c, int lane) { return k_cut_first(lane) + c->st.v[OC_ID(lane, L_CUT)]; }
+static inline int oc_phrase_of(const sk_core *c, int lane) { return k_phrase_first(lane) + c->st.v[OC_ID(lane, L_PHRASE)]; }
+#endif
