@@ -23,6 +23,14 @@ const float SK_DEF[] = { 0.8f, 0.2f, 0.5f, 0.0f };
     { n ".depth", "%", "HOW FAR IT STRAYS. UNDER 0: THE OTHER WAY", -100, 100, (dep), 0, OF(L) }, \
     { n ".every", "", "HOW LONG ONE TURN OF IT TAKES", 1, 1024, (ev), 0, NEEDS(NA_P(L, V_DEPTH), 0, 45) }, \
     { n ".shape", "", SHAPES, 0, NA_SHAPES - 1, SH_WANDER, 0, NEEDS(NA_P(L, V_DEPTH), 0, 45) }
+/* a layer's loop. h, not, use: what has to be so for a pattern to be one (sixteen of sixteen have no shape) */
+#define LOOP(L, n, len, h, not, use) \
+    { n ".loop", "", "HOW MANY STEPS UNTIL IT STARTS OVER. NOT 16: IT SLIDES PAST THE KICK", 3, 32, (len), 0, NEEDS(h, not, use) }, \
+    { n ".turn", "", "THE SAME HITS, STARTING ELSEWHERE", 0, 31, 0, 0, NEEDS(h, not, use) }, \
+    { n ".accent", "%", "THE LOOP'S FIRST HIT OVER ALL THE OTHERS", 0, 100, 0, 0, OF(L) }, \
+    { n ".run", "", "HOW MANY HITS COME IN A ROW, INSTEAD OF SPREAD OUT", 1, 16, 1, 0, NEEDS(h, not, use) }, \
+    { n ".split", "%", "HOW OFTEN A HIT BREAKS INTO TWO, THREE, FOUR", 0, 100, 0, 0, OF(L) }, \
+    { n ".slip", "", "HOW MANY STEPS THE LOOP SLIDES IN 16 BARS", 0, 16, 0, 0, NEEDS(h, not, use) }
 #define BARS(n) (16 * (n))
 #define TUNE(L, n, def) { n ".tune", "st", "UP OR DOWN, IN SEMITONES", -24, 24, (def), 0, OF(L) }
 
@@ -47,7 +55,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     LAYER(L_INSECTS, "insects", 100, 40),
     TUNE(L_INSECTS, "insects", 0),
     { "insects.length", "ms", "WHERE EACH CLICK IS CUT OFF. SHORT IS DRIER", 1, 80, 12, 0, OF(L_INSECTS) },
-    { "insects.hits", "/8", "HOW MANY OF EVERY EIGHT 16THS CLICK", 1, 8, 5, 0, OF(L_INSECTS) },
+    { "insects.hits", "", "HOW MANY OF ITS LOOP'S STEPS CLICK", 1, 16, 5, 0, OF(L_INSECTS) },
     { "insects.fall", "ms", "HOW FAST A CLICK FADES BEFORE IT IS CUT", 5, 600, 125, 1, OF(L_INSECTS) },
     { "insects.dust", "%", "THE DRY GRIT BETWEEN THE CLICKS", 0, 200, 100, 0, OF(L_INSECTS) },
     { "insects.dust-hits", "/16", "HOW MANY OF EVERY SIXTEEN HAVE GRIT", 1, 16, 13, 0, OF(L_INSECTS) },
@@ -78,7 +86,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "hats.tone", "Hz", "THE HISS'S COLOUR", 1000, 12000, 6500, 0, OF(L_HATS) },
     { "hats.length", "ms", "HOW LONG A SHUT HAT IS", 3, 200, 20, 0, OF(L_HATS) },
     { "hats.open", "ms", "HOW LONG THE OPEN ONE IS", 20, 600, 90, 0, OF(L_HATS) },
-    { "hats.every", "", "THE HAT OPENS ONCE IN THIS MANY HALF BARS", 1, 8, 1, 0, OF(L_HATS) },
+    { "hats.every", "", "THE HAT OPENS ONCE IN THIS MANY TIMES ROUND", 1, 8, 1, 0, OF(L_HATS) },
     { "hats.play", "%", "HOW MANY OF THEM PLAY. THE SAME ONES EACH TIME", 0, 100, 100, 0, OF(L_HATS) },
     { "hats.ring", "%", "FROM A HISS TO A WHISTLE", 0, 100, 10, 0, OF(L_HATS) },
     { "hats.wide", "%", "HOW FAR APART THEY SIT", 0, 100, 40, 0, OF(L_HATS) },
@@ -88,7 +96,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     TUNE(L_WALL, "wall", 0),
     { "wall.length", "ms", "HOW LONG EACH STAB IS", 5, 250, 50, 0, OF(L_WALL) },
     { "wall.drive", "x", "HOW HARD IT IS PUSHED INTO THE WALL", 3, 200, 30, 1, OF(L_WALL) },
-    { "wall.hits", "/16", "HOW MANY OF EVERY SIXTEEN ARE HIT", 1, 16, 16, 0, OF(L_WALL) },
+    { "wall.hits", "", "HOW MANY OF ITS LOOP'S STEPS ARE HIT", 1, 16, 16, 0, OF(L_WALL) },
     { "wall.metal", "%", "THE METAL TICKING ON TOP", 0, 200, 60, 0, OF(L_WALL) },
     { "wall.metal-tone", "Hz", "THE METAL'S PITCH", 300, 8000, 2400, 0, OF(L_WALL) },
     { "wall.metal-length", "ms", "HOW LONG THE METAL RINGS", 1, 120, 10, 0, OF(L_WALL) },
@@ -97,7 +105,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     LAYER(L_REACH, "reach", 100, 30),
     { "reach.cutoff", "Hz", "HOW BRIGHT THE CHORD IS", 80, 6000, 620, 0, OF(L_REACH) },
     { "reach.length", "ms", "HOW FAST EACH PULSE OF IT FADES", 10, 800, 125, 0, OF(L_REACH) },
-    { "reach.hits", "/16", "HOW MANY OF EVERY SIXTEEN PULSE", 1, 16, 11, 0, OF(L_REACH) },
+    { "reach.hits", "", "HOW MANY OF ITS LOOP'S STEPS PULSE", 1, 16, 11, 0, OF(L_REACH) },
     { "reach.gate", "%", "WHERE A PULSE IS CUT, IN PARTS OF A 16TH", 5, 100, 70, 0, OF(L_REACH) },
     { "reach.voices", "", "HOW MANY NOTES: F, C, F, A FLAT, C", 1, 5, 5, 0, OF(L_REACH) },
     TUNE(L_REACH, "reach", 0),
@@ -107,7 +115,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     LAYER(L_TABLA, "tabla", 100, 18),
     TUNE(L_TABLA, "tabla", 0),
     { "tabla.length", "ms", "HOW LONG THE SKIN RINGS", 8, 500, 67, 0, OF(L_TABLA) },
-    { "tabla.hits", "/8", "HOW MANY OF EVERY EIGHT ARE HIT", 1, 8, 5, 0, OF(L_TABLA) },
+    { "tabla.hits", "", "HOW MANY OF ITS LOOP'S STEPS ARE HIT", 1, 16, 5, 0, OF(L_TABLA) },
     { "tabla.bend", "%", "HOW FAR EACH HIT FALLS IN PITCH", 0, 200, 50, 0, OF(L_TABLA) },
     { "tabla.skin", "%", "THE SLAP ON THE FRONT", 0, 200, 70, 0, OF(L_TABLA) },
     { "tabla.notes", "", "HOW MANY PITCHES. THREE AGAINST EIGHT TAKES 24 STEPS", 1, 5, 3, 0, OF(L_TABLA) },
@@ -137,12 +145,17 @@ const sk_par SK_PAR[SK_DEEP] = {
     LAYER(L_MELODY, "melody", 100, 60),
     { "melody.tone", "Hz", "HOW BRIGHT THE NOTES ARE", 150, 6000, 900, 0, OF(L_MELODY) },
     { "melody.length", "ms", "HOW LONG A NOTE RINGS", 20, 2000, 333, 0, OF(L_MELODY) },
-    { "melody.hits", "/8", "HOW MANY OF EVERY EIGHT ARE NOTES", 1, 8, 3, 0, OF(L_MELODY) },
+    { "melody.hits", "", "HOW MANY OF ITS LOOP'S STEPS ARE NOTES", 1, 16, 3, 0, OF(L_MELODY) },
     TUNE(L_MELODY, "melody", 0),
     { "melody.soft", "ms", "HOW SOFTLY A NOTE STARTS", 1, 300, 6, 0, OF(L_MELODY) },
     { "melody.notes", "", "HOW MANY PITCHES IT GOES ROUND", 1, 7, 4, 0, OF(L_MELODY) },
     { "melody.every", "BARS", "PLAYS ONE BAR IN THIS MANY. THE ECHO HAS THE REST", 1, 8, 2, 0, OF(L_MELODY) },
     MOVE(L_MELODY, "melody", MEL_TONE, 18, BARS(5)),
+
+    LOOP(L_INSECTS, "insects", 8, NA_P(L_INSECTS, V_IN), IN_AWAY, IN_HERE), LOOP(L_HATS, "hats", 8, NA_P(L_HATS, V_IN), IN_AWAY, IN_HERE),
+    LOOP(L_WALL, "wall", 16, NA_P(L_WALL, WAL_HITS), 16, 9), LOOP(L_REACH, "reach", 16, NA_P(L_REACH, V_IN), IN_AWAY, IN_HERE),
+    LOOP(L_TABLA, "tabla", 8, NA_P(L_TABLA, V_IN), IN_AWAY, IN_HERE), LOOP(L_DEMBOW, "dembow", 16, NA_P(L_DEMBOW, V_IN), IN_AWAY, IN_HERE),
+    LOOP(L_MELODY, "melody", 8, NA_P(L_MELODY, V_IN), IN_AWAY, IN_HERE),
 };
 
 /* ------------------------------------------------------------------ nights --- */
@@ -165,10 +178,12 @@ static const na_set DRONE[] = {          /* 84, woozy: the notes and the sub are
 static const na_set CLICKS[] = {         /* small dry sounds, a kick on every beat, hardly any notes */
     { G_TEMPO, 130 }, { G_DARK, 18 }, { G_ECHO, 30 }, { G_EBLUR, 10 }, { G_CROWD, 6 }, { G_PACE, 8 },
     { NA_P(L_KICK, KIK_EVERY), 1 }, { NA_P(L_KICK, KIK_LEN), 80 }, { NA_P(L_KICK, KIK_CLICK), 45 }, { NA_P(L_SUB, SUB_CUT), 120 },
-    { NA_P(L_INSECTS, INS_HITS), 7 }, { NA_P(L_INSECTS, INS_LEN), 5 }, { NA_P(L_INSECTS, V_LEVEL), 130 }, { NA_P(L_INSECTS, INS_DHITS), 9 },
+    { NA_P(L_INSECTS, INS_LEN), 5 }, { NA_P(L_INSECTS, V_LEVEL), 130 }, { NA_P(L_INSECTS, INS_DHITS), 9 },
     { NA_P(L_TABLA, TAB_LEN), 25 }, { NA_P(L_TABLA, TAB_NOTES), 5 }, { NA_P(L_WALL, WAL_LEN), 18 }, { NA_P(L_WALL, WAL_MTONE), 1300 },
     { NA_P(L_WALL, WAL_MLEN), 35 }, { NA_P(L_REACH, V_LEVEL), 50 }, { NA_P(L_REACH, REA_GATE), 25 }, { NA_P(L_MELODY, MEL_NOTES), 1 },
     { NA_P(L_MELODY, MEL_LEN), 60 }, { NA_P(L_HATS, HAT_LEN), 9 }, { NA_P(L_HATS, HAT_EVERY), 4 },
+    { NA_Q(L_INSECTS, Q_LOOP), 15 }, { NA_P(L_INSECTS, INS_HITS), 11 }, { NA_Q(L_INSECTS, Q_SPLIT), 12 }, { NA_Q(L_INSECTS, Q_ACCENT), 40 },
+    { NA_Q(L_TABLA, Q_LOOP), 13 }, { NA_P(L_TABLA, TAB_HITS), 6 }, { NA_Q(L_TABLA, Q_RUN), 2 }, { NA_Q(L_TABLA, Q_ACCENT), 50 }, { NA_Q(L_HATS, Q_SPLIT), 15 },
 };
 static const na_set PRESSURE[] = {       /* the wall at home: low, driven, close */
     { G_TEMPO, 122 }, { G_DARK, 28 }, { G_ECHO, 40 }, { G_DUCK, 60 }, { G_CROWD, 7 }, { G_EDAMP, 800 },
@@ -176,6 +191,7 @@ static const na_set PRESSURE[] = {       /* the wall at home: low, driven, close
     { NA_P(L_SUB, SUB_CUT), 200 }, { NA_P(L_WALL, WAL_DRIVE), 90 }, { NA_P(L_WALL, WAL_HITS), 11 }, { NA_P(L_WALL, V_AT), WAL_LEN - V_LEVEL },
     { NA_P(L_WALL, V_DEPTH), 30 }, { NA_P(L_WALL, V_EVERY), BARS(4) }, { NA_P(L_DEMBOW, KIK_EVERY), 1 }, { NA_P(L_DEMBOW, V_LEVEL), 60 },
     { NA_P(L_SOUL, SOU_TUNE), -7 }, { NA_P(L_REACH, REA_TUNE), -12 }, { NA_P(L_REACH, REA_CUT), 380 }, { NA_P(L_MELODY, V_LEVEL), 50 },
+    { NA_Q(L_WALL, Q_LOOP), 15 }, { NA_Q(L_WALL, Q_ACCENT), 45 }, { NA_Q(L_REACH, Q_LOOP), 13 }, { NA_Q(L_REACH, Q_RUN), 3 },
 };
 static const na_set UNDERWATER[] = {     /* everything through the echo, nothing over the surface */
     { G_TEMPO, 112 }, { G_DARK, 38 }, { NA_P(L_HATS, HAT_TONE), 2600 }, { G_ECHO, 82 }, { G_SWING, 25 }, { G_ETIME, 3 }, { G_EDAMP, 1200 }, { G_EBLUR, 100 }, { G_CROWD, 6 }, { G_FADE, 12 }, { G_FAR, 100 },
@@ -199,8 +215,19 @@ int na_night(int n, int p)
 }
 
 /* ------------------------------------------------------------------- dials --- */
-static int kind(int p) { return p < NG ? -1 : (p - NG) % NV; }
-int na_is_every(int p) { return kind(p) == V_EVERY; }
+int na_loops(int l) { return l != L_KICK && l != L_SUB && l != L_SOUL; }
+int na_layer(int p)
+{
+    static const uint8_t OF_ROW[NQL] = { L_INSECTS, L_HATS, L_WALL, L_REACH, L_TABLA, L_DEMBOW, L_MELODY };
+    return p < NG ? -1 : p < NA_SEQ0 ? (p - NG) / NV : OF_ROW[(p - NA_SEQ0) / NQ];
+}
+int na_kind(int p) { return p < NG ? -1 : p < NA_SEQ0 ? (p - NG) % NV : NV + (p - NA_SEQ0) % NQ; }
+int na_hits(int l)
+{
+    static const int8_t V[NL] = { INS_HITS, 0, 0, 0, WAL_HITS, REA_HITS, TAB_HITS, 0, 0, MEL_HITS };
+    return V[l] ? NA_P(l, V[l]) : -1;
+}
+int na_is_every(int p) { return na_kind(p) == V_EVERY; }
 int na_target(int l, int i) { return NA_P(l, V_LEVEL + (i < 0 ? 0 : i >= NA_TARGETS ? NA_TARGETS - 1 : i)); }
 
 static float steps_of(float v)           /* a value's place in dial steps: na_step's as one line of five slopes, and back */
@@ -224,7 +251,7 @@ float na_moved(int p, float v, float by)
 {
     float lo = (float)SK_PAR[p].lo, hi = (float)SK_PAR[p].hi;
     v = p_clamp(of_steps(steps_of(v) + by * (steps_of(hi) - steps_of(lo))), lo, hi);
-    return hi - lo <= 24.0f ? (float)((int)(v - lo + 0.5f)) + lo : v;   /* what is counted moves in whole ones */
+    return hi - lo <= 32.0f ? (float)((int)(v - lo + 0.5f)) + lo : v;   /* what is counted moves in whole ones */
 }
 
 static uint32_t hash(uint32_t a, uint32_t b)
@@ -291,36 +318,96 @@ static int spread(uint32_t i, uint32_t k, uint32_t n)
 
 static uint32_t whole(float v) { return v > 1.0f ? (uint32_t)(v + 0.5f) : 1u; }
 
+/* k of n, r of them in a row each time. 0: nothing here, 2: a run's first, 1: another of it */
+static int bunched(uint32_t i, uint32_t k, uint32_t r, uint32_t n)
+{
+    uint32_t runs, a, d;
+    if (r < 2u)
+        return k >= n ? 2 : 2 * spread(i, k, n);
+    k = k < n ? k : n;
+    runs = (k + r - 1u) / r;
+    for (a = 0; a < runs; a++) {
+        d = i - a * n / runs;            /* (before it: far over r) */
+        if (d < r && a * r + d < k)
+            return d ? 1 : 2;
+    }
+    return 0;
+}
+
+#define LOOP_OF(val, l) whole((val)[NA_Q(l, Q_LOOP)])
+uint32_t na_where(const float *val, int l, uint32_t s, uint32_t *lap)
+{
+    uint32_t n = 16u, unit = 1u;
+    if (na_loops(l)) {
+        n = LOOP_OF(val, l);
+        unit = l == L_DEMBOW ? whole(val[NA_P(l, KIK_EVERY)]) : 1u;
+        s = s / unit + (uint32_t)(val[NA_Q(l, Q_TURN)] + 0.5f) + s * (uint32_t)(val[NA_Q(l, Q_SLIP)] + 0.5f) / 256u;
+    } else
+        s /= 4u;
+    *lap = s / n;
+    return s % n;
+}
+
+/* as bunched(), and 3 for the hat that opens */
+static int what(const float *val, int l, uint32_t i, uint32_t lap)
+{
+    const float *v = val + NA_P(l, 0);
+    uint32_t n = LOOP_OF(val, l), r = whole(val[NA_Q(l, Q_RUN)]);
+    int on;
+    if (l == L_HATS) {                   /* every other step, or as many in runs, less those PLAY leaves out */
+        on = r < 2u ? (i & 1u ? 2 : 0) : i ? bunched(i - 1u, n / 2u, r, n - 1u) : 0;
+        if (!on || (float)(hash(lap % 8u * n + i, 77u) % 100u) >= v[HAT_PLAY])
+            return 0;
+        return i == ((n - 1u) | 1u) - (n & 1u ? 2u : 0u) && lap % whole(v[HAT_EVERY]) == 0 ? 3 : on;
+    }
+    if (l == L_DEMBOW)                   /* three over sixteen: 0, 4 and 10, or as runs from there */
+        return i == 0 || i == 4u || i == 10u ? 2 : r > 1u && ((i < 4u && i < r) || (i > 4u && i < 10u && i - 4u < r) || (i > 10u && i - 10u < r));
+    return bunched(i, whole(val[na_hits(l)]), r, n);
+}
+
+int na_cell(const float *val, int l, uint32_t i, uint32_t lap)
+{
+    int w;
+    if (l == L_KICK || l == L_SOUL || l == L_SUB)
+        return na_on(val, l, 4u * (lap * 16u + i));
+    w = what(val, l, i, lap);
+    return w == 3 ? 2 : w != 0;
+}
+
 int na_on(const float *val, int l, uint32_t s)
 {
     const float *v = val + NA_P(l, 0);
-    uint32_t n;
+    uint32_t i, lap;
     switch (l) {
-    case L_INSECTS: return spread(s, whole(v[INS_HITS]), 8u);
     case L_KICK: return s % (4u * whole(v[KIK_EVERY])) == 0;
     case L_SUB: return s % 16u ? 0 : s / 16u % 4u == 3u ? 2 : 1;
-    case L_HATS:
-        if (!(s & 1u) || (float)(hash(s % 64u, 77u) % 100u) >= v[HAT_PLAY])
-            return 0;
-        return (s & 7u) == 7u && s / 8u % whole(v[HAT_EVERY]) == 0 ? 2 : 1;
-    case L_WALL: return spread(s, whole(v[WAL_HITS]), 16u);
-    case L_REACH: return spread(s, whole(v[REA_HITS]), 16u);
-    case L_TABLA: return spread(s, whole(v[TAB_HITS]), 8u);
-    case L_DEMBOW:                       /* three over sixteen: 0, 4 and 10, each step STRETCH 16ths long */
-        n = whole(v[KIK_EVERY]);
-        if (s % n)
-            return 0;
-        s = s / n % 16u;
-        return s == 0 || s == 4u || s == 10u;
     case L_SOUL: return s % (16u * whole(v[SOU_EVERY])) == 0;
-    default: return s / 16u % whole(v[MEL_EVERY]) == 0 && spread(s, whole(v[MEL_HITS]), 8u);
+    case L_DEMBOW:                       /* each step STRETCH 16ths long */
+        if (s % whole(v[KIK_EVERY]))
+            return 0;
+        break;
+    case L_MELODY:
+        if (s / 16u % whole(v[MEL_EVERY]))
+            return 0;
+        break;
+    default: break;
     }
+    i = na_where(val, l, s, &lap);
+    return na_cell(val, l, i, lap);
+}
+
+float na_loud(const float *val, int l, uint32_t i, uint32_t lap)   /* what ACCENT makes of a hit: the loop's first, a run's first, the rest */
+{
+    float a = 0.01f * val[NA_Q(l, Q_ACCENT)];
+    if (a <= 0.0f || i == (l == L_HATS ? 1u : 0u))
+        return 1.0f;
+    return 1.0f - a * (whole(val[NA_Q(l, Q_RUN)]) > 1u && what(val, l, i, lap) >= 2 ? 0.4f : 0.7f);
 }
 
 int na_cells(const float *val, int l, int *unit)
 {
-    *unit = l == L_KICK || l == L_SUB || l == L_SOUL ? 4 : l == L_DEMBOW ? (int)whole(val[NA_P(l, KIK_EVERY)]) : 1;
-    return l == L_TABLA ? 24 : 16;
+    *unit = l == L_DEMBOW ? (int)whole(val[NA_P(l, KIK_EVERY)]) : na_loops(l) ? 1 : 4;
+    return na_loops(l) ? (int)LOOP_OF(val, l) : 16;
 }
 
 /* --------------------------------------------------------------- the values --- */
@@ -334,7 +421,7 @@ static uint32_t samples(float ms) { return (uint32_t)(0.001f * P_SR * ms + 0.5f)
 static void put(sk_core *c, int p, float v)
 {
     static const float REACH[5] = { 87.3f, 130.8f, 174.6f, 207.7f, 261.6f };
-    int k = kind(p), l, i;
+    int k = na_kind(p), l, i;
     c->val[p] = v;
     if (k < 0) {
         if (p == G_TEMPO) {
@@ -353,7 +440,9 @@ static void put(sk_core *c, int p, float v)
             c->blur = 0.0065f * v;
         return;
     }
-    l = (p - NG) / NV;
+    if (k >= NV)
+        return;                          /* a loop's: read as the steps come */
+    l = na_layer(p);
     switch (l) {
     case L_SUB:
         if (k == SUB_CUT || k == SUB_RES)
@@ -398,7 +487,7 @@ float na_heard(const sk_core *c, int p) { return c->evo[p] != 0.0f ? na_moved(p,
 
 static void stand(sk_core *c, int p)     /* p as it is with what has been done to it */
 {
-    int l = p < NG ? -1 : (p - NG) / NV;
+    int l = na_layer(p);
     if (l >= 0 && c->mv_on[l] == p)
         put(c, p, na_moved(p, c->base[p], c->evo[p] + c->mv[l]));
     else
@@ -491,14 +580,46 @@ static void again(sk_core *c, int l)     /* l is about to come back, and nothing
     for (i = 0; i < sizeof STEP_OF / sizeof STEP_OF[0]; i++) {
         int p = STEP_OF[i].p, by = STEP_OF[i].by[p_rnd(&c->erng) & 3u];
         float dice = p_rndf(&c->erng);
-        if ((p - NG) / NV == l)
+        if (na_layer(p) == l)
             at_once(c, p, dice < e ? part_of(c, p, c->base[p] + (float)by) : 0.0f);
     }
     for (i = 0; i < sizeof PART_OF / sizeof PART_OF[0]; i++) {
         float t = stray(c, 0.01f * (float)PART_OF[i].most);
-        if ((PART_OF[i].p - NG) / NV == l)
+        if (na_layer(PART_OF[i].p) == l)
             at_once(c, PART_OF[i].p, t);
     }
+}
+
+/* another length for l's loop, as full as its dial has it; or, now and then, its own again. 1 if it is another than it was */
+static int reloop(sk_core *c, int l)
+{
+    static const uint8_t LEN[4] = { 13, 15, 11, 14 };
+    int p = NA_Q(l, Q_LOOP), h = na_hits(l), i, other;
+    uint32_t was = LOOP_OF(c->val, l), own = whole(c->base[p]), n = own, dice = p_rnd(&c->erng) & 3u, turns_up = p_chance(&c->erng, 0.017f * c->base[G_EVOLVE]);
+    float e = 0.01f * c->base[G_EVOLVE], a = p_rndf(&c->erng), b = p_rndf(&c->erng), d = p_rndf(&c->erng);
+    if (turns_up)
+        for (i = 0; i < 4; i++) {        /* one that nobody here has */
+            n = LEN[(dice + (uint32_t)i) & 3u];
+            for (other = 0; other < NL; other++)
+                if (other != l && na_loops(other) && c->here_to[other] > 0.5f && LOOP_OF(c->val, other) == n)
+                    break;
+            if (other == NL && n != was)
+                break;
+        }
+    at_once(c, p, part_of(c, p, (float)n));
+    if (h >= 0) {
+        i = (int)(c->base[h] * (float)n / (float)own + 0.5f);
+        at_once(c, h, part_of(c, h, (float)(i < 1 ? 1 : i)));
+    }
+    p = NA_Q(l, Q_ACCENT);               /* so that the ear finds where it starts over */
+    at_once(c, p, part_of(c, p, c->base[p] + (turns_up ? 100.0f * e * (0.5f + 0.6f * a) : 0.0f)));
+    p = NA_Q(l, Q_RUN);
+    at_once(c, p, part_of(c, p, c->base[p] + (b < 0.7f * e ? 1.0f + (float)(dice & 1u) : 0.0f)));
+    p = NA_Q(l, Q_SPLIT);
+    at_once(c, p, part_of(c, p, c->base[p] + (l != L_WALL && l != L_REACH && d < 1.2f * e ? 40.0f * e * a : 0.0f)));
+    p = NA_Q(l, Q_SLIP);
+    at_once(c, p, part_of(c, p, c->base[p] + (l == L_REACH && b > 0.5f ? 8.0f * e * a : 0.0f)));
+    return LOOP_OF(c->val, l) != was;
 }
 
 static void comes_by(sk_core *c, int who)   /* a guest */
@@ -506,6 +627,8 @@ static void comes_by(sk_core *c, int who)   /* a guest */
     static const uint8_t LOOP[4] = { 14, 22, 11, 13 };
     c->guest = (uint8_t)who;
     c->guest_loop = LOOP[p_rnd(&c->erng) & 3u];
+    if (who == GUEST_PIPS)
+        c->guest_loop = (uint8_t)(c->guest_loop + 13u);
     c->g_pan = 1.2f * p_rndf(&c->erng) - 0.6f;
     c->g_to = 1.0f;
 }
@@ -518,7 +641,7 @@ static int turned(sk_core *c, int theme) /* one thing changes; what it was */
 {
     static const int8_t ROOT[6] = { 0, -2, 3, -4, 5, -5 };
     float x, was;
-    int p;
+    int p, l, n;
     switch (theme) {
     case 0:
         x = (float)ROOT[p_rnd(&c->erng) % 6u];
@@ -566,16 +689,26 @@ static int turned(sk_core *c, int theme) /* one thing changes; what it was */
         c->evo_t[NA_P(L_SUB, SUB_DRIVE)] = stray(c, 0.1f);
         c->evo_t[NA_P(L_SUB, SUB_PULL)] = stray(c, 0.12f);
         return NEWS_SUB;
+    case 7:                              /* one of those here turns over at another length */
+        l = (int)(p_rnd(&c->erng) % NL);
+        for (n = 0; n < NL; n++, l = (l + 1) % NL)
+            if (na_loops(l) && l != L_DEMBOW && l != L_WALL && with_night(c, l) && c->here_to[l] > 0.5f)
+                break;
+        if (n == NL || !reloop(c, l))
+            return NEWS_NONE;
+        c->news_l = (uint8_t)l;
+        return NEWS_LOOP;
     default:
         if (c->chaps < 4u || c->g_to > 0.0f || c->g_in > 0.0f || c->val[G_GUEST] <= 0.0f)
             return NEWS_NONE;
-        comes_by(c, p_chance(&c->erng, 0.5f) ? GUEST_PIPE : GUEST_DRIP);
-        return c->guest == GUEST_PIPE ? NEWS_PIPE : NEWS_DRIP;
+        comes_by(c, GUEST_PIPE + (int)(p_rnd(&c->erng) % 3u));
+        return c->guest == GUEST_PIPE ? NEWS_PIPE : c->guest == GUEST_DRIP ? NEWS_DRIP : NEWS_PIPS;
     }
 }
 
 static void chapters(sk_core *c)         /* each bar's start */
 {
+    static const uint8_t THEME[10] = { 0, 7, 1, 2, 7, 3, 4, 7, 5, 6 };
     uint32_t len = whole(c->val[G_CHAPTER]);
     int n;
     if (c->val[G_NIGHT] < 0.5f || c->base[G_EVOLVE] < 0.5f) {
@@ -593,8 +726,8 @@ static void chapters(sk_core *c)         /* each bar's start */
         tell(c, NEWS_ALONE);
     }
     for (n = p_chance(&c->erng, 0.01f * c->base[G_EVOLVE]) ? 2 : 1; n; n--) {   /* the themes in turn, now and then one is passed over */
-        c->theme = (uint8_t)((c->theme + 1u + (p_rnd(&c->erng) & 1u)) % 7u);
-        tell(c, turned(c, c->theme));
+        c->theme = (uint8_t)((c->theme + 1u + (p_rnd(&c->erng) & 1u)) % 10u);
+        tell(c, turned(c, THEME[c->theme]));
     }
 }
 
@@ -618,6 +751,19 @@ static void knock(sk_core *c, uint32_t s)
     uint32_t at = s % c->guest_loop, lap = s / c->guest_loop;
     float hz, v;
     int i;
+    if (c->guest == GUEST_PIPS) {        /* SINE WALL's: a few in a row, another number and another length each time */
+        if (c->g_in <= 0.01f || at >= 2u + hash(lap, 5u) % 5u)
+            return;
+        c->guest_n++;
+        c->g_bend = 0.0f;
+        for (i = 0; i < 4; i++)
+            c->g_amp[i] = 0.0f;
+        c->g_ph[0] = 0;
+        c->g_inc[0] = p_hz(698.5f * semis(c->root + (hash(lap, 6u) & 1u ? 7.0f : 0.0f)));
+        c->g_amp[0] = 0.7f * c->g_in;
+        c->g_d[0] = p_fall(0.008f + 0.0002f * (float)(hash(lap, 7u) % 100u) * (float)(1u + at));
+        return;
+    }
     if (c->g_in <= 0.01f || !(at == 0 || at == 3u || (at == 8u && lap % 3u)) || (c->guest == GUEST_PIPE && at == 3u && lap % 2u))
         return;
     v = c->g_in * (at ? 0.6f : 1.0f);
@@ -664,12 +810,12 @@ void sk_deep(sk_core *c, int p, int v)
     if ((float)v != c->base[p])
         c->evo[p] = c->evo_t[p] = 0.0f;  /* what a hand sets is what it is */
     c->base[p] = p_clamp((float)v, (float)SK_PAR[p].lo, (float)SK_PAR[p].hi);
-    k = kind(p);
-    if (k < 0 || c->mv_on[(p - NG) / NV] != p)
+    k = na_kind(p);
+    if (k < 0 || c->mv_on[na_layer(p)] != p)
         put(c, p, na_heard(c, p));
     if (k != V_IN)
         return;
-    l = (p - NG) / NV;                   /* a hand: at once, part of the way, and all of it within a bar */
+    l = na_layer(p);                     /* a hand: at once, part of the way, and all of it within a bar */
     if (v == IN_HERE || v == IN_AWAY) {
         float to = v == IN_HERE ? 1.0f : 0.0f;
         if (to != c->here_to[l])
@@ -699,6 +845,8 @@ static void send_to(sk_core *c, int l, int in)
         return;
     if (in && c->stage >= NFIRST && c->here[l] <= 0.0f)
         again(c, l);
+    if (in && na_loops(l) && l != L_DEMBOW && c->here[l] <= 0.0f && c->base[G_EVOLVE] > 0.5f)
+        reloop(c, l);
     c->here_to[l] = in ? 1.0f : 0.0f;
     c->here_d[l] = (float)NA_CTRL / (4.0f * c->beat_s * P_SR * (float)whole(c->val[G_FADE]));
     c->since[l] = c->bar;
@@ -860,14 +1008,87 @@ static na_ping *ping(na_ping *g, float hz, float d, float pan)
     return g;
 }
 
-static void strike(sk_core *c, uint32_t s)
+static void hit(sk_core *c, int l, uint32_t s, int on, float vel)   /* one layer, as loud as vel */
 {
     static const float CLICK[4] = { 1047.0f, 1245.0f, 1568.0f, 2093.0f }, TABLA[5] = { 180.0f, 240.0f, 320.0f, 213.0f, 285.0f };
     static const float SOUL[4] = { 65.4f, 98.0f, 130.8f, 155.6f };
     static const float MEL[7] = { 261.6f, 311.1f, 392.0f, 523.3f, 466.2f, 233.1f, 349.2f };
     na_ping *g;
     uint32_t i;
-    int l, on, was;
+    const float *v = c->val + NA_P(l, 0);
+    int was;
+    switch (l) {
+    case L_INSECTS:
+        i = s & 3u;
+        g = ping(&c->ins, CLICK[i] * semis(v[INS_TUNE] + c->root), p_fall(0.0001f * v[INS_FALL]), side(s, 1u, v[INS_WIDE]));
+        g->len = samples(v[INS_LEN]);
+        g->amp = vel;
+        mark(c, l, (int)i, g->pan);
+        break;
+    case L_KICK:
+        hit_kick(c, &c->kik, l, vel);
+        c->duck = 1.0f;
+        mark(c, l, 0, 0.0f);
+        break;
+    case L_DEMBOW:                   /* where the kick lands too, it steps back: two of them would be twice as loud */
+        was = na_on(c->val, L_KICK, s);
+        hit_kick(c, &c->dem, l, vel * (was ? mix(0.9f, 0.4f, c->here[L_KICK]) : 0.9f));
+        mark(c, l, 0, 0.0f);
+        break;
+    case L_SUB:
+        mark(c, l, on - 1, 0.0f);
+        break;
+    case L_HATS:
+        c->hat = vel * (on == 2 ? 0.8f : (s & 7u) == 5u ? 1.0f : (s & 7u) == 1u ? 0.8f : 0.6f);
+        c->hat_d = p_fall(0.001f * v[on == 2 ? HAT_OPEN : HAT_LEN]);
+        c->hat_pan = side(s, 2u, v[HAT_WIDE]);
+        mark(c, l, on - 1, c->hat_pan);
+        break;
+    case L_WALL:
+        c->wal_ph = 0;
+        c->wal = vel;
+        c->wal_d = p_fall(0.001f * v[WAL_LEN]);
+        mark(c, l, 0, 0.0f);
+        break;
+    case L_REACH:
+        c->rea = vel;
+        c->rea_d = p_fall(0.001f * v[REA_LEN]);
+        c->rea_n = (uint32_t)(0.01f * v[REA_GATE] * 0.25f * c->beat_s * P_SR);
+        mark(c, l, 0, 0.0f);
+        break;
+    case L_TABLA:
+        i = s % whole(v[TAB_NOTES]);
+        g = ping(&c->tab[c->tab_i++ % 3u], TABLA[i % 5u] * semis(v[TAB_TUNE]), p_fall(0.001f * v[TAB_LEN]), side(i, 5u, v[TAB_WIDE]));
+        g->bend = 0.01f * v[TAB_BEND];
+        g->bd = p_fall(0.0333f);
+        g->noise = 0.005f * v[TAB_SKIN] * vel;
+        g->amp = vel;
+        g->nd = p_fall(0.0125f);
+        mark(c, l, (int)i, g->pan);
+        break;
+    case L_SOUL:
+        i = s / (16u * whole(v[SOU_EVERY])) % 4u;
+        g = ping(&c->sol[c->sol_i++ % 2u], SOUL[i] * semis(v[SOU_TUNE] + c->root), 1.0f / (0.001f * v[SOU_FADE] * P_SR + 1.0f), 0.0f);
+        g->len = (uint32_t)(4.0f * (float)whole(v[SOU_EVERY]) * c->beat_s * P_SR);
+        g->ak = 1.0f / (0.001f * v[SOU_ATT] * P_SR + 1.0f);
+        mark(c, l, (int)i, 0.0f);
+        break;
+    default:                         /* the melody */
+        i = s % whole(v[MEL_NOTES]);
+        g = ping(&c->mel[c->mel_i++ % 3u], MEL[i % 7u] * semis(v[MEL_TUNE] + c->root), p_fall(0.001f * v[MEL_LEN]), 0.6f * na_shape(SH_WANDER, s, 176u, 0.0f, 9u));
+        g->amp = vel;
+        g->ph = 1u << 30;            /* from the middle of its rise: no step at the start */
+        g->ak = 1.0f / (0.001f * v[MEL_SOFT] * P_SR);
+        mark(c, l, (int)i, g->pan);
+        break;
+    }
+}
+
+static void strike(sk_core *c, uint32_t s)
+{
+    uint32_t dice;
+    uint32_t cell, lap;
+    int l, on;
     c->s16 = s;
     if (s % 16u == 0) {
         c->bar = s / 16u;
@@ -891,68 +1112,32 @@ static void strike(sk_core *c, uint32_t s)
         }
         if (!on)
             continue;
-        switch (l) {
-        case L_INSECTS:
-            i = s & 3u;
-            g = ping(&c->ins, CLICK[i] * semis(v[INS_TUNE] + c->root), p_fall(0.0001f * v[INS_FALL]), side(s, 1u, v[INS_WIDE]));
-            g->len = samples(v[INS_LEN]);
-            mark(c, l, (int)i, g->pan);
-            break;
-        case L_KICK:
-            hit_kick(c, &c->kik, l, 1.0f);
-            c->duck = 1.0f;
-            mark(c, l, 0, 0.0f);
-            break;
-        case L_DEMBOW:                   /* where the kick lands too, it steps back: two of them would be twice as loud */
-            was = na_on(c->val, L_KICK, s);
-            hit_kick(c, &c->dem, l, was ? mix(0.9f, 0.4f, c->here[L_KICK]) : 0.9f);
-            mark(c, l, 0, 0.0f);
-            break;
-        case L_SUB:
-            mark(c, l, on - 1, 0.0f);
-            break;
-        case L_HATS:
-            c->hat = on == 2 ? 0.8f : (s & 7u) == 5u ? 1.0f : (s & 7u) == 1u ? 0.8f : 0.6f;
-            c->hat_d = p_fall(0.001f * v[on == 2 ? HAT_OPEN : HAT_LEN]);
-            c->hat_pan = side(s, 2u, v[HAT_WIDE]);
-            mark(c, l, on - 1, c->hat_pan);
-            break;
-        case L_WALL:
-            c->wal_ph = 0;
-            c->wal = 1.0f;
-            c->wal_d = p_fall(0.001f * v[WAL_LEN]);
-            mark(c, l, 0, 0.0f);
-            break;
-        case L_REACH:
-            c->rea = 1.0f;
-            c->rea_d = p_fall(0.001f * v[REA_LEN]);
-            c->rea_n = (uint32_t)(0.01f * v[REA_GATE] * 0.25f * c->beat_s * P_SR);
-            mark(c, l, 0, 0.0f);
-            break;
-        case L_TABLA:
-            i = s % whole(v[TAB_NOTES]);
-            g = ping(&c->tab[c->tab_i++ % 3u], TABLA[i % 5u] * semis(v[TAB_TUNE]), p_fall(0.001f * v[TAB_LEN]), side(i, 5u, v[TAB_WIDE]));
-            g->bend = 0.01f * v[TAB_BEND];
-            g->bd = p_fall(0.0333f);
-            g->noise = 0.005f * v[TAB_SKIN];
-            g->nd = p_fall(0.0125f);
-            mark(c, l, (int)i, g->pan);
-            break;
-        case L_SOUL:
-            i = s / (16u * whole(v[SOU_EVERY])) % 4u;
-            g = ping(&c->sol[c->sol_i++ % 2u], SOUL[i] * semis(v[SOU_TUNE] + c->root), 1.0f / (0.001f * v[SOU_FADE] * P_SR + 1.0f), 0.0f);
-            g->len = (uint32_t)(4.0f * (float)whole(v[SOU_EVERY]) * c->beat_s * P_SR);
-            g->ak = 1.0f / (0.001f * v[SOU_ATT] * P_SR + 1.0f);
-            mark(c, l, (int)i, 0.0f);
-            break;
-        default:                         /* the melody */
-            i = s % whole(v[MEL_NOTES]);
-            g = ping(&c->mel[c->mel_i++ % 3u], MEL[i % 7u] * semis(v[MEL_TUNE] + c->root), p_fall(0.001f * v[MEL_LEN]), 0.6f * na_shape(SH_WANDER, s, 176u, 0.0f, 9u));
-            g->ph = 1u << 30;            /* from the middle of its rise: no step at the start */
-            g->ak = 1.0f / (0.001f * v[MEL_SOFT] * P_SR);
-            mark(c, l, (int)i, g->pan);
-            break;
+        if (!na_loops(l)) {
+            hit(c, l, s, on, 1.0f);
+            continue;
         }
+        cell = na_where(c->val, l, s, &lap);
+        c->due[l].vel = na_loud(c->val, l, cell, lap);
+        hit(c, l, s, on, c->due[l].vel);
+        dice = hash(s, 100u + (uint32_t)l);
+        c->due[l].n = (float)(dice % 100u) < v[NA_Q(l, Q_SPLIT) - NA_P(l, 0)] ? (uint8_t)(1u + (dice >> 12) % 3u) : 0;
+        if (c->due[l].n) {
+            c->due[l].s = s;
+            c->due[l].gap = c->due[l].wait = (int32_t)(0.25f * c->beat_s * P_SR / (float)(c->due[l].n + 1u));
+        }
+    }
+}
+
+static void splits(sk_core *c)           /* a tick: the rest of a hit that broke, each softer */
+{
+    int l;
+    for (l = 0; l < NL; l++) {
+        if (!c->due[l].n || (c->due[l].wait -= (int32_t)NA_CTRL) > 0)
+            continue;
+        c->due[l].n--;
+        c->due[l].wait += c->due[l].gap;
+        c->due[l].vel *= 0.72f;
+        hit(c, l, c->due[l].s, 1, c->due[l].vel);
     }
 }
 
@@ -995,6 +1180,7 @@ static void tick(sk_core *c)
         c->send[l] = 0.01f * X(l, V_SEND) * (1.0f + 1.5f * far * (1.0f - h));
     }
     glide(c);
+    splits(c);
     c->g_in += p_clamp(c->g_to - c->g_in, -1.0f, 1.0f) * (float)NA_CTRL / (16.0f * c->beat_s * P_SR);   /* in and out over some bars */
     c->g_in = c->g_in < 0.004f && c->g_to <= 0.0f ? 0.0f : c->g_in;
     c->sub_hz += (c->sub_to - c->sub_hz) * c->sub_k;

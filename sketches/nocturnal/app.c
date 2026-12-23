@@ -6,6 +6,8 @@
  *   BLACK 1..3    while held: drown it, thin it, smear it into the echo.   The last: back to before the night was changed
  *   SELECT        picks a layer (SEL steps on);  ALGO: how many the tide brings;  PRESET: walks the six nights as they came
  *   HOME ENV LFO FX   one page each, for the picked layer: its first four values, its other four, what moves it, its echo
+ *   SEQ           two pages: hits, loop, turn, accent, then run, split, slip. The picture there is every loop, each as long as it is
+ *                 and with its own playhead, over the kick's bar; it stays when the hands are gone
  *   GLO           five pages, one after the other: speed, the tide, how it evolves, the echo, what is changed
  * What EVOLVE has done to a value is on its dial, the number in amber; a hand turning it goes on from there, and SAVE keeps it so.
  *   EDIT          the picked layer alone;  PLAY: the tide stands still, and again: it has every layer back
@@ -39,14 +41,16 @@ static struct {
     int16_t base[NSLOT];                 /* which of the core's each was made from */
     int16_t slot[NSLOT][NP];
 } set;
-#define NG_1 13                          /* the values of the whole there were in the first two builds: theirs still load */
-#define NP_1 (NP - NG + NG_1)
+/* what earlier builds kept still loads: two of them had 13 values of the whole and no loops, one had all but the loops */
+#define NG_1 13
+#define NP_1 (NA_SEQ0 - NG + NG_1)
+#define NP_2 NA_SEQ0
 
 /* ------------------------------------------------------------------- pages --- */
-enum { S_HOME, S_ENV, S_LFO, S_FX, S_GLO, NSECT };
+enum { S_HOME, S_ENV, S_LFO, S_FX, S_SEQ, S_GLO, NSECT };
 enum { GLO_SPEED, GLO_TIDE, GLO_EVOLVE, GLO_ECHO, GLO_CHANGED, NGLO };
-static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_ENV, B_LFO, B_FX, B_GLO };
-static const char *const SECT[NSECT] = { "HOME", "ENV", "LFO", "FX", "GLO" };
+static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_ENV, B_LFO, B_FX, B_SEQ, B_GLO };
+static const char *const SECT[NSECT] = { "HOME", "ENV", "LFO", "FX", "SEQ", "GLO" };
 static const char *const GLO[NGLO] = { "SPEED", "THE TIDE", "EVOLVE", "THE ECHO", "CHANGED" };
 static const char *const LAYER_OF[NL] = { "INSECTS", "KICK", "SUB", "HATS", "WALL", "REACH", "TABLA", "DEMBOW", "SOUL", "MELODY" };
 static const char *const SHORT[NL] = { "INS", "KIK", "SUB", "HAT", "WAL", "REA", "TAB", "DEM", "SOU", "MEL" };
@@ -61,7 +65,7 @@ static const uint8_t RGB_OF[NL][3] = {   /* the script's palettes: insects, body
 enum { SCR_PAGE, SCR_SAVE };
 #define NEV 16
 static struct {
-    int32_t layer, sect, glo, list, scr;
+    int32_t layer, sect, glo, seq, list, scr;
     uint32_t btn, keys;
     int32_t held;                        /* the layer whose key is down, or -1 */
     uint32_t held_at, hand_at;           /* the last time anything was touched */
@@ -81,15 +85,22 @@ static struct {
 } ui;
 
 static int hold_in(int p, int v) { return v < SK_PAR[p].lo ? SK_PAR[p].lo : v > SK_PAR[p].hi ? SK_PAR[p].hi : v; }
-static int layer_of(int p) { return p < NG ? -1 : (p - NG) / NV; }
-static int kind_of(int p) { return p < NG ? -1 : (p - NG) % NV; }
+static int layer_of(int p) { return na_layer(p); }
+static int kind_of(int p) { return na_kind(p); }
 
 /* the value on dial k of the page that is open, or -1 */
 static int dial(int k)
 {
-    static const uint8_t V[S_GLO][4] = { { V_LEVEL, V_A, V_B, V_C }, { V_D, V_E, V_F, V_G }, { V_AT, V_DEPTH, V_EVERY, V_SHAPE }, { V_SEND, 0, 0, 0 } };
+    static const uint8_t V[S_SEQ][4] = { { V_LEVEL, V_A, V_B, V_C }, { V_D, V_E, V_F, V_G }, { V_AT, V_DEPTH, V_EVERY, V_SHAPE }, { V_SEND, 0, 0, 0 } };
     if (ui.sect == S_GLO)
         return ui.glo == GLO_CHANGED || GLO_P[ui.glo][k] == 255 ? -1 : GLO_P[ui.glo][k];
+    if (ui.sect == S_SEQ) {
+        static const uint8_t Q[2][4] = { { 0, Q_LOOP, Q_TURN, Q_ACCENT }, { Q_RUN, Q_SPLIT, Q_SLIP, 0 } };
+        int l = ui.layer, q = Q[ui.seq][k];
+        if (!na_loops(l))                /* these keep the bar */
+            return k ? -1 : NA_P(l, l == L_KICK ? KIK_EVERY : l == L_SUB ? SUB_STEP : SOU_EVERY);
+        return q ? NA_Q(l, q) : k ? -1 : l == L_HATS ? NA_P(l, HAT_PLAY) : l == L_DEMBOW ? NA_P(l, KIK_EVERY) : na_hits(l);
+    }
     if (ui.sect == S_FX && k)
         return k == 1 ? G_ETIME : k == 2 ? G_ECHO : G_DARK;
     return NA_P(ui.layer, V[ui.sect][k]);
@@ -104,14 +115,15 @@ static int stands(int p)
 
 static int set_load(void)
 {
-    int size = plat_store_size(OBJ_SETTINGS), old = (int)sizeof set - 2 * NSLOT * (NP - NP_1), k, p;
+    int size = plat_store_size(OBJ_SETTINGS), n = NP - ((int)sizeof set - size) / (2 * NSLOT), k, p;
     int16_t *all = set.slot[0];
-    if ((size != (int)sizeof set && size != old) || plat_store_load(OBJ_SETTINGS, &set, sizeof set) != size || set.magic != SET_MAGIC)
+    if (size != (int)sizeof set - 2 * NSLOT * (NP - n) || (n != NP && n != NP_1 && n != NP_2) || plat_store_load(OBJ_SETTINGS, &set, sizeof set) != size || set.magic != SET_MAGIC)
         return 0;
-    if (size == old)                     /* spread out in place, from the end */
-        for (k = NSLOT - 1; k >= 0; k--)
-            for (p = NP - 1; p >= 0; p--)
-                set.slot[k][p] = p >= NG ? all[k * NP_1 + p - NG + NG_1] : p >= NG_1 ? (int16_t)SK_PAR[p].def : all[k * NP_1 + p];
+    for (k = NSLOT - 1; k >= 0 && n != NP; k--)   /* spread out in place, from the end */
+        for (p = NP - 1; p >= 0; p--) {
+            int from = n == NP_2 || p < NG_1 ? p : p < NG ? NP : p - NG + NG_1;
+            set.slot[k][p] = from < n && p < NA_SEQ0 ? all[k * n + from] : (int16_t)SK_PAR[p].def;
+        }
     return 1;
 }
 
@@ -281,6 +293,8 @@ static char *put_value(char *b, int p, int v)
     if (p == NA_P(L_KICK, KIK_EVERY))
         return put_bars(b, 4 * v);
     b = put_n(b, v, SK_PAR[p].dec);
+    if (l >= 0 && p == na_hits(l))       /* of so many steps */
+        return put_n(put_s(b, " OF "), stands(NA_Q(l, Q_LOOP)), 0);
     if (*u && *u != '/')
         *b++ = ' ';
     b = put_s(b, u);
@@ -435,6 +449,8 @@ static void button(int b)
                 }
             } else if (k == S_GLO)
                 ui.glo = GLO_SPEED;
+            else if (k == S_SEQ)
+                ui.seq = ui.sect == S_SEQ && ui.scr == SCR_PAGE && na_loops(ui.layer) && !ui.seq;
             ui.sect = k;
             ui.scr = SCR_PAGE;
             ui.turned = -1;
@@ -493,7 +509,10 @@ static void turn(int p, int32_t e)
     char t[48], u[24];
     ui.scr = SCR_PAGE;
     if (p < 0) {
-        note("NO DIAL HERE. GLO GOES ON", "");
+        if (ui.sect == S_SEQ && !na_loops(ui.layer))
+            note(LAYER_OF[ui.layer], " KEEPS THE BAR. IT HAS NO LOOP");
+        else
+            note("NO DIAL HERE. ", ui.sect == S_SEQ ? "SEQ GOES ON" : "GLO GOES ON");
         return;
     }
     if (p == ui.spun && plat_ms() - ui.spun_at > 150u)
@@ -809,15 +828,50 @@ static void scene(int32_t h)
 /* the picked layer's pattern, a cell a 16th (or a beat, where it is slower): what is struck, and where it is now */
 static void draw_steps(int32_t y)
 {
-    int l = ui.layer, unit, n = na_cells(core.val, l, &unit), i, w = 220 / n;
-    int now = (int)(core.s16 / (uint32_t)unit % (uint32_t)n);
-    uint32_t loop = core.s16 - core.s16 % (uint32_t)(n * unit);   /* (some take more than one row of cells to come round) */
+    int l = ui.layer, unit, n = na_cells(core.val, l, &unit), i, w = 220 / n, now;
+    uint32_t lap;
+    now = (int)na_where(core.val, l, core.s16, &lap);
     cv_rect(0, y - 3, 240, 11, C_BLACK);
     for (i = 0; i < n; i++) {
-        int on = na_on(core.val, l, loop + (uint32_t)(i * unit));
+        int on = na_cell(core.val, l, (uint32_t)i, lap);
         cv_rect(V_X0 + i * w, y, w - 2, 5, on ? solid(ink_of(l, i == now ? 1.0f : on == 2 ? 0.75f : 0.5f)) : i == now ? C_GRAY : C_LINE);
         if (i == now)
             cv_rect(V_X0 + i * w, y + 6, w - 2, 1, C_WHITE);
+    }
+}
+
+/* every loop, a cell a step and all cells as wide, so that a longer loop is longer: how they come round apart is what there is to see.
+ * As high as it is loud (ACCENT); the white line under each is where it is now */
+static void draw_loops(void)
+{
+    static const uint8_t ROW[1 + NQL] = { L_KICK, L_INSECTS, L_HATS, L_WALL, L_REACH, L_TABLA, L_DEMBOW, L_MELODY };
+    int r, i, n, unit, w, most = 16;
+    for (r = 0; r <= NQL; r++) {
+        n = na_cells(core.val, ROW[r], &unit);
+        most = n > most ? n : most;
+    }
+    w = 200 / most;
+    for (r = 0; r <= NQL; r++) {
+        int l = ROW[r], mine = l == ui.layer, now;
+        int32_t y = 3 + 13 * r;
+        uint32_t lap;
+        float a = 0.16f + 0.5f * core.here[l];
+        n = na_cells(core.val, l, &unit);
+        now = l == L_KICK ? (int)(core.s16 % 16u) : (int)na_where(core.val, l, core.s16, &lap);
+        cv_text(mine ? 8 : 6, y - 1, &FONT_T, SHORT[l], mine ? C_WHITE : solid(ink_of(l, comes(l) ? 0.9f : 0.4f)));
+        if (mine)
+            cv_rect(2, y, 3, 9, C_WHITE);
+        for (i = 0; i < n; i++) {
+            int32_t x = 34 + i * w, h;
+            int on = l == L_KICK ? na_on(core.val, l, core.s16 - core.s16 % 16u + (uint32_t)i) : na_cell(core.val, l, (uint32_t)i, lap);
+            h = on && l != L_KICK ? near(8.0f * na_loud(core.val, l, (uint32_t)i, lap)) : 8;
+            if (on)
+                cv_rect(x, y + 8 - h, w - 1, h, solid(ink_of(l, i == now ? 0.3f + 0.7f * core.here[l] : a)));
+            else
+                cv_rect(x, y + 6, w - 1, 2, C_LINE);
+            if (i == now)
+                cv_rect(x, y + 9, w - 1, 2, C_WHITE);
+        }
     }
 }
 
@@ -834,6 +888,8 @@ static void draw_head(void)
         put_s(t, SECT[k]);
         if (k == S_GLO && on)
             put_n(put_s(put_n(put_s(put_s(t, SECT[k]), " "), ui.glo + 1, 0), "/"), NGLO, 0);
+        if (k == S_SEQ && on && na_loops(ui.layer))
+            put_s(put_n(put_s(put_s(t, SECT[k]), " "), ui.seq + 1, 0), "/2");
         x -= text_w(&FONT_T, t);
         if (on)
             cv_rect(x - 3, 1, text_w(&FONT_T, t) + 5, 14, C_GRAY);
@@ -897,12 +953,15 @@ static void put_tide(char *b)
 {
     static const char *const NEWS[] = { "", "EVERY NOTE MOVES. THE ROOT IS ", "THE KICK COMES EVERY ", "IT GETS DARKER", "IT OPENS UP A LITTLE", "THE ECHO SWELLS",
         "THE ECHO DRIES UP", "FEWER LAYERS FOR A WHILE", "MORE LAYERS FOR A WHILE", "THE SUB CHANGES SHAPE", "SOMEONE KNOCKS ON A FAR PIPE", "SOMETHING DRIPS NEXT DOOR",
-        "THE VISITOR LEAVES" };
+        "THE VISITOR LEAVES", "PIPS NEXT DOOR, A FEW IN A ROW", "" };
     static const char *const NOTE[12] = { "F", "G FLAT", "G", "A FLAT", "A", "B FLAT", "B", "C", "D FLAT", "D", "E FLAT", "E" };
     int l, n = core.next_l;
     uint32_t in = core.next_bar - core.bar;
     if (news()) {
         b = put_s(b, NEWS[news()]);
+        if (news() == NEWS_LOOP)         /* "TABLA STARTS OVER EVERY 13 STEPS NOW" */
+            put_s(put_n(put_s(put_s(b, LAYER_OF[core.news_l]), core.news_l == L_HATS || core.news_l == L_INSECTS ? " START OVER EVERY " : " STARTS OVER EVERY "),
+                        stands(NA_Q(core.news_l, Q_LOOP)), 0), " STEPS");
         if (news() == NEWS_ROOT)
             put_s(b, NOTE[((int)(core.root + 24.5f)) % 12]);
         if (news() == NEWS_KICK)
@@ -1034,8 +1093,12 @@ static void draw_low(void)
                 put_s(put_s(t, "GLO AGAIN: "), GLO[(ui.glo + 1) % NGLO]);
         } else if (want_solo)
             put_s(put_s(t, LAYER_OF[want_solo - 1]), " ALONE. EDIT: ALL OF THEM");
+        else if (ui.sect == S_SEQ && !na_loops(ui.layer))
+            put_s(put_s(t, LAYER_OF[ui.layer]), " KEEPS THE BAR. THE LOOPS SLIDE PAST");
+        else if (ui.sect == S_SEQ)
+            put_s(t, ui.seq ? "SEQ AGAIN: HITS, LOOP, TURN, ACCENT" : "SEQ AGAIN: RUN, SPLIT, SLIP");
         else if (news())
-            put_s(t, "IT EVOLVES BY ITSELF. GLO 3: HOW MUCH");
+            put_s(t, news() == NEWS_LOOP ? "IT EVOLVES BY ITSELF. SEQ SHOWS THE LOOPS" : "IT EVOLVES BY ITSELF. GLO 3: HOW MUCH");
         else if (want[G_NIGHT] && leaving() >= 0)
             put_s(put_n(put_s(t, "THE TIDE DID THAT, NOT YOU. KEY "), leaving() + 1, 0), " KEEPS IT");
         else if (want[NA_P(ui.layer, V_IN)] != IN_NIGHT)
@@ -1112,9 +1175,13 @@ static void draw_top(void)
         draw_list();
     else {
         cv_band(H_HEAD, H_PIC);
-        scene(H_PIC - 10);
-        if (ui.sect != S_GLO)
-            draw_steps(H_PIC - 8);
+        if (ui.sect == S_SEQ)
+            draw_loops();
+        else {
+            scene(H_PIC - 10);
+            if (ui.sect != S_GLO)
+                draw_steps(H_PIC - 8);
+        }
         cv_band(0, H_HEAD + H_PIC);
     }
     draw_head();
@@ -1165,7 +1232,7 @@ void app_frame(void)
         ui.note[0] = 0;
         ui.redraw = 1;
     }
-    full = now - ui.hand_at > IDLE_MS && ui.scr == SCR_PAGE && !(ui.sect == S_GLO && ui.glo == GLO_CHANGED);
+    full = now - ui.hand_at > IDLE_MS && ui.scr == SCR_PAGE && ui.sect != S_SEQ && !(ui.sect == S_GLO && ui.glo == GLO_CHANGED);
     if (full != ui.full) {
         ui.full = (uint8_t)full;
         ui.redraw = 1;
@@ -1246,18 +1313,20 @@ int app_expect(const char *what, int *got)
         for (*got = 0, l = 0; l < NL; l++)
             *got += core.here_to[l] > 0.5f;
     } else if (!strcmp(what, "reach")) {
-        int was[3] = { ui.layer, ui.sect, ui.glo }, n = 0, k;
+        int was[4] = { ui.layer, ui.sect, ui.glo, ui.seq }, n = 0, k;
         static uint8_t has[NP];
         has[G_NIGHT] = 1;
         for (ui.layer = 0; ui.layer < NL; ui.layer++) {
             has[NA_P(ui.layer, V_IN)] = 1;
             for (ui.sect = 0; ui.sect < NSECT; ui.sect++)
-                for (ui.glo = 0; ui.glo < NGLO; ui.glo++)
+                for (ui.glo = 0; ui.glo < NGLO; ui.glo++) {
+                    ui.seq = ui.glo & 1;
                     for (k = 0; k < 4; k++)
                         if (dial(k) >= 0)
                             has[dial(k)] = 1;
+                }
         }
-        ui.layer = was[0], ui.sect = was[1], ui.glo = was[2];
+        ui.layer = was[0], ui.sect = was[1], ui.glo = was[2], ui.seq = was[3];
         for (p = 0; p < NP; p++)
             n += has[p];
         *got = n;

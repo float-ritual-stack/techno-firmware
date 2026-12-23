@@ -3,7 +3,7 @@
 # picture takes the screen when nobody's hands are on it, every value can be reached, nothing clips.
 wait 2500
 expect sound 1
-expect reach 156
+expect reach 198
 expect base 0
 expect changed 0
 expect here 1
@@ -243,9 +243,45 @@ shot strayed.png
 expect clips 0
 expect bad 0
 expect chapters 8
-expect strayed 10
+expect strayed 31
 # and another night starts as it is written
 turn PRESET 1
 wait 60
 expect strayed 0
 expect root 0
+# SEQ: a layer's loop. Hits are counted out of its length; the page stays when the hands have gone
+turn PRESET -6
+wait 60
+tapkey w6
+tap SEQ
+wait 100
+shot seq1.png
+turn K1 2
+turn K2 5
+turn K4 45
+wait 60
+expect tabla.loop 13
+expect tabla.hits 7
+shot seq2.png
+tap SEQ
+turn K1 2
+turn K2 30
+turn K3 3
+wait 60
+expect tabla.run 3
+expect tabla.split 30
+expect tabla.slip 3
+shot seq3.png
+tapkey w15
+wait 60
+tapkey w5
+tapkey w6
+tapkey w4
+tapkey w10
+wait 6000
+wait 9000
+shot seq4.png
+expect full 0
+tap HOME
+expect clips 0
+expect bad 0
