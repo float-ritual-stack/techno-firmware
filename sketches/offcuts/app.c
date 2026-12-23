@@ -80,7 +80,7 @@ typedef struct { int16_t x, y, vx, vy; uint8_t on, lane, w, h; } scrap_t;   /* x
 static struct {
     int32_t page, save, bare, lane;      /* save: 1 the reels, 2 which to keep. bare: 1 the hand is gone, 2 HOME was held */
     uint32_t mid_at, drawn_at, touched_at, turned_at, note_at, btn, keys, spun_at, home_at, name_at[OC_LANES], line_at;
-    int32_t home_waits, turned, spun, mid;
+    int32_t home_waits, turned, spun, mid, wakes;
     float speed, owed;
     int32_t at, asked_id, asked_v;
     uint32_t asked_q, did_n, mv, swaps[OC_LANES], in, tape_g16, nz;
@@ -564,6 +564,17 @@ static int wake(int id)
     return 0;
 }
 
+/* One at a time, and only once what was asked for last is done, so that it looks at things as they are: from turn(), then every frame */
+static void waking(int id)
+{
+    if (!ui.wakes || q_in != q_out)
+        return;
+    if (wake(id))
+        ui.wakes--, ui.edge = 0, ui.redraw = 1;
+    else
+        ui.wakes = 0;
+}
+
 static void turn(int k, int32_t e)
 {
     int id = PAGE[ui.page].k[k], v, lo, hi, was, i, up;
@@ -597,8 +608,8 @@ static void turn(int k, int32_t e)
     if (ui.turned != id)
         ui.woke[0] = 0;
     ui.edge = (int8_t)(v == was ? up ? 1 : -1 : 0);
-    if (q_in == q_out && wake(id))       /* (what it asked for last is done: it looks at things as they are) */
-        ui.edge = 0;
+    ui.wakes = 3;                        /* it may need as many as three others */
+    waking(id);
     ui.turned = id;
     ui.turned_at = plat_ms();
     ui.redraw = 1;
@@ -1236,6 +1247,8 @@ void app_frame(void)
         keep();
     if (ui.woke[0] && ui.turned >= 0 && since(ui.turned_at) < 300)
         ui.redraw = 1;                   /* the other dial moves when the sound has heard of it */
+    if (ui.turned >= 0)
+        waking(ui.turned);
     ann_tick(now);
     if (ui.turned >= 0 && since(ui.turned_at) > 6000) {
         ui.turned = -1;
