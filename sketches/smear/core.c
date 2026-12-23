@@ -1,0 +1,480 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+#include "core.h"
+
+const char *const SK_KNOB[] = { "GRAIN", "SMEAR", "WET", "SWEAT" };
+const float SK_DEF[] = { 0.5f, 0.5f, 0.5f, 0.5f };
+
+#define NEED(p, not, use) (p) + 1, not, use
+#define NONE 0, 0, 0
+const sk_par SK_PAR[SK_DEEP] = {
+    { "grain", "", "LEFT: DARK BREATH AND STEAM.  RIGHT: METAL AND GRIT", -100, 100, 0, 0, NONE },
+    { "smear", "", "LEFT: A CRISP TICK.  RIGHT: A BLUR WITH NO FRONT EDGE", -100, 100, 0, 0, NONE },
+    { "wet", "", "LEFT: BESIDE YOUR EAR.  RIGHT: ONLY THE WALLS ARE LEFT", -100, 100, 0, 0, NONE },
+    { "sweat", "", "LEFT: BIG, DRY AIR.  RIGHT: LOW, DULL, PUSHED BY THE KICK", -100, 100, 0, 0, NONE },
+    { "tone", "HZ", "HOW HIGH THE HIT SITS", 300, 9000, 3700, 0, NONE },
+    { "length", "MS", "HOW LONG THE HIT ITSELF LASTS, BEFORE THE ROOM", 8, 400, 70, 0, NONE },
+    { "soft", "MS", "HOW SLOWLY IT STARTS.  MORE: THE TICK GOES", 0, 60, 6, 0, NONE },
+    { "fall", "%", "LEFT: IT RISES, LIKE A DROP.  RIGHT: IT SIGHS DOWN", -100, 100, 0, 0, NONE },
+    { "narrow", "%", "LEFT: OPEN AIR.  RIGHT: IT RINGS ON ONE NOTE", 0, 100, 18, 0, NONE },
+    { "metal", "%", "FROM NOISE TO A THIN SHEET OF METAL", 0, 100, 25, 0, NONE },
+    { "grit", "%", "THE NOISE BREAKS UP INTO GRAINS", 0, 100, 0, 0, NONE },
+    { "drop", "%", "FROM NOISE TO A WATER DROP", 0, 100, 0, 0, NONE },
+    { "dry", "%", "THE HIT ITSELF, WITHOUT THE ROOM", 0, 100, 12, 0, NONE },
+    { "room", "%", "HOW MUCH OF THE ROOM YOU HEAR", 0, 150, 100, 0, NONE },
+    { "blur", "MS", "THE FIRST ECHOES SPREAD OUT OVER THIS LONG", 2, 120, 45, 0, NEED(T_ROOM, 0, 80) },
+    { "ring-out", "MS", "HOW LONG THE ROOM RINGS ON", 100, 4000, 900, 0, NEED(T_ROOM, 0, 80) },
+    { "size", "%", "LEFT: A TOILET STALL.  RIGHT: AN EMPTY POOL", 40, 200, 100, 0, NEED(T_ROOM, 0, 80) },
+    { "dull", "HZ", "HOW MUCH TOP THE WALLS LEAVE.  LOWER: STEAMED UP", 700, 11000, 3900, 0, NEED(T_ROOM, 0, 80) },
+    { "flutter", "%", "TWO BARE WALLS THROW IT BACK AND FORTH", 0, 100, 25, 0, NEED(T_ROOM, 0, 80) },
+    { "sway", "%", "THE WALLS MOVE A LITTLE: IT NEVER SITS STILL", 0, 100, 40, 0, NEED(T_ROOM, 0, 80) },
+    { "loud-by", "DB", "HOW MUCH LOUDER OR SOFTER EACH HIT IS", 0, 120, 50, 1, NEED(T_VARY, 0, 100) },
+    { "side-by", "%", "HOW FAR LEFT AND RIGHT THE HITS LAND", 0, 100, 60, 0, NEED(T_VARY, 0, 100) },
+    { "tone-by", "ST", "HOW MUCH HIGHER OR LOWER EACH HIT IS", 0, 120, 40, 1, NEED(T_VARY, 0, 100) },
+    { "length-by", "%", "HOW MUCH LONGER OR SHORTER EACH HIT IS", 0, 100, 40, 0, NEED(T_VARY, 0, 100) },
+    { "wet-by", "%", "SOME HITS CLOSE BY, SOME DEEP IN THE ROOM", 0, 100, 45, 0, NEED(T_VARY, 0, 100) },
+    { "far", "%", "LEFT: LOUD HITS SPLASH.  RIGHT: SOFT HITS ARE FAR AWAY", -100, 100, 50, 0, NEED(T_VLOUD, 0, 60) },
+    { "late-by", "MS", "HOW LATE A HIT MAY COME.  NEVER EARLY", 0, 25, 4, 0, NEED(T_VARY, 0, 100) },
+    { "change", "A BAR", "HOW MANY OF THE 16 HITS GET A NEW TOUCH EACH BAR", 0, 16, 2, 0, NEED(T_VARY, 0, 100) },
+    { "wander", "BARS", "ALL HITS LEAN ONE WAY AND BACK IN SO LONG.  0: NEVER", 0, 64, 16, 0, NEED(T_VARY, 0, 100) },
+    { "duck", "%", "HOW HARD THE KICK PUSHES THE ROOM DOWN", 0, 100, 82, 0, NONE },
+    { "back", "MS", "HOW LONG THE ROOM TAKES TO SWELL BACK UP", 40, 500, 200, 0, NEED(T_DUCK, 0, 80) },
+    { "level", "DB", "HOW LOUD THIS SOUND IS", -240, 120, 40, 1, NONE },
+    { "vary", "%", "HOW DIFFERENT THE HITS ARE FROM EACH OTHER.  0: ALL THE SAME", 0, 200, 100, 0, NONE },
+    { "kick", "", "WHICH KICK IS UNDER IT, OR NONE", 0, SM_KICKS, 1, 0, NONE },
+    { "kick-level", "DB", "HOW LOUD THE KICK IS", -240, 60, 0, 1, NEED(T_KICK, 0, 1) },
+    { "pattern", "", "WHERE THE HITS FALL.  WHITE KEYS CHANGE IT HERE", 0, SM_PATTERNS - 1, 0, 0, NONE },
+    { "tempo", "BPM", "HOW FAST", 60, 170, 126, 0, NONE },
+    { "swing", "%", "50 IS STRAIGHT.  MORE: EVERY SECOND 16TH COMES LATER", 50, 70, 54, 0, NONE },
+};
+const char *const SM_PATTERN[SM_PATTERNS] = { "ALL 16", "ALL, ROLLING", "OFF-BEATS", "8THS", "GALLOP", "GAPS", "LIMP", "SPARSE" };
+const uint16_t SM_STEPS[SM_PATTERNS] = { 0xFFFF, 0xFFFF, 0x4444, 0x5555, 0xCCCC, 0xEFBE, 0xB5AD, 0x4A44 };
+const uint16_t SM_SOFT[SM_PATTERNS] = { 0xAAAA, 0xBBBB, 0, 0x1111, 0x8888, 0xAAAA, 0xA121, 0x0800 };
+const uint16_t SM_HARD[SM_PATTERNS] = { 0x4444, 0x4040, 0, 0, 0, 0x0404, 0x0404, 0 };
+const char *const SM_KICK[SM_KICKS + 1] = { "NONE", "SIMMER", "RED LINE", "WAREHOUSE", "FAR BELOW", "DRY WOOD" };
+
+const sm_sound SM_SOUND[SM_SOUNDS] = {
+#include "sounds.h"
+};
+
+/* THUMP's (sketches/thump/kicks.h), as it plays them: TUNE TOP DROP BEND, CLICK TONE LENGTH GLUE, SQUARE FOLD GROWL SKIN, DRIVE DARK SHUT
+ * NOISE, HOLD LENGTH SHAPE DRIFT, RUMBLE TONE GRIT BACK, LEVEL */
+static const int16_t KICK[SM_KICKS][25] = {
+    { 375, 195, 74, 40, 50, 1800, 30, 60, 0, 0, 0, 0, 30, 2600, 20, 10, 40, 430, 0, 0, 62, 110, 40, 170, -61 },
+    { 460, 205, 34, 0, 40, 3000, 30, 0, 0, 0, 0, 0, 14, 12000, 0, 0, 11, 950, 0, 0, 0, 105, 30, 200, -24 },
+    { 460, 226, 20, 0, 55, 1300, 30, 0, 0, 0, 0, 0, 16, 12000, 0, 0, 0, 570, 0, 0, 0, 105, 30, 200, -12 },
+    { 350, 180, 60, -40, 12, 600, 60, 100, 0, 0, 10, 20, 18, 420, 60, 20, 10, 700, -20, 12, 80, 75, 35, 260, -16 },
+    { 620, 216, 10, -30, 60, 1900, 40, 60, 0, 0, 0, 55, 11, 5000, 0, 0, 0, 150, 0, 8, 0, 105, 30, 200, 47 },
+};
+
+/* ------------------------------------------------------------------ dials --- */
+/* what is wide goes by its ratios, near enough (sketches/thump/core.c) */
+static float taper(int p)
+{
+    const char u = SK_PAR[p].unit[0];
+    float r = (float)(SK_PAR[p].hi - SK_PAR[p].lo);
+    return p == T_SOFT || p == T_VLATE ? 0.4f * r : u == 'H' || u == 'M' ? 0.22f * r : 0.0f;
+}
+float sm_pos(int p, float v)
+{
+    float k = taper(p), r = (float)(SK_PAR[p].hi - SK_PAR[p].lo), x = v - (float)SK_PAR[p].lo;
+    return k > 0.0f ? x / (x + k) * (r + k) / r : x / r;
+}
+int sm_at(int p, float pos)
+{
+    float k = taper(p), r = (float)(SK_PAR[p].hi - SK_PAR[p].lo), q = p_clamp(pos, 0.0f, 1.0f);
+    if (k > 0.0f) {
+        q *= r / (r + k);
+        q = k * q / (1.0f - q);
+    } else
+        q *= r;
+    return SK_PAR[p].lo + (int)(q + 0.5f);
+}
+
+/* what each fat dial pushes, and how far along that value's own dial at -100 and at 100 */
+static const struct { uint8_t fat, p; int8_t lo, hi; } PUSH[] = {
+    { T_GRAIN, T_METAL, -100, 75 }, { T_GRAIN, T_GRIT, 0, 55 }, { T_GRAIN, T_TONE, -30, 0 }, { T_GRAIN, T_NARROW, 0, 22 }, { T_GRAIN, T_FALL, 18, 0 }, { T_GRAIN, T_LEVEL, -11, -14 },
+    { T_SMEAR, T_SOFT, -60, 55 }, { T_SMEAR, T_BLUR, -70, 50 }, { T_SMEAR, T_LENGTH, -40, 25 }, { T_SMEAR, T_TIME, -25, 15 }, { T_SMEAR, T_DRY, 25, -30 },
+    { T_WET, T_DRY, 75, -100 }, { T_WET, T_ROOM, -65, 22 }, { T_WET, T_TIME, -15, 14 }, { T_WET, T_LEVEL, -14, 0 },
+    { T_SWEAT, T_DULL, 28, -48 }, { T_SWEAT, T_SIZE, 45, -30 }, { T_SWEAT, T_TONE, 8, -20 }, { T_SWEAT, T_DUCK, -40, 18 }, { T_SWEAT, T_TIME, 18, -10 }, { T_SWEAT, T_LEVEL, -6, 8 },
+};
+#define NPUSH ((int)(sizeof PUSH / sizeof PUSH[0]))
+static float pushed(const sm_set *s, int p)
+{
+    float d = 0.0f;
+    int i;
+    for (i = 0; i < NPUSH; i++)
+        if (PUSH[i].p == p) {
+            float f = 0.01f * (float)s->fat[PUSH[i].fat];
+            d += 0.01f * (f < 0.0f ? -f * (float)PUSH[i].lo : f * (float)PUSH[i].hi);
+        }
+    return d;
+}
+void sm_load(sm_set *s, const int16_t *own)
+{
+    int i;
+    for (i = 0; i < T_NOWN; i++)
+        s->pos[i] = sm_pos(T_OWN + i, (float)own[i]);
+    for (i = 0; i < 4; i++)
+        s->fat[i] = 0;
+    s->far = 0;
+}
+int sm_value(const sm_set *s, int p)
+{
+    float x;
+    if (p < T_OWN)
+        return s->fat[p];
+    x = s->pos[p - T_OWN];
+    if (s->far > 0)
+        x = k_mix(x, sm_pos(p, (float)SM_SOUND[s->other].v[p - T_OWN]), 0.01f * (float)s->far);
+    return sm_at(p, x + pushed(s, p));
+}
+void sm_turn(sm_set *s, int p, int v)
+{
+    const sk_par *q = &SK_PAR[p];
+    int i;
+    v = v < q->lo ? q->lo : v > q->hi ? q->hi : v;
+    if (p < T_OWN) {
+        s->fat[p] = (int16_t)v;
+        return;
+    }
+    if (s->far > 0) {                    /* on the way to another sound: it stops here, and here is a sound of its own */
+        for (i = 0; i < T_NOWN; i++)
+            s->pos[i] = k_mix(s->pos[i], sm_pos(T_OWN + i, (float)SM_SOUND[s->other].v[i]), 0.01f * (float)s->far);
+        s->far = 0;
+    }
+    s->pos[p - T_OWN] = sm_pos(p, (float)v) - pushed(s, p);
+}
+
+/* --------------------------------------------------------------- the core --- */
+#define V(p) ((float)c->v[p])
+#define SHARE(p) (0.01f * (float)c->v[p])
+
+static void hear(sk_core *c)
+{
+    int i;
+    for (i = 0; i < T_NOWN; i++)
+        c->v[T_OWN + i] = (int16_t)sm_value(&c->set, T_OWN + i);
+    c->level = 0.84f * k_gain(0.1f * V(T_LEVEL));
+    /* a big room rings longer than a small one with the same walls: TIME is SIZE 100's */
+    k_tile_set(&c->tile, V(T_BLUR), V(T_TIME) * p_sqrt(SHARE(T_SIZE)), SHARE(T_SIZE), V(T_DULL), SHARE(T_RING), SHARE(T_SWAY));
+}
+
+static void kick_set(sk_core *c)
+{
+    const int16_t *o = KICK[c->v[T_KICK] ? c->v[T_KICK] - 1 : 0];
+    kx_vals *k = &c->kv;
+    k->rest = 0.1f * (float)o[0];
+    k->top = k->rest * k_semis(0.1f * (float)o[1]);
+    k->drop = (float)o[2];
+    k->bend = 0.01f * (float)o[3];
+    k->click = (float)o[4];
+    k->click_at = (float)o[5];
+    k->click_ms = 0.1f * (float)o[6];
+    k->glue = 0.01f * (float)o[7];
+    k->square = 0.01f * (float)o[8];
+    k->fold = 0.01f * (float)o[9];
+    k->growl = 0.01f * (float)o[10];
+    k->skin = 0.01f * (float)o[11];
+    k->drive = 0.1f * (float)o[12];
+    k->dark = (float)o[13];
+    k->shut = 0.01f * (float)o[14];
+    k->noise = 0.01f * (float)o[15];
+    k->hold = (float)o[16];
+    k->length = (float)o[17];
+    k->shape = 0.01f * (float)o[18];
+    k->drift = 0.01f * (float)o[19];
+    c->rumble = 0.01f * (float)o[20];
+    c->rv[KU_TONE] = (float)o[21];
+    c->rv[KU_GRIT] = (float)o[22];
+    c->rv[KU_BACK] = (float)o[23];
+    c->k_level = 0.52f * k_gain(0.1f * (float)o[24]);
+    c->k_gain = c->v[T_KICK] ? k_gain(0.1f * V(T_KICKLEVEL)) : 0.0f;
+}
+
+static float dice(sk_core *c) { return p_noise(&c->wnz); }   /* -1..1 */
+
+void sm_reroll(sk_core *c)
+{
+    int p, s;
+    for (p = 0; p < TW_N; p++)
+        for (s = 0; s < 16; s++)
+            c->touch[p][s] = dice(c);
+}
+void sm_touch(sk_core *c, int freeze) { c->frozen = (uint8_t)freeze; }
+
+void sk_init(sk_core *c, uint32_t seed, float *mem)
+{
+    int i;
+    int16_t own[T_NOWN];
+    sk_zero(c, sizeof *c);
+    c->wnz = seed * 2654435761u + 11u;
+    c->k.nz = c->rum.nz = seed;
+    c->h[0].nz = seed + 5u;
+    c->h[1].nz = seed + 77u;
+    k_lowroom_init(&c->low, mem);
+    k_tile_init(&c->tile, mem + KR_LOW_FLOATS);
+    c->rv[KU_FROM] = 100.0f;
+    c->rv[KU_WIDTH] = 14.0f;
+    c->rv[KU_DUCK] = 82.0f;
+    c->rv[KU_FLOOR] = 34.0f;
+    c->rv[KU_LENGTH] = 100.0f;
+    for (i = 0; i < 16; i++)
+        dice(c);
+    sm_reroll(c);
+    for (i = 0; i < TW_N; i++)
+        c->wph[i] = (uint32_t)i * 0x2AAAAAAAu;
+    for (i = 0; i < T_NOWN; i++)
+        own[i] = SK_PAR[T_OWN + i].def;
+    for (i = T_CLOCK; i < T_ALL; i++)
+        c->v[i] = SK_PAR[i].def;
+    sm_load(&c->set, own);
+    c->steps = SM_STEPS[0];
+    c->soft = SM_SOFT[0];
+    c->hard = SM_HARD[0];
+    c->len = P_SR * 15.0f / V(T_TEMPO);
+    c->at = K_TICK;
+    c->wait = -1;
+    hear(c);
+    kick_set(c);
+    c->g_kick = c->k_level * c->k_gain;
+    c->g_dry = c->g_wet = c->level;
+}
+
+void sk_deep(sk_core *c, int p, int v)
+{
+    const sk_par *q = &SK_PAR[p];
+    v = v < q->lo ? q->lo : v > q->hi ? q->hi : v;
+    if (p < T_CLOCK) {
+        sm_turn(&c->set, p, v);
+        hear(c);
+    }
+    c->v[p] = (int16_t)v;
+    if (p == T_PATTERN)
+        sm_steps(c, SM_STEPS[v], SM_SOFT[v], SM_HARD[v]);
+    if (p == T_TEMPO)
+        c->len = P_SR * 15.0f / (float)v;
+    if (p == T_KICK || p == T_KICKLEVEL)
+        kick_set(c);
+}
+void sm_own(sk_core *c, const int16_t *own)
+{
+    sm_load(&c->set, own);
+    hear(c);
+}
+void sk_set(sk_core *c, int k, float v) { sk_deep(c, k, (int)(200.0f * v + 0.5f) - 100); }
+int sk_step(const sk_core *c) { return c->stopped ? -1 : (int)((c->step - 1u) & 15u); }
+void sm_alone(sk_core *c, int p)
+{
+    if (p == T_KICK || p == T_KICKLEVEL)
+        sk_deep(c, T_KICK, SK_PAR[T_KICK].def);
+}
+
+void sm_steps(sk_core *c, uint32_t hits, uint32_t soft, uint32_t hard)
+{
+    c->steps = (uint16_t)hits;
+    c->soft = (uint16_t)soft;
+    c->hard = (uint16_t)hard;
+}
+void sm_hit(sk_core *c) { c->hit = 1; }
+void sm_only(sk_core *c, int what, int still) { c->only = (uint8_t)what; c->still = (uint8_t)still; }
+void sm_stop(sk_core *c, int stop)
+{
+    if (!stop && c->stopped) {
+        c->step = 0;
+        c->due = 0.0f;
+        c->wait = -1;
+    }
+    c->stopped = (uint8_t)stop;
+}
+
+/* how step s leans in one thing now, about -1..1: its own touch, and the lean they all share */
+static float lean(const sk_core *c, int what, uint32_t s)
+{
+    float w = c->v[T_WANDER] ? 0.55f * p_sin(c->wph[what]) : 0.0f;
+    return c->still ? 0.0f : SHARE(T_VARY) * (0.75f * c->touch[what][s] + w);
+}
+
+static void strike(sk_core *c, uint32_t s, float force)
+{
+    kh_vals v;
+    sm_hit_t *u = &c->last[c->struck % SM_HITS];
+    uint32_t i = ++c->voice & 1u;
+    float db = force < 0.0f ? -5.0f : force > 0.0f ? 2.0f : 0.0f, vel, side, wet, far, dry, l, r;
+    db += 0.1f * V(T_VLOUD) * lean(c, TW_LOUD, s);
+    db = p_clamp(db, -26.0f, 7.0f);
+    vel = k_gain(db);
+    side = p_clamp(1.15f * SHARE(T_VSIDE) * lean(c, TW_SIDE, s), -1.0f, 1.0f);
+    /* a soft one is duller and shorter too, as a hand's is */
+    v.tone = V(T_TONE) * k_semis(0.1f * V(T_VTONE) * lean(c, TW_TONE, s) + 0.45f * db);
+    v.length = p_clamp(V(T_LENGTH) * p_exp2(1.5f * SHARE(T_VLENGTH) * lean(c, TW_LENGTH, s) + 0.045f * db), 5.0f, 600.0f);
+    v.soft = V(T_SOFT);
+    v.fall = SHARE(T_FALL);
+    v.narrow = SHARE(T_NARROW);
+    v.metal = SHARE(T_METAL);
+    v.grit = SHARE(T_GRIT);
+    v.ping = SHARE(T_PING);
+    /* further away: less of the hit, and of the room not so much less */
+    far = 1.7f * SHARE(T_VWET) * lean(c, TW_WET, s) - 0.16f * SHARE(T_VFAR) * db;
+    far = p_clamp(far, -2.5f, 2.5f);
+    dry = SHARE(T_DRY) * p_exp2(-far);
+    wet = 2.0f * SHARE(T_ROOM) * p_exp2(0.6f * far);
+    kh_strike(&c->h[i], &v, vel);
+    k_pan(side, &l, &r);
+    c->gl[i] = dry * l;
+    c->gr[i] = dry * r;
+    c->sl[i] = wet * l;
+    c->sr[i] = wet * r;
+    u->vel = vel;
+    u->side = side;
+    u->tone = v.tone;
+    u->length = v.length;
+    u->wet = wet;
+    u->dry = dry;
+    u->step = (uint8_t)s;
+    u->at = c->now;
+    c->struck++;
+}
+
+static void kick(sk_core *c)
+{
+    k_hit h = { 1.0f, 43.65f, 8.0f * P_SR, 0, 0, 0, 0 };
+    k_env e = { 0, 0, 1.0f, 0.0f };
+    kx_strike(&c->k, &c->kv, 1.0f);
+    kv_rumble_strike(&c->rum, c->rv, &e, &h);
+    c->duck = 1.0f;
+    c->kicked++;
+    c->kick_at = c->now;
+}
+
+static void bar(sk_core *c)              /* a few of the sixteen get a new touch, all but the way they hang together */
+{
+    int i, p;
+    uint32_t s;
+    if (c->frozen)
+        return;
+    for (i = 0; i < c->v[T_CHANGE]; i++) {
+        s = (uint32_t)(8.0f * (dice(c) + 1.0f)) & 15u;
+        for (p = 0; p < TW_N; p++)
+            c->touch[p][s] = dice(c);
+    }
+}
+
+static void clock(sk_core *c)
+{
+    static const float RATE[TW_N] = { 1.0f, 0.618f, 0.786f, 1.272f, 0.486f, 1.13f };
+    uint32_t s;
+    int p;
+    if (c->stopped)
+        return;
+    if (c->v[T_WANDER] && !c->frozen)
+        for (p = 0; p < TW_N; p++)
+            c->wph[p] += (uint32_t)(RATE[p] * P_TURN * (float)K_TICK / (16.0f * c->len * V(T_WANDER)));
+    if (c->due < 1.0f) {
+        c->due += c->len;
+        s = c->step++ & 15u;
+        if (!s)
+            bar(c);
+        if (!(s & 3u))
+            kick(c);
+        if (c->steps >> s & 1u) {
+            float late = (s & 1u ? (0.02f * V(T_SWING) - 1.0f) * c->len : 0.0f) +
+                         0.001f * P_SR * V(T_VLATE) * p_clamp(0.5f * (lean(c, TW_LATE, s) + (c->still ? 0.0f : 0.75f * p_clamp(SHARE(T_VARY), 0.0f, 1.0f))), 0.0f, 1.0f);
+            c->wait = (int32_t)(late * (1.0f / (float)K_TICK));
+            c->wait_step = s;
+            c->wait_force = c->soft >> s & 1u ? -1.0f : c->hard >> s & 1u ? 1.0f : 0.0f;
+        }
+    }
+    c->due -= (float)K_TICK;
+    if (c->wait >= 0 && c->wait-- == 0)
+        strike(c, c->wait_step, c->wait_force);
+}
+
+static void tick(sk_core *c)
+{
+    k_env e = { c->dry, c->wet, 1.0f, 0.0f };
+    float *const l = c->l, *const r = c->r;
+    float dl, dw, x, d0, d1, w0, w1, peak = 0.0f;
+    uint32_t i, j;
+    clock(c);
+    if (c->hit) {
+        c->hit = 0;
+        strike(c, c->step & 15u, 1.0f);
+    }
+    for (i = 0; i < K_TICK; i++)
+        c->dry[i] = l[i] = r[i] = 0.0f;
+    /* the kick, and its rumble */
+    if (c->g_kick > 1e-5f || c->k_gain > 0.0f) {
+        kx_run(&c->k, &c->kv, c->dry, K_TICK, 0u);
+        dl = ((c->only ? 0.0f : c->k_level * c->k_gain) - c->g_kick) * (0.05f / (float)K_TICK);
+        for (i = 0; i < K_TICK; i++) {
+            c->g_kick += dl;
+            c->dry[i] *= c->g_kick;
+        }
+        k_lowroom_run(&c->low, c->dry, c->wet);
+        c->g_room += 0.02f * ((c->only ? 0.0f : c->rumble) - c->g_room);
+        if (c->g_room > 1e-4f) {
+            kv_rumble_run(&c->rum, c->rv, &e, l, r, K_TICK);
+            for (i = 0; i < K_TICK; i++)
+                l[i] *= 0.62f * c->g_room;
+        }
+        for (i = 0; i < K_TICK; i++)
+            l[i] += c->dry[i], r[i] = l[i];
+    }
+    /* the hits: each to its own place, and to the room from there */
+    for (i = 0; i < K_TICK; i++)
+        c->il[i] = c->ir[i] = c->out[i] = c->out[K_TICK + i] = 0.0f;
+    for (j = 0; j < 2u; j++) {
+        for (i = 0; i < K_TICK; i++)
+            c->one[i] = 0.0f;
+        if (!kh_run(&c->h[j], c->one, K_TICK))
+            continue;
+        for (i = 0; i < K_TICK; i++) {
+            x = c->one[i];
+            c->out[i] += c->gl[j] * x;
+            c->out[K_TICK + i] += c->gr[j] * x;
+            c->il[i] += c->sl[j] * x;
+            c->ir[i] += c->sr[j] * x;
+        }
+    }
+    k_tile_run(&c->tile, c->il, c->ir, c->tl, c->tr, K_TICK);
+    /* the kick leans on the room, and half as hard on the hit: down in some 3 ms, up as it lets go */
+    c->ducked += 0.25f * (c->duck - c->ducked);
+    c->duck *= 1.0f - (float)K_TICK / (0.45f * 0.001f * P_SR * V(T_BACK));
+    x = SHARE(T_DUCK) * c->ducked;
+    d0 = c->g_dry, w0 = c->g_wet;
+    d1 = c->only == 2 ? 0.0f : c->level * (1.0f - 0.5f * x);
+    w1 = c->only == 1 ? 0.0f : c->level * (1.0f - x) * (1.0f - 0.35f * x);
+    d1 = d0 + 0.35f * (d1 - d0);
+    w1 = w0 + 0.35f * (w1 - w0);
+    c->g_dry = d1, c->g_wet = w1;
+    dl = (d1 - d0) * (1.0f / (float)K_TICK);
+    dw = (w1 - w0) * (1.0f / (float)K_TICK);
+    for (i = 0; i < K_TICK; i++) {
+        d0 += dl;
+        w0 += dw;
+        x = w0 * c->tl[i];
+        peak = k_abs(x) > peak ? k_abs(x) : peak;
+        l[i] += d0 * c->out[i] + x;
+        r[i] += d0 * c->out[K_TICK + i] + w0 * c->tr[i];
+    }
+    c->wet_now += (peak > c->wet_now ? 0.5f : 0.04f) * (peak - c->wet_now);
+    for (i = 0; i < K_TICK; i++) {
+        c->out[2 * i] = 0.97f * p_soft(1.1f * l[i]);
+        c->out[2 * i + 1] = 0.97f * p_soft(1.1f * r[i]);
+    }
+    c->now += K_TICK;
+}
+
+void sk_render(sk_core *c, float *lr, uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        if (c->at >= K_TICK) {
+            tick(c);
+            c->at = 0;
+        }
+        lr[2 * i] = c->out[2 * c->at];
+        lr[2 * i + 1] = c->out[2 * c->at + 1];
+        c->at++;
+    }
+}

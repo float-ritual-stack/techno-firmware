@@ -1,0 +1,216 @@
+# SMEAR in the host simulator (make sketch S=smear): it plays; every dial has a place and its words fit; VARY by its own knob; the fat dials
+# and back; BEFORE, the parts alone, all alike; the kick on, off, another; a bar kept; undo; saving a sound; the steps; nothing clips.
+wait 3000
+expect sound 1
+expect reach 41
+expect wide 0
+expect at 1
+expect kick 1
+expect vary 100
+shot home.png
+turn ALGO 5
+wait 200
+expect vary 110
+shot vary.png
+turn K2 40
+wait 1500
+shot smeared.png
+expect undo 1
+tap OCT-
+wait 200
+expect smear 0
+tap OCT+
+wait 200
+tap ARP
+wait 200
+expect smear 0
+expect changed 0
+turn K3 -99
+wait 1500
+shot near.png
+key b1 down
+wait 300
+expect before 1
+key b1 up
+wait 100
+turn K3 99
+wait 1500
+expect dry 0
+shot walls.png
+tap ARP
+wait 100
+tap HOME
+wait 100
+expect page 2
+turn K1 50
+wait 300
+shot towards.png
+turn K3 4
+wait 3000
+shot by-itself.png
+tap ENV
+wait 200
+turn K1 10
+wait 200
+shot hit.png
+tap SEL
+wait 200
+shot made-of.png
+tap FX
+turn K4 10
+wait 200
+shot room.png
+tap FX
+wait 200
+shot the-walls.png
+tap LFO
+turn K2 10
+wait 300
+shot hit-to-hit.png
+tap LFO
+wait 200
+shot near-far.png
+tap LFO
+wait 200
+shot moves.png
+tap GLO
+wait 200
+shot kick.png
+# VARY at nothing, then a dial that hangs on it: it comes up
+turn ALGO -99
+wait 200
+expect vary 0
+tap LFO
+turn K1 3
+wait 200
+expect vary 100
+shot woke.png
+key b2 down
+wait 300
+expect only 1
+key b2 up
+key b3 down
+wait 300
+expect only 2
+key b3 up
+key b4 down
+wait 300
+expect still 1
+expect only 0
+key b4 up
+key b5 down
+wait 60
+key b5 up
+wait 300
+expect kick 0
+expect still 0
+shot no-kick.png
+key b5 down
+wait 60
+key b5 up
+wait 100
+expect kick 1
+key b6 down
+wait 60
+key b6 up
+wait 100
+expect kick 2
+key b7 down
+wait 60
+key b7 up
+wait 100
+expect frozen 1
+key b7 down
+wait 60
+key b7 up
+key b8 down
+wait 60
+key b8 up
+wait 100
+expect frozen 0
+# the sounds
+tapkey w8
+wait 1500
+expect at 9
+expect drop 75
+shot drips.png
+tapkey w15
+wait 2000
+shot hardly-there.png
+# yours
+tap SAVE
+wait 100
+tap SAVE
+wait 100
+shot save.png
+tapkey w2
+wait 300
+expect at 19
+turn K1 1
+tap SEQ
+wait 100
+tapkey w1
+wait 200
+expect softs 43688
+expect louds 17476
+shot step.png
+turn K1 1
+wait 1000
+expect pattern 0
+turn K1 2
+wait 2500
+expect steps 17476
+shot pattern.png
+tap EDIT
+wait 200
+shot keys.png
+tap PLAY
+wait 200
+expect stopped 1
+key b0 down
+wait 100
+key b0 up
+wait 100
+tap HOME
+wait 200
+shot stopped.png
+tap PLAY
+key b9 down
+wait 60
+key b9 up
+wait 200
+key b10 down
+wait 60
+key b10 up
+wait 1500
+shot new-one.png
+expect clips 0
+expect bad 0
+# undo brings the sound's name back with it; and a dial that wakes the kick wakes the one that was on last
+key w11 down
+wait 60
+key w11 up
+wait 200
+key w12 down
+wait 60
+key w12 up
+wait 200
+expect at 13
+tap OCT-
+wait 200
+expect at 12
+tap OCT+
+wait 200
+expect at 13
+tap GLO
+wait 200
+expect kick 2
+key b5 down
+wait 60
+key b5 up
+wait 200
+expect kick 0
+turn K2 -3
+wait 200
+expect kick 2
+expect bad 0
