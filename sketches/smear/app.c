@@ -333,6 +333,8 @@ static void step_back(int d)
         copy_set(&ui.undo[ui.undo_n++], &ui.now);
         ui.undo_at = ui.undo_n - 1;
     }
+    ui.vary_at[ui.undo_at] = CLOCK(T_VARY);   /* (a hand may have turned it since we came here) */
+    ui.was_at[ui.undo_at] = ui.vary_was;
     ui.undo_at += d;
     copy_set(&ui.now, &ui.undo[ui.undo_at]);
     if (ui.undo_vary[d < 0 ? ui.undo_at : ui.undo_at - 1]) {
@@ -715,13 +717,16 @@ static void input(void)
                 keep(k);
             else if (ui.save) {
                 if (set.used >> k & 1u) {
+                    load(SM_SOUNDS + k);   /* (first: it keeps what was, VARY too, for undo) */
+                    if (set.sound[k].clock[T_VARY - T_CLOCK] != CLOCK(T_VARY))
+                        ui.undo_vary[ui.undo_n - 1] = 1;
                     for (e = 0; e < T_NCLOCK; e++)
                         ui.clock[e] = set.sound[k].clock[e];
                     ui.kick = CLOCK(T_KICK) ? CLOCK(T_KICK) : ui.kick;
                     ui.steps = set.sound[k].steps;
                     ui.soft = set.sound[k].soft;
                     ui.hard = set.sound[k].hard;
-                    load(SM_SOUNDS + k);
+                    push();
                 } else
                     note("EMPTY.  SAVE AGAIN: KEEP ONE HERE", "");
             } else if (PAGE[ui.page].sect == S_SEQ) {

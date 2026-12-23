@@ -262,6 +262,53 @@ tapkey w0
 wait 200
 expect at 1
 expect vary 176
+# VARY through undo and redo: one a hand turned after coming back stays; a saved sound's own does not end up in the one before it
+tapkey w15
+wait 100
+turn ALGO -99
+turn ALGO 10
+wait 200
+expect vary 20
+turn PRESET 1
+wait 200
+expect at 17
+expect vary 186
+tap OCT-
+wait 100
+expect vary 20
+tap OCT+
+wait 100
+turn ALGO -5
+wait 200
+expect vary 176
+tap OCT-
+wait 100
+expect vary 20
+tap OCT+
+wait 100
+expect vary 176
+tap SAVE
+wait 100
+tapkey w2
+wait 300
+expect at 21
+expect vary 100
+tap OCT-
+wait 100
+expect at 17
+expect vary 176
+tap OCT-
+wait 100
+expect at 16
+tap OCT+
+wait 100
+expect vary 176
+tap OCT+
+wait 100
+expect at 21
+expect vary 100
+tap HOME
+wait 100
 # every dial that got a longer way, at its far end: nothing clips, nothing breaks
 tapkey w1
 wait 200
