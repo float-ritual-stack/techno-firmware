@@ -68,26 +68,42 @@ static const int16_t KICK[SM_KICKS][25] = {
 
 /* ------------------------------------------------------------------ dials --- */
 /* what is wide goes by its ratios, near enough (sketches/thump/core.c) */
-static float taper(int p)
+static float taper(int p, float r)
 {
     const char u = SK_PAR[p].unit[0];
-    float r = (float)(SK_PAR[p].hi - SK_PAR[p].lo);
     return p == T_SOFT || p == T_VLATE ? 0.4f * r : u == 'H' || u == 'M' ? 0.22f * r : 0.0f;
+}
+/* six dials go further than they did in the first build. Up to where each ended then, the first 0.4 of its travel is its whole old travel, as it
+ * was: a push, a mix of two sounds or a cousin (all by sm_part) comes out where it did. The new part has the rest */
+#define OLD_PART 0.4f
+static float old_hi(int p)               /* 0: it goes as far as it always did */
+{
+    return p == T_TIME ? 4000.0f : p == T_BACK ? 500.0f : p == T_SWAY || p == T_DUCK ? 100.0f : p == T_VLOUD || p == T_VTONE ? 120.0f : 0.0f;
+}
+float sm_part(int p) { return old_hi(p) > 0.0f ? OLD_PART : 1.0f; }
+static float bend(float x, float r, float k) { return k > 0.0f ? x / (x + k) * (r + k) / r : x / r; }
+static float unbend(float q, float r, float k)
+{
+    if (k <= 0.0f)
+        return q * r;
+    q *= r / (r + k);
+    return k * q / (1.0f - q);
 }
 float sm_pos(int p, float v)
 {
-    float k = taper(p), r = (float)(SK_PAR[p].hi - SK_PAR[p].lo), x = v - (float)SK_PAR[p].lo;
-    return k > 0.0f ? x / (x + k) * (r + k) / r : x / r;
+    float lo = (float)SK_PAR[p].lo, hi = (float)SK_PAR[p].hi, old = old_hi(p);
+    if (old > 0.0f && v > old)
+        return OLD_PART + (1.0f - OLD_PART) * bend(v - old, hi - old, taper(p, hi - old));
+    hi = old > 0.0f ? old : hi;
+    return sm_part(p) * bend(v - lo, hi - lo, taper(p, hi - lo));
 }
 int sm_at(int p, float pos)
 {
-    float k = taper(p), r = (float)(SK_PAR[p].hi - SK_PAR[p].lo), q = p_clamp(pos, 0.0f, 1.0f);
-    if (k > 0.0f) {
-        q *= r / (r + k);
-        q = k * q / (1.0f - q);
-    } else
-        q *= r;
-    return SK_PAR[p].lo + (int)(q + 0.5f);
+    float lo = (float)SK_PAR[p].lo, hi = (float)SK_PAR[p].hi, old = old_hi(p), q = p_clamp(pos, 0.0f, 1.0f);
+    if (old > 0.0f && q > OLD_PART)
+        return (int)(old + unbend((q - OLD_PART) * (1.0f / (1.0f - OLD_PART)), hi - old, taper(p, hi - old)) + 0.5f);
+    hi = old > 0.0f ? old : hi;
+    return SK_PAR[p].lo + (int)(unbend(q / sm_part(p), hi - lo, taper(p, hi - lo)) + 0.5f);
 }
 
 /* what each fat dial pushes, and how far along that value's own dial at -100 and at 100 */
@@ -95,7 +111,7 @@ static const struct { uint8_t fat, p; int8_t lo, hi; } PUSH[] = {
     { T_GRAIN, T_METAL, -100, 75 }, { T_GRAIN, T_GRIT, 0, 55 }, { T_GRAIN, T_TONE, -30, 0 }, { T_GRAIN, T_NARROW, 0, 22 }, { T_GRAIN, T_FALL, 18, 0 }, { T_GRAIN, T_LEVEL, -11, -14 },
     { T_SMEAR, T_SOFT, -60, 55 }, { T_SMEAR, T_BLUR, -70, 50 }, { T_SMEAR, T_LENGTH, -40, 25 }, { T_SMEAR, T_TIME, -25, 15 }, { T_SMEAR, T_DRY, 25, -30 },
     { T_WET, T_DRY, 75, -100 }, { T_WET, T_ROOM, -65, 22 }, { T_WET, T_TIME, -15, 14 }, { T_WET, T_LEVEL, -14, 0 },
-    { T_SWEAT, T_DULL, 28, -48 }, { T_SWEAT, T_SIZE, 45, -30 }, { T_SWEAT, T_TONE, 8, -20 }, { T_SWEAT, T_DUCK, -20, 9 }, { T_SWEAT, T_TIME, 18, -10 }, { T_SWEAT, T_LEVEL, -6, 8 },
+    { T_SWEAT, T_DULL, 28, -48 }, { T_SWEAT, T_SIZE, 45, -30 }, { T_SWEAT, T_TONE, 8, -20 }, { T_SWEAT, T_DUCK, -40, 18 }, { T_SWEAT, T_TIME, 18, -10 }, { T_SWEAT, T_LEVEL, -6, 8 },
 };
 #define NPUSH ((int)(sizeof PUSH / sizeof PUSH[0]))
 static float pushed(const sm_set *s, int p)
@@ -107,7 +123,7 @@ static float pushed(const sm_set *s, int p)
             float f = 0.01f * (float)s->fat[PUSH[i].fat];
             d += 0.01f * (f < 0.0f ? -f * (float)PUSH[i].lo : f * (float)PUSH[i].hi);
         }
-    return d;
+    return d * sm_part(p);
 }
 void sm_load(sm_set *s, const int16_t *own)
 {

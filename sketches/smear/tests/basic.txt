@@ -246,6 +246,18 @@ expect vary 186
 turn ALGO -5
 wait 200
 expect vary 176
+# ARP brings it back as it came, VARY too; and undo gives back the 176
+tap ARP
+wait 200
+expect vary 186
+tap OCT-
+wait 200
+expect vary 176
+tap OCT+
+wait 200
+expect vary 186
+tap OCT-
+wait 200
 tapkey w0
 wait 200
 expect at 1

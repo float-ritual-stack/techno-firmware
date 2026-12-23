@@ -87,6 +87,8 @@ static struct {
     uint32_t turned_at, note_at, drawn_at, spun_at, btn, keys, nz, steps, soft, hard;
     int32_t undo_n, undo_at;             /* how many are kept; where in them we are (undo_n: at the newest) */
     int8_t undo_from[NUNDO];             /* the sound (at) each was made from: its name comes back with it */
+    uint8_t undo_vary[NUNDO];            /* the change after it moved VARY by itself: undo takes that along. A VARY turned by hand stays */
+    int16_t vary_at[NUNDO], was_at[NUNDO];   /* VARY and vary_was as they were there */
     int16_t vary_was;                    /* the hand's VARY before LONG DROP or SHORT CLOTH brought theirs; -1: they are not on */
     uint8_t redraw, before, changed, cousins, freeze;
     int8_t edge;
@@ -296,31 +298,27 @@ static void copy_set(sm_set *a, const sm_set *b)
     a->other = b->other;
 }
 
+static void keep_vary(int i)
+{
+    ui.vary_at[i] = CLOCK(T_VARY);
+    ui.was_at[i] = ui.vary_was;
+    ui.undo_vary[i] = 0;
+}
+
 static void mark(void)                   /* what is now can be come back to: call it before a change */
 {
     int i;
     ui.undo_n = ui.undo_at;              /* (what was undone and not redone is gone) */
     if (ui.undo_n == NUNDO - 1) {        /* (the last place is for the present, when OCT- leaves it) */
         for (i = 0; i < NUNDO - 2; i++)
-            copy_set(&ui.undo[i], &ui.undo[i + 1]), ui.undo_from[i] = ui.undo_from[i + 1];
+            copy_set(&ui.undo[i], &ui.undo[i + 1]), ui.undo_from[i] = ui.undo_from[i + 1], ui.undo_vary[i] = ui.undo_vary[i + 1],
+                ui.vary_at[i] = ui.vary_at[i + 1], ui.was_at[i] = ui.was_at[i + 1];
         ui.undo_n--;
     }
     ui.undo_from[ui.undo_n] = (int8_t)ui.at;
+    keep_vary(ui.undo_n);
     copy_set(&ui.undo[ui.undo_n++], &ui.now);
     ui.undo_at = ui.undo_n;
-}
-
-static void vary_for(int k)              /* the two made by hand bring the VARY they were made at; a white key gives back the hand's, if nobody turned it since */
-{
-    if (k >= SM_KEYS && k < SM_SOUNDS) {
-        if (ui.vary_was < 0)
-            ui.vary_was = CLOCK(T_VARY);
-        CLOCK(T_VARY) = SM_HAND_VARY;
-    } else if (k < SM_KEYS) {
-        if (ui.vary_was >= 0 && CLOCK(T_VARY) == SM_HAND_VARY)
-            CLOCK(T_VARY) = ui.vary_was;
-        ui.vary_was = -1;
-    }
 }
 
 static void step_back(int d)
@@ -331,13 +329,16 @@ static void step_back(int d)
     }
     if (d < 0 && ui.undo_at == ui.undo_n) {   /* from the present: it is kept too, to come back to */
         ui.undo_from[ui.undo_n] = (int8_t)ui.at;
+        keep_vary(ui.undo_n);
         copy_set(&ui.undo[ui.undo_n++], &ui.now);
         ui.undo_at = ui.undo_n - 1;
     }
     ui.undo_at += d;
     copy_set(&ui.now, &ui.undo[ui.undo_at]);
-    if (ui.at != ui.undo_from[ui.undo_at])
-        vary_for(ui.undo_from[ui.undo_at]);
+    if (ui.undo_vary[d < 0 ? ui.undo_at : ui.undo_at - 1]) {
+        CLOCK(T_VARY) = ui.vary_at[ui.undo_at];
+        ui.vary_was = ui.was_at[ui.undo_at];
+    }
     ui.at = ui.undo_from[ui.undo_at];
     ui.bars = 0;
     ui.cousins = 0;
@@ -347,6 +348,21 @@ static void step_back(int d)
 }
 
 static const char *name_at(int k) { return k < SM_SOUNDS ? SM_SOUND[k].name : "YOURS"; }
+
+static void vary_for(int k)              /* the two made by hand bring the VARY they were made at; a white key gives back the hand's, if nobody turned it since */
+{
+    const int16_t vary = CLOCK(T_VARY), was = ui.vary_was;
+    if (k >= SM_KEYS && k < SM_SOUNDS) {
+        if (ui.vary_was < 0)
+            ui.vary_was = CLOCK(T_VARY);
+        CLOCK(T_VARY) = SM_HAND_VARY;
+    } else if (k < SM_KEYS) {
+        if (ui.vary_was >= 0 && CLOCK(T_VARY) == SM_HAND_VARY)
+            CLOCK(T_VARY) = ui.vary_was;
+        ui.vary_was = -1;
+    }
+    ui.undo_vary[ui.undo_n - 1] = vary != CLOCK(T_VARY) || was != ui.vary_was;   /* (load() marked just now: undo and redo over this take VARY along) */
+}
 
 static void load(int k)                  /* a sound off a key: and it is heard, whatever plays */
 {
@@ -534,7 +550,7 @@ static void cousin(void)                 /* six of its dials moved a little: alw
     copy_set(&ui.now, &ui.base);
     for (n = 0; n < 6; n++) {
         i = T_OWN + (int)(dice() * (float)(T_LEVEL - T_OWN));
-        sm_turn(&ui.now, i, sm_at(i, sm_pos(i, (float)sm_value(&ui.now, i)) + 0.36f * (dice() - 0.5f)));
+        sm_turn(&ui.now, i, sm_at(i, sm_pos(i, (float)sm_value(&ui.now, i)) + 0.36f * sm_part(i) * (dice() - 0.5f)));
     }
     ui.cousins = ui.changed = 1;
     push();

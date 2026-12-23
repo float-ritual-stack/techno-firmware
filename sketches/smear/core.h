@@ -62,6 +62,7 @@ typedef struct {                         /* a sound in hand: sketches/thump's th
 } sm_set;
 
 float sm_pos(int p, float v);
+float sm_part(int p);                    /* how much of its dial is one whole old travel: a step along a dial is times this */
 int sm_at(int p, float pos);
 void sm_load(sm_set *s, const int16_t *own);
 int sm_value(const sm_set *s, int p);
