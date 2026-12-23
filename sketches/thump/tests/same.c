@@ -19,7 +19,7 @@ int main(void)
         for (i = 0; i < 8; i++) p[i] = q[i];
         memset(&a, 0, sizeof a);
         memset(&b, 0, sizeof b);
-        v.top = p[0]; v.rest = p[1]; v.drop = p[2]; v.hold = p[3]; v.length = p[4]; v.click = p[5]; v.click_at = p[6]; v.drive = 0.1f * p[7];
+        v.top = p[0]; v.rest = 0.1f * p[1]; v.drop = p[2]; v.hold = p[3]; v.length = p[4]; v.click = p[5]; v.click_at = p[6]; v.drive = 0.1f * p[7];
         v.click_ms = 3.0f; v.dark = KX_OPEN;
         for (t = 0; t < 40; t++) {
             k_hit h = { 0.5f + 0.02f * t, 0, 0, 0, 0, 0, 0 };

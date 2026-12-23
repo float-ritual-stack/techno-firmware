@@ -8,7 +8,7 @@
 /* ---------------------------------------------------------------------- KICK ---
  * a sine that falls, a grain of noise on its front, a drive. The kicks of SINE WALL, SWEATBOX, PLATTER, GNOMON, WOE and
  * NOCTURNAL are this one with other numbers */
-enum { KK_TOP, KK_REST, KK_DROP, KK_HOLD, KK_LENGTH, KK_CLICK, KK_TONE, KK_DRIVE };
+enum { KK_TOP, KK_REST, KK_DROP, KK_HOLD, KK_LENGTH, KK_CLICK, KK_TONE, KK_DRIVE };   /* REST and DRIVE in tenths */
 typedef struct {
     uint32_t ph, n, nz;
     float f, m, e, d, a, c, last, rest, out, hold;
@@ -26,7 +26,7 @@ static void kv_kick_strike(void *s, const float *v, const k_env *e, const k_hit 
     k->ph = 0;
     k->n = 0;
     k->on = 1;
-    k->f = v[KK_TOP] - v[KK_REST];
+    k->f = v[KK_TOP] - 0.1f * v[KK_REST];
     k->m = p_fall(0.001f * v[KK_DROP]);
     k->hold = 0.001f * P_SR * v[KK_HOLD];
     k->e = 1.0f;
@@ -48,7 +48,7 @@ static int kv_kick_run(void *s, const float *v, const k_env *e, float *l, float 
     for (i = 0; i < n; i++) {
         k->n++;
         k->f *= k->m;
-        k->ph += p_hz(v[KK_REST] + k->f);
+        k->ph += p_hz(0.1f * v[KK_REST] + k->f);
         y = p_sin(k->ph) * k->e * (k->n < 60u ? (float)k->n * (1.0f / 60.0f) : 1.0f);
         if ((float)k->n > k->hold)
             k->e *= k->d;
