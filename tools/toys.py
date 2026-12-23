@@ -2,11 +2,10 @@
 # SPDX-License-Identifier: MPL-2.0
 """All the toys: one page that lists every techno and audio-visual thing, served at /tm/toys/.
 
-    python3 tools/toys.py site/toys [--held]
+    python3 tools/toys.py site/toys
 
 Reads toys/toys.json (what there is), toys/page.html (how it looks) and, beside the page, checks.json and shots/
 (what tools/toys_check.mjs found). A thing whose link failed its last check moves to the last section and says so.
-Sections marked held, and lf1m's quotes, stay off the page (it is public) unless --held is given.
 The FM-1 sketches are not in the list: the page reads them from ../sketch/ when it opens.
 """
 import html
@@ -38,20 +37,13 @@ def item(t, shots, live):
     return f'<li class="bare"><div>{"".join(body)}</div></li>'
 
 
-def main(out, held):
+def main(out):
     data = json.load(open(f"{HERE}/toys/toys.json"))
     page = open(f"{HERE}/toys/page.html").read()
     os.makedirs(f"{out}/shots", exist_ok=True)
     shots = {f[:-4] for f in os.listdir(f"{out}/shots") if f.endswith(".jpg")}
     checks = json.load(open(f"{out}/checks.json")) if os.path.exists(f"{out}/checks.json") else {"links": {}}
     bad = {u for u, c in checks["links"].items() if not c["ok"]}
-
-    if not held:
-        data["sections"] = [s for s in data["sections"] if not s.get("held")]
-        for t in [t for s in data["sections"] for t in s["things"]] + list(data["sketches"].values()):
-            t.pop("says", None)
-    if not any(s["id"] == "missing" for s in data["sections"]):
-        data["sections"].append({"id": "missing", "title": "Not loading right now", "note": "", "things": []})
 
     dead, sections, nav = [], [], ['<a href="#sketches">FM-1 sketches</a>']
     for s in data["sections"]:
@@ -65,8 +57,6 @@ def main(out, held):
                 things.append(t)
         if not live:
             things = dead + things
-            if not things:
-                continue
         rows = "\n".join(item(t, shots, live) for t in things)
         sections.append(f'<section id="{s["id"]}"><h2>{e(s["title"])}</h2>\n<p class="note">{e(s["note"])}</p>\n'
                         f"<ul>\n{rows}\n</ul></section>")
@@ -84,4 +74,4 @@ def main(out, held):
 
 
 if __name__ == "__main__":
-    main(sys.argv[1].rstrip("/"), "--held" in sys.argv[2:])
+    main(sys.argv[1].rstrip("/"))

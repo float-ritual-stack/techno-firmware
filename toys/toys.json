@@ -741,8 +741,7 @@
      "by": "Claude",
      "when": "2026-11-24"
     }
-   ],
-   "held": true
+   ]
   },
   {
    "id": "missing",
@@ -834,8 +833,7 @@
      "name": "saver",
      "line": "Textmode art in a side panel, driven by what Claude Code is doing."
     }
-   ],
-   "held": true
+   ]
   }
  ]
 }

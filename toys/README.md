@@ -7,8 +7,7 @@ https://bbs.floatbbs.net/tm/toys/
   publish, each time it opens. Nothing to run, from any branch.
 - **Everything else** is one entry in `toys.json`. `by`, `when` and `says` are optional: fill them only from a source
   that shows them. `says` is lf1m's own words. The page is public: nothing about anyone's life, health or work.
-- **Held:** sections marked `held` (signed-in-only pieces, things with no page) and the quotes stay off the page
-  unless `tools/toys.py` gets `--held`. Use it only once lf1m has said yes to naming them in public.
+- **Signed-in-only pieces** go in the `private` section: a name, a neutral line and the link (lf1m's choice, 2026-12-22).
 - **Things with no page** go in the `missing` section, without a `url`.
 
 After changing `toys.json` or `page.html`, on the machine that serves `site/`:
