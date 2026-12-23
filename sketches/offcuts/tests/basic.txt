@@ -15,23 +15,23 @@ shot first.png
 wait 8000
 expect edits 1
 wait 34000
-expect edits 4
+expect edits 3
 shot four-cuts.png
 # back, and back again; the next one now
 tap OCT-
 wait 100
-expect edits 5
+expect edits 4
 tap OCT-
 wait 100
-expect edits 6
+expect edits 5
 tap OCT+
 wait 700
-expect edits 7
+expect edits 6
 # the editor sits back: nothing changes by itself
 tap REC
 wait 40000
 expect editor 0
-expect edits 7
+expect edits 6
 # the big four (the page is still there from REC)
 expect full 0
 expect page 1
@@ -80,6 +80,23 @@ expect SHAPE 4
 shot wander-how.png
 turn K2 -4
 wait 760
+# the map of the keys, where they work too: a black key takes a sound in hand and stays, again drops it
+tap HOME
+wait 200
+expect page 4
+shot keys.png
+tapkey b2
+wait 300
+expect page 4
+expect lane 3
+tapkey b2
+wait 300
+shot keys-off.png
+tapkey b2
+wait 300
+tapkey b1
+wait 300
+expect lane 2
 tap HOME
 wait 6000
 expect page 1
@@ -92,6 +109,8 @@ tap HOME
 wait 200
 turn K3 -110
 wait 10300
+tap HOME
+wait 200
 tap HOME
 wait 200
 tap HOME
@@ -117,7 +136,9 @@ turn SELECT 1
 wait 200
 turn SELECT 1
 wait 200
-expect page 4
+turn SELECT 1
+wait 200
+expect page 5
 shot page2.png
 turn K2 5
 wait 200
@@ -161,13 +182,23 @@ expect page 1
 # a button goes there, again to its next page
 tap FX
 wait 100
-expect page 11
+expect page 12
 tap FX
 wait 100
-expect page 12
+expect page 13
 tap SEL
 wait 100
-expect page 7
+expect page 8
+# one page: it says so and stays
+tap SEQ
+wait 100
+expect page 11
+tap SEQ
+wait 100
+expect page 11
+shot one-page.png
+tap SEL
+wait 100
 # lanes: a black key takes one in hand, again takes it out, again puts it back
 tapkey b3
 wait 200
@@ -283,14 +314,9 @@ expect moves 4
 key b8 up
 key b9 down
 wait 900
-expect moves 8
-shot under.png
-key b9 up
-key b10 down
-wait 900
 expect moves 16
 shot only.png
-key b10 up
+key b9 up
 wait 100
 expect moves 0
 # reels: PRESET, SAVE and a white key, SAVE twice to keep
@@ -325,5 +351,53 @@ shot stopped.png
 tap PLAY
 wait 1500
 expect stopped 0
+# the kick: its key, and its tune on K2; and the groove on black key 11, down and up again
+tap HOME
+wait 200
+tapkey b0
+wait 300
+expect lane 1
+shot kick.png
+turn K2 4
+wait 200
+shot kick-tune.png
+expect KICK.TUNE 50
+tap ENV
+wait 5000
+shot kick-more.png
+expect editor 0
+expect in 4
+expect lanes 15
+tapkey b10
+wait 500
+expect groove 1
+shot groove-down.png
+wait 30000
+expect groove 2
+expect in 3
+shot groove.png
+tap HOME
+wait 100
+tap HOME
+wait 100
+tap HOME
+wait 100
+tap HOME
+wait 300
+shot groove-keys.png
+tapkey b10
+wait 300
+expect groove 3
+# pressed again on the way up, and once more: what left is all back in the end
+tapkey b10
+wait 500
+expect groove 2
+tapkey b10
+wait 300
+expect groove 3
+wait 20000
+expect groove 0
+expect in 4
+expect lanes 15
 expect clips 0
 expect bad 0
