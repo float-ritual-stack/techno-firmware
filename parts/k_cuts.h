@@ -199,7 +199,7 @@ static const k_cut K_CUT[] = {
     { "CRUSHED", "SINE WALL", KV_BUZZ, KL_METAL, LK_BAR, SINE_, -219, { 7, 171, 45, 14, 200, 2400, 20, 60 } },
     /* air */
     { "WHITE WALL", "SINE WALL", KV_WALL, KL_AIR, LK_BAR, SINE_, -185, { 1100, 11, 60, 100, 0, 0, 0, 30 } },
-    { "SPECKS", "PLATTER", KV_WALL, KL_AIR, LK_SPECK, PLAT_, -90, { 5000, 7, 300, 100, 60, 90, 0, 40 } },
+    { "SPECKS", "PLATTER", KV_WALL, KL_AIR, LK_SPECK, PLAT_, -90, { 3400, 7, 300, 100, 60, 90, 0, 40 } },
     { "THE AC", "SWEATBOX", KV_WALL, KL_AIR, LK_PIPE, SWEAT_, -133, { 420, 9, 60, 100, 400, 0, 0, 10 } },
     { "BOWED", "UNDERPASS", KV_STRINGS, KL_AIR, LK_STRING, UNDER_, -241, { 24, 6, 620, 14, 700, 1400, 40, 100 } },
     { "REACH", "NOCTURNAL", KV_STRINGS, KL_AIR, LK_RAMP, NOCT_, -222, { 24, 4, 620, 10, 8, 180, 24, 70 } },
