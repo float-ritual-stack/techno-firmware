@@ -47,7 +47,8 @@ from, a level, a look); a **phrase** is when it is struck, written as text; a **
 - **A new toy** is a list of what plays and what the knobs do to it. `sketches/kindling` is one, in some 50 lines: copy the folder,
   change its names, `make sketch-host S=NAME`, `make sketch-check S=NAME`. It gets the plain screen of `sketches/common/sk_app.c`.
 - **A new sound** is one line in `K_CUT[]`. Put 0 for its level, then `build/kit_level write parts/k_cuts.h` (the command is at the
-  top of `tools/kit_level.c`) measures it against the others and fills it in. Keep the lanes' cuts together.
+  top of `tools/kit_level.c`) measures it against the others and fills it in. Keep the lanes' cuts together. A HISS is the exception: most of it is
+  the room, which `kit_level` has none of, so it leaves those levels alone. Set them by ear or by measuring in OFFCUTS.
 - **A new pattern** is one line in `K_PHRASE[]`: `X` loud, `x`, `o` soft, `~` slides, `-` held, `.` nothing.
 - **A new voice** is a struct, a `strike`, a `run` (0 when it added nothing: then it isn't mixed), a row in `K_VOICE[]` and a place in `k_state`.
 - `make parts-check` plays every cut with every prop at both its ends, and fails on a prop nobody can hear.

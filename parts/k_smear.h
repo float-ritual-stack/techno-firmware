@@ -13,10 +13,11 @@
 enum { KY_TONE, KY_LENGTH, KY_SOFT, KY_FALL, KY_NARROW, KY_METAL, KY_GRAINS, KY_VARY };
 #define KH_DRY 0.35f                     /* with a room: so much of the hit itself, and so much more of it into the room */
 #define KH_ROOM 8.0f
+#define KH_APART 16000u                  /* samples: more than a 16th at any tempo here, less than a bar */
 typedef struct {
     kh_hiss h[2];
     float l[2], r[2], room[2];
-    uint32_t i, bar;
+    uint32_t i, bar, since;              /* since: samples since the last hit */
     uint8_t touch[16], last;             /* how many times each 16th has got another touch */
 } kv_hiss;
 
@@ -34,12 +35,14 @@ static void kv_hiss_strike(void *st, const float *v, const k_env *e, const k_hit
     uint32_t i = ++s->i & 1u, col = h->col & 15u, j;
     float by = 0.01f * v[KY_VARY], db, far;
     kh_vals k;
-    if (col <= s->last && s->i > 1u) {   /* another bar */
+    /* another bar: it is further left, or in the same place a good while later (two in one 16th are no bar) */
+    if (s->i > 1u && (col < s->last || (col == s->last && s->since > KH_APART))) {
         s->bar++;
         for (j = 0; j < 2u; j++)
             s->touch[(uint32_t)(15.99f * k_hash(s->bar, j, 77u))]++;
     }
     s->last = (uint8_t)col;
+    s->since = 0;
     if (!s->h[i].nz)
         s->h[i].nz = 5u + 72u * i;
     db = p_clamp(5.0f * by * kh_lean(s, col, 0), -14.0f, 5.0f);
@@ -68,6 +71,7 @@ static inline int kv_hiss_in(void *st, float *l, float *r, float *room, uint32_t
     float one[K_TICK], dry = room ? KH_DRY : 1.0f;
     uint32_t i, j;
     int heard = 0;
+    s->since = s->since < 0x40000000u ? s->since + n : s->since;
     for (j = 0; j < 2u; j++) {
         for (i = 0; i < n; i++)
             *(volatile float *)&one[i] = 0.0f;   /* (a plain loop becomes memset, and the FM-1 has none) */
