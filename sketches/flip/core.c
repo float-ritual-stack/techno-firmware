@@ -24,7 +24,7 @@ void fl_init(fl_core *c, int16_t *echo)
         c->st[i].low = c->st[i].low_to = 1.0f;
 }
 
-void fl_tempo(fl_core *c, float bpm) { c->delay_to = hold(11025.0f * 45.0f / bpm, 1000.0f, (float)FL_ECHO - 200.0f); }
+void fl_tempo(fl_core *c, float bpm) { c->delay_to = hold(11025.0f * (bpm < 84.0f ? 30.0f : 45.0f) / bpm, 1000.0f, (float)FL_ECHO - 110.0f); }
 
 void fl_low(fl_core *c, int i, float to, uint32_t n)
 {
@@ -40,6 +40,9 @@ int fl_idle(const fl_core *c, int i)
     const fl_strip *s = &c->st[i];
     return s->low >= 1.0f && s->low_to >= 1.0f && s->g >= 1.0f && s->c >= 1.0f && s->s <= 0.0f && c->loud < 0.0002f && c->pk <= 0.97f;
 }
+
+/* what went into the echo n rounds ago (n under FL_ECHO) */
+static float ago(const fl_core *c, uint32_t n) { return (float)c->echo[c->w >= n ? c->w - n : c->w + FL_ECHO - n]; }
 
 static int16_t q15(float x) { return (int16_t)(32767.0f * hold(x, -1.0f, 1.0f)); }
 
@@ -59,14 +62,14 @@ static void room(fl_core *c, float x)
     c->delay += hold(c->delay_to - d, -0.05f, 0.05f);   /* a tempo that glides bends it a little */
     n = (uint32_t)d;
     f = d - (float)n;
-    a = (float)c->echo[(c->w - n) & (FL_ECHO - 1u)];
-    b = (float)c->echo[(c->w - n - 1u) & (FL_ECHO - 1u)];
+    a = ago(c, n);
+    b = ago(c, n + 1u);
     y = (a + (b - a) * f) * (1.0f / 32768.0f);
-    o = (float)c->echo[(c->w - n - 97u) & (FL_ECHO - 1u)] * (1.0f / 32768.0f);   /* the other ear: 9 ms later */
+    o = ago(c, n + 97u) * (1.0f / 32768.0f);   /* the other ear: 9 ms later */
     c->lp += 0.5f * (x + 0.62f * y - c->lp);            /* about 1.4 kHz a time round, and nothing under 170 Hz: the kick's room */
     c->hp += 0.09f * (c->lp - c->hp);
-    c->echo[c->w & (FL_ECHO - 1u)] = q15(blur(c->ap2, &c->i2, FL_AP2, blur(c->ap1, &c->i1, FL_AP1, c->lp - c->hp)));
-    c->w++;
+    c->echo[c->w] = q15(blur(c->ap2, &c->i2, FL_AP2, blur(c->ap1, &c->i1, FL_AP1, c->lp - c->hp)));
+    c->w = c->w + 1u < FL_ECHO ? c->w + 1u : 0u;
     c->was[0] = c->out[0];
     c->was[1] = c->out[1];
     c->out[0] = y;

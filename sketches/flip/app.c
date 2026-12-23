@@ -20,7 +20,7 @@
 static const scene *const SCENE[FL_SCENES] = { &SCENE_SINEWALL, &SCENE_WOE, &SCENE_GNOMON };
 
 static fl_core core;
-static int16_t echo[FL_ECHO] PLAT_POOL;
+static int16_t echo[FL_ECHO] PLAT_SPARE;   /* outside the SRAM's budget, which the three scenes and the screen fill */
 static int32_t buf[2][2u * FL_CHUNK];
 static float fbuf[2][2u * FL_CHUNK], out[2u * FL_CHUNK];
 

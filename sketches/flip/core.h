@@ -11,7 +11,7 @@
 
 #define FL_SCENES 3
 #define FL_CHUNK 64u                     /* samples the joins are worked out in */
-#define FL_ECHO 8192u                    /* the room: 11 kHz, 0.74 s */
+#define FL_ECHO 6144u                    /* the room: 11 kHz, 0.56 s; as much as fits beside the three scenes */
 #define FL_AP1 211u
 #define FL_AP2 331u
 
@@ -32,7 +32,7 @@ typedef struct {
 } fl_core;
 
 void fl_init(fl_core *c, int16_t *echo);
-void fl_tempo(fl_core *c, float bpm);    /* the echo is three 16ths */
+void fl_tempo(fl_core *c, float bpm);    /* the echo is three 16ths; under 84 BPM, two */
 void fl_low(fl_core *c, int i, float to, uint32_t n);   /* scene i's low end to 0..1, there in n samples */
 int fl_idle(const fl_core *c, int i);    /* scene i alone, whole, and the room silent: its samples can go straight out */
 /* m (up to FL_CHUNK) stereo frames: scene i (or -1) at u of being there, 0..1, and more of it to the room by `more` */
