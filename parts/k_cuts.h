@@ -14,7 +14,7 @@ enum { KV_KICK, KV_BASS, KV_RUBBER, KV_MURK, KV_RUMBLE, KV_GRAIN, KV_PING, KV_DR
 static const k_voice K_VOICE[KV_N] = {
     { "KICK", "A sine that falls, a grain of noise on its front", sizeof(kv_kick), {
         { "TOP", "HZ", 48, 400, 150, 0, "WHERE ITS FALL STARTS" },
-        { "REST", "HZ", 32, 70, 45, 0, "THE NOTE IT LANDS ON" },
+        { "TUNE", "HZ", 32, 70, 45, 0, "THE NOTE THE KICK LANDS ON" },
         { "DROP", "MS", 4, 200, 30, 0, "HOW SLOWLY IT GETS THERE" },
         { "HOLD", "MS", 0, 200, 0, 0, "HOW LONG IT STAYS FULL BEFORE IT FADES" },
         { "LENGTH", "MS", 60, 1500, 600, 0, "HOW LONG IT TAKES TO FADE" },
@@ -176,7 +176,7 @@ static const k_cut K_CUT[] = {
     /* dust */
     { "SHARP CLICK", "SINE WALL", KV_GRAIN, KL_DUST, LK_BAR, SINE_, -21, { 3000, 11, 100, 7, 0, 0, 1000, 20 } },
     { "SHAKER", "SWEATBOX", KV_GRAIN, KL_DUST, LK_SPECK, SWEAT_, -111, { 2700, 11, 0, 97, 10, 0, 600, 30 } },
-    { "SURFACE", "PLATTER", KV_GRAIN, KL_DUST, LK_SPECK, PLAT_, -127, { 2600, 14, 100, 55, 0, 0, 600, 30 } },
+    { "SURFACE", "PLATTER", KV_GRAIN, KL_DUST, LK_SPECK, PLAT_, -232, { 2100, 60, 25, 60, 0, 0, 600, 30 } },
     { "RIM", "WOE", KV_GRAIN, KL_DUST, LK_BLOCKS, WOE_, -227, { 2300, 60, 0, 32, 0, 40, 1700, 70 } },
     { "DOT", "WOE", KV_GRAIN, KL_DUST, LK_BLOCKS, WOE_, -245, { 1500, 70, 0, 40, 0, 0, 600, 80 } },
     { "HATS", "NOCTURNAL", KV_GRAIN, KL_DUST, LK_SPECK, NOCT_, -113, { 6000, 10, 0, 130, 0, 0, 600, 40 } },

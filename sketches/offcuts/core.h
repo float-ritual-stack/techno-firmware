@@ -14,6 +14,10 @@
  *             whatever plays; each can wander by itself, on slow waves, the kick or the editor's cuts. After lf1m, 2026-12-23: "macro
  *             controls that control a few parramatrs at once - and then being able to like, have an envvelope or lfo or something
  *             modulate the values of those". At 0 and not wandering they change nothing, to the sample
+ *   GROOVE    now and then, or when a hand asks, it all goes down to four: the kick, a sub, PLATTER's rumble under it (the bed, which is no
+ *             lane) and short clicks. The rest leaves one at a time, that stays for a good while, and one at a time the rest comes back.
+ *             After lf1m, 2026-12-23, of PLATTER: "hits the less is more spot quite a bit", and of this one: "drift into that like
+ *             kick, sub, rumble and some clackity hats that just grooves for a bit before building back up"
  *   HANDOVER  a new cut does not start: the old one's hits go to it, a few more each bar */
 #ifndef CORE_H
 #define CORE_H
@@ -76,6 +80,8 @@ typedef struct {
     float late;
 } oc_lane;
 
+enum { GR_NONE, GR_DOWN, GR_STAY, GR_UP };   /* the groove: on the way there, there, on the way back */
+
 #define OC_UNDO 8
 struct sk_core {
     oc_state st;
@@ -97,6 +103,7 @@ struct sk_core {
     float thin_by;                       /* FILTER to the left: how far, 0..1 */
     p_dc dc[2];
     /* the big four as they are now, -1..1: where they were put, and how far they have wandered */
+    float beat[2];                       /* CROWD and MELT as the hits hear them: they change on a one, so that nothing slides */
     float mac[4], cuts;                  /* cuts: 1 at each of the editor's, and down from there */
     int32_t mhand[4];                    /* 16ths until one a hand has turned wanders again */
     p_svf_k floor_k;
@@ -110,6 +117,10 @@ struct sk_core {
     uint32_t anchor, anchor_to, ed_n, ed_bar, seed;   /* the lane that stays, until which bar; edits so far; the bar of the next */
     oc_edit did, will;
     uint32_t did_n;                      /* counts edits, a hand's undo too: what the screen looks at */
+    uint8_t gr, gr_hand;                 /* the groove; a hand sent it there, and a hand lets it go */
+    uint32_t gr_went, gr_to;             /* the lanes that left for it; the bar it lasts to, or the next begins at */
+    float bed, bed_v[K_PROPS];           /* how much of the rumble under it is in, 0..1; its props */
+    kv_rumble bed_s;
     float tide;                          /* how much it wants in now, 0..1 */
     oc_state undo[OC_UNDO];
     uint32_t undo_n, undo_i;
@@ -133,6 +144,8 @@ void oc_audition(sk_core *c, int lane);                  /* struck once, now */
 void oc_move(sk_core *c, uint32_t mv);
 void oc_editor(sk_core *c, int on);
 void oc_edit_now(sk_core *c);
+void oc_groove(sk_core *c, int on);                      /* down to the groove, or build it up again */
+static inline int oc_grooves(const sk_core *c) { return c->gr == GR_DOWN || c->gr == GR_STAY; }
 int oc_undo(sk_core *c);
 void oc_stop(sk_core *c, int stop);
 int oc_shows(const sk_core *c, int lane, int step, k_read_t *o);   /* its tape, this bar: 0 nothing, 1 a hit, 2 one that is trimmed away */
