@@ -165,6 +165,43 @@ wait 900
 release HOME
 wait 60
 expect bare 0
+# a tap on HOME is never a hold, on whichever millisecond it lands: from another page, and on HOME's own
+tap ENV
+wait 100
+tap HOME
+wait 60
+expect bare 0
+wait 100
+tap HOME
+wait 60
+expect bare 0
+tap ENV
+wait 101
+tap HOME
+wait 60
+expect bare 0
+wait 101
+tap HOME
+wait 60
+expect bare 0
+tap ENV
+wait 102
+tap HOME
+wait 60
+expect bare 0
+wait 102
+tap HOME
+wait 60
+expect bare 0
+tap ENV
+wait 103
+tap HOME
+wait 60
+expect bare 0
+wait 103
+tap HOME
+wait 60
+expect bare 0
 # REC: the crowd learns over the beat
 tap REC
 tapkey w10

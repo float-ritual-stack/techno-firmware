@@ -264,6 +264,13 @@ static int pages(int s, int *first)      /* how many a button has */
     return n;
 }
 
+/* ms since a time kept as plat_ms() | 1u (0 is "none"). Signed: the | 1u can put it 1 ms ahead of the clock, and unsigned
+ * that reads as 49 days, so a tap on HOME counted as a hold on every even millisecond */
+static int32_t since(uint32_t t)
+{
+    return (int32_t)(plat_ms() - t);
+}
+
 static void go(int page)
 {
     ui.page = (page + NPAGE) % NPAGE;
@@ -293,12 +300,12 @@ static void send(uint32_t h)
 }
 
 /* HOME: on another page it goes home at once; on HOME it waits to see whether it is held */
-#define HOLD_MS 700u
+#define HOLD_MS 700
 static void home_held(int down)
 {
     if (!ui.home_at)
         return;
-    if (down && plat_ms() - ui.home_at >= HOLD_MS) {
+    if (down && since(ui.home_at) >= HOLD_MS) {
         ui.home_at = 0;
         ui.bare = ui.bare == 2 ? 0 : 2;
         ui.turned = -1;
@@ -737,7 +744,7 @@ static void draw_cut(int32_t top, int32_t h)
         b = put_n(b, to_go, 0);
         put_s(b, core.bangs ? to_go == 1 ? " MORE BANG" : " MORE BANGS" : " TO GO");
         cv_text(X0, 1, &FONT_B, t, C_WHITE);
-        if (ui.struck_at && plat_ms() - ui.struck_at < 900u)
+        if (ui.struck_at && since(ui.struck_at) < 900)
             cv_text(232 - text_w(&FONT_XS, SB_THING[core.bang_key]), 3, &FONT_XS, SB_THING[core.bang_key], C_GRAY);
         w = 224 * core.bangs / (need ? need : 1);
         cv_rect(X0, 21, 224, 7, C_LINE);
@@ -953,7 +960,7 @@ static int32_t words(void)
 {
     int32_t n = core.st * 7 + core.bangs * 31 + sb_left(&core) / 4 * 10007 + want_keep;
     n += core.st == SB_ON && core.crowd > 0.01f ? core.since / 4 * 131 + 1 : 0;
-    return n + (ui.struck_at && plat_ms() - ui.struck_at < 900u ? 1000003 * (1 + core.bang_key) : 0);
+    return n + (ui.struck_at && since(ui.struck_at) < 900 ? 1000003 * (1 + core.bang_key) : 0);
 }
 
 void app_frame(void)
