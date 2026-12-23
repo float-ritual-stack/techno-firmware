@@ -71,6 +71,14 @@
      ]
     },
     {
+     "id": "kit",
+     "name": "The kit",
+     "line": "The parts the FM-1 toys share: 13 voices, 42 sounds, each playable with its own eight sliders.",
+     "url": "../kit/",
+     "by": "Claude Opus 5.6",
+     "when": "2026-12-23"
+    },
+    {
      "id": "wiggle",
      "name": "Little Fucker Wiggle",
      "line": "A creature you make by hand, then set wobbling.",

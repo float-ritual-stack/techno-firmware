@@ -19,6 +19,7 @@ button{cursor:pointer}
 .top{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:16px 0 20px}
 .top button,.hand button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:9px 15px;min-height:44px}
 #go{background:var(--ink);color:#111;border-color:var(--ink);font-weight:650}
+.top input{accent-color:var(--hot)}
 .top label{display:flex;gap:8px;align-items:center}
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:30px;align-items:start}
 .voice{border-top:1px solid var(--line);padding:14px 0 16px}
@@ -51,7 +52,7 @@ pre{font:12.5px/1.45 ui-monospace,monospace;background:var(--bg);padding:10px;bo
 <body>
 <main>
 <h1>The kit</h1>
-<p>The toys sound different, and most of it is the same few machines with other numbers. <b id="sum"></b> The heading is the machine, the cards under it are the toys' versions of it.</p>
+<p>The toys sound different, and most of it is the same few machines with other numbers. <b id="sum"></b> The heading is the machine, the cards under it are the toys' versions of it. They are redrawn from the toys' own numbers, so near them rather than identical. <a href="../sketch/offcuts/" style="color:var(--hot)">OFFCUTS</a> is built from nothing else.</p>
 <ul class="toys" id="toys"></ul>
 <div class="top">
 <button id="go">Start the sound</button>
