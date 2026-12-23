@@ -71,13 +71,31 @@ tap GLO
 turn K2 1
 wait 50
 expect key 3
-tap OCT-
+# SELECT walks every page in a line and round again, whichever button opened one; the piece is on OCT - and +
+turn SELECT -1
 wait 50
 expect page 12
-tap OCT+
-tap OCT+
+shot walk1.png
+turn SELECT 1
+wait 50
+turn SELECT 1
 wait 50
 expect page 0
+turn SELECT 1
+wait 50
+expect page 1
+tap FX
+wait 50
+expect page 7
+turn SELECT 1
+wait 50
+expect page 8
+wait 2000
+shot walk.png
+turn SELECT -8
+wait 50
+expect page 0
+expect at 1
 # HOME held: the art and the row alone; a knob and a key still work there; held again, tapped, or another page: the controls again
 press HOME
 wait 500
@@ -139,10 +157,12 @@ tap HOME
 wait 50
 expect map 0
 tap HOME
-turn SELECT 1
+tap OCT+
+wait 30
 wait 50
 expect map 0
-turn SELECT -1
+tap OCT-
+wait 30
 wait 50
 shot named.png
 tap HOME
@@ -158,7 +178,42 @@ wait 50
 expect page 0
 # FLOOR: turned on, the kick leaves where enough is left to hold the room (EPOCH MENU's top is full), the screen counts it back, and it
 # waits where nothing is; off again, it is off in every genre
-turn SELECT 18
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
+tap OCT+
+wait 30
 wait 700
 tap LFO
 tap LFO
@@ -198,7 +253,42 @@ turn K2 7
 wait 100
 expect drop.bars 0
 expect drop.every 16
-turn SELECT -18
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
 wait 700
 tap HOME
 wait 50
@@ -265,24 +355,49 @@ expect loop 0
 tap SAVE
 wait 100
 # another piece, and back: what was drawn is there again
-turn SELECT 1
+tap OCT+
+wait 30
 wait 700
 expect at 2
-turn SELECT -1
+tap OCT-
+wait 30
 wait 700
 expect at 1
 expect tempo 126
-turn SELECT -1
+tap OCT-
+wait 30
 wait 700
 expect at 26
 turn ALGO 60
 wait 200
 expect row >59
 shot colly.png
-turn SELECT -7
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
 wait 900
 shot menu.png
-turn SELECT -5
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
+tap OCT-
+wait 30
 wait 900
 shot eyes.png
 # stop, start

@@ -2,12 +2,12 @@
 /* WOE's app. The screen is the art, whole: the row being read is lit, the character being heard is turned white, and each
  * character is as bright as the part it plays is up. Under it the row again, large, a character a 16th, with what each plays:
  * the kick, the rubber, the clicks, the drips. Under that, four dials.
- *   SELECT        the piece          PRESET  the genre: who plays which character          ALGO  the reader, a row at a time
+ *   SELECT        every page, in a line     OCT - and +  the piece     PRESET  the genre: who plays which character          ALGO  the reader, a row at a time
  *   HOME          CUTOFF, READS, TIDE, ROOM; again: what every button is, then every knob and key, then the art. Held: the art
  *                 and the row alone, large; held again, tapped, or another page: the controls again
  *   ENV ARP SEL   the kick; the rubber; the clicks and the drips      FX   the echo and the room
  *   LFO           what moves with no hand on it: FADE, TIDE, and the floor going away
- *   SEQ GLO       how the art is read; tempo, key       (a button again: its next page, as the page says. OCT - and +: through all)
+ *   SEQ GLO       how the art is read; tempo, key       (a button again: its next page, as the page says)
  *   white keys    a place in the row being read: puts the brush there and plays it; again: takes it away
  *   black keys    the brush, its colour, undo, and all of it off again
  *   EDIT          holds the row, to draw on it          REC  held: what you turn springs back when you let go
@@ -55,7 +55,7 @@ static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_ENV, B_LFO, B_FX, B_ARP, B_SE
 static const char *const BTN[NSECT] = { "HOME", "ENV", "LFO", "FX", "ARP", "SEL", "SEQ", "GLO" };   /* as the panel has them */
 typedef struct { uint8_t sect; const char *name, *say; struct { uint8_t p; const char *label; } k[4]; } page_t;
 static const page_t PAGE[] = {
-    { S_HOME, "MAIN", "THE FOUR THAT DO THE MOST", { { W_CUT, "CUTOFF" }, { W_READS, "READS" }, { W_TIDE, "TIDE" }, { W_ROOM, "ROOM" } } },
+    { S_HOME, "MAIN", "THE FOUR THAT DO THE MOST. SELECT: THE REST", { { W_CUT, "CUTOFF" }, { W_READS, "READS" }, { W_TIDE, "TIDE" }, { W_ROOM, "ROOM" } } },
     { S_KICK, "KICK", "ITS PITCH AND ITS LENGTH", { { K_START, "START" }, { K_REST, "REST" }, { K_DROP, "DROP" }, { K_LENGTH, "LENGTH" } } },
     { S_KICK, "KICK", "HOW HARD IT HITS, HOW LOUD", { { K_CLICK, "CLICK" }, { K_DRIVE, "DRIVE" }, { K_ROOM, "TO ROOM" }, { K_LEVEL, "LEVEL" } } },
     { S_RUBBER, "RUBBER", "THE BASS LINE: SQUELCH, LENGTH, SLIDE", { { L_RES, "SQUELCH" }, { L_LENGTH, "LENGTH" }, { L_SLIDE, "SLIDE" }, { L_LEVEL, "LEVEL" } } },
@@ -84,6 +84,7 @@ static struct {
     int32_t letter;
     int32_t held_loop;                   /* what LOOP was before EDIT held the row; -1 when it does not */
     uint32_t told_at;                    /* when a page was opened: it says what it is for a while; 0 no more */
+    int32_t walked;                      /* SELECT has been turned since the power came on */
     int32_t map;                         /* HOME again: 1 what the buttons are, 2 the knobs and the keys; 0 the art */
     uint32_t home_at;                    /* HOME went down: held, it takes the controls off or puts them back; 0 not, or done */
     int32_t home_waits;
@@ -590,7 +591,7 @@ static void button(int b)
     if (b == B_HOME)
         home_down();
     if (b == B_OCTUP || b == B_OCTDN)
-        go((ui.page + (b == B_OCTUP ? 1 : NPAGE - 1)) % NPAGE);
+        piece(want[A_PIECE] + (b == B_OCTUP ? 1 : -1));
     else if (b == B_PLAY) {
         want_stop = !want_stop;
         note(want_stop ? "STOPPED. PLAY: FROM THIS ROW" : "PLAYING");
@@ -690,8 +691,12 @@ static void input(void)
         if (hit >> k & 1u)
             button(k);
     home_held((int)(btn >> B_HOME & 1u));
-    if ((e = plat_enc(EN_SELECT)) != 0)
-        piece(want[A_PIECE] + (e > 0 ? 1 : -1));
+    if ((e = plat_enc(EN_SELECT)) != 0) {   /* a page a click, round and round */
+        go(((ui.page + (int)e) % NPAGE + NPAGE) % NPAGE);
+        if (!ui.walked)                  /* it was the piece's until 2026-12-23: say once where that went */
+            note("SELECT: PAGES. OCT: THE PIECE");
+        ui.walked = 1;
+    }
     if ((e = plat_enc(EN_PRESET)) != 0)
         genre(want[A_GENRE] + (e > 0 ? 1 : -1));
     if ((e = plat_enc(EN_ALGO)) != 0)
@@ -804,8 +809,8 @@ static char *put_page(char *b)           /* "ENV  KICK 1/2" */
 static const char *const MAP[2][12][2] = {
     { { "HOME", "MAIN FOUR. HOLD: ONLY ART" }, { "ENV", "KICK, 2 PAGES" }, { "ARP", "RUBBER BASS, 2 PAGES" }, { "SEL", "CLICKS, THEN DRIPS" },
       { "FX", "ECHO, ROOM, SENDS" }, { "LFO", "MOVES, THEN FLOOR" }, { "SEQ", "HOW THE ART IS READ" }, { "GLO", "TEMPO, KEY, GENRE, PIECE" },
-      { "OCT", "THROUGH ALL THE PAGES" }, { "EDIT", "REPEAT THIS ROW" }, { "REC", "HOLD: KNOBS SPRING BACK" }, { "SAVE", "KEEP IT ALL" } },
-    { { "SELECT", "THE PIECE" }, { "PRESETS", "THE GENRE" }, { "ALGORITHM", "THE ROW" }, { "WHITE KEYS", "DRAW ON THE ROW" },
+      { "OCT", "THE PIECE" }, { "EDIT", "REPEAT THIS ROW" }, { "REC", "HOLD: KNOBS SPRING BACK" }, { "SAVE", "KEEP IT ALL" } },
+    { { "SELECT", "EVERY PAGE IN A LINE" }, { "PRESETS", "THE GENRE" }, { "ALGORITHM", "THE ROW" }, { "WHITE KEYS", "DRAW ON THE ROW" },
       { "BLACK 1-3", "BRUSH: SHADES" }, { "BLACK 4-5", "BRUSH: BLOCKS" }, { "BLACK 6-8", "LINE, DOT, LETTER" }, { "BLACK 9", "THE COLOUR" },
       { "BLACK 10", "UNDO" }, { "BLACK 11", "THE ROW AS IT WAS" }, { "PLAY", "STOP AND START" }, { "HOME", "BACK TO THE ART" } }
 };
@@ -912,6 +917,17 @@ static void draw_bare(void)
     }
 }
 
+/* SELECT's line: a mark a page, a gap between two buttons', this one lit; at the right */
+static void draw_line(int32_t y)
+{
+    int32_t i, x = 240 - V_X0;
+    for (i = NPAGE - 1; i >= 0; i--) {
+        x -= 4;
+        cv_rect(x, i == ui.page ? y - 2 : y, 4, i == ui.page ? 8 : 4, i == ui.page ? C_OFF : C_GRAY);
+        x -= i && PAGE[i - 1].sect != PAGE[i].sect ? 5 : 1;
+    }
+}
+
 static void draw_art(void)
 {
     int32_t down, y;
@@ -937,6 +953,7 @@ static void draw_art(void)
         cv_rect(0, y ? y : H_TELL - 1, 240, 1, C_OFF);
         put_page(t);
         cv_text(V_X0, y + 4, &FONT_B, t, C_OFF);
+        draw_line(y + 9);
         cv_text(V_X0, y + 25, &FONT_T, PAGE[ui.page].say, C_WHITE);
         put_next(t);
         cv_text(V_X0, y + 39, &FONT_T, t, C_HI);
@@ -1255,7 +1272,7 @@ int app_expect(const char *what, int *got)
             put_next(t);
             *got += text_w(&FONT_T, t) > 232 || text_w(&FONT_T, PAGE[i].say) > 232;
             put_page(t);
-            *got += text_w(&FONT_B, t) > 232;
+            *got += text_w(&FONT_B, t) > 122;   /* (SELECT's line is beside it) */
             head_left(t);
             k = text_w(&FONT_XS, t);
             head_right(t);
