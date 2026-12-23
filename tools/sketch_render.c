@@ -456,9 +456,14 @@ static int deep_audibility(uint32_t seed, double secs)
             script_init(&s);
             s.seed = seed;
             s.aud = 1 + p;
-            if (q->need) {
-                s.ev[s.nev].k = SK_NK + q->need - 1;
-                s.ev[s.nev++].v = q->need_use;
+            {                            /* and what silences that one, as far back as it goes */
+                const sk_par *by = q;
+                int deep;
+                for (deep = 0; by->need && deep < 4; deep++) {
+                    s.ev[s.nev].k = SK_NK + by->need - 1;
+                    s.ev[s.nev++].v = by->need_use;
+                    by = &SK_PAR[by->need - 1];
+                }
             }
             s.ev[s.nev].k = SK_NK + p;
             s.ev[s.nev++].v = e ? q->hi : q->lo;
