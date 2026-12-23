@@ -1,0 +1,191 @@
+# SWEATBOX in the host simulator (make sketch S=sweatbox): it plays by itself; PLAY cuts it; the keys bring it back, or nobody does, or
+# PLAY; the screen always counts what is left; the controls, the sounds; nothing clips.
+wait 1500
+expect sound 1
+expect cut 0
+expect full 1
+expect at 1
+expect tempo 122
+expect reach 63
+expect wide 0
+shot room.png
+# the cut, and nobody bangs: back by itself, in four bars and what is left of this one
+tap PLAY
+wait 60
+expect cut 1
+expect bangs 0
+shot cut.png
+wait 1500
+shot dark.png
+wait 9000
+expect cut 0
+expect crowd 0
+# the cut, and the same button: with the next beat
+tap PLAY
+wait 700
+expect cut 1
+tap PLAY
+wait 40
+expect cut 2
+wait 560
+expect cut 0
+# banging it back
+tap PLAY
+wait 300
+tapkey w7
+wait 60
+shot bang.png
+wait 240
+tapkey w1
+wait 60
+shot duct.png
+wait 240
+tapkey w10
+wait 300
+tapkey w4
+wait 60
+shot sheet.png
+wait 240
+tapkey w7
+wait 300
+tapkey w7
+wait 300
+expect bangs 6
+tapkey w12
+wait 300
+tapkey w10
+wait 300
+tapkey w7
+wait 300
+tapkey w1
+wait 300
+tapkey w7
+wait 300
+tapkey w10
+wait 300
+tapkey w7
+wait 300
+tapkey w9
+wait 300
+tapkey w7
+wait 300
+tapkey w1
+wait 60
+shot crowd.png
+wait 240
+tapkey w7
+wait 300
+tapkey w10
+wait 300
+tapkey w7
+wait 300
+tapkey w13
+wait 300
+tapkey w7
+wait 300
+tapkey w10
+wait 300
+tapkey w7
+wait 300
+expect bangs 23
+expect cut 1
+tapkey w7
+wait 60
+expect cut 2
+shot coming.png
+wait 2600
+expect cut 0
+shot back.png
+# over the beat a bang is only a bang
+tapkey w7
+wait 100
+expect cut 0
+# the controls: a page says its button, its place and what the same button gives; a turn is heard
+tap HOME
+wait 100
+expect full 0
+shot home.png
+turn K1 3
+wait 60
+expect metal.hit 1060
+shot turned.png
+tap HOME
+wait 60
+expect page 2
+tap ENV
+wait 60
+expect page 3
+shot kick.png
+turn SELECT 1
+wait 60
+expect page 4
+tap SEL
+wait 60
+shot drip.png
+tap SEQ
+wait 60
+shot wayback.png
+turn K1 -6
+wait 60
+expect back.bangs 18
+tap SEQ
+wait 60
+shot people.png
+tap FX
+wait 60
+tap GLO
+wait 60
+shot glo.png
+# in the dark with the controls up: it still says the way out, and a turned dial says why it is not heard
+tap PLAY
+wait 60
+tap ENV
+wait 60
+expect full 0
+shot dark-controls.png
+turn K1 2
+wait 60
+shot dark-turned.png
+wait 4000
+expect full 1
+tap PLAY
+wait 700
+expect cut 0
+# HOME held: only the room
+tap HOME
+wait 100
+press HOME
+wait 900
+release HOME
+wait 2200
+expect bare 2
+shot only-the-room.png
+press HOME
+wait 900
+release HOME
+wait 60
+expect bare 0
+# REC: the crowd learns over the beat
+tap REC
+tapkey w10
+wait 2500
+expect keep 1
+tap REC
+# sounds, and back; one kept
+tapkey b1
+wait 200
+expect tempo 116
+expect at 2
+tapkey b1
+wait 200
+expect tempo 122
+tap SAVE
+wait 60
+shot save.png
+tapkey b5
+wait 60
+expect at 6
+wait 8000
+expect full 1
+expect clips 0
+expect bad 0
