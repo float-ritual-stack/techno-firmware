@@ -13,8 +13,12 @@
  *            every CHAPTER something larger turns: the root all the notes stand on, how often the kick lands, the dark, the echo, the
  *            sub, how many layers there are. All of it is an offset round where the dials stand, never a walk away from them. What a
  *            hand holds is left alone.
- *   GUEST    now and then, once the night is well on, something from next door for a chapter or two: a far pipe being knocked, or a
- *            drip, in a loop that is not sixteen long. (The idea is SWEATBOX's; the sound is made here.)
+ *   LOOPS    seven of the ten have a pattern of their own length (LOOP), so that they slide against each other and against the kick,
+ *            which with the sub and the long notes keeps the bar. How many hits, turned how far, bunched into runs, the loop's first
+ *            one louder, now and then one split into two to four, and SLIP, a slide of its own. (The dials are SINE WALL's idea; lf1m asked
+ *            for them here.) EVOLVE hands out lengths as layers arrive, and changes one now and then.
+ *   GUEST    now and then, once the night is well on, something from next door for a chapter or two: a far pipe being knocked, a drip, or
+ *            a run of pips, in a loop that is not sixteen long. (The idea is SWEATBOX's; the sound is made here.)
  *   ECHO     one dark stereo echo at a quarter of the rate, a little blurrier each time round. Everything can be sent to it.
  *   VALUES   all that has a number is in SK_PAR (core.c). */
 #ifndef CORE_H
@@ -22,7 +26,10 @@
 #define NL 10                            /* layers */
 #define NV 14                            /* values a layer has */
 #define NG 16                            /* values of the whole */
-#define SK_DEEP (NG + NL * NV)
+#define NQ 6                             /* and those of a layer's loop */
+#define NQL 7                            /* the layers that have one: not the kick, the sub, the soul */
+#define NA_SEQ0 (NG + NL * NV)
+#define SK_DEEP (NA_SEQ0 + NQL * NQ)
 #include "sk.h"
 #define SK_AUD_START(c) ((void)(c))
 #define SK_AUD_ALONE(c, p) na_try((c), (p))   /* the renderer's audibility check: GUEST is tried with the guest there */
@@ -43,6 +50,13 @@ enum { G_TEMPO, G_DARK, G_ECHO, G_SWING, G_ETIME, G_EDAMP, G_EBLUR, G_DUCK, G_PA
 enum { L_INSECTS, L_KICK, L_SUB, L_HATS, L_WALL, L_REACH, L_TABLA, L_DEMBOW, L_SOUL, L_MELODY };
 enum { V_IN, V_LEVEL, V_SEND, V_A, V_B, V_C, V_D, V_E, V_F, V_G, V_AT, V_DEPTH, V_EVERY, V_SHAPE };
 #define NA_P(l, v) (NG + (l) * NV + (v))
+enum { Q_LOOP = NV, Q_TURN, Q_ACCENT, Q_RUN, Q_SPLIT, Q_SLIP };   /* a loop's own values, as kinds beside V_ */
+#define NA_ROW(l) ((l) == L_INSECTS ? 0 : (l) < L_SOUL ? (l) - 2 : (l) - 3)
+#define NA_Q(l, q) (NA_SEQ0 + NA_ROW(l) * NQ + (q) - NV)
+int na_loops(int l);                     /* whether l has a loop of its own */
+int na_layer(int p);                     /* whose value p is: -1 everybody's */
+int na_kind(int p);                      /* and which of them: V_ or Q_, or -1 */
+int na_hits(int l);                      /* the value that is how many hits are in l's loop, or -1 */
 #define NA_TARGETS 9                     /* what a movement can push: LEVEL, SEND and the layer's own seven, in that order */
 enum { IN_AWAY, IN_NIGHT, IN_HERE };
 enum { SH_WANDER, SH_SINE, SH_TRI, SH_RAMP, SH_STEP, SH_RAND, SH_RISE, SH_FALL, NA_SHAPES };
@@ -75,8 +89,8 @@ enum { NA_DROWN = 1, NA_THIN = 2, NA_SMEAR = 4 };
 void na_hold(sk_core *c, int mask);      /* what is done to all of it while a key is held */
 
 /* what a chapter turned, for the screen: c->news, since c->news_bar */
-enum { NEWS_NONE, NEWS_ROOT, NEWS_KICK, NEWS_DARKER, NEWS_OPENER, NEWS_WETTER, NEWS_DRIER, NEWS_FEWER, NEWS_MORE, NEWS_SUB, NEWS_PIPE, NEWS_DRIP, NEWS_ALONE };
-enum { GUEST_NONE, GUEST_PIPE, GUEST_DRIP };
+enum { NEWS_NONE, NEWS_ROOT, NEWS_KICK, NEWS_DARKER, NEWS_OPENER, NEWS_WETTER, NEWS_DRIER, NEWS_FEWER, NEWS_MORE, NEWS_SUB, NEWS_PIPE, NEWS_DRIP, NEWS_ALONE, NEWS_PIPS, NEWS_LOOP };
+enum { GUEST_NONE, GUEST_PIPE, GUEST_DRIP, GUEST_PIPS };
 float na_heard(const sk_core *c, int p); /* where p stands with what EVOLVE has done to it, before its movement */
 void na_plain(sk_core *c, int p);        /* p back to its dial */
 void na_fresh(sk_core *c);               /* all of them, and the root: another night starts as it is written */
@@ -84,9 +98,13 @@ void na_seed(sk_core *c, uint32_t seed); /* another course from here on */
 void na_try(sk_core *c, int p);
 
 /* The patterns, for the engine and for the screen alike: whether layer l is struck on 16th s (counted from the start), 0 no, 1 or 2 (louder,
- * or the open hat, or the stepped note). na_cells: a loop of it as cells of *unit 16ths each */
+ * or the open hat, or the stepped note). na_cells: a loop of it as cells of *unit 16ths each. na_where: which cell s is in, and which time round;
+ * na_cell: what is in one */
 int na_on(const float *val, int l, uint32_t s);
 int na_cells(const float *val, int l, int *unit);
+uint32_t na_where(const float *val, int l, uint32_t s, uint32_t *lap);
+int na_cell(const float *val, int l, uint32_t i, uint32_t lap);
+float na_loud(const float *val, int l, uint32_t i, uint32_t lap);   /* and how loud, 0..1, in a layer that has a loop */
 
 typedef struct {
     uint32_t ph, n, n_click;
@@ -117,12 +135,13 @@ struct sk_core {
     float evo[SK_DEEP], evo_t[SK_DEEP];  /* parts of the dial, now and where it glides to */
     float root;                          /* semitones, under every note */
     uint32_t evo_i, chap, chaps, news_bar;   /* the value looked at next; the bar of the next chapter; how many there were */
-    uint8_t theme, news;
+    uint8_t theme, news, news_l;         /* news_l: whose loop it was */
     p_rng erng;                          /* its own dice: EVOLVE at 0 leaves the tide's course as it was */
     uint8_t guest, guest_loop;
     float g_in, g_to, g_amp[4], g_d[4], g_bend, g_pan;
     uint32_t g_ph[4], g_inc[4], guest_n;
     p_op g_lp;
+    struct { int32_t wait, gap; uint32_t s; float vel; uint8_t n; } due[NL];   /* the rest of a split hit */
     /* the layers */
     na_ping ins, tab[3], mel[3], sol[2];
     uint32_t tab_i, mel_i, sol_i;
