@@ -86,6 +86,7 @@ static struct {
     int16_t clock[T_NCLOCK], kick;       /* kick: the one black 6 brings back */
     uint32_t turned_at, note_at, drawn_at, spun_at, btn, keys, nz, steps, soft, hard;
     int32_t undo_n, undo_at;             /* how many are kept; where in them we are (undo_n: at the newest) */
+    int8_t undo_from[NUNDO];             /* the sound (at) each was made from: its name comes back with it */
     uint8_t redraw, before, changed, cousins, freeze;
     int8_t edge;
     char note[48], woke[48];
@@ -299,9 +300,10 @@ static void mark(void)                   /* what is now can be come back to: cal
     ui.undo_n = ui.undo_at;              /* (what was undone and not redone is gone) */
     if (ui.undo_n == NUNDO - 1) {        /* (the last place is for the present, when OCT- leaves it) */
         for (i = 0; i < NUNDO - 2; i++)
-            copy_set(&ui.undo[i], &ui.undo[i + 1]);
+            copy_set(&ui.undo[i], &ui.undo[i + 1]), ui.undo_from[i] = ui.undo_from[i + 1];
         ui.undo_n--;
     }
+    ui.undo_from[ui.undo_n] = (int8_t)ui.at;
     copy_set(&ui.undo[ui.undo_n++], &ui.now);
     ui.undo_at = ui.undo_n;
 }
@@ -313,11 +315,13 @@ static void step_back(int d)
         return;
     }
     if (d < 0 && ui.undo_at == ui.undo_n) {   /* from the present: it is kept too, to come back to */
+        ui.undo_from[ui.undo_n] = (int8_t)ui.at;
         copy_set(&ui.undo[ui.undo_n++], &ui.now);
         ui.undo_at = ui.undo_n - 1;
     }
     ui.undo_at += d;
     copy_set(&ui.now, &ui.undo[ui.undo_at]);
+    ui.at = ui.undo_from[ui.undo_at];
     ui.bars = 0;
     ui.cousins = 0;
     ui.spun = ui.turned = -1;
@@ -349,8 +353,11 @@ static void load(int k)                  /* a sound off a key: and it is heard, 
 
 static void keep(int k)
 {
+    static kept_t old;                   /* (static: the stack is small) */
+    uint32_t used = set.used;
     char t[8];
     int i;
+    old = set.sound[k];
     for (i = 0; i < T_NOWN; i++)
         set.sound[k].own[i] = (int16_t)sm_value(&ui.now, T_OWN + i);
     for (i = 0; i < T_NCLOCK; i++)
@@ -359,11 +366,14 @@ static void keep(int k)
     set.sound[k].soft = (uint16_t)ui.soft;
     set.sound[k].hard = (uint16_t)ui.hard;
     set.used |= 1u << k;
-    put_n(t, k + 1, 0);
-    if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) < 0)
+    if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) < 0) {   /* what was there stays there, and the hand keeps its sound */
+        set.sound[k] = old;
+        set.used = used;
         note("IT COULD NOT BE SAVED", "");
-    else
-        note("SAVED ON WHITE KEY ", t);
+        return;
+    }
+    put_n(t, k + 1, 0);
+    note("SAVED ON WHITE KEY ", t);
     ui.at = SM_SOUNDS + k;
     ui.changed = 0;
     copy_set(&ui.was, &ui.now);
@@ -399,7 +409,7 @@ static void section(int s)               /* its first page; again: its next */
 static void wake(int id)
 {
     const sk_par *q = par(id);
-    int by = q->need - 1, need = q->need && val(by) == q->need_not, use = q->need_use;
+    int by = q->need - 1, need = q->need && val(by) == q->need_not, use = by == T_KICK ? ui.kick : q->need_use;   /* the kick: the one that was on last */
     char *b;
     ui.woke[0] = 0;
     if (!need)
@@ -637,7 +647,7 @@ static void lights(void)
 {
     static const uint8_t WHITE[16] = PLAT_WHITE_KEYS, BLACK[11] = PLAT_BLACK_KEYS;
     uint32_t lit = 1u << (ui.save ? B_SAVE : SECT_BTN[PAGE[ui.page].sect]), keys = 0, dim = 0;
-    int k, s = shown_step, seq = PAGE[ui.page].sect == S_SEQ && !ui.save;
+    int k, struck = core.struck && core.now - core.last[(core.struck - 1u) % SM_HITS].at < P_SR / 20, s = shown_step, seq = PAGE[ui.page].sect == S_SEQ && !ui.save;
     if (want_stop ? plat_ms() / 400u & 1u : s >= 0 && s % 4 == 0)
         lit |= 1u << B_PLAY;
     for (k = 0; k < 16; k++)
@@ -646,7 +656,7 @@ static void lights(void)
         else if (seq ? ui.steps >> k & 1u : ui.save ? ui.save == 2 || (set.used >> k & 1u) : 1u)
             dim |= 1u << WHITE[k];
     for (k = 0; k < 11; k++)
-        if ((k == 0 && ui.spot[ui.seen & 3u] > 0.6f) || (k == 1 && ui.before) || (k >= 2 && k <= 3 && (int)want_only == k - 1) || (k == 4 && want_still) || (k == 5 && CLOCK(T_KICK)) || (k == 7 && ui.freeze))
+        if ((k == 0 && struck) || (k == 1 && ui.before) || (k >= 2 && k <= 3 && (int)want_only == k - 1) || (k == 4 && want_still) || (k == 5 && CLOCK(T_KICK)) || (k == 7 && ui.freeze))
             keys |= 1u << BLACK[k];
         else
             dim |= 1u << BLACK[k];

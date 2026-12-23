@@ -54,6 +54,10 @@ int main(int argc, char **argv)
         static char in[1 << 14], out[1 << 14];
         FILE *f = fopen(argv[2], "r");
         char *line, *o = out, *e;
+        if (!f) {
+            perror(argv[2]);
+            return 1;
+        }
         in[fread(in, 1, sizeof in - 1, f)] = 0;
         fclose(f);
         for (s = 0, line = strtok(in, "\n"); line; line = strtok(NULL, "\n")) {
@@ -66,6 +70,10 @@ int main(int argc, char **argv)
             o += sprintf(o, "%.*s, %d } },\n", (int)(e - line), line, set[s++]);
         }
         f = fopen(argv[2], "w");
+        if (!f) {
+            perror(argv[2]);
+            return 1;
+        }
         fputs(out, f);
         fclose(f);
     }
