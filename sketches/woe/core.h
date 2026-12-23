@@ -61,6 +61,9 @@ int woe_loop(int v);                     /* LOOP's rows: 0 all */
 int woe_next(int v);                     /* NEXT's times through: 0 stays */
 int woe_step(int p, int v, int e);       /* e detents from v, held in the range */
 
+int woe_away(const sk_core *c);          /* FLOOR has the kick out: bars until it is back; 0 it is in */
+int woe_waits(const sk_core *c);         /* it is due to leave, and waits until something else holds the room */
+
 /* one place read: what is there and what it plays */
 enum { DO_KICK = 1, DO_SUB = 2, DO_LINE = 4, DO_ACCENT = 8, DO_SLIDE = 16, DO_THIN = 32, DO_HAT = 64, DO_OPEN = 128, DO_RIM = 256,
        DO_PING = 512, DO_CLAP = 1024, DO_SNARE = 2048, DO_DRIP = 4096, DO_STAB = 8192, DO_COW = 16384, DO_DOT = 32768 };
@@ -102,6 +105,8 @@ struct sk_core {
     uint32_t moved;                      /* counts the pieces NEXT has brought */
     uint32_t step, clock, inc;           /* the 16th, how far into it (a turn is a 16th) */
     float f_at[3], up[3];                /* FADE: where the rubber, the clicks and the drips are in their rounds, and how far up */
+    uint32_t gone, ahead, a_row, a_pass; /* FLOOR: bars the kick is out yet; how many bars to come hold without it, and how far that has looked */
+    uint8_t gone_due, gone_new, a_on;
     uint8_t due, stopped, fresh, clap;
     uint32_t clap_at;
     float clap_vol, tide;                /* the tide: 0..1, over TIDE BARS */

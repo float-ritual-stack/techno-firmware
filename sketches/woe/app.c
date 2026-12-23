@@ -16,7 +16,8 @@
 #include "glyphs.h"
 
 #define NP SK_DEEP
-#define SET_MAGIC 0x31454F57u            /* "WOE1" */
+#define SET_MAGIC 0x32454F57u            /* "WOE2" */
+#define SET_MAGIC1 0x31454F57u           /* "WOE1": the kick left by itself, 4 bars of 16 or 32 */
 #define NED 800                          /* places drawn on, over all the pieces */
 #define NASK 32u
 
@@ -65,10 +66,11 @@ static const page_t PAGE[] = {
     { S_SPACE, "ROOM", "THE REVERB", { { R_LENGTH, "LENGTH" }, { R_TONE, "TONE" }, { R_LOW, "LOW CUT" }, { W_ROOM, "LEVEL" } } },
     { S_SPACE, "SENDS", "HOW MUCH OF EACH PART GOES IN THEM", { { L_ECHO, "RUB ECHO" }, { L_ROOM, "RUB ROOM" }, { C_ECHO, "CLK ECHO" }, { V_ECHO, "DRP ECHO" } } },
     { S_MOVE, "MOVES", "WHAT COMES AND GOES BY ITSELF", { { A_FADE, "FADE" }, { F_BARS, "FADE BARS" }, { W_TIDE, "TIDE" }, { T_BARS, "TIDE BARS" } } },
-    { S_MOVE, "FLOOR", "WHEN THE KICK LEAVES, FOR HOW LONG", { { D_BARS, "GONE FOR" }, { D_EVERY, "EVERY" }, { D_SUB, "LAST HIT" }, { 0, 0 } } },
+    { S_MOVE, "FLOOR", "THE KICK STAYS, UNLESS YOU SEND IT OUT", { { D_BARS, "GONE FOR" }, { D_EVERY, "EVERY" }, { D_SUB, "LAST HIT" }, { 0, 0 } } },
     { S_ART, "ART", "HOW THE ART IS READ", { { A_SLIP, "SLIP" }, { A_LOOP, "LOOP" }, { A_NEXT, "NEXT" }, { A_SWING, "SWING" } } },
     { S_ALL, "ALL", "TEMPO, KEY, GENRE, PIECE", { { A_TEMPO, "TEMPO" }, { A_KEY, "KEY" }, { A_GENRE, "GENRE" }, { A_PIECE, "PIECE" } } },
 };
+#define P_FLOOR 11                       /* (its place in PAGE) */
 #define NPAGE ((int)(sizeof PAGE / sizeof PAGE[0]))
 static const char *const GENRE[WOE_GENRES] = { "LATEX", "MINIMAL", "HOUSE", "ELECTRO", "ACID" };
 #define V_X0 8
@@ -116,11 +118,11 @@ static void on_land(sk_core *c)
             woe_draw(c, set.ed[i] >> 19 & 255u, set.ed[i] >> 15 & 15u, set.ed[i] & 0xFFFu);
 }
 
-static void bank_in(int g)               /* the values of a genre to the hands; the piece stays */
+static void bank_in(int g)               /* the values of a genre to the hands; the piece stays, and so does the kick, or its breaks (FLOOR) */
 {
     int p;
     for (p = 0; p < NP; p++)
-        if (p != A_PIECE && p != A_GENRE && p != A_TEMPO && p != A_KEY)
+        if (p != A_PIECE && p != A_GENRE && p != A_TEMPO && p != A_KEY && p != D_BARS && p != D_EVERY)
             want[p] = set.bank[g][p];
     want[A_GENRE] = (int16_t)g;
 }
@@ -138,7 +140,7 @@ void app_init(void)
 {
     int g, p, i;
     ui.held_loop = -1;
-    if (plat_store_size(OBJ_SETTINGS) != (int)sizeof set || plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || set.magic != SET_MAGIC) {
+    if (plat_store_size(OBJ_SETTINGS) != (int)sizeof set || plat_store_load(OBJ_SETTINGS, &set, sizeof set) != (int)sizeof set || (set.magic != SET_MAGIC && set.magic != SET_MAGIC1)) {
         set.magic = SET_MAGIC;
         set.piece = set.genre = 0;
         set.tempo = (int16_t)woe_tempo(0, 0);
@@ -147,6 +149,13 @@ void app_init(void)
         for (g = 0; g < WOE_GENRES; g++)
             for (p = 0; p < NP; p++)
                 set.bank[g][p] = (int16_t)woe_stock(g, p);
+    }
+    if (set.magic == SET_MAGIC1) {       /* nobody asked for that: the kick stays in what was kept too */
+        set.magic = SET_MAGIC;
+        for (g = 0; g < WOE_GENRES; g++) {
+            set.bank[g][D_BARS] = SK_PAR[D_BARS].def;
+            set.bank[g][D_EVERY] = SK_PAR[D_EVERY].def;
+        }
     }
     set.piece = (int16_t)hold_in(A_PIECE, set.piece);
     set.genre = (int16_t)hold_in(A_GENRE, set.genre);
@@ -160,6 +169,8 @@ void app_init(void)
     sk_init(&core, 1u, sk_mem);
     core.landed = on_land;
     bank_in(set.genre);
+    want[D_BARS] = set.bank[set.genre][D_BARS];
+    want[D_EVERY] = set.bank[set.genre][D_EVERY];
     want[A_PIECE] = set.piece;
     want[A_TEMPO] = (int16_t)hold_in(A_TEMPO, set.tempo);
     want[A_KEY] = (int16_t)hold_in(A_KEY, set.key);
@@ -287,7 +298,10 @@ static char *put_value(char *b, int p, int v)
     case A_LOOP: return v ? put_s(put_n(b, woe_loop(v), 0), v == 4 ? " ROW" : " ROWS") : put_s(b, "ALL");
     case A_NEXT: return v ? put_s(put_s(b, "AFTER "), v == 1 ? "8" : v == 2 ? "4" : v == 3 ? "2" : "1") : put_s(b, "STAY");
     case A_SLIP: if (!v) return put_s(b, "THE ART"); break;
-    case T_BARS: case F_BARS: case D_BARS: case D_EVERY: return put_s(put_n(b, v, 0), v == 1 ? " BAR" : " BARS");
+    case T_BARS: case F_BARS: case D_BARS: case D_EVERY:
+        if (!v)
+            return put_s(b, "NEVER");
+        return put_s(put_n(b, v, 0), v == 1 ? " BAR" : " BARS");
     default: break;
     }
     b = put_n(b, v, SK_PAR[p].dec);
@@ -864,6 +878,12 @@ static void draw_say(int32_t y, int under)
     cv_text(V_X0, y + 23, text_w(&FONT_XS, q->say) > 228 ? &FONT_T : &FONT_XS, q->say, ui.temp ? C_OFF : C_HI);
 }
 
+/* the kick is out because FLOOR sent it: for how long yet */
+static char *put_away(char *b)
+{
+    return put_n(put_s(b, "KICK BACK IN "), woe_away(&core), 0);
+}
+
 /* the controls off: the art over the whole width and three quarters of the height. What a hand does is still said, at the end the
  * reader is not at, for as long as elsewhere */
 static void draw_bare(void)
@@ -881,6 +901,11 @@ static void draw_bare(void)
             else if (ui.note[0]) {
                 cv_rect(0, low ? y - Y_ART : 0, 240, Y_ART, C_BLACK);
                 cv_text(V_X0, low ? y - Y_ART + 1 : 1, &FONT_XS, ui.note, C_WHITE);
+            } else if (woe_away(&core) && !want_stop) {
+                char t[40];
+                put_away(put_s(t, "LFO FLOOR: "));
+                cv_rect(235 - V_X0 - text_w(&FONT_XS, t), low ? y - Y_ART : 0, 240, Y_ART, C_OFF);
+                cv_text(240 - V_X0 - text_w(&FONT_XS, t), low ? y - Y_ART + 1 : 1, &FONT_XS, t, C_BLACK);
             }
         }
         cv_blit(0, y0);
@@ -949,7 +974,19 @@ static void draw_head(void)
     cv_begin(240, Y_ART, C_BLACK);
     if (ui.note[0])
         cv_text(V_X0, 1, &FONT_XS, ui.note, C_WHITE);
-    else {
+    else if (!ui.map && !want_stop && (woe_away(&core) || (woe_waits(&core) && ui.page == P_FLOOR))) {
+        int out = woe_away(&core);
+        put_page(l);
+        if (out)
+            put_away(r);
+        else
+            put_s(r, "KICK WAITS: TOO BARE");
+        cv_text(V_X0, 1, &FONT_XS, l, C_OFF);
+        a = 240 - V_X0 - text_w(&FONT_XS, r);
+        if (out)
+            cv_rect(a - 5, 0, 240 - a + 5, Y_ART - 1, C_OFF);
+        cv_text(a, 1, &FONT_XS, r, out ? C_BLACK : C_HI);
+    } else {
         head_left(l);
         head_right(r);
         a = V_X0 + text_w(&FONT_XS, l);
@@ -1135,7 +1172,7 @@ void app_frame(void)
     if (ui.redraw) {
         ui.redraw = 0;
         seen = at;
-        row = core.row;
+        row = core.row + 256u * core.bar;
         if (ui.bare != bare) {           /* (what lies between the parts is another's) */
             bare = ui.bare;
             lcd_fill(0, 0, 240, 240, C_BLACK);
@@ -1155,8 +1192,8 @@ void app_frame(void)
             if (!ui.bare)
                 draw_moving();
         }
-        if (core.row != row && !ui.bare) {
-            row = core.row;
+        if (core.row + 256u * core.bar != row && !ui.bare) {
+            row = core.row + 256u * core.bar;
             draw_head();
         }
         seen = at;
@@ -1231,6 +1268,10 @@ int app_expect(const char *what, int *got)
             *got += text_w(&FONT_T, MAP[i / 12][i % 12][0]) > 72 || text_w(&FONT_T, MAP[i / 12][i % 12][1]) > 152;
     } else if (!strcmp(what, "map"))
         *got = ui.map;
+    else if (!strcmp(what, "away"))      /* the kick out, by FLOOR: bars until it is back */
+        *got = woe_away(&core);
+    else if (!strcmp(what, "waits"))
+        *got = woe_waits(&core);
     else if (!strcmp(what, "bare"))
         *got = ui.bare;
     else if (!strcmp(what, "reach")) {
