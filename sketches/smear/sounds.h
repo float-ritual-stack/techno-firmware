@@ -18,3 +18,11 @@
     /* lf1m's own two, 2026-12-23, off the emulator's log; their levels as they left them */
     { "LONG DROP", { 1407, 30, 8, -80, 1, 28, 76, 68, 0, 147, 120, 4000, 99, 700, 63, 100, 67, 94, 120, 100, 35, 40, 5, 2, 16, 78, 200, 16 } },
     { "SHORT CLOTH", { 1300, 75, 5, 30, 22, 0, 10, 0, 25, 90, 28, 500, 60, 2000, 10, 20, 55, 40, 45, 40, 35, 40, 5, 2, 16, 40, 93, 16 } },
+    /* LONG DROP again, but with the one bar they held (SM_GREMLIN_BAR): "a dmt gremlin stealng hats and slipping through the cracks of reality" */
+    { "HAT GREMLIN", { 1407, 30, 8, -80, 1, 28, 76, 68, 0, 147, 120, 4000, 99, 700, 63, 100, 67, 94, 120, 100, 35, 40, 5, 2, 16, 78, 200, 16 } },
+    /* what they had turned that into four minutes later, and tried to keep: SAVE and a white key loaded over it then */
+    { "DRIP ROOM", { 1407, 45, 18, -80, 31, 15, 47, 100, 0, 102, 120, 8375, 99, 700, 63, 100, 130, 73, 202, 29, 35, 40, 5, 2, 16, 101, 88, -12 } },
+    /* HAT GREMLIN slowed down, with half its hits: they left it running for ten minutes, "grovin a little ditty". It brings its clock too (app.c, DITTY) */
+    { "LITTLE DITTY", { 1407, 30, 8, -80, 1, 28, 76, 68, 0, 147, 120, 4000, 99, 700, 63, 100, 67, 94, 120, 100, 35, 40, 5, 2, 16, 78, 200, 16 } },
+    /* WET CLOTH with GRIT and NEXT ROOM on six of its hits (app.c, GLASS): "sweaty berlin vibes ... stomping on glass because my god so much glass on that dance floor" */
+    { "BROKEN GLASS", { 1300, 75, 5, 30, 22, 0, 10, 0, 25, 90, 28, 500, 60, 2000, 10, 20, 55, 40, 45, 40, 35, 40, 5, 2, 16, 78, 200, 16 } },

@@ -45,8 +45,11 @@ typedef char sm_all_there[T_ALL == SK_DEEP ? 1 : -1];
 #define T_CLOCK T_VARY                   /* from here on: sent one by one */
 #define T_NCLOCK (T_ALL - T_VARY)
 #define SM_KEYS 16                       /* the sounds on the white keys, all as loud (tests/level.c) */
-#define SM_SOUNDS (SM_KEYS + 2)          /* and two made by hand on the toy, as they were left: at the end of PRESET's walk */
-#define SM_HAND_VARY 186                 /* the VARY those two were made at */
+#define SM_SOUNDS (SM_KEYS + 6)          /* and those made by hand on the toy, as they were left: at the end of PRESET's walk */
+#define SM_GREMLIN (SM_KEYS + 2)         /* HAT GREMLIN: LONG DROP with one bar held. It and the two after it bring that bar */
+#define SM_DITTY (SM_KEYS + 4)           /* LITTLE DITTY: the same again, with its own VARY, pattern, tempo and kick */
+#define SM_GLASS (SM_KEYS + 5)           /* BROKEN GLASS: WET CLOTH, six hits with sounds of their own, and its clock */
+#define SM_HAND_VARY 186                 /* the VARY those were made at, all but the last two */
 #define SM_KICKS 5                       /* KICK: 0 is none */
 #define SM_PATTERNS 8
 #define SM_HITS 8
@@ -67,8 +70,11 @@ int sm_at(int p, float pos);
 void sm_load(sm_set *s, const int16_t *own);
 int sm_value(const sm_set *s, int p);
 void sm_turn(sm_set *s, int p, int v);
+float sm_loud(const sm_set *s);          /* dB, LEVEL left out: for how much louder one sound is than another close to it */
 
 enum { TW_LOUD, TW_SIDE, TW_TONE, TW_LENGTH, TW_WET, TW_LATE, TW_N };
+typedef struct { float touch[TW_N][16]; uint32_t lean[TW_N]; } sm_bar;   /* what makes a bar's sixteen hits differ: touches -1..1, and where the shared lean is (a phase) */
+extern const sm_bar SM_GREMLIN_BAR;
 typedef struct { float vel, side, tone, wet, dry, length; uint32_t at; uint8_t step; } sm_hit_t;   /* one as it was struck, for the screen. at: core.now */
 
 struct sk_core {
@@ -92,18 +98,25 @@ struct sk_core {
     float wait_force;
     uint16_t steps, soft, hard;
     uint8_t stopped, hit, only, still;   /* only: 1 the hit, 2 the room. still: no hit differs */
-    uint8_t frozen, fresh;               /* frozen: the touches stay as they are */
+    uint8_t frozen, brought;             /* frozen: the touches stay as they are. brought: they are a sound's own */
+    sm_bar mine;                         /* the ones that were there before, for when that sound goes */
+    int16_t own[16][T_NOWN];             /* the steps with a sound of their own: its values */
+    uint16_t owned;                      /* which steps those are, a bit each */
+    uint8_t follow, moved;               /* follow: the room is each hit's own too. moved: it is another than the bar's now */
+    int8_t hit_step;
     sm_hit_t last[SM_HITS];
     volatile uint32_t struck, kicked, kick_at;   /* for the screen */
 };
 
 void sm_own(sk_core *c, const int16_t *own);
 void sm_steps(sk_core *c, uint32_t hits, uint32_t soft, uint32_t hard);
-void sm_hit(sk_core *c);
+void sm_hits(sk_core *c, const int16_t (*own)[T_NOWN], uint32_t owned, int follow);   /* a sound for a step: the hit, how near, how loud and how it varies. The room, the duck and VARY stay the bar's; follow: the room goes along */
+void sm_hit(sk_core *c, int step);       /* one now: with that step's sound, or -1: the bar's */
 void sm_stop(sk_core *c, int stop);
 void sm_only(sk_core *c, int what, int still);
 void sm_touch(sk_core *c, int freeze);   /* freeze: this bar's touches stay */
 void sm_reroll(sk_core *c);              /* sixteen new ones */
+void sm_bring(sk_core *c, const sm_bar *b);   /* a sound's own bar, or 0: back to the one before it */
 /* for the check (tools/sketch_render.c): the hats by themselves, but for what is the kick's */
 void sm_alone(sk_core *c, int p);
 #define SK_AUD_START(c) sk_deep(c, T_KICK, 0)

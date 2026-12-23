@@ -2,7 +2,7 @@
 # and back; BEFORE, the parts alone, all alike; the kick on, off, another; a bar kept; undo; saving a sound; the steps; nothing clips.
 wait 3000
 expect sound 1
-expect reach 41
+expect reach 44
 expect wide 0
 expect at 1
 expect kick 1
@@ -140,12 +140,10 @@ shot hardly-there.png
 # yours
 tap SAVE
 wait 100
-tap SAVE
-wait 100
 shot save.png
 tapkey w2
 wait 300
-expect at 21
+expect at 25
 turn K1 1
 tap SEQ
 wait 100
@@ -289,9 +287,11 @@ wait 100
 expect vary 176
 tap SAVE
 wait 100
+tap SAVE
+wait 100
 tapkey w2
 wait 300
-expect at 21
+expect at 25
 expect vary 100
 tap OCT-
 wait 100
@@ -305,7 +305,7 @@ wait 100
 expect vary 176
 tap OCT+
 wait 100
-expect at 21
+expect at 25
 expect vary 100
 tap HOME
 wait 100
@@ -323,4 +323,357 @@ wait 200
 turn K4 99
 wait 3000
 expect clips 0
+expect bad 0
+# HAT GREMLIN and DRIP ROOM: they bring one bar, held, the same every time; whatever comes after gives back the bar and the KEEP BAR that were there
+tapkey w15
+wait 200
+turn ALGO -99
+turn ALGO 50
+tapkey b7
+wait 200
+expect frozen 1
+tapkey b7
+wait 200
+expect frozen 0
+turn PRESET 1
+turn PRESET 1
+wait 200
+expect at 18
+expect frozen 0
+turn PRESET 1
+wait 200
+expect at 19
+expect frozen 1
+expect vary 186
+expect touch 815
+shot hat-gremlin.png
+# new differences on top of it, and the same key again: its own are back
+tapkey b8
+wait 200
+tap ARP
+wait 200
+expect touch 815
+turn PRESET 1
+wait 200
+expect at 20
+expect touch 815
+expect ring-out 8375
+shot drip-room.png
+tap OCT-
+wait 200
+expect at 19
+expect touch 815
+turn PRESET -1
+wait 200
+expect at 18
+expect frozen 0
+tap OCT-
+wait 200
+expect at 19
+expect frozen 1
+expect touch 815
+# kept with its bar, on white key 5; and that brings it back
+tap SAVE
+wait 100
+tapkey w4
+wait 300
+expect at 27
+tapkey w3
+wait 200
+expect at 4
+expect frozen 0
+tap SAVE
+wait 100
+tap SAVE
+wait 100
+tapkey w4
+wait 300
+expect at 27
+expect frozen 1
+expect touch 818
+expect drop 68
+# and through a restart
+reboot
+wait 500
+expect at 1
+expect frozen 0
+turn PRESET -1
+wait 300
+expect at 27
+expect frozen 1
+expect touch 818
+expect wide 0
+expect clips 0
+expect bad 0
+# LITTLE DITTY brings its clock as well, and gives back the hand's; what a hand turned meanwhile stays turned
+tapkey w0
+wait 200
+tap SEQ
+turn K1 1
+turn K2 4
+wait 200
+expect pattern 1
+expect tempo 130
+tap HOME
+turn PRESET -1
+wait 200
+turn PRESET -1
+wait 200
+turn PRESET -1
+wait 300
+expect at 21
+expect frozen 1
+expect touch 815
+expect vary 74
+expect pattern 3
+expect steps 21845
+expect tempo 111
+expect swing 65
+expect kick 1
+shot little-ditty.png
+turn PRESET -1
+wait 300
+expect at 20
+expect vary 186
+expect pattern 1
+expect steps 65535
+expect tempo 130
+tap OCT-
+wait 300
+expect at 21
+expect vary 74
+expect tempo 111
+tap SEQ
+turn K2 5
+wait 200
+expect tempo 116
+tapkey b5
+tap HOME
+tapkey w0
+wait 300
+expect at 1
+expect tempo 116
+expect pattern 1
+expect frozen 0
+expect kick 0
+expect wide 0
+expect clips 0
+expect bad 0
+# HIT BY HIT: a white key picks a hit, PRESET gives it a sound; the bar's own sound does not change
+tapkey w0
+tap SEQ
+tap SEQ
+wait 100
+expect page 12
+expect owned 0
+tapkey w4
+expect hit 5
+shot hit-by-hit.png
+turn PRESET 11
+wait 200
+expect its-sound 11
+expect owned 16
+expect own-tone 1300
+expect tone 3700
+expect at 1
+# past LONG DROP, which is HAT GREMLIN as a hit
+turn PRESET 6
+wait 200
+expect its-sound 18
+tap OCT-
+wait 100
+expect owned 0
+tap OCT+
+wait 100
+expect its-sound 18
+# another sound for the bar: the hit keeps its own
+tap HOME
+tapkey w1
+wait 200
+expect at 2
+expect owned 16
+# saved with it, gone with another sound, back when it is loaded
+tap SAVE
+tapkey w5
+wait 200
+tap SEQ
+tap SEQ
+tap ARP
+wait 200
+expect owned 0
+tap SAVE
+tap SAVE
+tapkey w5
+wait 300
+expect owned 16
+expect its-sound 18
+shot hit-by-hit-two.png
+tap HOME
+tapkey w0
+wait 200
+expect at 1
+expect owned 16
+tap SEQ
+tap SEQ
+tap ARP
+tap HOME
+wait 200
+expect owned 0
+# TAP THEM IN: stopped, one after the other, and a hit that was off comes on
+tap SEQ
+turn K1 2
+turn K1 -8
+expect pattern 0
+tapkey w0
+tapkey w0
+tapkey w0
+wait 200
+expect steps 65534
+tap SEQ
+tap SEQ
+expect page 13
+tap PLAY
+wait 200
+turn K1 -16
+expect hit 1
+tapkey w10
+tapkey w9
+tapkey w10
+wait 200
+expect owned 7
+expect steps 65535
+expect hit 4
+# held while it plays: every hit that comes by, all sixteen in the end
+tap PLAY
+key 21 down
+wait 2600
+shot tap-them-in.png
+key 21 up
+wait 200
+expect owned 65535
+expect own-tone 1700
+turn K3 1
+wait 2000
+expect its-room 1
+tap ARP
+wait 200
+expect owned 0
+turn K3 -1
+tap HOME
+expect wide 0
+expect clips 0
+expect bad 0
+reboot
+wait 300
+tap SAVE
+tap SAVE
+tapkey w5
+wait 300
+expect owned 16
+# BROKEN GLASS: WET CLOTH with sounds on six hits, and its clock; LITTLE DITTY beside it has another; the hand's comes back after both
+tap HOME
+tapkey w0
+wait 200
+expect at 1
+expect owned 16
+tap SEQ
+tap SEQ
+tap ARP
+tap HOME
+wait 200
+expect owned 0
+tap SEQ
+turn K1 -9
+turn K1 1
+turn K2 4
+wait 200
+expect pattern 1
+tap HOME
+turn PRESET -1
+turn PRESET -1
+turn PRESET -1
+turn PRESET -1
+wait 300
+expect at 22
+expect tone 1300
+expect owned 50372
+expect frozen 0
+expect vary 100
+expect pattern 0
+expect tempo 126
+expect swing 54
+expect kick 1
+shot broken-glass.png
+turn PRESET -1
+wait 300
+expect at 21
+expect owned 0
+expect frozen 1
+expect vary 74
+expect tempo 111
+tap OCT-
+wait 300
+expect owned 50372
+expect tempo 126
+# picked hits stay put whatever is pressed: a white key, a cousin, a new one, RELOAD, the kick, HIT IT, BEFORE
+tapkey w0
+wait 300
+expect at 1
+expect owned 50372
+expect pattern 1
+expect frozen 0
+tapkey b9
+tapkey b10
+tapkey b6
+tapkey b8
+tapkey b0
+key 3 down
+wait 200
+expect owned 50372
+key 3 up
+tap ARP
+wait 200
+expect owned 50372
+tap SEQ
+tap SEQ
+tapkey w2
+expect own-tone 2900
+tapkey b9
+wait 200
+expect own-tone 2900
+expect owned 50372
+# they came with BROKEN GLASS, so PRESET takes them away again; but once a hand has picked one they are the hand's, and stay
+tap HOME
+turn PRESET 1
+wait 300
+expect owned 0
+turn PRESET -1
+turn PRESET -1
+turn PRESET -1
+turn PRESET -1
+turn PRESET -1
+wait 300
+expect at 22
+tap SEQ
+tap SEQ
+tapkey w0
+turn PRESET 1
+wait 200
+expect owned 50373
+turn PRESET -1
+wait 200
+expect at 22
+expect owned 50372
+turn PRESET 1
+tap HOME
+turn PRESET -1
+wait 300
+expect at 21
+expect owned 50373
+tap SEQ
+tap SEQ
+tap ARP
+wait 200
+expect owned 0
+expect wide 0
 expect bad 0
