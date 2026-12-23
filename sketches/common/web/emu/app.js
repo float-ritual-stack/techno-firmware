@@ -57,7 +57,29 @@ function draw() {
   }
 }
 
+// Holding a key, where the page loses count (lf1m's session of 2026-12-23: a key held for four seconds went down once more by itself as
+// it was let go). Shift-click or right-click still keeps a key down on purpose.
+function holding() {
+  const down = new Map(), device = document.getElementById("device");   // each pointer that is down, and the key or button it went down on
+  addEventListener("pointerdown", (e) =>
+    down.set(e.pointerId, [...panel.keys, ...panel.buttons].find((c) => c && c.hit && c.hit.contains(e.target))), true);
+  for (const what of ["pointerup", "pointercancel"]) addEventListener(what, (e) => {
+    const c = down.get(e.pointerId);
+    down.delete(e.pointerId);
+    // the page takes a click over two seconds after its press for a screen reader's, and presses the key again: so count from here
+    if (c) c.pointerAt = performance.now();
+  }, true);
+  addEventListener("pointermove", (e) => {            // the mouse has no button down any more, and nobody said so
+    if (e.pointerType !== "mouse" || e.buttons || !down.delete(e.pointerId)) return;
+    device.dispatchEvent(new PointerEvent("pointercancel", { pointerId: e.pointerId, pointerType: "mouse", bubbles: true }));
+  }, true);
+  addEventListener("keydown", (e) => {                // a Mac tells nobody that a letter is let go while Cmd is down: let go of all, as
+    if (e.key === "Meta") dispatchEvent(new Event("blur"));   // when the window loses the keyboard
+  }, true);
+}
+
 export function attach() {
+  holding();
   const css = document.createElement("style");
   css.textContent = ".no-says .says { display: none; } .lit .says.onbutton { fill: #2a140a; }\n" +
     "html:not(.no-says) .has-says text.btn { transform: translateY(-8px); }";

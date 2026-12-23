@@ -34,6 +34,7 @@ from, a level, a look); a **phrase** is when it is struck, written as text; a **
 | `k_low.h` | KICK, BASS, RUBBER, MURK, RUMBLE |
 | `k_kick.h` | The same KICK opened up: BEND, GLUE, SQUARE, FOLD, GROWL, SKIN, DARK, SHUT, NOISE, SHAPE, DRIFT, and a soft or a hard touch. With those at 0 it is `k_low.h`'s, sample for sample. `sketches/thump` plays it |
 | `k_hiss.h` | One small airy hit: noise, thin metal, grains or a drop, in a band, with a front edge as soft as you like. Made to be heard through `k_tile.h`. `sketches/smear` plays it |
+| `k_smear.h` | HISS: `k_hiss.h` as a voice of the kit, with SMEAR's touch per 16th: no two hits alike, the same line all the same. It can say how much of each hit a room should get (`kv_hiss_in`) |
 | `k_tile.h` | A tiled basement for such hits: reflections that thicken and thin over up to 120 ms so there is no front edge, a small dull room that sways, two bare walls. Its two sides share next to nothing. 98 KB of pool |
 | `k_top.h` | GRAIN (clicks, hats, shakers, brushes), PING (pips, bells, skins), DRIP, METAL (sixteen ducts, pipes and sheets), BUZZ |
 | `k_air.h` | HUM, WALL (noise in slabs), STRINGS |
@@ -46,7 +47,8 @@ from, a level, a look); a **phrase** is when it is struck, written as text; a **
 - **A new toy** is a list of what plays and what the knobs do to it. `sketches/kindling` is one, in some 50 lines: copy the folder,
   change its names, `make sketch-host S=NAME`, `make sketch-check S=NAME`. It gets the plain screen of `sketches/common/sk_app.c`.
 - **A new sound** is one line in `K_CUT[]`. Put 0 for its level, then `build/kit_level write parts/k_cuts.h` (the command is at the
-  top of `tools/kit_level.c`) measures it against the others and fills it in. Keep the lanes' cuts together.
+  top of `tools/kit_level.c`) measures it against the others and fills it in. Keep the lanes' cuts together. A HISS is the exception: most of it is
+  the room, which `kit_level` has none of, so it leaves those levels alone. Set them by ear or by measuring in OFFCUTS.
 - **A new pattern** is one line in `K_PHRASE[]`: `X` loud, `x`, `o` soft, `~` slides, `-` held, `.` nothing.
 - **A new voice** is a struct, a `strike`, a `run` (0 when it added nothing: then it isn't mixed), a row in `K_VOICE[]` and a place in `k_state`.
 - `make parts-check` plays every cut with every prop at both its ends, and fails on a prop nobody can hear.

@@ -7,8 +7,9 @@
 #include "k_low.h"
 #include "k_top.h"
 #include "k_air.h"
+#include "k_smear.h"
 
-enum { KV_KICK, KV_BASS, KV_RUBBER, KV_MURK, KV_RUMBLE, KV_GRAIN, KV_PING, KV_DRIP, KV_METAL, KV_BUZZ, KV_HUM, KV_WALL, KV_STRINGS, KV_N };
+enum { KV_KICK, KV_BASS, KV_RUBBER, KV_MURK, KV_RUMBLE, KV_GRAIN, KV_PING, KV_DRIP, KV_METAL, KV_BUZZ, KV_HUM, KV_WALL, KV_STRINGS, KV_HISS, KV_N };
 
 #define TUNE_(d) { "TUNE", "ST", -24, 72, d, 0, "ITS NOTE, OVER THE KEY" }
 static const k_voice K_VOICE[KV_N] = {
@@ -129,11 +130,20 @@ static const k_voice K_VOICE[KV_N] = {
         { "FADE", "MS", 0, 6000, 800, 0, "HOW LONG IT TAKES TO GO" },
         { "LEANS", "%", 0, 100, 40, 0, "ITS TONE OPENS AND SHUTS OVER THE BARS" },
         { "LENGTH", "%", 5, 200, 100, 0, "HOW MUCH OF ITS STEP IT LASTS" } }, kv_strings_strike, kv_strings_run },
+    { "HISS", "Steam, drops and thin metal, no two hits alike", sizeof(kv_hiss), {
+        { "TONE", "HZ", 300, 9000, 3700, 0, "HOW HIGH THE HIT SITS" },
+        { "LENGTH", "MS", 8, 600, 70, 0, "HOW LONG THE HIT ITSELF LASTS, BEFORE THE ROOM" },
+        { "SOFT", "MS", 0, 60, 6, 0, "HOW SLOWLY IT STARTS.  MORE: THE TICK GOES" },
+        { "FALL", "%", -100, 100, 0, 0, "LEFT: IT RISES, LIKE A DROP.  RIGHT: IT SIGHS DOWN" },
+        { "NARROW", "%", 0, 100, 18, 0, "LEFT: OPEN AIR.  RIGHT: IT RINGS ON ONE NOTE" },
+        { "METAL", "%", 0, 100, 25, 0, "FROM NOISE TO A THIN SHEET OF METAL" },
+        { "GRAINS", "%", -100, 100, 0, 0, "LEFT: DROPS OF WATER.  RIGHT: IT BREAKS UP INTO GRAINS" },
+        { "VARY", "%", 0, 200, 100, 0, "HOW DIFFERENT EACH HIT IS.  0: ALL ALIKE" } }, kv_hiss_strike, kv_hiss_run },
 };
 
 typedef union {                          /* room for any of them */
     uint32_t u;
-    kv_kick a; kv_bass b; kv_rubber c; kv_murk d; kv_rumble e; kv_grain f; kv_ping g; kv_drip h; kv_metal i; kv_buzz j; kv_hum k; kv_wall l; kv_strings m;
+    kv_kick a; kv_bass b; kv_rubber c; kv_murk d; kv_rumble e; kv_grain f; kv_ping g; kv_drip h; kv_metal i; kv_buzz j; kv_hum k; kv_wall l; kv_strings m; kv_hiss n;
 } k_state;
 
 /* what a cut is for */
@@ -157,6 +167,7 @@ typedef struct {
 #define NOCT_ 188, 176, 255
 #define UNDER_ 226, 200, 156
 #define THUMP_ 255, 110, 90
+#define SMEAR_ 170, 232, 190
 static const k_cut K_CUT[] = {
     /* the floor */
     { "HEARTBEAT", "SINE WALL", KV_KICK, KL_FLOOR, LK_BAR, SINE_, -73, { 64, 460, 130, 0, 400, 45, 2000, 10 } },
@@ -184,6 +195,17 @@ static const k_cut K_CUT[] = {
     { "HATS", "NOCTURNAL", KV_GRAIN, KL_DUST, LK_SPECK, NOCT_, -113, { 6000, 10, 0, 130, 0, 0, 600, 40 } },
     { "BRUSH", "UNDERPASS", KV_GRAIN, KL_DUST, LK_STRING, UNDER_, -116, { 1500, 8, 30, 170, 25, 26, 470, 40 } },
     { "INSECTS", "NOCTURNAL", KV_PING, KL_DUST, LK_SPECK, NOCT_, -188, { 55, 60, 0, 141, 0, 6, 0, 80 } },
+    /* SMEAR's hats (k_smear.h). Their levels are set in OFFCUTS with its room, where most of their sound is: kit_level leaves them */
+    { "IN THE TILES", "SMEAR", KV_HISS, KL_DUST, LK_SPECK, SMEAR_, 26, { 3700, 70, 6, 0, 18, 25, 0, 100 } },
+    { "STEAM", "SMEAR", KV_HISS, KL_DUST, LK_STRING, SMEAR_, -38, { 3400, 160, 14, -20, 35, 0, 0, 100 } },
+    { "TILE MIST", "SMEAR", KV_HISS, KL_DUST, LK_RAMP, SMEAR_, -20, { 3700, 200, 6, 0, 40, 30, -6, 100 } },
+    { "CONDENSE", "SMEAR", KV_HISS, KL_DUST, LK_SPECK, SMEAR_, -1, { 2600, 85, 4, 0, 28, 0, 25, 100 } },
+    { "BREATH", "SMEAR", KV_HISS, KL_DUST, LK_STRING, SMEAR_, -40, { 2100, 190, 26, 45, 30, 0, 0, 100 } },
+    { "THIN METAL", "SMEAR", KV_HISS, KL_DUST, LK_PIPE, SMEAR_, 1, { 3300, 130, 2, 0, 45, 100, 0, 100 } },
+    { "GRIT", "SMEAR", KV_HISS, KL_DUST, LK_SPECK, SMEAR_, 2, { 2900, 120, 0, 0, 12, 0, 52, 100 } },
+    { "DRIPS", "SMEAR", KV_HISS, KL_DUST, LK_RING, SMEAR_, 23, { 1500, 60, 0, -45, 50, 0, -75, 100 } },
+    { "WET CLOTH", "SMEAR", KV_HISS, KL_DUST, LK_BLOCKS, SMEAR_, -1, { 1300, 75, 5, 30, 22, 0, 10, 100 } },
+    { "LONG DROP", "SMEAR", KV_HISS, KL_DUST, LK_RING, SMEAR_, 3, { 1407, 30, 8, -80, 1, 28, -68, 186 } },   /* lf1m's, from WET CLOTH, 2026-12-23 */
     /* the voice */
     { "PIP", "SINE WALL", KV_PING, KL_VOICE, LK_BAR, SINE_, -175, { 48, 84, 0, 141, 0, 0, 10, 0 } },
     { "DRIP", "SWEATBOX", KV_DRIP, KL_VOICE, LK_RING, SWEAT_, -226, { 24, 520, 28, 110, 110, 100, 6, 30 } },
