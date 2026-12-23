@@ -2,7 +2,7 @@
 /* OFFCUTS's app. The screen is the tape: six strips, a bar of each, the floor at the bottom; every hit is drawn as the toy it was cut
  * from draws it, as bright as it sounds. The white line that reads them bends with the head. What the editor takes away falls off
  * its strip and lies on the floor under them; what it puts back goes up again. The line at the foot says what it will do next.
- *   HOME          the four for all of it. HOME held: only the tape. SELECT turns through every page, the buttons are shortcuts
+ *   HOME          the big four, each moving a lot at once; again: how far each wanders by itself. HOME held: only the tape. SELECT turns through every page, the buttons are shortcuts
  *   ENV sound  ARP tie  SEL bin  LFO drift  SEQ pattern  FX echo, room, head  GLO tempo, key  EDIT the editor
  *   ALGO, BLACK 1-6   which lane, and its dials; the same black key again: out, or back in
  *   WHITE KEYS    that lane's sixteen 16ths: a hit out, or in
@@ -46,7 +46,9 @@ static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_ENV, B_ARP, B_SEL, B_LFO, B_S
 #define L(p) (100 + (p))                 /* the lane's in hand */
 typedef struct { uint8_t sect; const char *name, *say; int16_t k[4]; } page_t;   /* -1: no dial */
 static const page_t PAGE[] = {
-    { S_HOME, "ALL OF IT", "TURN ONE: IT SAYS WHAT IT DOES", { G_HITS, G_BEND, G_FILT, G_SPACE } },
+    { S_HOME, "THE BIG FOUR", "EACH MOVES A LOT AT ONCE, THE KICK TOO", { G_CROWD, G_MELT, G_SINK, G_FAR } },
+    { S_HOME, "LET THEM WANDER", "HOW FAR EACH ONE MOVES BY ITSELF", { G_MOVE, G_MOVE + 1, G_MOVE + 2, G_MOVE + 3 } },
+    { S_HOME, "HOW THEY WANDER", "SLOW WAVES, THE KICK, OR THE EDITOR'S CUTS", { G_MBARS, G_MSHAPE, G_APART, -1 } },
     { S_ENV, "THE SOUND", "WHAT THIS CUT IS MADE OF", { L(L_V), L(L_V + 1), L(L_V + 2), L(L_V + 3) } },
     { S_ENV, "MORE OF IT", "THE OTHER HALF OF ITS SOUND", { L(L_V + 4), L(L_V + 5), L(L_V + 6), L(L_V + 7) } },
     { S_ARP, "TIED TO", "ONE LANE LISTENS TO ANOTHER", { L(L_TIE), L(L_TO), L(L_OPENS), L(L_PUSH) } },
@@ -55,7 +57,7 @@ static const page_t PAGE[] = {
     { S_LFO, "DRIFT", "ONE OF ITS DIALS MOVES BY ITSELF", { L(L_DAT), L(L_DEPTH), L(L_DBARS), L(L_DSHAPE) } },
     { S_SEQ, "ITS LOOP", "WHITE KEYS: HITS IN AND OUT", { L(L_LOOP), L(L_TURN), L(L_HITS), L(L_EVERY) } },
     { S_FX, "ECHO", "ONE ECHO, FOR EVERY LANE", { G_ECHO, G_ETIME, G_AGAIN, G_ETONE } },
-    { S_FX, "WAREHOUSE", "THE ROOM IT ALL STANDS IN", { G_ROOM, G_RTIME, G_RTONE, G_SPACE } },
+    { S_FX, "WAREHOUSE", "THE ROOM IT ALL STANDS IN", { G_ROOM, G_RTIME, G_RTONE, G_FILT } },
     { S_FX, "THE HEAD", "THE WHITE LINE THAT READS THE TAPE", { G_HEAD, G_BEND, G_STUT, G_REPT } },
     { S_GLO, "THE CLOCK", "WHAT EVERY LANE SHARES", { G_TEMPO, G_KEY, G_SWING, G_DIRT } },
     { S_EDIT, "THE EDITOR", "REC: ON, OFF.  OCT-: BACK.  OCT+: NOW", { G_OFTEN, G_LEAST, G_MOST, G_NERVE } },
@@ -515,12 +517,14 @@ static int wake(int id)
     int l = (id - G_N) / L_N, p = (id - G_N) % L_N;
     uint32_t i;
     if (id < G_N) {
+        if (id >= G_MBARS && id <= G_APART && !g[G_MOVE] && !g[G_MOVE + 1] && !g[G_MOVE + 2] && !g[G_MOVE + 3])
+            return also(G_MOVE + 2, 60, "NONE OF THEM MOVED: SINK DOES NOW");
         if ((id == G_ETIME || id == G_AGAIN || id == G_ETONE) && g[G_ECHO] < 90)
             return also(G_ECHO, 120, "THE ECHO WAS LOW: IT IS UP NOW");
         if ((id == G_RTIME || id == G_RTONE) && g[G_ROOM] < 100)
             return also(G_ROOM, 140, "THE ROOM WAS LOW: IT IS UP NOW");
-        if ((id >= G_ECHO && id <= G_RTONE) && g[G_SPACE] < -60)
-            return also(G_SPACE, 0, "SPACE WAS SHUT: IT IS OPEN NOW");
+        if ((id >= G_ECHO && id <= G_RTONE) && g[G_FAR] < -60)
+            return also(G_FAR, 0, "FAR WAS AT DRY: IT IS BACK IN THE MIDDLE");
         if (id == G_REPT && g[G_STUT] < 30)
             return also(G_STUT, 60, "STUTTER WAS OFF: IT IS ON NOW");
         if (id == G_BEND && g[G_HEAD] == H_STRAIGHT)
@@ -541,8 +545,8 @@ static int wake(int id)
         return also(OC_ID(l, L_HITS), 0, "ITS HITS WERE GONE: THEY ARE BACK");
     if (p == L_SEND && g[G_ECHO] < 20)
         return also(G_ECHO, 90, "THE ECHO WAS LOW: IT IS UP NOW");
-    if ((p == L_SEND || p == L_ROOM) && g[G_SPACE] < -60)
-        return also(G_SPACE, 0, "SPACE WAS SHUT: IT IS OPEN NOW");
+    if ((p == L_SEND || p == L_ROOM) && g[G_FAR] < -60)
+        return also(G_FAR, 0, "FAR WAS AT DRY: IT IS BACK IN THE MIDDLE");
     if (p == L_TO && v[L_TIE] == T_FREE && !v[L_OPENS] && l && !oc_is_long(oc_cut_of(&core, l)))
         return also(OC_ID(l, L_TIE), T_WITH, "IT WAS FREE: NOW IT IS TIED");
     if (p == L_DAT && !v[L_DEPTH])
@@ -570,7 +574,7 @@ static void turn(int k, int32_t e)
         return;
     }
     id = lane_id(id);
-    if (id == ui.spun && since(ui.spun_at) > 150)
+    if (id != ui.spun || since(ui.spun_at) > 150)
         ui.mid = 0;
     was = v = val(id);
     lo = oc_range(&core, id, 0);
@@ -792,7 +796,7 @@ static void draw_tape(int32_t top, int32_t hh, int32_t big, int32_t foot)
 {
     uint32_t t = plat_ms(), g16 = core.g16;
     int32_t y, l, i, x, px = -1;
-    float phase = 1.0f - core.next / core.step_n, lid = 1.0f - (core.st.v[G_FILT] > 0 ? 0.0045f : -0.0045f) * (float)core.st.v[G_FILT], push = core.duck;
+    float phase = 1.0f - core.next / core.step_n, lid = p_clamp(1.0f - 0.45f * k_abs(0.01f * (float)core.st.v[G_FILT] + core.mac[2]), 0.45f, 1.0f), push = core.duck;
     int32_t hx[OC_LANES], yt[OC_LANES + 1], room = hh, high = 0;
     float share = 0.0f, up;
     phase = p_clamp(phase, 0.0f, 1.0f);
@@ -960,7 +964,7 @@ static void draw_foot(void)              /* one line under the whole tape */
     } else if (ui.note[0])
         cv_text(X0, 1, &FONT_XS, ui.note, CREAM);
     else {
-        static const char *const HINT[3] = { "SELECT: TURN THROUGH EVERY PAGE", "BLACK KEYS 1 TO 6: PICK A LANE", "HOME: HITS, BEND, FILTER, SPACE" };
+        static const char *const HINT[3] = { "SELECT: TURN THROUGH EVERY PAGE", "BLACK KEYS 1 TO 6: PICK A LANE", "HOME: CROWD, MELT, SINK, FAR" };
         uint32_t s = plat_ms() / 4000u;
         put_next(t);
         if (!ui.touched_at && s & 1u)    /* until somebody has touched it: where to begin, every other line */
@@ -1050,6 +1054,10 @@ static const char *quiet(int id)
     const char *g;
     if (core.stopped)
         return "STOPPED: PLAY";
+    if (id <= G_FAR && core.st.v[G_MOVE + id])
+        return "YOURS FOR FOUR BARS, THEN IT WANDERS ON";
+    if (id == G_MSHAPE && core.st.v[id] == D_CUTS && !core.ed_on)
+        return "THE EDITOR IS OFF, SO NO CUTS: REC";
     if (id >= G_OFTEN && id <= G_NERVE && !core.ed_on)
         return "THE EDITOR IS OFF: REC";
     if (id == G_OFTEN || id == G_NERVE)
@@ -1174,6 +1182,11 @@ static void draw_dials(void)
             for (r = 24; r <= 30; r++)
                 dial_dot(cx, 28, at, r, 3, CUT_C);
         }
+        if (id <= G_FAR && core.st.v[G_MOVE + id]) {   /* so does one of the big four */
+            at = place(id, 100.0f * core.mac[id]);
+            for (r = 24; r <= 30; r++)
+                dial_dot(cx, 28, at, r, 3, CUT_C);
+        }
         put_under(t, id, v);
         cv_text(cx - text_w(&FONT_T, t) / 2, 48, &FONT_T, t, CREAM);
     }
@@ -1217,6 +1230,8 @@ void app_frame(void)
     input();
     if (kept)
         keep();
+    if (ui.woke[0] && ui.turned >= 0 && since(ui.turned_at) < 300)
+        ui.redraw = 1;                   /* the other dial moves when the sound has heard of it */
     ann_tick(now);
     if (ui.turned >= 0 && since(ui.turned_at) > 6000) {
         ui.turned = -1;
@@ -1228,6 +1243,7 @@ void app_frame(void)
     }
     if (!ui.bare && since(ui.touched_at) > STAY_MS) {   /* the hand is gone: the tape again */
         ui.bare = 1;
+        ui.page = 0;                     /* and whoever comes back finds the big four under it */
         ui.save = 0;
         ui.redraw = 1;
     }
@@ -1275,17 +1291,19 @@ void app_frame(void)
             draw_dials();
         } else if (on_lane() && core.st.v[OC_ID(ui.lane, L_DAT)] && PAGE[ui.page].sect == S_ENV)
             draw_dials();
+        else if (!ui.page && !ui.save && (core.st.v[G_MOVE] || core.st.v[G_MOVE + 1] || core.st.v[G_MOVE + 2] || core.st.v[G_MOVE + 3]))
+            draw_dials();
     }
     ui.redraw = 0;
 }
 
 #ifdef PLAT_HOST
-/* the host's expect: a value by its name (HITS), or a lane's (LOW.HITS), as the core has it; in (how many lanes, the floor too); edits;
+/* the host's expect: a value by its name (CROWD), or a lane's (LOW.HITS), as the core has it; in (how many lanes, the floor too); edits;
  * editor; full; bare; page (from 1); at (the reel, from 1); lane (from 1); missing (hits of the lane in hand that are out); wide
- * (words too wide for the screen, over every page, lane and cut); reach (how many of the 51 values have a dial); sound, clips, bad */
+ * (words too wide for the screen, over every page, lane and cut); reach (how many of the 60 values have a dial); sound, clips, bad */
 static const char *const LONGEST[] = {   /* of what wake() and quiet() say, which is one line */
     "HELD ALL THE WAY: HEARD AS IT COMES", "ONE LONG SOUND: IT HAS NO HITS FOR THIS", "NO SLIDES IN THIS PATTERN: SEL, STRETCHED",
-    "NOTHING DRIFTED: SOMETHING DOES NOW", "ITS HITS WERE GONE: THEY ARE BACK", "SPACE WAS SHUT: IT IS OPEN NOW", "THE HEAD WAS STRAIGHT: NOW SLANT",
+    "NOTHING DRIFTED: SOMETHING DOES NOW", "ITS HITS WERE GONE: THEY ARE BACK", "FAR WAS AT DRY: IT IS BACK IN THE MIDDLE", "THE HEAD WAS STRAIGHT: NOW SLANT",
 };
 int app_expect(const char *what, int *got)
 {
