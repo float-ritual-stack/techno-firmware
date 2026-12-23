@@ -1,0 +1,6332 @@
+# gnomon emulator session, 2026-12-22T22:30:13.247Z, Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36
+wait 1011
+# load 0%
+wait 1010
+# load 0%
+wait 493
+spin SELECT 1
+wait 203
+spin SELECT 1
+wait 314
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 23
+spin K4 1
+wait 29
+spin K4 1
+wait 41
+spin K4 1
+wait 75
+spin K4 1
+wait 52
+spin K4 1
+wait 117
+spin K4 1
+wait 46
+spin K4 1
+wait 52
+spin K4 1
+wait 35
+spin K4 1
+wait 35
+spin K4 1
+wait 64
+spin K4 1
+wait 69
+spin K4 1
+wait 372
+# load 0%
+wait 313
+spin K4 1
+wait 29
+spin K4 1
+wait 35
+spin K4 1
+wait 99
+spin K4 1
+wait 104
+spin K4 1
+wait 430
+# load 0%
+wait 1010
+# load 0%
+wait 227
+spin K3 -1
+wait 110
+spin K3 -1
+wait 69
+spin K3 -1
+wait 117
+spin K3 -1
+wait 81
+spin K3 -1
+wait 69
+spin K3 -1
+wait 30
+spin K3 -1
+wait 34
+spin K3 -1
+wait 70
+spin K3 -1
+wait 29
+spin K3 -1
+wait 17
+spin K3 -1
+wait 41
+spin K3 -1
+wait 12
+spin K3 -1
+wait 35
+spin K3 -1
+wait 17
+spin K3 -1
+wait 12
+spin K3 -1
+wait 17
+spin K3 -1
+wait 23
+# load 0%
+wait 18
+spin K3 -1
+wait 29
+spin K3 -1
+wait 34
+spin K3 -1
+wait 99
+spin K3 -1
+wait 830
+# load 0%
+spin K2 1
+wait 35
+spin K2 1
+wait 35
+spin K2 1
+wait 35
+spin K2 1
+wait 64
+spin K2 1
+wait 34
+spin K2 1
+wait 64
+spin K2 1
+wait 256
+spin K2 -3
+wait 11
+spin K2 -3
+wait 18
+spin K2 -2
+wait 17
+spin K2 -1
+wait 18
+spin K2 -1
+wait 17
+spin K2 -1
+wait 17
+spin K2 -2
+wait 35
+spin K2 -1
+wait 81
+spin K2 -1
+wait 82
+spin K2 -1
+wait 69
+spin K2 -1
+wait 82
+spin K2 -1
+wait 35
+spin K2 -1
+wait 5
+# load 0%
+wait 12
+spin K2 -1
+wait 35
+spin K2 -1
+wait 29
+spin K2 -1
+wait 17
+spin K2 -1
+wait 41
+spin K2 -1
+wait 46
+spin K2 -1
+wait 134
+spin K2 -1
+wait 64
+spin K2 -1
+wait 23
+spin K2 -1
+wait 29
+spin K2 -1
+wait 46
+spin K2 -1
+wait 29
+spin K2 -1
+wait 41
+spin K2 -1
+wait 93
+spin K2 -1
+wait 371
+# load 0%
+wait 935
+spin K1 1
+wait 17
+spin K1 1
+wait 35
+spin K1 1
+wait 12
+spin K1 1
+wait 11
+# load 0%
+wait 24
+spin K1 1
+wait 11
+spin K1 1
+wait 18
+spin K1 1
+wait 667
+spin SELECT 1
+wait 58
+spin SELECT 1
+wait 233
+# load 0%
+wait 46
+spin SELECT 1
+wait 203
+spin SELECT 1
+wait 70
+spin SELECT 1
+wait 458
+spin SELECT -1
+wait 35
+spin SELECT -1
+wait 81
+spin SELECT -1
+wait 117
+# load 0%
+wait 806
+spin SELECT 1
+wait 82
+spin SELECT 1
+wait 122
+# load 0%
+wait 528
+spin SELECT -1
+wait 482
+# load 0%
+wait 731
+spin ALGO 1
+wait 52
+spin ALGO 1
+wait 29
+spin ALGO 1
+wait 41
+spin ALGO 1
+wait 157
+# load 0%
+wait 40
+spin ALGO 1
+wait 146
+spin ALGO -2
+wait 17
+spin ALGO -2
+wait 23
+spin ALGO -1
+wait 784
+# load 0%
+wait 563
+spin ALGO 2
+wait 17
+spin ALGO 2
+wait 18
+spin ALGO 2
+wait 17
+spin ALGO 2
+wait 12
+spin ALGO 2
+wait 17
+spin ALGO 2
+wait 18
+spin ALGO 4
+wait 23
+spin ALGO 3
+wait 11
+spin ALGO 3
+wait 18
+spin ALGO 2
+wait 17
+spin ALGO 1
+wait 18
+spin ALGO 1
+wait 11
+spin ALGO 1
+wait 18
+spin ALGO 1
+wait 17
+spin ALGO 1
+wait 23
+spin ALGO 1
+wait 29
+spin ALGO 1
+wait 35
+spin ALGO 1
+wait 128
+# load 1%
+wait 35
+spin ALGO -1
+wait 17
+spin ALGO -2
+wait 23
+spin ALGO -5
+wait 12
+spin ALGO -5
+wait 17
+spin ALGO -4
+wait 18
+spin ALGO -4
+wait 17
+spin ALGO -5
+wait 12
+spin ALGO -4
+wait 17
+spin ALGO -4
+wait 18
+spin ALGO -1
+wait 17
+spin ALGO -1
+wait 668
+spin PRESET -1
+wait 17
+spin PRESET -2
+wait 18
+spin PRESET -2
+wait 11
+spin PRESET -2
+wait 18
+spin PRESET -2
+wait 17
+spin PRESET -2
+wait 17
+spin PRESET -1
+wait 12
+spin PRESET -1
+wait 29
+# load 1%
+wait 12
+spin PRESET -1
+wait 133
+spin PRESET 2
+wait 18
+spin PRESET 3
+wait 11
+spin PRESET 4
+wait 18
+spin PRESET 4
+wait 17
+spin PRESET 3
+wait 17
+spin PRESET 1
+wait 784
+# load 1%
+wait 1010
+# load 1%
+wait 302
+key 4 down
+wait 81
+key 4 up
+wait 563
+key 2 down
+wait 64
+# load 1%
+wait 18
+key 2 up
+wait 853
+key 16 down
+wait 139
+# load 0%
+wait 244
+key 16 up
+wait 766
+# load 1%
+wait 169
+key 9 down
+wait 69
+key 9 up
+wait 180
+key 7 down
+wait 105
+key 7 up
+wait 487
+# load 1%
+wait 1010
+# load 2%
+wait 552
+key 9 down
+wait 81
+key 9 up
+wait 378
+# load 2%
+wait 1004
+key 4 down
+wait 6
+# load 2%
+wait 122
+key 4 up
+wait 888
+# load 2%
+wait 122
+key 0 down
+wait 87
+key 0 up
+wait 801
+# load 3%
+wait 290
+key 2 down
+wait 104
+key 2 up
+wait 616
+# load 3%
+wait 633
+key 4 down
+wait 98
+key 4 up
+wait 279
+# load 2%
+wait 575
+key 6 down
+wait 127
+key 6 up
+wait 238
+key 5 down
+wait 70
+# load 0%
+wait 12
+key 5 up
+wait 435
+key 5 down
+wait 139
+key 5 up
+key 8 down
+wait 87
+key 8 up
+key 15 down
+wait 29
+key 15 up
+key 17 down
+wait 221
+key 17 up
+wait 87
+# load 1%
+wait 488
+key 17 down
+wait 87
+key 17 up
+wait 435
+# load 1%
+wait 993
+press SEL
+wait 17
+# load 2%
+wait 81
+release SEL
+wait 929
+# load 1%
+wait 1010
+# load 1%
+wait 389
+spin K4 1
+wait 87
+spin K4 1
+wait 134
+spin K4 1
+wait 162
+spin K4 1
+wait 204
+spin K4 -1
+wait 11
+spin K4 -1
+wait 23
+# load 2%
+spin K4 -1
+wait 18
+spin K4 -1
+wait 40
+spin K4 -1
+wait 662
+press SEL
+wait 76
+release SEL
+wait 214
+# load 2%
+wait 378
+press SEL
+wait 69
+release SEL
+wait 529
+press SEL
+wait 34
+# load 2%
+wait 82
+release SEL
+wait 929
+# load 2%
+wait 168
+press SEL
+wait 87
+release SEL
+wait 755
+# load 1%
+wait 481
+press SEL
+wait 93
+release SEL
+wait 436
+# load 2%
+wait 1010
+# load 2%
+wait 696
+spin SELECT -1
+wait 58
+spin SELECT -1
+wait 117
+spin SELECT -1
+wait 139
+# load 1%
+wait 395
+spin SELECT 1
+wait 34
+spin SELECT 1
+wait 581
+# load 2%
+wait 46
+spin SELECT -1
+wait 813
+press SEL
+wait 116
+release SEL
+wait 35
+# load 2%
+wait 1010
+# load 2%
+wait 87
+press SEL
+wait 64
+release SEL
+wait 859
+# load 1%
+wait 203
+spin K1 1
+wait 29
+spin K1 1
+wait 35
+spin K1 1
+wait 52
+spin K1 1
+wait 64
+spin K1 1
+wait 105
+spin K1 1
+wait 98
+spin K1 1
+wait 64
+spin K1 1
+wait 134
+spin K1 1
+wait 64
+spin K1 1
+wait 40
+spin K1 1
+wait 18
+spin K1 1
+wait 11
+spin K1 1
+wait 93
+# load 1%
+wait 726
+spin K1 1
+wait 11
+spin K1 1
+wait 18
+spin K1 1
+wait 23
+spin K1 1
+wait 17
+spin K1 2
+wait 12
+spin K1 2
+wait 17
+spin K1 2
+wait 18
+spin K1 2
+wait 17
+spin K1 2
+wait 12
+spin K1 3
+wait 17
+spin K1 2
+wait 24
+spin K1 2
+wait 17
+spin K1 1
+wait 12
+spin K1 2
+wait 34
+spin K1 1
+wait 18
+spin K1 1
+wait 17
+# load 2%
+wait 52
+spin K1 1
+wait 953
+spin K1 1
+wait 5
+# load 4%
+wait 6
+spin K1 1
+wait 18
+spin K1 1
+wait 17
+spin K1 3
+wait 12
+spin K1 2
+wait 17
+spin K1 2
+wait 17
+spin K1 3
+wait 18
+spin K1 3
+wait 17
+spin K1 2
+wait 18
+spin K1 2
+wait 11
+spin K1 2
+wait 18
+spin K1 1
+wait 52
+spin K1 1
+wait 789
+# load 2%
+wait 198
+spin K2 1
+wait 35
+spin K2 1
+wait 52
+spin K2 1
+wait 29
+spin K2 1
+wait 52
+spin K2 1
+wait 35
+spin K2 1
+wait 17
+spin K2 1
+wait 82
+spin K2 1
+wait 34
+spin K2 1
+wait 47
+spin K2 1
+wait 46
+spin K2 1
+wait 35
+spin K2 1
+wait 18
+spin K2 1
+wait 29
+spin K2 1
+wait 301
+# load 0%
+wait 18
+spin K2 -1
+wait 487
+spin K2 -1
+wait 117
+spin K2 -1
+wait 34
+spin K2 -1
+wait 29
+spin K2 -1
+wait 41
+spin K2 -1
+wait 29
+spin K2 -1
+wait 18
+spin K2 -1
+wait 29
+spin K2 -1
+wait 69
+spin K2 -1
+wait 35
+spin K2 -1
+wait 29
+spin K2 -1
+wait 35
+spin K2 -1
+wait 23
+spin K2 -1
+wait 12
+spin K2 -1
+wait 6
+# load 0%
+wait 11
+spin K2 -1
+wait 18
+spin K2 -1
+wait 29
+spin K2 -1
+wait 34
+spin K2 -1
+wait 24
+spin K2 -1
+wait 11
+spin K2 -1
+wait 18
+spin K2 -1
+wait 17
+spin K2 -1
+wait 12
+spin K2 -1
+wait 29
+spin K2 -1
+wait 17
+spin K2 -1
+wait 23
+spin K2 -1
+wait 29
+spin K2 -1
+wait 53
+spin K2 -1
+wait 52
+spin K2 -1
+wait 81
+spin K2 -1
+wait 29
+spin K2 -1
+wait 41
+spin K2 -1
+wait 29
+spin K2 -1
+wait 35
+spin K2 -1
+wait 52
+spin K2 -1
+wait 64
+spin K2 -1
+wait 104
+spin K2 -1
+wait 76
+spin K2 -1
+wait 104
+spin K2 -1
+wait 18
+# load 1%
+wait 719
+spin K2 1
+wait 12
+spin K2 4
+wait 17
+spin K2 6
+wait 12
+spin K2 9
+wait 17
+spin K2 6
+wait 18
+spin K2 3
+wait 17
+spin K2 4
+wait 18
+spin K2 4
+wait 17
+spin K2 6
+wait 18
+spin K2 6
+wait 17
+spin K2 6
+wait 17
+spin K2 7
+wait 12
+spin K2 6
+wait 17
+spin K2 5
+wait 82
+# load 0%
+wait 1010
+# load 0%
+wait 168
+spin K2 1
+wait 12
+spin K2 3
+wait 17
+spin K2 2
+wait 18
+spin K2 3
+wait 17
+spin K2 3
+wait 17
+spin K2 3
+wait 12
+spin K2 2
+wait 17
+spin K2 3
+wait 18
+spin K2 3
+wait 17
+spin K2 1
+wait 12
+spin K2 3
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 12
+spin K2 1
+wait 23
+spin K2 1
+wait 35
+spin K2 1
+wait 64
+spin K2 1
+wait 34
+spin K2 1
+wait 116
+spin K2 1
+wait 349
+# load 0%
+wait 540
+spin K2 2
+wait 11
+spin K2 2
+wait 18
+spin K2 4
+wait 23
+spin K2 3
+wait 17
+spin K2 4
+wait 12
+spin K2 3
+wait 17
+spin K2 4
+wait 18
+spin K2 4
+wait 17
+spin K2 3
+wait 12
+spin K2 2
+wait 17
+spin K2 1
+wait 23
+spin K2 1
+wait 18
+spin K2 1
+wait 11
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 11
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 63
+spin K2 1
+wait 76
+# load 0%
+wait 1010
+# load 0%
+wait 35
+spin K3 1
+wait 35
+spin K3 1
+wait 29
+spin K3 1
+wait 17
+spin K3 1
+wait 35
+spin K3 1
+wait 17
+spin K3 1
+wait 35
+spin K3 1
+wait 29
+spin K3 1
+wait 35
+spin K3 1
+wait 35
+spin K3 1
+wait 52
+spin K3 1
+wait 29
+spin K3 1
+wait 81
+spin K3 1
+wait 64
+spin K3 1
+wait 482
+# load 0%
+wait 1010
+# load 0%
+wait 650
+spin K3 2
+wait 12
+spin K3 2
+wait 17
+spin K3 1
+wait 18
+spin K3 2
+wait 17
+spin K3 2
+wait 17
+spin K3 2
+wait 18
+spin K3 2
+wait 12
+spin K3 2
+wait 17
+spin K3 2
+wait 17
+spin K3 1
+wait 24
+spin K3 1
+wait 11
+spin K3 1
+wait 18
+spin K3 2
+wait 17
+spin K3 1
+wait 17
+spin K3 1
+wait 12
+spin K3 2
+wait 35
+spin K3 1
+wait 35
+spin K3 1
+wait 46
+# load 0%
+wait 6
+spin K3 1
+wait 250
+spin K3 1
+wait 17
+spin K3 2
+wait 12
+spin K3 1
+wait 17
+spin K3 2
+wait 17
+spin K3 1
+wait 24
+spin K3 1
+wait 11
+spin K3 2
+wait 18
+spin K3 2
+wait 17
+spin K3 3
+wait 17
+spin K3 3
+wait 604
+# load 0%
+wait 1010
+# load 0%
+wait 987
+spin K3 1
+wait 18
+spin K3 2
+wait 5
+# load 0%
+wait 6
+spin K3 3
+wait 18
+spin K3 3
+wait 17
+spin K3 2
+wait 17
+spin K3 1
+wait 12
+spin K3 2
+wait 23
+spin K3 2
+wait 18
+spin K3 3
+wait 17
+spin K3 4
+wait 12
+spin K3 3
+wait 17
+spin K3 2
+wait 17
+spin K3 4
+wait 18
+spin K3 3
+wait 12
+spin K3 4
+wait 23
+spin K3 4
+wait 17
+spin K3 3
+wait 766
+# load 0%
+wait 215
+spin K3 1
+wait 12
+spin K3 2
+wait 17
+spin K3 3
+wait 18
+spin K3 2
+wait 23
+spin K3 2
+wait 11
+spin K3 2
+wait 18
+spin K3 2
+wait 17
+spin K3 2
+wait 18
+spin K3 2
+wait 11
+spin K3 2
+wait 18
+spin K3 2
+wait 17
+spin K3 2
+wait 23
+spin K3 2
+wait 12
+spin K3 3
+wait 17
+spin K3 2
+wait 18
+spin K3 1
+wait 17
+spin K3 1
+wait 12
+spin K3 1
+wait 35
+spin K3 1
+wait 481
+# load 0%
+wait 1005
+spin K1 -1
+wait 6
+# load 0%
+wait 46
+spin K1 -1
+wait 29
+spin K1 -1
+wait 935
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 133
+spin SELECT 1
+wait 186
+spin SELECT 1
+wait 691
+# load 0%
+wait 244
+spin SELECT -1
+wait 766
+# load 0%
+wait 1010
+# load 0%
+wait 238
+spin K1 -1
+wait 168
+spin K1 -1
+wait 134
+spin K1 -1
+wait 116
+spin K1 -1
+wait 81
+spin K1 -1
+wait 87
+spin K1 -1
+wait 99
+spin K1 -1
+wait 87
+# load 0%
+wait 99
+spin K1 -1
+wait 162
+spin K1 -1
+wait 122
+spin K1 -1
+wait 70
+spin K1 -1
+wait 557
+# load 0%
+wait 302
+spin K2 -1
+wait 52
+spin K2 -1
+wait 35
+spin K2 -1
+wait 17
+spin K2 -1
+wait 30
+spin K2 -1
+wait 40
+spin K2 -1
+wait 29
+spin K2 -1
+wait 81
+spin K2 -1
+wait 134
+spin K2 -1
+wait 70
+spin K2 -1
+wait 52
+spin K2 -1
+wait 35
+spin K2 -1
+wait 29
+spin K2 -1
+wait 35
+spin K2 -1
+wait 17
+spin K2 -1
+wait 52
+# load 0%
+spin K2 -1
+wait 47
+spin K2 -1
+wait 783
+spin K4 -1
+wait 12
+spin K4 -1
+wait 17
+spin K4 -2
+wait 35
+spin K4 -1
+wait 35
+spin K4 -1
+wait 35
+spin K4 -1
+wait 11
+spin K4 -1
+wait 35
+# load 0%
+wait 18
+spin K4 -1
+wait 52
+spin K4 -1
+wait 46
+spin K4 -1
+wait 87
+spin K4 -1
+wait 64
+spin K4 -1
+wait 592
+spin K4 -2
+wait 24
+spin K4 -1
+wait 17
+spin K4 -1
+wait 17
+spin K4 -1
+wait 12
+spin K4 -1
+wait 17
+spin K4 -1
+wait 41
+spin K4 -1
+wait 23
+# load 0%
+wait 6
+spin K4 -1
+wait 35
+spin K4 -1
+wait 99
+spin K4 -1
+wait 870
+# load 0%
+wait 244
+spin K4 -1
+wait 18
+spin K4 -1
+wait 17
+spin K4 -1
+wait 17
+spin K4 -1
+wait 18
+spin K4 -1
+wait 17
+spin K4 -1
+wait 12
+spin K4 -1
+wait 70
+spin K4 -1
+wait 52
+spin K4 -1
+wait 46
+spin K4 -1
+wait 35
+spin K4 -1
+wait 35
+spin K4 -2
+wait 35
+spin K4 -1
+wait 69
+spin K4 -1
+wait 325
+# load 0%
+wait 122
+spin K4 -1
+wait 18
+spin K4 -1
+wait 17
+spin K4 -1
+wait 12
+spin K4 -1
+wait 40
+spin K4 -2
+wait 12
+spin K4 -1
+wait 17
+spin K4 -1
+wait 18
+spin K4 -1
+wait 17
+spin K4 -2
+wait 18
+spin K4 -1
+wait 11
+spin K4 -1
+wait 18
+spin K4 -2
+wait 23
+spin K4 -1
+wait 17
+spin K4 -2
+wait 29
+spin K4 -2
+wait 18
+spin K4 -1
+wait 17
+spin K4 -2
+wait 12
+spin K4 -2
+wait 17
+spin K4 -1
+wait 23
+spin K4 -2
+wait 18
+spin K4 -2
+wait 12
+spin K4 -2
+wait 17
+spin K4 -1
+wait 17
+spin K4 -2
+wait 29
+spin K4 -1
+wait 442
+# load 0%
+wait 946
+spin K4 -1
+wait 64
+# load 0%
+wait 52
+spin K4 -1
+wait 35
+spin K4 -1
+wait 17
+spin K4 -1
+wait 47
+spin K4 -1
+wait 859
+# load 0%
+wait 139
+spin K4 2
+wait 17
+spin K4 2
+wait 18
+spin K4 2
+wait 17
+spin K4 2
+wait 18
+spin K4 4
+wait 17
+spin K4 5
+wait 17
+spin K4 6
+wait 18
+spin K4 7
+wait 12
+spin K4 5
+wait 17
+spin K4 5
+wait 17
+spin K4 6
+wait 18
+spin K4 9
+wait 17
+spin K4 11
+wait 18
+spin K4 14
+wait 17
+spin K4 15
+wait 17
+spin K4 17
+wait 18
+spin K4 11
+wait 598
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 226
+spin K3 -1
+wait 116
+spin K3 -1
+wait 53
+spin K3 -1
+wait 17
+spin K3 -1
+wait 17
+spin K3 -2
+wait 64
+spin K3 -1
+wait 70
+spin K3 -1
+wait 35
+spin K3 -1
+wait 29
+spin K3 -1
+wait 40
+spin K3 -1
+wait 12
+spin K3 -1
+wait 17
+spin K3 -1
+wait 18
+spin K3 -2
+wait 17
+spin K3 -1
+wait 12
+spin K3 -1
+wait 17
+spin K3 -2
+wait 41
+spin K3 -1
+wait 93
+spin K3 -1
+wait 40
+spin K3 -1
+wait 12
+spin K3 -1
+wait 18
+spin K3 -1
+wait 17
+spin K3 -1
+wait 29
+# load 0%
+spin K3 -1
+wait 29
+spin K3 -1
+wait 203
+spin K3 -1
+wait 18
+spin K3 -1
+wait 17
+spin K3 -1
+wait 12
+spin K3 -1
+wait 40
+spin K3 -1
+wait 29
+spin K3 -1
+wait 662
+# load 0%
+wait 325
+spin K3 -1
+wait 18
+spin K3 -2
+wait 34
+spin K3 -1
+wait 18
+spin K3 -1
+wait 17
+spin K3 -1
+wait 18
+spin K3 -2
+wait 11
+spin K3 -1
+wait 18
+spin K3 -1
+wait 69
+spin K3 -1
+wait 482
+# load 0%
+wait 331
+spin K2 1
+wait 35
+spin K2 1
+wait 11
+spin K2 1
+wait 18
+spin K2 1
+wait 23
+spin K2 1
+wait 17
+spin K2 1
+wait 12
+spin K2 1
+wait 35
+spin K2 1
+wait 52
+spin K2 1
+wait 35
+spin K2 1
+wait 81
+spin K2 1
+wait 53
+spin K2 1
+wait 63
+spin K2 1
+wait 186
+spin K2 2
+wait 18
+spin K2 2
+wait 17
+spin K2 1
+wait 12
+spin K2 2
+wait 11
+# load 0%
+wait 6
+spin K2 1
+wait 17
+spin K2 2
+wait 18
+spin K2 1
+wait 714
+spin K2 1
+wait 255
+# load 0%
+wait 447
+spin K2 1
+wait 35
+spin K2 1
+wait 12
+spin K2 2
+wait 17
+spin K2 1
+wait 23
+spin K2 2
+wait 18
+spin K2 2
+wait 11
+spin K2 2
+wait 18
+spin K2 2
+wait 17
+spin K2 2
+wait 18
+spin K2 3
+wait 11
+spin K2 2
+wait 18
+spin K2 2
+wait 23
+spin K2 2
+wait 11
+spin K2 1
+wait 12
+spin K2 1
+wait 17
+spin K2 1
+wait 302
+# load 0%
+wait 1010
+# load 0%
+wait 175
+spin K1 1
+wait 17
+spin K1 1
+wait 17
+spin K1 1
+wait 12
+spin K1 1
+wait 23
+spin K1 2
+wait 12
+spin K1 1
+wait 17
+spin K1 2
+wait 18
+spin K1 4
+wait 17
+spin K1 2
+wait 12
+spin K1 3
+wait 17
+spin K1 3
+wait 17
+spin K1 2
+wait 24
+spin K1 2
+wait 11
+spin K1 1
+wait 18
+spin K1 1
+wait 603
+# load 0%
+wait 1011
+# load 0%
+wait 568
+spin K1 2
+wait 18
+spin K1 2
+wait 23
+spin K1 3
+wait 12
+spin K1 3
+wait 17
+spin K1 4
+wait 17
+spin K1 4
+wait 18
+spin K1 3
+wait 17
+spin K1 4
+wait 12
+spin K1 4
+wait 17
+spin K1 3
+wait 24
+spin K1 2
+wait 17
+spin K1 2
+wait 12
+spin K1 2
+wait 17
+spin K1 1
+wait 17
+spin K1 1
+wait 204
+# load 0%
+wait 1010
+# load 0%
+wait 516
+spin K4 -1
+wait 35
+spin K4 -1
+wait 105
+spin K4 -1
+wait 46
+spin K4 -1
+wait 35
+spin K4 -1
+wait 52
+spin K4 -1
+wait 70
+spin K4 -1
+wait 40
+spin K4 -1
+wait 47
+spin K4 -1
+wait 52
+spin K4 -1
+wait 12
+# load 0%
+wait 40
+spin K4 -1
+wait 29
+spin K4 -1
+wait 70
+spin K4 -1
+wait 64
+spin K4 -1
+wait 17
+spin K4 -1
+wait 24
+spin K4 -1
+wait 17
+spin K4 -1
+wait 12
+spin K4 -1
+wait 17
+spin K4 -1
+wait 35
+spin K4 -1
+wait 52
+spin K4 -1
+wait 46
+spin K4 -1
+wait 587
+# load 0%
+wait 493
+spin K3 -1
+wait 18
+spin K3 -1
+wait 17
+spin K3 -1
+wait 23
+spin K3 -2
+wait 12
+spin K3 -3
+wait 17
+spin K3 -2
+wait 41
+spin K3 -1
+wait 389
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 192
+spin K2 -1
+wait 46
+spin K2 -1
+wait 29
+spin K2 -1
+wait 17
+spin K2 -1
+wait 18
+spin K2 -1
+wait 35
+spin K2 -1
+wait 52
+spin K2 -1
+wait 12
+spin K2 -1
+wait 17
+spin K2 -1
+wait 41
+spin K2 -1
+wait 46
+spin K2 -1
+wait 46
+spin K2 -1
+wait 64
+spin K2 -1
+wait 35
+spin K2 -1
+wait 47
+spin K2 -1
+wait 52
+spin K2 -1
+wait 17
+spin K2 -1
+wait 64
+spin K2 -1
+wait 87
+spin K2 -1
+wait 93
+# load 0%
+wait 557
+spin K3 -2
+wait 18
+spin K3 -2
+wait 17
+spin K3 -4
+wait 18
+spin K3 -5
+wait 11
+spin K3 -4
+wait 23
+spin K3 -4
+wait 18
+spin K3 -3
+wait 17
+spin K3 -2
+wait 12
+spin K3 -1
+wait 17
+spin K3 -1
+wait 35
+spin K3 -1
+wait 267
+# load 0%
+wait 1010
+# load 0%
+wait 737
+spin SELECT 1
+wait 64
+spin SELECT 1
+wait 209
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1011
+# load 0%
+wait 754
+spin K4 1
+wait 18
+spin K4 1
+wait 17
+spin K4 1
+wait 17
+spin K4 1
+wait 12
+spin K4 1
+wait 17
+spin K4 1
+wait 18
+spin K4 1
+wait 157
+# load 0%
+wait 92
+spin K4 1
+wait 18
+spin K4 2
+wait 23
+spin K4 2
+wait 12
+spin K4 2
+wait 17
+spin K4 2
+wait 18
+spin K4 2
+wait 17
+spin K4 1
+wait 29
+spin K4 1
+wait 17
+spin K4 1
+wait 24
+spin K4 1
+wait 46
+spin K4 1
+wait 35
+spin K4 1
+wait 81
+spin K4 1
+wait 581
+# load 0%
+wait 516
+spin K4 1
+wait 18
+spin K4 2
+wait 17
+spin K4 4
+wait 18
+spin K4 3
+wait 17
+spin K4 5
+wait 17
+spin K4 4
+wait 18
+spin K4 5
+wait 17
+spin K4 5
+wait 12
+spin K4 5
+wait 17
+spin K4 3
+wait 18
+spin K4 3
+wait 17
+spin K4 1
+wait 12
+spin K4 2
+wait 40
+spin K4 2
+wait 29
+spin K4 1
+wait 70
+spin K4 1
+wait 157
+# load 0%
+wait 1010
+# load 0%
+wait 98
+spin K3 1
+wait 30
+spin K3 1
+wait 17
+spin K3 1
+wait 23
+spin K3 1
+wait 18
+spin K3 1
+wait 11
+spin K3 1
+wait 18
+spin K3 1
+wait 17
+spin K3 1
+wait 17
+spin K3 2
+wait 18
+spin K3 1
+wait 11
+spin K3 2
+wait 24
+spin K3 1
+wait 17
+spin K3 2
+wait 17
+spin K3 1
+wait 12
+spin K3 1
+wait 18
+spin K3 1
+wait 34
+spin K3 1
+wait 12
+spin K3 1
+wait 23
+spin K3 1
+wait 18
+spin K3 1
+wait 29
+spin K3 1
+wait 34
+spin K3 1
+wait 29
+spin K3 1
+wait 59
+spin K3 1
+wait 406
+# load 0%
+wait 1010
+# load 0%
+wait 847
+spin K2 1
+wait 12
+spin K2 1
+wait 35
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 29
+spin K2 1
+wait 17
+# load 0%
+spin K2 1
+wait 35
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 17
+spin K2 1
+wait 30
+spin K2 1
+wait 17
+spin K2 1
+wait 17
+spin K2 1
+wait 35
+spin K2 1
+wait 35
+spin K2 1
+wait 232
+spin K2 -1
+wait 18
+spin K2 -2
+wait 17
+spin K2 -2
+wait 17
+spin K2 -2
+wait 12
+spin K2 -2
+wait 17
+spin K2 -2
+wait 18
+spin K2 -2
+wait 23
+spin K2 -3
+wait 12
+spin K2 -3
+wait 17
+spin K2 -2
+wait 18
+spin K2 -1
+wait 17
+spin K2 -1
+wait 12
+spin K2 -1
+wait 58
+spin K2 -1
+wait 180
+spin K2 -1
+wait 104
+# load 0%
+wait 877
+spin K3 -1
+wait 69
+spin K3 -1
+wait 29
+spin K3 -1
+wait 35
+# load 0%
+spin K3 -1
+wait 81
+spin K3 -1
+wait 87
+spin K3 -1
+wait 117
+spin K3 -1
+wait 69
+spin K3 -1
+wait 64
+spin K3 -1
+wait 81
+spin K3 -1
+wait 87
+spin K3 -1
+wait 64
+spin K3 -1
+wait 186
+spin K3 -1
+wait 174
+# load 0%
+wait 598
+spin K3 -1
+wait 23
+spin K3 -1
+wait 24
+spin K3 -2
+wait 11
+spin K3 -2
+wait 18
+spin K3 -3
+wait 17
+spin K3 -2
+wait 29
+spin K3 -1
+wait 290
+# load 0%
+wait 848
+spin K3 -1
+wait 17
+spin K3 -2
+wait 12
+spin K3 -1
+wait 17
+spin K3 -1
+wait 18
+spin K3 -2
+wait 23
+spin K3 -1
+wait 11
+spin K3 -1
+wait 18
+spin K3 -2
+wait 17
+spin K3 -3
+wait 18
+spin K3 -3
+wait 11
+# load 0%
+spin K3 -3
+wait 18
+spin K3 -3
+wait 17
+spin K3 -2
+wait 23
+spin K3 -2
+wait 12
+spin K3 -4
+wait 17
+spin K3 -4
+wait 18
+spin K3 -4
+wait 17
+spin K3 -3
+wait 12
+spin K3 -2
+wait 17
+spin K3 -2
+wait 18
+spin K3 -2
+wait 23
+spin K3 -2
+wait 12
+spin K3 -1
+wait 17
+spin K3 -2
+wait 35
+spin K3 -1
+wait 46
+spin K3 -1
+wait 708
+# load 0%
+wait 192
+spin K1 1
+wait 17
+spin K1 2
+wait 12
+spin K1 3
+wait 23
+spin K1 3
+wait 18
+spin K1 5
+wait 17
+spin K1 3
+wait 12
+spin K1 4
+wait 17
+spin K1 2
+wait 17
+spin K1 3
+wait 18
+spin K1 1
+wait 12
+spin K1 1
+wait 23
+spin K1 1
+wait 46
+spin K1 1
+wait 586
+# load 0%
+wait 1011
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1011
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 720
+key 1 down
+wait 110
+key 1 up
+wait 180
+# load 0%
+wait 1010
+# load 0%
+wait 633
+key 3 down
+wait 93
+key 3 up
+wait 284
+# load 0%
+wait 1010
+# load 0%
+wait 128
+key 5 down
+wait 98
+key 5 up
+wait 784
+# load 0%
+wait 621
+key 0 down
+wait 93
+key 0 up
+wait 296
+# load 0%
+wait 662
+key 2 down
+wait 116
+key 2 up
+wait 232
+# load 0%
+wait 250
+key 4 down
+wait 87
+key 4 up
+wait 627
+key 6 down
+wait 46
+# load 0%
+wait 47
+key 6 up
+wait 627
+key 7 down
+wait 93
+key 7 up
+wait 243
+# load 0%
+wait 430
+key 9 down
+wait 64
+key 9 up
+wait 516
+# load 0%
+wait 790
+key 0 down
+wait 116
+key 0 up
+wait 105
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 377
+key 2 down
+wait 87
+key 2 up
+wait 546
+# load 0%
+wait 598
+key 0 down
+wait 81
+key 0 up
+wait 331
+# load 0%
+wait 1010
+# load 0%
+wait 261
+key 1 down
+wait 110
+key 1 up
+wait 639
+# load 0%
+wait 969
+key 3 down
+wait 41
+# load 1%
+wait 58
+key 3 up
+wait 952
+# load 0%
+wait 714
+key 0 down
+wait 145
+key 0 up
+wait 151
+# load 1%
+wait 1010
+# load 0%
+wait 1010
+# load 1%
+wait 111
+spin PRESET -1
+wait 17
+spin PRESET -1
+wait 12
+spin PRESET -2
+wait 17
+spin PRESET -1
+wait 17
+spin PRESET -1
+wait 18
+spin PRESET -1
+wait 11
+spin PRESET -1
+wait 18
+spin PRESET -1
+wait 220
+spin PRESET 1
+wait 18
+spin PRESET 1
+wait 11
+spin PRESET 3
+wait 18
+spin PRESET 1
+wait 23
+spin PRESET 1
+wait 499
+# load 0%
+wait 1010
+# load 0%
+wait 749
+press GLO
+wait 99
+release GLO
+wait 162
+# load 2%
+wait 894
+spin K4 1
+wait 18
+spin K4 2
+wait 23
+spin K4 4
+wait 12
+spin K4 4
+wait 17
+spin K4 4
+wait 18
+spin K4 4
+wait 17
+spin K4 3
+wait 12
+# load 1%
+spin K4 3
+wait 17
+spin K4 3
+wait 17
+spin K4 3
+wait 24
+spin K4 2
+wait 11
+spin K4 1
+wait 18
+spin K4 1
+wait 17
+spin K4 1
+wait 813
+spin K4 1
+wait 17
+spin K4 3
+wait 18
+spin K4 4
+wait 11
+spin K4 4
+wait 23
+spin K4 2
+wait 18
+spin K4 4
+wait 6
+# load 1%
+wait 11
+spin K4 2
+wait 12
+spin K4 3
+wait 17
+spin K4 3
+wait 18
+spin K4 3
+wait 17
+spin K4 2
+wait 12
+spin K4 2
+wait 23
+spin K4 2
+wait 46
+spin K4 1
+wait 755
+spin K4 1
+wait 17
+spin K4 3
+wait 18
+spin K4 3
+wait 17
+spin K4 4
+wait 12
+spin K4 2
+wait 17
+spin K4 2
+wait 18
+# load 2%
+spin K4 3
+wait 23
+spin K4 5
+wait 12
+spin K4 3
+wait 17
+spin K4 5
+wait 17
+spin K4 1
+wait 18
+spin K4 1
+wait 23
+spin K4 1
+wait 842
+spin K1 1
+wait 17
+spin K1 1
+wait 41
+# load 1%
+wait 23
+spin K1 1
+wait 29
+spin K1 1
+wait 23
+spin K1 2
+wait 18
+spin K1 1
+wait 17
+spin K1 1
+wait 46
+spin K1 1
+wait 18
+spin K1 1
+wait 12
+spin K1 1
+wait 23
+spin K1 1
+wait 17
+spin K1 1
+wait 18
+spin K1 1
+wait 11
+spin K1 1
+wait 18
+spin K1 1
+wait 17
+spin K1 1
+wait 17
+spin K1 1
+wait 12
+spin K1 1
+wait 41
+spin K1 1
+wait 29
+spin K1 1
+wait 17
+spin K1 1
+wait 105
+spin K1 1
+wait 46
+spin K1 1
+wait 70
+spin K1 1
+wait 35
+spin K1 1
+wait 58
+spin K1 1
+wait 34
+spin K1 1
+wait 233
+spin K1 -1
+wait 17
+spin K1 -2
+wait 6
+# load 3%
+wait 11
+spin K1 -1
+wait 18
+spin K1 -1
+wait 17
+spin K1 -1
+wait 18
+spin K1 -1
+wait 946
+# load 2%
+wait 151
+spin K1 -1
+wait 859
+# load 2%
+wait 1010
+# load 0%
+wait 6
+press EDIT
+wait 64
+release EDIT
+wait 940
+# load 0%
+wait 168
+press EDIT
+wait 82
+release EDIT
+wait 714
+press EDIT
+wait 46
+# load 2%
+wait 52
+release EDIT
+wait 958
+# load 3%
+wait 372
+press EDIT
+wait 122
+release EDIT
+wait 516
+# load 3%
+wait 1010
+# load 2%
+wait 58
+press EDIT
+wait 117
+release EDIT
+wait 835
+# load 2%
+wait 430
+press GLO
+wait 99
+release GLO
+wait 481
+# load 2%
+wait 1011
+# load 1%
+wait 1010
+# load 1%
+wait 145
+press GLO
+wait 104
+release GLO
+wait 761
+# load 0%
+wait 394
+press GLO
+wait 99
+release GLO
+wait 412
+press GLO
+wait 105
+# load 0%
+wait 6
+release GLO
+wait 412
+press GLO
+wait 81
+release GLO
+wait 418
+press EDIT
+wait 81
+release EDIT
+wait 12
+# load 1%
+wait 267
+press EDIT
+wait 87
+release EDIT
+wait 151
+press EDIT
+wait 99
+release EDIT
+wait 406
+# load 1%
+wait 197
+press EDIT
+wait 82
+release EDIT
+wait 679
+press LFO
+wait 52
+# load 2%
+wait 41
+release LFO
+wait 969
+# load 2%
+wait 871
+press LFO
+wait 104
+release LFO
+wait 35
+# load 2%
+wait 302
+press EDIT
+wait 110
+release EDIT
+wait 598
+# load 2%
+wait 1010
+# load 2%
+wait 82
+press LFO
+wait 81
+release LFO
+wait 847
+# load 2%
+wait 691
+spin K1 -1
+wait 70
+spin K1 -1
+wait 35
+spin K1 -1
+wait 168
+spin K1 -1
+wait 46
+# load 3%
+wait 116
+spin K1 -1
+wait 146
+spin K1 -1
+wait 104
+spin K1 -1
+wait 151
+spin K1 -1
+wait 493
+# load 2%
+wait 1011
+# load 1%
+wait 1010
+# load 2%
+wait 168
+spin SELECT -1
+wait 232
+spin SELECT -1
+wait 610
+# load 2%
+wait 1010
+# load 1%
+wait 1010
+# load 1%
+wait 244
+spin SELECT -1
+wait 75
+spin SELECT -1
+wait 453
+spin SELECT 1
+wait 238
+# load 0%
+wait 1010
+# load 1%
+wait 110
+press LFO
+wait 134
+release LFO
+wait 766
+# load 1%
+wait 1010
+# load 2%
+wait 772
+spin SELECT 1
+wait 238
+# load 1%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 447
+spin K1 -1
+wait 41
+spin K1 -1
+wait 35
+spin K1 -1
+wait 46
+spin K1 -1
+wait 41
+spin K1 -1
+wait 11
+spin K1 -1
+wait 53
+spin K1 -1
+wait 46
+spin K1 -1
+wait 52
+spin K1 -1
+wait 35
+spin K1 -1
+wait 18
+spin K1 -1
+wait 29
+spin K1 -1
+wait 40
+spin K1 -1
+wait 116
+# load 0%
+wait 279
+spin K1 -2
+wait 17
+spin K1 -2
+wait 12
+spin K1 -2
+wait 17
+spin K1 -1
+wait 35
+spin K1 -1
+wait 52
+spin K1 -1
+wait 30
+spin K1 -1
+wait 52
+spin K1 -1
+wait 17
+spin K1 -1
+wait 499
+# load 0%
+wait 250
+spin K2 -1
+wait 17
+spin K2 -1
+wait 18
+spin K2 -3
+wait 23
+spin K2 -2
+wait 12
+spin K2 -1
+wait 64
+spin K2 -1
+wait 58
+spin K2 -1
+wait 29
+spin K2 -1
+wait 34
+spin K2 -1
+wait 47
+spin K2 -1
+wait 52
+spin K2 -1
+wait 406
+# load 0%
+wait 1011
+# load 0%
+wait 243
+spin K3 1
+wait 18
+spin K3 2
+wait 17
+spin K3 1
+wait 18
+spin K3 2
+wait 17
+spin K3 3
+wait 17
+spin K3 1
+wait 18
+spin K3 1
+wait 11
+spin K3 1
+wait 18
+spin K3 1
+wait 17
+spin K3 1
+wait 23
+spin K3 1
+wait 593
+# load 0%
+wait 452
+spin K3 2
+wait 24
+spin K3 2
+wait 17
+spin K3 3
+wait 12
+spin K3 5
+wait 17
+spin K3 7
+wait 17
+spin K3 7
+wait 18
+spin K3 6
+wait 11
+spin K3 5
+wait 18
+spin K3 4
+wait 23
+spin K3 2
+wait 18
+spin K3 2
+wait 11
+spin K3 1
+wait 372
+# load 0%
+wait 981
+spin K4 3
+wait 17
+spin K4 3
+wait 12
+# load 0%
+spin K4 4
+wait 17
+spin K4 4
+wait 18
+spin K4 5
+wait 23
+spin K4 3
+wait 11
+spin K4 2
+wait 18
+spin K4 2
+wait 17
+spin K4 3
+wait 18
+spin K4 1
+wait 11
+spin K4 1
+wait 18
+spin K4 1
+wait 302
+spin K4 1
+wait 557
+# load 0%
+wait 702
+press LFO
+wait 81
+release LFO
+wait 227
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 673
+press LFO
+wait 134
+release LFO
+wait 203
+# load 0%
+wait 110
+press LFO
+wait 47
+release LFO
+wait 853
+# load 0%
+wait 250
+press ENV
+wait 104
+release ENV
+wait 656
+# load 0%
+wait 917
+spin K1 -1
+wait 18
+spin K1 -1
+wait 35
+spin K1 -1
+wait 29
+spin K1 -1
+wait 11
+# load 0%
+wait 58
+spin K1 -1
+wait 93
+spin K1 -1
+wait 70
+spin K1 -1
+wait 81
+spin K1 -1
+wait 70
+spin K1 -1
+wait 64
+spin K1 -1
+wait 69
+spin K1 -1
+wait 64
+spin K1 -1
+wait 52
+spin K1 -1
+wait 64
+spin K1 -1
+wait 58
+spin K1 -1
+wait 29
+spin K1 -1
+wait 35
+spin K1 -1
+wait 47
+spin K1 -1
+wait 156
+# load 0%
+wait 134
+spin K1 1
+wait 11
+spin K1 2
+wait 18
+spin K1 5
+wait 17
+spin K1 4
+wait 18
+spin K1 6
+wait 17
+spin K1 5
+wait 12
+spin K1 3
+wait 17
+spin K1 2
+wait 23
+spin K1 2
+wait 18
+spin K1 1
+wait 29
+spin K1 1
+wait 17
+spin K1 1
+wait 29
+spin K1 1
+wait 18
+spin K1 1
+wait 23
+spin K1 1
+wait 17
+spin K1 2
+wait 12
+spin K1 1
+wait 35
+spin K1 1
+wait 17
+spin K1 1
+wait 12
+spin K1 1
+wait 17
+spin K1 1
+wait 41
+spin K1 1
+wait 11
+spin K1 1
+wait 35
+spin K1 1
+wait 412
+# load 0%
+wait 384
+spin K1 1
+wait 17
+spin K1 3
+wait 17
+spin K1 2
+wait 18
+spin K1 2
+wait 17
+spin K1 1
+wait 18
+spin K1 2
+wait 17
+spin K1 1
+wait 17
+spin K1 1
+wait 12
+spin K1 1
+wait 17
+spin K1 1
+wait 18
+spin K1 2
+wait 17
+spin K1 2
+wait 18
+spin K1 1
+wait 17
+spin K1 1
+wait 18
+spin K1 1
+wait 17
+spin K1 1
+wait 12
+spin K1 1
+wait 17
+spin K1 1
+wait 17
+spin K1 1
+wait 18
+spin K1 1
+wait 52
+spin K1 1
+wait 180
+spin K1 1
+wait 17
+spin K1 2
+wait 24
+spin K1 2
+wait 11
+spin K1 1
+wait 18
+spin K1 2
+wait 5
+# load 0%
+wait 12
+spin K1 1
+wait 18
+spin K1 1
+wait 11
+spin K1 1
+wait 18
+spin K1 1
+wait 17
+spin K1 1
+wait 23
+spin K1 1
+wait 29
+spin K1 1
+wait 52
+spin K1 1
+wait 64
+spin K1 1
+wait 29
+spin K1 1
+wait 18
+spin K1 1
+wait 720
+# load 0%
+wait 551
+spin K2 1
+wait 81
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 34
+spin K2 1
+wait 18
+spin K2 1
+wait 6
+spin K2 1
+wait 17
+spin K2 1
+wait 17
+spin K2 2
+wait 18
+spin K2 1
+wait 35
+spin K2 1
+wait 17
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 12
+spin K2 1
+wait 17
+spin K2 1
+wait 41
+spin K2 1
+wait 29
+spin K2 1
+wait 29
+# load 0%
+wait 17
+spin K2 1
+wait 993
+# load 0%
+wait 458
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 3
+wait 12
+spin K2 5
+wait 23
+spin K2 7
+wait 17
+spin K2 4
+wait 18
+spin K2 4
+wait 11
+spin K2 4
+wait 18
+spin K2 4
+wait 17
+spin K2 2
+wait 18
+spin K2 2
+wait 17
+spin K2 2
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 29
+spin K2 1
+wait 267
+# load 0%
+wait 685
+spin K2 2
+wait 17
+spin K2 1
+wait 23
+spin K2 3
+wait 12
+spin K2 3
+wait 17
+spin K2 3
+wait 18
+spin K2 2
+wait 17
+spin K2 3
+wait 12
+spin K2 5
+wait 17
+spin K2 5
+wait 18
+spin K2 7
+wait 23
+spin K2 4
+wait 6
+spin K2 5
+wait 17
+spin K2 4
+wait 18
+spin K2 1
+wait 110
+# load 0%
+wait 1010
+# load 0%
+wait 464
+spin K2 3
+wait 18
+spin K2 3
+wait 11
+spin K2 5
+wait 18
+spin K2 6
+wait 17
+spin K2 6
+wait 23
+spin K2 5
+wait 12
+spin K2 5
+wait 17
+spin K2 4
+wait 18
+spin K2 5
+wait 17
+spin K2 2
+wait 12
+spin K2 3
+wait 383
+# load 0%
+wait 1010
+# load 0%
+wait 296
+spin K3 -2
+wait 17
+spin K3 -1
+wait 12
+spin K3 -2
+wait 18
+spin K3 -1
+wait 34
+spin K3 -1
+wait 18
+spin K3 -1
+wait 17
+spin K3 -1
+wait 18
+spin K3 -2
+wait 17
+spin K3 -2
+wait 12
+spin K3 -2
+wait 17
+spin K3 -2
+wait 17
+spin K3 -2
+wait 18
+spin K3 -2
+wait 17
+spin K3 -1
+wait 18
+spin K3 -1
+wait 17
+spin K3 -2
+wait 18
+spin K3 -2
+wait 11
+spin K3 -2
+wait 18
+spin K3 -1
+wait 17
+spin K3 -1
+wait 87
+spin K3 -1
+wait 296
+# load 0%
+wait 801
+spin K4 -1
+wait 18
+spin K4 -1
+wait 34
+spin K4 -1
+wait 18
+spin K4 -1
+wait 29
+spin K4 -1
+wait 35
+spin K4 -1
+wait 75
+# load 0%
+wait 41
+spin K4 -1
+wait 551
+spin K4 2
+wait 18
+spin K4 2
+wait 17
+spin K4 2
+wait 18
+spin K4 6
+wait 17
+spin K4 3
+wait 17
+spin K4 4
+wait 18
+spin K4 3
+wait 11
+spin K4 2
+wait 18
+spin K4 2
+wait 17
+spin K4 3
+wait 23
+spin K4 2
+wait 12
+spin K4 3
+wait 17
+spin K4 2
+wait 215
+# load 0%
+wait 778
+press ENV
+wait 76
+release ENV
+wait 156
+# load 0%
+wait 662
+press ENV
+wait 81
+release ENV
+wait 267
+# load 0%
+wait 598
+spin SELECT -1
+wait 412
+# load 0%
+wait 627
+press ENV
+wait 128
+release ENV
+wait 256
+# load 0%
+wait 725
+spin K1 1
+wait 35
+spin K1 1
+wait 17
+spin K1 1
+wait 29
+spin K1 1
+wait 35
+spin K1 1
+wait 12
+spin K1 1
+wait 17
+spin K1 1
+wait 18
+spin K1 1
+wait 34
+spin K1 1
+wait 18
+spin K1 1
+wait 35
+spin K1 1
+wait 11
+spin K1 1
+wait 18
+spin K1 1
+wait 6
+# load 0%
+wait 34
+spin K1 1
+wait 29
+spin K1 1
+wait 18
+spin K1 1
+wait 17
+spin K1 1
+wait 29
+spin K1 1
+wait 41
+spin K1 1
+wait 46
+spin K1 1
+wait 796
+# load 0%
+wait 93
+spin K2 2
+wait 17
+spin K2 1
+wait 17
+spin K2 2
+wait 12
+spin K2 1
+wait 17
+spin K2 2
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 2
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 11
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 12
+spin K2 1
+wait 17
+spin K2 1
+wait 204
+spin K2 -1
+wait 11
+spin K2 -2
+wait 18
+spin K2 -1
+wait 17
+spin K2 -2
+wait 23
+spin K2 -2
+wait 12
+spin K2 -1
+wait 17
+spin K2 -3
+wait 18
+spin K2 -2
+wait 17
+spin K2 -4
+wait 12
+spin K2 -6
+wait 17
+spin K2 -6
+wait 17
+spin K2 -3
+wait 24
+spin K2 -3
+wait 11
+spin K2 -2
+wait 18
+spin K2 -5
+wait 17
+spin K2 -3
+wait 18
+spin K2 -4
+wait 11
+spin K2 -3
+wait 18
+spin K2 -2
+wait 17
+spin K2 -1
+wait 35
+spin K2 -1
+wait 17
+spin K2 -1
+wait 35
+spin K2 -1
+wait 29
+spin K2 -1
+wait 41
+# load 0%
+spin K2 -1
+wait 29
+spin K2 -1
+wait 17
+spin K2 -1
+wait 35
+spin K2 -1
+wait 29
+spin K2 -1
+wait 23
+spin K2 -1
+wait 18
+spin K2 -1
+wait 11
+spin K2 -1
+wait 18
+spin K2 -1
+wait 17
+spin K2 -1
+wait 29
+spin K2 -1
+wait 58
+spin K2 -1
+wait 29
+spin K2 -1
+wait 697
+# load 0%
+wait 592
+press ENV
+wait 104
+release ENV
+wait 314
+# load 0%
+wait 267
+press ENV
+wait 104
+release ENV
+wait 639
+# load 0%
+wait 1010
+# load 0%
+wait 702
+spin SELECT -1
+wait 87
+spin SELECT -1
+wait 221
+# load 0%
+wait 784
+press ENV
+wait 104
+release ENV
+wait 122
+# load 0%
+wait 1010
+# load 0%
+wait 261
+spin K1 1
+wait 29
+spin K1 1
+wait 18
+spin K1 2
+wait 17
+spin K1 1
+wait 18
+spin K1 2
+wait 11
+spin K1 1
+wait 24
+spin K1 1
+wait 17
+spin K1 2
+wait 17
+spin K1 1
+wait 12
+spin K1 1
+wait 586
+# load 0%
+wait 320
+spin K2 1
+wait 17
+spin K2 2
+wait 17
+spin K2 4
+wait 12
+spin K2 2
+wait 17
+spin K2 2
+wait 18
+spin K2 4
+wait 17
+spin K2 2
+wait 18
+spin K2 2
+wait 17
+spin K2 2
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 11
+spin K2 1
+wait 35
+spin K2 1
+wait 53
+spin K2 1
+wait 423
+# load 0%
+wait 627
+spin K3 1
+wait 18
+spin K3 2
+wait 11
+spin K3 2
+wait 18
+spin K3 2
+wait 17
+spin K3 1
+wait 18
+spin K3 1
+wait 11
+spin K3 2
+wait 18
+spin K3 1
+wait 23
+spin K3 2
+wait 17
+spin K3 2
+wait 12
+spin K3 2
+wait 17
+spin K3 2
+wait 18
+spin K3 2
+wait 17
+spin K3 1
+wait 12
+spin K3 1
+wait 23
+spin K3 1
+wait 17
+spin K3 1
+wait 18
+spin K3 2
+wait 11
+spin K3 1
+wait 18
+spin K3 1
+wait 17
+spin K3 1
+wait 18
+spin K3 1
+wait 17
+spin K3 2
+wait 12
+spin K3 1
+wait 5
+# load 0%
+wait 35
+spin K3 1
+wait 343
+spin K3 1
+wait 621
+spin K3 -1
+wait 11
+# load 0%
+wait 238
+spin K3 1
+wait 35
+spin K3 1
+wait 12
+spin K3 1
+wait 17
+spin K3 2
+wait 24
+spin K3 1
+wait 17
+spin K3 2
+wait 12
+spin K3 1
+wait 17
+spin K3 1
+wait 17
+spin K3 1
+wait 622
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 243
+spin K3 2
+wait 12
+spin K3 3
+wait 17
+spin K3 2
+wait 18
+spin K3 3
+wait 17
+spin K3 3
+wait 18
+spin K3 4
+wait 11
+spin K3 2
+wait 24
+spin K3 2
+wait 17
+spin K3 2
+wait 17
+spin K3 1
+wait 12
+spin K3 1
+wait 17
+spin K3 1
+wait 47
+spin K3 1
+wait 58
+spin K3 1
+wait 12
+spin K3 2
+wait 17
+spin K3 2
+wait 17
+spin K3 1
+wait 18
+spin K3 1
+wait 11
+spin K3 1
+wait 58
+spin K3 1
+wait 12
+spin K3 1
+wait 35
+spin K3 1
+wait 17
+spin K3 1
+wait 12
+spin K3 1
+wait 41
+spin K3 1
+wait 81
+spin K3 1
+wait 17
+spin K3 1
+wait 18
+spin K3 1
+wait 11
+spin K3 2
+wait 105
+# load 0%
+wait 1010
+# load 0%
+wait 487
+spin K3 1
+wait 12
+spin K3 2
+wait 17
+spin K3 2
+wait 18
+spin K3 1
+wait 17
+spin K3 2
+wait 18
+spin K3 2
+wait 17
+spin K3 3
+wait 18
+spin K3 2
+wait 17
+spin K3 2
+wait 12
+spin K3 2
+wait 17
+spin K3 1
+wait 17
+spin K3 2
+wait 18
+spin K3 2
+wait 17
+spin K3 2
+wait 18
+spin K3 2
+wait 17
+spin K3 2
+wait 17
+spin K3 2
+wait 18
+spin K3 2
+wait 11
+spin K3 1
+wait 18
+spin K3 1
+wait 17
+spin K3 2
+wait 18
+spin K3 1
+wait 17
+spin K3 1
+wait 18
+spin K3 2
+wait 17
+spin K3 1
+wait 17
+spin K3 1
+wait 12
+spin K3 2
+wait 17
+spin K3 1
+wait 76
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 772
+spin SELECT -1
+wait 64
+spin SELECT -1
+wait 174
+# load 0%
+wait 749
+spin SELECT 1
+wait 17
+spin SELECT 1
+wait 12
+spin SELECT 1
+wait 232
+# load 0%
+wait 871
+spin SELECT 1
+wait 64
+spin SELECT 1
+wait 35
+spin SELECT 1
+wait 40
+# load 0%
+wait 360
+spin SELECT -1
+wait 35
+spin SELECT -1
+wait 35
+spin SELECT -1
+wait 580
+# load 0%
+wait 645
+press SEL
+wait 98
+release SEL
+wait 267
+# load 0%
+wait 395
+press SEL
+wait 116
+release SEL
+wait 418
+press SEL
+wait 81
+# load 0%
+wait 24
+release SEL
+wait 685
+press SEL
+wait 69
+release SEL
+wait 232
+# load 0%
+wait 227
+press SEL
+wait 104
+release SEL
+wait 680
+# load 0%
+wait 5
+press FX
+wait 82
+release FX
+wait 923
+# load 0%
+wait 1010
+# load 0%
+wait 174
+spin K1 -1
+wait 11
+spin K1 -1
+wait 41
+spin K1 -1
+wait 64
+spin K1 -1
+wait 87
+spin K1 -1
+wait 46
+spin K1 -1
+wait 29
+spin K1 -1
+wait 41
+spin K1 -1
+wait 18
+spin K1 -1
+wait 29
+spin K1 -1
+wait 17
+spin K1 -1
+wait 29
+spin K1 -1
+wait 58
+spin K1 -1
+wait 64
+spin K1 -1
+wait 87
+spin K1 -1
+wait 46
+spin K1 -1
+wait 29
+spin K1 -1
+wait 58
+spin K1 -1
+wait 30
+spin K1 -1
+wait 52
+# load 0%
+wait 64
+spin K1 -1
+wait 830
+spin K2 -1
+wait 17
+spin K2 -1
+wait 18
+spin K2 -1
+wait 34
+spin K2 -1
+wait 35
+spin K2 -1
+wait 12
+# load 0%
+wait 6
+spin K2 -2
+wait 11
+spin K2 -1
+wait 35
+spin K2 -1
+wait 35
+spin K2 -1
+wait 35
+spin K2 -1
+wait 17
+spin K2 -1
+wait 70
+spin K2 -1
+wait 46
+spin K2 -1
+wait 47
+spin K2 -1
+wait 52
+spin K2 -1
+wait 35
+spin K2 -1
+wait 46
+spin K2 -1
+wait 52
+spin K2 -1
+wait 18
+spin K2 -1
+wait 46
+spin K2 -1
+wait 58
+spin K2 -1
+wait 29
+spin K2 -1
+wait 18
+spin K2 -1
+wait 46
+spin K2 -1
+wait 41
+spin K2 -1
+wait 267
+# load 0%
+wait 987
+press FX
+wait 23
+# load 0%
+wait 58
+release FX
+wait 952
+# load 0%
+wait 1010
+# load 0%
+wait 528
+spin K4 1
+wait 24
+spin K4 1
+wait 11
+spin K4 2
+wait 18
+spin K4 2
+wait 17
+spin K4 7
+wait 17
+spin K4 4
+wait 12
+spin K4 2
+wait 17
+spin K4 3
+wait 18
+spin K4 2
+wait 23
+spin K4 2
+wait 12
+spin K4 1
+wait 17
+spin K4 1
+wait 18
+spin K4 1
+wait 278
+# load 0%
+wait 714
+spin K4 1
+wait 23
+spin K4 3
+wait 18
+spin K4 5
+wait 17
+spin K4 6
+wait 12
+spin K4 10
+wait 17
+spin K4 9
+wait 18
+spin K4 8
+wait 17
+spin K4 6
+wait 174
+# load 0%
+wait 917
+spin K3 1
+wait 18
+spin K3 2
+wait 11
+spin K3 3
+wait 18
+spin K3 6
+wait 17
+spin K3 8
+wait 18
+spin K3 9
+wait 11
+# load 0%
+spin K3 5
+wait 18
+spin K3 5
+wait 23
+spin K3 4
+wait 17
+spin K3 2
+wait 116
+spin K3 1
+wait 836
+# load 0%
+wait 999
+press FX
+wait 11
+# load 0%
+wait 93
+release FX
+wait 917
+# load 0%
+wait 343
+spin SELECT 1
+wait 41
+spin SELECT 1
+wait 87
+spin SELECT 1
+wait 331
+spin SELECT -1
+wait 17
+spin SELECT -1
+wait 87
+spin SELECT -1
+wait 105
+# load 0%
+wait 679
+spin SELECT 1
+wait 331
+# load 0%
+wait 1010
+# load 0%
+wait 563
+spin K1 1
+wait 29
+spin K1 1
+wait 23
+spin K1 2
+wait 58
+spin K1 2
+wait 35
+spin K1 2
+wait 29
+spin K1 2
+wait 273
+# load 0%
+wait 598
+spin K2 1
+wait 87
+spin K2 2
+wait 17
+spin K2 2
+wait 18
+spin K2 2
+wait 11
+spin K2 3
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 17
+spin K2 1
+wait 204
+spin K2 1
+wait 23
+# load 0%
+wait 6
+spin K2 3
+wait 34
+spin K2 1
+wait 198
+spin K2 2
+wait 17
+spin K2 4
+wait 18
+spin K2 4
+wait 17
+spin K2 5
+wait 18
+spin K2 5
+wait 23
+spin K2 4
+wait 11
+spin K2 5
+wait 668
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 911
+spin K3 1
+wait 18
+spin K3 1
+wait 11
+spin K3 1
+wait 18
+spin K3 2
+wait 17
+spin K3 2
+wait 18
+spin K3 1
+wait 11
+spin K3 2
+wait 6
+# load 0%
+wait 18
+spin K3 1
+wait 17
+spin K3 1
+wait 17
+spin K3 2
+wait 12
+spin K3 1
+wait 35
+spin K3 1
+wait 17
+spin K3 1
+wait 35
+spin K3 1
+wait 35
+spin K3 1
+wait 64
+spin K3 1
+wait 35
+spin K3 1
+wait 63
+spin K3 1
+wait 122
+spin K3 1
+wait 540
+# load 0%
+wait 319
+spin K4 1
+wait 24
+spin K4 1
+wait 11
+spin K4 2
+wait 18
+spin K4 2
+wait 17
+spin K4 4
+wait 18
+spin K4 4
+wait 17
+spin K4 4
+wait 12
+spin K4 4
+wait 17
+spin K4 2
+wait 23
+spin K4 1
+wait 18
+spin K4 1
+wait 11
+spin K4 1
+wait 35
+spin K4 1
+wait 17
+spin K4 1
+wait 29
+spin K4 1
+wait 24
+spin K4 1
+wait 296
+spin K4 -1
+wait 17
+spin K4 -2
+wait 18
+spin K4 -2
+wait 17
+spin K4 -4
+wait 12
+spin K4 -3
+wait 17
+spin K4 -4
+wait 23
+# load 0%
+spin K4 -3
+wait 18
+spin K4 -2
+wait 11
+spin K4 -3
+wait 18
+spin K4 -2
+wait 17
+spin K4 -5
+wait 18
+spin K4 -4
+wait 17
+spin K4 -2
+wait 12
+spin K4 -1
+wait 58
+spin K4 -1
+wait 11
+spin K4 -1
+wait 18
+spin K4 -1
+wait 17
+spin K4 -1
+wait 52
+spin K4 -1
+wait 29
+spin K4 -1
+wait 12
+spin K4 -2
+wait 17
+spin K4 -1
+wait 18
+spin K4 -1
+wait 17
+spin K4 -1
+wait 12
+spin K4 -1
+wait 23
+spin K4 -1
+wait 17
+spin K4 -3
+wait 18
+spin K4 -4
+wait 11
+spin K4 -2
+wait 18
+spin K4 -2
+wait 17
+spin K4 -2
+wait 18
+spin K4 -1
+wait 17
+spin K4 -1
+wait 35
+spin K4 -1
+wait 17
+spin K4 -2
+wait 29
+spin K4 -1
+wait 18
+spin K4 -1
+wait 17
+spin K4 -1
+wait 18
+spin K4 -1
+wait 17
+spin K4 -2
+wait 17
+spin K4 -1
+wait 18
+spin K4 -1
+wait 17
+spin K4 -3
+wait 12
+spin K4 -1
+wait 17
+spin K4 -1
+wait 18
+spin K4 -1
+wait 17
+spin K4 -1
+wait 18
+spin K4 -1
+wait 17
+spin K4 -1
+wait 35
+spin K4 -1
+wait 162
+# load 1%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 970
+press FX
+wait 41
+# load 0%
+wait 46
+release FX
+wait 534
+press FX
+wait 81
+release FX
+wait 349
+# load 0%
+wait 1010
+# load 0%
+wait 238
+spin SELECT 1
+wait 772
+# load 0%
+wait 174
+spin SELECT 1
+wait 400
+spin SELECT 1
+wait 35
+spin SELECT 1
+wait 35
+spin SELECT 1
+wait 17
+spin SELECT 1
+wait 349
+# load 0%
+wait 81
+spin SELECT -1
+wait 17
+spin SELECT -1
+wait 12
+spin SELECT -1
+wait 41
+spin SELECT -1
+wait 17
+spin SELECT -1
+wait 29
+spin SELECT -1
+wait 105
+spin SELECT -1
+wait 46
+spin SELECT -1
+wait 401
+spin SELECT -1
+wait 17
+spin SELECT -1
+wait 17
+spin SELECT -1
+wait 12
+spin SELECT -1
+wait 23
+spin SELECT -1
+wait 18
+spin SELECT -1
+wait 174
+# load 0%
+wait 255
+spin SELECT 1
+wait 18
+spin SELECT 1
+wait 17
+spin SELECT 1
+wait 18
+spin SELECT 1
+wait 702
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 87
+press SEQ
+wait 70
+release SEQ
+wait 482
+press SEQ
+wait 98
+release SEQ
+wait 273
+# load 0%
+wait 186
+press ARP
+wait 93
+release ARP
+wait 545
+press ARP
+wait 111
+release ARP
+wait 75
+# load 0%
+wait 598
+press SAVE
+wait 76
+release SAVE
+wait 336
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 529
+key 9 down
+wait 87
+key 9 up
+wait 394
+# load 0%
+wait 813
+press HOME
+wait 81
+release HOME
+wait 117
+# load 0%
+wait 197
+press HOME
+wait 87
+release HOME
+wait 726
+# load 0%
+wait 574
+spin K4 -1
+wait 12
+spin K4 -1
+wait 23
+spin K4 -2
+wait 18
+spin K4 -1
+wait 17
+spin K4 -1
+wait 17
+spin K4 -1
+wait 18
+spin K4 -2
+wait 17
+spin K4 -2
+wait 18
+spin K4 -3
+wait 11
+spin K4 -4
+wait 18
+spin K4 -2
+wait 17
+spin K4 -1
+wait 17
+spin K4 -2
+wait 18
+spin K4 -1
+wait 17
+spin K4 -2
+wait 18
+spin K4 -2
+wait 17
+spin K4 -1
+wait 12
+spin K4 -1
+wait 151
+# load 2%
+wait 191
+spin K4 -1
+wait 47
+spin K4 -1
+wait 772
+# load 0%
+wait 46
+spin K3 -1
+wait 18
+spin K3 -1
+wait 11
+spin K3 -1
+wait 12
+spin K3 -1
+wait 23
+spin K3 -1
+wait 17
+spin K3 -1
+wait 12
+spin K3 -1
+wait 17
+spin K3 -1
+wait 18
+spin K3 -1
+wait 17
+spin K3 -1
+wait 18
+spin K3 -1
+wait 11
+spin K3 -2
+wait 24
+spin K3 -1
+wait 29
+spin K3 -1
+wait 17
+spin K3 -1
+wait 35
+spin K3 -1
+wait 17
+spin K3 -1
+wait 12
+spin K3 -1
+wait 23
+spin K3 -1
+wait 35
+spin K3 -1
+wait 29
+spin K3 -1
+wait 46
+spin K3 -1
+wait 24
+spin K3 -1
+wait 34
+spin K3 -1
+wait 465
+# load 2%
+wait 244
+press SEL
+wait 93
+release SEL
+wait 673
+# load 0%
+wait 795
+press SEL
+wait 105
+release SEL
+wait 110
+# load 1%
+wait 760
+spin K1 1
+wait 41
+spin K1 1
+wait 12
+spin K1 1
+wait 17
+spin K1 1
+wait 35
+spin K1 1
+wait 12
+spin K1 1
+wait 17
+spin K1 2
+wait 17
+spin K1 1
+wait 35
+spin K1 1
+wait 52
+spin K1 1
+wait 12
+# load 1%
+spin K1 1
+wait 151
+spin K1 -1
+wait 17
+spin K1 -1
+wait 18
+spin K1 -2
+wait 23
+spin K1 -2
+wait 12
+spin K1 -2
+wait 17
+spin K1 -1
+wait 17
+spin K1 -1
+wait 18
+spin K1 -2
+wait 11
+spin K1 -2
+wait 18
+spin K1 -3
+wait 23
+spin K1 -2
+wait 18
+spin K1 -2
+wait 11
+spin K1 -1
+wait 18
+spin K1 -2
+wait 17
+spin K1 -2
+wait 17
+spin K1 -3
+wait 12
+spin K1 -2
+wait 17
+spin K1 -3
+wait 24
+spin K1 -2
+wait 17
+spin K1 -1
+wait 12
+spin K1 -1
+wait 17
+spin K1 -1
+wait 17
+spin K1 -2
+wait 18
+spin K1 -3
+wait 11
+spin K1 -1
+wait 18
+spin K1 -1
+wait 23
+spin K1 -1
+wait 18
+spin K1 -1
+wait 11
+spin K1 -1
+wait 35
+spin K1 -1
+wait 17
+spin K1 -1
+wait 12
+spin K1 -1
+wait 17
+spin K1 -1
+wait 41
+spin K1 -1
+wait 12
+spin K1 -1
+wait 11
+spin K1 -1
+wait 35
+spin K1 -1
+wait 70
+spin K1 -1
+wait 139
+# load 1%
+wait 708
+spin K2 -1
+wait 18
+spin K2 -1
+wait 17
+spin K2 -3
+wait 18
+spin K2 -4
+wait 17
+spin K2 -4
+wait 17
+spin K2 -4
+wait 18
+spin K2 -4
+wait 17
+spin K2 -4
+wait 12
+spin K2 -4
+wait 17
+spin K2 -4
+wait 18
+spin K2 -3
+wait 17
+spin K2 -2
+wait 17
+spin K2 -1
+wait 18
+spin K2 -1
+wait 17
+spin K2 -2
+wait 18
+spin K2 -1
+wait 17
+spin K2 -1
+wait 12
+spin K2 -1
+wait 17
+# load 2%
+spin K2 -1
+wait 18
+spin K2 -1
+wait 34
+spin K2 -1
+wait 18
+spin K2 -1
+wait 17
+spin K2 -1
+wait 18
+spin K2 -1
+wait 11
+spin K2 -1
+wait 18
+spin K2 -1
+wait 17
+spin K2 -1
+wait 23
+spin K2 -2
+wait 12
+spin K2 -1
+wait 17
+spin K2 -1
+wait 18
+spin K2 -1
+wait 46
+spin K2 -1
+wait 180
+spin K2 -1
+wait 18
+spin K2 -4
+wait 17
+spin K2 -5
+wait 17
+spin K2 -4
+wait 18
+spin K2 -4
+wait 11
+spin K2 -4
+wait 18
+spin K2 -3
+wait 23
+spin K2 -4
+wait 17
+spin K2 -3
+wait 12
+spin K2 -3
+wait 17
+spin K2 -4
+wait 18
+spin K2 -2
+wait 17
+spin K2 -4
+wait 12
+spin K2 -3
+wait 17
+spin K2 -2
+wait 24
+spin K2 -2
+wait 17
+spin K2 -3
+wait 12
+spin K2 -2
+wait 17
+spin K2 -2
+wait 17
+spin K2 -2
+wait 18
+spin K2 -1
+wait 11
+spin K2 -1
+wait 18
+spin K2 -2
+wait 23
+spin K2 -1
+wait 17
+spin K2 -1
+wait 12
+spin K2 -2
+wait 35
+spin K2 -1
+wait 17
+spin K2 -1
+wait 12
+spin K2 -1
+wait 17
+spin K2 -1
+wait 24
+spin K2 -1
+wait 17
+spin K2 -1
+wait 12
+spin K2 -1
+wait 11
+# load 3%
+wait 6
+spin K2 -1
+wait 17
+spin K2 -1
+wait 18
+spin K2 -2
+wait 11
+spin K2 -1
+wait 18
+spin K2 -1
+wait 23
+spin K2 -2
+wait 18
+spin K2 -1
+wait 11
+spin K2 -2
+wait 18
+spin K2 -1
+wait 17
+spin K2 -2
+wait 17
+spin K2 -2
+wait 18
+spin K2 -2
+wait 11
+spin K2 -2
+wait 24
+spin K2 -2
+wait 17
+spin K2 -3
+wait 17
+spin K2 -3
+wait 749
+# load 2%
+wait 1010
+# load 2%
+wait 273
+spin K3 -1
+wait 18
+spin K3 -1
+wait 11
+spin K3 -1
+wait 23
+spin K3 -1
+wait 18
+spin K3 -1
+wait 17
+spin K3 -2
+wait 12
+spin K3 -1
+wait 17
+spin K3 -3
+wait 18
+spin K3 -1
+wait 17
+spin K3 -2
+wait 6
+spin K3 -1
+wait 23
+spin K3 -3
+wait 18
+spin K3 -2
+wait 17
+spin K3 -3
+wait 12
+spin K3 -4
+wait 17
+spin K3 -3
+wait 17
+spin K3 -4
+wait 18
+spin K3 -5
+wait 17
+spin K3 -4
+wait 18
+spin K3 -4
+wait 17
+spin K3 -5
+wait 17
+spin K3 -4
+wait 18
+spin K3 -5
+wait 12
+spin K3 -4
+wait 17
+spin K3 -5
+wait 17
+spin K3 -6
+wait 18
+spin K3 -5
+wait 17
+spin K3 -6
+wait 18
+spin K3 -3
+wait 17
+spin K3 -6
+wait 17
+spin K3 -5
+wait 12
+spin K3 -6
+wait 17
+spin K3 -6
+wait 18
+spin K3 -6
+wait 17
+spin K3 -6
+wait 18
+spin K3 -6
+wait 17
+spin K3 -6
+wait 18
+spin K3 -6
+wait 17
+spin K3 -8
+wait 12
+spin K3 -7
+wait 17
+spin K3 -3
+wait 75
+# load 3%
+wait 1010
+# load 2%
+wait 935
+spin K4 -1
+wait 12
+spin K4 -1
+wait 23
+spin K4 -1
+wait 17
+spin K4 -1
+wait 18
+spin K4 -1
+wait 6
+# load 1%
+wait 5
+spin K4 -1
+wait 18
+spin K4 -3
+wait 17
+spin K4 -4
+wait 18
+spin K4 -4
+wait 17
+spin K4 -4
+wait 17
+spin K4 -4
+wait 18
+spin K4 -4
+wait 17
+spin K4 -5
+wait 12
+spin K4 -4
+wait 17
+spin K4 -5
+wait 18
+spin K4 -5
+wait 17
+spin K4 -8
+wait 18
+spin K4 -6
+wait 17
+spin K4 -3
+wait 17
+spin K4 -7
+wait 18
+spin K4 -5
+wait 17
+spin K4 -5
+wait 12
+spin K4 -5
+wait 17
+spin K4 -5
+wait 18
+spin K4 -4
+wait 17
+spin K4 -4
+wait 17
+spin K4 -3
+wait 18
+spin K4 -1
+wait 17
+spin K4 -5
+wait 29
+spin K4 -4
+wait 18
+spin K4 -2
+wait 17
+spin K4 -2
+wait 18
+spin K4 -2
+wait 17
+spin K4 -1
+wait 17
+spin K4 -2
+wait 35
+spin K4 -3
+wait 6
+spin K4 -1
+wait 17
+spin K4 -1
+wait 18
+spin K4 -2
+wait 17
+spin K4 -1
+wait 18
+spin K4 -1
+wait 17
+spin K4 -2
+wait 18
+spin K4 -1
+wait 17
+spin K4 -1
+wait 17
+spin K4 -1
+wait 12
+spin K4 -1
+wait 17
+spin K4 -1
+wait 41
+spin K4 -1
+wait 29
+spin K4 -1
+wait 35
+spin K4 -1
+wait 11
+spin K4 -1
+wait 175
+# load 3%
+wait 1010
+# load 2%
+wait 725
+spin SELECT 1
+wait 76
+spin SELECT 1
+wait 209
+# load 1%
+wait 992
+spin K1 -1
+wait 18
+# load 2%
+wait 11
+spin K1 -1
+wait 24
+spin K1 -1
+wait 17
+spin K1 -2
+wait 17
+spin K1 -2
+wait 12
+spin K1 -2
+wait 18
+spin K1 -3
+wait 17
+spin K1 -1
+wait 17
+spin K1 -3
+wait 12
+spin K1 -2
+wait 23
+spin K1 -4
+wait 18
+spin K1 -4
+wait 17
+spin K1 -4
+wait 12
+spin K1 -6
+wait 17
+spin K1 -6
+wait 17
+spin K1 -6
+wait 18
+spin K1 -6
+wait 11
+spin K1 -5
+wait 24
+spin K1 -7
+wait 17
+spin K1 -6
+wait 18
+spin K1 -5
+wait 11
+spin K1 -5
+wait 18
+spin K1 -6
+wait 17
+spin K1 -5
+wait 17
+spin K1 -4
+wait 18
+spin K1 -4
+wait 17
+spin K1 -4
+wait 18
+spin K1 -5
+wait 17
+spin K1 -3
+wait 17
+spin K1 -2
+wait 12
+spin K1 -3
+wait 17
+spin K1 -1
+wait 18
+spin K1 -1
+wait 17
+spin K1 -1
+wait 18
+spin K1 -1
+wait 441
+# load 2%
+wait 853
+spin K2 -1
+wait 18
+spin K2 -1
+wait 23
+spin K2 -2
+wait 17
+spin K2 -2
+wait 12
+spin K2 -3
+wait 17
+spin K2 -4
+wait 18
+spin K2 -5
+wait 17
+spin K2 -4
+wait 12
+spin K2 -4
+wait 17
+spin K2 -5
+wait 6
+# load 2%
+wait 17
+spin K2 -5
+wait 18
+spin K2 -5
+wait 11
+spin K2 -5
+wait 18
+spin K2 -5
+wait 17
+spin K2 -5
+wait 18
+spin K2 -5
+wait 11
+spin K2 -4
+wait 18
+spin K2 -4
+wait 23
+spin K2 -3
+wait 17
+spin K2 -3
+wait 12
+spin K2 -2
+wait 17
+spin K2 -2
+wait 18
+spin K2 -1
+wait 29
+spin K2 -1
+wait 766
+# load 2%
+wait 151
+spin K3 -1
+wait 17
+spin K3 -2
+wait 24
+spin K3 -1
+wait 11
+spin K3 -2
+wait 18
+spin K3 -2
+wait 17
+spin K3 -4
+wait 17
+spin K3 -5
+wait 12
+spin K3 -6
+wait 17
+spin K3 -7
+wait 18
+spin K3 -5
+wait 23
+spin K3 -6
+wait 12
+spin K3 -5
+wait 17
+spin K3 -5
+wait 18
+spin K3 -6
+wait 17
+spin K3 -6
+wait 12
+spin K3 -5
+wait 17
+spin K3 -6
+wait 17
+spin K3 -5
+wait 24
+spin K3 -5
+wait 11
+spin K3 -2
+wait 18
+spin K3 -3
+wait 17
+spin K3 -2
+wait 17
+spin K3 -2
+wait 18
+spin K3 -2
+wait 12
+spin K3 -2
+wait 17
+spin K3 -1
+wait 23
+spin K3 -1
+wait 12
+spin K3 -1
+wait 406
+# load 2%
+wait 424
+spin K4 -1
+wait 17
+spin K4 -1
+wait 18
+spin K4 -1
+wait 17
+spin K4 -2
+wait 12
+spin K4 -3
+wait 23
+spin K4 -3
+wait 17
+spin K4 -5
+wait 18
+spin K4 -7
+wait 11
+spin K4 -8
+wait 18
+spin K4 -7
+wait 17
+spin K4 -8
+wait 18
+spin K4 -6
+wait 11
+spin K4 -6
+wait 23
+spin K4 -5
+wait 18
+spin K4 -9
+wait 17
+spin K4 -4
+wait 12
+spin K4 -3
+wait 17
+spin K4 -4
+wait 18
+spin K4 -1
+wait 17
+spin K4 -1
+wait 267
+# load 3%
+wait 981
+spin K1 1
+wait 29
+# load 2%
+wait 6
+spin K1 1
+wait 46
+spin K1 1
+wait 88
+spin K1 1
+wait 63
+spin K1 1
+wait 70
+spin K1 1
+wait 116
+spin K1 1
+wait 81
+spin K1 1
+wait 70
+spin K1 1
+wait 35
+spin K1 1
+wait 29
+spin K1 1
+wait 41
+spin K1 1
+wait 11
+spin K1 1
+wait 18
+spin K1 1
+wait 17
+spin K1 1
+wait 17
+spin K1 1
+wait 29
+spin K1 1
+wait 41
+spin K1 1
+wait 232
+# load 3%
+wait 1010
+# load 2%
+wait 488
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 2
+wait 18
+spin K2 2
+wait 11
+spin K2 1
+wait 23
+spin K2 1
+wait 18
+spin K2 2
+wait 17
+spin K2 1
+wait 12
+spin K2 1
+wait 17
+spin K2 2
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 12
+spin K2 1
+wait 23
+spin K2 1
+wait 17
+spin K2 1
+wait 29
+spin K2 1
+wait 53
+spin K2 1
+wait 11
+spin K2 1
+wait 24
+spin K2 1
+wait 17
+spin K2 1
+wait 17
+spin K2 1
+wait 12
+spin K2 2
+wait 17
+spin K2 2
+wait 18
+spin K2 2
+wait 17
+spin K2 2
+wait 12
+spin K2 2
+wait 23
+spin K2 3
+wait 17
+# load 2%
+spin K2 1
+wait 12
+spin K2 2
+wait 12
+spin K2 1
+wait 17
+spin K2 2
+wait 17
+spin K2 1
+wait 953
+# load 3%
+wait 1010
+# load 2%
+wait 1010
+# load 1%
+wait 1010
+# load 3%
+wait 81
+press EDIT
+wait 99
+release EDIT
+wait 830
+# load 1%
+wait 1010
+# load 1%
+wait 1010
+# load 2%
+wait 546
+spin SELECT 1
+wait 81
+spin SELECT 1
+wait 383
+# load 3%
+wait 17
+spin SELECT -1
+wait 134
+spin SELECT -1
+wait 551
+spin SELECT 1
+wait 308
+# load 1%
+wait 1010
+# load 2%
+wait 163
+spin K1 1
+wait 34
+spin K1 1
+wait 12
+spin K1 2
+wait 18
+spin K1 2
+wait 17
+spin K1 3
+wait 23
+spin K1 3
+wait 12
+spin K1 2
+wait 17
+spin K1 2
+wait 18
+spin K1 1
+wait 17
+spin K1 1
+wait 12
+spin K1 1
+wait 58
+spin K1 1
+wait 609
+# load 2%
+wait 1010
+# load 2%
+wait 575
+spin K1 1
+wait 12
+spin K1 1
+wait 17
+spin K1 1
+wait 41
+spin K1 1
+wait 11
+spin K1 1
+wait 18
+spin K1 1
+wait 17
+spin K1 1
+wait 17
+spin K1 1
+wait 12
+spin K1 1
+wait 17
+spin K1 2
+wait 24
+spin K1 1
+wait 17
+spin K1 2
+wait 12
+spin K1 2
+wait 17
+spin K1 1
+wait 18
+spin K1 1
+wait 17
+spin K1 2
+wait 12
+spin K1 1
+wait 17
+spin K1 1
+wait 23
+spin K1 2
+wait 18
+spin K1 1
+wait 11
+spin K1 1
+wait 52
+spin K1 1
+wait 35
+# load 2%
+wait 18
+spin K1 1
+wait 46
+spin K1 1
+wait 52
+spin K1 1
+wait 35
+spin K1 1
+wait 18
+spin K1 1
+wait 29
+spin K1 1
+wait 35
+spin K1 1
+wait 777
+# load 2%
+wait 355
+spin K1 1
+wait 17
+spin K1 1
+wait 17
+spin K1 1
+wait 18
+spin K1 2
+wait 11
+spin K1 1
+wait 18
+spin K1 1
+wait 17
+spin K1 3
+wait 23
+spin K1 3
+wait 12
+spin K1 2
+wait 17
+spin K1 2
+wait 18
+spin K1 3
+wait 17
+spin K1 2
+wait 12
+spin K1 2
+wait 17
+spin K1 2
+wait 18
+spin K1 2
+wait 23
+spin K1 1
+wait 29
+spin K1 1
+wait 371
+# load 3%
+wait 627
+spin K1 1
+wait 35
+spin K1 1
+wait 18
+spin K1 1
+wait 17
+spin K1 1
+wait 12
+spin K1 1
+wait 302
+# load 1%
+wait 487
+spin K2 1
+wait 18
+spin K2 1
+wait 29
+spin K2 1
+wait 17
+spin K2 1
+wait 52
+spin K2 1
+wait 35
+spin K2 1
+wait 12
+spin K2 1
+wait 58
+spin K2 1
+wait 29
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 11
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 23
+spin K2 1
+wait 12
+spin K2 1
+wait 35
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 11
+spin K2 1
+wait 18
+spin K2 1
+wait 34
+spin K2 1
+wait 24
+# load 1%
+wait 29
+spin K2 1
+wait 981
+# load 1%
+wait 319
+spin K2 1
+wait 17
+spin K2 2
+wait 12
+spin K2 2
+wait 17
+spin K2 3
+wait 18
+spin K2 3
+wait 17
+spin K2 2
+wait 18
+spin K2 2
+wait 17
+spin K2 2
+wait 17
+spin K2 1
+wait 29
+spin K2 1
+wait 105
+spin K2 1
+wait 29
+spin K2 2
+wait 17
+spin K2 1
+wait 18
+spin K2 2
+wait 17
+spin K2 1
+wait 18
+spin K2 2
+wait 11
+spin K2 2
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 11
+spin K2 2
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 23
+spin K2 1
+wait 12
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 12
+spin K2 1
+wait 17
+spin K2 1
+wait 17
+spin K2 1
+wait 24
+spin K2 1
+wait 58
+# load 0%
+wait 1010
+# load 0%
+wait 911
+spin K3 1
+wait 35
+spin K3 1
+wait 35
+spin K3 1
+wait 29
+# load 1%
+spin K3 1
+wait 35
+spin K3 1
+wait 17
+spin K3 1
+wait 18
+spin K3 1
+wait 17
+spin K3 1
+wait 29
+spin K3 1
+wait 17
+spin K3 1
+wait 35
+spin K3 1
+wait 18
+spin K3 1
+wait 34
+spin K3 1
+wait 47
+spin K3 1
+wait 41
+spin K3 1
+wait 63
+spin K3 1
+wait 163
+spin K3 2
+wait 17
+spin K3 2
+wait 24
+spin K3 1
+wait 29
+spin K3 1
+wait 63
+spin K3 1
+wait 18
+spin K3 1
+wait 17
+spin K3 1
+wait 23
+spin K3 1
+wait 12
+spin K3 1
+wait 18
+spin K3 1
+wait 17
+spin K3 2
+wait 17
+spin K3 2
+wait 12
+spin K3 1
+wait 12
+spin K3 1
+wait 23
+spin K3 2
+wait 17
+spin K3 2
+wait 18
+spin K3 2
+wait 11
+spin K3 1
+wait 18
+spin K3 2
+wait 17
+spin K3 1
+wait 17
+spin K3 1
+wait 76
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 424
+spin K3 1
+wait 17
+spin K3 1
+wait 12
+spin K3 1
+wait 41
+spin K3 1
+wait 17
+spin K3 1
+wait 12
+spin K3 1
+wait 52
+spin K3 1
+wait 35
+spin K3 1
+wait 17
+spin K3 1
+wait 29
+spin K3 1
+wait 17
+spin K3 1
+wait 35
+spin K3 1
+wait 35
+spin K3 2
+wait 35
+spin K3 1
+wait 12
+spin K3 1
+wait 34
+spin K3 1
+wait 53
+spin K3 1
+wait 93
+spin K3 1
+wait 40
+# load 0%
+wait 343
+spin K3 1
+wait 69
+spin K3 1
+wait 35
+spin K3 1
+wait 12
+spin K3 1
+wait 35
+spin K3 1
+wait 17
+spin K3 1
+wait 17
+spin K3 2
+wait 18
+spin K3 2
+wait 17
+spin K3 2
+wait 18
+spin K3 2
+wait 17
+spin K3 3
+wait 12
+spin K3 2
+wait 17
+spin K3 2
+wait 17
+spin K3 3
+wait 24
+spin K3 2
+wait 11
+spin K3 1
+wait 18
+spin K3 1
+wait 313
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 24
+spin K4 2
+wait 11
+spin K4 2
+wait 12
+spin K4 3
+wait 17
+spin K4 3
+wait 18
+spin K4 4
+wait 17
+spin K4 5
+wait 12
+spin K4 4
+wait 17
+spin K4 3
+wait 23
+spin K4 1
+wait 18
+spin K4 3
+wait 29
+spin K4 3
+wait 17
+spin K4 2
+wait 18
+spin K4 1
+wait 11
+spin K4 1
+wait 18
+spin K4 1
+wait 23
+spin K4 1
+wait 17
+spin K4 1
+wait 12
+spin K4 1
+wait 35
+spin K4 1
+wait 17
+spin K4 1
+wait 29
+spin K4 1
+wait 23
+spin K4 1
+wait 64
+spin K4 1
+wait 528
+# load 0%
+wait 1010
+# load 0%
+wait 279
+spin K1 1
+wait 35
+spin K1 2
+wait 17
+spin K1 2
+wait 12
+spin K1 2
+wait 17
+spin K1 2
+wait 18
+spin K1 1
+wait 23
+spin K1 1
+wait 12
+spin K1 1
+wait 17
+spin K1 1
+wait 17
+spin K1 1
+wait 564
+# load 0%
+wait 841
+press EDIT
+wait 111
+release EDIT
+wait 58
+# load 0%
+wait 1010
+# load 0%
+wait 377
+press EDIT
+wait 122
+release EDIT
+wait 511
+# load 0%
+wait 52
+press EDIT
+wait 99
+release EDIT
+wait 859
+# load 0%
+wait 273
+press EDIT
+wait 104
+release EDIT
+wait 633
+# load 0%
+wait 813
+press EDIT
+wait 75
+release EDIT
+wait 122
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 343
+spin SELECT -1
+wait 667
+# load 0%
+wait 377
+press EDIT
+wait 117
+release EDIT
+wait 516
+# load 0%
+wait 1010
+# load 0%
+wait 645
+spin K1 1
+wait 17
+spin K1 3
+wait 17
+spin K1 2
+wait 12
+spin K1 3
+wait 18
+spin K1 3
+wait 17
+spin K1 3
+wait 17
+spin K1 2
+wait 12
+spin K1 1
+wait 23
+spin K1 1
+wait 232
+# load 0%
+wait 204
+spin K1 -3
+wait 17
+spin K1 -5
+wait 12
+spin K1 -7
+wait 17
+spin K1 -7
+wait 17
+spin K1 -4
+wait 18
+spin K1 -3
+wait 17
+spin K1 -2
+wait 18
+spin K1 -4
+wait 17
+spin K1 -3
+wait 17
+spin K1 -2
+wait 29
+spin K1 -1
+wait 35
+spin K1 -1
+wait 53
+spin K1 -1
+wait 17
+spin K1 -1
+wait 12
+spin K1 -1
+wait 17
+spin K1 -1
+wait 35
+spin K1 -1
+wait 17
+spin K1 -1
+wait 35
+spin K1 -1
+wait 29
+spin K1 -1
+wait 29
+spin K1 -1
+wait 41
+spin K1 -1
+wait 29
+spin K1 -1
+wait 64
+spin K1 -1
+wait 69
+spin K1 -1
+wait 105
+spin K1 -1
+wait 40
+# load 0%
+wait 958
+spin K2 1
+wait 35
+spin K2 2
+wait 18
+# load 0%
+spin K2 2
+wait 17
+spin K2 3
+wait 17
+spin K2 2
+wait 18
+spin K2 2
+wait 11
+spin K2 2
+wait 18
+spin K2 2
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 2
+wait 17
+spin K2 1
+wait 227
+spin K2 1
+wait 633
+# load 0%
+wait 87
+spin K2 1
+wait 64
+spin K2 1
+wait 40
+spin K2 1
+wait 18
+spin K2 1
+wait 11
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 29
+spin K2 1
+wait 17
+spin K2 1
+wait 24
+spin K2 1
+wait 17
+spin K2 1
+wait 12
+spin K2 1
+wait 17
+spin K2 1
+wait 35
+spin K2 1
+wait 12
+spin K2 1
+wait 17
+spin K2 2
+wait 23
+spin K2 1
+wait 18
+spin K2 1
+wait 11
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 1
+wait 35
+spin K2 1
+wait 29
+spin K2 1
+wait 424
+# load 0%
+wait 1010
+# load 0%
+wait 110
+spin K2 1
+wait 23
+spin K2 2
+wait 18
+spin K2 4
+wait 23
+spin K2 3
+wait 11
+spin K2 2
+wait 18
+spin K2 3
+wait 17
+spin K2 3
+wait 18
+spin K2 3
+wait 11
+spin K2 3
+wait 18
+spin K2 2
+wait 17
+spin K2 1
+wait 18
+spin K2 2
+wait 11
+spin K2 1
+wait 18
+spin K2 1
+wait 17
+spin K2 2
+wait 17
+spin K2 2
+wait 18
+spin K2 3
+wait 11
+spin K2 3
+wait 18
+spin K2 3
+wait 17
+spin K2 4
+wait 581
+# load 0%
+wait 1010
+# load 0%
+wait 418
+spin K2 1
+wait 11
+spin K2 1
+wait 18
+spin K2 2
+wait 17
+spin K2 1
+wait 18
+spin K2 3
+wait 11
+spin K2 3
+wait 18
+spin K2 2
+wait 23
+spin K2 3
+wait 17
+spin K2 1
+wait 12
+spin K2 1
+wait 17
+spin K2 1
+wait 18
+spin K2 1
+wait 29
+spin K2 1
+wait 58
+spin K2 1
+wait 11
+spin K2 1
+wait 35
+spin K2 1
+wait 18
+spin K2 1
+wait 11
+spin K2 1
+wait 18
+spin K2 2
+wait 23
+spin K2 2
+wait 12
+spin K2 1
+wait 17
+spin K2 3
+wait 17
+spin K2 3
+wait 18
+spin K2 3
+wait 17
+spin K2 3
+wait 12
+spin K2 3
+wait 116
+# load 0%
+wait 1010
+# load 0%
+wait 192
+spin K2 1
+wait 17
+spin K2 1
+wait 17
+spin K2 2
+wait 18
+spin K2 2
+wait 17
+spin K2 3
+wait 18
+spin K2 3
+wait 17
+spin K2 4
+wait 17
+spin K2 3
+wait 12
+spin K2 3
+wait 17
+spin K2 3
+wait 18
+spin K2 2
+wait 23
+spin K2 2
+wait 12
+spin K2 3
+wait 17
+spin K2 2
+wait 18
+spin K2 3
+wait 17
+spin K2 2
+wait 12
+spin K2 3
+wait 17
+spin K2 4
+wait 17
+spin K2 1
+wait 517
+# load 0%
+wait 836
+spin K3 1
+wait 64
+spin K3 1
+wait 17
+spin K3 1
+wait 18
+spin K3 2
+wait 11
+spin K3 2
+wait 23
+spin K3 2
+wait 18
+spin K3 2
+wait 17
+spin K3 2
+wait 6
+# load 0%
+wait 6
+spin K3 1
+wait 17
+spin K3 2
+wait 18
+spin K3 1
+wait 17
+spin K3 1
+wait 52
+spin K3 1
+wait 47
+spin K3 1
+wait 853
+# load 0%
+wait 180
+spin K3 1
+wait 18
+spin K3 1
+wait 17
+spin K3 2
+wait 17
+spin K3 4
+wait 12
+spin K3 4
+wait 23
+spin K3 4
+wait 18
+spin K3 4
+wait 11
+spin K3 5
+wait 18
+spin K3 5
+wait 17
+spin K3 2
+wait 17
+spin K3 1
+wait 18
+spin K3 1
+wait 12
+spin K3 2
+wait 23
+spin K3 1
+wait 35
+spin K3 1
+wait 46
+spin K3 1
+wait 29
+spin K3 1
+wait 499
+# load 0%
+wait 656
+spin K3 3
+wait 12
+spin K3 3
+wait 17
+spin K3 2
+wait 18
+spin K3 2
+wait 23
+spin K3 3
+wait 11
+spin K3 5
+wait 18
+spin K3 5
+wait 17
+spin K3 3
+wait 18
+spin K3 2
+wait 11
+spin K3 1
+wait 18
+spin K3 1
+wait 17
+spin K3 1
+wait 23
+spin K3 1
+wait 12
+spin K3 1
+wait 17
+spin K3 3
+wait 18
+spin K3 3
+wait 17
+spin K3 3
+wait 12
+spin K3 3
+wait 75
+# load 0%
+wait 1010
+# load 0%
+wait 302
+spin K3 2
+wait 18
+spin K3 2
+wait 17
+spin K3 2
+wait 12
+spin K3 4
+wait 17
+spin K3 5
+wait 18
+spin K3 6
+wait 17
+spin K3 6
+wait 17
+spin K3 5
+wait 18
+spin K3 6
+wait 17
+spin K3 6
+wait 18
+spin K3 2
+wait 539
+# load 0%
+wait 1011
+# load 0%
+wait 150
+spin K4 -1
+wait 18
+spin K4 -1
+wait 29
+spin K4 -1
+wait 122
+spin K4 -1
+wait 64
+spin K4 -1
+wait 34
+spin K4 -1
+wait 18
+spin K4 -1
+wait 17
+spin K4 -1
+wait 558
+# load 0%
+wait 760
+press EDIT
+wait 122
+release EDIT
+wait 128
+# load 0%
+wait 1010
+# load 0%
+wait 1010
+# load 0%
+wait 168
+press ENV
+wait 93
+release ENV
+wait 604
+press ENV
+wait 104
+release ENV
+wait 41
+# load 0%
+wait 1010
+# load 0%
+wait 760
+spin K1 1
+wait 12
+spin K1 1
+wait 17
+spin K1 1
+wait 18
+spin K1 3
+wait 17
+spin K1 3
+wait 12
+spin K1 3
+wait 23
+spin K1 3
+wait 17
+spin K1 1
+wait 18
+spin K1 1
+wait 29
+spin K1 1
+wait 17
+spin K1 1
+wait 18
+spin K1 1
+wait 11
+spin K1 2
+wait 18
+spin K1 1
+wait 17
+spin K1 2
+wait 6
+# load 0%
+wait 12
+spin K1 1
+wait 17
+spin K1 2
+wait 12
+spin K1 4
+wait 17
+spin K1 2
+wait 17
+spin K1 2
+wait 18
+spin K1 2
+wait 17
+spin K1 2
+wait 18
+spin K1 3
+wait 17
+spin K1 2
+wait 18
+spin K1 2
+wait 847
+# load 0%
+wait 470
+spin K2 1
+wait 18
+spin K2 2
+wait 17
+spin K2 3
+wait 18
+spin K2 3
+wait 11
+spin K2 2
+wait 12
+spin K2 4
+wait 23
+spin K2 4
+wait 17
+spin K2 5
+wait 12
+spin K2 4
+wait 17
+spin K2 4
+wait 18
+spin K2 2
+wait 17
+spin K2 2
+wait 12
+spin K2 1
+wait 17
+spin K2 1
+wait 23
+spin K2 2
+wait 29
+spin K2 1
+wait 18
+spin K2 1
+wait 52
+spin K2 1
+wait 12
+spin K2 1
+wait 197
+# load 0%
+wait 912
+spin K3 1
+wait 17
+spin K3 2
+wait 17
+spin K3 3
+wait 12
+spin K3 3
+wait 17
+spin K3 4
+wait 18
+spin K3 6
+wait 17
+# load 0%
+spin K3 7
+wait 18
+spin K3 4
+wait 17
+spin K3 7
+wait 17
+spin K3 4
+wait 18
+spin K3 3
+wait 11
+spin K3 1
+wait 12
+spin K3 2
+wait 18
+spin K3 1
+wait 899
+# load 0%
+wait 378
+press ENV
+wait 145
+release ENV
+wait 487
+# load 0%
+wait 1010
+# load 0%
+wait 534
+spin K1 -2
+wait 12
+spin K1 -2
+wait 23
+spin K1 -3
+wait 18
+spin K1 -2
+wait 17
+spin K1 -1
+wait 12
+spin K1 -1
+wait 17
+spin K1 -2
+wait 18
+spin K1 -2
+wait 17
+spin K1 -2
+wait 12
+spin K1 -2
+wait 23
+spin K1 -1
+wait 35
+spin K1 -1
+wait 11
+spin K1 -1
+wait 52
+spin K1 -1
+wait 35
+spin K1 -1
+wait 82
+spin K1 -1
+wait 52
+spin K1 -1
+wait 40
+# load 0%
+wait 76
+spin K1 2
+wait 17
+spin K1 4
+wait 18
+spin K1 6
+wait 17
+spin K1 8
+wait 18
+spin K1 8
+wait 11
+spin K1 10
+wait 18
+spin K1 12
+wait 17
+spin K1 11
+wait 17
+spin K1 8
+wait 18
+spin K1 4
+wait 784
+# load 0%
+wait 1010
+# load 0%
+wait 232

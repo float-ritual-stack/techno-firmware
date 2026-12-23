@@ -1,0 +1,655 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>Ambisonic Sequencer: phrases</title>
+<meta name="claude:search" content="A generative drum and bass sequencer on a turning wireframe globe. Ten synthesized sounds orbit a listener's head and set each other off in chain reactions that repeat as a phrase, stray, and come back. Black and white, monospace, headphones. A second take on the Ambisonic Sequencer, with the original rules one button away.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#050505;--fg:#d9d9d9;--mid:#9a9a9a;--dim:#6e6e6e;--line:#232323;--hot:#ffffff}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--fg);font-family:"IBM Plex Mono",ui-monospace,Menlo,Consolas,monospace;font-size:11px;letter-spacing:.06em;-webkit-font-smoothing:antialiased}
+body{min-height:100vh;overflow-x:hidden}
+.wrap{max-width:1400px;margin:0 auto;padding:14px 14px 28px;display:grid;gap:14px;grid-template-columns:minmax(0,1fr);
+  grid-template-areas:"head" "sphere" "ctl" "time" "table" "plan"}
+@media(min-width:980px){.wrap{grid-template-columns:350px minmax(0,1fr) 230px;align-items:center;
+  grid-template-areas:"head head head" "table sphere plan" "ctl ctl ctl" "time time time"}}
+header{grid-area:head;display:flex;justify-content:space-between;align-items:baseline;gap:12px;border-bottom:1px solid var(--line);padding-bottom:8px}
+h1{font-size:11px;font-weight:500;margin:0;letter-spacing:.32em;text-transform:uppercase}
+header span{color:var(--dim);text-transform:uppercase;font-size:10px;text-align:right}
+.cap{color:var(--mid);text-transform:uppercase;font-size:10px;letter-spacing:.18em;border-bottom:1px solid var(--line);padding-bottom:5px;margin-bottom:5px}
+#sphereBox{grid-area:sphere;position:relative;min-width:0}
+#sphere{display:block;width:100%;aspect-ratio:1/1;max-height:62vh;touch-action:none;cursor:grab}
+#tableBox{grid-area:table;min-width:0}
+table{width:100%;border-collapse:collapse;font-size:10px}
+th{color:var(--dim);font-weight:400;text-align:right;padding:2px 3px}
+td{text-align:right;padding:2px 3px;color:var(--mid);font-variant-numeric:tabular-nums;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;color:var(--fg);padding-left:0}
+tr.v{cursor:pointer;transition:background .5s,color .5s}
+tr.v.hit{background:#1c1c1c;transition:none}
+tr.v.hit td{color:var(--hot);transition:none}
+#stat{color:var(--mid);font-size:10px;margin-top:7px;border-top:1px solid var(--line);padding-top:6px;display:flex;flex-wrap:wrap;gap:4px 14px;text-transform:uppercase}
+#stat b{font-weight:400;color:var(--fg)}
+#planBox{grid-area:plan;min-width:0}
+#plan{display:block;width:100%;max-width:260px;aspect-ratio:1/1;margin:0 auto}
+#ctl{grid-area:ctl;border-top:1px solid var(--line);border-bottom:1px solid var(--line);padding:12px 0;display:grid;gap:12px}
+.row{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.row.b{gap:8px}
+button{font:inherit;color:var(--fg);background:transparent;border:1px solid #3a3a3a;padding:0 14px;min-height:40px;letter-spacing:.14em;text-transform:uppercase;cursor:pointer;border-radius:0}
+button:hover{border-color:var(--fg)}
+button.on{background:var(--fg);color:#000;border-color:var(--fg)}
+button:focus-visible,input:focus-visible{outline:1px solid #fff;outline-offset:3px}
+button:disabled,.off{opacity:.3}
+button:disabled{cursor:default}
+.gap{flex:1}
+label{display:flex;align-items:center;gap:8px;color:var(--mid);text-transform:uppercase;font-size:11px}
+label output{color:var(--fg);min-width:6ch;text-align:left;font-variant-numeric:tabular-nums}
+@media(max-width:600px){label{width:100%}label>span{width:6ch}label input[type=range]{flex:1}.gap{display:none}}
+input[type=range]{-webkit-appearance:none;appearance:none;width:110px;height:28px;background:transparent}
+input[type=range]::-webkit-slider-runnable-track{height:1px;background:#5a5a5a}
+input[type=range]::-moz-range-track{height:1px;background:#5a5a5a}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:var(--fg);margin-top:-6px}
+input[type=range]::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:var(--fg)}
+#say{font-size:13px;letter-spacing:.02em;line-height:1.5;min-height:3em;margin:0;color:var(--fg)}
+@media(min-width:980px){#say{min-height:1.5em}}
+#timeBox{grid-area:time;min-width:0}
+#time{display:block;width:100%;height:180px;border:1px solid var(--line)}
+#legend{color:var(--mid);margin:6px 0 0;letter-spacing:.02em;font-size:11px}
+#hint{position:absolute;left:0;right:0;bottom:6px;text-align:center;color:var(--dim);font-size:10px;text-transform:uppercase;pointer-events:none}
+#gate{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;background:rgba(5,5,5,.55);text-align:center}
+#gate p{margin:0;color:var(--mid);text-transform:uppercase;font-size:10px;line-height:1.7;max-width:30ch}
+#gate button{padding:13px 22px;font-size:12px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header><h1>Ambisonic Sequencer</h1><span id="sub">phrases · 10 sources · binaural</span></header>
+
+  <section id="tableBox">
+    <div class="cap">B-format · 1st order · ACN / SN3D</div>
+    <table><thead><tr><th>Source</th><th>Az°</th><th>El°</th><th>W</th><th>Y</th><th>Z</th><th>X</th><th>Hits</th></tr></thead><tbody id="rows"></tbody></table>
+    <div id="stat"></div>
+  </section>
+
+  <section id="sphereBox">
+    <canvas id="sphere"></canvas>
+    <div id="hint">drag to orbit · tap a source to fire it</div>
+    <div id="gate"><button id="go">▶ Start</button><p>Headphones on. The space only exists between two ears. iPhone: ringer switch off silent.</p></div>
+  </section>
+
+  <section id="planBox">
+    <div class="cap" style="text-align:center">Plan · yaw</div>
+    <canvas id="plan"></canvas>
+  </section>
+
+  <section id="ctl">
+    <div class="row b">
+      <button id="play">▶ Start</button>
+      <button id="keep">Keep that</button>
+      <button id="fresh">New phrase</button>
+      <button id="rewire">Rewire</button>
+      <button id="back">Back</button>
+      <span class="gap"></span>
+      <button id="old" aria-pressed="false">Original rules</button>
+      <button id="mode">FOA → 8 spk</button>
+    </div>
+    <p id="say"></p>
+    <div class="row">
+      <label class="new"><span>Drift</span> <input id="drift" type="range" min="0" max="1" step="0.01" value="0.2"><output id="driftO"></output></label>
+      <label><span>Heat</span> <input id="heat" type="range" min="0.3" max="1.6" step="0.05" value="1"><output id="heatO"></output></label>
+      <label><span>Depth</span> <input id="depth" type="range" min="1" max="8" step="1" value="5"><output id="depthO"></output></label>
+      <label class="new"><span>Murk</span> <input id="murk" type="range" min="0" max="1" step="0.01" value="0.45"><output id="murkO"></output></label>
+      <label class="new"><span>Bed</span> <input id="bed" type="range" min="0" max="1" step="0.01" value="0.4"><output id="bedO"></output></label>
+      <label class="new"><span>Swing</span> <input id="swing" type="range" min="50" max="70" step="1" value="59"><output id="swingO"></output></label>
+      <label class="new"><span>Loop</span> <input id="loop" type="range" min="0" max="2" step="1" value="1"><output id="loopO"></output></label>
+      <label class="new"><span>Key</span> <input id="key" type="range" min="0" max="11" step="1" value="3"><output id="keyO"></output></label>
+      <label><span>Tempo</span> <input id="bpm" type="range" min="40" max="170" step="1" value="72"><output id="bpmO"></output></label>
+      <label><span>Spin</span> <input id="spin" type="range" min="0" max="1" step="0.01" value="0.1"><output id="spinO"></output></label>
+    </div>
+  </section>
+
+  <section id="timeBox"><canvas id="time"></canvas><p id="legend"></p></section>
+</div>
+
+<!-- The two sequencers: no audio, no page, so they can be measured on their own. -->
+<script id="brain">
+const Brain=(()=>{
+"use strict";
+const N=10, KICK=0, SUB=1, SNARE=2, MAX=64;
+/* Where in a 16-step bar each sound likes to land. A trigger waits for the next one. SNARE's come from the phrase. */
+const PLACES=[null,[2,3,6,10,11,14],null,[7,9,15],[7,13],[14],[2,6,10,14,15],[5,12],[3,9,11],[6,13]];
+const KICKS=[[0,10,16,26],[0,10,16,23,26],[0,8,16,24],[0,8,16,24,30],[0,6,16,22],[0,11,16],[0,3,16,26],[0,4,8,12,16,20,24,28]];
+const pickR=(r,a)=>a[Math.floor(r()*a.length)];
+
+function newDie(r){return {u:[r(),r(),r()],a:r(),b:r()}}
+function newExtra(r){return {u:r(),v:1+Math.floor(r()*9),at:pickR(r,[2,3,5,6])}}
+function newPhrase(r){
+  const ph={dice:[],extra:[],taps:{},add:{},mute:{},kick:pickR(r,KICKS),snare:pickR(r,[[8],[8],[4,12]]),hole:pickR(r,[12,20,28])};
+  for(let i=0;i<MAX*N;i++)ph.dice.push(newDie(r));
+  for(let i=0;i<MAX/8;i++)ph.extra.push(newExtra(r));
+  return ph;
+}
+/* The original's random graph, and the same graph with nothing allowed to set off the kick. */
+function newGraph(r){
+  const g=[];
+  for(let i=0;i<N;i++){
+    const n=i===0?3:pickR(r,[2,2,3]), used=new Set([i]), ed=[];
+    while(ed.length<n){const to=Math.floor(r()*N); if(used.has(to))continue; used.add(to);
+      ed.push({to,p:i===0?.55+r()*.3:.25+r()*.45,steps:pickR(r,[1,2,2,3,4,6])})}
+    g.push(ed);
+  }
+  return g;
+}
+function guardKick(g,r){
+  return g.map((ed,i)=>{const used=new Set([0,i,...ed.map(e=>e.to)]);
+    return ed.map(e=>{if(e.to!==KICK)return e; let to; do{to=1+Math.floor(r()*9)}while(used.has(to)); used.add(to); return {...e,to}})});
+}
+
+/* ── the phrase sequencer ── */
+class Phrases{
+  constructor(P,phrase,wires,r){this.P=P;this.r=r||Math.random;this.pend=new Map();this.later=new Map();this.set(phrase,wires)}
+  set(phrase,wires){this.home=phrase;if(wires)this.wires=wires;this.used={dice:phrase.dice.slice(),extra:phrase.extra.slice(),taps:{...phrase.taps}};this.rec=this.rec||{}}
+  get L(){return this.P.bars*16}
+  kickAt(n){return this.home.kick.includes((n%this.L)%32)}
+  holeAt(n){const s=n%this.L,h=this.home.hole%this.L;return s>=h&&s<h+4}
+  /* First pass of four states the theme; the last bar of the fourth strays most. At DRIFT 1 everything is fresh. */
+  stray(n){
+    const d=this.P.drift; if(d<=0)return false; if(d>=1)return true;
+    const L=this.L, w=[.25,.7,.7,1.8][Math.floor(n/L)%4]*((n%L)>=L-16&&L>16?1.5:.7);
+    return this.r()<1-Math.pow(1-d,w);
+  }
+  place(v,from){
+    const pl=v===SNARE?this.home.snare:PLACES[v];
+    for(let k=0;k<32;k++){const x=from+k; if(pl.includes(x%16)&&!(v===SUB&&this.kickAt(x)))return x}
+    return from;
+  }
+  push(v,n,d){ // at most three sounds chained onto one step, and none in the phrase's hole
+    if(this.holeAt(n)||this.home.mute[n%this.L+":"+v])return false;
+    let m=this.pend.get(n); if(!m)this.pend.set(n,m=new Map());
+    if(m.has(v)){m.set(v,Math.min(d,m.get(v)));return true}
+    if(m.size>=3)return false;
+    m.set(v,d);return true;
+  }
+  chain(v,d,die,n,min,links){
+    if(d>=this.P.depth)return;
+    this.wires[v].forEach((e,k)=>{
+      if(die.u[k]>=Math.min(.95,e.p*this.P.heat*Math.pow(.92,d)))return;
+      const to=this.place(e.to,Math.max(min,n+e.steps));
+      if(this.push(e.to,to,d+1))links.push({a:v,b:e.to,n0:n,n1:to});
+    });
+  }
+  hit(v,d,die,s){
+    const acc=v===KICK?(s%8===0?1:.86):(s%4===0?1:s%2===0?.92:.76);
+    return {v,d,s,die,vel:Math.pow(.8,Math.max(0,d-1))*acc*(v===KICK?1:.82+.18*die.a)};
+  }
+  step(n){
+    const s=n%this.L, H=this.home, U=this.used, hits=[], links=[];
+    for(let v=0;v<N;v++)U.dice[s*N+v]=H.dice[s*N+v];
+    U.taps[s]=(H.taps[s]||[]).slice();
+    if(s%8===0){
+      const x=this.stray(n)?newExtra(this.r):H.extra[s/8]; U.extra[s/8]=x;
+      if(x.u<.3*this.P.heat)this.push(x.v,this.place(x.v,n+x.at),1);
+    }
+    const now=new Map(this.pend.get(n)||[]); this.pend.delete(n);
+    (H.add[s]||[]).forEach(([v,d])=>{if(!now.has(v))now.set(v,d)});
+    U.taps[s].forEach(v=>now.set(v,0));
+    if(this.kickAt(n))now.set(KICK,0);
+    [...now].sort((a,b)=>a[0]-b[0]).forEach(([v,d])=>{
+      const die=this.stray(n)?newDie(this.r):H.dice[s*N+v]; U.dice[s*N+v]=die;
+      hits.push(this.hit(v,d,die,s)); this.chain(v,d,die,n,n+1,links);
+    });
+    (this.later.get(n)||[]).forEach(v=>{if(!U.taps[s].includes(v))U.taps[s].push(v)}); this.later.delete(n);
+    this.rec[s]=hits.map(h=>[h.v,h.d]).concat(U.taps[s].filter(v=>!hits.some(h=>h.v===v)).map(v=>[v,0]));
+    return {hits,links};
+  }
+  /* A finger: sounds at once; its chain joins the grid at `next`. `near` is the step it is remembered on. */
+  tap(v,near,next){
+    const die=newDie(this.r), s=near%this.L, links=[];
+    if(near>=next)this.later.set(near,[...(this.later.get(near)||[]),v]);
+    else{const t=this.used.taps[s]||(this.used.taps[s]=[]); if(!t.includes(v))t.push(v); const c=this.rec[s]||(this.rec[s]=[]); if(!c.some(x=>x[0]===v))c.push([v,0]); this.used.dice[s*N+v]=die}
+    this.chain(v,0,die,near,next,links);
+    return {hit:this.hit(v,0,die,s),links};
+  }
+  /* What the last time round really played becomes the phrase: its dice, then a hit added or left out where
+     something from the time before had leaned on it, until it repeats exactly. */
+  keep(){
+    const U=this.used,H=this.home,L=this.L, copy=o=>JSON.parse(JSON.stringify(o));
+    const ph={...H,dice:U.dice.slice(),extra:U.extra.slice(),taps:copy(U.taps),add:copy(H.add),mute:copy(H.mute)};
+    const want=new Map(); for(let s=0;s<L;s++)(this.rec[s]||[]).forEach(([v,d])=>{want.set(s+":"+v,[s,v,d]); delete ph.mute[s+":"+v]});
+    for(let i=0;i<40;i++){
+      const got=new Set(settle(this.P,ph,this.wires).map(h=>h.s+":"+h.v)); let off=0;
+      want.forEach(([s,v,d],k)=>{if(!got.has(k)){off++;(ph.add[s]=ph.add[s]||[]).push([v,d])}});
+      got.forEach(k=>{if(!want.has(k)){off++; ph.mute[k]=1; const [s,v]=k.split(":").map(Number); ph.add[s]=(ph.add[s]||[]).filter(x=>x[0]!==v)}});
+      if(!off)break;
+    }
+    return ph;
+  }
+}
+/* One settled pass with nothing straying. */
+function settle(P,phrase,wires){
+  const q=new Phrases({...P,drift:0},phrase,wires), L=q.L, out=[], warm=Math.ceil(128/L)*L;
+  for(let n=0;n<warm+L;n++){const h=q.step(n).hits; if(n>=warm)out.push(...h)}
+  return out;
+}
+/* How much it holds together: a backbeat, a bassline with gaps, a few voices, air. */
+function score(hits,bars){
+  const c=Array(N).fill(0), steps=new Set(), perBar=Array(bars).fill(0), snare=new Set();
+  hits.forEach(h=>{c[h.v]++; steps.add(h.s); if(h.v)perBar[h.s>>4]++; if(h.v===SNARE)snare.add(h.s>>4)});
+  let x=3*snare.size/bars;
+  const sub=c[SUB]/bars; x+=sub>=1&&sub<=3.5?2:sub>0?1:0;
+  x+=Math.min(5,c.slice(1).filter(Boolean).length)*.4;
+  x+=c[6]?.6:0;
+  perBar.forEach(k=>x-=(k<5?(5-k)*.5:k>9?(k-9)*.5:0)/bars);
+  const air=1-steps.size/(bars*16); x-=air<.4?(.4-air)*8:0;
+  return x;
+}
+/* Audition a handful and take the first that holds together, or the best of them. */
+function audition(P,mk,tries){
+  let best=null,bs=-1e9;
+  for(let i=0;i<tries;i++){const c=mk(), q=score(settle(P,c.phrase,c.wires),P.bars); if(q>bs){bs=q;best=c} if(q>=7.2)break}
+  return best;
+}
+
+/* ── the original's sequencer, unchanged in what it decides; time is in steps ── */
+class Original{
+  constructor(P,graph,r){this.P=P;this.g=graph;this.r=r||Math.random;this.q=[];this.last=Array(N).fill(-9);this.seed=0}
+  until(hz){
+    const r=this.r,P=this.P,hits=[],links=[];
+    while(this.seed<hz){
+      this.q.push({v:0,t:this.seed,d:0});
+      if(r()<.3*P.heat)this.q.push({v:Math.floor(1+r()*9),t:this.seed+pickR(r,[2,3,5,6]),d:1});
+      this.seed+=8;
+    }
+    this.q.sort((a,b)=>a.t-b.t);
+    while(this.q.length&&this.q[0].t<hz){
+      const ev=this.q.shift();
+      if(ev.t-this.last[ev.v]<.9)continue;
+      this.last[ev.v]=ev.t; hits.push({v:ev.v,t:ev.t,d:ev.d});
+      if(ev.d>=P.depth)continue;
+      for(const e of this.g[ev.v]){
+        if(this.q.length>56)break;
+        if(r()<Math.min(.95,e.p*P.heat)){const t1=ev.t+e.steps; this.q.push({v:e.to,t:t1,d:ev.d+1}); links.push({a:ev.v,b:e.to,n0:ev.t,n1:t1})}
+      }
+      this.q.sort((a,b)=>a.t-b.t);
+    }
+    return {hits,links};
+  }
+}
+return {N,newPhrase,newGraph,guardKick,Phrases,Original,settle,score,audition};
+})();
+if(typeof module!=="undefined")module.exports=Brain;
+</script>
+
+<script>
+(()=>{
+"use strict";
+const DEG=Math.PI/180, $=id=>document.getElementById(id);
+const wrap=a=>{a=((a+180)%360+360)%360-180;return a};
+const rnd=(a,b)=>a+Math.random()*(b-a), pick=a=>a[Math.floor(Math.random()*a.length)];
+
+/* ───────── voices: name + path through the sphere (deg) ───────── */
+const V=[
+ {n:"KICK",       m:(t)=>[8*Math.sin(t*.3),-12]},
+ {n:"SUB",        m:(t)=>[90+t*6,-48+6*Math.sin(t*.2)]},
+ {n:"SNARE",      m:(t)=>[85*Math.sin(t*.9),10]},                 // ear to ear
+ {n:"GHOST",      m:(t)=>[150+20*Math.sin(t*.5),24]},
+ {n:"GHOST FLAM", m:(t)=>[-165+35*Math.sin(t*.37),-6]},
+ {n:"SNARE ROLL", m:(t)=>[t*40,34]},                              // orbits
+ {n:"HAT",        m:(t)=>[-t*55,62+12*Math.sin(t*.7)]},           // overhead
+ {n:"NOISE",      m:(t)=>[130+t*11,12+30*Math.sin(t*.23)]},
+ {n:"GLITCH",     m:(t,v)=>[180+v.jAz,v.jEl]},                    // behind, teleports per hit
+ {n:"CRUSH",      m:(t)=>[-120-t*17,-44]},
+];
+V.forEach((v,i)=>Object.assign(v,{i,az:0,el:0,x:1,y:0,z:0,hits:0,lastT:-9,lastVel:1,jAz:rnd(-55,55),jEl:rnd(-25,25),sx:0,sy:0}));
+
+const P={bpm:72,bed:.4,key:3,heat:1,depth:5,spin:.1,drift:.2,murk:.45,swing:59,loop:1,bars:2,foa:true,old:false};
+let ctx=null,running=false,rot=0,lastTick=0;
+let hits=[],flashes=[],marks=[];
+const step=()=>60/P.bpm/4, swing=()=>(2*P.swing/100-1);
+
+/* ───────── the phrase, its wires, and the way back ───────── */
+const SAVE="ambisonic-phrases-1";
+let graph=null,loop=null,orig=null,ghost=[],ghostSet=new Set(),past=[],swap=null;
+const mkGraph=()=>{const g=Brain.newGraph(Math.random);return {graph:g,wires:Brain.guardKick(g,Math.random)}};
+function save(){try{localStorage.setItem(SAVE,JSON.stringify({phrase:loop.home,wires:loop.wires,graph}))}catch(e){}}
+function reghost(){ghost=Brain.settle(P,loop.home,loop.wires);ghostSet=new Set(ghost.map(h=>h.s+":"+h.v))}
+function apply(c){graph=c.graph;loop.set(c.phrase,c.wires);orig.g=graph;reghost();save()}
+function change(c,noPast){ // a new phrase lands on the next bar
+  if(!noPast){const b=swap||{graph,wires:loop.wires,phrase:loop.home}; past.push(b); if(past.length>30)past.shift()}
+  if(running&&!P.old)swap=c; else apply(c);
+  $("back").disabled=!past.length||P.old;
+}
+(()=>{
+  let s=null; try{s=JSON.parse(localStorage.getItem(SAVE))}catch(e){}
+  if(!s||!s.phrase||!s.phrase.dice||s.phrase.dice.length!==640||!s.phrase.add||!s.wires||!s.graph)
+    s=Brain.audition(P,()=>({...mkGraph(),phrase:Brain.newPhrase(Math.random)}),120);
+  graph=s.graph; loop=new Brain.Phrases(P,s.phrase,s.wires); orig=new Brain.Original(P,graph); reghost(); save();
+})();
+const wiresNow=()=>P.old?graph:loop.wires;
+
+/* ───────── audio: encode → B-format bus → 8 virtual speakers → HRTF ───────── */
+let A={};
+function mkPanner(x,y,z){ // ambisonic xyz (front,left,up) → WebAudio (right,up,back)
+  const p=ctx.createPanner(); p.panningModel="HRTF"; p.distanceModel="inverse"; p.refDistance=1; p.rolloffFactor=0;
+  setPan(p,x,y,z,0); return p;
+}
+function setPan(p,x,y,z,t){
+  if(p.positionX){p.positionX.setTargetAtTime(-y,t,.02);p.positionY.setTargetAtTime(z,t,.02);p.positionZ.setTargetAtTime(-x,t,.02)}
+  else p.setPosition(-y,z,-x);
+}
+const gain=x=>{const g=ctx.createGain();g.gain.value=x;return g};
+function initAudio(){
+  ctx=new (window.AudioContext||window.webkitAudioContext)();
+  const comp=ctx.createDynamicsCompressor(); comp.threshold.value=-14; comp.ratio.value=4; comp.attack.value=.004; comp.release.value=.18;
+  const master=gain(.85); master.connect(comp);
+  A.outOld=gain(P.old?1:0); A.outNew=gain(P.old?0:1); comp.connect(A.outOld); A.outOld.connect(ctx.destination); // the original clips a little at the output; left alone
+  const pre=gain(.6), soft=ctx.createWaveShaper(), cv=new Float32Array(1025); // the new one leans into a soft ceiling
+  for(let i=0;i<1025;i++){const x=(i/512-1)*2,a=Math.abs(x); cv[i]=Math.sign(x)*(a<.6?a:.6+.36*Math.tanh((a-.6)/.36))} soft.curve=cv;
+  comp.connect(pre); pre.connect(soft); soft.connect(A.outNew); A.outNew.connect(ctx.destination);
+  A.foaOut=gain(P.foa?1.25:0); A.dirOut=gain(P.foa?0:1);
+  A.foaOut.connect(master); A.dirOut.connect(master);
+  // B-format bus, ACN order W Y Z X
+  A.bus=[0,1,2,3].map(()=>{const g=ctx.createGain();g.channelCount=1;g.channelCountMode="explicit";return g});
+  // cube of virtual loudspeakers, each rendered through an HRTF
+  const e=35.264*DEG;
+  [45,135,-135,-45].forEach(a=>[e,-e].forEach(el=>{
+    const sx=Math.cos(a*DEG)*Math.cos(el), sy=Math.sin(a*DEG)*Math.cos(el), sz=Math.sin(el);
+    const sum=ctx.createGain(), k=2; // k≈max-rE weighting of the 1st-order terms
+    [1, k*sy, k*sz, k*sx].forEach((c,j)=>{const g=gain(c/8); A.bus[j].connect(g); g.connect(sum)});
+    const p=mkPanner(sx,sy,sz); sum.connect(p); p.connect(A.foaOut);
+  }));
+  V.forEach(v=>{
+    v.out=ctx.createGain();
+    v.enc=[0,1,2,3].map(j=>{const g=gain(j?0:1); v.out.connect(g); g.connect(A.bus[j]); return g});
+    v.pan=mkPanner(1,0,0); v.out.connect(v.pan); v.pan.connect(A.dirOut);
+  });
+  // the murk: two dark tape echoes, one each side, that wander a little and duck under the kick
+  A.send=gain(1); A.murk=gain(0); A.duck=gain(1); A.subDuck=gain(1); A.subDuck.connect(V[1].out);
+  A.meter=ctx.createAnalyser(); A.meter.fftSize=512; A.meterBuf=new Float32Array(512);
+  const wow=ctx.createOscillator(), wowG=gain(.0016); wow.frequency.value=.23; wow.connect(wowG); wow.start();
+  const hp=filt("highpass",170);
+  A.send.connect(hp); A.taps=[];
+  const mer=ctx.createChannelMerger(2);
+  [3,5].forEach((n,j)=>{const d=ctx.createDelay(4), lp=filt("lowpass",950-j*200), fb=gain(.42);
+    d.delayTime.value=n*step(); hp.connect(d); d.connect(lp); lp.connect(fb); fb.connect(d); wowG.connect(d.delayTime); lp.connect(mer,0,j); A.taps.push({d,n})});
+  mer.connect(A.murk); A.murk.connect(A.duck); A.duck.connect(master); A.duck.connect(A.meter); setMurk();
+  // the bed: a low root and fifth, slightly out with each other, breathing slower than the phrase
+  A.bed=gain(0); A.bedOsc=[]; const bl=filt("lowpass",210,1.2), br=ctx.createOscillator(), brG=gain(70); br.frequency.value=.043; br.connect(brG); brG.connect(bl.frequency); br.start();
+  [[12,"sawtooth",-7,.3],[12,"sawtooth",6,.3],[19,"triangle",3,.35],[24,"triangle",-4,.12]].forEach(([semi,type,cents,l])=>{const o=ctx.createOscillator(),g=gain(l); o.type=type; o.detune.value=cents; o.frequency.value=hz(semi); o.connect(g); g.connect(bl); o.start(); A.bedOsc.push({o,semi})});
+  bl.connect(A.bed); A.bed.connect(A.duck); setBed();
+  const nb=ctx.createBuffer(1,ctx.sampleRate,ctx.sampleRate), d=nb.getChannelData(0);
+  for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1; A.noise=nb;
+  const c=new Float32Array(256); for(let i=0;i<256;i++){const x=i/127.5-1; c[i]=Math.round(x*3)/3} A.crush=c;
+  const s=new Float32Array(257); for(let i=0;i<257;i++){const x=i/128-1; s[i]=Math.tanh(2.2*x)/Math.tanh(2.2)} A.soft=s;
+  lastTick=ctx.currentTime;
+  setInterval(tick,25);
+}
+function setBed(){ if(!ctx)return; const t=ctx.currentTime; A.bed.gain.setTargetAtTime(running&&!P.old?P.bed*.36:0,t,running?.6:.15); A.bedOsc.forEach(x=>x.o.frequency.setTargetAtTime(hz(x.semi),t,.08)) }
+function setMurk(){ if(!ctx)return; const t=ctx.currentTime;
+  A.murk.gain.setTargetAtTime(P.old?0:P.murk*1.1,t,.05); A.taps.forEach(x=>x.d.delayTime.setTargetAtTime(x.n*step(),t,.12)); }
+
+/* ───────── synth voices, as they were ───────── */
+function env(t,a,d,peak){const g=ctx.createGain(); g.gain.setValueAtTime(0.0001,t); g.gain.linearRampToValueAtTime(peak,t+a); g.gain.exponentialRampToValueAtTime(0.0001,t+a+d); return g}
+function osc(type,t,dur){const o=ctx.createOscillator(); o.type=type; o.start(t); o.stop(t+dur+.05); return o}
+function nz(t,dur){const s=ctx.createBufferSource(); s.buffer=A.noise; s.loop=true; s.start(t,Math.random()); s.stop(t+dur+.05); return s}
+function filt(type,f,q){const b=ctx.createBiquadFilter(); b.type=type; b.frequency.value=f; if(q)b.Q.value=q; return b}
+function snare(t,out,vel,len){
+  const n=nz(t,len), bp=filt("bandpass",1900,.6), hp=filt("highpass",500), g=env(t,.001,len,vel*.9);
+  n.connect(bp); bp.connect(hp); hp.connect(g); g.connect(out);
+  const o=osc("triangle",t,len*.6), g2=env(t,.001,len*.5,vel*.6); o.frequency.setValueAtTime(200,t); o.frequency.exponentialRampToValueAtTime(130,t+len*.5); o.connect(g2); g2.connect(out);
+}
+const S=[
+ (t,o)=>{const k=osc("sine",t,.45),g=env(t,.002,.4,1.1); k.frequency.setValueAtTime(165,t); k.frequency.exponentialRampToValueAtTime(42,t+.13); k.connect(g); g.connect(o);
+         const c=nz(t,.02),h=filt("highpass",3000),g2=env(t,.001,.015,.35); c.connect(h); h.connect(g2); g2.connect(o)},
+ (t,o)=>{const k=osc("sine",t,.75),g=env(t,.012,.7,.9); k.frequency.value=pick([41.2,49,55]); k.connect(g); g.connect(o)},
+ (t,o)=>snare(t,o,.9,.17),
+ (t,o)=>snare(t,o,.3,.07),
+ (t,o)=>{snare(t,o,.22,.06); snare(t+.028,o,.42,.08)},
+ (t,o)=>{const n=pick([5,6,7]),span=step()*1.6; for(let i=0;i<n;i++)snare(t+span*i/n,o,.18+.5*i/n,.05)},
+ (t,o)=>{const open=Math.random()<.12, len=open?.2:.04, n=nz(t,len),h=filt("highpass",8200),g=env(t,.001,len,.5); n.connect(h); h.connect(g); g.connect(o)},
+ (t,o)=>{const n=nz(t,.3),b=filt("bandpass",400,5),g=env(t,.01,.26,.7); b.frequency.setValueAtTime(rnd(300,900),t); b.frequency.exponentialRampToValueAtTime(rnd(2500,6500),t+.24); n.connect(b); b.connect(g); g.connect(o)},
+ (t,o)=>{const gap=step()/5; for(let i=0;i<5;i++){const tt=t+i*gap,q=osc("square",tt,.02),g=env(tt,.001,.018,.28); q.frequency.value=pick([880,1320,1760,2640,3520,5280])*pick([1,1,1.5]); q.connect(g); g.connect(o)}},
+ (t,o)=>{const q=osc("sawtooth",t,.26),w=ctx.createWaveShaper(),lp=filt("lowpass",3200),g=env(t,.002,.24,.5); w.curve=A.crush; q.frequency.setValueAtTime(rnd(180,330),t); q.frequency.exponentialRampToValueAtTime(52,t+.22); q.connect(w); w.connect(lp); lp.connect(g); g.connect(o)},
+];
+
+/* ───────── the darker set: all in one minor key with a flat second, every choice taken from the phrase's dice ───────── */
+const KEYS=["D","D♯","E","F","F♯","G","G♯","A","A♯","B","C","C♯"], root=()=>36.708*Math.pow(2,P.key/12), hz=semi=>root()*Math.pow(2,semi/12), of=(a,x)=>a[Math.min(a.length-1,Math.floor(x*a.length))];
+function thud(t,o,vel,len,tone){ // a snare in a wet basement
+  const n=nz(t,len), bp=filt("bandpass",tone,.7), g=env(t,.002,len,vel); n.connect(bp); bp.connect(g); g.connect(o);
+  const b=osc("triangle",t,len*.8), g2=env(t,.002,len*.7,vel*.7); b.frequency.setValueAtTime(hz(24)*1.12,t); b.frequency.exponentialRampToValueAtTime(hz(19),t+len*.4); b.connect(g2); g2.connect(o);
+}
+const D=[
+ (t,o)=>{const k=osc("sine",t,.5),w=ctx.createWaveShaper(),g=env(t,.003,.46,1.05); w.curve=A.soft; k.frequency.setValueAtTime(140,t); k.frequency.exponentialRampToValueAtTime(root(),t+.11); k.connect(g); g.connect(w); w.connect(o);
+         const c=nz(t,.02),l=filt("lowpass",1500),g2=env(t,.001,.014,.3); c.connect(l); l.connect(g2); g2.connect(o)},
+ (t,o,h)=>{const f=h.d<=1?root():hz(of([0,0,0,3,3,-2,1,5],h.die.b)), len=.34+.5*h.die.a, k=osc("sine",t,len),g=env(t,.014,len,.85); k.frequency.setValueAtTime(f*1.03,t); k.frequency.exponentialRampToValueAtTime(f,t+.06); k.connect(g); g.connect(o);
+         const q=osc("triangle",t,len),l=filt("lowpass",240),g2=env(t,.02,len*.7,.42); q.frequency.value=f*2; q.detune.value=-6; q.connect(l); l.connect(g2); g2.connect(o)},
+ (t,o)=>thud(t,o,.85,.21,1150),
+ (t,o)=>thud(t,o,.3,.07,900),
+ (t,o)=>{thud(t,o,.2,.06,800); thud(t+.034,o,.38,.09,1000)},
+ (t,o,h)=>{const n=h.die.b<.6?3:4,span=step()*1.8; for(let i=0;i<n;i++)thud(t+span*i/n,o,.2+.28*i/n,.06,700+140*i)},
+ (t,o,h)=>{const len=h.die.b<.18?.22:.045, n=nz(t,len),b=filt("highpass",5200),g=env(t,.002,len,.34); n.connect(b); b.connect(g); g.connect(o)},
+ (t,o,h)=>{const n=nz(t,.5),b=filt("bandpass",400,4),g=env(t,.05,.4,.75),f=hz(of([36,39,43,46],h.die.b)); b.frequency.setValueAtTime(f*2,t); b.frequency.exponentialRampToValueAtTime(f*.75,t+.42); n.connect(b); b.connect(g); g.connect(o)},
+ (t,o,h)=>{const gap=step()/3,i0=Math.floor(h.die.b*5),sc=[24,27,31,34,36,39,43]; [0,2,1].forEach((k,i)=>{const tt=t+i*gap,q=osc("triangle",tt,.12),g=env(tt,.002,.1,.42-.09*i); q.frequency.value=hz(sc[(i0+k)%7]); q.connect(g); g.connect(o)})},
+ (t,o,h)=>{const q=osc("sawtooth",t,.34),w=ctx.createWaveShaper(),lp=filt("lowpass",900,3),g=env(t,.006,.32,.42),f=hz(of([12,12,15,10,13],h.die.b)); w.curve=A.crush; q.frequency.setValueAtTime(f*1.5,t); q.frequency.exponentialRampToValueAtTime(f,t+.09); lp.frequency.setValueAtTime(1100,t); lp.frequency.exponentialRampToValueAtTime(260,t+.3); q.connect(w); w.connect(lp); lp.connect(g); g.connect(o)},
+];
+const CUT=[0,900,5200,3600,3600,3800,12000,3200,2100,1600], SEND=[0,0,.4,.5,.45,.35,.12,.6,.75,.4], TRIM=1;
+function voice(h,t){
+  const v=V[h.v], g=gain(h.vel*TRIM), dest=h.v===1?A.subDuck:v.out;
+  if(h.v===0){ g.connect(dest);
+    [[A.subDuck,.2],[A.duck,.35]].forEach(([n,lo])=>{n.gain.setTargetAtTime(lo,t,.006); n.gain.setTargetAtTime(1,t+.07,.09)}) }
+  else{ const lp=filt("lowpass",CUT[h.v]*Math.pow(.82,h.d)*(1-.35*P.murk)); g.connect(lp); lp.connect(dest);   // further down the chain, further away
+    if(SEND[h.v]){const s=gain(SEND[h.v]); lp.connect(s); s.connect(A.send)} }
+  D[h.v](t,g,h);
+}
+
+/* ───────── motion + encoding ───────── */
+function move(t,dt){
+  rot=(rot+P.spin*dt)%(Math.PI*2);
+  const rd=rot/DEG;
+  V.forEach(v=>{
+    const [a,e]=v.m(t,v); v.az=wrap(a+rd); v.el=e;
+    const ce=Math.cos(e*DEG); v.x=Math.cos(v.az*DEG)*ce; v.y=Math.sin(v.az*DEG)*ce; v.z=Math.sin(e*DEG);
+    if(ctx){ v.enc[1].gain.setTargetAtTime(v.y,t,.02); v.enc[2].gain.setTargetAtTime(v.z,t,.02); v.enc[3].gain.setTargetAtTime(v.x,t,.02); setPan(v.pan,v.x,v.y,v.z,t); }
+  });
+}
+
+/* ───────── clock: one step counter for both sets of rules ───────── */
+let n0=0,nextT=0,chainLive=0,strays=0,strayShown=0;
+const timeOf=(n,sd)=>nextT+(n-n0)*sd+(!P.old&&n%2?swing()*sd:0);
+function sound(h,t,n){
+  const v=V[h.v]; v.lastT=t; v.hits++; v.lastVel=P.old?1:h.vel;
+  if(h.v===8){ if(P.old){v.jAz=rnd(-60,60); v.jEl=rnd(-30,30)} else {v.jAz=h.die.a*120-60; v.jEl=h.die.b*60-30} }
+  if(P.old)S[h.v](t,v.out); else voice(h,t);
+  hits.push({v:h.v,t,n,vel:v.lastVel,home:!P.old&&ghostSet.has(h.s+":"+h.v)});
+}
+function tick(){
+  const now=ctx.currentTime; move(now,Math.min(.2,now-lastTick)); lastTick=now;
+  if(!running) return;
+  const sd=step();
+  while(nextT<now+.12){
+    const n=n0; let r;
+    if(P.old) r=orig.until(n+.5);
+    else{
+      if(swap&&n%16===0){apply(swap);swap=null}
+      if(n%loop.L===0){strayShown=strays;strays=0}
+      r=loop.step(n);
+    }
+    const t=timeOf(n,sd); marks.push({n,t:nextT,sd});
+    r.links.forEach(l=>flashes.push({a:l.a,b:l.b,t0:timeOf(l.n0,sd),t1:timeOf(l.n1,sd)}));
+    if(t>now-.05) r.hits.forEach(h=>{sound(h,t,n); if(!P.old&&!ghostSet.has(h.s+":"+h.v))strays++});
+    n0++; nextT+=sd;
+  }
+  chainLive=P.old?orig.q.length:[...loop.pend.values()].reduce((a,m)=>a+m.size,0);
+  const span=64*sd; hits=hits.filter(h=>now-h.t<span+1); flashes=flashes.filter(f=>now<f.t1+.3); marks=marks.filter(m=>now-m.t<2);
+}
+const pos=now=>{let m=null; for(const x of marks)if(x.t<=now)m=x; return m?m.n+Math.min(1,(now-m.t)/m.sd):0};
+function reset(){loop.pend.clear();loop.later.clear();orig=new Brain.Original(P,graph);n0=0;nextT=ctx.currentTime+.08;marks=[];hits=[];flashes=[];strays=strayShown=0;if(swap){apply(swap);swap=null}}
+function start(){
+  if(!ctx) initAudio();
+  ctx.resume(); running=true; reset(); setBed();
+  $("gate").style.display="none"; $("play").textContent="■ Stop"; $("play").classList.add("on");
+}
+function stop(){running=false; reset(); setBed(); $("play").textContent="▶ Start"; $("play").classList.remove("on")}
+function inject(i){
+  if(!running) start();
+  const now=ctx.currentTime;
+  if(P.old){orig.q.push({v:i,t:n0,d:0});return}
+  const near=Math.max(0,Math.round(pos(now))), r=loop.tap(i,near,n0), sd=step();
+  sound(r.hit,now+.01,near);
+  r.links.forEach(l=>flashes.push({a:l.a,b:l.b,t0:now,t1:timeOf(l.n1,sd)}));
+}
+
+/* ───────── UI wiring: every control says what it does while you touch it ───────── */
+const IDLE="The chains now repeat as a phrase, stray, and come home. DRIFT is how far they stray.";
+const say=t=>{$("say").textContent=t};
+const SAY={
+ drift:()=>P.drift===0?"Drift 0: locked. The same phrase, exactly, every time round.":P.drift<1?"Drift "+Math.round(P.drift*100)+"%: the first time round stays close to the phrase, the end of the fourth strays most. Turn it to 0 and the phrase is still there.":"Drift 100%: every link rolls new dice every time. The kick, the key and the places in the bar still hold.",
+ heat:()=>"Heat: how easily one sound sets off the next."+(P.old?"":" Up adds hits to the phrase; back down gives you the same phrase back."),
+ depth:()=>"Depth: a chain can run "+P.depth+(P.depth===1?" link":" links")+" from where it started."+(P.old?"":" Each link is quieter and duller than the one before."),
+ murk:()=>"Murk: dark echo behind everything. It ducks when the kick lands.",
+ bed:()=>P.bed===0?"Bed 0: off. For when something else is holding the floor.":"Bed: a low, steady drone under it all. 0 switches it off, for playing over something else.",
+ key:()=>"Key: "+KEYS[P.key]+" minor. Match it to whatever else is playing.",
+ swing:()=>P.swing===50?"Swing 50%: straight.":"Swing "+P.swing+"%: every second step drags. 66% is a full triplet.",
+ loop:()=>"Loop: the phrase is "+P.bars+(P.bars===1?" bar long.":" bars long."),
+ bpm:()=>"Tempo: "+P.bpm+" BPM.",
+ spin:()=>"Spin: how fast the whole globe turns around your head.",
+};
+$("go").onclick=start;
+$("play").onclick=()=>running?stop():start();
+$("fresh").onclick=()=>{change(Brain.audition(P,()=>({graph,wires:loop.wires,phrase:Brain.newPhrase(Math.random)}),60)); say("New phrase, same wires."+(running?" It lands on the next bar.":""))};
+$("rewire").onclick=()=>{
+  if(P.old){past.push({graph,wires:loop.wires,phrase:loop.home});const g=mkGraph();apply({...g,phrase:loop.home});say("New wires, the original way: whatever comes up.");return}
+  change(Brain.audition(P,()=>({...mkGraph(),phrase:Brain.newPhrase(Math.random)}),120)); say("New wires and a new phrase."+(running?" It lands on the next bar.":""))};
+$("keep").onclick=()=>{ if(!running)return say("Keep that: press it while it plays, and the last time round becomes the phrase.");
+  past.push({graph,wires:loop.wires,phrase:loop.home}); $("back").disabled=false;
+  swap=null; apply({graph,wires:loop.wires,phrase:loop.keep()}); say("Kept. The last time round is the phrase now, your taps included. Back undoes it.")};
+$("back").onclick=()=>{const c=past.pop(); if(c)change(c,true); $("back").disabled=!past.length; say("Back to the phrase before."+(running?" It lands on the next bar.":""))};
+$("back").disabled=true;
+function rules(){
+  if(ctx){const t=ctx.currentTime; A.outOld.gain.setTargetAtTime(P.old?1:0,t,.02); A.outNew.gain.setTargetAtTime(P.old?0:1,t,.02)}
+  $("old").classList.toggle("on",P.old); $("old").setAttribute("aria-pressed",P.old);
+  $("sub").textContent=(P.old?"original rules":"phrases")+" · 10 sources · binaural";
+  document.querySelectorAll("label.new").forEach(l=>{l.classList.toggle("off",P.old); l.querySelector("input").disabled=P.old});
+  ["keep","fresh"].forEach(k=>$(k).disabled=P.old); $("back").disabled=P.old||!past.length;
+  $("legend").textContent=P.old?"Every hit, as it landed.":"Hollow: the phrase. Filled: what it played this time. Filled with no outline: it strayed.";
+  setMurk(); setBed();
+}
+$("old").onclick=()=>{P.old=!P.old; if(ctx)reset(); rules();
+  say(P.old?"Original rules: fresh dice on every link, the original sounds, no swing. The wires are the same, except that they can set off the kick again.":IDLE)};
+$("mode").onclick=()=>{P.foa=!P.foa; $("mode").textContent=P.foa?"FOA → 8 spk":"Direct HRTF";
+  say(P.foa?"The field goes through eight virtual speakers.":"Each sound goes straight to your ears from where it is. Sharper.");
+  if(ctx){const t=ctx.currentTime; A.foaOut.gain.setTargetAtTime(P.foa?1.25:0,t,.03); A.dirOut.gain.setTargetAtTime(P.foa?0:1,t,.03)}};
+const FMT={bpm:x=>x.toFixed(0),heat:x=>x.toFixed(2),depth:x=>x.toFixed(0),spin:x=>x.toFixed(2),drift:x=>x===0?"locked":Math.round(x*100)+"%",murk:x=>Math.round(x*100)+"%",bed:x=>x===0?"off":Math.round(x*100)+"%",key:x=>KEYS[x],swing:x=>x+"%",loop:x=>[1,2,4][x]+(x?" bars":" bar")};
+Object.keys(FMT).forEach(k=>{
+  const el=$(k), o=$(k+"O"), f=()=>{P[k]=+el.value; if(k==="loop")P.bars=[1,2,4][P.loop]; o.textContent=FMT[k](P[k])};
+  f(); el.oninput=()=>{f(); say(SAY[k]()); if(k==="heat"||k==="depth"||k==="loop")reghost(); if(k==="murk"||k==="bpm")setMurk(); if(k==="bed"||k==="key")setBed()};
+});
+reghost(); rules(); say(IDLE);
+addEventListener("keydown",e=>{ if(e.repeat||e.metaKey||e.ctrlKey||e.altKey)return; const i="1234567890".indexOf(e.key); if(i>=0)inject(i)});
+const rows=$("rows");
+V.forEach(v=>{const tr=document.createElement("tr"); tr.className="v"; tr.innerHTML="<td>"+v.n+"</td>"+"<td></td>".repeat(7); tr.onclick=()=>inject(v.i); rows.appendChild(tr); v.tr=tr; v.td=tr.children});
+const sg=n=>(n>=0?"+":"−")+Math.abs(n).toFixed(2), sd0=n=>(n>=0?"+":"−")+Math.abs(Math.round(n));
+function table(now){
+  V.forEach(v=>{const c=v.td; c[1].textContent=sd0(v.az); c[2].textContent=sd0(v.el); c[3].textContent="1.00"; c[4].textContent=sg(v.y); c[5].textContent=sg(v.z); c[6].textContent=sg(v.x); c[7].textContent=v.hits;
+    v.tr.classList.toggle("hit",now-v.lastT>=0&&now-v.lastT<.12)});
+  const it=(k,x)=>"<span>"+k+" <b>"+x+"</b></span>";
+  $("stat").innerHTML=it("Rot",(rot/DEG).toFixed(1)+"°")+it("Chain",chainLive)+(P.old?"":it("Time round",(running?Math.floor(pos(now)/loop.L)%4+1:1)+" of 4")+it("Strayed last time",strayShown)+it("Key",KEYS[P.key]+" minor"))+"<span>Az + = left</span>";
+}
+
+/* ───────── drawing ───────── */
+const cam={yaw:1.0,pitch:.3};
+function fit(c){const r=c.getBoundingClientRect(),d=Math.min(2,window.devicePixelRatio||1); if(c.width!==Math.round(r.width*d)||c.height!==Math.round(r.height*d)){c.width=Math.round(r.width*d); c.height=Math.round(r.height*d)} const g=c.getContext("2d"); g.setTransform(d,0,0,d,0,0); return [g,r.width,r.height]}
+const sp=s=>s.split("").join(" ");
+const FONT='"IBM Plex Mono",ui-monospace,monospace';
+let haze=0;
+
+function drawSphere(now){
+  const [g,w,h]=fit($("sphere")); g.clearRect(0,0,w,h);
+  const cx=w/2, cy=h/2, R=Math.min(w,h)*.39;
+  const ca=Math.cos(cam.yaw),sa=Math.sin(cam.yaw),cp=Math.cos(cam.pitch),spp=Math.sin(cam.pitch);
+  const pr=(x,y,z)=>{const d0=x*ca+y*sa, hh=x*sa-y*ca, up=z*cp+d0*spp, dep=d0*cp-z*spp, s=1/(1+dep*.2); return {x:cx+hh*R*s,y:cy-up*R*s,d:dep,s}};
+  // the echo you can hear, as haze around the head
+  if(ctx){A.meter.getFloatTimeDomainData(A.meterBuf); let e=0; for(const x of A.meterBuf)e+=x*x; haze+=(Math.min(1,Math.sqrt(e/512)*9)-haze)*.2;
+    if(haze>.01){const gr=g.createRadialGradient(cx,cy,R*.1,cx,cy,R*(.45+.5*haze)); gr.addColorStop(0,"rgba(255,255,255,"+(.2*haze).toFixed(3)+")"); gr.addColorStop(1,"rgba(255,255,255,0)"); g.fillStyle=gr; g.fillRect(0,0,w,h)}}
+  const cr=Math.cos(rot),sr=Math.sin(rot);
+  const ring=(fn,n)=>{let p0=null; for(let i=0;i<=n;i++){const [x,y,z]=fn(i/n*Math.PI*2), p=pr(x*cr-y*sr,x*sr+y*cr,z); if(p0){g.strokeStyle="rgba(255,255,255,"+(.07+.2*(1-(p.d+p0.d+2)/4)).toFixed(3)+")"; g.beginPath(); g.moveTo(p0.x,p0.y); g.lineTo(p.x,p.y); g.stroke()} p0=p}};
+  g.lineWidth=1;
+  [-60,-30,0,30,60].forEach(l=>{const c=Math.cos(l*DEG),z=Math.sin(l*DEG); ring(a=>[Math.cos(a)*c,Math.sin(a)*c,z],l===0?72:48)});
+  for(let k=0;k<6;k++){const a0=k*30*DEG; ring(a=>[Math.cos(a)*Math.cos(a0),Math.cos(a)*Math.sin(a0),Math.sin(a)],48)}
+  // vertical axis
+  const zt=pr(0,0,1.12), zb=pr(0,0,-1.12); g.strokeStyle="rgba(255,255,255,.28)"; g.beginPath(); g.moveTo(zt.x,zt.y); g.lineTo(zb.x,zb.y); g.stroke();
+  g.fillStyle="#6a6a6a"; g.font="9px "+FONT; g.textAlign="center"; g.fillText("+Z",zt.x,zt.y-6);
+  const P3=V.map(v=>pr(v.x,v.y,v.z));
+  // chain links
+  wiresNow().forEach((ed,i)=>ed.forEach(e=>{const a=P3[i],b=P3[e.to]; g.strokeStyle="rgba(255,255,255,"+(.07+.16*e.p).toFixed(3)+")"; g.beginPath(); g.moveTo(a.x,a.y); g.lineTo(b.x,b.y); g.stroke()}));
+  // travelling reactions
+  flashes.forEach(f=>{ if(now<f.t0) return; const k=Math.min(1,(now-f.t0)/(f.t1-f.t0)), a=P3[f.a], b=P3[f.b], fade=now>f.t1?Math.max(0,1-(now-f.t1)/.3):1;
+    g.strokeStyle="rgba(255,255,255,"+(.75*fade).toFixed(3)+")"; g.lineWidth=1.3; g.beginPath(); g.moveTo(a.x+(b.x-a.x)*Math.max(0,k-.35),a.y+(b.y-a.y)*Math.max(0,k-.35)); g.lineTo(a.x+(b.x-a.x)*k,a.y+(b.y-a.y)*k); g.stroke(); g.lineWidth=1});
+  // listener head: skull, nose (front), ears — painter-sorted
+  const hr=R*.14, parts=[{p:pr(0,0,0),r:hr,head:1},{p:pr(.17,0,-.01),r:hr*.22},{p:pr(0,.14,0),r:hr*.2},{p:pr(0,-.14,0),r:hr*.2}].sort((a,b)=>b.p.d-a.p.d);
+  parts.forEach(o=>{const {x,y}=o.p; if(o.head){const gr=g.createRadialGradient(x-hr*.35,y-hr*.45,hr*.1,x,y,hr*1.05); gr.addColorStop(0,"#f2f2f2"); gr.addColorStop(.7,"#9a9a9a"); gr.addColorStop(1,"#3a3a3a"); g.fillStyle=gr; g.beginPath(); g.ellipse(x,y,hr*.86,hr,0,0,7); g.fill()} else {g.fillStyle="#cfcfcf"; g.beginPath(); g.arc(x,y,o.r,0,7); g.fill()}});
+  const fr=pr(.42,0,0), f0=pr(.2,0,0); g.strokeStyle="rgba(255,255,255,.35)"; g.beginPath(); g.moveTo(f0.x,f0.y); g.lineTo(fr.x,fr.y); g.stroke();
+  // sources: the ring is as big as the hit is loud
+  V.map(v=>v).sort((a,b)=>P3[b.i].d-P3[a.i].d).forEach(v=>{
+    const p=P3[v.i], age=now-v.lastT, k=age>=0&&age<.5?1-age/.5:0, q=.35+.65*v.lastVel, near=1-(p.d+1)/2, al=.45+.55*near;
+    v.sx=p.x; v.sy=p.y;
+    if(k>0){g.strokeStyle="rgba(255,255,255,"+(k*.8*q).toFixed(3)+")"; g.beginPath(); g.ellipse(p.x,p.y,(6+22*(1-k)*q)*p.s,(4+14*(1-k)*q)*p.s,0,0,7); g.stroke()}
+    g.fillStyle="rgba(255,255,255,"+Math.min(1,al+k).toFixed(3)+")"; g.beginPath(); g.arc(p.x,p.y,(3.2+4.5*k*q)*p.s,0,7); g.fill();
+    g.font=(k>0?"500 ":"")+"10px "+FONT; const tw=g.measureText(sp(v.n)).width+13, left=p.x<cx?p.x>tw:p.x+tw>w; g.textAlign=left?"right":"left"; g.fillStyle="rgba(255,255,255,"+Math.min(1,al*.8+k).toFixed(3)+")";
+    g.fillText(sp(v.n),p.x+(left?-11:11),p.y+3.5);
+  });
+}
+
+function drawPlan(now){
+  const [g,w,h]=fit($("plan")); g.clearRect(0,0,w,h);
+  const cx=w/2,cy=h/2,R=Math.min(w,h)*.36;
+  g.strokeStyle="#6a6a6a"; g.lineWidth=1;
+  [1,.62].forEach(k=>{g.beginPath(); g.arc(cx,cy,R*k,0,7); g.stroke()});
+  g.beginPath(); g.moveTo(cx-R,cy); g.lineTo(cx+R,cy); g.moveTo(cx,cy-R); g.lineTo(cx,cy+R); g.stroke();
+  g.beginPath(); g.arc(cx,cy,5,0,7); g.stroke();
+  g.fillStyle="#6a6a6a"; g.font="9px "+FONT; g.textAlign="center";
+  g.fillText("FRONT",cx,cy-R-8); g.fillText("BACK",cx,cy+R+14); g.fillText("L",cx-R-10,cy+3); g.fillText("R",cx+R+10,cy+3);
+  V.forEach(v=>{const age=now-v.lastT,k=age>=0&&age<.5?1-age/.5:0, px=cx-v.y*R, py=cy-v.x*R;
+    g.fillStyle="rgba(255,255,255,"+(.45+.55*k).toFixed(3)+")"; g.beginPath(); g.arc(px,py,2.2+1.2*(v.z+1)+3*k,0,7); g.fill()});
+}
+
+function drawTime(now){
+  const [g,w,h]=fit($("time")); g.clearRect(0,0,w,h);
+  const L=P.old?32:P.bars*16, X0=82, T=8, rh=(h-T*2)/V.length, cw=(w-X0-6)/L, bw=Math.max(2.2,Math.min(8,cw*.5));
+  const X=n=>X0+((n%L)+(!P.old&&n%2?swing():0))*cw, at=pos(now);
+  g.font="9px "+FONT; g.textAlign="left"; g.lineWidth=1;
+  if(!P.old){const a=loop.home.hole%L; g.fillStyle="#0f0f0f"; g.fillRect(X0+a*cw,T,4*cw,h-T*2)}
+  for(let s=0;s<=L;s+=4){const x=X0+s*cw; g.strokeStyle=s%16===0?"#3a3a3a":"#1c1c1c"; g.beginPath(); g.moveTo(x,T); g.lineTo(x,h-T); g.stroke()}
+  V.forEach((v,i)=>{const y=T+rh*i+rh/2; g.strokeStyle="#161616"; g.beginPath(); g.moveTo(X0,y); g.lineTo(w-6,y); g.stroke();
+    g.fillStyle=now-v.lastT>=0&&now-v.lastT<.15?"#fff":"#8a8a8a"; g.fillText(v.n,8,y+3)});
+  if(!P.old){g.strokeStyle="#5c5c5c"; ghost.forEach(e=>g.strokeRect(X(e.s)+.5,T+rh*e.v+2.5,bw,rh-5))}
+  hits.forEach(e=>{ const age=at-e.n; if(e.t>now||age>=L-.5) return;
+    const hh=(rh-4)*(.4+.6*e.vel); g.fillStyle="rgba(255,255,255,"+(1-.7*Math.max(0,age)/L).toFixed(3)+")"; g.fillRect(X(e.n),T+rh*e.v+2+(rh-4-hh),bw+1,hh)});
+  if(running){const x=X0+(at%L)*cw; g.strokeStyle="rgba(255,255,255,.5)"; g.beginPath(); g.moveTo(x,T-2); g.lineTo(x,h-T+2); g.stroke()}
+}
+
+let lastTbl=0,lastF=performance.now();
+function frame(ts){
+  const now=ctx?ctx.currentTime:ts/1000;
+  if(!ctx){move(now,Math.min(.1,(ts-lastF)/1000))} lastF=ts;
+  drawSphere(now); drawPlan(now); drawTime(now);
+  if(ts-lastTbl>90){table(now); lastTbl=ts}
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+
+/* orbit + tap-to-fire */
+const sc=$("sphere"); let drag=null;
+sc.addEventListener("pointerdown",e=>{drag={x:e.clientX,y:e.clientY,yaw:cam.yaw,pitch:cam.pitch,moved:0}; sc.setPointerCapture(e.pointerId)});
+sc.addEventListener("pointermove",e=>{ if(!drag) return; const dx=e.clientX-drag.x,dy=e.clientY-drag.y; drag.moved=Math.max(drag.moved,Math.abs(dx)+Math.abs(dy));
+  cam.yaw=drag.yaw+dx*.008; cam.pitch=Math.max(-1.2,Math.min(1.2,drag.pitch+dy*.006))});
+sc.addEventListener("pointerup",e=>{ if(drag&&drag.moved<6){const r=sc.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top; let best=null,bd=30;
+    V.forEach(v=>{const d=Math.hypot(v.sx-x,v.sy-y); if(d<bd){bd=d;best=v}}); if(best) inject(best.i)} drag=null});
+sc.addEventListener("pointercancel",()=>drag=null);
+})();
+</script>
+</body>
+</html>
