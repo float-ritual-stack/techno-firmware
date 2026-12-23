@@ -517,13 +517,28 @@ static void wreck(void)                  /* REC, for the scenes that have no way
     w_wreck = on ? ui.hand + 1 : 0;
 }
 
+static int too_much(void)                /* the chip has been over 92 % for 0.4 s of a join. (The simulator's figure is its own computer's) */
+{
+#ifdef PLAT_HOST
+    return 0;
+#else
+    static uint32_t since;
+    uint32_t now = plat_ms() | 1u;
+    if (nxt < 0 || plat_cpu_pct() <= 92u)
+        since = 0;
+    else if (!since)
+        since = now;
+    return since && now - since > 400u;
+#endif
+}
+
 static void look(void)
 {
     if (w_to < 0 && ui.queue) {
         start(ui.queue, 1);
         w_bars = 1.0f;
     }
-    if (nxt >= 0 && plat_cpu_pct() > 92u && !ui.full) {   /* two at once is more than it can do: over with it, before it crackles */
+    if (!ui.full && too_much()) {   /* two at once is more than it can do: over with it, before it crackles */
         ui.full = 1;
         w_way = w_way < 0 ? -1 : 1;
         w_bars = 0.5f;
