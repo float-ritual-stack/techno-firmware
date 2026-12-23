@@ -70,6 +70,11 @@ def main(out):
     with open(f"{out}/index.html.new", "w") as f:
         f.write(page)
     os.replace(f"{out}/index.html.new", f"{out}/index.html")
+    # /tm/toys/sketch/ is an easy address to guess, and was a 404
+    os.makedirs(f"{out}/sketch", exist_ok=True)
+    with open(f"{out}/sketch/index.html", "w") as f:
+        f.write('<!doctype html><meta charset="utf-8"><meta http-equiv="refresh" content="0;url=../#sketches">'
+                '<title>All the toys</title><p><a href="../#sketches">All the toys</a></p>\n')
     print(f"{out}/index.html: {sum(len(s['things']) for s in data['sections'])} things, {len(dead)} not loading")
 
 

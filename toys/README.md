@@ -5,6 +5,8 @@ https://bbs.floatbbs.net/tm/toys/
 
 - **FM-1 sketches add themselves.** The page reads `../sketch/`, the list `tools/sketch_index.sh` remakes at every
   publish, each time it opens. Nothing to run, from any branch.
+- **Every page leads back here.** `tools/way_back.py` puts "All the toys" at the top of a page without touching its
+  firmware. Sketch publishes run it; for a page made another way: `python3 tools/way_back.py site site/NAME`.
 - **Everything else** is one entry in `toys.json`. `by`, `when` and `says` are optional: fill them only from a source
   that shows them. `says` is lf1m's own words. The page is public: nothing about anyone's life, health or work.
 - **Signed-in-only pieces** go in the `private` section: a name, a neutral line and the link (lf1m's choice, 2026-12-22).
