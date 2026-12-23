@@ -608,7 +608,7 @@ static void turn(int k, int32_t e)
     if (ui.turned != id)
         ui.woke[0] = 0;
     ui.edge = (int8_t)(v == was ? up ? 1 : -1 : 0);
-    ui.wakes = 3;                        /* it may need as many as three others */
+    ui.wakes = 6;                        /* more than any dial needs: its lane, LEVEL, HITS, the ROOM and FAR are five */
     waking(id);
     ui.turned = id;
     ui.turned_at = plat_ms();
