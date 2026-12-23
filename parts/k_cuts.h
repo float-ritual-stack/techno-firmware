@@ -176,7 +176,7 @@ static const k_cut K_CUT[] = {
     /* dust */
     { "SHARP CLICK", "SINE WALL", KV_GRAIN, KL_DUST, LK_BAR, SINE_, -21, { 3000, 11, 100, 7, 0, 0, 1000, 20 } },
     { "SHAKER", "SWEATBOX", KV_GRAIN, KL_DUST, LK_SPECK, SWEAT_, -111, { 2700, 11, 0, 97, 10, 0, 600, 30 } },
-    { "SURFACE", "PLATTER", KV_GRAIN, KL_DUST, LK_SPECK, PLAT_, -127, { 2600, 14, 100, 55, 0, 0, 600, 30 } },
+    { "SURFACE", "PLATTER", KV_GRAIN, KL_DUST, LK_SPECK, PLAT_, -232, { 2100, 60, 25, 60, 0, 0, 600, 30 } },
     { "RIM", "WOE", KV_GRAIN, KL_DUST, LK_BLOCKS, WOE_, -227, { 2300, 60, 0, 32, 0, 40, 1700, 70 } },
     { "DOT", "WOE", KV_GRAIN, KL_DUST, LK_BLOCKS, WOE_, -245, { 1500, 70, 0, 40, 0, 0, 600, 80 } },
     { "HATS", "NOCTURNAL", KV_GRAIN, KL_DUST, LK_SPECK, NOCT_, -113, { 6000, 10, 0, 130, 0, 0, 600, 40 } },

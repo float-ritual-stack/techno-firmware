@@ -97,6 +97,7 @@ struct sk_core {
     float thin_by;                       /* FILTER to the left: how far, 0..1 */
     p_dc dc[2];
     /* the big four as they are now, -1..1: where they were put, and how far they have wandered */
+    float beat[2];                       /* CROWD and MELT as the hits hear them: they change on a one, so that nothing slides */
     float mac[4], cuts;                  /* cuts: 1 at each of the editor's, and down from there */
     int32_t mhand[4];                    /* 16ths until one a hand has turned wanders again */
     p_svf_k floor_k;

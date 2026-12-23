@@ -15,23 +15,23 @@ shot first.png
 wait 8000
 expect edits 1
 wait 34000
-expect edits 4
+expect edits 3
 shot four-cuts.png
 # back, and back again; the next one now
 tap OCT-
 wait 100
-expect edits 5
+expect edits 4
 tap OCT-
 wait 100
-expect edits 6
+expect edits 5
 tap OCT+
 wait 700
-expect edits 7
+expect edits 6
 # the editor sits back: nothing changes by itself
 tap REC
 wait 40000
 expect editor 0
-expect edits 7
+expect edits 6
 # the big four (the page is still there from REC)
 expect full 0
 expect page 1
