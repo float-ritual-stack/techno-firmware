@@ -57,6 +57,7 @@ typedef struct {                         /* all that a reel is, and all that und
     int16_t v[OC_NV];
     uint32_t add[OC_LANES], cut[OC_LANES];
     uint32_t in;                         /* bit: the lane is in */
+    uint32_t home;                       /* bit: the lane is what this reel is: the editor takes it out less, and brings it back next */
     float base[KB_N];                    /* where the kick's own dials stand without its big four (kick.h) */
 } oc_state;
 
@@ -138,7 +139,7 @@ struct sk_core {
 
 extern const k_prop OC_GLOBAL[G_N], OC_LANE[L_V];
 extern const char *const OC_LANE_NAME[OC_LANES];
-#define OC_REELS 8
+#define OC_REELS 9
 extern const char *const OC_REEL[OC_REELS];
 
 const k_prop *oc_prop(const sk_core *c, int id);         /* what value id is; a cut's own props change with the cut */

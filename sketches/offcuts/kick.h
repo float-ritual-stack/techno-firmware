@@ -93,6 +93,13 @@ static float kb_pushed(const oc_state *s, int id)
     return d;
 }
 
+static void kick_base(oc_state *s)       /* the four stand at 0: what is there is its own */
+{
+    int i;
+    for (i = 0; i < KB_N; i++)
+        s->base[i] = kb_pos(KB[i], s->v[KB[i]]);
+}
+
 static void kick_new(oc_state *s)        /* the kick has just been picked: its own values, the four at 0 */
 {
     uint32_t i;
@@ -101,8 +108,7 @@ static void kick_new(oc_state *s)        /* the kick has just been picked: its o
     for (i = 0; i < sizeof KICK_HAS / sizeof KICK_HAS[0]; i++)
         if (KICK_HAS[i].cut == s->v[OC_ID(KL_FLOOR, L_CUT)])
             s->v[KICK_HAS[i].id] = KICK_HAS[i].v;
-    for (i = 0; i < KB_N; i++)
-        s->base[i] = kb_pos(KB[i], s->v[KB[i]]);
+    kick_base(s);
 }
 
 static void kick_set(oc_state *s, int id)   /* id has just been turned, and s->v has it */

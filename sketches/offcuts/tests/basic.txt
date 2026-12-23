@@ -334,9 +334,9 @@ expect TEMPO 84
 tap SAVE
 wait 100
 shot keep.png
-tapkey w8
+tapkey w9
 wait 300
-expect at 9
+expect at 10
 tap OCT-
 wait 600
 expect TEMPO 116
@@ -442,16 +442,16 @@ tap SAVE
 wait 100
 tap SAVE
 wait 100
-tapkey w9
+tapkey w10
 wait 400
-expect at 10
+expect at 11
 tap SAVE
 wait 100
 tapkey w0
 wait 2500
 expect KICK.RUMBLE 0
 expect KICK.KNOCK 0
-tapkey w9
+tapkey w10
 wait 2500
 expect KICK.KNOCK 20
 expect KICK.TUNE 375
@@ -464,6 +464,20 @@ wait 100
 turn K1 -10
 wait 1200
 expect KICK.BEND 40
+# LOW BLOW, on white key 9
+tap SAVE
+wait 100
+tapkey w8
+wait 2500
+expect at 9
+expect KICK.TUNE 412
+expect KICK.KNOCK 0
+expect VOICE.EVERY 2
+expect in 4
+shot lowblow-reels.png
+tap HOME
+wait 4000
+shot lowblow.png
 tap SAVE
 wait 100
 tapkey w0

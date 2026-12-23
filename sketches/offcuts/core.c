@@ -87,7 +87,7 @@ const k_prop OC_LANE[L_V] = {
 
 /* ---------------------------------------------------------------- the reels --- */
 #define OF(l, p) OC_ID(l, p)
-const char *const OC_REEL[OC_REELS] = { "WEDNESDAY", "GARBAGE BAGS", "RUBBER ROOM", "HALF LIGHT", "RUN-OUT", "FOUR AM", "NIGHT SHIFT", "ONE PIPE" };
+const char *const OC_REEL[OC_REELS] = { "WEDNESDAY", "GARBAGE BAGS", "RUBBER ROOM", "HALF LIGHT", "RUN-OUT", "FOUR AM", "NIGHT SHIFT", "ONE PIPE", "LOW BLOW" };
 static const struct { uint8_t tempo; int8_t key; uint8_t swing, cut[OC_LANES], phrase[OC_LANES], in; } REEL[OC_REELS] = {
     { 122, 0, 55, { 0, 1, 2, 4, 0, 3 }, { 0, 3, 4, 0, 0, 1 }, 0x0F },   /* one of each: SINE WALL, WOE, PLATTER, NOCTURNAL, SWEATBOX, UNDERPASS */
     { 116, 0, 57, { 1, 2, 2, 5, 2, 5 }, { 0, 10, 0, 3, 4, 0 }, 0x23 },
@@ -97,6 +97,7 @@ static const struct { uint8_t tempo; int8_t key; uint8_t swing, cut[OC_LANES], p
     { 84, 0, 60, { 5, 7, 7, 5, 2, 6 }, { 4, 9, 5, 3, 4, 1 }, 0x2B },
     { 124, 0, 53, { 1, 7, 7, 6, 3, 4 }, { 0, 9, 1, 5, 6, 5 }, 0x0F },
     { 128, 0, 51, { 0, 6, 0, 2, 0, 0 }, { 0, 8, 1, 1, 5, 4 }, 0x13 },
+    { 122, -1, 53, { 3, 0, 4, 2, 4, 2 }, { 0, 0, 4, 1, 4, 0 }, 0x0F },
 };
 static const struct { uint8_t reel; uint8_t id; int16_t v; } MORE[] = {
     { 0, OF(3, L_SEND), 80 }, { 0, OF(3, L_DAT), 2 }, { 0, OF(3, L_DEPTH), 45 }, { 0, OF(3, L_DBARS), 23 }, { 0, OF(4, L_ROOM), 110 }, { 0, OF(1, L_DAT), 2 }, { 0, OF(1, L_DEPTH), 22 }, { 0, OF(1, L_DBARS), 13 },
@@ -113,6 +114,16 @@ static const struct { uint8_t reel; uint8_t id; int16_t v; } MORE[] = {
     { 6, OF(4, L_EVERY), 3 }, { 6, G_NERVE, 60 },
     { 7, G_ECHO, 20 }, { 7, G_ROOM, 80 }, { 7, G_LEAST, 1 }, { 7, G_MOST, 3 }, { 7, G_BEND, 0 }, { 7, G_HEAD, H_STRAIGHT }, { 7, OF(4, L_DAT), 2 }, { 7, OF(4, L_DEPTH), 60 }, { 7, OF(4, L_DBARS), 19 }, { 7, OF(4, L_SPLIT), 12 }, { 7, OF(3, L_EVERY), 2 },
     { 7, OF(5, L_LEVEL), 80 }, { 7, OF(5, L_DAT), 1 }, { 7, OF(5, L_DEPTH), 50 }, { 7, OF(5, L_DBARS), 29 },
+    /* LOW BLOW, after a text lf1m brought about the record of that name (2026-12-23) as saying what they hear in it better than they could:
+     * three or four things, and room. The kick lands on the sub's own note, E, so that the two cannot beat, and the sub stands in its gaps.
+     * One glassy thing every other bar, high up, that is mostly its echo; what it is made of strays over 23 bars, its note never. The
+     * editor finds no new sounds (NERVE 0): it takes out, and puts back */
+    { 8, OF(0, L_V + KK_TOP), 196 }, { 8, OF(0, L_V + KK_REST), 412 }, { 8, OF(0, L_V + KK_DROP), 16 }, { 8, OF(0, L_V + KK_HOLD), 25 }, { 8, OF(0, L_V + KK_LENGTH), 430 }, { 8, OF(0, L_V + KK_CLICK), 30 }, { 8, OF(0, L_V + KK_DRIVE), 14 }, { 8, X_GLUE, 60 }, { 8, X_DARK, 3000 },
+    { 8, OF(1, L_V + KB_LENGTH), 260 }, { 8, OF(1, L_V + KB_TONE), 110 }, { 8, OF(1, L_V + KB_DRIVE), 12 }, { 8, OF(1, L_V + KB_CORNER), 10 }, { 8, OF(1, L_V + KB_SOFT), 25 }, { 8, OF(1, L_PUSH), 95 }, { 8, OF(1, L_ROOM), 0 },
+    { 8, OF(3, L_V + KP_TUNE), 60 }, { 8, OF(3, L_V + KP_LENGTH), 260 }, { 8, OF(3, L_V + KP_METAL), 70 }, { 8, OF(3, L_V + KP_RATIO), 271 }, { 8, OF(3, L_V + KP_SOFT), 40 }, { 8, OF(3, L_EVERY), 2 }, { 8, OF(3, L_SEND), 190 }, { 8, OF(3, L_ROOM), 110 }, { 8, OF(3, L_LEVEL), 120 }, { 8, OF(3, L_PUSH), 45 },
+    { 8, OF(3, L_DAT), KP_METAL + 1 }, { 8, OF(3, L_DEPTH), 45 }, { 8, OF(3, L_DBARS), 23 },
+    { 8, OF(2, L_LEVEL), 60 }, { 8, OF(2, L_SEND), 25 }, { 8, OF(4, L_V + KZ_THIN), 1000 }, { 8, OF(4, L_V + KZ_TONE), 2800 }, { 8, OF(4, L_EVERY), 2 }, { 8, OF(4, L_SEND), 150 }, { 8, OF(4, L_LEVEL), 50 }, { 8, OF(5, L_LEVEL), 50 },
+    { 8, G_ECHO, 110 }, { 8, G_AGAIN, 78 }, { 8, G_ETONE, 2200 }, { 8, G_ROOM, 80 }, { 8, G_RTIME, 3400 }, { 8, G_BEND, 0 }, { 8, G_HEAD, H_STRAIGHT }, { 8, G_OFTEN, 8 }, { 8, G_LEAST, 1 }, { 8, G_MOST, 3 }, { 8, G_NERVE, 0 }, { 8, G_FADE, 4 },
 };
 
 static int bin(int lane, int p) { return p == L_CUT ? k_cut_count(lane) : k_phrase_count(lane); }
@@ -206,6 +217,7 @@ void oc_copy(oc_state *to, const oc_state *from)   /* (a volatile store: a plain
         *(volatile uint32_t *)&to->cut[i] = from->cut[i];
     }
     to->in = from->in;
+    to->home = from->home;
     for (i = 0; i < KB_N; i++)
         *(volatile float *)&to->base[i] = from->base[i];
 }
@@ -243,9 +255,13 @@ void oc_reel(oc_state *s, int reel)
         own_props(s, (int)l);
     }
     s->in = REEL[reel].in;
+    s->home = reel == 8 ? 1u << KL_LOW | 1u << KL_VOICE : 0u;
     for (i = 0; i < sizeof MORE / sizeof MORE[0]; i++)
         if (MORE[i].reel == reel)
             s->v[MORE[i].id] = MORE[i].v;
+    if (reel == 8)
+        s->cut[KL_VOICE] = 0x15;         /* of FOUR IN A ROW the last one */
+    kick_base(s);
 }
 
 static void remember(sk_core *c)
@@ -324,6 +340,7 @@ static void load(sk_core *c, const oc_state *s, float bars)
         *(volatile int16_t *)&c->st.v[i] = s->v[i];
     for (i = 0; i < KB_N; i++)
         *(volatile float *)&c->st.base[i] = s->base[i];
+    c->st.home = s->home;
     settle(c);
 }
 
@@ -783,6 +800,8 @@ static int longest(sk_core *c, int in)
             continue;
         if (hisses(oc_cut_of(c, l)))     /* it goes sooner than the others, and is longer away */
             w *= in ? 1.4f : 0.7f;
+        if (in && (c->st.home >> l & 1u))
+            w *= 0.3f;
         if (w > top)
             top = w, best = l;
     }
@@ -1037,6 +1056,12 @@ static void plan(sk_core *c)
     }
     if (nerve > 0.0f && lift(c, n, most))
         return;
+    for (l = KL_LOW; l < OC_LANES; l++)  /* what the reel is about is never long away */
+        if ((c->st.home >> l & 1u) && !(c->st.in >> l & 1u) && !c->lane[l].hand) {
+            e->op = E_IN;
+            e->lane = (uint8_t)l;
+            return;
+        }
     /* a hiss that has been here for 20 bars has been heard: a click or a pad in its place, or it goes */
     for (l = KL_DUST; l < OC_LANES; l += KL_AIR - KL_DUST) {
         if (!(c->st.in >> l & 1u) || c->lane[l].hand || c->lane[l].since < 20 * 16 || !hisses(oc_cut_of(c, l)))

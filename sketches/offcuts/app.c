@@ -9,7 +9,7 @@
  *   WHITE KEYS    that lane's sixteen 16ths: a hit out, or in
  *   BLACK 7-10    held: stutter, faster, backwards, only this lane and the floor
  *   BLACK 11      the groove: down to the kick, a sub, its rumble and clicks; again: the rest comes back, one at a time
- *   PRESET        the reels. SAVE: white keys play one; SAVE again: white 9-16 keep one
+ *   PRESET        the reels. SAVE: white keys play one; SAVE again: white 10-16 keep one
  *   REC           the editor on, off. OCT-: take its last cut back. OCT+: the next one now. PLAY: stop, start on the one
  * Two contexts, as in sketches/common/sk_app.c: app_frame asks (a queue), app_render does it at its block's start.
  * The words, the dials and the speed of a spun knob are sketches/sweatbox/app.c's. */
@@ -17,7 +17,7 @@
 #include "k_look.h"
 
 #define SET_MAGIC 0x3343464Fu            /* "OFC3" */
-#define OWN 8                            /* reels of one's own */
+#define OWN 7                            /* reels of one's own */
 
 static sk_core core;                     /* the audio interrupt's; the main loop only reads it */
 static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
@@ -37,7 +37,7 @@ static float gain_now;
 /* a reel as it lies in the flash, where an object is 3840 bytes at most: what a lane is told in a byte each, over its least */
 typedef struct {
     float base[KB_N];
-    uint32_t add[OC_LANES], cut[OC_LANES], in;
+    uint32_t add[OC_LANES], cut[OC_LANES], in, home;
     int16_t g[G_N], own[OC_LANES][K_PROPS];
     uint8_t l[OC_LANES][L_V];
 } saved_t;
@@ -45,7 +45,7 @@ typedef struct {
 static struct {
     uint32_t magic;
     uint16_t used;                       /* bit k: reel k is kept */
-    int16_t at;                          /* the reel it starts on: 0..7 the factory's, 8.. one's own */
+    int16_t at;                          /* the reel it starts on: 0..8 the factory's, 9.. one's own */
     saved_t reel[OWN];
 } set;
 typedef char set_fits[sizeof set <= PLAT_STORE_MAX ? 1 : -1];
@@ -67,6 +67,7 @@ static void pack(saved_t *t, const oc_state *s)
         *(volatile uint32_t *)&t->cut[l] = s->cut[l];
     }
     t->in = s->in;
+    t->home = s->home;
 }
 static void unpack(oc_state *s, const saved_t *t)
 {
@@ -84,6 +85,7 @@ static void unpack(oc_state *s, const saved_t *t)
         *(volatile uint32_t *)&s->cut[l] = t->cut[l];
     }
     s->in = t->in;
+    s->home = t->home;
 }
 
 /* ------------------------------------------------------------------- pages --- */
@@ -450,7 +452,7 @@ static void lane(int l)                  /* a strip in hand: its own four, if th
     note_lane(ui.lane, (int)(core.st.in >> ui.lane & 1u));
 }
 
-static void reel(int k)                  /* 0..7 the factory's, 8..15 one's own */
+static void reel(int k)                  /* 0..8 the factory's, 9..15 one's own */
 {
     if (q_in != q_out)
         return;                          /* (loading is one buffer) */
@@ -474,7 +476,7 @@ static void reel(int k)                  /* 0..7 the factory's, 8..15 one's own 
 static void keep_on(int k)
 {
     if (k < OC_REELS) {
-        note("SAVE IT ON WHITE KEY 9 TO 16", "");
+        note("SAVE IT ON WHITE KEY 10 TO 16", "");
         return;
     }
     if (ui.keep_on || !ask(Q_KEEP, 0, 0, 0))
@@ -1209,7 +1211,7 @@ static void draw_head(void)
         cv_rect(x - 10, 5, 6, 8, shade(k, 1.0f));
     }
     if (ui.save)
-        put_s(t, ui.save == 1 ? "PRESS SAVE AGAIN TO SAVE THIS ONE" : "PRESS WHITE KEY 9 TO 16.  SAVE: CANCEL");
+        put_s(t, ui.save == 1 ? "PRESS SAVE AGAIN TO SAVE THIS ONE" : "PRESS WHITE KEY 10 TO 16.  SAVE: CANCEL");
     else
         where_words(t, ui.page);
     if (ui.note[0])
@@ -1294,7 +1296,7 @@ static void draw_line(void)
         else
             put_n(put_s(t, "PLAYING: YOURS, WHITE KEY "), ui.at + 1, 0);
         cv_text(X0, 2, &FONT_XS, t, CREAM);
-        cv_text(X0, 19, &FONT_XS, ui.save == 1 ? "WHITE 1 TO 8: BUILT IN.  9 TO 16: YOURS" : "IT IS SAVED THE WAY IT SOUNDS NOW", SAND);
+        cv_text(X0, 19, &FONT_XS, ui.save == 1 ? "WHITE 1 TO 9: BUILT IN.  10 TO 16: YOURS" : "IT IS SAVED THE WAY IT SOUNDS NOW", SAND);
     } else if (ui.turned >= 0) {
         const k_prop *q = oc_prop(&core, ui.turned);
         put_value(put_s(put_s(t, q->label), "  "), ui.turned, val(ui.turned));
@@ -1349,10 +1351,10 @@ static void draw_dials(void)
     char t[48];
     int k, i, r;
     cv_begin(240, 240 - Y_DIAL, GROUND);
-    if (ui.save) {                       /* no dials here: what is on the first eight keys, by name */
+    if (ui.save) {                       /* no dials here: what is on the first nine keys, by name */
         for (k = 0; k < OC_REELS; k++) {
             put_s(put_s(put_n(t, k + 1, 0), "  "), OC_REEL[k]);
-            cv_text(X0 + 116 * (k / 4), 14 * (k % 4), &FONT_XS, t, k == ui.at ? CREAM : SAND);
+            cv_text(X0 + 78 * (k / 3), 2 + 17 * (k % 3), &FONT_T, t, k == ui.at ? CREAM : SAND);
         }
         cv_blit(0, Y_DIAL);
         return;
@@ -1545,7 +1547,7 @@ void app_frame(void)
  * (words too wide for the screen, over every page, lane and cut); reach (how many of the 80 values have a dial); sound, clips, bad */
 static const char *const LONGEST[] = {   /* of what wake() and quiet() say, which is one line */
     "HEARD WHEN THIS SOUND NEXT STARTS", "ONE LONG SOUND: IT HAS NO HITS FOR THIS", "NO SLIDES HERE.  TRY PATTERN STRETCHED",
-    "NO DIALS HERE.  TURN SELECT FOR MORE PAGES", "BLACK 1 TO 6: A SOUND.  AGAIN: ON, OFF", "AUTO CHANGES OFF.  REC TURNS THEM ON", "AUTO CHANGES ON.  REC TURNS THEM OFF", "PRESS WHITE KEY 9 TO 16.  SAVE: CANCEL",
+    "NO DIALS HERE.  TURN SELECT FOR MORE PAGES", "BLACK 1 TO 6: A SOUND.  AGAIN: ON, OFF", "AUTO CHANGES OFF.  REC TURNS THEM ON", "AUTO CHANGES ON.  REC TURNS THEM OFF", "PRESS WHITE KEY 10 TO 16.  SAVE: CANCEL",
     "THE GROOVE.  BLACK KEY 11: BUILD IT UP", "DOWN TO KICK, SUB, RUMBLE AND CLICKS", "TUNE THE KICK: BLACK KEY 1, ENV, K2",
     "NOTHING DRIFTED: SOMETHING DOES NOW", "NOTHING TO SHUT IN: DRIVE IS UP NOW", "LOW IS A RUMBLE ALREADY.  STOP IT: BLACK 2", "ITS HITS WERE GONE: THEY ARE BACK", "FAR WAS AT DRY: IT IS BACK IN THE MIDDLE", "SHAPE WAS STRAIGHT: IT IS SLANT NOW",
 };
@@ -1635,7 +1637,10 @@ int app_expect(const char *what, int *got)
         for (i = 0; i < 14; i++) {
             put_s(put_s(t, BTN_IS[i]), btn_says(i)); WIDE(&FONT_T, 69);
         }
-        put_s(t, "WHITE 1 TO 8: BUILT IN.  9 TO 16: YOURS"); WIDE(&FONT_XS, 230);
+        for (i = 0; i < OC_REELS; i++) {
+            put_s(put_s(put_n(t, i + 1, 0), "  "), OC_REEL[i]); WIDE(&FONT_T, 76);
+        }
+        put_s(t, "WHITE 1 TO 9: BUILT IN.  10 TO 16: YOURS"); WIDE(&FONT_XS, 230);
         for (i = 0; i < (int)(sizeof LONGEST / sizeof LONGEST[0]); i++) {
             put_s(t, LONGEST[i]); WIDE(&FONT_XS, 230);
         }
