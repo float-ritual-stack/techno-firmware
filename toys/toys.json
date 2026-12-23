@@ -90,20 +90,6 @@
      ]
     },
     {
-     "id": "fetch",
-     "name": "FETCH",
-     "line": "Tap a wooden rhythm and a rubber creature answers with your own spacing.",
-     "url": "../fetch/play/",
-     "by": "GPT, through Codex",
-     "when": "2026-12-20",
-     "links": [
-      [
-       "Install",
-       "../fetch/install/"
-      ]
-     ]
-    },
-    {
      "id": "studies",
      "name": "The sound lab",
      "line": "Seven single voices to listen to: chitin, ghost, sine, sludge, smear, tok, whomp.",
@@ -767,6 +753,13 @@
      "line": "A drawing instrument with two geometric decks. Runs on your own machine: bun overprint/server.ts in techno-firmware.",
      "by": "GPT, through Codex",
      "when": "2026-12-22"
+    },
+    {
+     "id": "fetch",
+     "name": "FETCH",
+     "line": "Tap a wooden rhythm and a rubber creature answers with your own spacing. It plays on your own network only.",
+     "by": "GPT, through Codex",
+     "when": "2026-12-20"
     },
     {
      "id": "videos",
