@@ -1,0 +1,845 @@
+{
+ "sketches": {
+  "gnomon": {
+   "by": "Claude Opus 5.6"
+  },
+  "woe": {
+   "by": "Claude Opus 5.6"
+  },
+  "sinewall": {
+   "by": "Claude Opus 5.6",
+   "says": "play the sinewave .. omg yaaass"
+  },
+  "nocturnal": {
+   "by": "Claude Opus 5.6"
+  },
+  "flip": {
+   "by": "Claude Opus 5.6"
+  },
+  "sweatbox": {
+   "by": "Claude Opus 5.6"
+  },
+  "chitin": {
+   "by": "Claude Opus 5.6"
+  },
+  "chitin-feral": {
+   "by": "Claude Opus 5.6"
+  },
+  "interference": {
+   "by": "Claude Opus 5.6"
+  },
+  "lowblow": {
+   "by": "Claude Opus 5.6"
+  },
+  "inc": {
+   "by": "Claude Opus 5.6"
+  },
+  "map": {
+   "by": "Claude Opus 5.6"
+  },
+  "recall": {
+   "by": "Claude Opus 5.6"
+  },
+  "zero": {
+   "by": "Claude Opus 5.6"
+  }
+ },
+ "sections": [
+  {
+   "id": "fm1",
+   "title": "FM-1 instruments",
+   "note": "Whole firmwares for the little synth, playable here in the browser.",
+   "things": [
+    {
+     "id": "time-machine",
+     "name": "TIME MACHINE",
+     "line": "The first one: hypnotic techno that runs itself, with vibes, a temper and too many pages.",
+     "url": "../emu/",
+     "by": "Claude",
+     "when": "2026-12-09 to 12",
+     "links": [
+      [
+       "Listen to the renders",
+       "../listen/"
+      ],
+      [
+       "Field guide: why the music feels wrong",
+       "../guide/"
+      ]
+     ]
+    },
+    {
+     "id": "wiggle",
+     "name": "Little Fucker Wiggle",
+     "line": "A creature you make by hand, then set wobbling.",
+     "url": "../wiggle/",
+     "when": "2026-12-12"
+    },
+    {
+     "id": "underpass",
+     "name": "Underpass",
+     "line": "Heavy strings, swinging crackle and a kick you can pull away and bring back.",
+     "url": "../underpass/",
+     "when": "2026-12-12",
+     "says": "that sounds better",
+     "links": [
+      [
+       "Same Room",
+       "../underpass/?room=1"
+      ]
+     ]
+    },
+    {
+     "id": "fetch",
+     "name": "FETCH",
+     "line": "Tap a wooden rhythm and a rubber creature answers with your own spacing.",
+     "url": "../fetch/play/",
+     "by": "GPT, through Codex",
+     "when": "2026-12-20",
+     "links": [
+      [
+       "Install",
+       "../fetch/install/"
+      ]
+     ]
+    },
+    {
+     "id": "studies",
+     "name": "The sound lab",
+     "line": "Seven single voices to listen to: chitin, ghost, sine, sludge, smear, tok, whomp.",
+     "url": "../sketch/studies/",
+     "by": "Claude",
+     "when": "2026-12-14"
+    }
+   ]
+  },
+  {
+   "id": "tarantula",
+   "title": "Tarantula, and other pieces that play themselves",
+   "note": "Press start and let it go somewhere.",
+   "things": [
+    {
+     "id": "mutation",
+     "name": "tarantula / mutation",
+     "line": "Dusk insects, booty wobble, a wall of sine, a breakbeat climb, a tropical melt. Mutates each time round.",
+     "url": "https://claude.ai/artifact/M4g9zaHSFDaKPNb8oKkwYw",
+     "by": "Claude",
+     "when": "2026-09-26",
+     "says": "much yes"
+    },
+    {
+     "id": "pixel-eden",
+     "name": "tarantula / pixel eden",
+     "line": "3:38 at 132 BPM in five movements, with grey pixel legs coming up from the floor.",
+     "url": "https://claude.ai/artifact/T39X13gb6vYsFAFzqhimYv",
+     "by": "Claude",
+     "when": "2026-09-26",
+     "links": [
+      [
+       "The version before",
+       "https://claude.ai/artifact/DJqHVbWADEHMcsGYNibBgY"
+      ]
+     ]
+    },
+    {
+     "id": "flat-eden",
+     "name": "tarantula / flat eden",
+     "line": "The same ritual as a flat side-scroller that is secretly 3D.",
+     "url": "https://claude.ai/artifact/4burAjgZfPGwyxQqP1rzJm",
+     "by": "Claude",
+     "when": "2026-11-09"
+    },
+    {
+     "id": "w0e",
+     "name": "w0e Chronicles",
+     "line": "Nineties ANSI packs, read as scores: a row is a bar, the characters pick the sounds.",
+     "url": "https://claude.ai/artifact/FqgEFzadZ64qairyJcg6qk",
+     "by": "Claude",
+     "when": "2026-09-27"
+    },
+    {
+     "id": "ep0ch-1997",
+     "name": "ep0ch 1997",
+     "line": "Dial in, watch the ANSI draw at modem speed, and a read head plays it at 132 BPM.",
+     "url": "https://claude.ai/artifact/KSrdQyxKLuwyfdzJZMHYgL",
+     "by": "Claude",
+     "when": "2026-10-18"
+    },
+    {
+     "id": "mirror",
+     "name": "MIRROR.EXE",
+     "line": "Your camera becomes ANSI tiles, one beat apart, and read heads play them as techno.",
+     "url": "https://claude.ai/artifact/FNwrNEnRPpYuakVdjwXPEp",
+     "by": "Claude",
+     "when": "2026-09-26"
+    },
+    {
+     "id": "late-shift",
+     "name": "LATE SHIFT",
+     "line": "Blippy minimal house at 123, one iris per phrase, a deadpan voice reading the room.",
+     "url": "https://claude.ai/artifact/1jTEjssiu54Kf4TUPakQ92",
+     "by": "Claude",
+     "when": "2026-09-26"
+    },
+    {
+     "id": "transition",
+     "name": "transition",
+     "line": "Deep house in five parts, about 3:24 a loop, and it comes back in a new key.",
+     "url": "https://claude.ai/artifact/7GGucuNmoGSKVG1dgB4deW",
+     "by": "Claude",
+     "when": "2026-09-26"
+    },
+    {
+     "id": "culture-medium",
+     "name": "culture medium",
+     "line": "A glass plate, two read heads and a fly. The image is the score, and playing it writes more.",
+     "url": "https://claude.ai/artifact/PhyzMSUBovtdM1gUbREyQ9",
+     "by": "Claude",
+     "when": "2026-10-18",
+     "links": [
+      [
+       "Another copy",
+       "https://claude.ai/artifact/4cgWUDV4TDw1P2JJuLX1fF"
+      ]
+     ]
+    },
+    {
+     "id": "live-reel",
+     "name": "LIVE REEL",
+     "line": "Eight scenes over sixteen bars at 128, with an easing curve you can drag and hear.",
+     "url": "https://claude.ai/artifact/4SFRVnB27zSpL3TbHQ6ZDc",
+     "by": "Claude",
+     "when": "2026-09-27"
+    },
+    {
+     "id": "live-reel-cut",
+     "name": "LIVE REEL / CUT",
+     "line": "The reel as a video editor: drag, trim, split and duplicate scenes and music.",
+     "url": "https://claude.ai/artifact/M1iS1hRsmmyiWFyVzSW4Q6",
+     "by": "Claude",
+     "when": "2026-10-18"
+    },
+    {
+     "id": "flat-deep",
+     "name": "FLAT / DEEP",
+     "line": "A street that goes from flat to deep, and the lens is also the filter.",
+     "url": "https://claude.ai/artifact/XJGgCKW1uiutRAMN1bDijZ",
+     "by": "Claude",
+     "when": "2026-11-09"
+    },
+    {
+     "id": "fuckit-friday",
+     "name": "fuckit friday",
+     "line": "Eight textures played by one techno clock at 134 BPM.",
+     "url": "https://claude.ai/artifact/2LHgxSYib2u23SXjBSfvsF",
+     "by": "Claude",
+     "when": "2026-10-31"
+    },
+    {
+     "id": "village",
+     "name": "village.exe",
+     "line": "A dusk village piano that turns into warehouse techno. A strudel patch.",
+     "url": "https://claude.ai/artifact/C5fVdN5JxxjcTUTCG7dMRt",
+     "by": "Claude",
+     "when": "2026-11-03"
+    },
+    {
+     "id": "slutprint",
+     "name": "AI as Extractive Ritual",
+     "line": "A strudel piece in phases that mutate on cue.",
+     "url": "https://claude-slutprint.ritualstack.ai/",
+     "by": "v0"
+    },
+    {
+     "id": "beguine",
+     "name": "The Beguine Descent",
+     "line": "Loom clacks that thin out as you scroll down, and a gold return at the bottom.",
+     "url": "https://beguine-descent.ritualstack.ai/",
+     "by": "Gemini, in Google AI Studio"
+    }
+   ]
+  },
+  {
+   "id": "machines",
+   "title": "Machines and sequencers",
+   "note": "You put the steps in.",
+   "things": [
+    {
+     "id": "low-end-lab",
+     "name": "Low End Lab",
+     "line": "Kick, bass and what the room does to them.",
+     "url": "https://claude.ai/artifact/T6xPaL7H4ER2J3R31PeJ7Q",
+     "by": "Claude",
+     "when": "2026-12-20"
+    },
+    {
+     "id": "one-machine",
+     "name": "One Machine",
+     "line": "Ten techno patterns as rings of different lengths, with a dry to wet pad.",
+     "url": "https://claude.ai/artifact/7wWNjGnXZv87vgjrKJb6Yy",
+     "by": "Claude",
+     "when": "2026-11-11"
+    },
+    {
+     "id": "boots-cats",
+     "name": "LF1M :: boots & cats",
+     "line": "A drum machine where a neon cat squashes on every kick and flicks its ears on every hat.",
+     "url": "https://claude.ai/artifact/NYpspgQe8igmmwhLqfWKKs",
+     "by": "Claude",
+     "when": "2026-07-22"
+    },
+    {
+     "id": "jev-artifact",
+     "name": "Jev, Is This Techno?",
+     "line": "A walk through asking a machine what counts as techno, with drum machines to play.",
+     "url": "https://claude.ai/artifact/JWAZbcAfsbuAMwUTaudp2f",
+     "by": "Claude",
+     "when": "2026-09-29"
+    },
+    {
+     "id": "jev-web",
+     "name": "jev-is-this-techno",
+     "line": "Eight phrases, five drum layers; mutate them and rate each one Keep, Nope or Fuck yes.",
+     "url": "https://jev-is-this-techno.ritualstack.ai/"
+    },
+    {
+     "id": "de9",
+     "name": "DE9: Loop Toy",
+     "line": "A 16 by 16 light grid with seven programs, a filter pad, CUT and SCRAMBLE.",
+     "url": "https://de9-loop-toy.ritualstack.ai/",
+     "by": "Gemini, in Google AI Studio",
+     "when": "2026-01-16"
+    },
+    {
+     "id": "tachyon",
+     "name": "Tachyon Tracker",
+     "line": "A six-channel step grid in hex, under scanlines.",
+     "url": "https://tachyon-tracker.ritualstack.ai/",
+     "by": "Gemini, in Google AI Studio"
+    },
+    {
+     "id": "neon-grid",
+     "name": "NEON_GRID",
+     "line": "A tracker with cartridges, an arrangement matrix, a 303 and 909 parts.",
+     "url": "https://2025-11-02-gemini-neon-grid-tracker-for-sad-days.ep0ch.sh/",
+     "by": "Gemini, in Google AI Studio",
+     "when": "2025-11-02"
+    },
+    {
+     "id": "dual-deck",
+     "name": "Dual deck industrial tracker",
+     "line": "Two decks of kick, hat and metal with a crossfader and beatmatch.",
+     "url": "https://v0-sonic-landscape-creation.ep0ch.sh/",
+     "by": "v0"
+    },
+    {
+     "id": "crimson",
+     "name": "Concentric sequencer",
+     "line": "Four rings of dots on a red glow. Drag across the rings to paint.",
+     "url": "https://the-crimson-almost-but-meh.ep0ch.sh/"
+    },
+    {
+     "id": "orbit",
+     "name": "ORBIT-SYNC",
+     "line": "A ring sequencer.",
+     "url": "https://orbit-sync.ritualstack.ai/"
+    },
+    {
+     "id": "bootygrabber",
+     "name": "Dr. Bootygrabber",
+     "line": "Type a word and it becomes the tempo, the patterns and the wobble.",
+     "url": "https://temporal-fold-genesis-ritual.ep0ch.sh/",
+     "when": "2025-10",
+     "links": [
+      [
+       "The first copy",
+       "https://temporal-fold-genesis-ritual.lovable.app/"
+      ]
+     ]
+    },
+    {
+     "id": "acoustic-geometry",
+     "name": "Acoustic Geometry",
+     "line": "A synth that draws its own sound as spinning polygons.",
+     "url": "https://sound-shapes.ep0ch.sh/",
+     "by": "Gemini, in Google AI Studio"
+    }
+   ]
+  },
+  {
+   "id": "grottos",
+   "title": "The grottos",
+   "note": "The same cave, many times.",
+   "things": [
+    {
+     "id": "grots",
+     "name": "GROTTO, grots so early",
+     "line": "Audio drives the physics and the physics drives the audio. Wind up a ring and let go.",
+     "url": "https://grots-so-early.ritualstack.ai/",
+     "by": "Gemini, in Google AI Studio"
+    },
+    {
+     "id": "sleeping",
+     "name": "Techno Grotto, i should be sleeping",
+     "line": "Four scenes, a five-track sequencer and a warehouse reverb.",
+     "url": "https://i-should-be-sleeping.ritualstack.ai/",
+     "by": "Gemini, in Google AI Studio"
+    },
+    {
+     "id": "friday-grotto",
+     "name": "Techno Grotto, the Friday one",
+     "line": "A torus knot in three rings of blocks. Click a ring to spin it.",
+     "url": "https://techno-grotto.ritualstack.ai/",
+     "by": "Gemini, in Google AI Studio"
+    },
+    {
+     "id": "the-grotto",
+     "name": "The Grotto",
+     "line": "A spiked blue sphere on the kick. Mouse for reverb and filter, hold for a riser.",
+     "url": "https://the-grotto.ritualstack.ai/",
+     "by": "Gemini, in Google AI Studio"
+    },
+    {
+     "id": "copy-grotto",
+     "name": "Techno Grotto, copy of a copy",
+     "line": "Black on white until you press play, then neon on black at 128.",
+     "url": "https://copy-of-a-copy-grotto.ritualstack.ai/",
+     "by": "Gemini, in Google AI Studio"
+    },
+    {
+     "id": "unz-grotto",
+     "name": "Techno Grotto, about that unz",
+     "line": "Another one from AI Studio.",
+     "url": "https://about-that-unz.ai.studio/",
+     "by": "Gemini, in Google AI Studio"
+    },
+    {
+     "id": "green-grotto",
+     "name": "Techno Grotto, green",
+     "line": "One green wireframe and one kick.",
+     "url": "https://techno-grotto-green.ritualstack.ai/",
+     "by": "Gemini, in Google AI Studio"
+    },
+    {
+     "id": "adhd-grotto",
+     "name": "ADHD Hypnotic Grotto",
+     "line": "Leave it alone and it thins out. Move and it comes back.",
+     "url": "https://techno-grotto-dynamics.replit.app/",
+     "by": "Replit"
+    },
+    {
+     "id": "rich-grotto",
+     "name": "The floatty grotto is rich",
+     "line": "A cyan orb, 2,000 particles and a wub on a slider.",
+     "url": "https://floatty-grotto-is-rich.ritualstack.ai/",
+     "by": "v0"
+    },
+    {
+     "id": "wub",
+     "name": "Float the Wub",
+     "line": "A purple blob, metal rings and a wub bass at 122.",
+     "url": "https://float-the-wub.ritualstack.ai/",
+     "by": "v0"
+    }
+   ]
+  },
+  {
+   "id": "fidgets",
+   "title": "Fidgets, games and timers",
+   "note": "Something for the hands.",
+   "things": [
+    {
+     "id": "hypno-fidget",
+     "name": "HYPNO-FIDGET",
+     "line": "Flick the rings. They keep their momentum.",
+     "url": "https://claude.ai/public/artifacts/95dbcf03-07b2-4b1d-859a-8b394be36deb",
+     "by": "Claude"
+    },
+    {
+     "id": "hypno-terminal",
+     "name": "HYPNO-FIDGET, the terminal one",
+     "line": "Four voice rings and three arcs to flick. Drag the core for reverb and echo.",
+     "url": "https://hypno-fidget-terminal.ritualstack.ai/",
+     "by": "Gemini, in Google AI Studio"
+    },
+    {
+     "id": "vent-rail",
+     "name": "Vent Rail",
+     "line": "One button down an industrial shaft, in 4/4, 7/8 and 5/4.",
+     "url": "https://claude.ai/artifact/KhiuhGZbwFrBL7C9Rnu1P7",
+     "by": "Claude",
+     "when": "2026-10-03"
+    },
+    {
+     "id": "kalku",
+     "name": "KALKU",
+     "line": "A night-path runner under a crescent moon.",
+     "url": "https://kalku-runner.ep0ch.sh/",
+     "by": "Grok"
+    },
+    {
+     "id": "pomo",
+     "name": "Focus protocol",
+     "line": "A 25 minute timer that only counts while the techno runs.",
+     "url": "https://gemini-pomo-todoro.ep0ch.sh/"
+    },
+    {
+     "id": "atom",
+     "name": "ATOM pomodoro",
+     "line": "A work timer with an ASCII knot that pulses with six tracks of steps.",
+     "url": "https://2026-01-11-techno-atom-tm-pomodo.ep0ch.sh/",
+     "by": "Gemini, in Google AI Studio",
+     "when": "2026-01-11"
+    }
+   ]
+  },
+  {
+   "id": "look",
+   "title": "Just to look at",
+   "note": "Mostly silent.",
+   "things": [
+    {
+     "id": "lightdesk",
+     "name": "Sublevel Lightdesk",
+     "line": "A light rig for an underground room: tubes, haze, colour cues and a crowd in silhouette.",
+     "url": "https://claude.ai/artifact/D5YbFHHdgKDoxP1QWpExz3",
+     "by": "Claude",
+     "when": "2026-10-18"
+    },
+    {
+     "id": "scrying",
+     "name": "Scrying Paper Movement",
+     "line": "Eight scenes of a visual set: paper, fences, keycaps.",
+     "url": "https://claude.ai/artifact/1a8tTnsKSFkAc6Ax3AC8aM",
+     "by": "Claude",
+     "when": "2026-10-25"
+    },
+    {
+     "id": "gargantua",
+     "name": "Gargantua",
+     "line": "Deep space drawn in text characters.",
+     "url": "https://claude.ai/artifact/8oWsxn1cT75V37VM9bSimz",
+     "by": "Claude",
+     "when": "2026-09-30"
+    },
+    {
+     "id": "pen-dots",
+     "name": "Pen on Dots",
+     "line": "Pen lines on a dot grid.",
+     "url": "https://claude.ai/artifact/V4kXmYDtBYx7FAFL1dpRqD",
+     "by": "Claude",
+     "when": "2026-10-03"
+    },
+    {
+     "id": "wallpapers",
+     "name": "Shader wallpapers",
+     "line": "A compositor for shader pictures.",
+     "url": "https://claude.ai/artifact/Ahxxo6Xc2CsvT1n2WQbKga",
+     "when": "2026-08-02"
+    },
+    {
+     "id": "geometric",
+     "name": "Geometric Visualizer",
+     "line": "White wireframe solids in five scenes: tunnel, grid, vortex, constellation, custom.",
+     "url": "https://geometric-visualization.ritualstack.ai/",
+     "by": "v0"
+    },
+    {
+     "id": "splits",
+     "name": "Float Techno Splits",
+     "line": "Shaders in split panes.",
+     "url": "https://v0-next-js-shader-app-one.vercel.app/",
+     "by": "v0"
+    },
+    {
+     "id": "clip-timeline",
+     "name": "Techno visualizer",
+     "line": "Kraftwerk Grid into Sacred Circles into Metatron's Cube, on a timeline.",
+     "url": "https://geo-vibe-sync.ep0ch.sh/",
+     "links": [
+      [
+       "The October 2025 copy",
+       "https://geo-vibe-sync.vercel.app/"
+      ]
+     ]
+    },
+    {
+     "id": "scene-timer",
+     "name": "Visual sequencer pomodoro",
+     "line": "A scanning beam and a matrix of scenes, counting up to 25 minutes.",
+     "url": "https://synth-canvas-chronos.ep0ch.sh/",
+     "by": "Lovable",
+     "when": "2025-10",
+     "links": [
+      [
+       "The first copy",
+       "https://synth-canvas-chronos.lovable.app/"
+      ]
+     ]
+    },
+    {
+     "id": "neo",
+     "name": "Neo Artifacts",
+     "line": "Generative pixel pieces.",
+     "url": "https://pixelated-mystic-artifacts.ep0ch.sh/"
+    },
+    {
+     "id": "cosmic-turtle",
+     "name": "Ultimate Cosmic Turtle",
+     "line": "A turtle, cosmic.",
+     "url": "https://cosmic-turtle-canvas.ep0ch.sh/",
+     "by": "Lovable"
+    },
+    {
+     "id": "meta-turtle",
+     "name": "Meta-turtle ultrascroll",
+     "line": "A box-drawn turtle over a hex grid, with a 174 Hz drone if you want it.",
+     "url": "https://v0-turtle-tessellation.ep0ch.sh/",
+     "by": "v0"
+    },
+    {
+     "id": "svg-studio",
+     "name": "EP0CH SVG header studio",
+     "line": "Eight families of rings, gratings and halos. Re-seed, mutate, export.",
+     "url": "https://svg-generation-of-fun.ep0ch.sh/"
+    },
+    {
+     "id": "plastik-kraft",
+     "name": "Techno Party Visuals",
+     "line": "Party visuals, from the plastik-kraft repo.",
+     "url": "https://plastik-kraft-visions-tracker.lovable.app/",
+     "by": "Lovable",
+     "when": "2025-10"
+    },
+    {
+     "id": "spectral",
+     "name": "Spectral Pulse Timer",
+     "line": "A timer that pulses.",
+     "url": "https://spectral-pulse-timer.lovable.app/",
+     "by": "Lovable",
+     "when": "2025-10"
+    },
+    {
+     "id": "v0-sequencer",
+     "name": "Visual Sequencer",
+     "line": "An early v0 cut of a sequencer for pictures.",
+     "url": "https://v0-visual-sequencer-design.vercel.app/",
+     "by": "v0",
+     "when": "2025-10"
+    },
+    {
+     "id": "plastik-loop",
+     "name": "plastik-loop",
+     "line": "An early web VJ toy, from May 2025.",
+     "url": "https://plastik-loop.ep0ch.sh/",
+     "when": "2025-05-21"
+    },
+    {
+     "id": "tech-what-no",
+     "name": "what the techno",
+     "line": "No notes on this one. Open it and find out.",
+     "url": "https://tech-what-no.ep0ch.sh/"
+    },
+    {
+     "id": "banners",
+     "name": "Sacred banners",
+     "line": "Banners, sacred.",
+     "url": "https://sacred-banners.ep0ch.sh/"
+    }
+   ]
+  },
+  {
+   "id": "private",
+   "title": "Yours only",
+   "private": true,
+   "note": "Only opens when you are signed in to claude.ai as yourself.",
+   "things": [
+    {
+     "id": "gnomon-web",
+     "name": "GNOMON, the original",
+     "line": "A sundial that plays techno. A stone sounds when the light hits it.",
+     "url": "https://claude.ai/artifact/Ha8Laj5TEK4fZUbAU9XrDi",
+     "by": "Claude",
+     "when": "2026-12-22"
+    },
+    {
+     "id": "ambisonic",
+     "name": "Ambisonic Sequencer",
+     "line": "Ten voices that set each other off, placed around your head.",
+     "url": "https://claude.ai/artifact/GpjjPjv7bxAc2wjqi7j9QV",
+     "by": "Claude",
+     "when": "2026-11-24",
+     "links": [
+      [
+       "Phrases",
+       "https://claude.ai/artifact/GxC1YAz1m7oFn3Fqivui7L"
+      ]
+     ]
+    },
+    {
+     "id": "sacred",
+     "name": "sacred geometry",
+     "line": "Six plates as six rooms of one techno track.",
+     "url": "https://claude.ai/artifact/NgkdgZ8Lu5K8stJtC6CGcS",
+     "by": "Claude",
+     "when": "2026-12-22"
+    },
+    {
+     "id": "creature-audition",
+     "name": "Creature audition",
+     "line": "New creature voices for the FM-1, side by side.",
+     "url": "https://claude.ai/artifact/ARLZVkcwyiFHcKvYXqjL7j",
+     "by": "Claude",
+     "when": "2026-12-22"
+    },
+    {
+     "id": "mutate-garden",
+     "name": "fuckit friday II",
+     "line": "Mutate garden: one texture to a body, 124 BPM, an 80-bar loop.",
+     "url": "https://claude.ai/artifact/A1H9QyUfsHwGktr4HLbVoZ",
+     "by": "Claude",
+     "when": "2026-10-31"
+    },
+    {
+     "id": "house",
+     "name": "house of claude.fucks",
+     "line": "Part III, a Halloween strudel patch at 132.",
+     "url": "https://claude.ai/artifact/NTxCNBDj2YVdq1oTNZVD24",
+     "by": "Claude",
+     "when": "2026-11-02"
+    },
+    {
+     "id": "bodylock",
+     "name": "BODYLOCK",
+     "line": "A techno screensaver that turns into a lock-on game when you touch it.",
+     "url": "https://claude.ai/artifact/NC7fTwviJ9XyujwXDk3UJe",
+     "by": "Claude",
+     "when": "2026-11-09"
+    },
+    {
+     "id": "back-in-the-body",
+     "name": "BACK IN THE BODY",
+     "line": "A four-minute piece at 132 BPM.",
+     "url": "https://claude.ai/artifact/UCxinuQMhb1JEeTyEAnj64",
+     "by": "Claude",
+     "when": "2026-11-09",
+     "links": [
+      [
+       "The rail ride",
+       "https://claude.ai/artifact/VNx1W8cP8AcRcmq2Ev9oCr"
+      ]
+     ]
+    },
+    {
+     "id": "tarantula-first",
+     "name": "TARANTULA",
+     "line": "The first one, before eden and mutation.",
+     "url": "https://claude.ai/artifact/EBydGwrwftbzTsBkf4CX7w",
+     "by": "Claude",
+     "when": "2026-09-25"
+    },
+    {
+     "id": "echo-lattice",
+     "name": "Echo Lattice",
+     "line": "A gel-pen drawing where every line echoes the one before it. Click to plant seeds.",
+     "url": "https://claude.ai/artifact/BxHwPTVBLrbtae8s6YAs21",
+     "by": "Claude",
+     "when": "2026-09-30"
+    },
+    {
+     "id": "ring-field",
+     "name": "Ring Field Simulator",
+     "line": "Glowing rings on poles, with motors that lag behind the choreography. Silent.",
+     "url": "https://claude.ai/artifact/HzLZ752szWs7QwEw5MBERJ",
+     "by": "Claude",
+     "when": "2026-11-24"
+    }
+   ]
+  },
+  {
+   "id": "missing",
+   "title": "Known, but nothing to click",
+   "note": "These exist. None has a page that opens from here.",
+   "things": [
+    {
+     "id": "overprint",
+     "name": "OVERPRINT / WET INK",
+     "line": "A drawing instrument with two geometric decks. Runs on your own machine: bun overprint/server.ts in techno-firmware.",
+     "by": "GPT, through Codex",
+     "when": "2026-12-22"
+    },
+    {
+     "id": "videos",
+     "name": "The float-av videos",
+     "line": "AFTER HOURS, THE RECALL SET, THE TAKEN RAIN, TOPOLOGY JAM, NOCTURNAL ACCUMULATOR, RASTER DAEMON, boots and cats, lf1m TAKES THE MINUTE, kitty at the decks and more. Scripts that render to video, in the float-av repo.",
+     "when": "2026"
+    },
+    {
+     "id": "blob",
+     "name": "Techno Blob",
+     "line": "Eight blobs over a wavy grid with a 55 Hz drone. Its build sits behind a login, and its old address now serves ORBIT-SYNC.",
+     "by": "v0"
+    },
+    {
+     "id": "fidget-line",
+     "name": "The other HYPNO-FIDGETs",
+     "line": "v1, v3 the DFAM edition, v4 polyrhythm rings, 4b, 4c, v5 momentum, friday drift and bodywub, v6 the wavy cathedral, and a six-track one. Source files only."
+    },
+    {
+     "id": "maw",
+     "name": "The Maw",
+     "line": "Eight tiles of pixel art that turn a 122 BPM loop inside out. Source file only."
+    },
+    {
+     "id": "entity",
+     "name": "Entity Fidget",
+     "line": "Five ASCII cards, each with its own synth. Source file only."
+    },
+    {
+     "id": "thirty-three",
+     "name": "33⅓: the picture plays",
+     "line": "At 133⅓ BPM one bar is one turn of the record, and the poster reads back into sound. Files are in a Claude chat.",
+     "by": "Claude",
+     "when": "2026-12-22"
+    },
+    {
+     "id": "mycelium",
+     "name": "wireframe mycelium",
+     "line": "1:43 of techno made from a picture. An mp3 in a Claude chat.",
+     "by": "Claude",
+     "when": "2026-11-21"
+    },
+    {
+     "id": "furnace",
+     "name": "Furnace and Booth",
+     "line": "One wall knob from the dance floor to the control booth. Its link no longer opens.",
+     "by": "Claude",
+     "when": "2026-11-13"
+    },
+    {
+     "id": "tripcut",
+     "name": "Tripcut Studio",
+     "line": "A phone studio for trippy SVG art that also does techno. Its link no longer opens.",
+     "by": "Claude",
+     "when": "2026-11-11"
+    },
+    {
+     "id": "breakout",
+     "name": "techno-breakout",
+     "line": "Three Godot music games: IMPACT Breakout, Pulse Wilds and PATHS."
+    },
+    {
+     "id": "hive",
+     "name": "DE9: Hive",
+     "line": "A minimal techno fidget that evolves its own steps.",
+     "when": "2026-01-10"
+    },
+    {
+     "id": "saver",
+     "name": "saver",
+     "line": "Textmode art in a side panel, driven by what Claude Code is doing."
+    }
+   ]
+  }
+ ]
+}
