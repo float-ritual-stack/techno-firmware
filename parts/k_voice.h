@@ -39,7 +39,7 @@ typedef struct {
 
 typedef struct {
     const float *floor;                  /* what the floor lane plays in these samples: what shakes the metal */
-    const float *wet;                    /* the same in a big low room (k_floor): what a drowned rumble is made of. Or 0 */
+    const float *wet;                    /* the same in a big low room (k_room.h): what a drowned rumble is made of. Or 0 */
     float open;                          /* 1: as it is. More: every filter opens. Another lane's loudness can be on it */
     float bright;                        /* -1..1: the bar's slow lean, for what breathes */
 } k_env;

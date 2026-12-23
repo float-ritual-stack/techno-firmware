@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* parts/k_low.h - the kit's low voices: KICK, BASS, RUBBER, MURK, RUMBLE. What each was drawn from is said over it; none is a
- * sample for sample copy of a toy's (tools/kit_compare.c says how near) */
+ * sample for sample copy of a toy's: its numbers are the toy's, its code is one voice where the toys had several */
 #ifndef K_LOW_H
 #define K_LOW_H
 #include "k_voice.h"

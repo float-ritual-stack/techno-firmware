@@ -60,11 +60,12 @@ typedef struct {
     float here, here_to, here_by;        /* how much of it is in */
     oc_due due[OC_NDUE];
     float lev, peak, gain, drift, last;  /* how loud it is now, 0..1; of the last tick; the smoothed gain; where the drift is */
-    float glow[16];                      /* the same, by the column it sounded in: the screen's */
+    float glow[16];                      /* the same, by the column of its tape it was read from: the screen's */
     uint32_t n, swaps, col;
     int32_t hand;                        /* 16ths a hand still has it for */
     int32_t since;                       /* 16ths since it last came or went */
-    uint8_t missed[16];                  /* the screen's: 1 it was struck here, 2 trimmed away here, in the bar that is read */
+    uint32_t at;                         /* the 16th of its tape the head is on, and how much of one it is late */
+    float late;
 } oc_lane;
 
 #define OC_UNDO 8
@@ -86,6 +87,7 @@ struct sk_core {
     p_dc dc[2];
     /* moves */
     uint32_t mv, mv_at;
+    uint8_t solo;                        /* MV_ONLY: the lane that stays with the floor */
     /* the editor */
     uint8_t ed_on, ed_now;
     uint32_t anchor, anchor_to, ed_n, ed_bar, seed;   /* the lane that stays, until which bar; edits so far; the bar of the next */
@@ -116,8 +118,7 @@ void oc_editor(sk_core *c, int on);
 void oc_edit_now(sk_core *c);
 int oc_undo(sk_core *c);
 void oc_stop(sk_core *c, int stop);
-int oc_shows(const sk_core *c, int lane, int step, k_read_t *o);   /* 0 nothing, 1 a hit, 2 one that is trimmed or cut away: this bar */
-float oc_bent(const sk_core *c, int lane);               /* how many 16ths late the head reads it */
+int oc_shows(const sk_core *c, int lane, int step, k_read_t *o);   /* its tape, this bar: 0 nothing, 1 a hit, 2 one that is trimmed away */
 int oc_fits(int cut, int phrase);
 void oc_copy(oc_state *to, const oc_state *from);
 static inline int oc_cut_of(const sk_core *c, int lane) { return k_cut_first(lane) + c->st.v[OC_ID(lane, L_CUT)]; }

@@ -3,7 +3,7 @@
  *     cc -O2 -Iparts tools/kit_level.c -lm -o build/kit_level && build/kit_level [write parts/k_cuts.h]
  * Each plays the first phrase of its lane that suits it, eight bars at 122, with the WAREHOUSE kick shaking and drowning what
  * listens to it. Measured: the loudest tenth of its 50 ms windows, with what is under LOW_HZ of its lane counted less (an ear
- * does). Wanted: a peak for the floor, the rest so many dB under it. `write` puts the numbers in the file. */
+ * does; for the low lane also with what is under 200 counted less, half and half, or a filter that sings is let off). Wanted: a peak for the floor, the rest so many dB under it. `write` puts the numbers in the file. */
 #include "k_cuts.h"
 #include "k_phrase.h"
 #include "k_room.h"
@@ -68,8 +68,8 @@ int main(int argc, char **argv)
         const k_cut *k = &K_CUT[c];
         static double w[4000];
         int nw = 0, top;
-        float pk = 0, hp1 = 0, hp2 = 0, g = 1 - expf(-6.2832f * low_hz[k->lane] / SR), loud;
-        double sum = 0;
+        float pk = 0, hp1 = 0, hp2 = 0, h1 = 0, h2 = 0, g = 1 - expf(-6.2832f * low_hz[k->lane] / SR), loud;
+        double sum = 0, mid = 0, tot = 0;
         memset(l, 0, sizeof l);
         memset(r, 0, sizeof r);
         play(c, l, r, kick, wet);
@@ -80,12 +80,16 @@ int main(int argc, char **argv)
             hp1 += (a - hp1) * g; hp2 += (b - hp2) * g;
             a -= hp1; b -= hp2;
             sum += 0.5 * (a * a + b * b);
+            tot += a * a + b * b;
+            h1 += (a - h1) * 0.028f; h2 += (b - h2) * 0.028f;
+            mid += (a - h1) * (a - h1) + (b - h2) * (b - h2);
             if (i % 2205 == 2204) { w[nw++] = sum / 2205; sum = 0; }
         }
         qsort(w, nw, sizeof w[0], cmp);
         top = nw / 10;
         for (sum = 0, i = 0; i < top; i++) sum += w[i];
         loud = 10 * log10(sum / top + 1e-12);
+        if (k->lane == KL_LOW) loud += 5 * log10(mid / tot + 0.02) + 6.0;
         db[c] = want[k->lane] - (k->lane ? loud : 20 * log10f(pk + 1e-9f));
         printf("%-13s %-10s %8.1f %8.1f %8.1f  (has %.1f)\n", k->name, k->from, 20 * log10f(pk + 1e-9f), loud, db[c], k->db * 0.1);
     }
