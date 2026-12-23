@@ -4,7 +4,7 @@
 
 const char *const SK_KNOB[SK_NK] = { "CROWD", "MELT", "SINK", "FAR" };
 const float SK_DEF[SK_NK] = { 0.5f, 0.5f, 0.5f, 0.5f };
-const char *const OC_LANE_NAME[OC_LANES] = { "FLOOR", "LOW", "DUST", "VOICE", "METAL", "AIR" };
+const char *const OC_LANE_NAME[OC_LANES] = { "KICK", "LOW", "DUST", "VOICE", "METAL", "AIR" };
 
 const k_prop OC_GLOBAL[G_N] = {
     { "CROWD", "%", -100, 100, 0, 0, "LEFT: ONLY THE KICK. RIGHT: ALL, BUSY" },
@@ -292,6 +292,19 @@ static void load(sk_core *c, const oc_state *s, float bars)
     settle(c);
 }
 
+#define GR_FIRST 56u                     /* bars until the first groove, and from the end of one to the next at least */
+#define GR_AGAIN 96u
+static void groove_over(sk_core *c)
+{
+    if (!c->gr)
+        return;
+    c->gr = GR_NONE;
+    c->gr_hand = 0;
+    c->gr_went = 0;
+    c->gr_to = (c->g16 >> 4) + GR_AGAIN + (uint32_t)(64.0f * k_hash(c->ed_n, 17u, c->seed));
+    c->will.op = E_NONE;
+}
+
 void oc_load(sk_core *c, const oc_state *s)
 {
     remember(c);
@@ -299,12 +312,15 @@ void oc_load(sk_core *c, const oc_state *s)
     c->will.op = E_NONE;
     c->anchor = KL_LOW;
     c->anchor_to = (c->g16 >> 4) + 48u;
+    groove_over(c);
+    c->gr_to = (c->g16 >> 4) + GR_FIRST;
 }
 
 int oc_undo(sk_core *c)
 {
     if (!c->undo_n)
         return 0;
+    groove_over(c);
     c->undo_n--;
     c->undo_i--;
     load(c, &c->undo[c->undo_i % OC_UNDO], 0.0f);
@@ -376,6 +392,8 @@ void oc_set(sk_core *c, int id, int v)
         return;
     was = c->st.v[id];
     set(c, id, v, 0.0f);
+    if (id == G_CROWD && v > 0 && oc_grooves(c))   /* more, says the hand: then it is over */
+        groove_over(c);
     if (id >= G_N)
         hand_on(c, (id - G_N) / L_N);
     else if (id >= G_OFTEN && id <= G_NERVE)
@@ -476,6 +494,11 @@ void oc_stop(sk_core *c, int stop)
     }
 }
 
+/* the bed: noise (a drowned kick is only heard as a longer kick), measured to lie as PLATTER's does: 8 dB under its kick round the kick's
+ * own note, and reaching up from there, so that small speakers have some of it */
+static const int16_t BED[K_PROPS] = { 0, 90, 60, 100, 90, 100, 34, 100 };
+#define OC_BED 0.20f
+
 void sk_init(sk_core *c, uint32_t seed, float *mem)
 {
     int l;
@@ -499,6 +522,9 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
     c->anchor = KL_LOW;
     c->anchor_to = 48u;
     c->ed_bar = (uint32_t)c->st.v[G_OFTEN];
+    c->gr_to = GR_FIRST;
+    for (l = 0; l < K_PROPS; l++)
+        c->bed_v[l] = (float)BED[l];
     c->lid_hz = 12000.0f;
 }
 
@@ -729,6 +755,8 @@ static int crowded(const sk_core *c) { return c->mac[0] > 0.0f ? (int)(4.99f * c
 static void crowd(sk_core *c, float bars)
 {
     int l, n = lanes_in(c);
+    if (oc_grooves(c))
+        return;
     for (; n < crowded(c); n++) {
         if (!(l = longest(c, 0)))
             for (l = 1; c->st.in >> l & 1u; l++)
@@ -831,6 +859,112 @@ static int lift(sk_core *c, int n, int most)
     return 1;
 }
 
+/* what the groove is made of: which of the LOW and the DUST lane's sounds and patterns, a bit each. A sub that leaves holes, and clicks that
+ * are dry, on neither every 16th nor hardly any */
+static const uint16_t GR_FIT[2][2] = {
+    { 1u << 0 | 1u << 5, 1u << 0 | 1u << 1 | 1u << 2 | 1u << 4 | 1u << 6 | 1u << 7 },     /* ONE LINE, SILT; not STRETCHED, not THREES, not held */
+    { 1u << 0 | 1u << 3 | 1u << 4, 1u << 1 | 1u << 2 | 1u << 4 | 1u << 5 },               /* SHARP CLICK, RIM, DOT; FIVE, SEVEN OF 16, GHOSTS, ELEVEN */
+};
+static int gr_fits(const sk_core *c, int l, int p) { return (int)(GR_FIT[l - KL_LOW][p] >> c->st.v[OC_ID(l, p)] & 1u); }
+static int gr_pick(sk_core *c, int l, int p)
+{
+    uint32_t m = GR_FIT[l - KL_LOW][p];
+    int i, n = 0;
+    for (i = 0; i < 16; i++)
+        n += (int)(m >> i & 1u);
+    n = (int)(roll(c, 120u + (uint32_t)p) * (float)n);
+    for (i = 0; i < 15 && (!(m >> i & 1u) || n-- > 0); i++)
+        ;
+    return i;
+}
+
+/* the next step of the groove: down, a lane at a time; there, something small now and then; and up, a lane at a time */
+static void groove_plan(sk_core *c)
+{
+    oc_edit *e = &c->will;
+    float nerve = c->gr_hand ? 1.0f : (float)c->st.v[G_NERVE];
+    int l, i, best = 0;
+    if (c->gr == GR_DOWN) {
+        for (l = KL_LOW; l <= KL_DUST; l++) {   /* first the two that stay, so that it never stands empty */
+            e->lane = (uint8_t)l;
+            if (!(c->st.in >> l & 1u)) {
+                e->op = E_IN;
+                return;
+            }
+            if (c->lane[l].hand && !c->gr_hand)
+                continue;
+            for (i = L_CUT; i <= L_PHRASE; i++)
+                if (nerve > 0.0f && !gr_fits(c, l, i)) {
+                    e->op = i == L_CUT ? E_SOUND : E_PHRASE;
+                    e->arg = (int16_t)gr_pick(c, l, i);
+                    return;
+                }
+            if (thinned(c, l) > 40 || c->st.v[OC_ID(l, L_EVERY)] > 2) {
+                e->op = E_BACK;
+                return;
+            }
+        }
+        for (l = KL_VOICE; l < OC_LANES; l++)   /* then the rest, whoever is loudest last */
+            if ((c->st.in >> l & 1u) && (c->gr_hand || !c->lane[l].hand) && (!best || c->lane[l].heard < c->lane[best].heard))
+                best = l;
+        if (best) {
+            e->op = E_OUT;
+            e->lane = (uint8_t)best;
+            return;
+        }
+        c->gr = GR_STAY;
+        c->gr_to = (c->g16 >> 4) + 32u + (uint32_t)(16.0f * roll(c, 15u));
+    }
+    if (c->gr == GR_STAY) {
+        float x = roll(c, 3u);
+        l = c->did.lane == KL_DUST ? KL_LOW : KL_DUST;
+        if (!(c->st.in >> l & 1u) || c->lane[l].hand)
+            return;
+        e->lane = (uint8_t)l;
+        if (thinned(c, l) > 0)
+            e->op = E_BACK;
+        else if (l == KL_LOW || x < 0.45f) {
+            e->op = E_TRIM;
+            e->arg = (int16_t)(20 + (int)(20.0f * roll(c, 4u)));
+        } else {
+            e->op = E_TURN;
+            e->arg = (int16_t)((c->st.v[OC_ID(l, L_TURN)] + 2 + 2 * (int)(6.0f * roll(c, 5u))) & 15);
+        }
+        return;
+    }
+    for (l = KL_VOICE; l < OC_LANES; l++)       /* up: those that left, in another order */
+        if ((c->gr_went >> l & 1u) && !(c->st.in >> l & 1u) && (!best || roll(c, 20u + (uint32_t)l) > roll(c, 20u + (uint32_t)best)))
+            best = l;
+    if (!best) {
+        groove_over(c);
+        return;
+    }
+    c->gr_went &= ~(1u << best);
+    e->op = E_IN;
+    e->lane = (uint8_t)best;
+}
+
+static void groove(sk_core *c, int gr)
+{
+    c->gr = (uint8_t)gr;
+    if (gr == GR_DOWN)
+        c->gr_went = c->st.in & ~7u;
+    c->will.op = E_NONE;
+    c->ed_bar = (c->g16 >> 4) + 1u;
+}
+void oc_groove(sk_core *c, int on)
+{
+    if (on == oc_grooves(c))
+        return;
+    c->gr_hand = 1;
+    groove(c, on ? GR_DOWN : GR_UP);
+    if (!on && !c->gr_went)              /* it was down to this before it was asked: then two that were not there */
+        c->gr_went = 1u << KL_VOICE | 1u << KL_AIR;
+    c->ed_n++;
+    c->will.arg = 0;
+    groove_plan(c);
+}
+
 static void plan(sk_core *c)
 {
     int l, i, n = lanes_in(c), least = c->st.v[G_LEAST], most = c->st.v[G_MOST], want;
@@ -846,6 +980,11 @@ static void plan(sk_core *c)
     c->ed_n++;
     e->op = E_NONE;
     e->arg = 0;
+    if (c->gr) {
+        groove_plan(c);
+        if (c->gr || !c->ed_on)
+            return;
+    }
     if (bar >= c->anchor_to) {           /* another lane is the one to hold on to */
         for (i = 0; i < 6; i++) {
             l = 1 + (int)(roll(c, 20u + (uint32_t)i) * 4.99f);
@@ -962,7 +1101,15 @@ static void plan(sk_core *c)
 static void bring(sk_core *c, int l, float bars)
 {
     float nerve = 0.01f * (float)c->st.v[G_NERVE];
-    int b = OC_ID(l, 0);
+    int b = OC_ID(l, 0), i;
+    if (c->gr == GR_DOWN && l <= KL_DUST) {
+        for (i = L_CUT; i <= L_PHRASE; i++)
+            if ((c->gr_hand || nerve > 0.0f) && !gr_fits(c, l, i))
+                set(c, b + i, gr_pick(c, l, i), 0.0f);
+        set(c, b + L_HITS, 0, 0.0f);
+        enter(c, l, 1, bars);
+        return;
+    }
     if (roll(c, 11u) < 0.75f * nerve)
         set(c, b + L_CUT, another(c, l, L_CUT), 0.0f);
     if (roll(c, 12u) < 0.75f * nerve)
@@ -1013,6 +1160,8 @@ static void edit(sk_core *c)
     if ((e.op == E_IN || e.op == E_SWAP) && lanes_in(c) >= 3)   /* now that it is together: twice as long, to be in it */
         c->ed_bar += (uint32_t)c->st.v[G_OFTEN];
     plan(c);
+    if (c->gr)
+        c->ed_bar = (c->g16 >> 4) + (c->gr == GR_DOWN ? 2u : c->gr == GR_UP ? 4u : 7u + (uint32_t)(5.0f * roll(c, 16u)));
 }
 
 /* a hand on the editor's own dials is not kept waiting: too many lanes, or too few, and it is put right now */
@@ -1044,7 +1193,13 @@ static void on_step(sk_core *c, float off)
 {
     uint32_t n = c->g16;
     int l;
-    if (!(n & 15u) && c->ed_on) {
+    if (!(n & 15u) && (n >> 4) >= c->gr_to && !c->gr_hand) {   /* time for it, if a hand is not busy with more; or it has been long enough */
+        if (c->gr == GR_STAY)
+            groove(c, GR_UP);
+        else if (!c->gr && c->ed_on && lanes_in(c) > 2 && c->st.v[G_MOST] > 1 && c->st.v[G_LEAST] < 3 && c->st.v[G_CROWD] <= 0)
+            groove(c, GR_DOWN);
+    }
+    if (!(n & 15u) && (c->ed_on || c->gr)) {
         if (c->will.op == E_NONE) {      /* a new plan: it is said for two bars before it is done */
             plan(c);
             if (c->ed_bar < (n >> 4) + 2u)
@@ -1065,7 +1220,7 @@ static void on_step(sk_core *c, float off)
         c->mhand[l] -= c->mhand[l] > 0;
     for (l = 0; l < 2; l++)              /* what CROWD and MELT do to the time: a hand's at once, a wander's only on a one */
         if (!(n & 15u) || !c->st.v[G_MOVE + l] || c->mhand[l] > 64 || (!l && c->st.v[G_MSHAPE] == D_KICK))
-            c->beat[l] = c->mac[l];
+            c->beat[l] = !l && oc_grooves(c) && c->st.v[G_MOVE] ? 0.0f : c->mac[l];
     for (l = 0; l < OC_LANES; l++)
         lane_step(c, l, n, off);
     c->g16++;
@@ -1305,6 +1460,26 @@ static void make(sk_core *c)
             else
                 for (i = 0; i < K_TICK; i++)
                     c->wet[i] = 0.0f;
+        }
+    }
+    /* the bed: a bar's fade in eight, out in eight. Not under a LOW that is a rumble itself */
+    x = oc_grooves(c) && !((c->st.in >> KL_LOW & 1u) && K_CUT[oc_cut_of(c, KL_LOW)].voice == KV_RUMBLE) ? 1.0f : 0.0f;
+    a = (float)K_TICK / (128.0f * c->step_n);
+    c->bed = x > c->bed ? (c->bed + a > x ? x : c->bed + a) : (c->bed - a < x ? x : c->bed - a);
+    if (c->bed > 0.0f) {
+        for (i = 0; i < K_TICK; i++)
+            c->tl[i] = c->tr[i] = 0.0f;
+        c->bed_s.a = 1.0f;
+        c->bed_s.left = c->stopped ? 0.0f : 1e6f;
+        if (c->duck >= 1.0f)
+            c->bed_s.down = 1.0f;
+        e.floor = c->fb;
+        e.wet = c->wet;
+        e.open = 1.0f;
+        kv_rumble_run(&c->bed_s, c->bed_v, &e, c->tl, c->tr, K_TICK);
+        for (i = 0; i < K_TICK; i++) {
+            c->lb[i] += OC_BED * c->bed * c->tl[i];
+            c->rb[i] += OC_BED * c->bed * c->tr[i];
         }
     }
     c->wet_on = need ? 1.0f : 0.0f;

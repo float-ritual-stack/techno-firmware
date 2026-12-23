@@ -14,7 +14,7 @@ enum { KV_KICK, KV_BASS, KV_RUBBER, KV_MURK, KV_RUMBLE, KV_GRAIN, KV_PING, KV_DR
 static const k_voice K_VOICE[KV_N] = {
     { "KICK", "A sine that falls, a grain of noise on its front", sizeof(kv_kick), {
         { "TOP", "HZ", 48, 400, 150, 0, "WHERE ITS FALL STARTS" },
-        { "REST", "HZ", 32, 70, 45, 0, "THE NOTE IT LANDS ON" },
+        { "TUNE", "HZ", 32, 70, 45, 0, "THE NOTE THE KICK LANDS ON" },
         { "DROP", "MS", 4, 200, 30, 0, "HOW SLOWLY IT GETS THERE" },
         { "HOLD", "MS", 0, 200, 0, 0, "HOW LONG IT STAYS FULL BEFORE IT FADES" },
         { "LENGTH", "MS", 60, 1500, 600, 0, "HOW LONG IT TAKES TO FADE" },

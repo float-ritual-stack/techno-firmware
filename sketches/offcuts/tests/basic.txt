@@ -314,14 +314,9 @@ expect moves 4
 key b8 up
 key b9 down
 wait 900
-expect moves 8
-shot under.png
-key b9 up
-key b10 down
-wait 900
 expect moves 16
 shot only.png
-key b10 up
+key b9 up
 wait 100
 expect moves 0
 # reels: PRESET, SAVE and a white key, SAVE twice to keep
@@ -356,5 +351,43 @@ shot stopped.png
 tap PLAY
 wait 1500
 expect stopped 0
+# the kick: its key, and its tune on K2; and the groove on black key 11, down and up again
+tap HOME
+wait 200
+tapkey b0
+wait 300
+expect lane 1
+shot kick.png
+turn K2 4
+wait 200
+shot kick-tune.png
+expect KICK.TUNE 50
+tap ENV
+wait 5000
+shot kick-more.png
+expect editor 0
+expect in 4
+tapkey b10
+wait 500
+expect groove 1
+shot groove-down.png
+wait 30000
+expect groove 2
+expect in 3
+shot groove.png
+tap HOME
+wait 100
+tap HOME
+wait 100
+tap HOME
+wait 100
+tap HOME
+wait 300
+shot groove-keys.png
+tapkey b10
+wait 300
+expect groove 3
+wait 20000
+expect groove 0
 expect clips 0
 expect bad 0

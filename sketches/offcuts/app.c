@@ -6,7 +6,8 @@
  *   ENV sound  ARP tie  SEL bin  LFO drift  SEQ pattern  FX echo, room, head  GLO tempo, key  EDIT the editor
  *   ALGO, BLACK 1-6   which lane, and its dials; the same black key again: out, or back in
  *   WHITE KEYS    that lane's sixteen 16ths: a hit out, or in
- *   BLACK 7-11    held: stutter, faster, backwards, under water, only this lane and the floor
+ *   BLACK 7-10    held: stutter, faster, backwards, only this lane and the floor
+ *   BLACK 11      the groove: down to the kick, a sub, its rumble and clicks; again: the rest comes back, one at a time
  *   PRESET        the reels. SAVE: white keys play one; SAVE again: white 9-16 keep one
  *   REC           the editor on, off. OCT-: take its last cut back. OCT+: the next one now. PLAY: stop, start on the one
  * Two contexts, as in sketches/common/sk_app.c: app_frame asks (a queue), app_render does it at its block's start.
@@ -21,7 +22,7 @@ static sk_core core;                     /* the audio interrupt's; the main loop
 static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
 static float sk_buf[2u * APP_BLOCK];
 
-enum { Q_SET, Q_STEP, Q_IN, Q_OUT, Q_MOVE, Q_EDITOR, Q_NOW, Q_UNDO, Q_STOP, Q_LOAD, Q_KEEP };
+enum { Q_SET, Q_STEP, Q_IN, Q_OUT, Q_MOVE, Q_EDITOR, Q_NOW, Q_UNDO, Q_STOP, Q_LOAD, Q_KEEP, Q_GROOVE };
 #define NQ 32u
 static volatile struct { uint8_t what, a; int16_t b, v; } q_do[NQ];
 static volatile uint32_t q_in, q_out;
@@ -50,8 +51,8 @@ static const page_t PAGE[] = {
     { S_HOME, "LET THEM WANDER", "HOW FAR EACH ONE MOVES BY ITSELF", { G_MOVE, G_MOVE + 1, G_MOVE + 2, G_MOVE + 3 } },
     { S_HOME, "HOW THEY WANDER", "SLOW WAVES, THE KICK, OR THE AUTO CHANGES", { G_MBARS, G_MSHAPE, G_APART, -1 } },
     { S_HOME, "THE KEYS", "WHAT EVERY KEY DOES", { -1, -1, -1, -1 } },   /* a map: draw_keys() */
-    { S_ENV, "THE SOUND", "WHAT THIS SOUND IS MADE OF", { L(L_V), L(L_V + 1), L(L_V + 2), L(L_V + 3) } },
-    { S_ENV, "MORE OF IT", "THE OTHER HALF OF ITS SOUND", { L(L_V + 4), L(L_V + 5), L(L_V + 6), L(L_V + 7) } },
+    { S_ENV, "TUNE IT", "WHAT THIS SOUND IS MADE OF", { L(L_V), L(L_V + 1), L(L_V + 2), L(L_V + 3) } },
+    { S_ENV, "TUNE IT MORE", "THE OTHER HALF OF ITS SOUND", { L(L_V + 4), L(L_V + 5), L(L_V + 6), L(L_V + 7) } },
     { S_ARP, "TIED TO", "THIS SOUND FOLLOWS ANOTHER ONE", { L(L_TIE), L(L_TO), L(L_OPENS), L(L_PUSH) } },
     { S_SEL, "PICK A SOUND", "WHICH SOUND, WHICH PATTERN, HOW LOUD", { L(L_CUT), L(L_PHRASE), L(L_LEVEL), L(L_HITS) } },
     { S_SEL, "HOW IT SITS", "HOW MUCH RINGS ON, HOW EXACT IT IS", { L(L_SEND), L(L_ROOM), L(L_LOOSE), L(L_SPLIT) } },
@@ -144,6 +145,7 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         case Q_MOVE: core.solo = (uint8_t)b; oc_move(&core, (uint32_t)a); break;
         case Q_EDITOR: oc_editor(&core, a); break;
         case Q_NOW: oc_edit_now(&core); break;
+        case Q_GROOVE: oc_groove(&core, a); break;
         case Q_UNDO: oc_undo(&core); break;
         case Q_STOP: oc_stop(&core, a); break;
         case Q_LOAD: oc_load(&core, &loading); break;
@@ -257,6 +259,8 @@ static int lane_id(int k) { return k >= 100 ? OC_ID(ui.lane, k - 100) : k; }
 static int on_lane(void) { return PAGE[ui.page].k[0] >= 100; }
 static int keys_page(void) { return PAGE[ui.page].k[0] < 0; }
 static const char *cut_name(int l) { return K_CUT[oc_cut_of(&core, l)].name; }
+/* the same, where a hand asks: the kick is called the kick (lf1m, 2026-12-23: "cant figure out where to like, just tune the sound of the kick") */
+static const char *called(int l) { return l ? cut_name(l) : "THE KICK"; }
 
 /* the value as the core has it, or as it will when it has heard the last thing asked of it */
 static int val(int id) { return id == ui.asked_id && q_out - ui.asked_q >= 0x80000000u ? ui.asked_v : core.st.v[id]; }
@@ -366,7 +370,7 @@ static char *lane_words(char *t, const char *name, int l, int plays)
 }
 static void note_lane(int l, int plays)
 {
-    lane_words(ui.note, cut_name(l), l, plays);
+    lane_words(ui.note, called(l), l, plays);
     ui.note_at = plat_ms();
     ui.redraw = 1;
     app_say(ui.note, "");
@@ -645,12 +649,14 @@ static void turn(int k, int32_t e)
 /* ---------------------------------------------------- what every key does ---
  * lf1m, 2026-12-23: "can we update the ui of the synth keys to show wahts what". One table of words for both places: the page THE KEYS on
  * the FM-1's own screen (draw_keys), and the keys as the emulator's page draws them (web_labels, sketches/common/web/emu/app.js) */
-static const char *const HOLD_KEY[5] = { "STUTTER", "FASTER", "REVERSE", "MUFFLE", "SOLO" };   /* the black keys 7 to 11, while they are held */
+static const char *const HOLD_KEY[5] = { "STUTTER", "FASTER", "REVERSE", "SOLO", "GROOVE" };   /* the black keys 7 to 10, while they are held, and 11, which is pressed */
+#define K_GROOVE 10
+static const uint8_t HELD_IS[4] = { MV_EIGHTH, MV_SIXTEENTH, MV_BACK, MV_ONLY };
 static const uint8_t BTN_AT[14] = { B_HOME, B_SEL, B_ENV, B_SEQ, B_ARP, B_LFO, B_FX, B_GLO, B_EDIT, B_REC, B_OCTDN, B_OCTUP, B_SAVE, B_PLAY };
 static const char *const BTN_IS[14] = { "HOME", "SEL", "ENV", "SEQ", "ARP", "LFO", "FX", "GLO", "EDIT", "REC", "OCT-", "OCT+", "SAVE", "PLAY" };
 static const char *btn_says(int i)
 {
-    static const char *const SAYS[14] = { "BIG FOUR", "PICK", "SHAPE", "LOOP", "FOLLOW", "DRIFT", "ECHO", "TEMPO", "AUTO", "", "UNDO", "CHANGE", "OR LOAD", "STOP" };
+    static const char *const SAYS[14] = { "BIG FOUR", "PICK", "TUNE", "LOOP", "FOLLOW", "DRIFT", "ECHO", "TEMPO", "AUTO", "", "UNDO", "CHANGE", "OR LOAD", "STOP" };
     return BTN_AT[i] == B_REC ? (core.ed_on ? "AUTO: ON" : "AUTO: OFF") : BTN_AT[i] == B_PLAY && core.stopped ? "START" : SAYS[i];
 }
 
@@ -687,8 +693,8 @@ const char *web_labels(void)
         *b++ = '\n';
     }
     for (i = 0; i < 11; i++) {
-        b = put_who(b, 'k', i, i < OC_LANES ? i == ui.lane && on_lane() ? 2 : (int)(core.st.in >> i & 1u) : 1);
-        b = i < OC_LANES ? put_s(put_split(b, cut_name(i)), core.st.in >> i & 1u ? "|ON" : "|OFF") : put_s(put_s(b, "HOLD|"), HOLD_KEY[i - OC_LANES]);
+        b = put_who(b, 'k', i, i < OC_LANES ? i == ui.lane && on_lane() ? 2 : (int)(core.st.in >> i & 1u) : i == K_GROOVE ? oc_grooves(&core) : 1);
+        b = i < OC_LANES ? put_s(put_split(b, i ? cut_name(i) : "KICK"), core.st.in >> i & 1u ? "|ON" : "|OFF") : i == K_GROOVE ? put_s(b, oc_grooves(&core) ? "GROOVE|ON" : "GROOVE|OFF") : put_s(put_s(b, "HOLD|"), HOLD_KEY[i - OC_LANES]);
         *b++ = '\n';
     }
     for (i = 0; i < 13; i++)             /* (PLAY STOP says so itself) */
@@ -737,7 +743,7 @@ static void lights(void)
             dim |= 1u << BLACK[k];
     }
     for (k = 6; k < 11; k++) {
-        if (core.mv >> (k - 6) & 1u)
+        if (k == K_GROOVE ? oc_grooves(&core) : (int)(core.mv & HELD_IS[k - 6]))
             keys |= 1u << BLACK[k];
         else
             dim |= 1u << BLACK[k];
@@ -748,7 +754,7 @@ static void lights(void)
 static void input(void)
 {
     static const uint8_t WHITE[16] = PLAT_WHITE_KEYS, BLACK[11] = PLAT_BLACK_KEYS;
-    static const char *const MOVE[5] = { "HELD: STUTTER", "HELD: STUTTER, TWICE AS FAST", "HELD: BACKWARDS", "HELD: UNDER WATER", "HELD: ONLY THIS AND THE KICK" };
+    static const char *const MOVE[4] = { "HELD: STUTTER", "HELD: STUTTER, TWICE AS FAST", "HELD: BACKWARDS", "HELD: ONLY THIS AND THE KICK" };
     uint32_t btn = plat_buttons(), keys = plat_keys(), hit = btn & ~ui.btn, down = keys & ~ui.keys, mv = 0;
     int32_t e;
     int k, any = 0;
@@ -768,7 +774,7 @@ static void input(void)
                 reel(k);
             else {
                 ask(Q_STEP, ui.lane, k, 0);
-                put_s(put_n(put_s(put_s(ui.note, cut_name(ui.lane)), ": STEP "), k + 1, 0), ui.tape[ui.lane][k].c == 1 ? " OFF" : " ON");
+                put_s(put_n(put_s(put_s(ui.note, called(ui.lane)), ": STEP "), k + 1, 0), ui.tape[ui.lane][k].c == 1 ? " OFF" : " ON");
                 ui.note_at = plat_ms();
                 ui.redraw = 1;
             }
@@ -784,9 +790,14 @@ static void input(void)
                 lane(k);
             any = 1;
         }
-    for (k = 6; k < 11; k++) {
+    if (down >> BLACK[K_GROOVE] & 1u) {
+        ask(Q_GROOVE, !oc_grooves(&core), 0, 0);
+        note(oc_grooves(&core) ? "THE REST COMES BACK, ONE AT A TIME" : "DOWN TO KICK, SUB, RUMBLE AND CLICKS", "");
+        any = 1;
+    }
+    for (k = 6; k < K_GROOVE; k++) {
         if (keys >> BLACK[k] & 1u)
-            mv |= 1u << (k - 6);
+            mv |= HELD_IS[k - 6];
         if (down >> BLACK[k] & 1u) {
             note(MOVE[k - 6], "");
             any = 1;
@@ -1042,7 +1053,11 @@ static void put_next(char *t)            /* "IN 3 BARS: DRIP GOES OUT" */
 {
     int left = (int)(core.ed_bar - (core.g16 >> 4));
     char *b = t;
-    if (!core.ed_on) {
+    if (!core.stopped && core.gr == GR_STAY && (left > 3 || core.will.op == E_NONE)) {
+        put_s(t, "THE GROOVE.  BLACK KEY 11: BUILD IT UP");
+        return;
+    }
+    if (!core.ed_on && !core.gr) {
         put_s(t, "AUTO CHANGES OFF.  REC TURNS THEM ON");
         return;
     }
@@ -1065,11 +1080,11 @@ static void draw_foot(void)              /* one line under the whole tape */
     } else if (ui.note[0])
         cv_text(X0, 1, &FONT_XS, ui.note, CREAM);
     else {
-        static const char *const HINT[3] = { "TURN SELECT TO SEE EVERY PAGE", "BLACK KEYS 1 TO 6: PICK A SOUND", "PRESS HOME FOR THE FOUR BIG DIALS" };
+        static const char *const HINT[5] = { "TURN SELECT TO SEE EVERY PAGE", "BLACK KEYS 1 TO 6: PICK A SOUND", "TUNE THE KICK: BLACK KEY 1, THEN K2", "BLACK KEY 11: DOWN TO THE GROOVE", "PRESS HOME FOR THE FOUR BIG DIALS" };
         uint32_t s = plat_ms() / 4000u;
         put_next(t);
         if (!ui.touched_at && s & 1u)    /* until somebody has touched it: where to begin, every other line */
-            put_s(t, HINT[(s >> 1) % 3u]);
+            put_s(t, HINT[(s >> 1) % 5u]);
         cv_text(X0, 1, &FONT_XS, t, core.ed_on ? CREAM : SAND);
     }
     cv_blit(0, 224);
@@ -1106,8 +1121,10 @@ static void draw_head(void)
     cv_text(X0 + x + 7, 0, &FONT_B, ui.save == 1 ? "LOAD A REEL" : ui.save ? "SAVE THIS ONE" : g->name, CREAM);
     if (!ui.save && on_lane()) {         /* whose dials these are */
         const k_cut *k = &K_CUT[oc_cut_of(&core, ui.lane)];
-        x = 232 - text_w(&FONT_XS, k->name);
-        cv_text(x, 2, &FONT_XS, k->name, CREAM);
+        char who[24];
+        put_s(put_s(who, ui.lane ? "" : "KICK: "), k->name);
+        x = 232 - text_w(&FONT_XS, who);
+        cv_text(x, 2, &FONT_XS, who, CREAM);
         cv_rect(x - 10, 5, 6, 8, shade(k, 1.0f));
     }
     if (ui.save)
@@ -1301,7 +1318,7 @@ static void draw_keys(void)              /* THE KEYS: all of them, and they do i
     for (i = 0; i < OC_LANES; i++) {
         int32_t x = X0 + 76 * (i % 3), y = 19 + 19 * (i / 3);
         int on = (int)(core.st.in >> i & 1u);
-        const char *n = cut_name(i);
+        const char *n = i ? cut_name(i) : "KICK";
         if (i == ui.lane)
             cv_rect(x - 2, y - 2, 76, 19, CREAM);
         cv_rect(x, y, 73, 15, on ? strip(&K_CUT[oc_cut_of(&core, i)], 0.35f) : GROUND);
@@ -1309,12 +1326,12 @@ static void draw_keys(void)              /* THE KEYS: all of them, and they do i
         cv_text(x + 3, y, &FONT_T, t, on ? CREAM : SAND);
         cv_text(x + 10, y, &FONT_T, n, on ? CREAM : SAND);
     }
-    cv_text(X0, 59, &FONT_XS, "BLACK, HELD:", SAND);
+    cv_text(X0, 59, &FONT_XS, "BLACK, HOLD:", SAND);
     for (i = 0; i < 5; i++) {
         put_s(put_s(put_n(t, 7 + i, 0), " "), HOLD_KEY[i]);
-        cv_text(X0 + 76 * ((i + 1) % 3), 60 + 15 * ((i + 1) / 3), &FONT_T, t, core.mv >> i & 1u ? SUN : CREAM);
+        cv_text(X0 + 76 * ((i + 1) % 3), 60 + 15 * ((i + 1) / 3), &FONT_T, t, (i == 4 ? oc_grooves(&core) : (int)(core.mv & HELD_IS[i])) ? SUN : CREAM);
     }
-    put_s(put_s(t, "WHITE: THE 16 STEPS OF "), cut_name(ui.lane));
+    put_s(put_s(t, "WHITE: THE 16 STEPS OF "), called(ui.lane));
     cv_text(X0, 95, &FONT_XS, t, SAND);
     for (i = 0; i < 16; i++)
         cv_rect(X0 + 14 * i, 112, 12, 13, ui.tape[ui.lane][i].c == 1 ? (int)(core.lane[ui.lane].at & 15u) == i ? CREAM : SUN : RIM);
@@ -1446,6 +1463,7 @@ void app_frame(void)
 static const char *const LONGEST[] = {   /* of what wake() and quiet() say, which is one line */
     "HEARD WHEN THIS SOUND NEXT STARTS", "ONE LONG SOUND: IT HAS NO HITS FOR THIS", "NO SLIDES HERE.  TRY PATTERN STRETCHED",
     "NO DIALS HERE.  TURN SELECT FOR MORE PAGES", "BLACK 1 TO 6: A SOUND.  AGAIN: ON, OFF", "AUTO CHANGES OFF.  REC TURNS THEM ON", "AUTO CHANGES ON.  REC TURNS THEM OFF", "PRESS WHITE KEY 9 TO 16.  SAVE: CANCEL",
+    "THE GROOVE.  BLACK KEY 11: BUILD IT UP", "DOWN TO KICK, SUB, RUMBLE AND CLICKS", "TUNE THE KICK: BLACK KEY 1, THEN K2",
     "NOTHING DRIFTED: SOMETHING DOES NOW", "ITS HITS WERE GONE: THEY ARE BACK", "FAR WAS AT DRY: IT IS BACK IN THE MIDDLE", "SHAPE WAS STRAIGHT: IT IS SLANT NOW",
 };
 int app_expect(const char *what, int *got)
@@ -1474,6 +1492,7 @@ int app_expect(const char *what, int *got)
         *got = n;
     } else if (!strcmp(what, "edits")) *got = (int)core.did_n;
     else if (!strcmp(what, "editor")) *got = core.ed_on;
+    else if (!strcmp(what, "groove")) *got = core.gr;
     else if (!strcmp(what, "stopped")) *got = core.stopped;
     else if (!strcmp(what, "moves")) *got = (int)core.mv;
     else if (!strcmp(what, "full")) *got = ui.full;
@@ -1509,7 +1528,7 @@ int app_expect(const char *what, int *got)
             lane_words(t, K_CUT[l].name, K_CUT[l].lane, 1); WIDE(&FONT_XS, 230);
             lane_words(t, K_CUT[l].name, K_CUT[l].lane, 0); WIDE(&FONT_XS, 230);
             put_s(put_s(t, K_CUT[l].name), ": STEP 16 OFF"); WIDE(&FONT_XS, 230);
-            put_s(put_s(t, "WHITE: THE 16 STEPS OF "), K_CUT[l].name); WIDE(&FONT_XS, 230);
+            put_s(put_s(t, "WHITE: THE 16 STEPS OF "), K_CUT[l].lane ? K_CUT[l].name : "THE KICK"); WIDE(&FONT_XS, 230);
             put_s(t, K_CUT[l].name); WIDE(&FONT_T, 63);
             put_s(put_s(put_s(t, "IN 32 BARS: "), K_CUT[l].name), " OFF, VOICE ON"); WIDE(&FONT_XS, 230);
             put_s(put_s(put_s(t, "IN 32 BARS: "), K_CUT[l].name), " LOOPS IN 12 STEPS"); WIDE(&FONT_XS, 230);
