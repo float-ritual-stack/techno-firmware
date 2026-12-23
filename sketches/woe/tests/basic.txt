@@ -75,6 +75,54 @@ tap OCT+
 tap OCT+
 wait 50
 expect page 0
+# HOME held: the art and the row alone; a knob and a key still work there; held again, tapped, or another page: the controls again
+press HOME
+wait 500
+expect bare 0
+wait 400
+expect bare 1
+release HOME
+wait 100
+expect bare 1
+expect map 0
+wait 2000
+shot bare.png
+turn K3 1
+wait 50
+expect bare 1
+shot bareturn.png
+turn K3 -1
+wait 2000
+tapkey w5
+wait 50
+expect bare 1
+tapkey w5
+press HOME
+wait 900
+release HOME
+wait 50
+expect bare 0
+expect map 0
+press HOME
+wait 900
+release HOME
+tap HOME
+wait 50
+expect bare 0
+expect map 0
+tap ENV
+press HOME
+wait 50
+expect page 0
+wait 900
+expect bare 1
+release HOME
+tap ENV
+wait 50
+expect bare 0
+expect page 1
+tap HOME
+wait 50
 # HOME again: what every button is, every knob and key, and the art again; another button leaves it
 tap HOME
 wait 50
