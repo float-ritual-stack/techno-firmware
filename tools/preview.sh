@@ -63,6 +63,7 @@ small{color:#8b96a1}'
     echo "<!doctype html><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
     echo "<title>TIME MACHINE // FM-1</title><style>$CSS</style>"
     echo "<h1>TIME MACHINE // FM-1</h1><p><small>working tree at $COMMIT, published $(date '+%Y-%m-%d %H:%M %Z')</small></p>"
+    echo "<a class=big href='toys/'>All the toys<br><small>every sketch, instrument and visual thing, on one page</small></a>"
     echo "<a class=big href='emu/'>Play it: the firmware in the browser<br><small>the same app as on the FM-1; click once for sound; HOME, SEL, LFO, SEQ and FX are pages, the keys send agents</small></a>"
     echo "<a class=big href='listen/'>Listen: renders<br><small>mp3, spectrogram and the measured report per commit</small></a>"
     echo "<a class=big href='guide/'>Music Feels Wrong: the field guide<br><small>symptom, word, what to turn; Wrong and Better played live in the browser; how the arranger answers it</small></a>"

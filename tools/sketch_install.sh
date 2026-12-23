@@ -30,7 +30,7 @@ URL=https://bbs.floatbbs.net/tm/sketch
 rm -rf "$R"
 mkdir -p "$R"
 find "$B" -maxdepth 1 -type f -exec cp -p {} "$R/" \;
-for d in tests web; do [ -d "$B/$d" ] && cp -pr "$B/$d" "$R/"; done
+for d in tests web $(cat "sketches/$S/SCENES" 2>/dev/null); do [ -d "$B/$d" ] && cp -pr "$B/$d" "$R/"; done
 
 # the screenshot: the host simulator's screen after four seconds (its shots are 240 x 240, square, as a release wants)
 mkdir -p "$R/shot"

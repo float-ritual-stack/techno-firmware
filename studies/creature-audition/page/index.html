@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Creature audition</title>
+<meta name="claude:search" content="A listening page for eight synthetic creature voices played over the same techno kick and sub. Tap a voice to switch to it without losing your place in the loop, and turn the kick off to hear it alone. Dark oxblood page with a spectrogram strip for each voice. An A/B sound comparison, also known as a sound audition or listening test.">
+<link href="https://fonts.googleapis.com/css2?family=Familjen+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--bg:#1d0e12;--deep:#13090c;--ink:#eee2c4;--dim:#bfa995;--hot:#d3dc45}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 "Familjen Grotesk",system-ui,sans-serif;overflow-x:clip}
+main,.bar>div{max-width:1100px;margin:auto;padding-inline:max(16px,4vw)}
+h1{font-size:clamp(34px,6vw,52px);line-height:1.05;margin:36px 0 12px}
+h2{font-size:25px;line-height:1.15;margin:44px 0 6px}
+p{max-width:66ch;margin:0 0 12px}.dim{color:var(--dim)}
+.bar{position:sticky;top:0;z-index:2;background:var(--deep)}
+.bar>div{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding-block:10px}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-align:left}
+button:focus-visible{outline:3px solid var(--hot);outline-offset:2px}
+.bar button{min-height:44px;padding:0 18px;border:2px solid var(--dim);border-radius:6px;font-weight:700}
+#play{background:var(--hot);border-color:var(--hot);color:#16130a;min-width:92px;text-align:center}
+#kick[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:#1d0e12}
+#now{flex:1 1 170px;font-size:16px}
+.v{display:block;width:100%;padding:12px 0 18px;border-radius:4px}
+.v b{font-size:21px;display:block;line-height:1.25}
+.v span{display:block;color:var(--dim);max-width:70ch}
+.v i{display:block;position:relative;height:84px;margin-top:9px;background:var(--deep) center/100% 100%;opacity:.55;overflow:hidden}
+.v[aria-pressed=true] i{opacity:1;box-shadow:0 0 0 3px var(--hot)}
+.v[aria-pressed=true] b{color:var(--hot)}
+.v u{position:absolute;inset:0 auto 0 0;width:2px;background:var(--hot);display:none}
+.v[aria-pressed=true] u{display:block}
+footer{background:var(--deep);margin-top:48px;padding:28px 0 40px}
+a{color:var(--ink)}
+</style></head><body>
+<div class="bar"><div><button id="play">Play</button><button id="kick" aria-pressed="true">Kick on</button><div id="now" role="status">CHITIN, leashed</div></div></div>
+<main>
+<h1>Which body does the creature get?</h1>
+<p>Everything here except feral CHITIN plays the same performance: CHITIN's own clicks, timing and stresses, handed to a different voice. Tap one and it swaps in at the same spot in the bar.</p>
+<div id="refs"><h2>What you already have</h2></div>
+<div id="new"><h2>Built from Felucca's engines</h2></div>
+</main>
+<footer><main>
+<p>All eight are matched to CHITIN's loudness within 0.1 LU, at 122 BPM over LOW BLOW's kick and sub, 16 bars looping. All of them sit behind CHITIN’s distance filter and smear, and all but the feral one duck from each kick the same way. Turning the kick off also turns the voice up 6 dB. The strips show pitch from 150 Hz at the bottom to 6 kHz at the top.</p>
+<p class="dim">FETCH's creature is played hit by hit here, without the echo it has in FETCH. The new voices were tuned from measurements, and nobody had listened to them when this page was made.</p>
+<p class="dim">NOISE and PHASE are from <a href="https://github.com/hugelton/Felucca-Engines">Felucca-Engines</a>, MIT, © 2026 Leo Kuroshita, Hügelton Instruments.</p>
+</main></footer>
+<script>
+{
+const V=[
+['chitin','CHITIN, leashed','The one from the sketch, LEASH at 0.7. Clicks on a wet interior.','refs'],
+['feral','CHITIN, feral','The angry gnome, unleashed. Same creature, its own timing, ignoring the kick.','refs'],
+['fetch','FETCH’s creature','The rubbery one, playing CHITIN’s part.','refs'],
+['legs','Dust legs','NOISE in DUST mode. Each click is a pinch of random impulses through a narrow ring, then it crumbles.','new'],
+['nest','Nest','NOISE in DUST mode, three crackles that never stop. The clicks stir them up and they settle again.','new'],
+['strangler','Balloon-dog strangler','PHASE with ring mod and the wavefolder. One throat that sticks, slips and drags between notes, and chokes off at the next kick.','new'],
+['purr','Purr','PHASE again, low and held, fluttering about 22 times a second with a mouth that opens and shuts.','new'],
+['beast','Legs with a throat','Dust legs doing the walking, with the strangler only on some phrase endings.','new']];
+const $=i=>document.getElementById(i),BAR=5422*16/44100,LS=2*BAR,LEN=16*BAR,buf={},gain={},wait={};
+let cur='chitin',ctx,t0=0,on=false,kick=true;
+for(const [id,name,txt,where] of V){
+ const b=document.createElement('button');b.className='v';b.id='v-'+id;b.setAttribute('aria-pressed',id===cur);
+ b.innerHTML=`<b>${name}</b><span>${txt}</span><i style="background-image:url(${id}.png)"><u></u></i>`;
+ b.onclick=()=>{pick(id);if(!on)toggle()};$(where).append(b);
+}
+const name=id=>V.find(v=>v[0]===id)[1];
+function load(id){return wait[id]??=(async()=>{
+ const r=await fetch(id+'.mp3');if(!r.ok)throw Error(r.status);
+ buf[id]=await ctx.decodeAudioData(await r.arrayBuffer());
+ const s=ctx.createBufferSource(),g=gain[id]=ctx.createGain();
+ s.buffer=buf[id];s.loop=true;s.loopStart=LS;s.loopEnd=LS+LEN;g.gain.value=0;s.connect(g).connect(ctx.destination);
+ const at=ctx.currentTime+.05;s.start(at,LS+((at-t0)%LEN+LEN)%LEN);mix();
+})().catch(e=>{delete wait[id];$('now').textContent='Could not load '+(id==='floor'?'the kick':name(id))+'. Tap it again.';throw e})}
+function mix(){for(const id in gain)gain[id].gain.setTargetAtTime(id==='floor'?(kick?.8:0):(id===cur?.8*(kick?1:2):0),ctx.currentTime,.006)}
+function say(){$('now').textContent=name(cur)+(ctx&&!buf[cur]?', loading…':kick?', over the kick':', alone')}
+function pick(id){cur=id;for(const v of V)$('v-'+v[0]).setAttribute('aria-pressed',v[0]===id);if(ctx){mix();load(id).then(say,()=>{})}say()}
+async function toggle(){
+ if(!ctx){ctx=new (window.AudioContext||webkitAudioContext)();t0=ctx.currentTime;on=true;$('play').textContent='Pause';say();ctx.resume();
+  try{await Promise.all([load('floor'),load(cur)]);say();for(const v of V)await load(v[0])}catch{}
+  return}
+ on=!on;$('play').textContent=on?'Pause':'Play';on?ctx.resume():ctx.suspend();
+}
+$('play').onclick=toggle;
+$('kick').onclick=()=>{kick=!kick;$('kick').setAttribute('aria-pressed',kick);$('kick').textContent=kick?'Kick on':'Kick off';if(ctx)mix();say()};
+const heads=Object.fromEntries(V.map(v=>[v[0],document.querySelector('#v-'+v[0]+' u')]));
+(function tick(){if(on)heads[cur].style.left=((ctx.currentTime-t0)%LEN)/LEN*100+'%';requestAnimationFrame(tick)})();
+}
+</script></body></html>

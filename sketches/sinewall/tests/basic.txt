@@ -1,0 +1,125 @@
+# SINE WALL in the host simulator (make sketch S=sinewall): it opens on the picture, a hand brings the values up, the keys are the
+# columns, a sound a hand is on comes in, ARP fades one out, REC lets go of what was turned, a sound is kept, nothing clips.
+wait 1500
+expect sound 1
+expect bare 1
+expect at 1
+expect changed 0
+expect tempo 120
+expect reach 103
+shot bare-start.png
+# SELECT: a page of the BUZZ comes up; it is out, and a turn brings it in at once
+expect in 0
+turn K1 4
+wait 2500
+expect bare 0
+expect in 100
+expect buzz.ring 278
+shot buzz.png
+tap SEL
+wait 50
+shot wall.png
+tap SEL
+tap SEL
+tap SEL
+tap SEL
+wait 50
+shot click.png
+# its columns, by the keys: the pattern is the hand's from the first press, and HITS gives it back
+tapkey w1
+wait 100
+expect edited 1
+shot columns.png
+turn K1 1
+wait 100
+expect click.columns 0
+expect click.hits 6
+# the line
+tap LFO
+wait 50
+shot line-none.png
+turn K2 30
+wait 200
+shot line.png
+# the tides
+tap SEQ
+wait 50
+shot tides.png
+turn K2 1
+wait 50
+expect buzz.tide 41
+tapkey w8
+wait 200
+expect bar 33
+shot tides2.png
+tap SEQ
+wait 50
+shot apart.png
+tap SEQ
+wait 50
+shot fade.png
+tap GLO
+wait 50
+shot all.png
+tap GLO
+wait 50
+shot changed.png
+# ALGO goes by bars; PLAY holds them
+tap HOME
+turn ALGO 3
+wait 50
+expect bar 36
+tap PLAY
+wait 5000
+expect bar 36
+tap PLAY
+wait 2200
+expect bar 37
+# REC: what is turned meanwhile is only for now
+turn SELECT 1
+press REC
+wait 100
+turn K1 10
+wait 1500
+expect buzz.ring 298
+shot break.png
+release REC
+wait 100
+expect buzz.ring 278
+# ARP: out, by the bar
+tap ARP
+wait 200
+expect out 8
+wait 9000
+tap ARP
+wait 50
+expect out 0
+tap EDIT
+wait 50
+expect heard 8
+tap EDIT
+wait 50
+expect heard 63
+# the black keys: another sound, and back; keeping one
+tapkey b1
+wait 200
+expect tempo 96
+expect at 2
+tapkey b1
+wait 200
+expect tempo 120
+tap SAVE
+wait 50
+shot save.png
+tapkey b6
+wait 50
+expect at 7
+# left alone, the picture has the screen again
+wait 8000
+expect bare 1
+shot bare.png
+turn ALGO 10
+wait 9000
+shot bare2.png
+expect clips 0
+expect bad 0

@@ -1,0 +1,287 @@
+# NOCTURNAL in the host simulator (make sketch S=nocturnal): the insects are there first, a white key brings a layer in, sends it
+# away and hands it back, each page button has its page, a night is walked to, kept over a power-off and gone back from, the
+# picture takes the screen when nobody's hands are on it, every value can be reached, nothing clips.
+wait 2500
+expect sound 1
+expect reach 198
+expect base 0
+expect changed 0
+expect here 1
+expect here.insects 100
+shot home.png
+# a tap: in, and yours; again: out; held: the tide's
+tapkey w4
+expect wall.in 2
+wait 2500
+expect here.wall 100
+expect layer 5
+shot wall.png
+tapkey w4
+expect wall.in 0
+wait 2500
+expect here.wall 0
+key w4 down
+wait 900
+key w4 up
+wait 50
+expect wall.in 1
+# a dial of a layer that is away brings it in
+turn SELECT 1
+turn K1 5
+wait 50
+expect layer 6
+expect reach.level 110
+expect reach.in 2
+expect quiet 0
+shot turning.png
+# sent away by hand it stays away, and the dial says so
+tapkey w5
+turn K1 -5
+wait 50
+expect reach.in 0
+expect quiet 1
+shot away.png
+# the pages, each on its button
+# (the tide had brought the kick by now: a tap sends it away, another has it back)
+tapkey w1
+expect kick.in 0
+tapkey w1
+expect kick.in 2
+tap ENV
+turn K1 2
+wait 50
+expect kick.rest 43
+tap LFO
+turn K2 20
+wait 50
+expect kick.depth 20
+shot lfo.png
+tap FX
+turn K1 10
+turn K3 5
+wait 50
+expect kick.send 10
+expect echo 55
+tap GLO
+turn K1 -2
+wait 50
+expect tempo 122
+tap GLO
+turn K2 -2
+wait 50
+expect pace 6
+shot tide.png
+tap GLO
+wait 50
+expect evolve 50
+shot evolve.png
+turn K4 1
+wait 50
+tap GLO
+turn K4 5
+wait 50
+expect echo-blur 50
+tap GLO
+wait 50
+shot changed.png
+turn K1 3
+wait 50
+tap GLO
+turn K1 2
+wait 50
+expect tempo 126
+tap HOME
+turn ALGO -3
+wait 50
+expect crowd 6
+# spun, a dial's whole range is a flick or two
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+spin K2 4
+wait 16
+wait 100
+expect kick.start 600
+# alone
+tap EDIT
+wait 300
+expect solo 2
+turn SELECT 1
+wait 50
+expect solo 3
+tap EDIT
+wait 50
+expect solo 0
+# while a black key is held
+key b0 down
+wait 200
+expect hold 1
+shot drown.png
+key b0 up
+wait 50
+expect hold 0
+# the tide stands still, and has them all again
+tap PLAY
+wait 50
+expect night 0
+tap PLAY
+wait 50
+expect night 1
+expect kick.in 1
+# keep it, walk on, go back
+tap SAVE
+wait 50
+shot keep.png
+tapkey w15
+wait 50
+expect at 16
+expect edited 0
+turn PRESET 1
+wait 50
+expect base 1
+expect tempo 118
+expect at 10
+tapkey b10
+wait 50
+expect at 16
+expect tempo 126
+expect crowd 6
+tapkey w12
+wait 50
+expect base 2
+expect tempo 84
+# nothing on these
+tap ARP
+tapkey b5
+wait 100
+# nobody's hands
+wait 13000
+expect full 1
+shot full.png
+turn K1 1
+wait 50
+expect full 0
+# every night, all ten in it, loud
+tap PLAY
+tap PLAY
+tap PLAY
+tapkey w4
+tapkey w5
+tapkey w6
+tapkey w7
+tapkey w8
+tapkey w9
+wait 3000
+expect here 10
+turn PRESET 3
+wait 3000
+expect clips 0
+expect bad 0
+reboot
+wait 1500
+expect at 16
+expect crowd 6
+expect clips 0
+# left alone at a quick pace, it evolves: a few bars to a chapter, and it says so. A hand goes on from where a value stands
+tapkey w10
+tap GLO
+tap GLO
+tap GLO
+spin K1 40
+wait 100
+spin K2 -20
+wait 16
+spin K2 -20
+wait 16
+spin K2 -20
+wait 16
+spin K2 -20
+wait 16
+spin K2 -20
+wait 60
+spin K2 3
+wait 9000
+shot news1.png
+wait 9000
+shot news2.png
+wait 14000
+shot news3.png
+wait 9000
+shot news4.png
+wait 30000
+shot news5.png
+tap FX
+wait 100
+shot strayed.png
+expect clips 0
+expect bad 0
+expect chapters 8
+expect strayed 31
+# and another night starts as it is written
+turn PRESET 1
+wait 60
+expect strayed 0
+expect root 0
+# SEQ: a layer's loop. Hits are counted out of its length; the page stays when the hands have gone
+turn PRESET -6
+wait 60
+tapkey w6
+tap SEQ
+wait 100
+shot seq1.png
+turn K1 2
+turn K2 5
+turn K4 45
+wait 60
+expect tabla.loop 13
+expect tabla.hits 7
+shot seq2.png
+tap SEQ
+turn K1 2
+turn K2 30
+turn K3 3
+wait 60
+expect tabla.run 3
+expect tabla.split 30
+expect tabla.slip 3
+shot seq3.png
+tapkey w15
+wait 60
+tapkey w5
+tapkey w6
+tapkey w4
+tapkey w10
+wait 6000
+wait 9000
+shot seq4.png
+expect full 0
+tap HOME
+expect clips 0
+expect bad 0

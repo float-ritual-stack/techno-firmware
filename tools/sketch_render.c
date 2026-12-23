@@ -29,6 +29,10 @@
  *            of the whole (a WIDTH knob moves nothing else). Roughly the smallest level and timing changes a
  *            listener notices: a floor, not taste. check fails on any step that did not move. It also renders every
  *            knob with the others all at 0 and all at 1 and warns (does not fail) on a step that did not move there.
+ *            A sketch with values under its knobs (SK_DEEP) takes each by name in its unit (kick.start=300, or
+ *            kick.start=SEC:300), and check also puts each at its two ends and fails on one that does not move. One that
+ *            takes minutes to unfold says where these renders begin: SK_AUD_START(core), in its core.h;
+ *            one whose voices are far apart in level, whose value each is and that only that voice is heard: SK_AUD_ALONE(core, p)
  *   check    the same knob script (every knob jumping, some 3.7 s apart, for 60 s) rendered at blocks of 1, 64, 256
  *            and random: the same hash, or FAILED. No NaN or infinity and the peak under full scale (+-1.0) in every
  *            render the check makes. */
@@ -64,7 +68,22 @@ typedef struct {
     float k0[4];
     knob_ev ev[MAXEV];
     int nev;
+    int aud;                             /* an audibility render: from SK_AUD_START, where the sketch has one */
 } script;
+
+#ifdef SK_DEEP
+#define NVAL (SK_NK + SK_DEEP)           /* in a script, value p of SK_PAR is SK_NK + p */
+static void put(int k, float v)
+{
+    if (k < SK_NK)
+        sk_set(&core, k, v);
+    else
+        sk_deep(&core, k - SK_NK, (int)v);
+}
+#else
+#define NVAL SK_NK
+#define put(k, v) sk_set(&core, k, v)
+#endif
 
 static void script_init(script *s)
 {
@@ -93,10 +112,18 @@ static void run(const script *s, float *lr, uint64_t frames)
     sk_init(&core, s->seed, SK_MEM_FLOATS > 0 ? core_mem : NULL);
     for (k = 0; k < SK_NK; k++)
         sk_set(&core, k, s->k0[k]);
+#ifdef SK_AUD_START
+    if (s->aud)
+        SK_AUD_START(&core);
+#endif
+#ifdef SK_AUD_ALONE
+    if (s->aud > 1)
+        SK_AUD_ALONE(&core, s->aud - 1);
+#endif
     while (t < frames) {
         uint64_t n;
         while (e < s->nev && s->ev[e].t <= t) {
-            sk_set(&core, s->ev[e].k, s->ev[e].v);
+            put(s->ev[e].k, s->ev[e].v);
             e++;
         }
         if (s->block > 0)
@@ -365,9 +392,16 @@ static int audibility(uint32_t seed, double secs, int ctx, int print)
             int j;
             script_init(&s);
             s.seed = seed;
+            s.aud = 1 + k;               /* (value k is knob k) */
             for (j = 0; j < SK_NK; j++)
                 s.k0[j] = ctx == 0 ? SK_DEF[j] : ctx == 1 ? 0.0f : 1.0f;
             s.k0[k] = POS[p];
+#ifdef SK_DEEP
+            if (SK_PAR[k].need) {        /* (what would hide it out of the way, as for the values under the knobs) */
+                s.ev[s.nev].k = SK_NK + SK_PAR[k].need - 1;
+                s.ev[s.nev++].v = SK_PAR[k].need_use;
+            }
+#endif
             run(&s, lr, frames);
             measure(lr, frames, &m[p]);
             if (m[p].peak > g_peak) g_peak = m[p].peak;
@@ -411,6 +445,52 @@ static int audibility(uint32_t seed, double secs, int ctx, int print)
     free(lr);
     return dead;
 }
+
+#ifdef SK_DEEP
+/* every value under the knobs at its two ends, the rest at their defaults (and what would silence it out of the way) */
+static int deep_audibility(uint32_t seed, double secs)
+{
+    uint64_t frames = (uint64_t)(secs * SR);
+    float *lr = malloc(sizeof(float) * 2 * frames);
+    int p, e, dead = 0;
+    for (p = SK_NK; p < SK_DEEP; p++) {
+        const sk_par *q = &SK_PAR[p];
+        meas m[2];
+        step_d d;
+        for (e = 0; e < 2; e++) {
+            script s;
+            script_init(&s);
+            s.seed = seed;
+            s.aud = 1 + p;
+            {                            /* and what silences that one, as far back as it goes */
+                const sk_par *by = q;
+                int deep;
+                for (deep = 0; by->need && deep < 4; deep++) {
+                    s.ev[s.nev].k = SK_NK + by->need - 1;
+                    s.ev[s.nev++].v = by->need_use;
+                    by = &SK_PAR[by->need - 1];
+                }
+            }
+            s.ev[s.nev].k = SK_NK + p;
+            s.ev[s.nev++].v = e ? q->hi : q->lo;
+            run(&s, lr, frames);
+            measure(lr, frames, &m[e]);
+            if (m[e].peak > g_peak) g_peak = m[e].peak;
+            g_bad += m[e].bad;
+        }
+        d = compare(&m[0], &m[1]);
+        if (!d.moved) {
+            printf("  DEAD: %s from %d to %d does not move (rms %.1f, band %.1f, envelope %.1f dB)\n", q->name, q->lo, q->hi, d.d_rms,
+                   d.d_band, d.d_env);
+            dead++;
+        }
+        meas_free(&m[0]);
+        meas_free(&m[1]);
+    }
+    free(lr);
+    return dead;
+}
+#endif
 
 static void aud_header(double secs, int ctx)
 {
@@ -476,6 +556,11 @@ static int knob_of(const char *name, int len)
         if (i == len && !n[i])
             return k;
     }
+#ifdef SK_DEEP
+    for (k = SK_NK; k < SK_DEEP; k++)
+        if ((int)strlen(SK_PAR[k].name) == len && !strncmp(SK_PAR[k].name, name, (size_t)len))
+            return SK_NK + k;
+#endif
     return -1;
 }
 
@@ -499,12 +584,12 @@ static int parse(script *s, int argc, char **argv, double *aud, int *quick)
             *quick = atoi(eq + 1);
         else if ((k = knob_of(a, (int)(eq - a))) >= 0) {
             const char *c = strchr(eq + 1, ':');
-            if (!c)
+            if (!c && k < SK_NK)
                 s->k0[k] = (float)atof(eq + 1);
             else if (s->nev < MAXEV) {
-                s->ev[s->nev].t = (uint64_t)(atof(eq + 1) * SR + 0.5);
+                s->ev[s->nev].t = c ? (uint64_t)(atof(eq + 1) * SR + 0.5) : 0;
                 s->ev[s->nev].k = k;
-                s->ev[s->nev].v = (float)atof(c + 1);
+                s->ev[s->nev].v = (float)atof(c ? c + 1 : eq + 1);
                 s->nev++;
             }
         } else {
@@ -520,6 +605,15 @@ static int parse(script *s, int argc, char **argv, double *aud, int *quick)
     return 0;
 }
 
+static const char *ev_name(int k)
+{
+#ifdef SK_DEEP
+    if (k >= SK_NK)
+        return SK_PAR[k - SK_NK].name;
+#endif
+    return SK_KNOB[k];
+}
+
 static void report(const script *s, const meas *m, double secs)
 {
     int b, k, w;
@@ -530,7 +624,7 @@ static void report(const script *s, const meas *m, double secs)
         printf(" %s %.2f", SK_KNOB[k], s->k0[k]);
     printf("\n");
     for (k = 0; k < s->nev; k++)
-        printf("  at %.2f s: %s to %.2f\n", (double)s->ev[k].t / SR, SK_KNOB[s->ev[k].k], s->ev[k].v);
+        printf("  at %.2f s: %s to %.2f\n", (double)s->ev[k].t / SR, ev_name(s->ev[k].k), s->ev[k].v);
     printf("level: peak %.1f dBFS, rms %.1f dBFS, crest %.1f dB, side %s%.1f dB against the mid%s\n", db(m->peak * m->peak),
            m->rms, db(m->peak * m->peak) - m->rms, "", m->side < -100 ? -120.0 : m->side, m->side < -100 ? " (mono)" : "");
     if (m->bad)
@@ -554,13 +648,19 @@ static void det_script(script *s, uint32_t seed, double secs)
     int k = 0;
     script_init(s);
     s->seed = seed;
-    for (t = 1.3; t < secs && s->nev < MAXEV; t += 3.7) {
+    for (t = 1.3; t < secs && s->nev < MAXEV; t += 3.7 * SK_NK / NVAL) {
         z = z * 1664525u + 1013904223u;
         s->ev[s->nev].t = (uint64_t)(t * SR);
         s->ev[s->nev].k = k;
         s->ev[s->nev].v = (float)(z >> 8) / 16777216.0f;
         s->nev++;
-        k = (k + 1) % SK_NK;
+#ifdef SK_DEEP
+        if (k >= SK_NK) {
+            const sk_par *q = &SK_PAR[k - SK_NK];
+            s->ev[s->nev - 1].v = (float)(int)((float)q->lo + (float)(q->hi - q->lo) * s->ev[s->nev - 1].v);
+        }
+#endif
+        k = (k + 1) % NVAL;
     }
 }
 
@@ -642,6 +742,12 @@ int main(int argc, char **argv)
             } else
                 printf("  audibility: every knob alone moved the sound at every quarter of its turn (%d steps, %g s each): ok\n",
                        4 * SK_NK, aud);
+#ifdef SK_DEEP
+            dead = deep_audibility(s.seed, aud);
+            if (dead)
+                fail = 1;
+            printf("  the %d values under the knobs, each at its two ends: %s\n", SK_DEEP - SK_NK, dead ? "FAILED (DEAD above)" : "every one moved the sound: ok");
+#endif
             if (SK_NK > 1) {
                 warn = audibility(s.seed, aud, 1, 0) + audibility(s.seed, aud, 2, 0);
                 printf("  the knobs with the others all at 0 and all at 1: %s\n", warn ? "some step did not move (warnings above)" : "every step moved");
