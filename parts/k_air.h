@@ -57,13 +57,18 @@ static int kv_hum_run(void *s, const float *v, const k_env *e, float *l, float *
  * SINE WALL's white bars, and the hiss, steam and dust of the others: noise behind a filter, let through in slabs. SPECKS: how
  * much of it is single cracks. One falls on the strike, so that they lean on the beat; the others fall where they like, few and
  * mostly small, as PLATTER's dust does (lf1m, 2026-12-23, of 24 a second and all of them flat out: "something about the specks
- * sound isnt sitting right in the mix") */
+ * sound isnt sitting right in the mix"). All of them at once are far quieter than the hiss they stand in for, so KW_LIFT keeps the
+ * two about as loud as each other all the way along SPECKS, and KW_GAP keeps slabs with a gap between them (LENGTH under 100) from
+ * being smeared into one long hiss by a long SOFT. (lf1m, the same day, of WHITE WALL: "feels like its disconnected from the other
+ * things going on"; "shortnering the length has helped alot"; "specks getting lowred makes it sit funny again") */
 enum { KW_TONE, KW_RESO, KW_THIN, KW_LENGTH, KW_SOFT, KW_SPECKS, KW_GRIT, KW_WIDE };
 #define KW_CRACK 4.0f                    /* how loud the loudest is, before the filter */
 #define KW_OFTEN 9.0f                    /* of 65536 samples, how many: six a second */
+#define KW_LIFT 0.87f                    /* how much louder it gets by SPECKS 100: 1 / (1 - this) */
+#define KW_GAP 0.035f                     /* SOFT at most: this much of the hit, over the share of it that is gap */
 typedef struct {
     uint32_t nz;
-    float left, e, a, l, r, crack;       /* crack: the one that falls on the strike, still to come */
+    float left, e, a, l, r, soft, crack; /* soft: the most SOFT may be, in seconds. crack: the one that falls on the strike, still to come */
     p_svf_k k, h;
     p_svf f, g;
     uint8_t dry;                         /* the hiss swelled after the filter, not before it (no SPECKS) */
@@ -75,6 +80,7 @@ static void kv_wall_strike(void *s, const float *v, const k_env *e, const k_hit 
     (void)e;
     w->a = h->vel;
     w->left = h->len * 0.01f * v[KW_LENGTH];
+    w->soft = v[KW_LENGTH] < 100.0f ? KW_GAP * h->len / (P_SR * (1.0f - 0.01f * v[KW_LENGTH])) : 1e6f;
     w->crack = h->vel * (0.35f + 0.35f * k_hash(h->n, h->col, 47u));
     k_pan(k_side(h, v[KW_WIDE], 47u), &w->l, &w->r);
 }
@@ -83,10 +89,12 @@ static int kv_wall_run(void *s, const float *v, const k_env *e, float *l, float 
 {
     kv_wall *w = (kv_wall *)s;
     uint32_t i;
-    float up = 1.0f - p_fall(0.0005f * v[KW_SOFT] + 0.0004f), sp = 0.01f * v[KW_SPECKS], gr = 1.0f + 0.1f * v[KW_GRIT], y, x, to;
+    float up, sp = 0.01f * v[KW_SPECKS], lift = 1.0f / (1.0f - KW_LIFT * sp * sp), gr = 1.0f + 0.1f * v[KW_GRIT], y, x, to;
     float lev = p_sqrt(1500.0f / (v[KW_TONE] + 200.0f));
     if (w->left <= 0.0f && w->e < 1e-5f)
         return 0;
+    x = 0.0005f * v[KW_SOFT] + 0.0004f;
+    up = 1.0f - p_fall(x < w->soft ? x : w->soft);
     p_svf_set(&w->k, k_open(e, v[KW_TONE]), 0.1f * v[KW_RESO]);
     p_svf_set(&w->h, v[KW_THIN], 0.7f);
     if (w->dry && sp > 0.0f) {           /* SPECKS came up in mid-sound: what the filters still hold has not been turned down yet */
@@ -107,7 +115,7 @@ static int kv_wall_run(void *s, const float *v, const k_env *e, float *l, float 
         }
         w->crack = 0.0f;                 /* on its strike or not at all */
         y = p_svf_run(&w->g, &w->h, p_svf_run(&w->f, &w->k, y).lp).hp * lev;
-        y = p_soft(gr * y) * (sp > 0.0f ? 1.0f : w->e);
+        y = p_soft(gr * y) * (sp > 0.0f ? lift : w->e);
         l[i] += y * w->l;
         r[i] += y * w->r;
     }
