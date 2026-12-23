@@ -521,3 +521,29 @@ expect in 4
 expect lanes 15
 expect clips 0
 expect bad 0
+# SMEAR's hats are the last ten sounds of DUST: all the way to the right is LONG DROP
+turn ALGO -20
+wait 200
+turn ALGO 4
+wait 200
+expect lane 3
+tap SEL
+wait 200
+turn K1 60
+wait 600
+expect DUST.SOUND 17
+turn K1 -8
+wait 600
+expect DUST.SOUND 9
+shot smear-pick.png
+tap ENV
+wait 3000
+shot smear-tune.png
+tap ENV
+wait 200
+turn K4 20
+wait 600
+shot smear-more.png
+wait 8000
+expect clips 0
+expect bad 0

@@ -101,7 +101,7 @@ struct sk_core {
     float next, step_n;                  /* samples until the next 16th; in one */
     uint32_t g16, pos;                   /* 16ths since the start; samples of the block given out */
     uint8_t fresh, stopped;
-    float lb[K_TICK], rb[K_TICK], tl[K_TICK], tr[K_TICK], fb[K_TICK], wet[K_TICK], ein[K_TICK], rin[K_TICK], ml[K_TICK], mr[K_TICK];
+    float lb[K_TICK], rb[K_TICK], tl[K_TICK], tr[K_TICK], fb[K_TICK], wet[K_TICK], ein[K_TICK], rin[K_TICK], ml[K_TICK], mr[K_TICK], sr[K_TICK];
     float duck, wet_on;
     /* the master */
     p_svf_k lid_k;
@@ -123,6 +123,7 @@ struct sk_core {
     uint8_t solo;                        /* MV_ONLY: the lane that stays with the floor */
     /* the editor */
     uint8_t ed_on, ed_now;
+    uint8_t smears;                      /* a hand has picked one of SMEAR's hats, or the reel has one: the editor may find them too */
     uint32_t anchor, anchor_to, ed_n, ed_bar, seed;   /* the lane that stays, until which bar; edits so far; the bar of the next */
     oc_edit did, will;
     uint32_t did_n;                      /* counts edits, a hand's undo too: what the screen looks at */

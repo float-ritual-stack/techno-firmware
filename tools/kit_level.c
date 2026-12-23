@@ -94,6 +94,8 @@ int main(int argc, char **argv)
         db[c] = want[k->lane] - (k->lane ? loud : 20 * log10f(pk + 1e-9f));
         if (k->lane == KL_AIR)                   /* what cracks is as loud as its cracks, however few they are */
             db[c] = fminf(db[c], AIR_PEAK - 20 * log10f(pk + 1e-9f));
+        if (k->voice == KV_HISS)                 /* set with a room, which there is none of here */
+            db[c] = 0.1f * k->db;
         printf("%-13s %-10s %8.1f %8.1f %8.1f  (has %.1f)\n", k->name, k->from, 20 * log10f(pk + 1e-9f), loud, db[c], k->db * 0.1);
     }
     if (argc > 2 && !strcmp(argv[1], "write")) {
