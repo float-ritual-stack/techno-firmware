@@ -18,7 +18,8 @@ MARK = 'id="way-back"'
 
 
 def add(page, site):
-    s = page.read_text(encoding="utf-8")
+    with open(page, encoding="utf-8", newline="") as f:       # keep the page's own line endings
+        s = f.read()
     if MARK in s:
         return "has it"
     href = os.path.relpath(site / "toys", page.parent) + "/"
@@ -28,7 +29,8 @@ def add(page, site):
     if i < 0:
         return "NO PLACE for it"
     new = page.with_name(page.name + ".way-back")
-    new.write_text(s[:i] + line + s[i:], encoding="utf-8")
+    with open(new, "w", encoding="utf-8", newline="") as f:
+        f.write(s[:i] + line + s[i:])
     shutil.copymode(page, new)
     os.replace(new, page)
     return "added"
