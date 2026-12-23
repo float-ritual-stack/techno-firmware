@@ -1,5 +1,7 @@
 # Build the extra touch strip on top of fm1-base's own panel event path.
 from pathlib import Path
+import subprocess
+import sys
 page = Path('build/emu/index.html').read_text()
 pads = '''
 <div id="playbox" aria-label="Wiggle performance strip"></div>
@@ -35,3 +37,4 @@ page = page.replace('<div class="bar">', pads+'<div class="bar">')
 page = page.replace('</main>', Path('guide.html').read_text()+'</main>')
 page = page.replace('</script>',script+'</script>')
 Path('../site/wiggle/index.html').write_text(page)
+subprocess.run([sys.executable, '../tools/way_back.py', '../site', '../site/wiggle'], check=True)

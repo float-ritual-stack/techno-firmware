@@ -36,3 +36,5 @@ audio{width:100%}img{width:100%;border-radius:4px}pre{font-size:12px;overflow-x:
     done
 } > "$D/index.html.new"
 mv "$D/index.html.new" "$D/index.html"
+# every page here, the installers' too, leads back to All the toys
+python3 "$(dirname "$0")/way_back.py" "$D/.." "$D"
