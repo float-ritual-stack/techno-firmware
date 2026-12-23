@@ -51,42 +51,42 @@ static const char *const VOICE[V_ALL + 1] = { "HUM", "KICK", "CLICK", "BUZZ", "W
 static const char *const SECT[NSECT] = { "", " ENV", " LFO", " FX" };
 static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_ENV, B_LFO, B_FX };
 
-typedef struct { uint8_t voice, sect; struct { uint8_t p; const char *label; } k[4]; } page_t;
+typedef struct { uint8_t voice, sect; const char *name; struct { uint8_t p; const char *label; } k[4]; } page_t;
 #define NONE { 0, 0 }
 static const page_t PAGE[] = {
-    { SW_HUM, S_HOME, { { H_LEVEL, "LEVEL" }, { H_FIFTH, "FIFTH" }, { H_OCT, "OCTAVE" }, { H_TUNE, "KEY" } } },
-    { SW_HUM, S_ENV, { { H_TIDE, "TIDE" }, { H_EBB, "EBB" }, { H_RISE, "RISE" }, { H_DUCK, "DUCK" } } },
-    { SW_HUM, S_LFO, { { L_WAVES, "WAVES" }, { L_TRAVEL, "TRAVEL" }, { L_HEIGHT, "HEIGHT" }, { L_SHAPE, "SHAPE" } } },
-    { SW_HUM, S_FX, { { H_DRIVE, "DRIVE" }, { H_BEAT, "BEAT" }, { H_ROOM, "ROOM" }, { H_BREATH, "BREATH" } } },
-    { SW_KICK, S_HOME, { { K_CLICK, "CLICK" }, { K_TOP, "TOP" }, { K_LENGTH, "LENGTH" }, { K_LEVEL, "LEVEL" } } },
-    { SW_KICK, S_HOME, { { K_HITS, "HITS" }, { K_TURN, "TURN" }, { K_GONE, "GONE" }, { K_EVERY, "EVERY" } } },
-    { SW_KICK, S_ENV, { { K_DROP, "DROP" }, { K_REST, "REST" }, { K_LENGTH, "LENGTH" }, { K_CLEN, "CLICK LEN" } } },
-    { SW_KICK, S_LFO, { { K_AT, "ON THE LINE" }, { K_BY, "HOW FAR" }, NONE, NONE } },
-    { SW_KICK, S_FX, { { K_DRIVE, "DRIVE" }, { K_TONE, "CLICK TONE" }, { K_ROOM, "ROOM" }, { K_IN, "IN AT" } } },
-    { SW_CLICK, S_HOME, { { T_HITS, "HITS" }, { T_TONE, "TONE" }, { T_LENGTH, "LENGTH" }, { T_LEVEL, "LEVEL" } } },
-    { SW_CLICK, S_HOME, { { T_HITS, "HITS" }, { T_TURN, "TURN" }, { T_IN, "IN AT" }, { T_SPLIT, "SPLIT" } } },
-    { SW_CLICK, S_ENV, { { T_TIDE, "TIDE" }, { T_EBB, "EBB" }, { T_IN, "IN AT" }, { T_LENGTH, "LENGTH" } } },
-    { SW_CLICK, S_LFO, { { T_AT, "ON THE LINE" }, { T_BY, "HOW FAR" }, NONE, NONE } },
-    { SW_CLICK, S_FX, { { T_SPREAD, "SPREAD" }, { T_ROOM, "ROOM" }, NONE, NONE } },
-    { SW_BUZZ, S_HOME, { { Z_RING, "RING" }, { Z_TUNE, "TUNE" }, { Z_LENGTH, "LENGTH" }, { Z_LEVEL, "LEVEL" } } },
-    { SW_BUZZ, S_HOME, { { Z_HITS, "HITS" }, { Z_TURN, "TURN" }, { Z_IN, "IN AT" }, { Z_STEP, "STEP" } } },
-    { SW_BUZZ, S_ENV, { { Z_TIDE, "TIDE" }, { Z_EBB, "EBB" }, { Z_IN, "IN AT" }, { Z_LENGTH, "LENGTH" } } },
-    { SW_BUZZ, S_LFO, { { Z_AT, "ON THE LINE" }, { Z_BY, "HOW FAR" }, NONE, NONE } },
-    { SW_BUZZ, S_FX, { { Z_LOW, "LOW CUT" }, { Z_HOLD, "HOLD" }, { Z_SPREAD, "SPREAD" }, { Z_ROOM, "ROOM" } } },
-    { SW_WALL, S_HOME, { { W_TONE, "TONE" }, { W_OPENS, "OPENS" }, { W_LENGTH, "LENGTH" }, { W_LEVEL, "LEVEL" } } },
-    { SW_WALL, S_HOME, { { W_HITS, "HITS" }, { W_TURN, "TURN" }, { W_IN, "IN AT" }, { W_ACCENT, "ACCENT" } } },
-    { SW_WALL, S_ENV, { { W_TIDE, "TIDE" }, { W_EBB, "EBB" }, { W_IN, "IN AT" }, { W_LENGTH, "LENGTH" } } },
-    { SW_WALL, S_LFO, { { W_AT, "ON THE LINE" }, { W_BY, "HOW FAR" }, NONE, NONE } },
-    { SW_WALL, S_FX, { { W_RES, "RESO" }, { W_ACCENT, "ACCENT" }, { W_WIDTH, "WIDTH" }, { W_ROOM, "ROOM" } } },
-    { SW_PIP, S_HOME, { { I_RUN, "RUN" }, { I_TUNE, "TUNE" }, { I_LENGTH, "LENGTH" }, { I_LEVEL, "LEVEL" } } },
-    { SW_PIP, S_HOME, { { I_EVERY, "EVERY" }, { I_IN, "IN AT" }, NONE, NONE } },
-    { SW_PIP, S_ENV, { { I_TIDE, "TIDE" }, { I_EBB, "EBB" }, { I_IN, "IN AT" }, { I_LENGTH, "LENGTH" } } },
-    { SW_PIP, S_LFO, { { I_AT, "ON THE LINE" }, { I_BY, "HOW FAR" }, NONE, NONE } },
-    { SW_PIP, S_FX, { { I_ROOM, "ROOM" }, NONE, NONE, NONE } },
-    { V_TIDES, S_HOME, { { H_TIDE, "HUM" }, { Z_TIDE, "BUZZ" }, { W_TIDE, "WALL" }, { I_TIDE, "PIP" } } },
-    { V_TIDES, S_HOME, { { R_MUTATE, "CHANGES" }, { R_CRUMBLE, "CRUMBLE" }, { R_CTIDE, "ITS TIDE" }, { R_SLIP, "SLIP" } } },
-    { V_TIDES, S_HOME, { { R_FILL, "FILL" }, { R_FADE, "ARP FADE" }, { K_GONE, "KICK GONE" }, { K_EVERY, "EVERY" } } },
-    { V_ALL, S_HOME, { { SW_TEMPO, "TEMPO" }, { R_MTIME, "ROOM TIME" }, { R_MTONE, "ROOM TONE" }, { R_SQUEEZE, "SQUEEZE" } } },
+    { SW_HUM, S_HOME, "SOUND", { { H_LEVEL, "LEVEL" }, { H_FIFTH, "FIFTH" }, { H_OCT, "OCTAVE" }, { H_TUNE, "KEY" } } },
+    { SW_HUM, S_ENV, "IN AND OUT", { { H_TIDE, "TIDE" }, { H_EBB, "EBB" }, { H_RISE, "RISE" }, { H_DUCK, "DUCK" } } },
+    { SW_HUM, S_LFO, "THE LINE ITSELF", { { L_WAVES, "WAVES" }, { L_TRAVEL, "TRAVEL" }, { L_HEIGHT, "HEIGHT" }, { L_SHAPE, "SHAPE" } } },
+    { SW_HUM, S_FX, "DIRT AND ROOM", { { H_DRIVE, "DRIVE" }, { H_BEAT, "BEAT" }, { H_ROOM, "ROOM" }, { H_BREATH, "BREATH" } } },
+    { SW_KICK, S_HOME, "SOUND", { { K_CLICK, "CLICK" }, { K_TOP, "TOP" }, { K_LENGTH, "LENGTH" }, { K_LEVEL, "LEVEL" } } },
+    { SW_KICK, S_HOME, "COLUMNS", { { K_HITS, "HITS" }, { K_TURN, "TURN" }, { K_GONE, "GONE" }, { K_EVERY, "EVERY" } } },
+    { SW_KICK, S_ENV, "SHAPE", { { K_DROP, "DROP" }, { K_REST, "REST" }, { K_LENGTH, "LENGTH" }, { K_CLEN, "CLICK LEN" } } },
+    { SW_KICK, S_LFO, "ON THE LINE", { { K_AT, "ON THE LINE" }, { K_BY, "HOW FAR" }, NONE, NONE } },
+    { SW_KICK, S_FX, "DIRT AND ROOM", { { K_DRIVE, "DRIVE" }, { K_TONE, "CLICK TONE" }, { K_ROOM, "ROOM" }, { K_IN, "IN AT" } } },
+    { SW_CLICK, S_HOME, "SOUND", { { T_HITS, "HITS" }, { T_TONE, "TONE" }, { T_LENGTH, "LENGTH" }, { T_LEVEL, "LEVEL" } } },
+    { SW_CLICK, S_HOME, "COLUMNS", { { T_HITS, "HITS" }, { T_TURN, "TURN" }, { T_IN, "IN AT" }, { T_SPLIT, "SPLIT" } } },
+    { SW_CLICK, S_ENV, "IN AND OUT", { { T_TIDE, "TIDE" }, { T_EBB, "EBB" }, { T_IN, "IN AT" }, { T_LENGTH, "LENGTH" } } },
+    { SW_CLICK, S_LFO, "ON THE LINE", { { T_AT, "ON THE LINE" }, { T_BY, "HOW FAR" }, NONE, NONE } },
+    { SW_CLICK, S_FX, "DIRT AND ROOM", { { T_SPREAD, "SPREAD" }, { T_ROOM, "ROOM" }, NONE, NONE } },
+    { SW_BUZZ, S_HOME, "SOUND", { { Z_RING, "RING" }, { Z_TUNE, "TUNE" }, { Z_LENGTH, "LENGTH" }, { Z_LEVEL, "LEVEL" } } },
+    { SW_BUZZ, S_HOME, "COLUMNS", { { Z_HITS, "HITS" }, { Z_TURN, "TURN" }, { Z_IN, "IN AT" }, { Z_STEP, "STEP" } } },
+    { SW_BUZZ, S_ENV, "IN AND OUT", { { Z_TIDE, "TIDE" }, { Z_EBB, "EBB" }, { Z_IN, "IN AT" }, { Z_LENGTH, "LENGTH" } } },
+    { SW_BUZZ, S_LFO, "ON THE LINE", { { Z_AT, "ON THE LINE" }, { Z_BY, "HOW FAR" }, NONE, NONE } },
+    { SW_BUZZ, S_FX, "DIRT AND ROOM", { { Z_LOW, "LOW CUT" }, { Z_HOLD, "HOLD" }, { Z_SPREAD, "SPREAD" }, { Z_ROOM, "ROOM" } } },
+    { SW_WALL, S_HOME, "SOUND", { { W_TONE, "TONE" }, { W_OPENS, "OPENS" }, { W_LENGTH, "LENGTH" }, { W_LEVEL, "LEVEL" } } },
+    { SW_WALL, S_HOME, "COLUMNS", { { W_HITS, "HITS" }, { W_TURN, "TURN" }, { W_IN, "IN AT" }, { W_ACCENT, "ACCENT" } } },
+    { SW_WALL, S_ENV, "IN AND OUT", { { W_TIDE, "TIDE" }, { W_EBB, "EBB" }, { W_IN, "IN AT" }, { W_LENGTH, "LENGTH" } } },
+    { SW_WALL, S_LFO, "ON THE LINE", { { W_AT, "ON THE LINE" }, { W_BY, "HOW FAR" }, NONE, NONE } },
+    { SW_WALL, S_FX, "DIRT AND ROOM", { { W_RES, "RESO" }, { W_ACCENT, "ACCENT" }, { W_WIDTH, "WIDTH" }, { W_ROOM, "ROOM" } } },
+    { SW_PIP, S_HOME, "SOUND", { { I_RUN, "RUN" }, { I_TUNE, "TUNE" }, { I_LENGTH, "LENGTH" }, { I_LEVEL, "LEVEL" } } },
+    { SW_PIP, S_HOME, "COLUMNS", { { I_EVERY, "EVERY" }, { I_IN, "IN AT" }, NONE, NONE } },
+    { SW_PIP, S_ENV, "IN AND OUT", { { I_TIDE, "TIDE" }, { I_EBB, "EBB" }, { I_IN, "IN AT" }, { I_LENGTH, "LENGTH" } } },
+    { SW_PIP, S_LFO, "ON THE LINE", { { I_AT, "ON THE LINE" }, { I_BY, "HOW FAR" }, NONE, NONE } },
+    { SW_PIP, S_FX, "DIRT AND ROOM", { { I_ROOM, "ROOM" }, NONE, NONE, NONE } },
+    { V_TIDES, S_HOME, "RATES", { { H_TIDE, "HUM" }, { Z_TIDE, "BUZZ" }, { W_TIDE, "WALL" }, { I_TIDE, "PIP" } } },
+    { V_TIDES, S_HOME, "APART", { { R_MUTATE, "CHANGES" }, { R_CRUMBLE, "CRUMBLE" }, { R_CTIDE, "ITS TIDE" }, { R_SLIP, "SLIP" } } },
+    { V_TIDES, S_HOME, "FADES", { { R_FILL, "FILL" }, { R_FADE, "ARP FADE" }, { K_GONE, "KICK GONE" }, { K_EVERY, "EVERY" } } },
+    { V_ALL, S_HOME, "TEMPO", { { SW_TEMPO, "TEMPO" }, { R_MTIME, "ROOM TIME" }, { R_MTONE, "ROOM TONE" }, { R_SQUEEZE, "SQUEEZE" } } },
 };
 #define NPAGE ((int)(sizeof PAGE / sizeof PAGE[0]))
 #define X0 8
@@ -844,7 +844,8 @@ static void draw_tides(int32_t top, int32_t hh)
 }
 
 /* ------------------------------------------------------------------ values --- */
-#define Y_PIC 18
+#define Y_WHERE 17
+#define Y_PIC 34
 #define Y_LINE 134
 #define Y_DIAL 180
 
@@ -856,23 +857,55 @@ static void draw_top(void)
         draw_picture(Y_PIC, Y_LINE - Y_PIC);
 }
 
+/* under the name: the button that opened this, which of its pages it is, and what the same button opens next */
+static void draw_where(void)
+{
+    static const char *const BTN[NSECT] = { "HOME", "ENV", "LFO", "FX" };
+    const char *btn, *name, *next = 0;
+    char t[40];
+    int32_t x;
+    int n = 1, at = page_at(ui.voice, ui.sect, ui.page, &n), pg = ui.page;
+    btn = ui.voice == V_TIDES ? "SEQ" : ui.voice == V_ALL ? "GLO" : BTN[ui.sect];
+    name = at < 0 ? "" : PAGE[at].name;
+    if (n > 1)
+        next = PAGE[page_at(ui.voice, ui.sect, (pg + 1) % n, 0)].name;
+    if (ui.scr == SCR_SAVE) {
+        btn = "SAVE";
+        name = "THEN A BLACK KEY";
+        next = "BACK";
+        n = 1;
+    } else if (ui.voice == V_ALL) {      /* its own page, then the list's */
+        n = 1 + (lists() ? lists() : 1);
+        pg = ui.scr == SCR_CHANGED ? 1 + ui.list : 0;
+        name = pg ? "CHANGED" : name;
+        next = pg + 1 < n ? pg ? "MORE" : "CHANGED" : "TEMPO";
+    }
+    cv_begin(240, Y_PIC - Y_WHERE, C_BLACK);
+    x = text_w(&FONT_XS, btn) + 8;
+    cv_rect(X0, 0, x, 15, C_WHITE);
+    cv_text(X0 + 4, 0, &FONT_XS, btn, C_BLACK);
+    put_s(t, name);
+    if (n > 1)
+        put_n(put_s(put_n(put_s(put_s(t, name), "  "), pg + 1, 0), "/"), n, 0);
+    cv_text(X0 + x + 6, 0, &FONT_XS, t, C_WHITE);
+    if (next) {
+        put_s(put_s(t, "AGAIN: "), next);
+        cv_text(232 - text_w(&FONT_XS, t), 0, &FONT_XS, t, C_GRAY);
+    }
+    cv_blit(0, Y_WHERE);
+}
+
 static void draw_head(void)
 {
     char t[40], *b;
-    int n = 0, at = ui.page;
-    cv_begin(240, Y_PIC, C_BLACK);
+    cv_begin(240, Y_WHERE, C_BLACK);
     if (ui.scr == SCR_SAVE)
-        b = put_s(t, "SAVE");
+        b = put_s(t, "KEEP THIS SOUND");
     else if (ui.scr == SCR_CHANGED) {
         b = put_s(t, "CHANGED");
-        n = lists();
-        at = ui.list;
     } else {
-        b = put_s(put_s(t, VOICE[ui.voice]), SECT[ui.sect]);
-        (void)page_at(ui.voice, ui.sect, 0, &n);
+        b = put_s(t, VOICE[ui.voice]);
     }
-    if (n > 1)
-        put_n(put_s(put_n(put_s(b, " "), at + 1, 0), "/"), n, 0);
     cv_text(X0, 1, &FONT_B, t, C_WHITE);
     if (ui.note[0])
         put_s(t, ui.note);
@@ -885,6 +918,7 @@ static void draw_head(void)
     }
     cv_text(232 - text_w(&FONT_XS, t), 2, &FONT_XS, t, ui.temp_on ? RED : ui.note[0] ? C_WHITE : C_GRAY);
     cv_blit(0, 0);
+    draw_where();
 }
 
 static int32_t wrap(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, int32_t h, const char *s, uint16_t c)
@@ -1016,7 +1050,7 @@ static void draw_line(void)
             cv_text(X0, 18, &FONT_XS, "BY WHERE THE LINE CROSSES EACH COLUMN", C_HI);
         }
     } else {
-        s = v == V_TIDES ? "HOW FAR IN EACH IS. WHITE KEYS: GO THERE" : v == V_ALL ? "GLO AGAIN: WHAT IS CHANGED"
+        s = v == V_TIDES ? "HOW FAR IN EACH IS. WHITE KEYS: GO THERE" : v == V_ALL ? "WHAT EVERY SOUND SHARES"
           : v == SW_HUM ? ui.sect == S_LFO ? "THE RED LINE. IT BENDS WHAT HANGS ON IT" : "WHITE KEYS: THE KEY IT HUMS IN"
           : want[SW_PART[v].own] ? "YOUR COLUMNS. HITS GIVES THEM BACK" : "WHITE KEYS: ITS COLUMNS";
         cv_text(X0, 2, &FONT_XS, s, C_HI);
@@ -1143,7 +1177,7 @@ static void draw_save(void)
     char t[8];
     cv_begin(240, Y_LINE - Y_PIC, C_BLACK);
     for (k = 0; k < NSOUND; k++) {
-        int32_t x = X0 + 38 * (k % 6), y = 24 + 40 * (k / 6);
+        int32_t x = X0 + 38 * (k % 6), y = 14 + 40 * (k / 6);
         int full = (int)(set.used >> k & 1u);
         cv_rect(x, y, 32, 32, full ? C_AMB : C_LINE);
         put_n(t, k + 1, 0);
