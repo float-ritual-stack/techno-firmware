@@ -26,7 +26,7 @@ small header-only C, with no engine struct behind them.
 `k_*.h` are the parts the toys turned out to share (2026-12-23). Think of components: a **voice** is the component, its eight
 **props** have a name, a unit, a range and a plain sentence each; a **cut** is a variant (a voice, eight numbers, the toy it came
 from, a level, a look); a **phrase** is when it is struck, written as text; a **look** is how a hit is drawn.
-`sketches/offcuts` is built from nothing else, and `kit/` is the page where each can be played.
+`sketches/offcuts` and `sketches/kindling` are built from nothing else, and `kit/` is the page where each can be played.
 
 | File | What it is |
 | --- | --- |
@@ -37,12 +37,15 @@ from, a level, a look); a **phrase** is when it is struck, written as text; a **
 | `k_cuts.h` | The table of voices and the table of cuts |
 | `k_phrase.h` | The patterns, and how one is read: turned, shortened, trimmed of its least hits |
 | `k_room.h` | One echo, one warehouse, and the low room that drowns a kick into a rumble |
+| `k_play.h` | The lot, playing: six lanes on one clock, put a cut and a phrase in each. Start here |
 | `k_look.h` | Ten ways to draw a hit; needs only `cv_rect` and `RGB`, so it draws on the FM-1 and on a web page |
 
+- **A new toy** is a list of what plays and what the knobs do to it. `sketches/kindling` is one, in some 50 lines: copy the folder,
+  change its names, `make sketch-host S=NAME`, `make sketch-check S=NAME`. It gets the plain screen of `sketches/common/sk_app.c`.
 - **A new sound** is one line in `K_CUT[]`. Put 0 for its level, then `build/kit_level write parts/k_cuts.h` (the command is at the
   top of `tools/kit_level.c`) measures it against the others and fills it in. Keep the lanes' cuts together.
 - **A new pattern** is one line in `K_PHRASE[]`: `X` loud, `x`, `o` soft, `~` slides, `-` held, `.` nothing.
-- **A new voice** is a struct, a `strike`, a `run`, a row in `K_VOICE[]` and a place in `k_state`.
+- **A new voice** is a struct, a `strike`, a `run` (0 when it added nothing: then it isn't mixed), a row in `K_VOICE[]` and a place in `k_state`.
 - `make parts-check` plays every cut with every prop at both its ends, and fails on a prop nobody can hear.
 - The numbers are the toys', the code is one voice where they had several: near them, not sample for sample. The toys keep
   their own engines.

@@ -4,7 +4,7 @@
  * its strip and lies on the floor under them; what it puts back goes up again. The line at the foot says what it will do next.
  *   HOME          the four for all of it. HOME held: only the tape. SELECT turns through every page, the buttons are shortcuts
  *   ENV sound  ARP tie  SEL bin  LFO drift  SEQ pattern  FX echo, room, head  GLO tempo, key  EDIT the editor
- *   ALGO, BLACK 1-6   which lane; the same black key again: out, or back in
+ *   ALGO, BLACK 1-6   which lane, and its dials; the same black key again: out, or back in
  *   WHITE KEYS    that lane's sixteen 16ths: a hit out, or in
  *   BLACK 7-11    held: stutter, faster, backwards, under water, only this lane and the floor
  *   PRESET        the reels. SAVE: white keys play one; SAVE again: white 9-16 keep one
@@ -44,7 +44,7 @@ static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_ENV, B_ARP, B_SEL, B_LFO, B_S
 #define L(p) (100 + (p))                 /* the lane's in hand */
 typedef struct { uint8_t sect; const char *name, *say; int16_t k[4]; } page_t;   /* -1: no dial */
 static const page_t PAGE[] = {
-    { S_HOME, "ALL OF IT", "LESS, OR FURTHER OUT, OR NEXT DOOR", { G_LESS, G_BEND, G_LID, G_ECHO } },
+    { S_HOME, "ALL OF IT", "TURN ONE: IT SAYS WHAT IT DOES", { G_LESS, G_BEND, G_LID, G_ECHO } },
     { S_ENV, "THE SOUND", "WHAT THIS CUT IS MADE OF", { L(L_V), L(L_V + 1), L(L_V + 2), L(L_V + 3) } },
     { S_ENV, "MORE OF IT", "THE OTHER HALF OF ITS SOUND", { L(L_V + 4), L(L_V + 5), L(L_V + 6), L(L_V + 7) } },
     { S_ARP, "TIED TO", "ONE LANE LISTENS TO ANOTHER", { L(L_TIE), L(L_TO), L(L_OPENS), L(L_PUSH) } },
@@ -76,7 +76,7 @@ static struct {
     uint32_t asked_q, did_n, mv, swaps[OC_LANES], in, tape_g16, nz;
     uint8_t redraw, full;
     int16_t midy[OC_LANES];               /* the middle of each strip, on the canvas */
-    char note[40], foot[48];
+    char note[48];
     struct { uint8_t c, hold, soft; } tape[OC_LANES][16];
     scrap_t scrap[NSCRAP];
     uint8_t pile[60];                    /* how high the scraps lie, by four pixels */
@@ -275,6 +275,10 @@ static void put_edit(char *t, const oc_edit *e, int will)
     case E_SHORT: put_n(put_s(put_s(b, n), " LOOPS IN "), e->arg, 0); break;
     case E_LONG: put_s(put_s(b, n), ": WHOLE LOOP"); break;
     case E_HEAD: put_s(put_s(b, "THE HEAD: "), oc_word(&core, G_HEAD, e->arg)); break;
+    case E_SWAP:
+        if (will) put_s(put_s(put_s(b, n), " OUT, "), OC_LANE_NAME[e->arg % OC_LANES]), put_s(b + len_of(b), " IN");
+        else put_s(put_s(put_s(b, cut_name(e->arg % OC_LANES)), " FOR "), n);
+        break;
     default: put_s(b, "LET IT BE"); break;
     }
 }
@@ -330,14 +334,18 @@ static void home_held(int down)
     }
 }
 
-static void lane(int l)
+static void lane(int l)                  /* a strip in hand: its own four, if the page has none of its dials */
 {
+    int first = 0;
+    if (PAGE[ui.page].k[0] < 100) {
+        pages(S_ENV, &first);
+        go(first);
+    }
     ui.lane = (l + OC_LANES) % OC_LANES;
     ui.turned = -1;
     ui.redraw = 1;
     ui.name_at[ui.lane] = plat_ms() | 1u;
-    note(OC_LANE_NAME[ui.lane], "");
-    put_s(put_s(ui.note + len_of(ui.note), ": "), cut_name(ui.lane));
+    note(cut_name(ui.lane), core.st.in >> ui.lane & 1u ? ".  SAME KEY: TAKE IT OUT" : ".  SAME KEY: PUT IT IN");
 }
 
 static void reel(int k)                  /* 0..7 the factory's, 8..15 one's own */
@@ -397,14 +405,14 @@ static void button(int b)
         break;
     case B_REC:
         ask(Q_EDITOR, !core.ed_on, 0, 0);
-        note(core.ed_on ? "THE EDITOR SITS BACK" : "THE EDITOR HAS THE SCISSORS", "");
+        note(core.ed_on ? "THE EDITOR IS OFF.  REC: ON" : "THE EDITOR IS ON.  REC: OFF", "");
         break;
     case B_SAVE:
         ui.save = (ui.save + 1) % 3;
         ui.bare = 0;
         break;
     case B_OCTDN:
-        note(core.undo_n ? "AS IT WAS BEFORE THAT CUT" : "NOTHING TO TAKE BACK", "");
+        note(core.undo_n ? "BACK, AS BEFORE THAT CUT" : "NOTHING TO TAKE BACK", "");
         ask(Q_UNDO, 0, 0, 0);
         break;
     case B_OCTUP:
@@ -533,7 +541,7 @@ static void lights(void)
 static void input(void)
 {
     static const uint8_t WHITE[16] = PLAT_WHITE_KEYS, BLACK[11] = PLAT_BLACK_KEYS;
-    static const char *const MOVE[5] = { "STUTTER", "STUTTER, TWICE AS FAST", "BACKWARDS", "UNDER WATER", "ONLY THIS AND THE FLOOR" };
+    static const char *const MOVE[5] = { "HELD: STUTTER", "HELD: STUTTER, TWICE AS FAST", "HELD: BACKWARDS", "HELD: UNDER WATER", "HELD: ONLY THIS AND THE FLOOR" };
     uint32_t btn = plat_buttons(), keys = plat_keys(), hit = btn & ~ui.btn, down = keys & ~ui.keys, mv = 0;
     int32_t e;
     int k, any = 0;
@@ -551,16 +559,20 @@ static void input(void)
                 keep_on(k);
             else if (ui.save)
                 reel(k);
-            else
+            else {
                 ask(Q_STEP, ui.lane, k, 0);
+                put_n(put_s(put_s(ui.note, cut_name(ui.lane)), ui.tape[ui.lane][k].c == 1 ? ": NO HIT ON " : ": A HIT ON "), k + 1, 0);
+                ui.note_at = plat_ms();
+                ui.redraw = 1;
+            }
             any = 1;
         }
     for (k = 0; k < OC_LANES; k++)
         if (down >> BLACK[k] & 1u) {
-            if (k == ui.lane) {
+            if (k == ui.lane && !ui.full && !ui.save && PAGE[ui.page].k[0] >= 100) {   /* (only where it can be seen to be the one in hand) */
                 int in = (int)(core.st.in >> k & 1u);
                 ask(in ? Q_OUT : Q_IN, k, 0, 0);
-                note(cut_name(k), in ? " IS OUT" : " IS BACK");
+                note(cut_name(k), in ? " IS OUT.  AGAIN: BACK" : " IS BACK.  AGAIN: OUT");
             } else
                 lane(k);
             any = 1;
@@ -841,7 +853,11 @@ static void draw_foot(void)              /* one line under the whole tape */
     } else if (ui.note[0])
         cv_text(X0, 1, &FONT_XS, ui.note, C_WHITE);
     else {
+        static const char *const HINT[3] = { "SELECT: TURN THROUGH EVERY PAGE", "BLACK KEYS 1 TO 6: PICK A STRIP", "HOME: LESS, BEND, LID, ECHO" };
+        uint32_t s = plat_ms() / 4000u;
         put_next(t);
+        if (!ui.touched_at && s & 1u)    /* until somebody has touched it: where to begin, every other line */
+            put_s(t, HINT[(s >> 1) % 3u]);
         cv_text(X0, 1, &FONT_XS, t, core.ed_on ? C_HI : C_GRAY);
     }
     cv_blit(0, 224);
@@ -863,6 +879,8 @@ static void where_words(char *t, int page)   /* the second line: which page of h
         put_s(put_s(put_s(put_s(put_n(put_s(put_n(t, pg + 1, 0), " OF "), n, 0), ".  "), SECT[g->sect]), " AGAIN: "), PAGE[first + (pg + 1) % n].name);
     else
         put_s(t, "ONLY PAGE.  SELECT: ALL PAGES");
+    if (g->sect == S_GLO)                /* how busy the chip is: nobody has measured it on a real one yet */
+        put_s(put_n(put_s(t, "ONLY PAGE.  THE CHIP IS "), (int32_t)plat_cpu_pct(), 0), "% BUSY");
 }
 
 static void draw_head(void)
@@ -952,7 +970,7 @@ static void draw_line(void)
         else
             put_n(put_s(t, "ON NOW: YOURS, "), ui.at + 1, 0);
         cv_text(X0, 2, &FONT_XS, t, C_HI);
-        cv_text(X0, 19, &FONT_XS, ui.save == 1 ? "1 TO 8 THE MACHINE'S, 9 TO 16 YOURS" : "WHAT THE EDITOR DID TO IT IS KEPT TOO", C_GRAY);
+        cv_text(X0, 19, &FONT_XS, ui.save == 1 ? "WHITE KEY 1 TO 8: PLAY IT.  9 TO 16: YOURS" : "WHAT THE EDITOR DID TO IT IS KEPT TOO", C_GRAY);
     } else if (ui.turned >= 0) {
         const k_prop *q = oc_prop(&core, ui.turned);
         put_value(put_s(put_s(t, q->label), "  "), ui.turned, val(ui.turned));
@@ -1185,6 +1203,16 @@ int app_expect(const char *what, int *got)
                 put_s(t, q->label); WIDE(&FONT_T, 58);
                 put_s(put_s(put_n(put_s(put_s(t, q->label), "  "), q->hi, q->dec), " "), q->unit); WIDE(&FONT_B, 230);
             }
+        for (l = 0; l < K_CUTS; l++) {   /* what a hand is told, and a splice */
+            put_s(put_s(t, K_CUT[l].name), ".  SAME KEY: TAKE IT OUT"); WIDE(&FONT_XS, 230);
+            put_s(put_s(t, K_CUT[l].name), " IS BACK.  AGAIN: OUT"); WIDE(&FONT_XS, 230);
+            put_s(put_s(t, K_CUT[l].name), ": NO HIT ON 16"); WIDE(&FONT_XS, 230);
+            put_s(put_s(put_s(t, "32 BARS:  "), K_CUT[l].name), " OUT, VOICE IN"); WIDE(&FONT_XS, 230);
+            for (k = 0; k < K_CUTS; k++) {
+                put_s(put_s(put_s(t, K_CUT[l].name), " FOR "), K_CUT[k].name); WIDE(&FONT_XS, 230);
+            }
+        }
+        put_s(t, "WHITE KEY 1 TO 8: PLAY IT.  9 TO 16: YOURS"); WIDE(&FONT_XS, 230);
         for (l = 1; l < OC_LANES; l++)   /* every edit, of every cut it could be of */
             for (i = 0; i < k_cut_count(l); i++) {
                 put_s(put_s(put_s(t, "32 BARS:  "), K_CUT[k_cut_first(l) + i].name), " IN THE GAPS OF METAL"); WIDE(&FONT_XS, 230);

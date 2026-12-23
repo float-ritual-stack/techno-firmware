@@ -69,13 +69,13 @@ static const struct { uint8_t tempo; int8_t key; uint8_t swing, cut[OC_LANES], p
 static const struct { uint8_t reel; uint8_t id; int16_t v; } MORE[] = {
     { 0, OF(3, L_SEND), 80 }, { 0, OF(3, L_DAT), 2 }, { 0, OF(3, L_DEPTH), 45 }, { 0, OF(3, L_DBARS), 23 }, { 0, OF(4, L_ROOM), 110 }, { 0, OF(1, L_DAT), 2 }, { 0, OF(1, L_DEPTH), 22 }, { 0, OF(1, L_DBARS), 13 },
     { 0, OF(5, L_PUSH), 55 },
-    { 1, G_ROOM, 120 }, { 1, G_RTIME, 4600 }, { 1, G_RTONE, 1100 }, { 1, G_LID, 25 }, { 1, G_OFTEN, 8 }, { 1, G_MOST, 3 }, { 1, OF(4, L_EVERY), 2 }, { 1, OF(4, L_ROOM), 160 }, { 1, OF(5, L_PUSH), 60 }, { 1, OF(2, L_LOOSE), 25 },
+    { 1, G_ROOM, 120 }, { 1, G_RTIME, 4600 }, { 1, G_RTONE, 1100 }, { 1, G_LID, 25 }, { 1, G_OFTEN, 5 }, { 1, G_MOST, 3 }, { 1, OF(4, L_EVERY), 2 }, { 1, OF(4, L_ROOM), 160 }, { 1, OF(5, L_PUSH), 60 }, { 1, OF(2, L_LOOSE), 25 },
     { 1, OF(3, L_SEND), 120 }, { 1, OF(5, L_DAT), 3 }, { 1, OF(5, L_DEPTH), 50 }, { 1, OF(5, L_DBARS), 34 },
     { 2, G_BEND, 8 }, { 2, G_ROOM, 45 }, { 2, G_MOST, 3 }, { 2, OF(1, L_DAT), 2 }, { 2, OF(1, L_DEPTH), 50 }, { 2, OF(1, L_DBARS), 16 }, { 2, OF(1, L_SEND), 25 }, { 2, OF(4, L_TIE), T_GAPS }, { 2, OF(4, L_TO), 1 }, { 2, OF(4, L_LEVEL), 60 },
     { 2, OF(2, L_SEND), 60 },
     { 3, G_ROOM, 130 }, { 3, G_RTIME, 5200 }, { 3, G_HEAD, H_SINE }, { 3, G_BEND, 30 }, { 3, G_OFTEN, 6 }, { 3, G_FADE, 4 }, { 3, OF(2, L_LOOSE), 35 }, { 3, OF(3, L_SEND), 110 }, { 3, OF(5, L_PUSH), 40 }, { 3, OF(3, L_TIE), T_GAPS },
     { 4, G_DIRT, 17 }, { 4, G_LID, 20 }, { 4, G_STUT, 12 }, { 4, OF(3, L_SEND), 90 }, { 4, OF(3, L_EVERY), 2 }, { 4, OF(2, L_TIE), T_GAPS }, { 4, OF(4, L_LEVEL), 60 }, { 4, OF(4, L_TRIM), 40 }, { 4, OF(1, L_DAT), 2 }, { 4, OF(1, L_DEPTH), 30 }, { 4, OF(1, L_DBARS), 27 },
-    { 5, G_ROOM, 160 }, { 5, G_RTIME, 7000 }, { 5, G_RTONE, 1200 }, { 5, G_ECHO, 80 }, { 5, G_AGAIN, 66 }, { 5, G_LID, 28 }, { 5, G_OFTEN, 6 }, { 5, G_MOST, 3 }, { 5, G_FADE, 4 }, { 5, G_BEND, 25 }, { 5, OF(3, L_SEND), 140 }, { 5, OF(3, L_EVERY), 2 },
+    { 5, G_ROOM, 160 }, { 5, G_RTIME, 7000 }, { 5, G_RTONE, 1200 }, { 5, G_ECHO, 80 }, { 5, G_AGAIN, 66 }, { 5, G_LID, 28 }, { 5, G_OFTEN, 4 }, { 5, G_MOST, 3 }, { 5, G_FADE, 4 }, { 5, G_BEND, 25 }, { 5, OF(3, L_SEND), 140 }, { 5, OF(3, L_EVERY), 2 },
     { 5, OF(4, L_EVERY), 2 }, { 5, OF(4, L_ROOM), 170 }, { 5, OF(2, L_TRIM), 40 },
     { 6, G_HEAD, H_TEAR }, { 6, G_BEND, 20 }, { 6, OF(1, L_DAT), 3 }, { 6, OF(1, L_DEPTH), 40 }, { 6, OF(1, L_DBARS), 31 }, { 6, OF(1, L_PUSH), 60 }, { 6, OF(3, L_SEND), 70 }, { 6, OF(5, L_SEND), 70 }, { 6, OF(5, L_DAT), 3 }, { 6, OF(5, L_DEPTH), 35 }, { 6, OF(5, L_DBARS), 22 },
     { 6, OF(4, L_EVERY), 3 }, { 6, G_NERVE, 60 },
@@ -633,6 +633,87 @@ static int another(sk_core *c, int l, int p)  /* another cut, or pattern that fi
     return now;
 }
 
+/* hits in 16 16ths of lane l as it is now, were its loop so long and so much of it trimmed. What is held counts as plenty */
+static float density(const sk_core *c, int l, int loop, float trim)
+{
+    const k_phrase *p = &K_PHRASE[oc_phrase_of(c, l)];
+    k_how h = { 0, 0, 0.0f, 0, 0 };
+    int len = k_length(p), i, n = 0;
+    if (is_long(K_CUT[oc_cut_of(c, l)].voice))
+        return 16.0f;
+    loop = loop ? loop : len;
+    h.add = c->st.add[l];
+    h.cut = c->st.cut[l];
+    for (i = 0; i < loop; i++)
+        n += k_is_hit(k_written(p, len, &h, i));
+    return (float)(int)((float)n * (1.0f - trim) + 0.999f) * 16.0f / (float)(loop * c->st.v[OC_ID(l, L_EVERY)]);
+}
+
+#define OC_THIN 0.10f                    /* over the floor there is less than this: nobody would say anything plays */
+static float over_floor(const sk_core *c, int but, int *least)   /* without lane but. Clicks alone, or a bass alone, are little */
+{
+    float all = 0.0f, low = 9.0f;
+    int l;
+    *least = 0;
+    for (l = 1; l < OC_LANES; l++) {
+        float x = c->lane[l].heard;
+        if (!(c->st.in >> l & 1u) || l == but)
+            continue;
+        if (c->lane[l].since < 48)       /* it has only just come: the benefit of the doubt */
+            x = OC_THIN;
+        else
+            x *= l == KL_LOW || l == KL_DUST ? 0.4f : 1.0f;
+        all += x;
+        if (x < low && !c->lane[l].hand)
+            low = x, *least = l;
+    }
+    return all;
+}
+
+/* what plays is hardly there: more of the least of it, or another lane */
+static int lift(sk_core *c, int n, int most)
+{
+    oc_edit *e = &c->will;
+    int l, i, to, f;
+    float d, best;
+    if (over_floor(c, 0, &l) >= OC_THIN)
+        return 0;
+    if (n < most && (to = longest(c, 0)) != 0) {
+        e->op = E_IN;
+        e->lane = (uint8_t)to;
+        return 1;
+    }
+    if (!l)
+        return 0;
+    e->lane = (uint8_t)l;
+    if (c->st.v[OC_ID(l, L_TRIM)] > 0 || c->st.v[OC_ID(l, L_EVERY)] > 2) {
+        e->op = E_BACK;
+        return 1;
+    }
+    if (c->st.v[OC_ID(l, L_TIE)] != T_FREE) {
+        e->op = E_UNTIE;
+        return 1;
+    }
+    f = k_phrase_first(l);               /* a fuller pattern, if it has one */
+    best = 0.0f;
+    to = -1;
+    for (i = 0; i < k_phrase_count(l); i++) {
+        int j, hits = 0, len = k_length(&K_PHRASE[f + i]);
+        if (i == c->st.v[OC_ID(l, L_PHRASE)] || !oc_fits(oc_cut_of(c, l), f + i))
+            continue;
+        for (j = 0; j < len; j++)
+            hits += k_is_hit(K_PHRASE[f + i].grid[j]);
+        d = (float)hits / (float)len * (0.5f + roll(c, 100u + (uint32_t)i));
+        if (d > best)
+            best = d, to = i;
+    }
+    if (to < 0)
+        return 0;
+    e->op = E_PHRASE;
+    e->arg = (int16_t)to;
+    return 1;
+}
+
 static void plan(sk_core *c)
 {
     int l, i, n = lanes_in(c), least = c->st.v[G_LEAST], most = c->st.v[G_MOST], want;
@@ -650,24 +731,35 @@ static void plan(sk_core *c)
     if (bar >= c->anchor_to) {           /* another lane is the one to hold on to */
         for (i = 0; i < 6; i++) {
             l = 1 + (int)(roll(c, 20u + (uint32_t)i) * 4.99f);
-            if (c->st.in >> l & 1u) {
+            if ((c->st.in >> l & 1u) && (uint32_t)l != c->anchor) {
                 c->anchor = (uint32_t)l;
                 break;
             }
         }
-        c->anchor_to = bar + 48u + (uint32_t)(32.0f * roll(c, 27u));
+        if (i == 6)
+            c->anchor = 0;               /* none, then: rather that than the same one all night */
+        c->anchor_to = bar + 32u + (uint32_t)(16.0f * roll(c, 27u));
     }
+    if (nerve > 0.0f && lift(c, n, most))
+        return;
     if (n < want && (l = longest(c, 0)) != 0) {
         e->op = E_IN;
         e->lane = (uint8_t)l;
         return;
     }
-    if (n > want && (l = longest(c, 1)) != 0) {
+    if (n > want && (l = longest(c, 1)) != 0 && (nerve <= 0.0f || over_floor(c, l, &i) >= OC_THIN)) {
         e->op = E_OUT;
         e->lane = (uint8_t)l;
         return;
     }
-    /* enough is in: something about one of them. Never the lane it has just been at */
+    /* enough is in. One for another, on the same one, is a splice: it changes and there is no more of it than there was */
+    if (n > 1 && c->did.op != E_SWAP && roll(c, 13u) < 0.6f * nerve && (l = longest(c, 1)) != 0 && (i = longest(c, 0)) != 0) {
+        e->op = E_SWAP;
+        e->lane = (uint8_t)l;
+        e->arg = (int16_t)i;
+        return;
+    }
+    /* or something about one of them. Never the lane it has just been at */
     for (i = 0; i < 12; i++) {
         l = 1 + (int)(roll(c, 80u + (uint32_t)i) * 4.99f);
         if ((c->st.in >> l & 1u) && !c->lane[l].hand && l != c->did.lane && (uint32_t)l != c->anchor)
@@ -681,7 +773,7 @@ static void plan(sk_core *c)
         w[i] = 0.0f;
     i = OC_ID(l, 0);
     held = is_long(K_CUT[oc_cut_of(c, l)].voice);
-    w[E_TRIM] = c->st.v[i + L_TRIM] < 60 && !held ? 1.2f : 0.0f;
+    w[E_TRIM] = c->st.v[i + L_TRIM] < 60 && !held && density(c, l, c->st.v[i + L_LOOP], 0.01f * (float)c->st.v[i + L_TRIM]) > 3.5f ? 1.2f : 0.0f;
     w[E_BACK] = c->st.v[i + L_TRIM] > 0 || c->st.v[i + L_EVERY] > 2 ? 1.2f : 0.0f;
     w[E_SOUND] = 1.4f * nerve;
     w[E_PHRASE] = 1.5f * nerve;
@@ -712,7 +804,13 @@ static void plan(sk_core *c)
     case E_TURN: e->arg = (int16_t)((c->st.v[OC_ID(l, L_TURN)] + 1 + (int)(14.0f * roll(c, 5u))) & 15); break;
     case E_SHORT: {
         static const uint8_t LOOP[6] = { 3, 5, 6, 7, 11, 12 };
-        e->arg = LOOP[(int)(5.99f * roll(c, 6u))];
+        for (i = 0; i < 6; i++) {        /* one that has something in it */
+            e->arg = LOOP[((int)(5.99f * roll(c, 6u)) + i) % 6];
+            if (density(c, l, e->arg, 0.01f * (float)c->st.v[OC_ID(l, L_TRIM)]) > 1.0f)
+                break;
+        }
+        if (i == 6)
+            e->op = E_NONE;
         break;
     }
     case E_TIE: {
@@ -730,10 +828,27 @@ static void plan(sk_core *c)
     }
 }
 
+/* nobody hears a lane change while it is out: it may come back another */
+static void bring(sk_core *c, int l, float bars)
+{
+    float nerve = 0.01f * (float)c->st.v[G_NERVE];
+    int b = OC_ID(l, 0);
+    if (roll(c, 11u) < 0.75f * nerve)
+        set(c, b + L_CUT, another(c, l, L_CUT), 0.0f);
+    if (roll(c, 12u) < 0.75f * nerve)
+        set(c, b + L_PHRASE, another(c, l, L_PHRASE), 0.0f);
+    if (c->st.v[b + L_TRIM] > 50 || density(c, l, c->st.v[b + L_LOOP], 0.01f * (float)c->st.v[b + L_TRIM]) < 2.0f)
+        set(c, b + L_TRIM, 0, 0.0f);
+    if (density(c, l, c->st.v[b + L_LOOP], 0.0f) < 1.0f)
+        set(c, b + L_LOOP, 0, 0.0f);
+    enter(c, l, 1, bars);
+}
+
 static void edit(sk_core *c)
 {
+    static const uint8_t GAP[8] = { 2, 4, 4, 4, 4, 6, 2, 8 };   /* quarters of HOW OFTEN: a hand is not a clock */
     oc_edit e = { 0, 0, 0 };
-    float bars = (float)c->st.v[G_FADE], nerve = 0.01f * (float)c->st.v[G_NERVE];
+    float bars = (float)c->st.v[G_FADE];
     int l, b;
     e.op = c->will.op;
     e.lane = c->will.lane;
@@ -744,15 +859,8 @@ static void edit(sk_core *c)
         b = OC_ID(l, 0);
         switch (e.op) {
         case E_OUT: enter(c, l, 0, bars); break;
-        case E_IN:                       /* nobody hears it change while it is out: it may come back another */
-            if (roll(c, 11u) < 0.75f * nerve)
-                set(c, b + L_CUT, another(c, l, L_CUT), 0.0f);
-            if (roll(c, 12u) < 0.75f * nerve)
-                set(c, b + L_PHRASE, another(c, l, L_PHRASE), 0.0f);
-            if (c->st.v[b + L_TRIM] > 50)
-                set(c, b + L_TRIM, 0, 0.0f);
-            enter(c, l, 1, bars);
-            break;
+        case E_IN: bring(c, l, bars); break;
+        case E_SWAP: enter(c, l, 0, 1.0f); bring(c, e.arg, 1.0f); break;   /* (the seam is short) */
         case E_TRIM: set(c, b + L_TRIM, e.arg, bars); break;
         case E_BACK: set(c, b + L_TRIM, 0, bars); if (c->st.v[b + L_EVERY] > 2) set(c, b + L_EVERY, 1, bars); break;
         case E_SOUND: set(c, b + L_CUT, e.arg, bars + 1.0f); break;
@@ -770,7 +878,7 @@ static void edit(sk_core *c)
         c->did.arg = e.arg;
         c->did_n++;
     }
-    c->ed_bar = (c->g16 >> 4) + (uint32_t)c->st.v[G_OFTEN];
+    c->ed_bar = (c->g16 >> 4) + ((uint32_t)c->st.v[G_OFTEN] * GAP[(int)(7.99f * roll(c, 14u))] + 3u) / 4u;
     plan(c);
 }
 
@@ -835,13 +943,14 @@ static void props(sk_core *c, int l, float at)
     }
 }
 
-static void deck_run(sk_core *c, int l, int k, k_env *e)
+static int deck_run(sk_core *c, int l, int k, k_env *e)   /* 0: it added nothing */
 {
     oc_lane *q = &c->lane[l];
     oc_deck *d = &q->deck[k];
     const k_voice *vo = &K_VOICE[K_CUT[d->cut].voice];
     uint32_t pos = 0, i, to;
     k_hit h;
+    int heard = 0;
     for (i = 0; i < K_TICK; i++)
         c->tl[i] = c->tr[i] = 0.0f;
     for (;;) {
@@ -855,7 +964,7 @@ static void deck_run(sk_core *c, int l, int k, k_env *e)
                 e->floor = c->fb + pos;
                 e->wet = c->wet + pos;
             }
-            vo->run(&d->s, d->v, e, c->tl + pos, c->tr + pos, to - pos);
+            heard |= vo->run(&d->s, d->v, e, c->tl + pos, c->tr + pos, to - pos);
         }
         pos = to;
         if (first < 0)
@@ -874,6 +983,7 @@ static void deck_run(sk_core *c, int l, int k, k_env *e)
         if (!l)
             c->duck = 1.0f;
     }
+    return heard;
 }
 
 static void make(sk_core *c)
@@ -922,12 +1032,15 @@ static void make(sk_core *c)
             oc_deck *d = &q->deck[k];
             if (d->g <= 0.0f)
                 continue;
-            deck_run(c, l, k, &e);
             need |= l == KL_LOW && K_CUT[d->cut].voice == KV_RUMBLE;
-            g0 = q->gain;
-            w = (gain - g0) * (1.0f / 256.0f);
+            if (!deck_run(c, l, k, &e))
+                continue;                /* (most decks, most of the time) */
+            /* its level: a straight line over the tick */
+            g0 = d->g * d->amp * q->gain * (1.0f - push * c->duck);
+            w = d->g * d->amp * (q->gain + (gain - q->gain) * ((float)K_TICK / 256.0f)) * (1.0f - push * c->duck * 0.9949f);
+            w = (w - g0) * (1.0f / (float)K_TICK);
             for (i = 0; i < K_TICK; i++) {
-                float du = 1.0f - push * c->duck * p_clamp(1.0f - 0.00016f * (float)i, 0.0f, 1.0f), y = d->g * d->amp * (g0 + w * (float)i) * du, m;
+                float y = g0 + w * (float)i, m;
                 float yl = c->tl[i] * y, yr = c->tr[i] * y;
                 m = 0.5f * (yl + yr);
                 x = k_abs(m);
@@ -947,6 +1060,7 @@ static void make(sk_core *c)
                 q->due[i].wait -= (int32_t)K_TICK;
         top = p_clamp(top * NORM[l], 0.0f, 1.3f);
         q->lev = top > q->lev ? top : p_tidy(q->lev * 0.985f);
+        q->heard = p_tidy(q->heard + (q->lev - q->heard) * 0.00018f);   /* 4 s */
         for (i = 0; i < 16u; i++)
             q->glow[i] = p_tidy(q->glow[i] * 0.988f);
         if (q->lev > q->glow[q->col & 15u])

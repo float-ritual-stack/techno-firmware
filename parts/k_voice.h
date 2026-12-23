@@ -8,7 +8,7 @@
  *
  * The life of a voice, always on a buffer of n <= K_TICK samples that it ADDS to:
  *   strike(state, props, env, hit)      a hit, now. The hit's place in time is the caller's: split the buffer there
- *   run(state, props, env, l, r, n)     sound. Props may be different at every call: that is how anything moves them
+ *   run(state, props, env, l, r, n)     sound; 0 if it added none, and need not be mixed. Props may be different at every call: that is how anything moves them
  * State is plain memory, all zero to begin with. A voice that has rung out costs next to nothing.
  * No libm, no libc, no double, no struct set whole (the FM-1 has no memset). */
 #ifndef K_VOICE_H
@@ -49,7 +49,7 @@ typedef struct {
     uint16_t size;                       /* of its state, bytes */
     k_prop prop[K_PROPS];
     void (*strike)(void *s, const float *v, const k_env *e, const k_hit *h);
-    void (*run)(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n);
+    int (*run)(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n);
 } k_voice;
 
 /* ------------------------------------------------ what more than one voice leans on --- */

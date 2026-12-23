@@ -23,14 +23,14 @@ static void kv_hum_strike(void *s, const float *v, const k_env *e, const k_hit *
     u->left = h->len * 0.01f * v[KH_LENGTH];
 }
 
-static void kv_hum_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
+static int kv_hum_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_hum *u = (kv_hum *)s;
     uint32_t i, a, b, c, d;
     float up = 1.0f - p_fall(0.0005f * v[KH_SWELL]), dn = 1.0f - p_fall(0.0005f * v[KH_FADE]), dr = 0.1f * v[KH_DRIVE] * p_clamp(e->open, 0.5f, 3.0f), y, w, to;
     float f5 = 0.01f * v[KH_FIFTH], f8 = 0.01f * v[KH_OCTAVE], bt = 0.1f * v[KH_BEAT], g = 1.0f / (1.45f + 0.6f * f5 + 0.6f * f8);
     if (u->left <= 0.0f && u->e < 1e-5f)
-        return;
+        return 0;
     u->f += (u->to - u->f) * 0.01f;
     a = p_hz(u->f);
     b = p_hz(1.4983f * u->f);
@@ -50,6 +50,7 @@ static void kv_hum_run(void *s, const float *v, const k_env *e, float *l, float 
         l[i] += u->e * k_driven(dr, g * (y + to + w));
         r[i] += u->e * k_driven(dr, g * (y - to + w));
     }
+    return 1;
 }
 
 /* ---------------------------------------------------------------------- WALL ---
@@ -72,14 +73,14 @@ static void kv_wall_strike(void *s, const float *v, const k_env *e, const k_hit 
     k_pan(k_side(h, v[KW_WIDE], 47u), &w->l, &w->r);
 }
 
-static void kv_wall_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
+static int kv_wall_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_wall *w = (kv_wall *)s;
     uint32_t i;
     float up = 1.0f - p_fall(0.0005f * v[KW_SOFT] + 0.0004f), sp = 0.01f * v[KW_SPECKS], gr = 1.0f + 0.1f * v[KW_GRIT], y, x, to;
     float lev = p_sqrt(1500.0f / (v[KW_TONE] + 200.0f));
     if (w->left <= 0.0f && w->e < 1e-5f)
-        return;
+        return 0;
     p_svf_set(&w->k, k_open(e, v[KW_TONE]), 0.1f * v[KW_RESO]);
     p_svf_set(&w->h, v[KW_THIN], 0.7f);
     for (i = 0; i < n; i++) {
@@ -95,6 +96,7 @@ static void kv_wall_run(void *s, const float *v, const k_env *e, float *l, float
         l[i] += y * w->l;
         r[i] += y * w->r;
     }
+    return 1;
 }
 
 /* ------------------------------------------------------------------- STRINGS ---
@@ -128,14 +130,14 @@ static void kv_strings_strike(void *s, const float *v, const k_env *e, const k_h
     t->left = h->len * 0.01f * v[KS_LENGTH];
 }
 
-static void kv_strings_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
+static int kv_strings_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_strings *t = (kv_strings *)s;
     const int8_t *c = KS_NOTE[(uint32_t)(v[KS_CHORD] - 1.0f) % KS_CHORDS];
     uint32_t i, j, in[4][2], m = 0;
     float up = 1.0f - p_fall(0.0005f * v[KS_SWELL] + 0.0005f), dn = 1.0f - p_fall(0.0005f * v[KS_FADE] + 0.0005f), ap = p_exp2(v[KS_APART] * (1.0f / 2400.0f)), a, b, to;
     if (t->left <= 0.0f && t->e < 1e-5f)
-        return;
+        return 0;
     t->f += (t->to - t->f) * 0.006f;
     for (j = 0; j < 4u && c[j] > -99; j++, m++) {
         a = t->f * k_semis((float)c[j]);
@@ -157,5 +159,6 @@ static void kv_strings_run(void *s, const float *v, const k_env *e, float *l, fl
         l[i] += p_svf_run(&t->fl, &t->k, 0.3f * (a + 0.4f * b)).lp * t->e;
         r[i] += p_svf_run(&t->fr, &t->k, 0.3f * (b + 0.4f * a)).lp * t->e;
     }
+    return 1;
 }
 #endif

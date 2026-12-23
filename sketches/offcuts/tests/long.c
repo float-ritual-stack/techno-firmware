@@ -11,7 +11,7 @@
 #include <string.h>
 static sk_core c;
 static float mem[SK_MEM_FLOATS];
-static const char *const OP[E_NKIND] = { "-", "OUT", "IN", "TRIM", "LET BACK", "SOUND", "PATTERN", "TIE", "UNTIE", "TURN", "SHORT", "LONG", "HEAD" };
+static const char *const OP[E_NKIND] = { "-", "OUT", "IN", "TRIM", "LET BACK", "SOUND", "PATTERN", "TIE", "UNTIE", "TURN", "SHORT", "LONG", "HEAD", "SWAP" };
 static void le(FILE *f, uint32_t v, int n) { while (n--) { fputc((int)(v & 255), f); v >>= 8; } }
 int main(int argc, char **argv)
 {
@@ -52,7 +52,7 @@ int main(int argc, char **argv)
             if (say) { printf("%5.1f min bar %4u  %-8s %-6s ", t / 44100.0 / 60, (c.g16 - 1) >> 4, OP[c.did.op], OC_LANE_NAME[c.did.lane]);
                 printf("%-12s %-14s in:", K_CUT[oc_cut_of(&c, c.did.lane)].name, K_PHRASE[oc_phrase_of(&c, c.did.lane)].name);
                 for (l = 0; l < KL_N; l++) putchar(c.st.in >> l & 1 ? "FLDVMA"[l] : '.');
-                printf(" want %.2f anchor %u\n", c.tide, c.anchor); }
+                printf(" want %.2f anchor %u heard", c.tide, c.anchor); for (l = 1; l < KL_N; l++) printf(" %.2f", c.lane[l].heard); puts(""); }
         }
         if ((t / 32 + 1) % (30 * 44100 / 32) == 0) {
             double d = 0, db = 10 * log10(half / (30 * 44100) + 1e-12);

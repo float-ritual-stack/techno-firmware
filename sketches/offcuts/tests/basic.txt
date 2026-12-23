@@ -14,7 +14,7 @@ shot first.png
 # four bars on it has made its first cut, and goes on
 wait 8000
 expect edits 1
-wait 24000
+wait 34000
 expect edits 4
 shot four-cuts.png
 # back, and back again; the next one now
@@ -141,6 +141,8 @@ expect VOICE.SOUND 5
 turn K2 2
 wait 400
 expect VOICE.PATTERN 2
+turn K4 -100
+wait 400
 turn K4 40
 wait 300
 expect VOICE.TRIM 40

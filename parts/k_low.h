@@ -37,14 +37,14 @@ static void kv_kick_strike(void *s, const float *v, const k_env *e, const k_hit 
     p_svf_set(&k->bk, v[KK_TONE], 0.8f);
 }
 
-static void kv_kick_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
+static int kv_kick_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_kick *k = (kv_kick *)s;
     uint32_t i;
     float d = 0.1f * v[KK_DRIVE], y;
     (void)e;
     if (!k->on)
-        return;
+        return 0;
     for (i = 0; i < n; i++) {
         k->n++;
         k->f *= k->m;
@@ -66,6 +66,7 @@ static void kv_kick_run(void *s, const float *v, const k_env *e, float *l, float
         k->on = 0;
         k->last = 0.0f;
     }
+    return 1;
 }
 
 /* ---------------------------------------------------------------------- BASS ---
@@ -89,13 +90,13 @@ static void kv_bass_strike(void *s, const float *v, const k_env *e, const k_hit 
     b->on = 1;
 }
 
-static void kv_bass_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
+static int kv_bass_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_bass *b = (kv_bass *)s;
     uint32_t i;
     float up, gl, d = 0.1f * v[KB_DRIVE], co = 0.01f * v[KB_CORNER], c, on, y;
     if (!b->on)
-        return;
+        return 0;
     up = 1.0f - p_fall(0.001f * v[KB_SOFT]);
     gl = 1.0f - p_fall(0.00025f * v[KB_SLIDE] + 0.0001f);
     c = p_op_coef(k_open(e, v[KB_TONE] * p_exp2(0.02f * v[KB_BREATHE] * e->bright)));
@@ -119,6 +120,7 @@ static void kv_bass_run(void *s, const float *v, const k_env *e, float *l, float
         b->on = 0;
         b->e = b->y1 = b->y2 = 0.0f;
     }
+    return 1;
 }
 
 /* -------------------------------------------------------------------- RUBBER ---
@@ -154,14 +156,14 @@ static void kv_rubber_strike(void *s, const float *v, const k_env *e, const k_hi
     b->on = 1;
 }
 
-static void kv_rubber_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
+static int kv_rubber_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_rubber *b = (kv_rubber *)s;
     uint32_t i, inc;
     float y, body = 0.01f * v[KR_BODY];
     (void)e;
     if (!b->on)
-        return;
+        return 0;
     p_svf_set(&b->c, b->fc, b->q);
     for (i = 0; i < n; i++) {
         b->hz += (b->to - b->hz) * b->k;
@@ -183,6 +185,7 @@ static void kv_rubber_run(void *s, const float *v, const k_env *e, float *l, flo
         b->on = 0;
         b->last = 0.0f;
     }
+    return 1;
 }
 
 /* ---------------------------------------------------------------------- MURK ---
@@ -213,11 +216,13 @@ static void kv_murk_strike(void *s, const float *v, const k_env *e, const k_hit 
     q->w = 1.0f;
 }
 
-static void kv_murk_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
+static int kv_murk_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_murk *m = (kv_murk *)s;
     uint32_t i, j, a, b;
     float dr = 0.1f * v[KM_DRIVE], det = p_exp2(v[KM_APART] * (1.0f / 1200.0f)), out = 1.0f / p_soft(0.8f * dr), y;
+    if ((m->v[0].e < 1e-5f || m->v[0].a <= 0.0f) && (m->v[1].e < 1e-5f || m->v[1].a <= 0.0f))
+        return 0;
     for (j = 0; j < 2u; j++) {
         kv_murk_v *q = &m->v[j];
         if (q->e < 1e-5f || q->a <= 0.0f)
@@ -243,6 +248,7 @@ static void kv_murk_run(void *s, const float *v, const k_env *e, float *l, float
         if (q->e < 1e-5f)
             q->e = 0.0f;
     }
+    return 1;
 }
 
 /* -------------------------------------------------------------------- RUMBLE ---
@@ -265,13 +271,13 @@ static void kv_rumble_strike(void *s, const float *v, const k_env *e, const k_hi
     u->down = 1.0f;
 }
 
-static void kv_rumble_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
+static int kv_rumble_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_rumble *u = (kv_rumble *)s;
     uint32_t i;
     float from = 0.01f * v[KU_FROM], gr = 0.1f * v[KU_GRIT], back = p_fall(0.001f / 2.0f * v[KU_BACK]), duck = 0.01f * v[KU_DUCK], y, w, x, to;
     if (u->left <= 0.0f && u->g < 1e-5f)
-        return;
+        return 0;
     p_svf_set(&u->bk, v[KU_TONE] * 0.55f, 0.1f * 28.0f / (0.1f * v[KU_WIDTH] + 0.5f));
     p_svf_set(&u->lk, k_open(e, v[KU_TONE] * (1.0f + 0.06f * gr)), 0.7f);
     p_svf_set(&u->hk, v[KU_FLOOR], 0.8f);
@@ -289,5 +295,6 @@ static void kv_rumble_run(void *s, const float *v, const k_env *e, float *l, flo
         l[i] += y;
         r[i] += y;
     }
+    return 1;
 }
 #endif

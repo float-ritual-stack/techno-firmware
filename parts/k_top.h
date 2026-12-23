@@ -27,14 +27,14 @@ static void kv_grain_strike(void *s, const float *v, const k_env *e, const k_hit
     k_pan(k_side(h, v[KG_WIDE], 11u), &g->l, &g->r);
 }
 
-static void kv_grain_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
+static int kv_grain_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_grain *g = (kv_grain *)s;
     uint32_t i, inc = p_hz(v[KG_AT]);
     float hi = 0.01f * v[KG_AIRY], bo = 0.01f * v[KG_BODY], up = 1.0f - p_fall(0.0001f * v[KG_SOFT]), y;
     (void)e;
     if (g->e < 1e-5f)
-        return;
+        return 0;
     for (i = 0; i < n; i++) {
         p_svf_out o = p_svf_run(&g->f, &g->k, p_noise(&g->nz));
         g->at += up * (1.0f - g->at);
@@ -46,6 +46,7 @@ static void kv_grain_run(void *s, const float *v, const k_env *e, float *l, floa
     }
     if (g->e < 1e-5f)
         g->e = 0.0f;
+    return 1;
 }
 
 /* ---------------------------------------------------------------------- PING ---
@@ -77,18 +78,22 @@ static void kv_ping_strike(void *s, const float *v, const k_env *e, const k_hit 
     k_pan(k_side(h, v[KP_WIDE], 17u), &q->l, &q->r);
 }
 
-static void kv_ping_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
+static int kv_ping_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_ping *p = (kv_ping *)s;
     uint32_t i, j;
     float up = 1.0f / (0.0001f * P_SR * v[KP_SOFT] + 24.0f), m = 0.012f * v[KP_METAL] * (P_TURN / 6.2831853f) * p_clamp(e->open, 0.2f, 3.0f), y;
+    if (p->v[0].e < 1e-5f && p->v[1].e < 1e-5f)
+        return 0;
     for (j = 0; j < 2u; j++) {
         kv_ping_v *q = &p->v[j];
+        uint32_t two;
         if (q->e < 1e-5f)
             continue;
+        two = p_hz(q->hz * 0.01f * v[KP_RATIO]);
         for (i = 0; i < n; i++) {
             q->p1 += p_hz(q->hz * (1.0f + q->b));
-            q->p2 += p_hz(q->hz * 0.01f * v[KP_RATIO]);
+            q->p2 += two;
             q->b *= 0.99932f;            /* 33 ms */
             if (q->at < 1.0f)
                 q->at += up;
@@ -103,6 +108,7 @@ static void kv_ping_run(void *s, const float *v, const k_env *e, float *l, float
         if (q->e < 1e-5f)
             q->e = 0.0f;
     }
+    return 1;
 }
 
 /* ---------------------------------------------------------------------- DRIP ---
@@ -127,13 +133,13 @@ static void kv_drip_strike(void *s, const float *v, const k_env *e, const k_hit 
     k_pan(k_side(h, v[KD_WIDE], 23u), &d->l, &d->r);
 }
 
-static void kv_drip_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
+static int kv_drip_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_drip *d = (kv_drip *)s;
     uint32_t i;
     float b = 0.01f * v[KD_BRIGHT], up = 1.0f - p_fall(0.0001f * v[KD_SOFT] + 0.0004f), y;
     if (d->e < 1e-5f)
-        return;
+        return 0;
     p_svf_set(&d->k, k_open(e, v[KD_TONE] * (0.25f + 1.2f * d->w)), 0.1f * v[KD_RESO]);
     d->w *= 1.0f - 0.7f / (0.03f * v[KD_FALL] * (0.001f * P_SR) + 1.0f);
     for (i = 0; i < n; i++) {
@@ -147,6 +153,7 @@ static void kv_drip_run(void *s, const float *v, const k_env *e, float *l, float
     }
     if (d->e < 1e-5f)
         d->e = 0.0f;
+    return 1;
 }
 
 /* --------------------------------------------------------------------- METAL ---
@@ -158,7 +165,7 @@ enum { KT_THING, KT_WITH, KT_RING, KT_TUNE, KT_RATTLE, KT_SHAKE, KT_HAND, KT_WID
 typedef struct {
     float x[KT_MODES], y[KT_MODES], c[KT_MODES], s[KT_MODES];
     float l, r, sh, loose;
-    uint8_t on;
+    uint8_t on, live;                    /* how many of its modes still sound: the high ones are gone first */
 } kv_metal_v;
 typedef struct {
     kv_metal_v v[3];
@@ -203,6 +210,7 @@ static void kv_metal_strike(void *s, const float *v, const k_env *e, const k_hit
     }
     (void)w;
     q->on = 1;
+    q->live = KT_MODES;
     q->sh = 1.0f;
     q->loose = LOOSE[kind];
     k_pan(k_side(h, v[KT_WIDE], 31u), &q->l, &q->r);
@@ -212,26 +220,27 @@ static void kv_metal_strike(void *s, const float *v, const k_env *e, const k_hit
     t->tc = p_op_coef(p_clamp(2.4f * with, 80.0f, 5000.0f));
 }
 
-static void kv_metal_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
+static int kv_metal_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_metal *t = (kv_metal *)s;
     uint32_t i, j;
     int m;
     float shake = 0.0004f * v[KT_SHAKE], rat = 0.025f * v[KT_RATTLE], g = t->env > 0.5f ? 0.5f / t->env : 1.0f, y, nz, ra[K_TICK];
     if (!t->v[0].on && !t->v[1].on && !t->v[2].on && t->thud < 1e-5f)
-        return;
+        return 0;
     for (i = 0; i < n; i++)
         *(volatile float *)&ra[i] = 0.0f;    /* (a plain loop becomes memset) */
     for (j = 0; j < 3u; j++) {
         kv_metal_v *q = &t->v[j];
         float en = 0.0f;
+        int live = q->live;
         if (!q->on)
             continue;
         q->sh *= 0.99985f;
         for (i = 0; i < n; i++) {
             float d = e->floor ? shake * q->sh * e->floor[i] : 0.0f;
             y = 0.0f;
-            for (m = 0; m < KT_MODES; m++) {
+            for (m = 0; m < live; m++) {
                 float a = q->c[m] * q->x[m] - q->s[m] * q->y[m] + d, b = q->s[m] * q->x[m] + q->c[m] * q->y[m];
                 q->x[m] = a;
                 q->y[m] = b;
@@ -244,9 +253,12 @@ static void kv_metal_run(void *s, const float *v, const k_env *e, float *l, floa
             y = k_abs(y);
             t->env += (y - t->env) * (y > t->env ? 0.01f : 0.00012f);
         }
-        for (m = 0; m < KT_MODES; m++)
+        for (; live > 1 && q->x[live - 1] * q->x[live - 1] + q->y[live - 1] * q->y[live - 1] < 1e-8f; live--)
+            q->x[live - 1] = q->y[live - 1] = 0.0f;
+        q->live = (uint8_t)live;
+        for (m = 0; m < live; m++)
             en += q->x[m] * q->x[m] + q->y[m] * q->y[m];
-        if (en < 1e-9f) {
+        if (en < 1e-8f) {
             q->on = 0;
             for (m = 0; m < KT_MODES; m++)
                 q->x[m] = q->y[m] = 0.0f;
@@ -263,6 +275,7 @@ static void kv_metal_run(void *s, const float *v, const k_env *e, float *l, floa
     t->thud = p_tidy(t->thud);
     t->ty = p_tidy(t->ty);
     t->ry = p_tidy(t->ry);
+    return 1;
 }
 
 /* ---------------------------------------------------------------------- BUZZ ---
@@ -289,13 +302,13 @@ static void kv_buzz_strike(void *s, const float *v, const k_env *e, const k_hit 
     k_pan(k_side(h, v[KZ_WIDE], 41u), &z->l, &z->r);
 }
 
-static void kv_buzz_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
+static int kv_buzz_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_buzz *z = (kv_buzz *)s;
     uint32_t i;
     float on, y, c = p_op_coef(k_open(e, v[KZ_TONE])), up = 1.0f - p_fall(0.0001f * v[KZ_SOFT] + 0.0003f);
     if (z->left <= 0.0f && z->e < 1e-5f)
-        return;
+        return 0;
     p_svf_set(&z->k, v[KZ_THIN], 1.12f);
     for (i = 0; i < n; i++) {
         on = z->left > 0.0f ? 1.0f : 0.0f;
@@ -314,5 +327,6 @@ static void kv_buzz_run(void *s, const float *v, const k_env *e, float *l, float
         l[i] += y * z->l;
         r[i] += y * z->r;
     }
+    return 1;
 }
 #endif

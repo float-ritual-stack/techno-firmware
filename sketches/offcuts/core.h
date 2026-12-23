@@ -8,7 +8,8 @@
  *   HEAD      the line that reads the lanes: straight, slanted, a sine, torn. The floor is always read straight
  *   EDITOR    left alone, it makes one edit every few bars, says it first, and can be undone. How much plays breathes between
  *             LEAST and MOST lanes, so it takes away as often as it adds. It never takes the floor. What a hand has touched it
- *             leaves alone for 16 bars; one lane is the anchor, and stays as it is for some 64
+ *             leaves alone for 16 bars; one lane is the anchor, and stays as it is for some 40. It listens too: when what is in is
+ *             hardly there it lifts it, and it never trims what plays little already
  *   HANDOVER  a new cut does not start: the old one's hits go to it, a few more each bar */
 #ifndef CORE_H
 #define CORE_H
@@ -42,8 +43,8 @@ typedef struct {                         /* all that a reel is, and all that und
     uint32_t in;                         /* bit: the lane is in */
 } oc_state;
 
-enum { E_NONE, E_OUT, E_IN, E_TRIM, E_BACK, E_SOUND, E_PHRASE, E_TIE, E_UNTIE, E_TURN, E_SHORT, E_LONG, E_HEAD, E_NKIND };
-typedef struct { uint8_t op, lane; int16_t arg; } oc_edit;
+enum { E_NONE, E_OUT, E_IN, E_TRIM, E_BACK, E_SOUND, E_PHRASE, E_TIE, E_UNTIE, E_TURN, E_SHORT, E_LONG, E_HEAD, E_SWAP, E_NKIND };
+typedef struct { uint8_t op, lane; int16_t arg; } oc_edit;   /* E_SWAP: lane goes, lane arg comes, on the same one */
 
 typedef struct { int32_t wait; float vel, hz, len; uint8_t deck, col, slide, accent, on; } oc_due;
 #define OC_NDUE 12
@@ -59,6 +60,7 @@ typedef struct {
     float xf, xf_by;                     /* how much of the handover is done, 0..1, and by how much a 16th */
     float here, here_to, here_by;        /* how much of it is in */
     oc_due due[OC_NDUE];
+    float heard;                         /* the loudness of the last few seconds: what the editor listens to */
     float lev, peak, gain, drift, last;  /* how loud it is now, 0..1; of the last tick; the smoothed gain; where the drift is */
     float glow[16];                      /* the same, by the column of its tape it was read from: the screen's */
     uint32_t n, swaps, col;
