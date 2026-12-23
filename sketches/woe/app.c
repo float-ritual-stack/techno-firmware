@@ -3,7 +3,8 @@
  * character is as bright as the part it plays is up. Under it the row again, large, a character a 16th, with what each plays:
  * the kick, the rubber, the clicks, the drips. Under that, four dials.
  *   SELECT        the piece          PRESET  the genre: who plays which character          ALGO  the reader, a row at a time
- *   HOME          CUTOFF, READS, TIDE, ROOM; again: what every button is, then every knob and key, then the art
+ *   HOME          CUTOFF, READS, TIDE, ROOM; again: what every button is, then every knob and key, then the art. Held: the art
+ *                 and the row alone, large; held again, tapped, or another page: the controls again
  *   ENV ARP SEL   the kick; the rubber; the clicks and the drips      FX   the echo and the room
  *   LFO           what moves with no hand on it: FADE, TIDE, and the floor going away
  *   SEQ GLO       how the art is read; tempo, key       (a button again: its next page, as the page says. OCT - and +: through all)
@@ -82,6 +83,9 @@ static struct {
     int32_t held_loop;                   /* what LOOP was before EDIT held the row; -1 when it does not */
     uint32_t told_at;                    /* when a page was opened: it says what it is for a while; 0 no more */
     int32_t map;                         /* HOME again: 1 what the buttons are, 2 the knobs and the keys; 0 the art */
+    uint32_t home_at;                    /* HOME went down: held, it takes the controls off or puts them back; 0 not, or done */
+    int32_t home_waits;
+    int32_t bare;                        /* the controls are off: the art and the row alone */
     uint8_t redraw, temp;                /* temp: REC is down, and was[] is what comes back */
     int16_t was[NP];
     struct { uint8_t row, step; uint16_t v; } undo[16];
@@ -368,7 +372,7 @@ static void go(int page)
 {
     ui.page = page;
     ui.turned = -1;
-    ui.map = 0;
+    ui.map = ui.bare = 0;                /* (a page is its dials: they come back) */
     ui.note[0] = 0;
     ui.told_at = plat_ms() | 1u;
     ui.redraw = 1;
@@ -410,6 +414,37 @@ static void section(int s)               /* its first page; again: its next. HOM
                 next = i;
         }
     go(PAGE[ui.page].sect == s && next >= 0 ? next : first);
+}
+
+/* HOME: on another page it goes home at once; on HOME it waits to see whether it is held */
+#define HOLD_MS 700u
+static void home_down(void)
+{
+    ui.home_at = plat_ms() | 1u;
+    ui.home_waits = PAGE[ui.page].sect == S_HOME;
+    if (!ui.home_waits)
+        section(S_HOME);
+}
+
+static void home_held(int down)
+{
+    if (!ui.home_at)
+        return;
+    if (down && plat_ms() - ui.home_at >= HOLD_MS) {
+        ui.home_at = 0;
+        ui.bare = !ui.bare;
+        ui.map = 0;
+        ui.told_at = 0;
+        ui.turned = -1;
+        note(ui.bare ? "HOLD HOME: THE CONTROLS" : "HOLD HOME: ONLY THE ART");
+    } else if (!down) {
+        ui.home_at = 0;
+        if (ui.home_waits && ui.bare)
+            go(ui.page);                 /* a tap brings them back too */
+        else if (ui.home_waits)
+            section(S_HOME);
+        ui.redraw = 1;
+    }
 }
 
 static void keep(void)
@@ -536,8 +571,10 @@ static void button(int b)
 {
     int k;
     for (k = 0; k < NSECT; k++)
-        if (SECT_BTN[k] == b)
+        if (SECT_BTN[k] == b && b != B_HOME)
             section(k);
+    if (b == B_HOME)
+        home_down();
     if (b == B_OCTUP || b == B_OCTDN)
         go((ui.page + (b == B_OCTUP ? 1 : NPAGE - 1)) % NPAGE);
     else if (b == B_PLAY) {
@@ -638,6 +675,7 @@ static void input(void)
     for (k = 0; k < NB; k++)
         if (hit >> k & 1u)
             button(k);
+    home_held((int)(btn >> B_HOME & 1u));
     if ((e = plat_enc(EN_SELECT)) != 0)
         piece(want[A_PIECE] + (e > 0 ? 1 : -1));
     if ((e = plat_enc(EN_PRESET)) != 0)
@@ -693,6 +731,11 @@ static const uint16_t LANE_C[LANES] = { RGB(235, 235, 235), RGB(255, 80, 150), R
 #define Y_DIAL 184
 #define H_SAY 38
 #define H_TELL 54
+/* with the controls off: a row 8 high (as tall as a monitor of 1997 drew it), or 6 and more of them for a piece longer than that; drawn
+ * in two halves, since a canvas is 144 high at most; and the row in hand at one and a half times its size */
+#define H_BARE 184
+#define H_HALF 96
+#define H_BIG 56
 
 static uint16_t mix(const uint8_t *paper, const uint8_t *ink, int cover, int part)   /* cover in 4ths, part in 256ths */
 {
@@ -705,14 +748,14 @@ static uint16_t mix(const uint8_t *paper, const uint8_t *ink, int cover, int par
 }
 
 /* the first row on the screen, and how far down a short piece starts */
-static uint32_t top_row(int32_t *down)
+static uint32_t top_row(int32_t *down, uint32_t fit, uint32_t h, int32_t high)
 {
     uint32_t n = core.pc->rows, r = core.row, t;
-    *down = n < ROWS ? (int32_t)(3u * (ROWS - n)) : 0;
-    if (n <= ROWS)
+    *down = n < fit ? (high - (int32_t)(h * n)) / 2 : 0;
+    if (n <= fit)
         return 0;
-    t = r < ROWS / 2u ? 0u : r - ROWS / 2u;
-    return t > n - ROWS ? n - ROWS : t;
+    t = r < fit / 2u ? 0u : r - fit / 2u;
+    return t > n - fit ? n - fit : t;
 }
 
 /* what a button gives next: "ENV AGAIN: HOW HARD IT HITS" */
@@ -721,7 +764,7 @@ static char *put_next(char *b)
     int n, next;
     (void)among(ui.page, &n, &next);
     if (PAGE[ui.page].sect == S_HOME)
-        return put_s(b, "HOME AGAIN: A MAP OF ALL THE BUTTONS");
+        return put_s(b, "HOME AGAIN: A MAP. HOLD IT: ONLY THE ART");
     if (n < 2)
         return put_s(b, "HOME: BACK TO THE MAIN FOUR");
     b = put_s(put_s(b, BTN[PAGE[ui.page].sect]), " AGAIN: ");
@@ -745,7 +788,7 @@ static char *put_page(char *b)           /* "ENV  KICK 1/2" */
 }
 
 static const char *const MAP[2][12][2] = {
-    { { "HOME", "THE MAIN FOUR" }, { "ENV", "KICK, 2 PAGES" }, { "ARP", "RUBBER BASS, 2 PAGES" }, { "SEL", "CLICKS, THEN DRIPS" },
+    { { "HOME", "MAIN FOUR. HOLD: ONLY ART" }, { "ENV", "KICK, 2 PAGES" }, { "ARP", "RUBBER BASS, 2 PAGES" }, { "SEL", "CLICKS, THEN DRIPS" },
       { "FX", "ECHO, ROOM, SENDS" }, { "LFO", "MOVES, THEN FLOOR" }, { "SEQ", "HOW THE ART IS READ" }, { "GLO", "TEMPO, KEY, GENRE, PIECE" },
       { "OCT", "THROUGH ALL THE PAGES" }, { "EDIT", "REPEAT THIS ROW" }, { "REC", "HOLD: KNOBS SPRING BACK" }, { "SAVE", "KEEP IT ALL" } },
     { { "SELECT", "THE PIECE" }, { "PRESETS", "THE GENRE" }, { "ALGORITHM", "THE ROW" }, { "WHITE KEYS", "DRAW ON THE ROW" },
@@ -764,26 +807,25 @@ static void draw_map(void)
     cv_blit(0, Y_ART);
 }
 
-static void draw_art(void)
+/* the art as a picture high points high, its rows h (6 or 8) high: the part of it from y0, on a canvas of 240 x hc */
+static void art_part(uint32_t first, uint32_t fit, uint32_t h, int32_t down, int32_t y0, int32_t hc)
 {
     const woe_piece *pc = core.pc;
-    int32_t down;
-    uint32_t first = top_row(&down), r, x, i, j, rows = pc->rows, hand = core.row, at = core.now.col, s16 = core.step;
+    uint32_t r, x, i, j, rows = pc->rows, hand = core.row, at = core.now.col, s16 = core.step;
     int up[4], k, kick = (int)(54.0f * core.t_kick);
-    if (ui.map) {
-        draw_map();
-        return;
-    }
     if (at / 5u != s16)
         at = 5u * s16;
     for (k = 0; k < 3; k++)              /* a character is as bright as the part it plays is up */
         up[k] = 80 + (int)(190.0f * p_clamp(core.up[k], 0.0f, 1.0f));
     up[3] = 200;
-    cv_begin(240, H_ART, C_BLACK);
-    for (i = 0; i < ROWS && first + i < rows; i++) {
+    cv_begin(240, hc, C_BLACK);
+    for (i = 0; i < fit && first + i < rows; i++) {
         int here;
+        int32_t top = down + (int32_t)(h * i) - y0, from = top < 0 ? -top : 0, to = hc - top < (int32_t)h ? hc - top : (int32_t)h;
         r = first + i;
         here = r == hand;
+        if (from >= to)
+            continue;                    /* (in the other half) */
         for (x = 0; x < WOE_W; x++) {
             uint32_t v = core.drawn[r][x / 5u];
             const uint8_t *c = &pc->cell[2u * (r * WOE_W + x)], *g;
@@ -796,31 +838,76 @@ static void draw_art(void)
             part = here ? 340 : up[core.val[A_GENRE] == (float)G_LATEX ? woe_part((uint32_t)ch) : 3];
             for (k = 0; k < 3; k++)
                 paper[k] = lit ? 255 : (uint8_t)(here ? 26 + kick + INK[bg][k] / 2 : INK[bg][k]);
-            g = &TINY[18u * (uint32_t)ch];
-            for (j = 0; j < 18u; j++) {
+            g = h == 8u ? &TALL[24u * (uint32_t)ch] : &TINY[18u * (uint32_t)ch];
+            for (j = 3u * (uint32_t)from; j < 3u * (uint32_t)to; j++) {
                 int cover = g[j];
                 if (!(made >> cover & 1u)) {
                     col[cover] = swap16(mix(paper, INK[lit ? 0 : here && !fg ? 8 : fg], cover, lit ? 256 : part));
                     made |= 1u << cover;
                 }
-                cv_px[((uint32_t)down + 6u * i + j / 3u) * 240u + 3u * x + j % 3u] = col[cover];
+                cv_px[(uint32_t)(top + (int32_t)(j / 3u)) * 240u + 3u * x + j % 3u] = col[cover];
             }
         }
     }
-    if (ui.turned >= 0) {                /* the value in hand, in words, over the end of the art the reader is not at */
-        char t[64], *b;
-        int32_t y = (int32_t)(hand - first) * 6 + down > H_ART / 2 ? 0 : H_ART - H_SAY;
-        const sk_par *q = &SK_PAR[ui.turned];
-        cv_rect(0, y, 240, H_SAY, C_BLACK);
-        cv_rect(0, y ? y : H_SAY - 1, 240, 1, C_GRAY);
-        b = put_s(put_name(t, ui.turned), "  ");
-        put_value(b, ui.turned, want[ui.turned]);
-        cv_text(V_X0, y + 4, &FONT_B, t, C_WHITE);
-        cv_text(V_X0, y + 23, text_w(&FONT_XS, q->say) > 228 ? &FONT_T : &FONT_XS, q->say, ui.temp ? C_OFF : C_HI);
+}
+
+/* the value in hand, in words, with its top at y */
+static void draw_say(int32_t y, int under)
+{
+    char t[64], *b;
+    const sk_par *q = &SK_PAR[ui.turned];
+    cv_rect(0, y, 240, H_SAY, C_BLACK);
+    cv_rect(0, under ? y : y + H_SAY - 1, 240, 1, C_GRAY);
+    b = put_s(put_name(t, ui.turned), "  ");
+    put_value(b, ui.turned, want[ui.turned]);
+    cv_text(V_X0, y + 4, &FONT_B, t, C_WHITE);
+    cv_text(V_X0, y + 23, text_w(&FONT_XS, q->say) > 228 ? &FONT_T : &FONT_XS, q->say, ui.temp ? C_OFF : C_HI);
+}
+
+/* the controls off: the art over the whole width and three quarters of the height. What a hand does is still said, at the end the
+ * reader is not at, for as long as elsewhere */
+static void draw_bare(void)
+{
+    int32_t down, y0, hc, y;
+    uint32_t h = core.pc->rows * 8u > H_BARE ? 6u : 8u, fit = H_BARE / h, first = top_row(&down, fit, h, H_BARE);
+    int low = (int32_t)(core.row - first) * (int32_t)h + down <= H_BARE / 2;   /* the words go under */
+    for (y0 = 0; y0 < H_BARE; y0 += H_HALF) {
+        hc = H_BARE - y0 < H_HALF ? H_BARE - y0 : H_HALF;
+        art_part(first, fit, h, down, y0, hc);
+        if (low == (y0 != 0)) {
+            y = low ? hc : 0;
+            if (ui.turned >= 0)
+                draw_say(low ? y - H_SAY : 0, low);
+            else if (ui.note[0]) {
+                cv_rect(0, low ? y - Y_ART : 0, 240, Y_ART, C_BLACK);
+                cv_text(V_X0, low ? y - Y_ART + 1 : 1, &FONT_XS, ui.note, C_WHITE);
+            }
+        }
+        cv_blit(0, y0);
     }
+}
+
+static void draw_art(void)
+{
+    int32_t down, y;
+    uint32_t first;
+    int low;
+    if (ui.bare) {
+        draw_bare();
+        return;
+    }
+    if (ui.map) {
+        draw_map();
+        return;
+    }
+    first = top_row(&down, ROWS, 6u, H_ART);
+    low = (int32_t)(core.row - first) * 6 + down <= H_ART / 2;
+    art_part(first, ROWS, 6u, down, 0, H_ART);
+    if (ui.turned >= 0)                  /* over the end of the art the reader is not at */
+        draw_say(low ? H_ART - H_SAY : 0, low);
     else if (ui.told_at) {               /* a page just opened: its button, which it is, what it is for, what the next press gives */
         char t[64];
-        int32_t y = (int32_t)(hand - first) * 6 + down > H_ART / 2 ? 0 : H_ART - H_TELL;
+        y = low ? H_ART - H_TELL : 0;
         cv_rect(0, y, 240, H_TELL, C_BLACK);
         cv_rect(0, y ? y : H_TELL - 1, 240, 1, C_OFF);
         put_page(t);
@@ -882,27 +969,36 @@ static void draw_head(void)
 /* the row in hand: its sixteen characters as the PC drew them, and what each plays under it. One that slipped has an amber line over it */
 static void draw_row(void)
 {
-    uint32_t s, y, k;
-    int32_t x, l;
-    cv_begin(240, H_ROW, C_BLACK);
+    uint32_t s, y, k, big = ui.bare != 0, wide = big ? 12u : 8u, high = big ? 24u : 16u;
+    int32_t x, l, yl = big ? 32 : 17, dl = big ? 6 : 2;
+    cv_begin(240, big ? H_BIG : H_ROW, C_BLACK);
     for (s = 0; s < 16u; s++) {
         woe_cell w = woe_at(&core, core.row, core.pass, core.bar, s);
-        int now = s == core.step && !want_stop;
-        uint16_t c = mix(INK[0], INK[w.fg ? w.fg : 8], 4, now ? 380 : 256);
-        const uint8_t *g = &VGA[16u * w.ch];
+        int now = s == core.step && !want_stop, on;
+        uint16_t c[5];
+        const uint8_t *g = &VGA[16u * w.ch], paper[3] = { 70, 70, 84 };
+        for (k = 0; k < 5u; k++)
+            c[k] = mix(now ? paper : INK[0], INK[w.fg ? w.fg : 8], (int)k, now && k == 4u ? 380 : 256);
         x = (int32_t)(15u * s);
         if (now)
-            cv_rect(x, 0, 14, 17, RGB(70, 70, 84));
-        for (y = 0; y < 16u; y++)
-            for (k = 0; k < 8u; k++)
-                if (g[y] >> (7u - k) & 1u)
-                    cv_pset(x + 3 + (int32_t)k, (int32_t)y + 1, c);
+            cv_rect(x, 0, 14, (int32_t)high + (big ? 4 : 1), RGB(70, 70, 84));
+        for (y = 0; y < high; y++)
+            for (k = 0; k < wide; k++) {
+                uint32_t a = k, b = k, d = y, e = y;
+                if (big)                 /* a point is two thirds of the character's: it lies over one or two of them each way */
+                    a = 2u * k / 3u, b = (2u * k + 1u) / 3u, d = 2u * y / 3u, e = (2u * y + 1u) / 3u;
+                on = (g[d] >> (7u - a) & 1) + (g[d] >> (7u - b) & 1) + (g[e] >> (7u - a) & 1) + (g[e] >> (7u - b) & 1);
+                if (on)
+                    cv_pset(x + (big ? 1 : 3) + (int32_t)k, (int32_t)y + (big ? 2 : 1), c[on]);
+            }
         if (w.semi >= 0 && w.ch != 32u)
             cv_rect(x, 0, 14, 1, C_OFF);
-        for (l = 0; l < LANES; l++)
-            cv_rect(x + (s % 4u ? 1 : 0), 17 + 2 * l, s % 4u ? 13 : 14, w.plays & LANE[l] ? 2 : 1, w.plays & LANE[l] ? LANE_C[l] : s % 4u ? RGB(24, 24, 28) : RGB(48, 48, 54));
+        for (l = 0; l < LANES; l++) {
+            on = (w.plays & LANE[l]) != 0;
+            cv_rect(x + (s % 4u ? 1 : 0), yl + dl * l, s % 4u ? 13 : 14, on ? dl - (int32_t)big : 1, on ? LANE_C[l] : s % 4u ? RGB(24, 24, 28) : RGB(48, 48, 54));
+        }
     }
-    cv_blit(0, Y_ROW);
+    cv_blit(0, big ? H_BARE : Y_ROW);
 }
 
 /* a dot on a dial of radius r half pixels, at i of 0..135 */
@@ -1012,6 +1108,7 @@ void app_ui_init(void)
 void app_frame(void)
 {
     static uint32_t moved, seen, row;
+    static int32_t bare;
     uint32_t now = plat_ms(), at;
     input();
     ann_tick(now);
@@ -1039,19 +1136,26 @@ void app_frame(void)
         ui.redraw = 0;
         seen = at;
         row = core.row;
-        draw_head();
+        if (ui.bare != bare) {           /* (what lies between the parts is another's) */
+            bare = ui.bare;
+            lcd_fill(0, 0, 240, 240, C_BLACK);
+        }
+        if (!ui.bare)
+            draw_head();
         draw_art();
         draw_row();
-        draw_dials();
+        if (!ui.bare)
+            draw_dials();
         ui.drawn_at = now;
     } else if (at != seen && now - ui.drawn_at >= 25u) {
         if (!ui.map)
             draw_art();
         if (at / 4u != seen / 4u) {
             draw_row();
-            draw_moving();
+            if (!ui.bare)
+                draw_moving();
         }
-        if (core.row != row) {
+        if (core.row != row && !ui.bare) {
             row = core.row;
             draw_head();
         }
@@ -1127,6 +1231,8 @@ int app_expect(const char *what, int *got)
             *got += text_w(&FONT_T, MAP[i / 12][i % 12][0]) > 72 || text_w(&FONT_T, MAP[i / 12][i % 12][1]) > 152;
     } else if (!strcmp(what, "map"))
         *got = ui.map;
+    else if (!strcmp(what, "bare"))
+        *got = ui.bare;
     else if (!strcmp(what, "reach")) {
         int n = 0;
         for (p = 0; p < NP; p++) {

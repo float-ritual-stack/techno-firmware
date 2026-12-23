@@ -100,12 +100,13 @@ for (const f of readdirSync(here).filter((f) => /^\d\d-.*\.(ans|asc)$/.test(f)).
 out.push(`#define WOE_PIECES ${pieces.length}`, "const woe_piece WOE_PIECE[WOE_PIECES] = {", ...pieces, "};");
 writeFileSync(join(here, "../art.h"), out.join("\n") + "\n");
 
-// the characters at 3 x 6, each point 0..4, for 80 columns on a screen of 240; and as they are, for the row in hand
+// the characters at 3 x 6, each point 0..4, for 80 columns on a screen of 240; at 3 x 8 for the art alone (a monitor of 1997 drew
+// them that tall); and as they are, for the row in hand
+const small = (high) => {
 const glyph = [];
-out.length = 0;
-for (let c = 0; c < 256; c++) for (let y = 0; y < 6; y++) for (let x = 0; x < 3; x++) {
+for (let c = 0; c < 256; c++) for (let y = 0; y < high; y++) for (let x = 0; x < 3; x++) {
   let on = 0, area = 0;
-  const x0 = x * 8 / 3, x1 = x0 + 8 / 3, y0 = y * 16 / 6, y1 = y0 + 16 / 6;
+  const x0 = x * 8 / 3, x1 = x0 + 8 / 3, y0 = y * 16 / high, y1 = y0 + 16 / high;
   for (let j = Math.floor(y0); j < Math.ceil(y1); j++) for (let i = Math.floor(x0); i < Math.ceil(x1); i++) {
     const w = (Math.min(i + 1, x1) - Math.max(i, x0)) * (Math.min(j + 1, y1) - Math.max(j, y0));
     area += w;
@@ -114,8 +115,12 @@ for (let c = 0; c < 256; c++) for (let y = 0; y < 6; y++) for (let x = 0; x < 3;
   const v = on / area;
   glyph.push(Math.round(4 * (shade(c) ? v : Math.pow(v, 0.7))));   // (thin strokes would vanish; the shades keep their steps)
 }
+return glyph;
+};
+out.length = 0;
 out.push("/* SPDX-License-Identifier: MPL-2.0 */", "/* Written by sketches/woe/art/make_art.mjs: do not edit. The PC's 256 characters. */");
 list("uint8_t", "VGA", [...font], 32);
-list("uint8_t", "TINY", glyph, 36);
+list("uint8_t", "TINY", small(6), 36);
+list("uint8_t", "TALL", small(8), 48);
 writeFileSync(join(here, "../glyphs.h"), out.join("\n") + "\n");
 console.log(`${pieces.length} pieces`);
