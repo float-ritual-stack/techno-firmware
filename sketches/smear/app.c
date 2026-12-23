@@ -5,8 +5,9 @@
  *   HOME          the four big dials; again: on the way to another sound. SELECT turns through every page, the buttons are shortcuts
  *   ENV the hit   SEL what it is made of   FX the room, the walls   LFO hit to hit, near and far, how it moves   GLO the kick   SEQ pattern
  *   ALGO          VARY, on every page: how different the hits are
- *   PRESET        every sound, one after the other: the white keys', then LONG DROP, SHORT CLOTH, HAT GREMLIN, DRIP ROOM and LITTLE DITTY (with
- *                 the VARY they were made at; the last three with a held bar, the last with its pattern, tempo and kick too), then yours
+ *   PRESET        every sound, one after the other: the white keys', then LONG DROP, SHORT CLOTH, HAT GREMLIN, DRIP ROOM, LITTLE DITTY and BROKEN GLASS
+ *                 (with the VARY they were made at; HAT GREMLIN to LITTLE DITTY with a held bar, the last two with their pattern, tempo and kick, BROKEN
+ *                 GLASS with its hits' own sounds), then yours
  *   WHITE KEYS    sixteen sounds; on SEQ the sixteen steps, each a hit, a loud one, a soft one or none. SAVE: keep this one there, and its bar if KEEP BAR is on; SAVE again: load one of yours
  *   SEQ again     HIT BY HIT: a white key picks one of the sixteen hits, PRESET (or K2) gives it a sound of its own. TAP THEM IN: a white key puts
  *                 its sound on the hit that is nearest as you tap, held: on every hit that comes by; stopped: one hit after the other. ARP there:
@@ -44,7 +45,7 @@ static uint32_t done_hitset;
 
 typedef struct { int16_t own[T_NOWN], clock[T_NCLOCK]; uint16_t steps, soft, hard; } kept_t;
 typedef struct { uint16_t lean[TW_N]; int8_t touch[TW_N][16]; } kept_bar;   /* sm_bar, small enough to keep sixteen */
-static struct { uint32_t magic; uint32_t used; kept_t sound[OWN]; kept_bar bar[OWN]; uint8_t hit[OWN][17]; } set;   /* used: a bit a key, and from bit 16 on which came with a bar. hit: each hit's own sound + 1, or 0; and whose room */
+static struct { uint32_t magic; uint32_t used; kept_t sound[OWN]; kept_bar bar[OWN]; uint8_t hit[OWN][17]; } set;   /* used: a bit a key, and from bit 16 on which came with a bar. hit: each hit's own sound + 1 or OF_YOURS + its key, or 0; and whose room */
 #define SET_BARS ((int)(sizeof set - sizeof set.hit))   /* the length before the hits had sounds, */
 #define SET_FIRST (SET_BARS - (int)sizeof set.bar)      /* and before there were bars: what was saved then still loads */
 typedef char set_fits[sizeof set <= PLAT_STORE_MAX ? 1 : -1];
@@ -114,7 +115,7 @@ static struct {
     int16_t vary_was;                    /* the hand's VARY before one of the hand-made sounds brought its own; -1: none is on */
     uint8_t redraw, before, changed, cousins, freeze, brought, freeze_was;   /* brought: the bar is the sound's own; freeze_was: KEEP BAR before it */
     int8_t edge;
-    uint8_t ditty;                       /* LITTLE DITTY's clock is on; what the hand had: */
+    uint8_t clock_of;                    /* 1, 2: LITTLE DITTY's clock is on, BROKEN GLASS's; what the hand had: */
     int16_t clock_was[T_NCLOCK];
     uint32_t steps_was, soft_was, hard_was;
     int8_t hits[16], hits_was[16], undo_hits[NUNDO][16];   /* each hit's own sound (as at), or -1: the bar's. hits_was: before a kept sound brought its own */
@@ -146,7 +147,7 @@ void app_init(void)
     sk_init(&core, 1u, sk_mem);
     ui.at = 0;
     ui.vary_was = -1;
-    ui.brought = ui.freeze = ui.ditty = 0;
+    ui.brought = ui.freeze = ui.clock_of = 0;
     for (i = 0; i < 16; i++)
         ui.hits[i] = -1;
     ui.tap = -1;
@@ -381,7 +382,7 @@ static void mark(void)                   /* what is now can be come back to: cal
 static void bar_for(int k)               /* a sound with a bar of its own brings it, held; any other gives back what was there, KEEP BAR too */
 {
     int p, s, own = k - SM_SOUNDS;
-    if ((k >= SM_GREMLIN && own < 0) || (own >= 0 && set.used >> (OWN + own) & 1u)) {
+    if ((k >= SM_GREMLIN && k <= SM_DITTY) || (own >= 0 && set.used >> (OWN + own) & 1u)) {
         for (p = 0; p < TW_N; p++) {
             bar_in.lean[p] = own < 0 ? SM_GREMLIN_BAR.lean[p] : (uint32_t)set.bar[own].lean[p] << 16;
             for (s = 0; s < 16; s++)
@@ -400,34 +401,35 @@ static void bar_for(int k)               /* a sound with a bar of its own brings
     want_freeze = ui.freeze;
 }
 
-/* LITTLE DITTY's clock, from T_VARY on: VARY, KICK and its level, PATTERN, TEMPO, SWING */
-static const int16_t DITTY[T_NCLOCK] = { 74, 1, 0, 3, 111, 65 };
-static void clock_for(int k)             /* it brings all of that (but VARY: vary_for); any other sound gives back what the hand had, where no hand has been since */
+/* the clocks LITTLE DITTY and BROKEN GLASS bring, from T_VARY on: VARY, KICK and its level, PATTERN, TEMPO, SWING */
+static const int16_t BRINGS[2][T_NCLOCK] = { { 74, 1, 0, 3, 111, 65 }, { 100, 1, 0, 0, 126, 54 } };
+static void clock_for(int k)             /* they bring all of that (but VARY: vary_for); any other sound gives back what the hand had, where no hand has been since */
 {
-    int i;
-    if ((k == SM_DITTY) == ui.ditty)
+    int i, now = k == SM_DITTY ? 1 : k == SM_GLASS ? 2 : 0;
+    if (now == ui.clock_of)
         return;
-    ui.ditty = k == SM_DITTY;
     for (i = 1; i < T_NCLOCK; i++) {
         int pattern = i == T_PATTERN - T_CLOCK;
-        if (ui.ditty) {
-            ui.clock_was[i] = ui.clock[i];
-            ui.clock[i] = DITTY[i];
-            if (pattern) {
-                ui.steps_was = ui.steps, ui.soft_was = ui.soft, ui.hard_was = ui.hard;
-                ui.steps = SM_STEPS[DITTY[i]], ui.soft = SM_SOFT[DITTY[i]], ui.hard = SM_HARD[DITTY[i]];
-            }
-        } else if (ui.clock[i] == DITTY[i]) {
+        if (ui.clock_of && ui.clock[i] == BRINGS[ui.clock_of - 1][i]) {
             ui.clock[i] = ui.clock_was[i];
             if (pattern)
                 ui.steps = ui.steps_was, ui.soft = ui.soft_was, ui.hard = ui.hard_was;
         }
+        if (now) {
+            int v = BRINGS[now - 1][i];
+            ui.clock_was[i] = ui.clock[i];
+            ui.clock[i] = (int16_t)v;
+            if (pattern) {
+                ui.steps_was = ui.steps, ui.soft_was = ui.soft, ui.hard_was = ui.hard;
+                ui.steps = SM_STEPS[v], ui.soft = SM_SOFT[v], ui.hard = SM_HARD[v];
+            }
+        }
     }
+    ui.clock_of = (uint8_t)now;
     if (CLOCK(T_KICK))
         ui.kick = CLOCK(T_KICK);
 }
 
-/* ---- a sound for a hit --- */
 static const int16_t *values_of(int k) { return k < SM_SOUNDS ? SM_SOUND[k].v : set.sound[k - SM_SOUNDS].own; }
 static int own_hits(void)                /* how many have one */
 {
@@ -451,23 +453,31 @@ static void send_hits(void)
     want_hitset++;
     ui.redraw = 1;
 }
+/* BROKEN GLASS's: GRIT on the off-beats, NEXT ROOM on steps 8 and 16 */
+static const uint8_t GLASS[17] = { 0, 0, 10, 0, 0, 0, 10, 13, 0, 0, 10, 0, 0, 0, 10, 13, 0 };
+#define OF_YOURS 128                     /* in the store: one of yours, by its key. (The first build to have hits counted on from its 21 sounds) */
+static int its(int k, int s)             /* the sound that k brings for hit s, or -1 */
+{
+    int v = k == SM_GLASS ? GLASS[s] : k >= SM_SOUNDS ? set.hit[k - SM_SOUNDS][s] : 0;
+    return v >= OF_YOURS ? SM_SOUNDS + ((v - OF_YOURS) & 15) : v > 21 ? SM_SOUNDS + ((v - 22) & 15) : v - 1;
+}
 static int brings_hits(int k)
 {
     int s;
-    for (s = 0; k >= SM_SOUNDS && s < 16; s++)
-        if (set.hit[k - SM_SOUNDS][s])
+    for (s = 0; s < 16; s++)
+        if (its(k, s) >= 0)
             return 1;
     return 0;
 }
-static void hits_for(int k)              /* one that was kept with its hits brings them; any other gives back what was there */
+static void hits_for(int k)              /* BROKEN GLASS, or one that was kept with its hits, brings them; any other gives back what was there */
 {
     int s;
     if (brings_hits(k)) {
         if (!ui.hits_in)
             copy_hits(ui.hits_was, ui.hits), ui.follow_was = ui.follow;
         for (s = 0; s < 16; s++)
-            ui.hits[s] = (int8_t)(set.hit[k - SM_SOUNDS][s] - 1);
-        ui.follow = set.hit[k - SM_SOUNDS][16];
+            ui.hits[s] = (int8_t)its(k, s);
+        ui.follow = k < SM_SOUNDS ? 0 : set.hit[k - SM_SOUNDS][16];
     } else if (ui.hits_in)
         copy_hits(ui.hits, ui.hits_was), ui.follow = ui.follow_was;
     else
@@ -475,9 +485,9 @@ static void hits_for(int k)              /* one that was kept with its hits brin
     ui.hits_in = (uint8_t)brings_hits(k);
     send_hits();
 }
-static int can_be_its(int v)             /* (as ITS SOUND counts: 0 the bar's.) As a hit LONG DROP and LITTLE DITTY are HAT GREMLIN: what sets those apart is the bar's */
+static int can_be_its(int v)             /* (as ITS SOUND counts: 0 the bar's.) As a hit LONG DROP and LITTLE DITTY are HAT GREMLIN, BROKEN GLASS is WET CLOTH: what sets those apart is the bar's */
 {
-    return v <= SM_SOUNDS ? v != SM_KEYS + 1 && v != SM_DITTY + 1 : (int)(set.used >> (v - SM_SOUNDS - 1) & 1u);
+    return v <= SM_SOUNDS ? v != SM_KEYS + 1 && v != SM_DITTY + 1 && v != SM_GLASS + 1 : (int)(set.used >> (v - SM_SOUNDS - 1) & 1u);
 }
 
 static void step_back(int d)
@@ -523,9 +533,9 @@ static void vary_for(int k)              /* those made by hand bring the VARY th
     if (k >= SM_KEYS && k < SM_SOUNDS) {
         if (ui.vary_was < 0)
             ui.vary_was = CLOCK(T_VARY);
-        CLOCK(T_VARY) = k == SM_DITTY ? DITTY[0] : SM_HAND_VARY;
+        CLOCK(T_VARY) = k == SM_DITTY ? BRINGS[0][0] : k == SM_GLASS ? BRINGS[1][0] : SM_HAND_VARY;
     } else if (k < SM_KEYS) {
-        if (ui.vary_was >= 0 && (CLOCK(T_VARY) == SM_HAND_VARY || CLOCK(T_VARY) == DITTY[0]))
+        if (ui.vary_was >= 0 && (CLOCK(T_VARY) == SM_HAND_VARY || (ui.clock_of && CLOCK(T_VARY) == BRINGS[ui.clock_of - 1][0])))
             CLOCK(T_VARY) = ui.vary_was;
         ui.vary_was = -1;
     }
@@ -582,7 +592,7 @@ static void keep(int k)
     old_bar = set.bar[k];
     for (s = 0; s < 17; s++) {
         old_hit[s] = set.hit[k][s];
-        set.hit[k][s] = (uint8_t)(s < 16 ? ui.hits[s] + 1 : ui.follow);
+        set.hit[k][s] = (uint8_t)(s == 16 ? ui.follow : ui.hits[s] >= SM_SOUNDS ? OF_YOURS + ui.hits[s] - SM_SOUNDS : ui.hits[s] + 1);
     }
     for (i = 0; i < T_NOWN; i++)
         set.sound[k].own[i] = (int16_t)sm_value(&ui.now, T_OWN + i);
@@ -1407,7 +1417,7 @@ void app_frame(void)
 
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name as the audio side has it (grain.. sweat as the hand has them); far, towards; step; at (the sound, from
- * 1; 17..21: LONG DROP, SHORT CLOTH, HAT GREMLIN, DRIP ROOM, LITTLE DITTY; 22 on: yours); touch: the bar's first touch, in thousandths); page (from 1); before; only; steps; stopped; struck (hits so far); still; frozen; undo; reach (values with a dial); wide (words too wide
+ * 1; 17..22: LONG DROP, SHORT CLOTH, HAT GREMLIN, DRIP ROOM, LITTLE DITTY, BROKEN GLASS; 23 on: yours); touch: the bar's first touch, in thousandths); page (from 1); before; only; steps; stopped; struck (hits so far); still; frozen; undo; reach (values with a dial); wide (words too wide
  * for their place, on every page); sound, clips, bad as every sketch */
 static int too_wide(void)
 {
