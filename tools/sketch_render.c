@@ -30,7 +30,9 @@
  *            listener notices: a floor, not taste. check fails on any step that did not move. It also renders every
  *            knob with the others all at 0 and all at 1 and warns (does not fail) on a step that did not move there.
  *            A sketch with values under its knobs (SK_DEEP) takes each by name in its unit (kick.start=300, or
- *            kick.start=SEC:300), and check also puts each at its two ends and fails on one that does not move.
+ *            kick.start=SEC:300), and check also puts each at its two ends and fails on one that does not move. One that
+ *            takes minutes to unfold says where these renders begin: SK_AUD_START(core), in its core.h;
+ *            one whose voices are far apart in level, whose value each is and that only that voice is heard: SK_AUD_ALONE(core, p)
  *   check    the same knob script (every knob jumping, some 3.7 s apart, for 60 s) rendered at blocks of 1, 64, 256
  *            and random: the same hash, or FAILED. No NaN or infinity and the peak under full scale (+-1.0) in every
  *            render the check makes. */
@@ -66,6 +68,7 @@ typedef struct {
     float k0[4];
     knob_ev ev[MAXEV];
     int nev;
+    int aud;                             /* an audibility render: from SK_AUD_START, where the sketch has one */
 } script;
 
 #ifdef SK_DEEP
@@ -109,6 +112,14 @@ static void run(const script *s, float *lr, uint64_t frames)
     sk_init(&core, s->seed, SK_MEM_FLOATS > 0 ? core_mem : NULL);
     for (k = 0; k < SK_NK; k++)
         sk_set(&core, k, s->k0[k]);
+#ifdef SK_AUD_START
+    if (s->aud)
+        SK_AUD_START(&core);
+#endif
+#ifdef SK_AUD_ALONE
+    if (s->aud > 1)
+        SK_AUD_ALONE(&core, s->aud - 1);
+#endif
     while (t < frames) {
         uint64_t n;
         while (e < s->nev && s->ev[e].t <= t) {
@@ -381,6 +392,7 @@ static int audibility(uint32_t seed, double secs, int ctx, int print)
             int j;
             script_init(&s);
             s.seed = seed;
+            s.aud = 1 + k;               /* (value k is knob k) */
             for (j = 0; j < SK_NK; j++)
                 s.k0[j] = ctx == 0 ? SK_DEF[j] : ctx == 1 ? 0.0f : 1.0f;
             s.k0[k] = POS[p];
@@ -443,6 +455,7 @@ static int deep_audibility(uint32_t seed, double secs)
             script s;
             script_init(&s);
             s.seed = seed;
+            s.aud = 1 + p;
             if (q->need) {
                 s.ev[s.nev].k = SK_NK + q->need - 1;
                 s.ev[s.nev++].v = q->need_use;

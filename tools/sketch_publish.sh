@@ -6,6 +6,7 @@
 # It starts itself again detached and returns at once. In ~/sketch-publish/: SKETCH-COMMIT.log, then .done or .failed.
 # LIVE changes only after every check has passed: the sketch's tests, its engine check, the release build, and that the page
 # keeps browser saves under the same name as the live one. The old folder is kept as SKETCH-before-COMMIT, takes/ stays.
+# A sketch that has no page yet: SK_FIRST=1 in front. It gets one beside the others, and nothing of theirs is touched but the list.
 # .done means the public address itself served the new page and its sound; until then nobody can hear the build.
 set -euo pipefail
 S=$1 C=$2 LIVE=${3%/}
@@ -27,7 +28,11 @@ cd "$SK_DETACHED"
 trap 'rc=$?; [ $rc = 0 ] && mv "$RUN.part" "$RUN.done" || echo "exit $rc" > "$RUN.failed"' EXIT
 exec 9> "$OUT/lock"
 flock -n 9 || { echo "another publish is running"; exit 1; }
-[ -f "$LIVE/index.html" ] || { echo "no live page at $LIVE"; exit 1; }
+if [ -n "${SK_FIRST:-}" ]; then
+    [ ! -e "$LIVE" ] && [ -f "$(dirname "$LIVE")/index.html" ] || { echo "not a first page: $LIVE is there, or no sketches beside it"; exit 1; }
+else
+    [ -f "$LIVE/index.html" ] || { echo "no live page at $LIVE (a first one: SK_FIRST=1)"; exit 1; }
+fi
 [ "$(realpath "$LIVE")" != "$(realpath -m "site/sketch/$S")" ] || { echo "run it in a worktree of its own"; exit 1; }
 git diff --quiet HEAD -- . ':!fm1-base' || { echo "tracked files are changed here"; exit 1; }
 git fetch origin
@@ -39,17 +44,18 @@ make sketch-install S="$S"
 
 NEW=site/sketch/$S
 store() { grep -o 'STORE_KEY = "[^"]*"' "$1/index.html"; }
-[ "$(store "$NEW")" = "$(store "$LIVE")" ] || { echo "saves would be lost: $(store "$LIVE") is now $(store "$NEW")"; exit 1; }
+[ -n "${SK_FIRST:-}" ] || [ "$(store "$NEW")" = "$(store "$LIVE")" ] || { echo "saves would be lost: $(store "$LIVE") is now $(store "$NEW")"; exit 1; }
 [ -f "$NEW/install/index.html" ] || { echo "no installer was made"; exit 1; }
 
-[ -e "$OUT/$S-before-${C:0:7}" ] || cp -a "$LIVE" "$OUT/$S-before-${C:0:7}"
+[ -n "${SK_FIRST:-}" ] || [ -e "$OUT/$S-before-${C:0:7}" ] || cp -a "$LIVE" "$OUT/$S-before-${C:0:7}"
 rm -rf "$LIVE.new" "$LIVE.old"
 cp -a "$NEW" "$LIVE.new"                 # whole beside it first, then two renames
 if [ -d "$LIVE/takes" ]; then rm -rf "$LIVE.new/takes"; cp -a "$LIVE/takes" "$LIVE.new/takes"; fi
 python3 tools/sketch_stamp.py up "$LIVE.new"      # the page says when it went up: now
-mv "$LIVE" "$LIVE.old"
-mv "$LIVE.new" "$LIVE" || { mv "$LIVE.old" "$LIVE"; exit 1; }
+[ -n "${SK_FIRST:-}" ] || mv "$LIVE" "$LIVE.old"
+mv "$LIVE.new" "$LIVE" || { [ ! -d "$LIVE.old" ] || mv "$LIVE.old" "$LIVE"; exit 1; }
 rm -rf "$LIVE.old"
+bash tools/sketch_index.sh "$(dirname "$LIVE")"
 { git rev-parse HEAD; store "$LIVE"; (cd "$LIVE" && sha256sum app.wasm firmware/*); } > "$RUN.part"
 diff -rq --exclude=takes --exclude=index.html --exclude=build.json --exclude=published.txt "$NEW" "$LIVE"
 
