@@ -468,6 +468,11 @@ static void turn(int k, int32_t e)
 {
     int id = PAGE[ui.page].k[k], v, lo, hi, was, i, up;
     char t[48], u[32];
+    if (ui.save) {                       /* its dials are not on the screen: back to them first */
+        ui.save = 0;
+        ui.redraw = 1;
+        return;
+    }
     if (id < 0) {
         note("NO DIAL ON THIS KNOB", "");
         return;
@@ -853,7 +858,7 @@ static void draw_foot(void)              /* one line under the whole tape */
     } else if (ui.note[0])
         cv_text(X0, 1, &FONT_XS, ui.note, C_WHITE);
     else {
-        static const char *const HINT[3] = { "SELECT: TURN THROUGH EVERY PAGE", "BLACK KEYS 1 TO 6: PICK A STRIP", "HOME: LESS, BEND, LID, ECHO" };
+        static const char *const HINT[3] = { "SELECT: TURN THROUGH EVERY PAGE", "BLACK KEYS 1 TO 6: PICK A LANE", "HOME: LESS, BEND, LID, ECHO" };
         uint32_t s = plat_ms() / 4000u;
         put_next(t);
         if (!ui.touched_at && s & 1u)    /* until somebody has touched it: where to begin, every other line */
@@ -879,7 +884,7 @@ static void where_words(char *t, int page)   /* the second line: which page of h
         put_s(put_s(put_s(put_s(put_n(put_s(put_n(t, pg + 1, 0), " OF "), n, 0), ".  "), SECT[g->sect]), " AGAIN: "), PAGE[first + (pg + 1) % n].name);
     else
         put_s(t, "ONLY PAGE.  SELECT: ALL PAGES");
-    if (g->sect == S_GLO)                /* how busy the chip is: nobody has measured it on a real one yet */
+    if (g->sect == S_GLO && plat_cpu_pct())   /* how busy the chip is: nobody has measured it on a real one yet */
         put_s(put_n(put_s(t, "ONLY PAGE.  THE CHIP IS "), (int32_t)plat_cpu_pct(), 0), "% BUSY");
 }
 
@@ -1023,6 +1028,14 @@ static void draw_dials(void)
     char t[48];
     int k, i, r;
     cv_begin(240, 240 - Y_DIAL, C_BLACK);
+    if (ui.save) {                       /* no dials here: what is on the first eight keys, by name */
+        for (k = 0; k < OC_REELS; k++) {
+            put_s(put_s(put_n(t, k + 1, 0), "  "), OC_REEL[k]);
+            cv_text(X0 + 116 * (k / 4), 14 * (k % 4), &FONT_XS, t, k == ui.at ? C_WHITE : C_AMB);
+        }
+        cv_blit(0, Y_DIAL);
+        return;
+    }
     for (k = 0; k < 4; k++) {
         int id = PAGE[ui.page].k[k], hot, at, v, dr;
         int32_t cx = 30 + 60 * k;
