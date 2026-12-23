@@ -45,8 +45,9 @@ typedef char sm_all_there[T_ALL == SK_DEEP ? 1 : -1];
 #define T_CLOCK T_VARY                   /* from here on: sent one by one */
 #define T_NCLOCK (T_ALL - T_VARY)
 #define SM_KEYS 16                       /* the sounds on the white keys, all as loud (tests/level.c) */
-#define SM_SOUNDS (SM_KEYS + 2)          /* and two made by hand on the toy, as they were left: at the end of PRESET's walk */
-#define SM_HAND_VARY 186                 /* the VARY those two were made at */
+#define SM_SOUNDS (SM_KEYS + 4)          /* and those made by hand on the toy, as they were left: at the end of PRESET's walk */
+#define SM_GREMLIN (SM_KEYS + 2)         /* HAT GREMLIN: LONG DROP with one bar held. It and those after it bring that bar */
+#define SM_HAND_VARY 186                 /* the VARY those were made at */
 #define SM_KICKS 5                       /* KICK: 0 is none */
 #define SM_PATTERNS 8
 #define SM_HITS 8
@@ -69,6 +70,8 @@ int sm_value(const sm_set *s, int p);
 void sm_turn(sm_set *s, int p, int v);
 
 enum { TW_LOUD, TW_SIDE, TW_TONE, TW_LENGTH, TW_WET, TW_LATE, TW_N };
+typedef struct { float touch[TW_N][16]; uint32_t lean[TW_N]; } sm_bar;   /* what makes a bar's sixteen hits differ: touches -1..1, and where the shared lean is (a phase) */
+extern const sm_bar SM_GREMLIN_BAR;
 typedef struct { float vel, side, tone, wet, dry, length; uint32_t at; uint8_t step; } sm_hit_t;   /* one as it was struck, for the screen. at: core.now */
 
 struct sk_core {
@@ -92,7 +95,8 @@ struct sk_core {
     float wait_force;
     uint16_t steps, soft, hard;
     uint8_t stopped, hit, only, still;   /* only: 1 the hit, 2 the room. still: no hit differs */
-    uint8_t frozen, fresh;               /* frozen: the touches stay as they are */
+    uint8_t frozen, brought;             /* frozen: the touches stay as they are. brought: they are a sound's own */
+    sm_bar mine;                         /* the ones that were there before, for when that sound goes */
     sm_hit_t last[SM_HITS];
     volatile uint32_t struck, kicked, kick_at;   /* for the screen */
 };
@@ -104,6 +108,7 @@ void sm_stop(sk_core *c, int stop);
 void sm_only(sk_core *c, int what, int still);
 void sm_touch(sk_core *c, int freeze);   /* freeze: this bar's touches stay */
 void sm_reroll(sk_core *c);              /* sixteen new ones */
+void sm_bring(sk_core *c, const sm_bar *b);   /* a sound's own bar, or 0: back to the one before it */
 /* for the check (tools/sketch_render.c): the hats by themselves, but for what is the kick's */
 void sm_alone(sk_core *c, int p);
 #define SK_AUD_START(c) sk_deep(c, T_KICK, 0)

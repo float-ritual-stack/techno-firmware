@@ -5,8 +5,9 @@
  *   HOME          the four big dials; again: on the way to another sound. SELECT turns through every page, the buttons are shortcuts
  *   ENV the hit   SEL what it is made of   FX the room, the walls   LFO hit to hit, near and far, how it moves   GLO the kick   SEQ pattern
  *   ALGO          VARY, on every page: how different the hits are
- *   PRESET        every sound, one after the other: the white keys', then LONG DROP and SHORT CLOTH (with the VARY they were made at), then yours
- *   WHITE KEYS    sixteen sounds; on SEQ the sixteen steps, each a hit, a loud one, a soft one or none. SAVE: your own sixteen; SAVE again: keep this one there
+ *   PRESET        every sound, one after the other: the white keys', then LONG DROP, SHORT CLOTH, HAT GREMLIN and DRIP ROOM (with the VARY they
+ *                 were made at; the last two with a held bar of their own), then yours
+ *   WHITE KEYS    sixteen sounds; on SEQ the sixteen steps, each a hit, a loud one, a soft one or none. SAVE: keep this one there, and its bar if KEEP BAR is on; SAVE again: load one of yours
  *   BLACK 1       hit it. 2, held: BEFORE. 3, 4, held: only the hit, only the room. 5, held: every hit the same
  *   BLACK 6, 7    the kick on and off; another kick. 8: this bar's touches stay. 9: new ones. 10: a cousin of this sound. 11: a new one out of two
  *   OCT-, OCT+    undo, redo. REC: this is BEFORE now. ARP: the sound as it came. PLAY: stop, start
@@ -30,8 +31,15 @@ static volatile int32_t shown_step = -1;
 static volatile uint32_t out_sound, out_clips, out_bad, hush;
 static float gain_now;
 
+static sm_bar bar_in;                    /* a sound's own bar, on its way to the core */
+static volatile uint32_t want_bars, want_bar_on;
+static uint32_t done_bars;
+
 typedef struct { int16_t own[T_NOWN], clock[T_NCLOCK]; uint16_t steps, soft, hard; } kept_t;
-static struct { uint32_t magic; uint32_t used; kept_t sound[OWN]; } set;
+typedef struct { uint16_t lean[TW_N]; int8_t touch[TW_N][16]; } kept_bar;   /* sm_bar, small enough to keep sixteen */
+static struct { uint32_t magic; uint32_t used; kept_t sound[OWN]; kept_bar bar[OWN]; } set;   /* used: a bit a key, and from bit 16 on which came with a bar */
+#define SET_FIRST ((int)(sizeof set - sizeof set.bar))   /* the length before there were bars: what was saved then still loads */
+typedef char set_fits[sizeof set <= PLAT_STORE_MAX ? 1 : -1];
 
 /* ------------------------------------------------------------------- pages --- */
 enum { S_HOME, S_ENV, S_SEL, S_FX, S_LFO, S_GLO, S_SEQ, S_EDIT, NSECT };
@@ -89,8 +97,8 @@ static struct {
     int8_t undo_from[NUNDO];             /* the sound (at) each was made from: its name comes back with it */
     uint8_t undo_vary[NUNDO];            /* the change after it moved VARY by itself: undo takes that along. A VARY turned by hand stays */
     int16_t vary_at[NUNDO], was_at[NUNDO];   /* VARY and vary_was as they were there */
-    int16_t vary_was;                    /* the hand's VARY before LONG DROP or SHORT CLOTH brought theirs; -1: they are not on */
-    uint8_t redraw, before, changed, cousins, freeze;
+    int16_t vary_was;                    /* the hand's VARY before one of the hand-made sounds brought its own; -1: none is on */
+    uint8_t redraw, before, changed, cousins, freeze, brought, freeze_was;   /* brought: the bar is the sound's own; freeze_was: KEEP BAR before it */
     int8_t edge;
     char note[48], woke[48];
     /* the wall */
@@ -106,7 +114,10 @@ static int32_t since(uint32_t t) { return (int32_t)(plat_ms() - t); }
 void app_init(void)
 {
     int i;
-    int ok = plat_store_size(OBJ_SETTINGS) == (int)sizeof set && plat_store_load(OBJ_SETTINGS, &set, sizeof set) == (int)sizeof set && set.magic == SET_MAGIC;
+    int size = plat_store_size(OBJ_SETTINGS);
+    int ok = (size == (int)sizeof set || size == SET_FIRST) && plat_store_load(OBJ_SETTINGS, &set, sizeof set) == size && set.magic == SET_MAGIC;
+    if (ok && size == SET_FIRST)
+        set.used &= (1u << OWN) - 1u;
     if (!ok) {
         set.magic = SET_MAGIC;
         set.used = 0;
@@ -114,6 +125,8 @@ void app_init(void)
     sk_init(&core, 1u, sk_mem);
     ui.at = 0;
     ui.vary_was = -1;
+    ui.brought = ui.freeze = 0;
+    want_freeze = want_bar_on = 0;
     sm_load(&ui.now, SM_SOUND[ui.at].v);
     ui.now.other = 11;
     ui.was = ui.base = ui.now;
@@ -155,6 +168,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
     sm_steps(&core, want_steps, want_marks & 0xFFFFu, want_marks >> 16);
     sm_only(&core, (int)want_only, (int)want_still);
+    if (done_bars != want_bars) {
+        done_bars = want_bars;
+        sm_bring(&core, want_bar_on ? &bar_in : 0);
+    }
     sm_touch(&core, (int)want_freeze);
     sm_stop(&core, (int)want_stop);
     if (done_hits != want_hits) {
@@ -321,6 +338,28 @@ static void mark(void)                   /* what is now can be come back to: cal
     ui.undo_at = ui.undo_n;
 }
 
+static void bar_for(int k)               /* a sound with a bar of its own brings it, held; any other gives back what was there, KEEP BAR too */
+{
+    int p, s, own = k - SM_SOUNDS;
+    if ((k >= SM_GREMLIN && own < 0) || (own >= 0 && set.used >> (OWN + own) & 1u)) {
+        for (p = 0; p < TW_N; p++) {
+            bar_in.lean[p] = own < 0 ? SM_GREMLIN_BAR.lean[p] : (uint32_t)set.bar[own].lean[p] << 16;
+            for (s = 0; s < 16; s++)
+                bar_in.touch[p][s] = own < 0 ? SM_GREMLIN_BAR.touch[p][s] : (float)set.bar[own].touch[p][s] * (1.0f / 127.0f);
+        }
+        if (!ui.brought)
+            ui.freeze_was = ui.freeze;
+        ui.brought = ui.freeze = 1;
+    } else if (ui.brought) {
+        ui.brought = 0;
+        ui.freeze = ui.freeze_was;
+    } else
+        return;
+    want_bar_on = ui.brought;
+    want_bars++;
+    want_freeze = ui.freeze;
+}
+
 static void step_back(int d)
 {
     if (d < 0 ? !ui.undo_at : ui.undo_at + 1 >= ui.undo_n) {
@@ -341,7 +380,10 @@ static void step_back(int d)
         CLOCK(T_VARY) = ui.vary_at[ui.undo_at];
         ui.vary_was = ui.was_at[ui.undo_at];
     }
-    ui.at = ui.undo_from[ui.undo_at];
+    if (ui.at != ui.undo_from[ui.undo_at]) {
+        ui.at = ui.undo_from[ui.undo_at];
+        bar_for(ui.at);
+    }
     ui.bars = 0;
     ui.cousins = 0;
     ui.spun = ui.turned = -1;
@@ -351,7 +393,7 @@ static void step_back(int d)
 
 static const char *name_at(int k) { return k < SM_SOUNDS ? SM_SOUND[k].name : "YOURS"; }
 
-static void vary_for(int k)              /* the two made by hand bring the VARY they were made at; a white key gives back the hand's, if nobody turned it since */
+static void vary_for(int k)              /* those made by hand bring the VARY they were made at; a white key gives back the hand's, if nobody turned it since */
 {
     const int16_t vary = CLOCK(T_VARY), was = ui.vary_was;
     if (k >= SM_KEYS && k < SM_SOUNDS) {
@@ -373,6 +415,7 @@ static void load(int k)                  /* a sound off a key: and it is heard, 
     sm_load(&ui.now, k < SM_SOUNDS ? SM_SOUND[k].v : set.sound[k - SM_SOUNDS].own);
     copy_set(&ui.was, &ui.now);
     vary_for(k);
+    bar_for(k);
     ui.at = k;
     ui.changed = ui.cousins = 0;
     ui.bars = 0;
@@ -390,10 +433,12 @@ static void load(int k)                  /* a sound off a key: and it is heard, 
 static void keep(int k)
 {
     static kept_t old;                   /* (static: the stack is small) */
+    static kept_bar old_bar;
     uint32_t used = set.used;
-    char t[8];
-    int i;
+    char t[32];
+    int i, s;
     old = set.sound[k];
+    old_bar = set.bar[k];
     for (i = 0; i < T_NOWN; i++)
         set.sound[k].own[i] = (int16_t)sm_value(&ui.now, T_OWN + i);
     for (i = 0; i < T_NCLOCK; i++)
@@ -402,13 +447,23 @@ static void keep(int k)
     set.sound[k].soft = (uint16_t)ui.soft;
     set.sound[k].hard = (uint16_t)ui.hard;
     set.used |= 1u << k;
+    set.used &= ~(1u << (OWN + k));
+    if (ui.freeze) {                     /* KEEP BAR is on: the bar is half of what is heard, so it is kept too */
+        set.used |= 1u << (OWN + k);
+        for (i = 0; i < TW_N; i++) {
+            set.bar[k].lean[i] = (uint16_t)(core.wph[i] >> 16);
+            for (s = 0; s < 16; s++)
+                set.bar[k].touch[i][s] = (int8_t)(127.0f * core.touch[i][s] + (core.touch[i][s] < 0.0f ? -0.5f : 0.5f));
+        }
+    }
     if (plat_store_save(OBJ_SETTINGS, &set, sizeof set) < 0) {   /* what was there stays there, and the hand keeps its sound */
         set.sound[k] = old;
+        set.bar[k] = old_bar;
         set.used = used;
         note("IT COULD NOT BE SAVED", "");
         return;
     }
-    put_n(t, k + 1, 0);
+    put_s(put_n(t, k + 1, 0), ui.freeze ? ", WITH ITS BAR" : "");
     note("SAVED ON WHITE KEY ", t);
     ui.at = SM_SOUNDS + k;
     ui.changed = 0;
@@ -610,7 +665,7 @@ static const uint8_t BTN_AT[14] = { B_HOME, B_ENV, B_SEL, B_FX, B_LFO, B_GLO, B_
 static const char *const BTN_IS[14] = { "HOME", "ENV", "SEL", "FX", "LFO", "GLO", "SEQ", "OCT-", "OCT+", "REC", "ARP", "SAVE", "PLAY", "EDIT" };
 static const char *btn_says(int i)
 {
-    static const char *const SAYS[14] = { "BIG FOUR", "THE HIT", "MADE OF", "ROOM", "HIT TO HIT", "KICK", "PATTERN", "UNDO", "REDO", "MARK", "RELOAD", "YOURS", "STOP", "KEYS" };
+    static const char *const SAYS[14] = { "BIG FOUR", "THE HIT", "MADE OF", "ROOM", "HIT TO HIT", "KICK", "PATTERN", "UNDO", "REDO", "MARK", "RELOAD", "KEEP IT", "STOP", "KEYS" };
     return BTN_AT[i] == B_PLAY && want_stop ? "START" : SAYS[i];
 }
 
@@ -641,7 +696,7 @@ const char *web_labels(void)
         if (seq)
             b = put_s(put_n(b, i + 1, 0), !hit ? "|-" : ui.soft >> i & 1u ? "|SOFT" : ui.hard >> i & 1u ? "|LOUD" : "|HIT");
         else if (ui.save)
-            b = put_s(b, ui.save == 2 ? "SAVE|HERE" : full ? "LOAD|YOURS" : "EMPTY");
+            b = put_s(b, ui.save == 1 ? "SAVE|HERE" : full ? "LOAD|YOURS" : "EMPTY");
         else
             b = put_split(b, SM_SOUND[i].name);
         *b++ = '\n';
@@ -689,7 +744,7 @@ static void lights(void)
     for (k = 0; k < 16; k++)
         if (seq ? k == s : ui.save ? ui.at == SM_SOUNDS + k : ui.at == k)
             keys |= 1u << WHITE[k];
-        else if (seq ? ui.steps >> k & 1u : ui.save ? ui.save == 2 || (set.used >> k & 1u) : 1u)
+        else if (seq ? ui.steps >> k & 1u : ui.save ? ui.save == 1 || (set.used >> k & 1u) : 1u)
             dim |= 1u << WHITE[k];
     for (k = 0; k < 11; k++)
         if ((k == 0 && struck) || (k == 1 && ui.before) || (k >= 2 && k <= 3 && (int)want_only == k - 1) || (k == 4 && want_still) || (k == 5 && CLOCK(T_KICK)) || (k == 7 && ui.freeze))
@@ -713,7 +768,7 @@ static void input(void)
             button(k);
     for (k = 0; k < 16; k++)
         if (down >> WHITE[k] & 1u) {
-            if (ui.save == 2)
+            if (ui.save == 1)
                 keep(k);
             else if (ui.save) {
                 if (set.used >> k & 1u) {
@@ -728,7 +783,7 @@ static void input(void)
                     ui.hard = set.sound[k].hard;
                     push();
                 } else
-                    note("EMPTY.  SAVE AGAIN: KEEP ONE HERE", "");
+                    note("EMPTY.  NOTHING IS KEPT HERE YET", "");
             } else if (PAGE[ui.page].sect == S_SEQ) {
                 uint32_t b = 1u << k;    /* off, a hit, a hard one, a soft one, off */
                 if (!(ui.steps & b))
@@ -893,10 +948,10 @@ static void draw_head(void)
     x = text_w(&FONT_XS, btn) + 8;
     cv_rect(X0, 1, x, 15, CREAM);
     cv_text(X0 + 4, 1, &FONT_XS, btn, GROUND);
-    cv_text(X0 + x + 7, 0, &FONT_B, ui.save == 1 ? "YOURS" : ui.save ? "SAVE THIS ONE" : g->name, CREAM);
+    cv_text(X0 + x + 7, 0, &FONT_B, ui.save == 2 ? "YOURS" : ui.save ? "SAVE THIS ONE" : g->name, CREAM);
     cv_text(232 - text_w(&FONT_T, who), 2, &FONT_T, who, ui.changed ? SAND : CREAM);
     if (ui.save)
-        put_s(t, ui.save == 1 ? "SAVE AGAIN: KEEP THIS SOUND" : "PRESS A WHITE KEY.  SAVE: CANCEL");
+        put_s(t, ui.save == 2 ? "PRESS A WHITE KEY.  SAVE: CANCEL" : "SAVE AGAIN: LOAD ONE YOU KEPT");
     else if (n > 1)
         put_s(put_s(put_s(put_s(put_n(put_s(put_n(put_s(t, "PAGE "), pg + 1, 0), " OF "), n, 0), ".  PRESS "), SECT[g->sect]), ": "), PAGE[first + (pg + 1) % n].name);
     else
@@ -947,7 +1002,7 @@ static void draw_line(void)
     const char *s;
     cv_begin(240, Y_DIAL - Y_LINE, GROUND);
     if (ui.save) {
-        cv_text(X0, 2, &FONT_XS, ui.save == 1 ? "WHITE KEYS LOAD A SOUND YOU KEPT" : "WHITE KEYS KEEP IT AS IT SOUNDS NOW", CREAM);
+        cv_text(X0, 2, &FONT_XS, ui.save == 2 ? "WHITE KEYS LOAD A SOUND YOU KEPT" : "WHITE KEYS KEEP IT AS IT SOUNDS NOW", CREAM);
         cv_text(X0, 19, &FONT_XS, "ITS PATTERN, KICK AND TEMPO COME WITH IT", SAND);
     } else if (ui.turned >= 0) {
         put_value(put_s(put_s(t, LABEL[ui.turned]), "  "), ui.turned, val(ui.turned));
@@ -1093,7 +1148,7 @@ void app_frame(void)
 
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name as the audio side has it (grain.. sweat as the hand has them); far, towards; step; at (the sound, from
- * 1; 17, 18: LONG DROP, SHORT CLOTH; 19 on: yours); page (from 1); before; only; steps; stopped; struck (hits so far); still; frozen; undo; reach (values with a dial); wide (words too wide
+ * 1; 17..20: LONG DROP, SHORT CLOTH, HAT GREMLIN, DRIP ROOM; 21 on: yours); touch: the bar's first touch, in thousandths); page (from 1); before; only; steps; stopped; struck (hits so far); still; frozen; undo; reach (values with a dial); wide (words too wide
  * for their place, on every page); sound, clips, bad as every sketch */
 static int too_wide(void)
 {
@@ -1152,6 +1207,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "changed")) *got = ui.changed;
     else if (!strcmp(what, "still")) *got = core.still;
     else if (!strcmp(what, "frozen")) *got = core.frozen;
+    else if (!strcmp(what, "touch")) *got = (int)(1000.0f * core.touch[0][0]);
     else if (!strcmp(what, "wide")) *got = too_wide();
     else if (!strcmp(what, "sound")) *got = (int)out_sound;
     else if (!strcmp(what, "clips")) *got = (int)out_clips;

@@ -140,12 +140,10 @@ shot hardly-there.png
 # yours
 tap SAVE
 wait 100
-tap SAVE
-wait 100
 shot save.png
 tapkey w2
 wait 300
-expect at 21
+expect at 23
 turn K1 1
 tap SEQ
 wait 100
@@ -289,9 +287,11 @@ wait 100
 expect vary 176
 tap SAVE
 wait 100
+tap SAVE
+wait 100
 tapkey w2
 wait 300
-expect at 21
+expect at 23
 expect vary 100
 tap OCT-
 wait 100
@@ -305,7 +305,7 @@ wait 100
 expect vary 176
 tap OCT+
 wait 100
-expect at 21
+expect at 23
 expect vary 100
 tap HOME
 wait 100
@@ -322,5 +322,86 @@ turn K4 99
 wait 200
 turn K4 99
 wait 3000
+expect clips 0
+expect bad 0
+# HAT GREMLIN and DRIP ROOM: they bring one bar, held, the same every time; whatever comes after gives back the bar and the KEEP BAR that were there
+tapkey w15
+wait 200
+turn ALGO -99
+turn ALGO 50
+tapkey b7
+wait 200
+expect frozen 1
+tapkey b7
+wait 200
+expect frozen 0
+turn PRESET 1
+turn PRESET 1
+wait 200
+expect at 18
+expect frozen 0
+turn PRESET 1
+wait 200
+expect at 19
+expect frozen 1
+expect vary 186
+expect touch 815
+shot hat-gremlin.png
+# new differences on top of it, and the same key again: its own are back
+tapkey b8
+wait 200
+tap ARP
+wait 200
+expect touch 815
+turn PRESET 1
+wait 200
+expect at 20
+expect touch 815
+expect ring-out 8375
+shot drip-room.png
+tap OCT-
+wait 200
+expect at 19
+expect touch 815
+turn PRESET -1
+wait 200
+expect at 18
+expect frozen 0
+tap OCT-
+wait 200
+expect at 19
+expect frozen 1
+expect touch 815
+# kept with its bar, on white key 5; and that brings it back
+tap SAVE
+wait 100
+tapkey w4
+wait 300
+expect at 25
+tapkey w3
+wait 200
+expect at 4
+expect frozen 0
+tap SAVE
+wait 100
+tap SAVE
+wait 100
+tapkey w4
+wait 300
+expect at 25
+expect frozen 1
+expect touch 818
+expect drop 68
+# and through a restart
+reboot
+wait 500
+expect at 1
+expect frozen 0
+turn PRESET -1
+wait 300
+expect at 25
+expect frozen 1
+expect touch 818
+expect wide 0
 expect clips 0
 expect bad 0

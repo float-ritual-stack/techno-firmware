@@ -55,6 +55,25 @@ const char *const SM_KICK[SM_KICKS + 1] = { "NONE", "SIMMER", "RED LINE", "WAREH
 const sm_sound SM_SOUND[SM_SOUNDS] = {
 #include "sounds.h"
 };
+/* HAT GREMLIN's bar: the sixteen touches lf1m held with KEEP BAR on 2026-12-23, and where the shared lean stood, exactly as their page had them (the
+ * emulator's log, played again). A row: loudness, side, tone, length, wetness, lateness */
+const sm_bar SM_GREMLIN_BAR = {
+    {
+      { 0.815073967f, -0.543053091f, -0.931593359f, 0.0595289879f, -0.0393551774f, 0.794645369f, -0.486796945f, -0.604471624f,
+        0.545035124f, -0.0566450283f, 0.0532684214f, 0.177691355f, -0.760379374f, -0.0309952274f, 0.142804012f, -0.673308969f },
+      { 0.901575685f, -0.259217441f, 0.565669537f, -0.407590896f, -0.782449841f, -0.869663358f, 0.0917553529f, 0.313688993f,
+        0.505549073f, -0.592808604f, -0.130317509f, 0.166094705f, 0.956265867f, 0.900821924f, -0.912918866f, 0.191813052f },
+      { 0.0951182917f, -0.751086652f, -0.0703029931f, -0.619711161f, -0.253762126f, -0.937568426f, 0.370575935f, -0.357585281f,
+        0.279662132f, -0.223331049f, -0.179423451f, -0.735928833f, 0.422980249f, -0.329792172f, -0.828538895f, 0.775489092f },
+      { -0.581318498f, -0.673049212f, -0.737185538f, 0.675273955f, 0.808457255f, -0.209454447f, 0.304040998f, 0.835932493f,
+        -0.37429437f, 0.366184443f, -0.717309892f, 0.510427177f, -0.722510397f, -0.135526702f, 0.890359223f, -0.323007196f },
+      { 0.8971982f, -0.654102802f, -0.00257457932f, -0.979514301f, 0.449160695f, -0.304065287f, 0.207854912f, 0.980592668f,
+        -0.6335361f, -0.356636196f, -0.474659175f, -0.721071064f, -0.996777117f, 0.0650697276f, 0.662018895f, -0.494636476f },
+      { -0.317445606f, 0.327145308f, 0.0210116412f, 0.875061154f, -0.378496259f, -0.0335042067f, -0.115949877f, -0.468235731f,
+        -0.48582539f, 0.623642206f, 0.835424364f, -0.335253805f, -0.94568783f, -0.527410805f, -0.0464883186f, -0.495593816f },
+    },
+    { 1599362040u, 1704228962u, 2688752044u, 4181872286u, 3640588248u, 1091452314u },
+};
 
 /* THUMP's (sketches/thump/kicks.h), as it plays them: TUNE TOP DROP BEND, CLICK TONE LENGTH GLUE, SQUARE FOLD GROWL SKIN, DRIVE DARK SHUT
  * NOISE, HOLD LENGTH SHAPE DRIFT, RUMBLE TONE GRIT BACK, LEVEL */
@@ -242,6 +261,30 @@ void sm_reroll(sk_core *c)
             c->touch[p][s] = dice(c);
 }
 void sm_touch(sk_core *c, int freeze) { c->frozen = (uint8_t)freeze; }
+static void copy_bar(sk_core *c, sm_bar *to, const sm_bar *from)   /* to: what is there now. from: what comes */
+{
+    int p, s;
+    for (p = 0; p < TW_N; p++) {
+        for (s = 0; s < 16; s++) {
+            if (to)
+                to->touch[p][s] = c->touch[p][s];
+            if (from)
+                c->touch[p][s] = from->touch[p][s];
+        }
+        if (to)
+            to->lean[p] = c->wph[p];
+        if (from)
+            c->wph[p] = from->lean[p];
+    }
+}
+void sm_bring(sk_core *c, const sm_bar *b)
+{
+    if (b)
+        copy_bar(c, c->brought ? 0 : &c->mine, b);
+    else if (c->brought)
+        copy_bar(c, 0, &c->mine);
+    c->brought = b != 0;
+}
 
 void sk_init(sk_core *c, uint32_t seed, float *mem)
 {
