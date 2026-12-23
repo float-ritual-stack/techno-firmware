@@ -184,6 +184,18 @@ static float drop_db(const sm_set *s)
     float air = 1.0f - 0.85f * d;
     return 3.0103f * lg2(air * air + d * d * k_gain(2.0f * k));   /* (twice: a power) */
 }
+/* how loud a sound is in the room, in dB, LEVEL left out. Only good for the difference between two that are close, as a cousin is: fitted to
+ * 2420 cousins of the 22 sounds (all sixteen steps, K-weighted, 12 s each), it leaves 0.75 dB rms of their 1.9, and 95 of 100 within 1.7 */
+float sm_loud(const sm_set *s)
+{
+#define S(p) ((float)sm_value(s, p))
+    float soft = lg2(1.0f + 5.0f * S(T_SOFT) / (S(T_LENGTH) + 5.0f));
+    return 0.87f * drop_db(s) + 2.86f * lg2(S(T_LENGTH) * (1.0f / 50.0f)) - 2.8f * soft + 2.1f * lg2(S(T_DULL) * (1.0f / 3000.0f)) +
+           4.63f * lg2(0.01f * S(T_ROOM) + 0.05f) - 1.24f * lg2(S(T_BACK) * 0.01f) - 2.5f * lg2(S(T_TONE) * (1.0f / 2000.0f)) * 0.01f * S(T_VTONE) +
+           0.01f * (27.25f * S(T_NARROW) - 6.46f * S(T_METAL) - 4.98f * S(T_GRIT) + 1.31f * S(T_PING) + 5.14f * S(T_DRY) + 1.98f * S(T_VLOUD) -
+                    1.66f * S(T_VWET) - 1.95f * S(T_DUCK) - 3.01f * S(T_VLENGTH));
+#undef S
+}
 void sm_turn(sm_set *s, int p, int v)
 {
     const sk_par *q = &SK_PAR[p];

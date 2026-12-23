@@ -824,7 +824,7 @@ static void turn(int id, int32_t e)
 
 static float dice(void) { ui.nz = ui.nz * 1664525u + 1013904223u; return (float)(ui.nz >> 8) * (1.0f / 16777216.0f); }
 
-static void cousin(void)                 /* six of its dials moved a little: always from the same sound, however often it is pressed */
+static void cousin(void)                 /* six of its dials moved a little, and LEVEL so that it is as loud: always from the same sound, however often it is pressed */
 {
     char t[24];
     int i, n;
@@ -836,6 +836,8 @@ static void cousin(void)                 /* six of its dials moved a little: alw
         i = T_OWN + (int)(dice() * (float)(T_LEVEL - T_OWN));
         sm_turn(&ui.now, i, sm_at(i, sm_pos(i, (float)sm_value(&ui.now, i)) + 0.36f * sm_part(i) * (dice() - 0.5f)));
     }
+    i = sm_value(&ui.base, T_LEVEL) + (int)(10.0f * (sm_loud(&ui.base) - sm_loud(&ui.now)) + 1000.5f) - 1000;   /* as loud as what it came from (tenths of a dB) */
+    sm_turn(&ui.now, T_LEVEL, i);
     ui.cousins = ui.changed = 1;
     push();
     if (own_hits()) {                    /* (a picked hit is a sound off PRESET, whole: only the others are the bar's) */

@@ -70,6 +70,7 @@ int sm_at(int p, float pos);
 void sm_load(sm_set *s, const int16_t *own);
 int sm_value(const sm_set *s, int p);
 void sm_turn(sm_set *s, int p, int v);
+float sm_loud(const sm_set *s);          /* dB, LEVEL left out: for how much louder one sound is than another close to it */
 
 enum { TW_LOUD, TW_SIDE, TW_TONE, TW_LENGTH, TW_WET, TW_LATE, TW_N };
 typedef struct { float touch[TW_N][16]; uint32_t lean[TW_N]; } sm_bar;   /* what makes a bar's sixteen hits differ: touches -1..1, and where the shared lean is (a phase) */
