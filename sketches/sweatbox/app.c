@@ -807,7 +807,7 @@ static void draw_head(void)
     else if (n > 1)
         put_s(put_s(put_s(put_s(put_n(put_s(put_n(t, pg + 1, 0), " OF "), n, 0), ".  "), btn), " AGAIN: "), PAGE[first + (pg + 1) % n].name);
     else
-        put_s(t, "ONLY PAGE. SELECT: ALL PAGES");
+        put_s(t, "TURN SELECT FOR MORE PAGES");
     cv_text(X0, Y_WHERE + 1, &FONT_XS, t, C_GRAY);
     if (ui.note[0]) {
         cv_rect(0, Y_WHERE, 240, Y_PIC - Y_WHERE, C_BLACK);

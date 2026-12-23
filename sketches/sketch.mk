@@ -30,6 +30,7 @@ sketch-stage:
 	@case "$(S)" in common|fonts|words|index.html) echo "$(S) is a name the scaffold uses (sketches/common, site/sketch/fonts and words)"; exit 1;; esac
 	@mkdir -p $(SKB)
 	@find $(SKB) -maxdepth 1 -type f -delete; rm -rf $(SKB)/tests
+	@mkdir -p $(SKB)/web && cp -pr sketches/common/web/. $(SKB)/web/
 	@cp -p sketches/common/sk.h sketches/common/app.h sketches/common/sk_app.c sketches/common/words.tsv parts/*.h $(SKB)/
 	@for n in $(SK_SCENES); do rm -rf $(SKB)/$$n; cp -pr sketches/$$n $(SKB)/$$n; done
 	@cp -pr $(SKD)/. $(SKB)/

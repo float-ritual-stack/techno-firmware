@@ -80,6 +80,23 @@ expect SHAPE 4
 shot wander-how.png
 turn K2 -4
 wait 760
+# the map of the keys, where they work too: a black key takes a sound in hand and stays, again drops it
+tap HOME
+wait 200
+expect page 4
+shot keys.png
+tapkey b2
+wait 300
+expect page 4
+expect lane 3
+tapkey b2
+wait 300
+shot keys-off.png
+tapkey b2
+wait 300
+tapkey b1
+wait 300
+expect lane 2
 tap HOME
 wait 6000
 expect page 1
@@ -92,6 +109,8 @@ tap HOME
 wait 200
 turn K3 -110
 wait 10300
+tap HOME
+wait 200
 tap HOME
 wait 200
 tap HOME
@@ -117,7 +136,9 @@ turn SELECT 1
 wait 200
 turn SELECT 1
 wait 200
-expect page 4
+turn SELECT 1
+wait 200
+expect page 5
 shot page2.png
 turn K2 5
 wait 200
@@ -161,13 +182,23 @@ expect page 1
 # a button goes there, again to its next page
 tap FX
 wait 100
-expect page 11
+expect page 12
 tap FX
 wait 100
-expect page 12
+expect page 13
 tap SEL
 wait 100
-expect page 7
+expect page 8
+# one page: it says so and stays
+tap SEQ
+wait 100
+expect page 11
+tap SEQ
+wait 100
+expect page 11
+shot one-page.png
+tap SEL
+wait 100
 # lanes: a black key takes one in hand, again takes it out, again puts it back
 tapkey b3
 wait 200
