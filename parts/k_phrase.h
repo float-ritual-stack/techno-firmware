@@ -1,0 +1,131 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* parts/k_phrase.h - when a cut is struck. A PHRASE is a line of text you can read, a character a 16th, up to 32 of them; its
+ * length is its loop, so a phrase of 11 slides over one of 16:
+ *     X loud   x a hit   o soft   ~ a hit that slides from the one before   - the one before, held   . nothing
+ * and the notes its hits take in turn, in semitones over the key.
+ * Reading one is a pure function of the 16th: nothing is kept, so it can be asked ahead (the screen), backwards, or late.
+ * What can be done to it without writing another: TURN it, SHORTen the loop, TRIM the least of its hits, cut or add one by hand. */
+#ifndef K_PHRASE_H
+#define K_PHRASE_H
+#include "k_voice.h"
+#include "k_cuts.h"
+
+typedef struct { const char *name, *grid; uint8_t lane, nn; int8_t note[8]; } k_phrase;
+typedef struct {                         /* how it is read */
+    int turn, loop;                      /* loop 0: its own */
+    float trim;                          /* 0..1: this much of it is gone, the least of it first */
+    uint32_t add, cut;                   /* bit i: a hit by hand, or one taken out, at place i of the loop */
+} k_how;
+typedef struct { char c; uint8_t at; int8_t note; uint8_t hold; uint32_t lap; } k_read_t;   /* c '.': nothing. hold: 16ths */
+
+static const k_phrase K_PHRASE[] = {
+    { "FOUR", "X...x...x...x...", KL_FLOOR, 1, { 0 } },
+    { "LEAN", "X...x...x...x.o.", KL_FLOOR, 1, { 0 } },
+    { "LIMP", "X...x.....x.x...", KL_FLOOR, 1, { 0 } },
+    { "DEMBOW", "X..x..x.X..x..x.", KL_FLOOR, 1, { 0 } },
+    { "HALF TIME", "X.......x.o.....", KL_FLOOR, 1, { 0 } },
+
+    { "OFF BEAT", "..x...x...x...x.", KL_LOW, 1, { 0 } },
+    { "SWEATBOX 1", "..x...x...x..x..", KL_LOW, 1, { 0 } },
+    { "SWEATBOX 2", "..xx..x...xx..x.", KL_LOW, 6, { 0, 0, 0, 0, 0, 3 } },
+    { "STRETCHED", "X.~.x..x~.X..x~.", KL_LOW, 7, { 0, 12, 0, 3, 0, 0, -2 } },
+    { "SHADOW", "...x..o..x....o.", KL_LOW, 4, { 0, 0, 3, -2 } },
+    { "THREES", ".xxx.xxx.xxx.xxo", KL_LOW, 1, { 0 } },
+    { "TWELVE", "x..x..o..x..", KL_LOW, 5, { 0, 0, 3, 0, 7 } },
+    { "SEVEN", "x..x.o.", KL_LOW, 4, { 0, 0, 0, 3 } },
+    { "HELD", "x---------------", KL_LOW, 1, { 0 } },
+    { "HELD, MOVING", "x---------------", KL_LOW, 8, { 0, 0, 0, 0, 0, 0, 3, 3 } },
+    { "BY THE BEAT", "x---x---x---x---", KL_LOW, 1, { 0 } },
+
+    { "OFF BEATS", "..x...x...x...x.", KL_DUST, 1, { 0 } },
+    { "FIVE", "x..x..x..x..x...", KL_DUST, 5, { 0, 3, 7, 12, 3 } },
+    { "SEVEN OF 16", "o.x.x.xo.x.x.x..", KL_DUST, 4, { 0, 3, 7, 12 } },
+    { "EVERY 16TH", "xoxoXoxoxoxoXoxo", KL_DUST, 1, { 0 } },
+    { "GHOSTS", "..x.o.x...xo..x.", KL_DUST, 1, { 0 } },
+    { "ELEVEN", "x..o..x..o.", KL_DUST, 4, { 0, 3, 7, 12 } },
+    { "HARDLY", "....x.......x..o", KL_DUST, 1, { 0 } },
+
+    { "DRIPPING 11", "x..x.o..x..", KL_VOICE, 7, { 0, 0, 3, 0, 7, 0, -2 } },
+    { "FOUR IN A ROW", "x.x.x.x.........", KL_VOICE, 1, { 0 } },
+    { "THREE NOTES", "x....x....x.....", KL_VOICE, 6, { 0, 3, 7, 0, 3, 5 } },
+    { "CALLING", "x.....o.......x.", KL_VOICE, 7, { 7, 3, 0, 7, 3, 10, 5 } },
+    { "SEVEN ROUND", "x..o...", KL_VOICE, 3, { 0, 7, 3 } },
+    { "SKIN", "x.o.x..x.o..x.o.", KL_VOICE, 5, { 0, 5, 10, 3, 8 } },
+    { "ONE, FAR OFF", "......x.........", KL_VOICE, 4, { 7, 10, 3, 5 } },
+
+    { "KNOCK 14", "....x.......x.", KL_METAL, 2, { 0, 5 } },
+    { "SIX", "x....o", KL_METAL, 2, { 0, 3 } },
+    { "BACK OF IT", "....x.......x...", KL_METAL, 1, { 0 } },
+    { "SINE WALL 7", "x.xx.x..x.x..x..", KL_METAL, 1, { 0 } },
+    { "ONCE", "..........x.....", KL_METAL, 4, { 0, 3, 0, 7 } },
+    { "FACTORY", "x..o..x..o..x.o.", KL_METAL, 5, { 0, 0, 5, 0, 7 } },
+    { "THIRTEEN", "..x.....o..x.", KL_METAL, 3, { 0, 7, 3 } },
+
+    { "ALL OF IT", "x---------------", KL_AIR, 1, { 0 } },
+    { "SLOW TURN", "x---------------", KL_AIR, 8, { 0, 0, 3, 3, -2, -2, 0, 0 } },
+    { "HALF A BAR", "x-------........", KL_AIR, 2, { 0, 3 } },
+    { "UNDER THE KICK", "..x-..x-..x-..x-", KL_AIR, 1, { 0 } },
+    { "SLABS", "XoxoxoxoXoxoxoxo", KL_AIR, 1, { 0 } },
+    { "REACHING", "x-.x.x-.x.x-.x..", KL_AIR, 3, { 0, 0, 3 } },
+    { "ANSWER", "........x-----..", KL_AIR, 4, { 0, 5, 3, 0 } },
+};
+#define K_PHRASES ((int)(sizeof K_PHRASE / sizeof K_PHRASE[0]))
+static inline int k_phrase_first(int lane) { int i; for (i = 0; i < K_PHRASES && K_PHRASE[i].lane != lane; i++) { } return i; }
+static inline int k_phrase_count(int lane) { int i, n = 0; for (i = 0; i < K_PHRASES; i++) n += K_PHRASE[i].lane == lane; return n; }
+
+static inline int k_length(const k_phrase *p) { int n = 0; while (n < 32 && p->grid[n]) n++; return n; }   /* (the bound also keeps gcc from calling strlen: the FM-1 has none) */
+static inline int k_is_hit(char c) { return c == 'X' || c == 'x' || c == 'o' || c == '~'; }
+
+/* place i as a hand has left it, before anything is trimmed */
+static inline char k_written(const k_phrase *p, int len, const k_how *h, int i)
+{
+    char c = i < len ? p->grid[i] : '.';
+    if (h->cut >> i & 1u)
+        return '.';
+    if (h->add >> i & 1u && !k_is_hit(c))
+        return 'x';
+    return c;
+}
+
+/* how much a hit is missed if it goes: the loud ones and the ones on the beat are the last to */
+static inline float k_weight(char c, int i)
+{
+    return (c == 'X' ? 3.0f : c == 'o' ? 1.0f : 2.0f) + (i % 16 == 0 ? 1.2f : i % 4 == 0 ? 0.6f : i % 2 == 0 ? 0.25f : 0.0f) + 0.2f * k_hash((uint32_t)i, 5u, 9u);
+}
+
+/* what is played at 16th n since the start (n may be anything) */
+static inline void k_read(const k_phrase *p, const k_how *h, uint32_t n, k_read_t *o)
+{
+    int len = k_length(p), loop = h->loop > 0 && h->loop < 33 ? h->loop : len, i, j, hits = 0, over = 0, before = 0, keep;
+    uint32_t at = n + (uint32_t)(((h->turn % loop) + loop) % loop);
+    float w;
+    char c;
+    i = (int)(at % (uint32_t)loop);
+    o->lap = at / (uint32_t)loop;
+    o->at = (uint8_t)i;
+    o->note = 0;
+    o->hold = 0;
+    o->c = c = k_written(p, len, h, i);
+    if (!k_is_hit(c)) {
+        o->c = '.';
+        return;
+    }
+    w = k_weight(c, i);
+    for (j = 0; j < loop; j++) {
+        char d = k_written(p, len, h, j);
+        if (!k_is_hit(d))
+            continue;
+        hits++;
+        before += j < i;
+        over += k_weight(d, j) > w;
+    }
+    keep = (int)((float)hits * (1.0f - h->trim) + 0.999f);
+    if (over >= keep) {
+        o->c = '.';
+        return;
+    }
+    o->note = p->note[(o->lap * (uint32_t)hits + (uint32_t)before) % p->nn];
+    for (o->hold = 1; i + o->hold < loop && k_written(p, len, h, i + o->hold) == '-'; o->hold++)
+        ;
+}
+#endif

@@ -11,11 +11,52 @@
 #include "p_sub.h"
 #include "p_hats.h"
 #include "p_echo.h"
+#include "k_cuts.h"
+#include "k_phrase.h"
+#include "k_room.h"
 
 #ifdef PARTS_OBJ
 /* the object nm -u reads: every part used once, compiled as the device would (no main, nothing from libc or libm) */
 static float echo_mem[22050];
 float parts_obj(uint32_t n);
+static float room_mem[KR_SPACE_FLOATS + KR_LOW_FLOATS];
+float kit_obj(int cut, uint32_t n, float *l, float *r);
+float kit_obj(int cut, uint32_t n, float *l, float *r)      /* any cut, any phrase, the room */
+{
+    static k_state s;
+    static k_space sp;
+    static k_lowroom lo;
+    const k_voice *v = &K_VOICE[K_CUT[cut].voice];
+    float p[K_PROPS], wet[K_TICK];
+    k_env e;
+    k_hit h;
+    k_how w;
+    k_read_t o;
+    int i;
+    for (i = 0; i < K_PROPS; i++)
+        p[i] = (float)K_CUT[cut].v[i];
+    w.turn = w.loop = 0;
+    w.trim = 0.0f;
+    w.add = w.cut = 0;
+    k_read(&K_PHRASE[k_phrase_first(K_CUT[cut].lane)], &w, n, &o);
+    k_space_init(&sp, room_mem);
+    k_space_set(&sp, 9000.0f, 0.5f, 1700.0f, 2000.0f, 1700.0f);
+    k_lowroom_init(&lo, room_mem + KR_SPACE_FLOATS);
+    k_lowroom_run(&lo, l, wet);
+    e.floor = l;
+    e.wet = wet;
+    e.open = 1.0f;
+    e.bright = 0.0f;
+    h.vel = 1.0f;
+    h.hz = 43.65f * k_semis((float)o.note);
+    h.len = 5000.0f;
+    h.col = h.slide = h.accent = 0;
+    h.n = n;
+    v->strike(&s, p, &e, &h);
+    v->run(&s, p, &e, l, r, K_TICK);
+    k_space_run(&sp, l, r, l, r, 0.5f, 0.5f, K_TICK);
+    return l[0];
+}
 float parts_obj(uint32_t n)
 {
     static p_kick k;                     /* static: a local's = {0} may become a memset, and there is no libc */
@@ -53,6 +94,7 @@ float parts_obj(uint32_t n)
 #else
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 static int fails;
 static void ok(int c, const char *what)
@@ -78,11 +120,133 @@ static int finite_in(const float *x, int n, float lim, float *peak)
 static float buf[N * 10];
 static float echo_mem[44100];
 
+/* half a second and more of voice v, three hits, with the props p. What it plays goes to buf; out: its energy in four bands */
+static int kit_play(const k_voice *v, const float *p, double *band, float *peak)
+{
+    static float r[N], fl[N];
+    static k_state s;
+    static const float G[3] = { 0.02f, 0.12f, 0.5f };
+    k_env e = { fl, fl, 1.0f, 0.3f };
+    float z[3] = { 0 };
+    int i, k;
+    memset(&s, 0, sizeof s);
+    for (i = 0; i < N; i++) {
+        buf[i] = r[i] = 0.0f;
+        fl[i] = 0.4f * sinf((float)i * 0.0066f) * expf(-(float)(i % 11025) * 0.0004f);
+    }
+    for (k = 0; k < 5; k++)
+        band[k] = 0.0;
+    for (i = 0; i + 32 <= N; i += 32) {
+        if (i % 10016 == 0 && i < 40000) {
+            k_hit h = { i ? 0.8f : 1.1f, i > 20000 ? 65.4f : 43.65f, 6000.0f, (uint8_t)(i / 1000 % 16), i > 20000, i == 0, (uint32_t)i };
+            v->strike(&s, p, &e, &h);
+        }
+        e.floor = e.wet = fl + i;
+        v->run(&s, p, &e, buf + i, r + i, 32);
+    }
+    *peak = 0.0f;
+    for (i = 0; i < N; i++) {
+        float x = buf[i], b;
+        if (!isfinite(x) || !isfinite(r[i]))
+            return 0;
+        *peak = fmaxf(*peak, fmaxf(fabsf(x), fabsf(r[i])));
+        band[4] += (x - r[i]) * (x - r[i]);
+        for (k = 0; k < 3; k++) {
+            b = z[k];
+            z[k] += (x - z[k]) * G[k];
+            b = k ? z[k] - z[k - 1] : z[k];
+            band[k] += b * b;
+        }
+        band[3] += (x - z[2]) * (x - z[2]);
+    }
+    return 1;
+}
+
+static void kit(void)
+{
+    static float was[N];
+    char t[160];
+    int c, i, k, m, fin = 1, dead = 0, bad = 0, all, left;
+    float pk, p[K_PROPS];
+    double a[5];
+    for (c = 0; c < K_CUTS; c++) {       /* every cut, each of its props at both ends */
+        const k_voice *v = &K_VOICE[K_CUT[c].voice];
+        for (i = -1; i < 2 * K_PROPS; i++) {
+            for (k = 0; k < K_PROPS; k++) {
+                p[k] = (float)K_CUT[c].v[k];
+                bad += K_CUT[c].v[k] < v->prop[k].lo || K_CUT[c].v[k] > v->prop[k].hi;
+            }
+            if (i >= 0)
+                p[i / 2] = (float)(i & 1 ? v->prop[i / 2].hi : v->prop[i / 2].lo);
+            if (!kit_play(v, p, a, &pk) || pk > 60.0f) {
+                printf("       %s, %s at its %s: peak %.1f\n", K_CUT[c].name, i < 0 ? "" : v->prop[i / 2].label, i & 1 ? "top" : "bottom", (double)pk);
+                fin = 0;
+            }
+            if (i < 0 && pk < 0.02f) {
+                printf("       %s is silent\n", K_CUT[c].name);
+                fin = 0;
+            }
+        }
+    }
+    snprintf(t, sizeof t, "the kit: %d cuts, every prop at both its ends: finite, none silent as it was made", K_CUTS);
+    ok(fin, t);
+    ok(!bad, "every cut's numbers are inside their props' ranges");
+    for (c = 0; c < KV_N; c++)           /* no prop is a dead one: in some cut, or half way up, its two ends differ */
+        for (i = 0; i < K_PROPS; i++) {
+            double most = 0.0;
+            for (m = -1; m < K_CUTS; m++) {
+                double d = 0.0, e = 1e-6;
+                if (m >= 0 && K_CUT[m].voice != c)
+                    continue;
+                for (k = 0; k < K_PROPS; k++)
+                    p[k] = m < 0 ? 0.5f * (float)(K_VOICE[c].prop[k].lo + K_VOICE[c].prop[k].hi) : (float)K_CUT[m].v[k];
+                p[i] = K_VOICE[c].prop[i].lo;
+                kit_play(&K_VOICE[c], p, a, &pk);
+                memcpy(was, buf, sizeof was);
+                p[i] = K_VOICE[c].prop[i].hi;
+                kit_play(&K_VOICE[c], p, a, &pk);
+                for (k = 0; k < N; k++) {
+                    d += (double)(buf[k] - was[k]) * (buf[k] - was[k]);
+                    e += (double)buf[k] * buf[k] + (double)was[k] * was[k];
+                    if (k % 441 == 440) {    /* 10 ms at a time: a click is short */
+                        most = fmax(most, d / e);
+                        d = 0.0;
+                        e = 1e-6;
+                    }
+                }
+            }
+            if (most < 0.01) {
+                printf("       %s: %s does nothing (%.4f)\n", K_VOICE[c].name, K_VOICE[c].prop[i].label, most);
+                dead++;
+            }
+        }
+    ok(!dead, "every prop of every voice is heard somewhere");
+    all = left = 0;
+    for (c = fin = 0; c < K_PHRASES; c++) {
+        k_how h = { 0, 0, 0.0f, 0, 0 };
+        k_read_t o;
+        int hits = 0, less = 0;   /* (one with a single hit keeps it: so it is all of them together that must lose some) */
+        for (i = 0; i < 32; i++) {
+            h.trim = 0.0f;
+            k_read(&K_PHRASE[c], &h, (uint32_t)i, &o);
+            hits += o.c != '.';
+            h.trim = 0.6f;
+            k_read(&K_PHRASE[c], &h, (uint32_t)i, &o);
+            less += o.c != '.';
+        }
+        all += hits; left += less;
+        fin += !hits || !less || less > hits || K_PHRASE[c].nn < 1 || K_PHRASE[c].nn > 8;
+    }
+    snprintf(t, sizeof t, "%d phrases: each plays, and trimmed it plays less, not nothing", K_PHRASES);
+    ok(!fin && left < all, t);
+}
+
 int main(void)
 {
     float pk;
     int i;
     char t[160];
+    kit();
     {   /* the math against libm */
         float e1 = 0.0f, e2 = 0.0f, e3 = 0.0f;
         for (i = 0; i < 4096; i++) {

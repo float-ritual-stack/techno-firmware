@@ -47,7 +47,9 @@ async function one(j) {
     // claude.ai may stop a robot at the door: that says nothing about the page, so keep it listed and take no picture
     if (/just a moment|verify you are human|security verification/i.test(r.title + r.text)) Object.assign(r, { ok: true, unseen: true });
     if (j.shot && r.ok && !r.unseen) {
-      const b = page.getByRole("button", { name: START }).first();
+      // An emulator page also has the machine's own PLAY button, which does nothing until it is switched on.
+      const on = page.getByRole("button", { name: /^\W*switch on/i }).first();
+      const b = (await on.isVisible().catch(() => false)) ? on : page.getByRole("button", { name: START }).first();
       if (await b.isVisible().catch(() => false)) await b.click({ timeout: 2000 }).catch(() => {});
       else await page.mouse.click(480, 300);
       await page.waitForTimeout(5000);

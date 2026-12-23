@@ -18,6 +18,9 @@
   "sweatbox": {
    "by": "Claude Opus 5.6"
   },
+  "offcuts": {
+   "by": "Claude Opus 5.6"
+  },
   "chitin": {
    "by": "Claude Opus 5.6"
   },
@@ -66,6 +69,14 @@
        "../guide/"
       ]
      ]
+    },
+    {
+     "id": "kit",
+     "name": "The kit",
+     "line": "The parts the FM-1 toys share: 13 voices, 42 sounds, each playable with its own eight sliders.",
+     "url": "../kit/",
+     "by": "Claude Opus 5.6",
+     "when": "2026-12-23"
     },
     {
      "id": "wiggle",
