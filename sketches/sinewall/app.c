@@ -108,7 +108,7 @@ static struct {
     uint32_t out;                        /* bit v: ARP has it out */
     uint8_t edited, was_edited, was_ok, temp_on, temp_edited, redraw, bare;   /* bare: the picture has the whole screen */
     float rgb[3];                        /* the mood's colour, on its way */
-    uint8_t combo;                       /* SEQ was held for a white key: its page stays as it was */
+    int32_t from[4];                     /* where SEQ was pressed: a white key with it goes back there */
     char note[34];
     uint32_t nz;
 } ui;
@@ -485,7 +485,12 @@ static void column(int k)                /* a white key */
             mood(k);
         else
             note("KEYS 1 TO 8 ARE THE MOODS", "");
-        ui.combo = 1;
+        if (ui.btn >> B_SEQ & 1u) {
+            ui.voice = ui.from[0];
+            ui.sect = ui.from[1];
+            ui.page = ui.from[2];
+            ui.scr = ui.from[3];
+        }
         return;
     }
     if (ui.voice == V_TIDES) {
@@ -553,7 +558,13 @@ static void button(int b)
     ui.redraw = 1;
     switch (b) {
     case B_SEL: go(ui.voice >= SW_VOICES ? ui.home : (ui.voice + 1) % SW_VOICES, ui.voice >= SW_VOICES ? S_HOME : ui.sect, 0); break;
-    case B_SEQ: go(V_TIDES, S_HOME, ui.voice == V_TIDES && ui.scr == SCR_PAGE ? (ui.page + 1) % 4 : 0); break;
+    case B_SEQ:
+        ui.from[0] = ui.voice;
+        ui.from[1] = ui.sect;
+        ui.from[2] = ui.page;
+        ui.from[3] = ui.scr;
+        go(V_TIDES, S_HOME, ui.voice == V_TIDES && ui.scr == SCR_PAGE ? (ui.page + 1) % 4 : 0);
+        break;
     case B_GLO:
         if (ui.voice != V_ALL || ui.scr == SCR_SAVE)
             go(V_ALL, S_HOME, 0);
@@ -1375,7 +1386,7 @@ void app_frame(void)
 
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name as the audio side has it; bar, round (from 1), step; out (what ARP took, as bits); in (how far in the sound in hand is, %); heard (the voices let through, as
- * bits); mood (from 1); lit (how many columns glow now); bare; at (the sound, from 1); edited; changed; columns (of the sound in hand, as bits); reach (how many
+ * bits); mood (from 1); on (the voice whose page is up, times ten, and which of its pages); lit (how many columns glow now); bare; at (the sound, from 1); edited; changed; columns (of the sound in hand, as bits); reach (how many
  * values have a dial or are the keys'); sound, clips, bad as every sketch */
 int app_expect(const char *what, int *got)
 {
@@ -1391,6 +1402,8 @@ int app_expect(const char *what, int *got)
         *got = core.round + 1;
     else if (!strcmp(what, "mood"))
         *got = sw_mood(&core) + 1;
+    else if (!strcmp(what, "on"))
+        *got = ui.voice * 10 + ui.page;
     else if (!strcmp(what, "step"))
         *got = shown_step;
     else if (!strcmp(what, "heard"))

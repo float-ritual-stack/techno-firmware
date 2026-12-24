@@ -584,8 +584,17 @@ static void apply(sk_core *c, int p, float v)
         p_svf_set(&c->w_lp, 600.0f, 0.1f * v);
 }
 
+void sw_loose(sk_core *c)
+{
+    int p;
+    for (p = 0; p < SK_DEEP; p++)        /* hand0 too: or letting go of REC brings back what is over */
+        *(volatile uint8_t *)&c->hand[p] = *(volatile uint8_t *)&c->hand0[p] = 0;
+}
+
 static void put(sk_core *c, int p, float v)
 {
+    if (p == M_WHICH && c->val[p] != v)
+        sw_loose(c);                     /* another mood to stay in: a new one like any other */
     if (c->val[p] != v)
         c->hand[p] = 1;                  /* the hand's, until the next mood. (sk_init clears them) */
     c->val[p] = v;
@@ -599,8 +608,7 @@ static void moods(sk_core *c, float at, int now)
     float far = 0.01f * c->eff[M_FAR], t, key;
     if (n != c->mood_n) {                /* a new one: what the hand had held is the mood's again */
         c->mood_n = n;
-        for (i = 0; i < SK_DEEP; i++)
-            *(volatile uint8_t *)&c->hand[i] = 0;
+        sw_loose(c);
     }
     m1 = sw_mood(c);
     o1 = tint(c, n);
@@ -793,20 +801,12 @@ void sw_mood_go(sk_core *c, int mood)
     c->ask_n = c->mood_n;
     far = (float)c->place + 0.5f * c->eff[M_EVERY] > mood_from(c, c->mood_n + 1);
     c->ask_to = c->mood_n + far;         /* half as long as any other at the least */
-    for (v = 0; v < SK_DEEP; v++)
-        *(volatile uint8_t *)&c->hand[v] = 0;
+    sw_loose(c);
     for (v = SW_BUZZ; v < SW_VOICES; v++)    /* and who is at home there comes in, whatever its tide */
         if (GUEST[v][mood] >= 0.9f)
             sw_touch(c, v);
         else
             c->touch[v] = 0;
-}
-
-void sw_loose(sk_core *c)
-{
-    int p;
-    for (p = 0; p < SK_DEEP; p++)
-        *(volatile uint8_t *)&c->hand[p] = 0;
 }
 
 void sw_touch(sk_core *c, int voice)
