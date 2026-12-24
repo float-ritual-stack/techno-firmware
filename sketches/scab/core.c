@@ -927,6 +927,23 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
     }
 }
 
+const sc_skin SC_SKIN[SC_SKINS] = {
+    { "SCAB", { { 0, 0 } } },
+    { "BARE", { { T_MURK, 34 }, { T_ROOM, 14 }, { T_RING, 380 }, { T_SIZE, 60 }, { T_RUMBLE, 25 }, { T_SLENGTH, 60 }, { T_HLENGTH, 28 }, { T_BLENGTH, 60 }, { T_CECHO, 30 }, { T_LHUM, -300 }, { T_KKNOCK, 66 }, { T_LKICK, 20 }, { T_LBASS, 20 }, { 0, 0 } } },
+    { "BRUISE", { { T_MURK, 78 }, { T_ROOM, 70 }, { T_RING, 2600 }, { T_SIZE, 150 }, { T_RUMBLE, 85 }, { T_LKICK, -20 }, { T_TEMPO, 108 }, { T_KTUNE, 340 }, { T_STHUD, 70 }, { T_SWELLS, 80 }, { T_KEY, -2 }, { T_LHUM, 40 }, { T_CMETAL, 10 }, { 0, 0 } } },
+    { "GRISTLE", { { T_BBODY, 180 }, { T_BTONE, 720 }, { T_BGLIDE, 70 }, { T_CMETAL, 150 }, { T_CLENGTH, 90 }, { T_HVARY, 170 }, { T_HTONE, 3600 }, { T_STHUD, 0 }, { T_ROOM, 36 }, { T_SWING, 60 }, { T_KKNOCK, 72 }, { 0, 0 } } },
+    { "FEVER", { { T_ROOM, 82 }, { T_RING, 4200 }, { T_CECHO, 130 }, { T_AGAIN, 72 }, { T_CLENGTH, 900 }, { T_SWET, 100 }, { T_HWET, 92 }, { T_SWELLS, 100 }, { T_BLENGTH, 190 }, { T_BGLIDE, 60 }, { T_TEMPO, 112 }, { T_SORE, 100 }, { 0, 0 } } },
+};
+void sc_wear(int16_t *v, int k)
+{
+    int i;
+    for (i = T_MURK; i < SK_DEEP; i++)
+        if (!((i >= T_KNOCK && i <= T_FORGETS && i != T_SORE) || i == T_SLIPS || i == T_WANDER))
+            v[i] = SK_PAR[i].def;
+    for (i = 0; SC_SKIN[k].d[i].p; i++)
+        v[SC_SKIN[k].d[i].p] = SC_SKIN[k].d[i].v;
+}
+
 /* the slow dials are about what happens over minutes: put them where half a minute shows it */
 void sc_sore_start(sk_core *c, int p)
 {

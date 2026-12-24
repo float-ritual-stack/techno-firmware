@@ -63,16 +63,6 @@ static const char *const LABEL[SK_DEEP] = {
     "KICK", "BASS", "BACKBEAT", "HATS", "BELL", "HUM", "TEMPO", "SWING", "KEY" };
 static const char *const LANE[SC_LANES] = { "KICK", "BASS", "BACKBEAT", "HATS", "BELL" };
 
-/* skins: what else the same bars can wear. The dials a skin doesn't name go back to where they came */
-typedef struct { const char *name; struct { int8_t p; int16_t v; } d[14]; } skin_t;
-static const skin_t SKIN[] = {
-    { "SCAB", { { 0, 0 } } },
-    { "BARE", { { T_MURK, 34 }, { T_ROOM, 14 }, { T_RING, 380 }, { T_SIZE, 60 }, { T_RUMBLE, 25 }, { T_SLENGTH, 60 }, { T_HLENGTH, 28 }, { T_BLENGTH, 60 }, { T_CECHO, 30 }, { T_LHUM, -300 }, { T_KKNOCK, 66 }, { T_LKICK, 20 }, { T_LBASS, 20 }, { 0, 0 } } },
-    { "BRUISE", { { T_MURK, 78 }, { T_ROOM, 70 }, { T_RING, 2600 }, { T_SIZE, 150 }, { T_RUMBLE, 85 }, { T_LKICK, -20 }, { T_TEMPO, 108 }, { T_KTUNE, 340 }, { T_STHUD, 70 }, { T_SWELLS, 80 }, { T_KEY, -2 }, { T_LHUM, 40 }, { T_CMETAL, 10 }, { 0, 0 } } },
-    { "GRISTLE", { { T_BBODY, 180 }, { T_BTONE, 720 }, { T_BGLIDE, 70 }, { T_CMETAL, 150 }, { T_CLENGTH, 90 }, { T_HVARY, 170 }, { T_HTONE, 3600 }, { T_STHUD, 0 }, { T_ROOM, 36 }, { T_SWING, 60 }, { T_KKNOCK, 72 }, { 0, 0 } } },
-    { "FEVER", { { T_ROOM, 82 }, { T_RING, 4200 }, { T_CECHO, 130 }, { T_AGAIN, 72 }, { T_CLENGTH, 900 }, { T_SWET, 100 }, { T_HWET, 92 }, { T_SWELLS, 100 }, { T_BLENGTH, 190 }, { T_BGLIDE, 60 }, { T_TEMPO, 112 }, { T_SORE, 100 }, { 0, 0 } } },
-};
-#define NSKIN ((int)(sizeof SKIN / sizeof SKIN[0]))
 
 #define X0 8
 #define Y_WHERE 17
@@ -136,7 +126,7 @@ void app_init(void)
         if (set.taught >> i & 1u)
             sc_restore(&core, i, &set.bar[i]);
     ui.mute = set.mute & 31u;
-    ui.skin = set.skin < NSKIN ? set.skin : 0;
+    ui.skin = set.skin < SC_SKINS ? set.skin : 0;
     sc_do(&core, SC_MUTE, ui.mute, 0);
     ui.teach = -1;
 }
@@ -359,14 +349,14 @@ static void turn(int id, int32_t e)
 
 static void wear(int k)                  /* a skin */
 {
+    int16_t v[SK_DEEP];
     int i;
+    for (i = 0; i < SK_DEEP; i++)
+        v[i] = want[i];
+    sc_wear(v, k);
+    for (i = 0; i < SK_DEEP; i++)
+        want[i] = v[i];
     ui.skin = k;
-    for (i = T_MURK; i < SK_DEEP; i++)   /* (how it heals and itches stays as the hand has it) */
-        if (!(i >= T_KNOCK && i <= T_FORGETS) && i != T_SLIPS && i != T_WANDER)
-            want[i] = SK_PAR[i].def;
-    want[T_SORE] = SK_PAR[T_SORE].def;
-    for (i = 0; SKIN[k].d[i].p; i++)
-        want[SKIN[k].d[i].p] = SKIN[k].d[i].v;
     ui.turned = -1;
 }
 
@@ -478,7 +468,7 @@ const char *web_labels(void)
             b = put_s(put_s(put_who(b, 'b', BTN_AT[i], 1), btn_says(i)), "\n");
     b = put_s(put_who(b, 'e', EN_SELECT, 1), "PAGE\n");
     b = put_s(put_who(b, 'e', EN_ALGO, 1), "HEAL / LOOSEN\n");
-    b = put_s(put_s(put_s(put_who(b, 'e', EN_PRESET, 1), "SKIN: "), SKIN[ui.skin].name), "\n");
+    b = put_s(put_s(put_s(put_who(b, 'e', EN_PRESET, 1), "SKIN: "), SC_SKIN[ui.skin].name), "\n");
     for (i = 0; i < 4; i++) {
         int id = PAGE[ui.page].k[i];
         b = put_who(b, 'e', EN_K1 + i, 1);
@@ -583,8 +573,8 @@ static void input(void)
     }
     if ((e = plat_enc(EN_PRESET)) != 0) {
         touched();
-        wear((ui.skin + (e > 0 ? 1 : NSKIN - 1)) % NSKIN);
-        note("SKIN: ", SKIN[ui.skin].name);
+        wear((ui.skin + (e > 0 ? 1 : SC_SKINS - 1)) % SC_SKINS);
+        note("SKIN: ", SC_SKIN[ui.skin].name);
     }
     for (k = 0; k < 4; k++)
         if ((e = plat_enc(EN_K1 + k)) != 0)
@@ -765,7 +755,7 @@ static void draw_head(void)
     cv_begin(240, Y_PIC, GROUND);
     if (ui.whole) {
         cv_text(X0, 0, &FONT_B, core.at >= 0 ? sc_name(&core, core.at) : "LOOSE", core.at >= 0 ? PALE : WARN);
-        cv_text(232 - text_w(&FONT_T, SKIN[ui.skin].name), 2, &FONT_T, SKIN[ui.skin].name, RIM);
+        cv_text(232 - text_w(&FONT_T, SC_SKIN[ui.skin].name), 2, &FONT_T, SC_SKIN[ui.skin].name, RIM);
         put_next(t);
         cv_text(X0, Y_WHERE + 1, &FONT_XS, ui.note[0] ? ui.note : t, ui.note[0] ? PALE : SAND);
         cv_blit(0, 0);

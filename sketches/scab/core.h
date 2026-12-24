@@ -130,6 +130,11 @@ int sc_plan(const sk_core *c, int slot, sc_op *op, int max);   /* what it would 
 int sc_next(const sk_core *c, int *bars);   /* the bar it goes to when it has had enough of this one, and in how many bars; -1: it stays */
 const char *sc_name(const sk_core *c, int slot);
 void sc_restore(sk_core *c, int slot, const sc_bar *b);   /* a taught bar, back from the store */
+/* skins: what else the same bars can wear. The dials a skin doesn't name go back to where they came; how it heals and remembers stays */
+typedef struct { const char *name; struct { int8_t p; int16_t v; } d[14]; } sc_skin;
+#define SC_SKINS 5
+extern const sc_skin SC_SKIN[SC_SKINS];
+void sc_wear(int16_t *v, int k);         /* v: SK_DEEP values */
 void sc_sore_start(sk_core *c, int p);   /* for the check (tools/sketch_render.c): a state in which dial p is heard */
 #define SK_AUD_START(c) sc_sore_start(c, -1)
 #define SK_AUD_ALONE(c, p) sc_sore_start(c, p)
