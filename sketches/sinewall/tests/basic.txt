@@ -6,7 +6,8 @@ expect bare 1
 expect at 1
 expect changed 0
 expect tempo 120
-expect reach 103
+expect reach 107
+expect mood 1
 shot bare-start.png
 # SELECT: a page of the BUZZ comes up; it is out, and a turn brings it in at once
 expect in 0
@@ -44,6 +45,26 @@ shot line.png
 # the tides
 tap SEQ
 wait 50
+shot moods.png
+tapkey w5
+wait 100
+expect mood 6
+wait 4000
+shot moods-rain.png
+tap HOME
+wait 50
+shot rain-buzz.png
+turn PRESET -1
+wait 100
+expect mood 5
+tap SEQ
+press SEQ
+wait 50
+tapkey w0
+wait 50
+expect mood 1
+release SEQ
+wait 50
 shot tides.png
 turn K2 1
 wait 50
@@ -68,13 +89,13 @@ shot changed.png
 tap HOME
 turn ALGO 3
 wait 50
-expect bar 36
+expect bar 37
 tap PLAY
 wait 5000
-expect bar 36
+expect bar 37
 tap PLAY
 wait 2200
-expect bar 37
+expect bar 38
 # REC: what is turned meanwhile is only for now
 turn SELECT 1
 press REC

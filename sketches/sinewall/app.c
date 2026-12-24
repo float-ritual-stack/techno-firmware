@@ -5,9 +5,10 @@
  *                 With the HUM in hand: the key it hums in. On TIDES: that bar, now
  *   SELECT        from sound to sound: HUM KICK CLICK BUZZ WALL PIP
  *   HOME ENV FX   the values of the sound in hand; again for the next page. LFO: what of it hangs on the red line (on HUM: the line itself)
- *   SEQ           TIDES: how slowly each sound comes and goes, drawn; again: how it comes apart, what changes. GLO: tempo, room,
+ *   SEQ           MOODS: where it goes over the minutes, and white keys 1 to 8 to go there now (from anywhere: hold SEQ and press
+ *                 one). Again, TIDES: how slowly each sound comes and goes, drawn; again: how it comes apart, what changes. GLO: tempo, room,
  *                 squeeze; again: what is changed
- *   ALGO          a bar on or back, so the tides go up and down by hand.   PRESET, OCT: another buzz
+ *   ALGO          a bar on or back, so the tides go up and down by hand.   PRESET: another mood.   OCT: another buzz
  *   PLAY          the tides stay where they are; again: they go on. A sound a hand is on comes in by itself, for eight bars
  *   REC, held     BREAK: the kick is gone and all the rest comes in and apart. Whatever is turned meanwhile is only for now: let go,
  *                 and it is all back with the next beat (the idea is the Torso T-1's Temp)
@@ -28,7 +29,7 @@ static volatile int16_t want[NP];        /* the main loop's values */
 static volatile int16_t applied[NP];     /* what the audio side last sent the core */
 static volatile uint32_t want_heard = (1u << SW_VOICES) - 1u, want_out;
 static uint32_t applied_heard = (1u << SW_VOICES) - 1u, applied_out;
-static volatile int32_t want_hold, want_break, want_place = -1, want_round = -1;
+static volatile int32_t want_hold, want_break, want_place = -1, want_round = -1, want_mood = -1, want_loose;
 static int32_t applied_break;
 #define NQ 8u                            /* hits by hand on their way to the core: voice * 16 + column. 128 + voice: only that a hand is on it */
 static volatile uint8_t q_hit[NQ];
@@ -43,6 +44,8 @@ static struct {
     int16_t at;                          /* the sound it starts on */
     int16_t slot[NSOUND][NP];
 } set;
+#define NP0 103                          /* the values before there were moods: such a save is read, the rest is as the page has it */
+#define SET0 (8 + 2 * NSOUND * NP0)
 
 /* ------------------------------------------------------------------- pages --- */
 enum { V_TIDES = SW_VOICES, V_ALL };
@@ -83,6 +86,7 @@ static const page_t PAGE[] = {
     { SW_PIP, S_ENV, "IN AND OUT", { { I_TIDE, "TIDE" }, { I_EBB, "EBB" }, { I_IN, "IN AT" }, { I_LENGTH, "LENGTH" } } },
     { SW_PIP, S_LFO, "ON THE LINE", { { I_AT, "ON THE LINE" }, { I_BY, "HOW FAR" }, NONE, NONE } },
     { SW_PIP, S_FX, "DIRT AND ROOM", { { I_ROOM, "ROOM" }, NONE, NONE, NONE } },
+    { V_TIDES, S_HOME, "MOODS", { { M_WHICH, "MOOD" }, { M_FAR, "HOW FAR" }, { M_EVERY, "LASTS" }, { M_CROSS, "CROSSING" } } },
     { V_TIDES, S_HOME, "RATES", { { H_TIDE, "HUM" }, { Z_TIDE, "BUZZ" }, { W_TIDE, "WALL" }, { I_TIDE, "PIP" } } },
     { V_TIDES, S_HOME, "APART", { { R_MUTATE, "CHANGES" }, { R_CRUMBLE, "CRUMBLE" }, { R_CTIDE, "ITS TIDE" }, { R_SLIP, "SLIP" } } },
     { V_TIDES, S_HOME, "FADES", { { R_FILL, "FILL" }, { R_FADE, "ARP FADE" }, { K_GONE, "KICK GONE" }, { K_EVERY, "EVERY" } } },
@@ -103,6 +107,8 @@ static struct {
     int16_t was[NP], temp[NP];           /* before a sound was brought back; before REC was held */
     uint32_t out;                        /* bit v: ARP has it out */
     uint8_t edited, was_edited, was_ok, temp_on, temp_edited, redraw, bare;   /* bare: the picture has the whole screen */
+    float rgb[3];                        /* the mood's colour, on its way */
+    uint8_t combo;                       /* SEQ was held for a white key: its page stays as it was */
     char note[34];
     uint32_t nz;
 } ui;
@@ -111,8 +117,14 @@ static int hold_in(int p, int v) { return v < SK_PAR[p].lo ? SK_PAR[p].lo : v > 
 
 void app_init(void)
 {
-    int k, p, ok = plat_store_size(OBJ_SETTINGS) == (int)sizeof set && plat_store_load(OBJ_SETTINGS, &set, sizeof set) == (int)sizeof set &&
-                   set.magic == SET_MAGIC;
+    int k, p, n = plat_store_size(OBJ_SETTINGS);
+    int ok = (n == (int)sizeof set || n == SET0) && plat_store_load(OBJ_SETTINGS, &set, (uint32_t)n) == n && set.magic == SET_MAGIC;
+    if (ok && n == SET0) {               /* the slots were shorter: from the last one down, each to its place */
+        int16_t *s = &set.slot[0][0];
+        for (k = NSOUND - 1; k >= 0; k--)
+            for (p = NP - 1; p >= 0; p--)
+                *(volatile int16_t *)&s[k * NP + p] = p < NP0 ? s[k * NP0 + p] : (int16_t)SK_PAR[p].def;
+    }
     if (!ok) {
         set.magic = SET_MAGIC;
         set.used = 0;
@@ -134,6 +146,7 @@ void app_init(void)
         want[p] = applied[p] = set.slot[set.at][p];
         sk_deep(&core, p, applied[p]);
     }
+    sw_loose(&core);
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
@@ -149,6 +162,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             sk_deep(&core, p, x);
         }
     }
+    if (want_loose) {
+        sw_loose(&core);
+        want_loose = 0;
+    }
     if (want_heard != applied_heard)
         sw_heard(&core, applied_heard = want_heard);
     if (want_out != applied_out)
@@ -163,6 +180,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     if ((w = want_round) >= 0) {
         sw_round(&core, w);
         want_round = -1;
+    }
+    if ((w = want_mood) >= 0) {
+        sw_mood_go(&core, w);
+        want_mood = -1;
     }
     while (q_out != q_in) {
         uint8_t h = q_hit[q_out % NQ];
@@ -266,6 +287,8 @@ static char *put_value(char *b, int p, int v)
         return put_s(b, SHAPE[v]);
     if (p == R_MUTATE)
         return put_s(b, CHANGES[v]);
+    if (p == M_WHICH)
+        return put_s(b, v ? SW_MOOD[v - 1] : "ALL");
     for (a = SW_KICK; a < SW_VOICES; a++)
         if (SW_PART[a].own == p) {
             for (i = 0; i < SW_COLS; i++)
@@ -353,6 +376,7 @@ static void swap_was(void)
         ui.was[p] = v;
     }
     ui.at = ui.was_at;
+    want_loose = 1;
     ui.edited = ui.was_edited;
     ui.was_at = at;
     ui.was_edited = (uint8_t)ed;
@@ -374,6 +398,7 @@ static void recall(int k)
         ui.was[p] = want[p];
         want[p] = set.slot[k][p];
     }
+    want_loose = 1;
     ui.was_at = ui.at;
     ui.was_edited = ui.edited;
     ui.was_ok = 1;
@@ -413,11 +438,56 @@ static uint32_t columns(int v)
     return own ? (uint32_t)own & 0xFFFFu : !want[SW_PART[v].hits] ? 0u : sw_mask(&core, v);
 }
 
+static void mood(int m)                  /* there now, in one step: a white key, PRESET, or the page around the emulator */
+{
+    m = (m % SW_MOODS + SW_MOODS) % SW_MOODS;
+    if (want[M_WHICH]) {                 /* it stays in one: then in this one */
+        want[M_WHICH] = (int16_t)(m + 1);
+        ui.edited = 1;
+    } else
+        want_mood = m;
+    if (!want[M_FAR])
+        want[M_FAR] = SK_PAR[M_FAR].def;
+    note("MOOD: ", SW_MOOD[m]);
+}
+
+static int mood_now(void) { return want_mood >= 0 ? want_mood : want[M_WHICH] ? want[M_WHICH] - 1 : sw_mood(&core); }
+static int on_moods(void) { return ui.voice == V_TIDES && ui.page == 0; }
+
+#ifndef SCENE                            /* (FLIP holds three toys: none of them speaks for the page) */
+/* for a page around the emulator: how many moods, their names, the one it is in or on its way to (from 0), and: go there now */
+#ifdef __wasm__
+#define WEB(name) [[clang::export_name(name)]]
+#else
+#define WEB(name)
+#endif
+WEB("web_moods") int web_moods(void);
+WEB("web_mood_name") const char *web_mood_name(int m);
+WEB("web_mood") int web_mood(void);
+WEB("web_mood_go") void web_mood_go(int m);
+int web_moods(void) { return SW_MOODS; }
+const char *web_mood_name(int m) { return m >= 0 && m < SW_MOODS ? SW_MOOD[m] : ""; }
+int web_mood(void) { return mood_now(); }
+void web_mood_go(int m)
+{
+    if (m >= 0 && m < SW_MOODS)
+        mood(m);
+}
+#endif
+
 static void column(int k)                /* a white key */
 {
     static const uint8_t WHITE[SW_COLS] = PLAT_WHITE_KEYS;
     int v = ui.home;
     uint32_t m;
+    if (on_moods() || (ui.btn >> B_SEQ & 1u)) {
+        if (k < SW_MOODS)
+            mood(k);
+        else
+            note("KEYS 1 TO 8 ARE THE MOODS", "");
+        ui.combo = 1;
+        return;
+    }
     if (ui.voice == V_TIDES) {
         want_place = core.place / SPAN * SPAN + k * (SPAN / SW_COLS);
         note_n("BAR ", want_place + 1);
@@ -455,9 +525,9 @@ static int lists(void) { return (changed() + LIST - 1) / LIST; }
 static void let_go(void)                 /* REC: all as it was before it was held */
 {
     int p;
-    want_break = 0;
     for (p = 0; p < NP; p++)
         want[p] = ui.temp[p];
+    want_break = 0;                      /* (after them: the core then knows whose each value was) */
     ui.edited = ui.temp_edited;
     ui.temp_on = 0;
     ui.turned = -1;
@@ -483,7 +553,7 @@ static void button(int b)
     ui.redraw = 1;
     switch (b) {
     case B_SEL: go(ui.voice >= SW_VOICES ? ui.home : (ui.voice + 1) % SW_VOICES, ui.voice >= SW_VOICES ? S_HOME : ui.sect, 0); break;
-    case B_SEQ: go(V_TIDES, S_HOME, ui.voice == V_TIDES && ui.scr == SCR_PAGE ? (ui.page + 1) % 3 : 0); break;
+    case B_SEQ: go(V_TIDES, S_HOME, ui.voice == V_TIDES && ui.scr == SCR_PAGE ? (ui.page + 1) % 4 : 0); break;
     case B_GLO:
         if (ui.voice != V_ALL || ui.scr == SCR_SAVE)
             go(V_ALL, S_HOME, 0);
@@ -549,6 +619,13 @@ static int32_t quick(int p, int32_t e)
     return n;
 }
 
+static int heard_as(int p)               /* the value as the mood has it now; the dial's own if none bends it */
+{
+    float x = core.eff[p];
+    int v = (int)(x < 0.0f ? x - 0.5f : x + 0.5f);
+    return sw_bends(p) && want[p] == applied[p] ? hold_in(p, v) : want[p];
+}
+
 static void turn(int k, int32_t e)
 {
     int at = page_at(ui.voice, ui.sect, ui.page, 0), p, v, i;
@@ -560,11 +637,12 @@ static void turn(int k, int32_t e)
     p = PAGE[at].k[k].p;
     if (p == ui.spun && plat_ms() - ui.spun_at > 150u)
         ui.mid = 0;
-    v = sw_step(p, want[p], quick(p, e));
-    if (p == ui.mid && !want[p])
+    i = heard_as(p);                     /* a hand takes a value where the mood has it, not where it left the dial */
+    v = sw_step(p, i, quick(p, e));
+    if (p == ui.mid && !i)
         return;                          /* still the spin that stopped in the middle */
     ui.mid = 0;
-    if (SK_PAR[p].lo < 0 && ((v < 0 && want[p] > 0) || (v > 0 && want[p] < 0)))
+    if (SK_PAR[p].lo < 0 && ((v < 0 && i > 0) || (v > 0 && i < 0)))
         v = 0, ui.mid = p;               /* a spin stops in the middle, until the hand rests */
     ui.scr = SCR_PAGE;
     ui.turned = p;
@@ -604,9 +682,9 @@ static void lights(void)
         lit |= 1u << B_ARP;
     for (k = 0; k < SW_COLS; k++) {      /* the bars cross the keys as they cross the screen */
         if (core.glow[SW_BUZZ][k] > 0.3f || (ui.home != SW_HUM && core.glow[ui.home][k] > 0.3f) ||
-            (ui.voice == V_TIDES && core.place % SPAN * SW_COLS / SPAN == k))
+            (on_moods() ? k == mood_now() : ui.voice == V_TIDES && core.place % SPAN * SW_COLS / SPAN == k))
             keys |= 1u << WHITE[k];
-        if (m >> k & 1u)
+        if (m >> k & 1u || (on_moods() && k < SW_MOODS))
             dim |= 1u << WHITE[k];
     }
     for (k = 0; k < NSOUND; k++) {
@@ -643,7 +721,7 @@ static void input(void)
         any = 1;
     }
     if ((e = plat_enc(EN_PRESET)) != 0) {
-        other_round(e);
+        mood(mood_now() + (e > 0 ? 1 : -1));
         any = 1;
     }
     for (k = 0; k < 4; k++)
@@ -679,10 +757,20 @@ static uint16_t grey(float g)
     return RGB(v, v, v);
 }
 
-static uint16_t red(float g)
+static const uint8_t HUE[SW_MOODS][3] = {     /* the line's, by mood. All warm or dull: a cold bright one is hard on the eyes here */
+    { 255, 40, 60 }, { 126, 84, 214 }, { 232, 222, 200 }, { 255, 168, 60 }, { 255, 92, 20 }, { 122, 150, 172 }, { 176, 84, 104 }, { 255, 156, 126 },
+};
+
+static uint16_t hue(float g)             /* the line's colour, as bright as g */
 {
-    int v = (int)(255.0f * p_clamp(g, 0.0f, 1.0f));
-    return RGB(v, v * 40 / 255, v * 60 / 255);
+    g = p_clamp(g, 0.0f, 1.0f);
+    return RGB((int)(g * ui.rgb[0]), (int)(g * ui.rgb[1]), (int)(g * ui.rgb[2]));
+}
+
+static uint16_t dark(float g, float tint)     /* the ground: grey, with a little of the mood in it */
+{
+    int r = (int)(255.0f * g + tint * ui.rgb[0]), n = (int)(255.0f * g + tint * ui.rgb[1]), b = (int)(255.0f * g + tint * ui.rgb[2]);
+    return RGB(r, n, b);
 }
 
 /* a pitch as a height, 0 at the foot: 100 Hz to 12.8 kHz, an octave as tall everywhere */
@@ -753,9 +841,12 @@ static void draw_picture(int32_t top, int32_t hh)
     for (i = 0; i < SW_COLS; i++)
         kick = core.glow[SW_KICK][i] > kick ? core.glow[SW_KICK][i] : kick;
     kick = p_clamp(kick, 0.0f, 1.0f);
-    cv_begin(240, (uint32_t)hh, grey(0.13f * kick));   /* the kick lifts the dark */
+    m = (uint32_t)mood_now();
+    for (i = 0; i < 3; i++)              /* a mood's colour comes over some four seconds */
+        ui.rgb[i] += ((float)HUE[m][i] - ui.rgb[i]) * (ui.rgb[0] + ui.rgb[1] > 0.0f ? 0.025f : 1.0f);
+    cv_begin(240, (uint32_t)hh, dark(0.09f * kick, 0.05f + 0.06f * kick));   /* the kick lifts the dark */
     for (i = 0; i < SW_COLS; i++)
-        cv_rect(15 * i, 0, 1, hh, grey(0.09f + 0.13f * kick));
+        cv_rect(15 * i, 0, 1, hh, dark(0.07f + 0.1f * kick, 0.08f));
     for (i = 0; i < SW_COLS; i++)
         if ((g = core.glow[SW_WALL][i]) > 0.03f)
             grains(i * hh / 16, hh / 16 + 1, g, core.hit[SW_WALL][i].a, 0.35f + 0.65f * g);
@@ -767,7 +858,7 @@ static void draw_picture(int32_t top, int32_t hh)
         if ((g = core.glow[SW_CLICK][i]) > 0.05f)
             cv_rect(15 * i + 4 + (int32_t)(15.0f * h->x), 3 + (int32_t)(0.25f * (float)hh * (1.0f - tall(h->a))), 7, 5, grey(0.3f + g));
         if ((g = core.glow[SW_PIP][i]) > 0.05f)
-            cv_rect(0, (int32_t)((float)(hh - 8) * (1.0f - tall(core.hit[SW_PIP][i].a))) + 4, 240, 1, red(0.2f + g));
+            cv_rect(0, (int32_t)((float)(hh - 8) * (1.0f - tall(core.hit[SW_PIP][i].a))) + 4, 240, 1, hue(0.2f + g));
         if ((g = core.glow[SW_KICK][i]) > 0.25f)
             cv_rect(15 * i, hh - 16, 14, 8, grey(g));
     }
@@ -775,14 +866,14 @@ static void draw_picture(int32_t top, int32_t hh)
     last = line_y(0.0f, hh);
     for (x = 0; x < 240; x++) {
         y = line_y((float)x * (1.0f / 240.0f), hh);
-        cv_rect(x, y < last ? y : last, 1, (y < last ? last - y : y - last) + (hum > 0.95f ? 2 : 1), red(0.22f + 0.6f * hum));
+        cv_rect(x, y < last ? y : last, 1, (y < last ? last - y : y - last) + (hum > 0.95f ? 2 : 1), hue(0.22f + 0.6f * hum));
         last = y;
     }
     if (hung)                            /* where the sound in hand is on it: each hit's crossing */
         for (i = 0; i < SW_COLS; i++)
             if ((g = core.glow[v][i]) > 0.08f) {
                 y = line_y(((float)i + 0.5f) * (1.0f / 16.0f), hh);
-                cv_rect(15 * i + 1, y - 2, 13, 5, red(0.4f + g));
+                cv_rect(15 * i + 1, y - 2, 13, 5, hue(0.4f + g));
             }
     if (cr > 0.0f || kick > 0.8f) {      /* it tears */
         int n = 1 + (int)(9.0f * cr * (0.3f + 0.7f * kick));
@@ -843,6 +934,37 @@ static void draw_tides(int32_t top, int32_t hh)
     ui.drawn_at = plat_ms();
 }
 
+/* the eight moods, on the white keys that go there; the one it is in, and the one after with its bar */
+static void draw_moods(int32_t top, int32_t hh)
+{
+    char t[40], *b;
+    int m = mood_now(), bar = 0, next = sw_mood_next(&core, &bar), i;
+    cv_begin(240, (uint32_t)hh, C_BLACK);
+    for (i = 0; i < SW_MOODS; i++) {
+        int32_t x = X0 + 114 * (i / 4), y = 3 + 19 * (i % 4);
+        const uint8_t *c = HUE[i];
+        if (i == m)
+            cv_rect(x - 2, y - 1, 110, 18, RGB(c[0], c[1], c[2]));
+        else
+            cv_rect(x, y + 5, 6, 6, RGB(c[0], c[1], c[2]));
+        put_s(put_s(put_n(t, i + 1, 0), " "), SW_MOOD[i]);
+        cv_text(x + 11, y + 1, &FONT_XS, t, i == m ? C_BLACK : C_HI);
+    }
+    if (want_hold)
+        put_s(t, "HELD: PLAY LETS IT GO ON");
+    else if (want[M_WHICH])
+        put_s(t, "IT STAYS HERE. MOOD AT ALL: IT GOES ON");
+    else if (next < 0)
+        put_s(t, "NO MOODS: TURN HOW FAR UP");
+    else {
+        b = put_s(put_s(t, "NEXT: "), SW_MOOD[next]);
+        put_n(put_s(b, " FROM BAR "), bar, 0);
+    }
+    cv_text(X0, hh - 18, &FONT_XS, t, C_WHITE);
+    cv_blit(0, (uint32_t)top);
+    ui.drawn_at = plat_ms();
+}
+
 /* ------------------------------------------------------------------ values --- */
 #define Y_WHERE 17
 #define Y_PIC 34
@@ -851,7 +973,9 @@ static void draw_tides(int32_t top, int32_t hh)
 
 static void draw_top(void)
 {
-    if (ui.voice == V_TIDES)
+    if (on_moods())
+        draw_moods(Y_PIC, Y_LINE - Y_PIC);
+    else if (ui.voice == V_TIDES)
         draw_tides(Y_PIC, Y_LINE - Y_PIC);
     else
         draw_picture(Y_PIC, Y_LINE - Y_PIC);
@@ -904,7 +1028,7 @@ static void draw_head(void)
     else if (ui.scr == SCR_CHANGED) {
         b = put_s(t, "CHANGED");
     } else {
-        b = put_s(t, VOICE[ui.voice]);
+        b = put_s(t, on_moods() ? "MOODS" : VOICE[ui.voice]);
     }
     cv_text(X0, 1, &FONT_B, t, C_WHITE);
     if (ui.note[0])
@@ -912,7 +1036,7 @@ static void draw_head(void)
     else if (ui.temp_on)
         put_s(t, "ONLY WHILE YOU HOLD IT");
     else {
-        b = put_n(put_s(t, "BAR "), core.place + 1, 0);
+        b = put_n(put_s(put_s(t, SW_MOOD[mood_now()]), "  BAR "), core.place + 1, 0);
         if (core.crumble > 0.05f)
             put_s(put_n(put_s(b, "  APART "), (int32_t)(100.0f * core.crumble), 0), "%");
     }
@@ -956,9 +1080,9 @@ static float hung_by(int v, int p)
     return v == SW_BUZZ && p == Z_RING ? by + core.m_grip : by;
 }
 
-static float base_of(int p)              /* as the round has it */
+static float base_of(int p)              /* as the mood has it, and the round */
 {
-    return p == Z_RING ? p_clamp((float)want[p] * core.m_ring, (float)SK_PAR[p].lo, (float)SK_PAR[p].hi) : (float)want[p];
+    return p == Z_RING ? p_clamp(core.eff[p] * core.m_ring, (float)SK_PAR[p].lo, (float)SK_PAR[p].hi) : core.eff[p];
 }
 
 /* why turning p is not heard, or NULL */
@@ -1050,12 +1174,14 @@ static void draw_line(void)
             cv_text(X0, 18, &FONT_XS, "BY WHERE THE LINE CROSSES EACH COLUMN", C_HI);
         }
     } else {
-        s = v == V_TIDES ? "HOW FAR IN EACH IS. WHITE KEYS: GO THERE" : v == V_ALL ? "WHAT EVERY SOUND SHARES"
-          : v == SW_HUM ? ui.sect == S_LFO ? "THE RED LINE. IT BENDS WHAT HANGS ON IT" : "WHITE KEYS: THE KEY IT HUMS IN"
+        s = on_moods() ? "WHITE KEYS 1 TO 8: GO THERE NOW" : v == V_TIDES ? "HOW FAR IN EACH IS. WHITE KEYS: GO THERE" : v == V_ALL ? "WHAT EVERY SOUND SHARES"
+          : v == SW_HUM ? ui.sect == S_LFO ? "THE LINE ABOVE. IT BENDS WHAT HANGS ON IT" : "WHITE KEYS: THE KEY IT HUMS IN"
           : want[SW_PART[v].own] ? "YOUR COLUMNS. HITS GIVES THEM BACK" : "WHITE KEYS: ITS COLUMNS";
         cv_text(X0, 2, &FONT_XS, s, C_HI);
         t[0] = 0;
-        if (v == V_TIDES) {
+        if (on_moods())
+            put_s(t, "FROM ANY PAGE: TURN PRESET");
+        else if (v == V_TIDES) {
             static const uint8_t WHO[4] = { SW_HUM, SW_BUZZ, SW_WALL, SW_PIP };
             static const uint16_t C[4] = { RED, RGB(255, 255, 255), RGB(105, 105, 115), RGB(255, 150, 160) };
             for (p = 0; p < 4; p++) {
@@ -1109,8 +1235,8 @@ static void draw_dial(int32_t cx, int32_t cy, int p, int hot)
         for (i = a < b ? a : b; i <= (a < b ? b : a); i++)
             dial_dot(cx, cy, i, 31, 1, RED);
         dial_dot(cx, cy, live_at(ui.voice, p, by), 25, 5, RED);
-    } else if (p == Z_RING && core.m_ring != 1.0f)
-        dial_dot(cx, cy, place(p, base_of(p)), 25, 5, RED);   /* this round's */
+    } else if (place(p, base_of(p)) != at)
+        dial_dot(cx, cy, place(p, base_of(p)), 25, 5, RED);   /* the mood's, and this round's */
 }
 
 static void draw_dials(void)
@@ -1140,8 +1266,8 @@ static void draw_moving(void)            /* the dials again, when a red dot has 
     for (k = 0; k < 4 && at >= 0; k++) {
         int p = PAGE[at].k[k].p;
         float by = hung_by(ui.voice, p);
-        if (PAGE[at].k[k].label && by != 0.0f)
-            sum = sum * 137 + live_at(ui.voice, p, by) + 1;
+        if (PAGE[at].k[k].label)
+            sum = sum * 137 + (by != 0.0f ? live_at(ui.voice, p, by) : place(p, base_of(p))) + 1;
     }
     if (sum != ui.live) {
         ui.live = sum;
@@ -1249,7 +1375,7 @@ void app_frame(void)
 
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name as the audio side has it; bar, round (from 1), step; out (what ARP took, as bits); in (how far in the sound in hand is, %); heard (the voices let through, as
- * bits); lit (how many columns glow now); bare; at (the sound, from 1); edited; changed; columns (of the sound in hand, as bits); reach (how many
+ * bits); mood (from 1); lit (how many columns glow now); bare; at (the sound, from 1); edited; changed; columns (of the sound in hand, as bits); reach (how many
  * values have a dial or are the keys'); sound, clips, bad as every sketch */
 int app_expect(const char *what, int *got)
 {
@@ -1263,6 +1389,8 @@ int app_expect(const char *what, int *got)
         *got = core.place + 1;
     else if (!strcmp(what, "round"))
         *got = core.round + 1;
+    else if (!strcmp(what, "mood"))
+        *got = sw_mood(&core) + 1;
     else if (!strcmp(what, "step"))
         *got = shown_step;
     else if (!strcmp(what, "heard"))
