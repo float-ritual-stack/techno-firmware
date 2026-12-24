@@ -25,6 +25,7 @@ for d in coffee/toys/*/; do
 done
 cp fm1-base/web/emu/worklet.js coffee/coffee_worklet.js coffee/index.html "$SITE/"
 ID=$(cat "$SITE"/toys/*.wasm "$SITE"/*.js coffee/index.html | sha256sum | cut -c1-10)
-sed -i "s/{{BUILD}}/$ID/g" "$SITE/index.html"
+OWN=$(cd "$SITE/toys"; grep -l coffee_moods -- *.wasm | sed "s/.wasm//" | paste -sd " " || true)   # the toys built here that have moods of their own
+sed -i "s/{{BUILD}}/$ID/g; s/{{OWN}}/$OWN/g" "$SITE/index.html"
 DIRTY=$(git diff --quiet HEAD -- coffee sketches parts || echo -dirty)
 echo "{\"id\": \"$ID\", \"commit\": \"$(git rev-parse --short HEAD)$DIRTY\"}" | tee "$SITE/build.json"

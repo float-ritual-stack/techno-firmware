@@ -8,6 +8,8 @@
  *   KEEP[]              values that are the same whatever the mood
  *   FLIP[]              values that are choices, or would shift a pattern in time: they change on the one, never on the way
  *   cf_open(seed)       where it begins;  cf_lean(on)  a button held;  cf_again()  the button of the mood that is on, tapped again
+ * A toy that has moods of its own also says CF_OWN_MOODS, and: cf_go(b)  to button b's mood;  cf_now()  the button of the mood it is in,
+ * -1 when it has gone on to one without a button;  cf_ran()  after each run. The dial then works over MOOD[]'s sound as the mood bends it.
  * The dial goes 0..1. Left alone for a while it wanders a little round where the hand left it, and a hand takes it from where it is. */
 #include <math.h>
 
@@ -82,6 +84,9 @@ CF_EXPORT void coffee_run(uint32_t n)
             cf.cur[p] = to;
         want[p] = (int16_t)lrintf(cf.cur[p]);
     }
+#ifdef CF_OWN_MOODS
+    cf_ran();
+#endif
 }
 
 CF_EXPORT void coffee_turn(float by)
@@ -93,15 +98,27 @@ CF_EXPORT void coffee_turn(float by)
     cf.alone = cf.t = 0.0f;
 }
 
+CF_EXPORT int coffee_button(void)        /* the button of the mood that is on; -1: none has it */
+{
+#ifdef CF_OWN_MOODS
+    return cf_now();
+#else
+    return cf.mood;
+#endif
+}
+
 CF_EXPORT void coffee_mood(int m)
 {
     if (m < 0 || m > 3)
         return;
-    if (m == cf.mood) {
+    if (m == coffee_button()) {
         cf_again();
         return;
     }
     cf.mood = m;
+#ifdef CF_OWN_MOODS
+    cf_go(m);
+#endif
     cf.slow = 9.0f;                      /* it slides over, and what is a choice waits for the one */
 }
 
@@ -118,6 +135,9 @@ CF_EXPORT void coffee_open(uint32_t seed, int mood, float dial)
     }
     cf.open = 1;
     cf_open(seed);
+#ifdef CF_OWN_MOODS
+    cf_go(cf.mood);
+#endif
 }
 
 CF_EXPORT float coffee_pos(void) { return cf.pos; }
@@ -125,3 +145,6 @@ CF_EXPORT int coffee_step(void) { return sk_step(&core); }
 CF_EXPORT int coffee_value(int p) { return p >= 0 && p < NP ? want[p] : -99999; }   /* for the test */
 CF_EXPORT int coffee_own(int p) { return CF_SOUND(MOOD[cf.mood], p); }
 CF_EXPORT int coffee_values(void) { return NP; }
+#ifdef CF_OWN_MOODS
+CF_EXPORT int coffee_moods(void) { return 1; }
+#endif

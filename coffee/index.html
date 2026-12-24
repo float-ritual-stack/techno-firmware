@@ -75,11 +75,15 @@ footer a { color: var(--dim); min-height: 44px; display: inline-flex; align-item
 const BUILD = "{{BUILD}}";
 const TOYS = {
   sinewall: { name: "Sine Wall", gain: 1, far: "Further off: kick and hum, the rest sinks away", mid: "Right in the middle: Sine Wall as it comes",
+    own: [["Still", "slides over to hardly anything"], ["Morning", "slides over to something lighter"], ["Engine", "slides over to something low and heavy"], ["Wire", "slides over to something thin and sharp"]],
     near: "Closer: more buzz, more noise, rougher", lean: "The kick is gone. Let go and it lands on the beat" },
   platter: { name: "Platter", gain: 1.26, far: "Further off: a record in the next room", mid: "Right in the middle: Platter as it comes",
     near: "Closer: sharper, busier, dirtier", lean: "You're holding the record. Let go and it lands on the beat" },
 };
 const MOODS = [["Slow", "slides over to something slow"], ["Deep", "slides over to something low and roomy"], ["Steady", "slides over to a straight, steady one"], ["Odd", "slides over to the crooked one"]];
+let tapped = 0;
+const OWN = "{{OWN}}".split(" ");                    // the toys built with moods of their own; they go through them by themselves
+const moods = () => (OWN.includes(toy) && TOYS[toy].own) || MOODS;
 const HOLD_MS = 400;                                  // a button down longer than this is held, not tapped
 const $ = (id) => document.getElementById(id), dial = $("dial"), says = $("says"), go = $("go");
 const paint = $("picture").getContext("2d"), image = paint.createImageData(240, 240), px = new Uint32Array(image.data.buffer);
@@ -135,8 +139,9 @@ const toyButtons = Object.entries(TOYS).map(([id, t]) => {
 function drawToys() {
   for (const [id, b] of toyButtons) b.setAttribute("aria-pressed", id === toy);
   $("knobs").href = `../sketch/${toy}/`;
+  drawMoods();
 }
-function drawMoods() { moodButtons.forEach((b, i) => b.setAttribute("aria-pressed", i === mood)); }
+function drawMoods() { moodButtons.forEach((b, i) => { b.setAttribute("aria-pressed", i === mood); b.lastChild.data = moods()[i][0]; }); }
 
 /* --- the sound --- */
 const wasms = {};
@@ -154,12 +159,13 @@ async function make(id) {                             // one toy, playing into i
       else if (now !== it) return;
       else if (m.type === "app") {
         pos = m.dial;
+        if (m.button !== mood && performance.now() - tapped > 400) { mood = m.button; drawMoods(); }
         if (!document.hidden) drawDial();
       } else if (m.type === "frame" && m.fb && !document.hidden) drawScreen(m.fb);
     };
     node.port.postMessage({ type: "load", wasm: bytes, store: {}, master: 4096 }, [bytes]);
   });
-  send({ open: { seed: Math.random() * 2 ** 32, mood, dial: pos } }, it);
+  send({ open: { seed: Math.random() * 2 ** 32, mood: Math.max(mood, 0), dial: pos } }, it);
   return it;
 }
 const send = (m, it = now) => it && it.node.port.postMessage({ type: "app", ...m });
@@ -250,8 +256,9 @@ function turn(by) {
 function tap(i) {
   if (!playing) { mood = i; drawMoods(); return; }
   seen.tap = true;
-  say(i === mood ? `${MOODS[i][0]}, shuffled` : `${MOODS[i][0]}: ${MOODS[i][1]}`);
+  say(i === mood ? `${moods()[i][0]}, shuffled` : `${moods()[i][0]}: ${moods()[i][1]}`);
   mood = i;
+  tapped = performance.now();
   drawMoods();
   send({ mood: i });
 }

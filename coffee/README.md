@@ -6,6 +6,8 @@ from lf1m's own "coffee-table tweaks" (2026-12-23). The five controls are those 
 
 - **Dial:** from far off to close up. It moves some twenty of the toy's values at once. In the middle the toy is as it is on its own page.
 - **Tap a button:** another mood, slid over to. The mood that is on, tapped again: other bars or another buzz, same sounds.
+  SINE WALL has moods of its own once PR 32 is in: its buttons are then Still, Morning, Engine and Wire, and it goes on to others by itself
+  (no button is lit in the four without one). Built from the sources before that, it has the four older sounds.
 - **Hold a button:** lean on it. SINE WALL loses its kick, PLATTER is held to the red line. Let go: back on the beat.
 - **Left alone** for 45 seconds, the dial wanders slowly round where the hand left it. Right down stays right down.
 

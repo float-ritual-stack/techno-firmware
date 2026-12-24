@@ -1,15 +1,27 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* SINE WALL in coffee table mode (coffee/coffee.h). Far: the kick and the hum in the next room. Near: all of it in, bright and rough. */
 #define CF_SOUND(k, p) sw_sound(k, p)
+#ifdef SW_MOODS                          /* it has moods of its own: the buttons are four of them, over THE WALL, and after a while it goes on by itself */
+static const uint8_t MOOD[4] = { 0, 0, 0, 0 }, CF_GO[4] = { 6, 7, 4, 2 };   /* STILL, MORNING, ENGINE, WIRE: they measured furthest apart */
+#define CF_OWN_MOODS
+#define NEAR_HUM 75                      /* percent of its own, close up */
+#define NEAR_DRIVE 600
+#else
 static const uint8_t MOOD[4] = { 3, 1, 0, 4 };   /* HUM ROOM, LOW TIDE, THE WALL, ALWAYS FALLING */
+#define NEAR_HUM 100
+#define NEAR_DRIVE 320
+#endif
 static const struct { uint8_t p; int16_t v; } KEEP[] = { { H_RISE, 40 } };   /* the hum is there in four seconds, not thirty */
 static const struct { uint8_t p, abs; float far, near; } MOVES[] = {
     { W_LEVEL, 0, 0, 190 }, { Z_LEVEL, 0, 0, 185 }, { I_LEVEL, 0, 0, 200 }, { T_LEVEL, 0, 20, 200 },
     { K_LEVEL, 0, 82, 100 }, { K_CLICK, 0, 8, 170 }, { K_TONE, 0, 35, 150 }, { K_DRIVE, 0, 100, 260 }, { K_ROOM, 1, 45, 0 },
-    { H_LEVEL, 0, 95, 100 }, { H_ROOM, 0, 150, 80 }, { H_FIFTH, 0, 40, 160 }, { H_DRIVE, 0, 100, 320 },
+    { H_LEVEL, 0, 95, NEAR_HUM }, { H_ROOM, 0, 150, 80 }, { H_FIFTH, 0, 40, 160 }, { H_DRIVE, 0, 100, NEAR_DRIVE },
     { Z_EBB, 0, 100, 15 }, { W_EBB, 0, 100, 25 }, { I_EBB, 0, 100, 40 },
     { W_TONE, 0, 60, 260 }, { W_OPENS, 0, 50, 230 }, { Z_LENGTH, 0, 100, 160 }, { T_SPLIT, 1, 0, 50 }, { T_HITS, 0, 60, 150 }, { Z_HITS, 0, 100, 130 },
     { R_MTONE, 0, 30, 120 }, { R_SQUEEZE, 0, 70, 125 },
+#ifdef CF_OWN_MOODS                      /* its moods leave the levels less room, so close up goes further another way: harsher, higher, longer */
+    { Z_RING, 0, 90, 230 }, { T_LENGTH, 0, 70, 400 }, { T_TONE, 0, 100, 60 }, { K_LENGTH, 0, 115, 70 }, { H_OCT, 0, 60, 320 }, { W_RES, 0, 100, 300 },
+#endif
 };
 static const uint8_t FLIP[] = {
     H_TUNE, H_TIDE, L_SHAPE, K_HITS, K_TURN, K_OWN, K_IN, K_AT, K_GONE, K_EVERY, T_HITS, T_TURN, T_OWN, T_IN, T_AT, T_TIDE,
@@ -26,4 +38,23 @@ static void cf_open(uint32_t seed)       /* somewhere in the piece where there i
 }
 static void cf_lean(int on) { want_break = on; }   /* the kick goes, the rest comes in and apart; back with the next beat */
 static void cf_again(void) { want_round = core.round + 1; }   /* another buzz */
+#ifdef CF_OWN_MOODS
+static void cf_go(int b) { web_mood_go(CF_GO[b]); }
+static int cf_now(void)
+{
+    int b, m = web_mood();
+    for (b = 0; b < 4 && CF_GO[b] != m; b++)
+        ;
+    return b < 4 ? b : -1;
+}
+static void cf_ran(void)
+{
+    if (want_break) {                    /* some of its moods keep the noise low: leaned on, it comes up all the same */
+        want[W_LEVEL] = SK_PAR[W_LEVEL].hi;
+        want[Z_LEVEL] = SK_PAR[Z_LEVEL].hi;
+        want[T_LEVEL] = SK_PAR[T_LEVEL].hi;
+    }
+    want_loose = 1;                      /* the dial's values are no hand's: the mood goes on bending all of them */
+}
+#endif
 #include "coffee.h"

@@ -15,6 +15,6 @@ globalThis.fm1App = {
     fm1.cfWait = (fm1.cfWait | 0) - 1;
     if (fm1.cfWait > 0) return;
     fm1.cfWait = 11;                                  // some thirty times a second
-    fm1.port.postMessage({ type: "app", dial: fm1.ex.coffee_pos(), step: fm1.ex.coffee_step() });
+    fm1.port.postMessage({ type: "app", dial: fm1.ex.coffee_pos(), step: fm1.ex.coffee_step(), button: fm1.ex.coffee_button() });
   },
 };
