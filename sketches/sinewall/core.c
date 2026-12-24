@@ -16,8 +16,8 @@ const float SK_DEF[] = { 0.5f, 0.5f, 0.5f, 0.5f };
 #define TIDE(n, d, e, t) { n "tide", "bars", "HOW LONG IT TAKES TO COME IN, GO OUT AND COME AGAIN. 0: IT STAYS", 0, 256, (d), 0, FREE }, \
                       { n "ebb", "%", "HOW FAR OUT IT GOES. 100: ALL THE WAY", 0, 100, (e), 0, NEEDS(t, 0, 40) }
 #define LEVEL(n) { n, "%", "HOW LOUD IT IS", 0, 200, 100, 0, FREE }
-#define LINE(n, by) { n "line-to", "", "WHICH OF ITS VALUES HANGS ON THE RED LINE", 0, NTARGET - 1, 0, 0, NEEDS(by, 0, 70) }, \
-                    { n "line", "%", "HOW FAR THE RED LINE BENDS IT, WHERE IT CROSSES", -100, 100, 0, 0, FREE }
+#define LINE(n, by) { n "line-to", "", "WHICH OF ITS VALUES HANGS ON THE LINE", 0, NTARGET - 1, 0, 0, NEEDS(by, 0, 70) }, \
+                    { n "line", "%", "HOW FAR THE LINE BENDS IT, WHERE IT CROSSES", -100, 100, 0, 0, FREE }
 const sk_par SK_PAR[SK_DEEP] = {
     { "tempo", "BPM", "HOW FAST IT ALL GOES", 70, 170, 120, 0, FREE },
     LEVEL("hum.level"), LEVEL("buzz.level"), LEVEL("wall.level"),
@@ -92,6 +92,11 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "room.time", "ms", "HOW LONG THE ROOM RINGS", 200, 9000, 2400, 0, FREE },
     { "room.tone", "Hz", "HOW BRIGHT THE ROOM IS", 200, 9000, 5000, 0, FREE },
     { "squeeze", "%", "HOW HARD THE WHOLE IS HELD DOWN. THE KICK PUMPS IT", 0, 200, 100, 0, FREE },
+
+    { "mood.which", "", "STAY IN ONE MOOD, OR LET IT GO FROM ONE TO THE NEXT BY ITSELF", 0, SW_MOODS, 0, 0, FREE },
+    { "mood.far", "%", "HOW FAR A MOOD BENDS EVERYTHING. 0: NO MOODS", 0, 150, 100, 0, FREE },
+    { "mood.every", "bars", "HOW LONG IT STAYS IN ONE, MORE OR LESS", 16, 256, 64, 0, FREE },
+    { "mood.cross", "bars", "HOW SLOWLY ONE TURNS INTO THE NEXT", 1, 128, 32, 0, FREE },
 };
 _Static_assert(SW_NVAL == SK_DEEP, "a value each");
 
@@ -222,15 +227,18 @@ static void now_round(sk_core *c, int round)
 {
     static const int8_t KEY[6] = { 0, 5, -2, 3, 7, -4 }, GRIP[6] = { 0, 22, -30, 45, -14, 60 };
     static const float RING[6] = { 1.0f, 0.52f, 1.37f, 0.74f, 1.86f, 0.37f };
-    int32_t t0, h0, t, h, kind = (int32_t)c->val[R_MUTATE], r;
+    int32_t t0, h0, t, h, kind = (int32_t)c->eff[R_MUTATE], r;
+    float ring, grip;
     c->round = round = round < 0 ? 0 : round > 9999 ? 9999 : round;
     r = round % 6;
+    ring = round < 6 ? RING[r] : p_exp2(2.6f * hash((uint32_t)round, 3u, 90u) - 1.6f);   /* after the page's six it finds its own */
+    grip = round < 6 ? (float)GRIP[r] : 130.0f * hash((uint32_t)round, 4u, 91u) - 65.0f;
     page_round(0, &t0, &h0);
     page_round(round, &t, &h);
     c->m_turn = kind >= MU_TURN ? t - t0 : 0;
     c->m_hits = kind >= MU_HITS ? h - h0 : 0;
-    c->m_ring = kind >= MU_RING ? RING[r] : 1.0f;
-    c->m_grip = kind >= MU_RING ? 0.01f * (float)GRIP[r] : 0.0f;
+    c->m_ring = kind >= MU_RING ? ring : 1.0f;
+    c->m_grip = kind >= MU_RING ? 0.01f * grip : 0.0f;
     c->m_key = kind >= MU_KEY ? KEY[r] : 0;
 }
 
@@ -244,7 +252,7 @@ void sw_round(sk_core *c, int round)
 static float turns(const sk_core *c, int voice, float at)
 {
     const sw_part *q = &SW_PART[voice];
-    return voice == SW_HUM ? 0.4f + at / c->val[H_TIDE] : 0.1125f + (at - c->val[q->in]) / c->val[q->tide];
+    return voice == SW_HUM ? 0.4f + at / c->eff[H_TIDE] : 0.1125f + (at - c->eff[q->in]) / c->eff[q->tide];
 }
 
 /* out for a fifth of the time, all in for another, a slow slope between */
@@ -254,36 +262,257 @@ static float swell(float x)
     return p_clamp((0.38f - 0.5f * p_sin((uint32_t)(x * 4294967040.0f) + 0x40000000u)) * 1.25f, 0.0f, 1.0f);
 }
 
+static float guest(const sk_core *c, int voice, float at);   /* how much of it the mood lets in */
+
 float sw_tide(const sk_core *c, int voice, float at)
 {
     const sw_part *q = &SW_PART[voice];
-    if (voice != SW_HUM && at < c->val[q->in])
+    if (voice != SW_HUM && at < c->eff[q->in])
         return 0.0f;
-    if (q->tide < 0 || c->val[q->tide] < 1.0f)
-        return 1.0f;
-    return 1.0f - 0.01f * c->val[q->ebb] * (1.0f - swell(turns(c, voice, at)));
+    if (q->tide < 0 || c->eff[q->tide] < 1.0f)
+        return guest(c, voice, at);
+    return guest(c, voice, at) * (1.0f - 0.01f * c->eff[q->ebb] * (1.0f - swell(turns(c, voice, at))));
+}
+
+/* ---------------------------------------------------------------- the moods --- */
+const char *const SW_MOOD[SW_MOODS] = { "THE WALL", "DEEP", "WIRE", "BELLS", "ENGINE", "RAIN", "STILL", "MORNING" };
+
+/* what each does to a value: OCT in 12ths of an octave, MUL in % of the dial, ADD in the value's own steps. The kick's columns, its
+ * pitch and its level are not here: it is what all the rest goes over */
+enum { OCT, MUL, ADD };
+static const struct { uint8_t p, how; int16_t by[SW_MOODS]; } BEND[SW_BENT] = {
+    /*                 WALL  DEEP  WIRE BELLS ENGIN  RAIN STILL MORNING */
+    { H_LEVEL, MUL,   { 0,   15,  -60,    0,    8,  -35,  -20,    5 } },
+    { H_FIFTH, ADD,   { 0,  -10,  -25,   30,  -10,   20,   20,   45 } },
+    { H_OCT, ADD,     { 0,  -20,   35,   15,  -10,   35,  -10,   45 } },
+    { H_BEAT, ADD,    { 0,    0,   14,    5,    0,   22,    2,    9 } },
+    { H_BREATH, ADD,  { 0,    4,    0,    2,   11,    0,    3,    5 } },
+    { H_DRIVE, ADD,   { 0,    6,    0,    0,   26,    0,    0,    4 } },
+    { H_DUCK, ADD,    { 0,   30,    0,    0,   45,    0,   10,   15 } },
+    { H_ROOM, ADD,    { 0,  -20,  -45,   20,  -30,    0,   30,   25 } },
+    { K_CLICK, ADD,   { 0,  -20,   15,  -15,    0,  -20,  -12,   -5 } },
+    { K_TONE, OCT,    { 0,  -16,   10,   -8,   -5,    6,   -8,    0 } },
+    { K_LENGTH, MUL,  { 0,   25,  -30,   10,   10,  -10,   20,    0 } },
+    { T_TONE, OCT,    { 0,  -18,   14,   -3,  -14,  -12,    6,    3 } },
+    { T_LENGTH, MUL,  { 0,   80,  -40,  200,   60,  300,    0,  120 } },
+    { T_LEVEL, MUL,   { 0,    0,   45,  -35,   15,   10,  -30,  -15 } },
+    { T_SPLIT, ADD,   { 0,    0,   40,    0,    8,   14,    0,    4 } },
+    { T_SPREAD, ADD,  { 0,    0,   60,   50,    0,   80,   30,   40 } },
+    { T_ROOM, ADD,    { 0,   20,    0,   90,    0,   30,   60,   40 } },
+    { Z_RING, OCT,    { 0,  -14,   10,   12,  -17,    6,   -5,   -5 } },
+    { Z_TUNE, ADD,    { 0,  -12,    0,   12,  -24,    0,  -12,    0 } },
+    { Z_LENGTH, MUL,  { 0,   70,  -62,  -72,  240,  -76,  150,   40 } },
+    { Z_LEVEL, MUL,   { 0,   20,    5,  -30,   30,  -25,  -40,  -10 } },
+    { Z_LOW, OCT,     { 0,  -20,   14,   12,  -24,   10,  -14,    0 } },
+    { Z_HOLD, ADD,    { 0,    0,    4,    0,    6,    0,    0,    0 } },
+    { Z_SPREAD, ADD,  { 0,  -50,   30,   20,  -60,   40,    0,   20 } },
+    { Z_ROOM, ADD,    { 0,   30,  -12,   95,    0,   45,   95,   55 } },
+    { Z_HITS, ADD,    { 0,   -2,    4,   -3,    0,    3,   -5,    0 } },
+    { W_TONE, OCT,    { 0,  -20,   12,  -10,  -16,   24,  -14,    4 } },
+    { W_OPENS, OCT,   { 0,  -26,    0,  -14,  -24,    6,  -24,    0 } },
+    { W_RES, ADD,     { 0,   12,   25,    4,    0,   22,    6,   12 } },
+    { W_LENGTH, ADD,  { 0,    0,  -70,    0,    0,  -62,    0,  -30 } },
+    { W_LEVEL, MUL,   { 0,   70,  -20,   30,   40,   90,   50,  -10 } },
+    { W_WIDTH, ADD,   { 0,   20,   40,   50,  -20,   60,   30,   20 } },
+    { W_ROOM, ADD,    { 0,   10,    0,   40,    0,   15,   50,   20 } },
+    { W_HITS, ADD,    { 0,    0,   -5,    0,    0,   -6,   -8,   -3 } },
+    { I_TUNE, ADD,    { 0,  -12,    7,   -9,  -24,   12,  -12,   -5 } },
+    { I_LENGTH, MUL,  { 0,  200,  -40,  900,   60,    0, 1200,  300 } },
+    { I_RUN, ADD,     { 0,   -2,    3,    1,   -1,   -1,   -3,    2 } },
+    { I_EVERY, ADD,   { 0,    2,   -1,   -1,    2,   -1,    2,    0 } },
+    { I_LEVEL, MUL,   { 0,   10,  -20,   20,    0,    0,   30,   10 } },
+    { I_ROOM, ADD,    { 0,   60,    0,  120,   20,   50,  150,   90 } },
+    { R_MTIME, OCT,   { 0,   12,  -20,   16,   -8,    4,   20,   14 } },
+    { R_MTONE, OCT,   { 0,  -24,    0,  -10,  -20,    4,  -16,    0 } },
+    { L_WAVES, ADD,   { 0,   -8,   20,   -5,    0,   12,  -11,   -3 } },
+    { K_DRIVE, ADD,   { 0,    0,    0,    0,    9,    0,    0,    0 } },
+};
+static const int8_t KEY[SW_MOODS] = { 0, -2, 0, 3, -5, 0, -4, 5 };
+/* the hum's second note: a fifth, a minor third, a fifth, a seventh, a fifth, a fourth, a sixth, a fourth */
+static const float CHORD[SW_MOODS] = { 1.5f, 1.1892f, 1.5f, 1.7818f, 1.4983f, 1.3348f, 1.5874f, 1.3348f };
+/* who is there: click, buzz, wall, pip */
+static const float GUEST[SW_VOICES][SW_MOODS] = {
+    { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f },
+    { 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f, 1.0f }, { 1.0f, 1.0f, 1.0f, 0.55f, 1.0f, 0.45f, 0.0f, 1.0f },
+    { 1.0f, 1.0f, 0.0f, 0.4f, 0.4f, 1.0f, 0.55f, 0.5f }, { 1.0f, 0.0f, 1.0f, 1.0f, 0.0f, 0.5f, 1.0f, 1.0f },
+};
+/* how long the loops of the buzz, the wall and the pips are, in columns */
+static const uint8_t LOOP[3][SW_MOODS] = {
+    { 16, 16, 15, 13, 16, 14, 16, 11 }, { 16, 16, 16, 16, 16, 9, 16, 12 }, { 16, 16, 7, 13, 16, 11, 16, 14 },
+};
+
+int sw_bends(int p)
+{
+    int i;
+    for (i = 0; i < SW_BENT; i++)
+        if (BEND[i].p == p)
+            return 1;
+    return 0;
+}
+
+/* the n-th mood: all eight, then all eight in another order. The first time round goes by contrast */
+static int mood_at(int n)
+{
+    static const uint8_t FIRST[SW_MOODS] = { 0, 1, 2, 6, 4, 3, 5, 7 };
+    uint8_t o[SW_MOODS], x;
+    int i, j, k = n / SW_MOODS, last;
+    if (n < SW_MOODS)
+        return FIRST[n < 0 ? 0 : n];
+    for (last = -1; ; last = o[SW_MOODS - 1], k++) {
+        if (last < 0 && k > 0)
+            k--;                         /* the round before first: its last one is not to come twice */
+        for (i = 0; i < SW_MOODS; i++)
+            *(volatile uint8_t *)&o[i] = FIRST[i];
+        for (i = SW_MOODS - 1; k > 0 && i > 0; i--) {
+            j = (int)(hash((uint32_t)k, (uint32_t)i, 70u) * (float)(i + 1));
+            x = o[i];
+            o[i] = o[j];
+            o[j] = x;
+        }
+        if (last >= 0)
+            break;
+    }
+    if (o[0] == last) {
+        x = o[0];
+        o[0] = o[3];
+        o[3] = x;
+    }
+    return o[n % SW_MOODS];
+}
+
+/* the mood the n-th really is: the hand's, while that lasts */
+static int mood_id(const sk_core *c, int n) { return c->ask && n >= c->ask_n && n <= c->ask_to ? c->ask - 1 : mood_at(n); }
+
+static float mood_from(const sk_core *c, int n)   /* the bar the n-th starts at: no two are as long */
+{
+    return n <= 0 ? 0.0f : c->eff[M_EVERY] * ((float)n + 0.4f * (hash((uint32_t)n, 5u, 71u) - 0.5f));
+}
+
+static int mood_n(const sk_core *c, float at)
+{
+    int n = (int)(at / c->eff[M_EVERY]);
+    if (at < mood_from(c, n))
+        n--;
+    return at >= mood_from(c, n + 1) ? n + 1 : n;
+}
+
+int sw_mood(const sk_core *c)
+{
+    int w = (int)c->eff[M_WHICH];
+    return w ? w - 1 : mood_id(c, c->mood_n);
+}
+
+int sw_mood_next(const sk_core *c, int *bar)
+{
+    if ((int)c->eff[M_WHICH] || c->eff[M_FAR] <= 0.0f)
+        return -1;
+    *bar = (int)mood_from(c, c->mood_n + 1) + 1;
+    if (c->ask && c->mood_n + 1 <= c->ask_to)
+        *bar = (int)mood_from(c, c->ask_to + 1) + 1;
+    return mood_id(c, (c->ask && c->mood_n + 1 <= c->ask_to ? c->ask_to : c->mood_n) + 1);
+}
+
+/* how far over from the mood before a sound is at a bar. They do not go at once: one after another, in another order every time */
+static float over(const sk_core *c, int n, int voice, float at)
+{
+    float x = c->eff[M_CROSS], most = 0.7f * c->eff[M_EVERY], turn = (float)(((uint32_t)(voice + 1) * 3u + (uint32_t)n * 5u) % 7u) * (0.6f / 6.0f);
+    if (n <= 0 || (c->ask && n == c->ask_n))
+        return 1.0f;                     /* (the hand's is there at once) */
+    x = x < most ? x : most;
+    return p_clamp(((at - mood_from(c, n)) / x - turn) * 2.5f, 0.0f, 1.0f);
+}
+
+/* how much of a voice a mood lets in */
+static float guest(const sk_core *c, int voice, float at)
+{
+    int n, w = (int)c->eff[M_WHICH];
+    float far = 0.01f * c->eff[M_FAR], g;
+    if (w)
+        g = GUEST[voice][w - 1];
+    else {
+        n = mood_n(c, at);
+        g = GUEST[voice][mood_id(c, n)];
+        if (n > 0)
+            g = mix(GUEST[voice][mood_id(c, n - 1)], g, over(c, n, voice, at));
+    }
+    return p_clamp(1.0f - (1.0f - g) * far, 0.0f, 1.0f);
+}
+
+/* after the first time round each mood comes with a tint of another: fifty-six pairs. -1: none */
+static int tint(const sk_core *c, int n)
+{
+    int m = mood_id(c, n), o;
+    if (n < SW_MOODS || m != mood_at(n))
+        return -1;
+    o = (int)(7.0f * hash((uint32_t)n, 6u, 74u));
+    return o >= m ? o + 1 : o;
+}
+
+/* row i in the n-th mood: never twice quite as much */
+static float bend_of(const sk_core *c, int i, int n, int m, int o)    /* m, o: its mood and its tint, looked up once for all rows */
+{
+    float x = (float)BEND[i].by[m];
+    if ((int)c->eff[M_WHICH])
+        return x;
+    x *= 0.65f + 0.6f * hash((uint32_t)n, (uint32_t)i, 72u);
+    return o < 0 ? x : x + 0.5f * (float)BEND[i].by[o];
+}
+
+/* and what a sound brings along from having been away, the how-manieth time */
+static float brought(const sk_core *c, int p, int voice)
+{
+    static const int8_t STEP[8] = { 0, -5, 3, -12, 7, -2, -9, 10 }, LESS[8] = { 0, -5, -3, -7, 0, -2, -4, -9 };
+    int n;
+    float r;
+    if (voice != SW_WALL && voice != SW_PIP && voice != SW_HUM)
+        return 0.0f;
+    n = c->back[voice];
+    if (n <= 0 || c->eff[R_MUTATE] < 1.0f)
+        return 0.0f;
+    r = hash((uint32_t)n, (uint32_t)p, 73u);
+    switch (p) {
+    case H_FIFTH: return 60.0f * r - 25.0f;
+    case H_OCT: return 50.0f * r - 20.0f;
+    case W_TONE: return 20.0f * r - 11.0f;
+    case W_RES: return 22.0f * r * r;
+    case W_LENGTH: return -65.0f * r * r;
+    case W_HITS: return (float)LESS[(int)(8.0f * r)];
+    case I_TUNE: return (float)STEP[(int)(8.0f * r)];
+    case I_LENGTH: return 300.0f * r * r;
+    case I_RUN: return (float)((int)(5.0f * r) - 2);
+    default: return 0.0f;
+    }
 }
 
 int sw_on(const sk_core *c, int voice, int col)
 {
     const sw_part *q = &SW_PART[voice];
-    int own, k, turn;
+    int own, k, turn, n = 16;
     if (voice == SW_HUM)
         return 0;
-    own = (int)c->val[q->own];
+    own = (int)c->eff[q->own];
     if (own)
         return own >> col & 1;
-    k = (int)c->val[q->hits];
+    k = (int)(c->eff[q->hits] + 0.5f);
+    if (voice >= SW_BUZZ && c->eff[M_FAR] >= 50.0f) {   /* in some moods its loop is not a bar long, and walks over the kick */
+        n = LOOP[voice - SW_BUZZ][sw_mood(c)];
+        if (n != 16)
+            col = (int)(((c->bars & 0xFFFFu) * 16u + (uint32_t)col) % (uint32_t)n);
+    }
     if (voice == SW_PIP)
         return col < k;
-    turn = (int)c->val[q->turn];
+    turn = (int)c->eff[q->turn];
     if (voice == SW_BUZZ)                /* (the clicks stay put: they and the kick are the floor) */
         turn += c->m_turn + 16;
     if (voice == SW_BUZZ && k) {
         k += c->m_hits;
         k = k < 1 ? 1 : k > 16 ? 16 : k;
     }
-    return (col + turn) * k % 16 < k;
+    if (n != 16) {
+        k = (k * n + 8) / 16;
+        turn %= n;
+    }
+    return (col + turn) * k % n < k;
 }
 
 uint32_t sw_mask(const sk_core *c, int voice)
@@ -297,12 +526,12 @@ uint32_t sw_mask(const sk_core *c, int voice)
 
 float sw_line(const sk_core *c, float x)
 {
-    float w = 0.1f * c->val[L_WAVES] * x, h = 0.01f * c->val[L_HEIGHT], t;
+    float w = 0.1f * c->eff[L_WAVES] * x, h = 0.01f * c->eff[L_HEIGHT], t;
     uint32_t ph;
     w -= (float)(int)w;
     ph = c->line_ph + (uint32_t)(w * 4294967040.0f);
     t = (float)(ph >> 8) * (1.0f / 16777216.0f);
-    switch ((int)c->val[L_SHAPE]) {
+    switch ((int)c->eff[L_SHAPE]) {
     case LS_TRI: return h * (t < 0.25f ? 4.0f * t : t < 0.75f ? 2.0f - 4.0f * t : 4.0f * t - 4.0f);
     case LS_RAMP: return h * (2.0f * t - 1.0f);
     case LS_STEP: return t < 0.5f ? h : -h;
@@ -315,29 +544,30 @@ float sw_line(const sk_core *c, float x)
 static float bent(const sk_core *c, int voice, int p, int col)
 {
     const sw_part *q = &SW_PART[voice];
-    float v = c->val[p], by = 0.01f * c->val[q->by];
+    float v = c->eff[p], by = 0.01f * c->eff[q->by];
     if (p == Z_RING)
         v = p_clamp(v * c->m_ring, (float)SK_PAR[p].lo, (float)SK_PAR[p].hi);
-    if (voice == SW_BUZZ && (int)c->val[Z_AT] == 0)
+    if (voice == SW_BUZZ && (int)c->eff[Z_AT] == 0)
         by += c->m_grip;
-    if (by == 0.0f || sw_target(voice, (int)c->val[q->at]) != p)
+    if (by == 0.0f || sw_target(voice, (int)c->eff[q->at]) != p)
         return v;
     return sw_moved(p, v, by * sw_line(c, ((float)col + 0.5f) * (1.0f / 16.0f)));
 }
 
 /* ------------------------------------------------------------------ values --- */
-static void put(sk_core *c, int p, float v)
+/* value p is v from now on: what follows from it */
+static void apply(sk_core *c, int p, float v)
 {
     uint32_t i;
-    c->val[p] = v;
+    c->eff[p] = v;
     if (p == SW_TEMPO) {
         float n = P_SR * 15.0f / v;
         c->step_n = (uint32_t)n;
         c->inc = (uint32_t)(P_TURN / n);
     }
     if (p == SW_TEMPO || p == L_TRAVEL) {
-        float t = 0.1f * c->val[L_TRAVEL];
-        c->line_inc = t == 0.0f ? 0u : p_pm(P_TURN * (float)SW_CTRL * c->val[SW_TEMPO] / (P_SR * 240.0f * t));
+        float t = 0.1f * c->eff[L_TRAVEL];
+        c->line_inc = t == 0.0f ? 0u : p_pm(P_TURN * (float)SW_CTRL * c->eff[SW_TEMPO] / (P_SR * 240.0f * t));
     }
     if (p == H_RISE)
         c->h_rate = 10.0f / (v * P_SR);
@@ -352,6 +582,80 @@ static void put(sk_core *c, int p, float v)
         c->lc = p_op_coef(2.0f * v);     /* (it runs at half the rate) */
     if (p == W_RES)
         p_svf_set(&c->w_lp, 600.0f, 0.1f * v);
+}
+
+void sw_loose(sk_core *c)
+{
+    int p;
+    for (p = 0; p < SK_DEEP; p++)        /* hand0 too: or letting go of REC brings back what is over */
+        *(volatile uint8_t *)&c->hand[p] = *(volatile uint8_t *)&c->hand0[p] = 0;
+}
+
+static void put(sk_core *c, int p, float v)
+{
+    if (p == M_WHICH && c->val[p] != v)
+        sw_loose(c);                     /* another mood to stay in: a new one like any other */
+    if (c->val[p] != v)
+        c->hand[p] = 1;                  /* the hand's, until the next mood. (sk_init clears them) */
+    c->val[p] = v;
+    apply(c, p, v);
+}
+
+/* once a 16th: every value the moods have a say in goes a little on its way. now: at once */
+static void moods(sk_core *c, float at, int now)
+{
+    int i, v, a, b, m0, m1, o0, o1, n = (int)c->eff[M_WHICH] ? c->mood_n : mood_n(c, at);
+    float far = 0.01f * c->eff[M_FAR], t, key;
+    if (n != c->mood_n) {                /* a new one: what the hand had held is the mood's again */
+        c->mood_n = n;
+        sw_loose(c);
+    }
+    m1 = sw_mood(c);
+    o1 = tint(c, n);
+    m0 = n > 0 ? mood_id(c, n - 1) : m1;
+    o0 = n > 0 ? tint(c, n - 1) : -1;
+    for (i = 0; i < SW_BENT; i++) {
+        int p = BEND[i].p;
+        float x, to, y = c->val[p], lo = (float)SK_PAR[p].lo, hi = (float)SK_PAR[p].hi;
+        v = sw_voice_of(p);
+        x = bend_of(c, i, n, m1, o1);
+        if (n > 0 && !(int)c->eff[M_WHICH])
+            x = mix(bend_of(c, i, n - 1, m0, o0), x, over(c, n, v, at));
+        to = (x + brought(c, p, v)) * far;
+        if (c->hand[p])
+            to = 0.0f;
+        x = to - c->bend[i];
+        c->bend[i] = now || c->hand[p] || (x < 0.02f && x > -0.02f) ? to : c->bend[i] + 0.06f * x;
+        x = c->bend[i];
+        if (x != 0.0f) {
+            y = BEND[i].how == OCT ? y * p_exp2(x * (1.0f / 12.0f)) : BEND[i].how == MUL ? y * (1.0f + 0.01f * x) : y + x;
+            y = p_clamp(y, lo, hi);
+        }
+        if (y != c->eff[p])
+            apply(c, p, y);
+    }
+    /* the key and the chord change half way over, and slide there */
+    if (n > 0 && !(int)c->eff[M_WHICH] && over(c, n, SW_HUM, at) < 0.5f)
+        n--;
+    a = (int)c->eff[M_WHICH] ? sw_mood(c) : mood_id(c, n);
+    b = (int)c->eff[M_WHICH] ? -1 : tint(c, n);     /* the tint brings its chord, and half the time its key */
+    key = far >= 0.5f ? (float)KEY[b >= 0 && n & 1 ? b : a] : 0.0f;
+    t = far >= 0.5f ? CHORD[b >= 0 ? b : a] : 1.5f;
+    if (now) {
+        c->key = key;
+        c->chord = t;
+    } else {
+        c->key += p_clamp(key - c->key, -0.05f, 0.05f);     /* a semitone in some 20 sixteenths */
+        c->chord += p_clamp(t - c->chord, -0.004f, 0.004f);
+    }
+}
+
+void sw_grab(sk_core *c, int p)
+{
+    if (p < 0 || p >= SK_DEEP)
+        return;
+    c->hand[p] = 1;
+    apply(c, p, c->val[p]);
 }
 
 void sk_deep(sk_core *c, int p, int v)
@@ -383,7 +687,7 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
     c->t_nz = seed * 91u + 5u;
     c->w_nz = seed * 13u + 9u;
     for (i = 0; i < SK_DEEP; i++)
-        c->val[i] = (float)SK_PAR[i].def;
+        c->val[i] = c->eff[i] = (float)SK_PAR[i].def;
     for (i = 0; i < SK_DEEP; i++)
         put(c, (int)i, (float)SK_PAR[i].def);
     for (i = 0; i < SW_VOICES; i++)
@@ -395,6 +699,9 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
     p_svf_set(&c->k_hp, 2000.0f, 1.12f);
     p_svf_set(&c->t_hp, 3000.0f, 1.12f);
     p_svf_set(&c->z_hp, 150.0f, 1.12f);
+    for (i = 0; i < SK_DEEP; i++)
+        c->hand[i] = c->hand0[i] = 0;
+    c->chord = 1.5f;
     c->gain = 1.0f;
     c->fresh = 1;
     c->s = 15;
@@ -402,7 +709,7 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
 }
 
 /* ------------------------------------------------------------------ strikes --- */
-static float root(const sk_core *c) { return 110.0f * semis(c->val[H_TUNE] + (float)c->m_key); }
+static float root(const sk_core *c) { return 110.0f * semis(c->eff[H_TUNE] + (float)c->m_key + c->key); }
 
 /* where a hit sits between the speakers: pan -1..1, as much power everywhere */
 static void pan(float p, float *l, float *r)
@@ -415,7 +722,7 @@ static void pan(float p, float *l, float *r)
 static void strike(sk_core *c, int v, int col, float late, float in)   /* in: how far in it is */
 {
     sw_hit *h = &c->hit[v][col];
-    float place = (float)col * (1.0f / 7.5f) - 1.0f, a, b, n, fill = 0.01f * c->val[R_FILL];
+    float place = (float)col * (1.0f / 7.5f) - 1.0f, a, b, n, fill = 0.01f * c->eff[R_FILL];
     float lv = v == SW_KICK ? 1.0f : in * (1.0f - fill) + (0.3f + 0.7f * in) * fill;   /* what comes column by column is there at once, if low */
     h->x = late;
     c->at[v] = (uint8_t)col;
@@ -428,14 +735,14 @@ static void strike(sk_core *c, int v, int col, float late, float in)   /* in: ho
         c->k_ph = 0;
         c->k_n = 0;
         c->k_f = a;
-        c->k_drop = ms(c->val[K_DROP]);
+        c->k_drop = ms(c->eff[K_DROP]);
         c->k_m = ratio(a, b, (float)c->k_drop);
-        c->k_a = 1.45f * 0.01f * c->val[K_LEVEL];
+        c->k_a = 1.45f * 0.01f * c->eff[K_LEVEL];
         c->k_e = 1.0f;
         c->k_d = p_fall(0.001f / 6.96f * bent(c, v, K_LENGTH, col));
-        c->k_c = 0.000105f * c->val[K_LEVEL] * bent(c, v, K_CLICK, col);
-        c->k_cd = p_fall(0.0001f / 6.2f * c->val[K_CLEN]);
-        c->k_dr = 0.1f * c->val[K_DRIVE];
+        c->k_c = 0.000105f * c->eff[K_LEVEL] * bent(c, v, K_CLICK, col);
+        c->k_cd = p_fall(0.0001f / 6.2f * c->eff[K_CLEN]);
+        c->k_dr = 0.1f * c->eff[K_DRIVE];
         p_svf_set(&c->k_hp, bent(c, v, K_TONE, col), 1.12f);
         c->h_duck = 1.0f;
         break;
@@ -447,7 +754,7 @@ static void strike(sk_core *c, int v, int col, float late, float in)   /* in: ho
         pan(place * 0.01f * bent(c, v, T_SPREAD, col), &c->t_l, &c->t_r);
         break;
     case SW_BUZZ:
-        a = root(c) * semis(bent(c, v, Z_TUNE, col) + ((c->bars & 7u) >= 4u ? c->val[Z_STEP] : 0.0f));
+        a = root(c) * semis(bent(c, v, Z_TUNE, col) + ((c->bars & 7u) >= 4u ? c->eff[Z_STEP] : 0.0f));
         b = 0.01f * bent(c, v, Z_RING, col);
         n = 0.01f * bent(c, v, Z_LENGTH, col);
         h->a = a;
@@ -463,16 +770,16 @@ static void strike(sk_core *c, int v, int col, float late, float in)   /* in: ho
         c->z_dn = 1.0f / (float)(c->z_len - c->z_flat);
         c->z_a = lv * 0.07f * 0.01f * bent(c, v, Z_LEVEL, col);
         p_svf_set(&c->z_hp, bent(c, v, Z_LOW, col), 1.12f);
-        pan(0.5f * 0.01f * c->val[Z_SPREAD] * place, &c->z_l, &c->z_r);
+        pan(0.5f * 0.01f * c->eff[Z_SPREAD] * place, &c->z_l, &c->z_r);
         break;
     case SW_WALL:
-        a = bent(c, v, W_TONE, col) + c->val[W_OPENS] * in;
+        a = bent(c, v, W_TONE, col) + c->eff[W_OPENS] * in;
         h->a = a;
         n = 0.01f * bent(c, v, W_LENGTH, col) * (1.0f - 0.8f * c->crumble * hash(c->bars, (uint32_t)col, 31u));
         h->len = n;
         p_svf_set(&c->w_lp, a, 0.1f * bent(c, v, W_RES, col));
         b = col % 4 == 0 ? 0.12f : col & 1 ? 0.05f : 0.08f;
-        c->w_a = p_clamp(0.08f + (b - 0.08f) * 0.01f * c->val[W_ACCENT], 0.0f, 1.0f) * in * 0.01f * bent(c, v, W_LEVEL, col);
+        c->w_a = p_clamp(0.08f + (b - 0.08f) * 0.01f * c->eff[W_ACCENT], 0.0f, 1.0f) * in * 0.01f * bent(c, v, W_LEVEL, col);
         c->w_n = 0;
         c->w_len = (uint32_t)(n * (float)c->step_n) + 8u;
         c->w_flat = c->w_len - c->w_len / 5u;
@@ -490,6 +797,24 @@ static void strike(sk_core *c, int v, int col, float late, float in)   /* in: ho
     default:
         break;
     }
+}
+
+void sw_mood_go(sk_core *c, int mood)
+{
+    int v, far;
+    if (mood < 0 || mood >= SW_MOODS)
+        return;
+    c->mood_n = mood_n(c, (float)c->place);
+    c->ask = mood + 1;
+    c->ask_n = c->mood_n;
+    far = (float)c->place + 0.5f * c->eff[M_EVERY] > mood_from(c, c->mood_n + 1);
+    c->ask_to = c->mood_n + far;         /* half as long as any other at the least */
+    sw_loose(c);
+    for (v = SW_BUZZ; v < SW_VOICES; v++)    /* and who is at home there comes in, whatever its tide */
+        if (GUEST[v][mood] >= 0.9f)
+            sw_touch(c, v);
+        else
+            c->touch[v] = 0;
 }
 
 void sw_touch(sk_core *c, int voice)
@@ -532,6 +857,8 @@ void sw_alone(sk_core *c, int p)
 {
     int v = sw_voice_of(p);
     sw_heard(c, v < 0 ? (1u << SW_VOICES) - 1u : 1u << v);
+    if (v >= 0)
+        apply(c, M_WHICH, 1.0f);         /* in a mood that leaves it out nothing of it would tell */
     /* and at a bar where it tells: a tide's two ends differ while the slowest is out, an ebb's while it is out, the changes after one */
     if (v >= 0 && p == SW_PART[v].tide)
         sw_jump(c, v == SW_HUM ? 153 : SK_PAR[SW_PART[v].in].def + 227);
@@ -541,12 +868,20 @@ void sw_alone(sk_core *c, int p)
         sw_jump(c, 14);
     else if (p == R_MUTATE)
         sw_jump(c, 56);
+    else if (p == M_FAR || p == M_CROSS || p == M_EVERY)
+        sw_jump(c, 96);
 }
 
 void sw_hold(sk_core *c, int on) { c->hold = (uint8_t)on; }
 
 void sw_break(sk_core *c, int on)
 {
+    int p;
+    for (p = 0; p < SK_DEEP; p++)        /* what was the mood's before is the mood's again after */
+        if (on)
+            *(volatile uint8_t *)&c->hand0[p] = c->hand[p];
+        else if (c->brk)
+            *(volatile uint8_t *)&c->hand[p] = c->hand0[p];
     if (on) {
         c->brk = 1;
         c->brk_off = 0;
@@ -558,12 +893,13 @@ void sw_jump(sk_core *c, int bar)
 {
     c->place = bar < 0 ? 0 : bar > 99999 ? 99999 : bar;
     c->bars = (uint32_t)c->place;
+    moods(c, (float)c->place, 1);
 }
 
 /* ------------------------------------------------------------------ a 16th --- */
 static void on_step(sk_core *c)
 {
-    int v, every = (int)c->val[K_EVERY], cyc, gone;
+    int v, every = (int)c->eff[K_EVERY], cyc, gone;
     float cr, at;
     c->s = (c->s + 1u) & 15u;
     if (!c->s) {
@@ -580,13 +916,16 @@ static void on_step(sk_core *c)
     c->br = c->brk ? p_clamp(c->br + 1.0f / 32.0f, 0.0f, 1.0f) : 0.0f;
 
     /* the tides. While the buzz is out it becomes the next one */
-    cyc = at < c->val[Z_IN] ? 0 : c->val[Z_TIDE] < 1.0f ? (int)(at - c->val[Z_IN]) / 32 : (int)turns(c, SW_BUZZ, at);
+    cyc = at < c->eff[Z_IN] ? 0 : c->eff[Z_TIDE] < 1.0f ? (int)(at - c->eff[Z_IN]) / 32 : (int)turns(c, SW_BUZZ, at);
     if (cyc != c->cyc) {
         c->cyc = cyc;
         now_round(c, cyc + c->off);
     }
+    for (v = 0; v < SW_VOICES; v++)      /* the others too come back as something else */
+        c->back[v] = SW_PART[v].tide < 0 || c->eff[SW_PART[v].tide] < 1.0f || (v != SW_HUM && at < c->eff[SW_PART[v].in]) ? 0 : (int)turns(c, v, at);
+    moods(c, at, 0);
     for (v = 0; v < SW_VOICES; v++) {
-        float t = sw_tide(c, v, at), n = c->val[R_FADE] * 16.0f;
+        float t = sw_tide(c, v, at), n = c->eff[R_FADE] * 16.0f;
         c->touch[v] -= c->touch[v] > 0;
         c->up[v] = p_clamp(c->up[v] + (c->touch[v] ? 1.0f / 8.0f : -1.0f / 64.0f), 0.0f, 1.0f);
         t = c->up[v] > t ? c->up[v] : t;
@@ -594,11 +933,11 @@ static void on_step(sk_core *c)
         n = n < 1.0f ? 1.0f : 1.0f / n;  /* ARP: out and in by the bar */
         c->out[v] = p_clamp(c->out[v] + (c->out_t[v] > c->out[v] ? n : -n), 0.0f, 1.0f);
     }
-    cr = 0.01f * c->val[R_CRUMBLE];
-    if (c->val[R_CTIDE] >= 1.0f)         /* whole to begin with */
-        cr *= swell(at / c->val[R_CTIDE]);
+    cr = 0.01f * c->eff[R_CRUMBLE];
+    if (c->eff[R_CTIDE] >= 1.0f)         /* whole to begin with */
+        cr *= swell(at / c->eff[R_CTIDE]);
     c->crumble = cr = cr > c->br ? cr : c->br;
-    gone = c->brk || (!c->hold && c->place % every == every - 1 && (int)c->s >= 16 - 4 * (int)c->val[K_GONE] && c->place >= every - 1);
+    gone = c->brk || (!c->hold && c->place % every == every - 1 && (int)c->s >= 16 - 4 * (int)c->eff[K_GONE] && c->place >= every - 1);
 
     for (v = SW_KICK; v < SW_VOICES; v++) {
         uint32_t s = c->s;
@@ -607,9 +946,9 @@ static void on_step(sk_core *c)
         int n = 1;
         if (!sw_on(c, v, (int)s) || t <= 0.0f || (v == SW_KICK && gone))
             continue;
-        if (v != SW_KICK && v != SW_PIP && v != SW_WALL && t < 1.0f && hash((uint32_t)c->round, s, (uint32_t)v) > 1.0f - 0.01f * c->val[R_FILL] * (1.0f - t))
+        if (v != SW_KICK && v != SW_PIP && v != SW_WALL && t < 1.0f && hash((uint32_t)c->round, s, (uint32_t)v) > 1.0f - 0.01f * c->eff[R_FILL] * (1.0f - t))
             continue;                    /* the columns that come first are the last to go */
-        if (v == SW_PIP && c->bars % (uint32_t)c->val[I_EVERY])
+        if (v == SW_PIP && c->bars % (uint32_t)(c->eff[I_EVERY] + 0.5f))
             continue;
         if (v == SW_CLICK && hash(c->bars + c->seed, s, 7u) < 0.01f * bent(c, v, T_SPLIT, (int)s))
             n = 2 + (int)(2.99f * hash(c->bars, s, 8u));
@@ -621,7 +960,7 @@ static void on_step(sk_core *c)
         }
         if (v != SW_KICK && v != SW_PIP) {   /* each column has its own place off the grid, the same each bar, and slides to its line */
             loose = loose > cr ? loose : cr;
-            late = 0.01f * c->val[R_SLIP] * loose * hash((uint32_t)c->round, s, (uint32_t)v + 20u);
+            late = 0.01f * c->eff[R_SLIP] * loose * hash((uint32_t)c->round, s, (uint32_t)v + 20u);
         }
         c->due[v].wait = (uint32_t)(late * (float)c->step_n) + 1u;
         c->due[v].n = (uint8_t)n;
@@ -643,12 +982,15 @@ static void tick(sk_core *c)
     static const float NORM[SW_VOICES] = { 1.0f, 1.0f / 1.9f, 1.0f / 0.18f, 1.0f / 0.07f, 1.0f / 0.1f, 1.0f / 0.055f };
     static const float FALL[SW_VOICES] = { 1.0f, 0.9945f, 0.991f, 0.9870f, 0.984f, 0.986f };
     int v, i;
-    float x, t, sq = 0.01f * c->val[R_SQUEEZE];
+    float x, t, sq = 0.01f * c->eff[R_SQUEEZE];
     c->line_ph += c->line_inc;
     c->h_to = 0.5f * root(c);
     c->h_f += (c->h_to - c->h_f) * 0.004f;   /* a key change slides, some 0.2 s */
-    c->h_two += ((c->val[H_BREATH] > 0.0f ? 1.0f : 0.0f) - c->h_two) * 0.01f;
-    c->h_lev += (0.225f * 0.01f * c->val[H_LEVEL] * c->tide[SW_HUM] - c->h_lev) * 0.03f;
+    c->h5 += (0.01f * c->eff[H_FIFTH] - c->h5) * 0.01f;
+    c->h8 += (0.01f * c->eff[H_OCT] - c->h8) * 0.01f;
+    c->hd += (0.1f * c->eff[H_DRIVE] - c->hd) * 0.01f;
+    c->h_two += ((c->eff[H_BREATH] > 0.0f ? 1.0f : 0.0f) - c->h_two) * 0.01f;
+    c->h_lev += (0.225f * 0.01f * c->eff[H_LEVEL] * c->tide[SW_HUM] - c->h_lev) * 0.03f;
     /* the squeeze: down in 3 ms and 1 ms, back in 200 and 80 */
     x = c->pk > 1e-4f ? 6.0206f * log_2(c->pk) : -80.0f;
     c->pk = 0.0f;
@@ -686,14 +1028,14 @@ static float hum(sk_core *c)
     float y, d;
     c->h_env = c->h_env + c->h_rate < 1.0f ? c->h_env + c->h_rate : 1.0f;
     c->h_ph[0] += p_hz(c->h_f);
-    c->h_ph[1] += p_hz(1.5f * c->h_f);
-    c->h_ph[2] += p_hz((2.0f + 0.001f * c->val[H_BEAT]) * c->h_f);
-    c->h_ph[3] += p_hz(c->h_f + 0.1f * c->val[H_BREATH]);
-    y = p_sin(c->h_ph[0]) * (1.0f - 0.25f * c->h_two) + 0.55f * c->h_two * p_sin(c->h_ph[3]) + 0.01f * c->val[H_FIFTH] * p_sin(c->h_ph[1]) + 0.01f * c->val[H_OCT] * p_sin(c->h_ph[2]);
-    d = 0.1f * c->val[H_DRIVE];
+    c->h_ph[1] += p_hz(c->chord * c->h_f);
+    c->h_ph[2] += p_hz((2.0f + 0.001f * c->eff[H_BEAT]) * c->h_f);
+    c->h_ph[3] += p_hz(c->h_f + 0.1f * c->eff[H_BREATH]);
+    y = p_sin(c->h_ph[0]) * (1.0f - 0.25f * c->h_two) + 0.55f * c->h_two * p_sin(c->h_ph[3]) + c->h5 * p_sin(c->h_ph[1]) + c->h8 * p_sin(c->h_ph[2]);
+    d = c->hd;
     y = driven(d, y);
     c->h_duck *= 0.99984f;               /* back in some 140 ms */
-    return y * c->h_env * c->h_lev * (1.0f - 0.01f * c->val[H_DUCK] * c->h_duck);
+    return y * c->h_env * c->h_lev * (1.0f - 0.01f * c->eff[H_DUCK] * c->h_duck);
 }
 
 static float kick(sk_core *c)
@@ -754,7 +1096,7 @@ static float buzz(sk_core *c)
     if (!c->z_h) {
         y = (c->z_ph < 0x80000000u ? 1.0f : -1.0f) + edge(c->z_ph, c->z_i) - edge(c->z_ph + 0x80000000u, c->z_i);
         c->z_x = y * p_sin(c->z_rp);
-        c->z_h = (uint32_t)c->val[Z_HOLD];
+        c->z_h = (uint32_t)(c->eff[Z_HOLD] + 0.5f);
     }
     c->z_h--;
     c->z_ph += c->z_i;
@@ -857,7 +1199,7 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
             y[v] *= c->solo[v];
             a = size_of(y[v]);
             c->top[v] = a > c->top[v] ? a : c->top[v];
-            c->rin += 0.01f * c->val[SW_PART[v].room] * y[v];
+            c->rin += 0.01f * c->eff[SW_PART[v].room] * y[v];
         }
         if (c->odd)
             room(c);
