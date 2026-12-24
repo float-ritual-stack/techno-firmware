@@ -71,6 +71,14 @@
      ]
     },
     {
+     "id": "coffee",
+     "name": "Coffee table mode",
+     "line": "Sine Wall and Platter with one big dial and four buttons. Leave it on the table and nudge it.",
+     "url": "../coffee/",
+     "by": "Claude Opus 5.6",
+     "when": "2026-12-24"
+    },
+    {
      "id": "kit",
      "name": "The kit",
      "line": "The parts the FM-1 toys share: 13 voices, 42 sounds, each playable with its own eight sliders.",

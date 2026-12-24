@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#050505">
+<title>Coffee table mode</title>
+<style>
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 600; src: url(fonts/BarlowSemiCondensed-600.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: "Barlow Semi Condensed"; font-weight: 700; src: url(fonts/BarlowSemiCondensed-700.woff2) format("woff2"); font-display: swap; }
+:root { --ink: #ece8e1; --dim: #948e86; --line: #3a3734; --red: #ff283c; color-scheme: dark; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: #050505; color: var(--ink); font: 600 17px/1.35 "Barlow Semi Condensed", "Arial Narrow", system-ui, sans-serif;
+  -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+.table { min-height: 100svh; display: grid; grid-template-rows: auto 1fr auto auto auto; justify-items: center; align-items: center; gap: 10px;
+  padding: max(10px, env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(16px, env(safe-area-inset-left)); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+header { width: 100%; max-width: 560px; display: flex; align-items: center; gap: 22px; min-height: 48px; }
+.toy { min-height: 48px; font-weight: 700; font-size: 19px; color: var(--dim); }
+.toy[aria-pressed=true] { color: var(--ink); box-shadow: inset 0 -2px var(--red); }
+#pause { margin-left: auto; min-height: 48px; min-width: 56px; text-align: right; color: var(--dim); }
+#pause[hidden] { display: block; visibility: hidden; }
+#dial { position: relative; width: min(100%, 560px, 54svh); aspect-ratio: 1; touch-action: none; cursor: grab; border-radius: 50%; }
+#dial.turning { cursor: grabbing; }
+#dial svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+#picture { position: absolute; inset: 14%; width: 72%; height: 72%; border-radius: 50%; background: #000; }
+#go { position: absolute; inset: 14%; border-radius: 50%; font-weight: 700; font-size: clamp(22px, 6vw, 30px); line-height: 1.15; background: #000a; }
+#go[hidden] { display: none; }
+#says { min-height: 2.7em; max-width: 30em; text-align: center; text-wrap: balance; font-size: 19px; display: grid; align-content: center; }
+.moods { width: 100%; max-width: 560px; display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.mood { min-height: clamp(70px, 13svh, 92px); border: 1.5px solid var(--line); border-radius: 18px; display: grid; align-content: center; justify-items: center; gap: 9px;
+  font-weight: 700; font-size: clamp(16px, 4.6vw, 20px); touch-action: none; transition: transform .08s, border-color .3s; }
+.mood i { display: flex; gap: 5px; }
+.mood i b { width: 7px; height: 7px; border-radius: 50%; background: var(--dim); transition: background .3s; }
+.mood[aria-pressed=true] { border-color: var(--ink); }
+.mood[aria-pressed=true] i b { background: var(--red); }
+.mood.down { transform: scale(.96); }
+.mood.lean { background: var(--red); border-color: var(--red); color: #000; }
+.mood.lean i b { background: #000; }
+footer { display: flex; gap: 26px; font-size: 16px; }
+footer a { color: var(--dim); min-height: 44px; display: inline-flex; align-items: center; text-underline-offset: 4px; }
+@media (orientation: landscape) and (max-height: 560px) {
+  .table { grid-template: "d h" auto "d s" 1fr "d m" auto "d f" auto / auto minmax(0, 1fr); column-gap: 28px; }
+  #dial { grid-area: d; width: min(calc(100svh - 24px), 46vw); }
+  header { grid-area: h; } #says { grid-area: s; } .moods { grid-area: m; } footer { grid-area: f; }
+  .mood { min-height: 76px; }
+}
+@media (prefers-reduced-motion: reduce) { .mood { transition: none; } }
+</style>
+</head>
+<body>
+<div class="table">
+  <header>
+    <span id="toys" style="display:flex;gap:22px" role="group" aria-label="Which toy"></span>
+    <button id="pause" hidden>Pause</button>
+  </header>
+  <div id="dial" role="slider" tabindex="0" aria-label="How close it is" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
+    <canvas id="picture" width="240" height="240" aria-hidden="true"></canvas>
+    <svg viewBox="-200 -200 400 400" aria-hidden="true">
+      <path id="track" fill="none" stroke="#3a3734" stroke-width="3" stroke-linecap="round"/>
+      <path id="arc" fill="none" stroke="#ff283c" stroke-width="5" stroke-linecap="round"/>
+      <g id="knurl" stroke="#6f6a63" stroke-width="2.4"></g>
+      <g font-size="17" font-weight="600" fill="#948e86"><text x="-104" y="192" text-anchor="middle">far</text><text x="104" y="192" text-anchor="middle">close</text></g>
+    </svg>
+    <button id="go">Tap to<br>start</button>
+  </div>
+  <div id="says" role="status">One dial, four buttons. Nothing here can break.</div>
+  <div class="moods" role="group" aria-label="Moods"></div>
+  <footer><a href="../toys/">All the toys</a><a id="knobs" href="#">All the knobs</a></footer>
+</div>
+<script type="module">
+const BUILD = "{{BUILD}}";
+const TOYS = {
+  sinewall: { name: "Sine Wall", gain: 1, far: "Further off: kick and hum, the rest sinks away", mid: "Right in the middle: Sine Wall as it comes",
+    near: "Closer: more buzz, more noise, rougher", lean: "The kick is gone. Let go and it lands on the beat" },
+  platter: { name: "Platter", gain: 1.26, far: "Further off: a record in the next room", mid: "Right in the middle: Platter as it comes",
+    near: "Closer: sharper, busier, dirtier", lean: "You're holding the record. Let go and it lands on the beat" },
+};
+const MOODS = [["Slow", "slides over to something slow"], ["Deep", "slides over to something low and roomy"], ["Steady", "slides over to a straight, steady one"], ["Odd", "slides over to the crooked one"]];
+const HOLD_MS = 400;                                  // a button down longer than this is held, not tapped
+const $ = (id) => document.getElementById(id), dial = $("dial"), says = $("says"), go = $("go");
+const paint = $("picture").getContext("2d"), image = paint.createImageData(240, 240), px = new Uint32Array(image.data.buffer);
+let toy = new URLSearchParams(location.search).get("toy"), mood = 2, pos = 0.5, ac = null, now = null, playing = false, busy = false, leaning = 0;
+if (!TOYS[toy]) toy = "sinewall";
+const seen = { turn: false, tap: false, hold: false };
+
+/* --- what it looks like --- */
+const A0 = -135, A1 = 135, at = (d, r) => { const a = (A0 + (A1 - A0) * d) * Math.PI / 180; return [r * Math.sin(a), -r * Math.cos(a)]; };
+const arc = (d, r) => { const [x, y] = at(0, r), [u, v] = at(d, r); return `M${x.toFixed(2)} ${y.toFixed(2)}A${r} ${r} 0 ${d > 2 / 3 ? 1 : 0} 1 ${u.toFixed(2)} ${v.toFixed(2)}`; };
+$("track").setAttribute("d", arc(1, 188));
+for (let i = 0; i < 90; i++) {
+  const l = document.createElementNS("http://www.w3.org/2000/svg", "line"), mark = i === 0;
+  for (const [k, v] of Object.entries({ x1: 0, x2: 0, y1: mark ? -178 : -173, y2: mark ? -150 : -161, transform: `rotate(${i * 4})` })) l.setAttribute(k, v);
+  if (mark) { l.setAttribute("stroke", "#ff283c"); l.setAttribute("stroke-width", 7); l.setAttribute("stroke-linecap", "round"); }
+  $("knurl").append(l);
+}
+let drawn = -1;
+function drawDial() {
+  if (Math.abs(pos - drawn) < 0.0008) return;
+  drawn = pos;
+  $("arc").setAttribute("d", arc(Math.max(pos, 0.0001), 188));
+  $("knurl").setAttribute("transform", `rotate(${(A0 + (A1 - A0) * pos).toFixed(2)})`);
+  const v = Math.round(pos * 100);
+  if (dial.ariaValueNow !== String(v)) { dial.setAttribute("aria-valuenow", v); dial.setAttribute("aria-valuetext", band() === "mid" ? "in the middle" : `${v} percent close`); }
+}
+const band = () => (pos < 0.42 ? "far" : pos > 0.58 ? "near" : "mid");
+let sayTimer = 0;
+function say(t, stay) {
+  if (says.textContent !== t) says.textContent = t;
+  clearTimeout(sayTimer);
+  if (!stay) sayTimer = setTimeout(hint, 5000);
+}
+function hint() {                                     // what a hand has not tried yet, one at a time; then nothing
+  if (!playing) return;
+  say(!seen.turn ? "Turn the dial" : !seen.tap ? "Tap a button for another mood" : !seen.hold ? "Hold a button down, then let go" : "", true);
+}
+function drawScreen(fb) {                             // RGB565, its bytes the other way round
+  for (let i = 0; i < 57600; i++) {
+    const v = fb[i], p = ((v >> 8) | (v << 8)) & 0xffff, r = p >> 11, g = (p >> 5) & 63, b = p & 31;
+    px[i] = 0xff000000 | ((b << 3) | (b >> 2)) << 16 | ((g << 2) | (g >> 4)) << 8 | ((r << 3) | (r >> 2));
+  }
+  paint.putImageData(image, 0, 0);
+}
+const toyButtons = Object.entries(TOYS).map(([id, t]) => {
+  const b = document.createElement("button");
+  b.className = "toy";
+  b.textContent = t.name;
+  b.onclick = () => putOn(id);
+  $("toys").append(b);
+  return [id, b];
+});
+function drawToys() {
+  for (const [id, b] of toyButtons) b.setAttribute("aria-pressed", id === toy);
+  $("knobs").href = `../sketch/${toy}/`;
+}
+function drawMoods() { moodButtons.forEach((b, i) => b.setAttribute("aria-pressed", i === mood)); }
+
+/* --- the sound --- */
+const wasms = {};
+const wasm = (id) => (wasms[id] ||= fetch(`toys/${id}.wasm?b=${BUILD}`).then((r) => { if (!r.ok) throw new Error(`${id}: ${r.status}`); return r.arrayBuffer(); })
+  .catch((e) => { delete wasms[id]; throw e; }));
+async function make(id) {                             // one toy, playing into its own gain, silent so far
+  const bytes = (await wasm(id)).slice(0);
+  const node = new AudioWorkletNode(ac, "fm1", { numberOfInputs: 0, numberOfOutputs: 1, outputChannelCount: [2] }), gain = ac.createGain();
+  gain.gain.value = 0;
+  node.connect(gain).connect(ac.destination);
+  const it = { id, node, gain };
+  await new Promise((res) => {
+    node.port.onmessage = ({ data: m }) => {
+      if (m.type === "ready") res();
+      else if (now !== it) return;
+      else if (m.type === "app") {
+        pos = m.dial;
+        if (!document.hidden) drawDial();
+      } else if (m.type === "frame" && m.fb && !document.hidden) drawScreen(m.fb);
+    };
+    node.port.postMessage({ type: "load", wasm: bytes, store: {}, master: 4096 }, [bytes]);
+  });
+  send({ open: { seed: Math.random() * 2 ** 32, mood, dial: pos } }, it);
+  return it;
+}
+const send = (m, it = now) => it && it.node.port.postMessage({ type: "app", ...m });
+function fade(it, to, s) {
+  const g = it.gain.gain, t = ac.currentTime;
+  g.cancelScheduledValues(t);
+  g.setValueAtTime(g.value, t);
+  g.linearRampToValueAtTime(to, t + s);
+}
+async function start() {
+  if (busy) return;
+  if (ac) { play(); return; }
+  busy = true;
+  go.textContent = "Starting…";
+  try {
+    // on an iPhone, sound a page makes is muted with the ringer unless the page says it is there to be listened to
+    if (navigator.audioSession) try { navigator.audioSession.type = "playback"; } catch { /* an older Safari */ }
+    ac = new AudioContext({ sampleRate: 44100, latencyHint: "playback" });
+    const woke = ac.resume();                         // within the tap
+    await ac.audioWorklet.addModule(`coffee_worklet.js?b=${BUILD}`);
+    await ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`);
+    now = await make(toy);
+    await woke;
+    ac.onstatechange = () => { if (ac.state !== "running" && playing) shown(false); };   // a call came in, or the phone stopped it
+    fade(now, TOYS[toy].gain, 1.5);
+    shown(true);
+    hint();
+  } catch (e) {
+    console.error(e);
+    if (ac) ac.close();
+    ac = now = null;
+    go.innerHTML = "Tap to<br>try again";
+    say("The sound didn't start. Check the connection and tap again.", true);
+  }
+  busy = false;
+}
+function shown(on) {
+  playing = on;
+  go.hidden = on;
+  if (!on) go.innerHTML = "Paused<br>Tap to play";
+  $("pause").hidden = !on;
+}
+async function play() {
+  await ac.resume();
+  fade(now, TOYS[toy].gain, 0.4);
+  shown(true);
+  hint();
+}
+function pause() {
+  if (!playing) return;
+  lean(false);
+  shown(false);
+  say("", true);
+  fade(now, 0, 0.3);
+  setTimeout(() => { if (!playing) ac.suspend(); }, 400);
+}
+async function putOn(id) {                            // the other toy comes in while this one goes
+  if (id === toy || busy) return;
+  lean(false);
+  const was = now, from = toy;
+  toy = id;
+  drawToys();
+  if (!was) return;
+  busy = true;
+  try {
+    const next = await make(id);
+    now = next;
+    if (playing) { fade(now, TOYS[id].gain, 2.5); say(`${TOYS[id].name} is coming in`); }
+    fade(was, 0, 2.5);
+    setTimeout(() => { was.node.disconnect(); was.gain.disconnect(); send({ off: true }, was); }, 2700);
+  } catch (e) {
+    console.error(e);
+    toy = from;
+    drawToys();
+    say(`${TOYS[id].name} didn't load. ${TOYS[from].name} stays on.`);
+  }
+  busy = false;
+}
+
+/* --- the five controls: everything below ends in one of these three --- */
+function turn(by) {
+  if (!playing) return;
+  seen.turn = true;
+  send({ turn: by });
+  const p = Math.min(1, Math.max(0, pos + by));       // the words go with the hand, not after it
+  say(TOYS[toy][p < 0.42 ? "far" : p > 0.58 ? "near" : "mid"]);
+}
+function tap(i) {
+  if (!playing) { mood = i; drawMoods(); return; }
+  seen.tap = true;
+  say(i === mood ? `${MOODS[i][0]}, shuffled` : `${MOODS[i][0]}: ${MOODS[i][1]}`);
+  mood = i;
+  drawMoods();
+  send({ mood: i });
+}
+function lean(on, i = 0) {
+  if (on === !!leaning || (on && !playing)) return;
+  leaning = on ? i + 1 : 0;
+  moodButtons.forEach((b, k) => b.classList.toggle("lean", leaning === k + 1));
+  send({ lean: on });
+  if (on) { seen.hold = true; say(TOYS[toy].lean, true); } else hint();
+}
+
+/* --- hands --- */
+const moodButtons = MOODS.map(([name], i) => {
+  const b = document.createElement("button");
+  let timer = 0, held = false, down = false;
+  b.className = "mood";
+  b.innerHTML = `<i aria-hidden="true">${"<b></b>".repeat(i + 1)}</i>${name}`;
+  b.addEventListener("pointerdown", (e) => {
+    if (e.button) return;
+    b.setPointerCapture(e.pointerId);
+    down = true; held = false;
+    b.classList.add("down");
+    timer = setTimeout(() => { held = true; lean(true, i); }, HOLD_MS);
+  });
+  const up = (e) => {
+    if (!down) return;
+    down = false;
+    clearTimeout(timer);
+    b.classList.remove("down");
+    if (held) lean(false);
+    else if (e.type === "pointerup") tap(i);
+  };
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(t, up);
+  b.addEventListener("click", (e) => { if (e.detail === 0) tap(i); });   // a screen reader's, or Enter
+  b.addEventListener("contextmenu", (e) => e.preventDefault());
+  document.querySelector(".moods").append(b);
+  return b;
+});
+go.onclick = start;
+$("pause").onclick = pause;
+let hand = null;
+dial.addEventListener("pointerdown", (e) => {
+  if (!playing || e.button) return;
+  dial.setPointerCapture(e.pointerId);
+  hand = { id: e.pointerId, x: e.clientX, y: e.clientY };
+  dial.classList.add("turning");
+});
+dial.addEventListener("pointermove", (e) => {
+  if (!hand || e.pointerId !== hand.id) return;
+  const b = dial.getBoundingClientRect(), cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+  const x0 = hand.x - cx, y0 = hand.y - cy, x1 = e.clientX - cx, y1 = e.clientY - cy;
+  let by;
+  if (Math.min(Math.hypot(x0, y0), Math.hypot(x1, y1)) < b.width * 0.14) by = (x1 - x0 - (y1 - y0)) / b.width;   // across the middle: a slide
+  else by = Math.atan2(x0 * y1 - y0 * x1, x0 * x1 + y0 * y1) / ((A1 - A0) * Math.PI / 180);
+  hand.x = e.clientX;
+  hand.y = e.clientY;
+  if (by) turn(by);
+});
+for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) dial.addEventListener(t, () => { hand = null; dial.classList.remove("turning"); });
+dial.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  turn(Math.max(-0.06, Math.min(0.06, -e.deltaY * (e.deltaMode ? 0.02 : 0.0008))));
+}, { passive: false });
+const keyDown = {};
+addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const by = { ArrowRight: 0.03, ArrowUp: 0.03, ArrowLeft: -0.03, ArrowDown: -0.03 }[e.key], i = "1234".indexOf(e.key);
+  if (by) { e.preventDefault(); turn(by); }
+  else if (i >= 0 && e.key && !e.repeat) keyDown[i] = { held: false, timer: setTimeout(() => { keyDown[i].held = true; lean(true, i); }, HOLD_MS) };
+  else if (e.key === " " && !(e.target instanceof HTMLButtonElement)) { e.preventDefault(); if (playing) pause(); else start(); }
+});
+addEventListener("keyup", (e) => {
+  const i = "1234".indexOf(e.key), k = keyDown[i];
+  if (!k) return;
+  clearTimeout(k.timer);
+  delete keyDown[i];
+  if (k.held) lean(false); else tap(i);
+});
+addEventListener("blur", () => lean(false));
+
+/* a real dial: give it what Zigbee2MQTT says about a Hue Tap dial switch, { action, action_step_size }, or call the three by hand */
+window.coffee = { turn, tap, lean, toy: putOn, event(m) {
+  const b = /^button_([1-4])_(press_release|hold|hold_release)$/.exec(m.action || ""), d = /^dial_rotate_(left|right)/.exec(m.action || "");
+  if (b) { if (b[2] === "press_release") tap(b[1] - 1); else lean(b[2] === "hold", b[1] - 1); }
+  else if (d) turn((d[1] === "left" ? -1 : 1) * (m.action_step_size || 8) / 255);
+} };
+drawToys(); drawMoods(); drawDial();
+wasm(toy).catch(() => {});
+</script>
+</body>
+</html>

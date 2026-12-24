@@ -15,25 +15,43 @@ import sys
 from pathlib import Path
 
 MARK = 'id="way-back"'
+TABLE = 'id="coffee-table"'
+
+
+def table(page, site, s):
+    """a toy that coffee table mode can play (coffee/README.md) says so beside the way back, on its own page"""
+    toy = page.parent
+    if TABLE in s or toy.parent != site / "sketch" or not (site / "coffee" / "toys" / f"{toy.name}.wasm").is_file():
+        return s
+    a = '&larr; All the toys</a>'
+    return s.replace(a, f'{a} &middot; <a {TABLE} href="../../coffee/?toy={toy.name}" style="color:inherit">Coffee table mode: one dial, four buttons</a>', 1)
 
 
 def add(page, site):
     with open(page, encoding="utf-8", newline="") as f:       # keep the page's own line endings
         s = f.read()
     if MARK in s:
-        return "has it"
+        t = table(page, site, s)
+        if t == s:
+            return "has it"
+        put(page, t)
+        return "coffee table mode added"
     href = os.path.relpath(site / "toys", page.parent) + "/"
     line = f'<p {MARK} style="flex:0 0 100%;margin:0 0 10px;font-size:15px"><a href="{href}" style="color:inherit">&larr; All the toys</a></p>\n'
     at = re.search(r"<body[^>]*>\s*(<(header|main)[^>]*>\s*)?", s)   # inside the page's own column
     i = at.end() if at else s.find("<h1")       # the plain lists are written without a body tag
     if i < 0:
         return "NO PLACE for it"
+    put(page, table(page, site, s[:i] + line + s[i:]))
+    return "added"
+
+
+def put(page, s):
     new = page.with_name(page.name + ".way-back")
     with open(new, "w", encoding="utf-8", newline="") as f:
-        f.write(s[:i] + line + s[i:])
+        f.write(s)
     shutil.copymode(page, new)
     os.replace(new, page)
-    return "added"
 
 
 def main(site, paths):
