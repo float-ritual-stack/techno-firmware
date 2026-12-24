@@ -7,7 +7,7 @@
  *   k_band_init(&b, mem);                                  mem: K_BAND_FLOATS floats, zeroed
  *   k_band_put(&b, KL_LOW, k_cut_at("LUNG"), k_phrase_at("HELD"));     fades over from what was there. A cut of -1: silence
  *   b.lane[KL_LOW].v[3] = 500.0f;                          any prop, at any time; .how turns, shortens and trims the phrase
- *   b.bpm, b.room, b.key                                   the rest of it
+ *   b.bpm, b.room, b.key, b.again, b.lid, b.lid_q          the rest of it
  *   k_band_run(&b, lr, n);                                 n stereo frames, any n: the same sound
  * Hits land on a tick of K_TICK samples, so up to 0.7 ms late, the same for every lane. */
 #ifndef K_PLAY_H
@@ -35,7 +35,11 @@ typedef struct {
     k_space space;
     k_lowroom low;
     float bpm, room, key;                /* key: semitones over the F everything is tuned to */
-    float due, duck, bpm_was;
+    float lid, lid_q;                    /* a low-pass over all but the floor, Hz and Q. lid 0: there is none */
+    float again;                         /* how much of the echo comes round again; 0.5 */
+    p_svf_k lid_k;
+    p_svf lid_l, lid_r;
+    float due, duck, bpm_was, again_was;
     uint32_t step, at;                   /* 16ths begun; where we are in the tick */
     float floor[K_TICK], wet[K_TICK], out[2 * K_TICK];
     float tl[K_TICK], tr[K_TICK], ml[K_TICK], mr[K_TICK], ein[K_TICK], rin[K_TICK];   /* one tick's work: here, not on the interrupt's stack */
@@ -67,7 +71,7 @@ static inline void k_band_init(k_band *b, float *mem)
     int l;
     k_space_init(&b->space, mem);
     k_lowroom_init(&b->low, mem + KR_SPACE_FLOATS);
-    b->bpm = 122.0f; b->room = 0.35f; b->key = 0.0f;
+    b->bpm = 122.0f; b->room = 0.35f; b->key = 0.0f; b->again = 0.5f;
     b->at = K_TICK;
     for (l = 0; l < KL_N; l++) { b->lane[l].cut = b->lane[l].next = -1; b->lane[l].level = b->lane[l].now = 1.0f; }
 }
@@ -92,9 +96,10 @@ static inline void k_band_tick(k_band *b)
     uint32_t i;
     int n, hit = 0;
     k_env e;
-    if (b->bpm != b->bpm_was) {
+    if (b->bpm != b->bpm_was || b->again != b->again_was) {
         b->bpm_was = b->bpm;
-        k_space_set(&b->space, 3.0f * len, 0.5f, 1700.0f, 2600.0f, 1700.0f);
+        b->again_was = b->again;
+        k_space_set(&b->space, 3.0f * len, b->again, 1700.0f, 2600.0f, 1700.0f);
     }
     if (b->due < 1.0f) { hit = 1; b->due += len; }
     b->due -= (float)K_TICK;
@@ -141,6 +146,13 @@ static inline void k_band_tick(k_band *b)
     b->duck *= 0.9949f;
     b->step += (uint32_t)hit;
     k_space_run(&b->space, ein, rin, ml, mr, 0.5f * b->room, 0.9f * b->room, K_TICK);
+    if (b->lid > 0.0f) {                 /* (the floor is in the middle, the same in both) */
+        p_svf_set(&b->lid_k, b->lid, b->lid_q);
+        for (i = 0; i < K_TICK; i++) {
+            ml[i] = b->floor[i] + p_svf_run(&b->lid_l, &b->lid_k, ml[i] - b->floor[i]).lp;
+            mr[i] = b->floor[i] + p_svf_run(&b->lid_r, &b->lid_k, mr[i] - b->floor[i]).lp;
+        }
+    }
     for (i = 0; i < K_TICK; i++) { b->out[2 * i] = p_soft(1.1f * ml[i]); b->out[2 * i + 1] = p_soft(1.1f * mr[i]); }
 }
 
