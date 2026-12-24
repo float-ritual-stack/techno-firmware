@@ -650,6 +650,14 @@ static void moods(sk_core *c, float at, int now)
     }
 }
 
+void sw_grab(sk_core *c, int p)
+{
+    if (p < 0 || p >= SK_DEEP)
+        return;
+    c->hand[p] = 1;
+    apply(c, p, c->val[p]);
+}
+
 void sk_deep(sk_core *c, int p, int v)
 {
     if (p >= 0 && p < SK_DEEP)

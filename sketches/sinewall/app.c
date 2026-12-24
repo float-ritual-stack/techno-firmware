@@ -27,6 +27,7 @@ static float sk_buf[2u * APP_BLOCK];
 
 static volatile int16_t want[NP];        /* the main loop's values */
 static volatile int16_t applied[NP];     /* what the audio side last sent the core */
+static volatile uint8_t want_hand[NP];   /* a knob was turned to where its dial already was, against the mood */
 static volatile uint32_t want_heard = (1u << SW_VOICES) - 1u, want_out;
 static uint32_t applied_heard = (1u << SW_VOICES) - 1u, applied_out;
 static volatile int32_t want_hold, want_break, want_place = -1, want_round = -1, want_mood = -1, want_loose;
@@ -160,6 +161,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         if (x != applied[p]) {
             applied[p] = x;
             sk_deep(&core, p, x);
+        }
+        if (want_hand[p]) {
+            want_hand[p] = 0;
+            sw_grab(&core, p);
         }
     }
     if (want_loose) {
@@ -634,12 +639,12 @@ static int heard_as(int p)               /* the value as the mood has it now; th
 {
     float x = core.eff[p];
     int v = (int)(x < 0.0f ? x - 0.5f : x + 0.5f);
-    return sw_bends(p) && want[p] == applied[p] ? hold_in(p, v) : want[p];
+    return sw_bends(p) && want[p] == applied[p] && !want_hand[p] ? hold_in(p, v) : want[p];
 }
 
 static void turn(int k, int32_t e)
 {
-    int at = page_at(ui.voice, ui.sect, ui.page, 0), p, v, i;
+    int at = page_at(ui.voice, ui.sect, ui.page, 0), p, v, i, was;
     char t[48], u[32];
     if (at < 0 || !PAGE[at].k[k].label) {
         note("NO DIAL ON THIS KNOB", "");
@@ -648,12 +653,12 @@ static void turn(int k, int32_t e)
     p = PAGE[at].k[k].p;
     if (p == ui.spun && plat_ms() - ui.spun_at > 150u)
         ui.mid = 0;
-    i = heard_as(p);                     /* a hand takes a value where the mood has it, not where it left the dial */
-    v = sw_step(p, i, quick(p, e));
-    if (p == ui.mid && !i)
+    was = heard_as(p);                   /* a hand takes a value where the mood has it, not where it left the dial */
+    v = sw_step(p, was, quick(p, e));
+    if (p == ui.mid && !was)
         return;                          /* still the spin that stopped in the middle */
     ui.mid = 0;
-    if (SK_PAR[p].lo < 0 && ((v < 0 && i > 0) || (v > 0 && i < 0)))
+    if (SK_PAR[p].lo < 0 && ((v < 0 && was > 0) || (v > 0 && was < 0)))
         v = 0, ui.mid = p;               /* a spin stops in the middle, until the hand rests */
     ui.scr = SCR_PAGE;
     ui.turned = p;
@@ -664,8 +669,10 @@ static void turn(int k, int32_t e)
             want[SW_PART[i].own] = 0;    /* the hand's columns go back to the machine */
             note("THE MACHINE'S COLUMNS AGAIN", "");
         }
-    if (v == want[p])
+    if (v == was)
         return;
+    if (v == want[p])
+        want_hand[p] = 1;
     want[p] = (int16_t)v;
     ui.edited = 1;
     if (sw_voice_of(p) >= 0 && ui.voice != V_TIDES)
@@ -1386,7 +1393,7 @@ void app_frame(void)
 
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name as the audio side has it; bar, round (from 1), step; out (what ARP took, as bits); in (how far in the sound in hand is, %); heard (the voices let through, as
- * bits); mood (from 1); on (the voice whose page is up, times ten, and which of its pages); lit (how many columns glow now); bare; at (the sound, from 1); edited; changed; columns (of the sound in hand, as bits); reach (how many
+ * bits); mood (from 1); on (the voice whose page is up, times ten, and which of its pages); fifth (the hum's, as the mood has it); lit (how many columns glow now); bare; at (the sound, from 1); edited; changed; columns (of the sound in hand, as bits); reach (how many
  * values have a dial or are the keys'); sound, clips, bad as every sketch */
 int app_expect(const char *what, int *got)
 {
@@ -1402,6 +1409,8 @@ int app_expect(const char *what, int *got)
         *got = core.round + 1;
     else if (!strcmp(what, "mood"))
         *got = sw_mood(&core) + 1;
+    else if (!strcmp(what, "fifth"))
+        *got = (int)(core.eff[H_FIFTH] + 0.5f);
     else if (!strcmp(what, "on"))
         *got = ui.voice * 10 + ui.page;
     else if (!strcmp(what, "step"))

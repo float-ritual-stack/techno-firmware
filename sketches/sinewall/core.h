@@ -153,6 +153,7 @@ int sw_mood(const sk_core *c);           /* the mood it is in, or on its way to 
 int sw_mood_next(const sk_core *c, int *bar);   /* the one after, and the bar it starts at; -1: it stays */
 void sw_mood_go(sk_core *c, int mood);  /* to this mood now, in a bar or two; some time later the rest go on */
 void sw_loose(sk_core *c);               /* what was set just now was no hand: the moods may bend all of it */
+void sw_grab(sk_core *c, int p);        /* a hand is on this value: heard as its dial has it, also where the dial has not moved */
 int sw_bends(int p);                     /* a mood moves this value */
 void sw_touch(sk_core *c, int voice);         /* a hand is on it: it comes in, and stays for eight bars */
 void sw_jump(sk_core *c, int bar);            /* to this bar, now */
