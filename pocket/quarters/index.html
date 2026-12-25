@@ -29,13 +29,14 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .tag .speed { flex: none; display: flex; align-items: center; gap: 6px; font-size: 17px; font-variant-numeric: tabular-nums; }
 .tag .speed svg { width: 18px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .says { position: absolute; width: 50%; padding: 0 14px; font-size: 14px; line-height: 18px; color: var(--sand); pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.quiet .name::after { content: " (silent)"; font-weight: 600; color: var(--sand); }
 .says b { color: var(--pale); font-weight: 600; }
 #hub { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px; border-radius: 50%; touch-action: none; }
 #word { position: absolute; left: 50%; top: calc(50% + 48px); transform: translateX(-50%); width: max-content; max-width: 86%; padding: 7px 14px; border-radius: 17px; background: #0b090ce8;
   text-align: center; text-wrap: balance; pointer-events: none; opacity: 0; transition: opacity .25s; }
 #word.on { opacity: 1; }
 #word.up { top: auto; bottom: calc(50% + 48px); }
-#bar { display: grid; grid-template-columns: 84px 1fr 84px; align-items: center; height: 58px; }
+#bar { display: grid; grid-template-columns: 68px 68px 1fr 76px; align-items: center; height: 58px; }
 #bar button { height: 58px; color: var(--sand); }
 #bar #song { color: var(--pale); font-size: 18px; font-weight: 700; }
 #song span { color: var(--sand); font-weight: 600; font-size: 16px; margin-left: 6px; }
@@ -57,6 +58,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 #start { position: absolute; inset: 0; z-index: 3; width: 100%; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 28px; background: #0b090cb8; text-align: center; }
 #start strong { font-size: clamp(52px, 17vw, 84px); line-height: .9; font-weight: 700; }
 #start span { font-size: 20px; max-width: 15em; text-wrap: balance; }
+#anew { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); z-index: 4; min-height: 52px; padding: 0 26px; border-radius: 26px; box-shadow: inset 0 0 0 1px var(--sand); font-size: 18px; }
 #start em { font-style: normal; font-size: 20px; font-weight: 700; margin-top: 12px; padding: 15px 34px; border-radius: 30px; background: var(--hue); color: #0b090c; }
 @media (prefers-reduced-motion: reduce) { #word { transition: none; } }
 </style>
@@ -68,8 +70,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
   <div id="word" role="status"></div>
   <section id="sheet" hidden></section>
   <button id="start"><strong>QUARTERS</strong><span>Draw in a square. Lift, and it goes round at a quarter of your speed.</span><em>Start</em></button>
+  <button id="anew" hidden>Start fresh</button>
 </div>
-<nav id="bar"><button id="undo">Undo</button><button id="song" aria-expanded="false" aria-controls="sheet">Sound</button><button id="stop">Stop</button></nav>
+<nav id="bar"><button id="undo">Undo</button><button id="fresh" aria-label="Start fresh: everything as it came. Undo brings yours back">Fresh</button><button id="song" aria-expanded="false" aria-controls="sheet">Sound</button><button id="stop">Stop</button></nav>
 <script type="module">
 const BUILD = "{{BUILD}}", KEY = "quarters-pocket";
 const $ = (id) => document.getElementById(id), field = $("field"), canvas = $("c"), g = canvas.getContext("2d"), sheet = $("sheet"), word = $("word");
@@ -91,7 +94,7 @@ let own, ac, node, st, playing = false, open = null, keepTimer = 0;      // own:
 const says = [[], [], [], []], line = [null, null, null, null];
 const pane = (i) => st.subarray(8 + 24 * i, 32 + 24 * i);
 const call = (...c) => { if (node) node.port.postMessage([c]); };
-const act = (...c) => { call(...c); clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 1200); };   // something worth keeping was done
+const act = (...c) => { call(...c); if (since !== null) since++; clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 1200); };   // something worth keeping was done
 const order = (what, a = 0, b = 0) => act("ph_do", what, a, b);
 
 /* ---- the picture */
@@ -182,7 +185,7 @@ function write() {
     const q = pane(i), [name, ax, vx, ay, vy] = says[i];
     put(t.n, soft(name || "")); t.n.ariaLabel = `Square ${i + 1}, ${soft(name || "")}: choose what it moves`;
     [ax, vx, ay, vy].forEach((v, k) => put(t.w[k], k & 1 ? soft(v || "") : (v || "").toLowerCase()));
-    t.s.hidden = !q[Q.LOOP];
+    t.s.hidden = !q[Q.LOOP]; t.n.parentNode.classList.toggle("quiet", !!st[104 + i]);
     const s = t.want ?? q[Q.SPEED];
     put(t.num, speedOf(s)); t.path.setAttribute("d", WAY[q[Q.WAY]]);
     const l = `Speed ${speedOf(s)}, ${WAYS[q[Q.WAY]].toLowerCase()}. Slide for faster or slower, tap for another way round`;
@@ -210,7 +213,7 @@ function hintLater() {
 const hands = [0, 1, 2, 3].map(() => ({ mode: "", on: new Map(), x: 0, y: 0 }));
 const spot = (i, x, y) => { const r = field.getBoundingClientRect(), b = box(i); return [clamp((x - r.left - b.x) / b.w), clamp(1 - (y - r.top - b.y) / b.h)]; };
 function begin(i, h, p) {
-  h.mode = "draw";
+  h.mode = "draw"; h.last = 1;
   show[i].drawn = [];
   trace(i, h, p, 1);
 }
@@ -230,8 +233,11 @@ function grab(i, h) {                                       // two fingers have 
   h.mode = "two";
   h.mid = [(a.x + b.x) / 2, (a.y + b.y) / 2]; h.wide = Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)); h.size = pane(i)[Q.SIZE];
 }
-canvas.addEventListener("pointerdown", (e) => {
-  if (!playing || e.button) return;
+let newest = null;                                          // the last finger to come down
+function down(e) {
+  newest = null;
+  if (!playing || moving || e.button) return;               // (moving: what is there is just being put aside, for Undo)
+  newest = e;
   const r = field.getBoundingClientRect(), i = (e.clientX - r.left > W / 2 ? 1 : 0) + (e.clientY - r.top > H / 2 ? 2 : 0), h = hands[i], p = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
   if (h.on.size > 1) return;
   canvas.setPointerCapture(e.pointerId);
@@ -252,7 +258,8 @@ canvas.addEventListener("pointerdown", (e) => {
     call("ph_do", DO.AT, i, nearest(i, ...spot(i, p.x, p.y)));
     did("catch");
   }, 330);
-});
+}
+canvas.addEventListener("pointerdown", down);
 canvas.addEventListener("pointermove", (e) => {
   const i = hands.findIndex((h) => h.on.has(e.pointerId)), h = hands[i];
   if (!h) return;
@@ -292,6 +299,25 @@ function up(e) {
   if (!h.on.size) { if (h.mode !== "held") h.mode = ""; hintLater(); }
 }
 for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(t, up);
+/* A phone may take a finger away and never say so (a banner, another app, too many fingers). What is left is put right from two sides:
+ * fingers that are not on the glass are lifted, and a loop nobody has hold of is let go, whatever the reason */
+function gone() { for (const h of hands) for (const id of [...h.on.keys()]) up({ pointerId: id, type: "pointercancel" }); }
+canvas.addEventListener("touchstart", (e) => {              // the only finger on the glass, and others still listed: they have left. It comes down again without them
+  if (e.touches.length !== 1 || !newest || hands.every((h) => [...h.on.keys()].every((id) => id === newest.pointerId))) return;
+  const n = newest;
+  gone(); down(n);
+}, { passive: true });
+for (const t of ["touchend", "touchcancel"]) canvas.addEventListener(t, (e) => { if (!e.touches.length) setTimeout(() => { if (!glass) gone(); }, 60); });
+let glass = 0;                                              // fingers on the glass, anywhere on the page
+for (const t of ["touchstart", "touchend", "touchcancel"]) addEventListener(t, (e) => { glass = e.touches.length; }, { capture: true, passive: true });
+addEventListener("pagehide", () => gone()); addEventListener("blur", () => gone());
+document.addEventListener("visibilitychange", () => { if (document.hidden) gone(); });
+const loose = [0, 0, 0, 0, 0];
+function letGo() {                                          // (a few looks in a row: a message may still be on its way)
+  hands.forEach((h, i) => { loose[i] = pane(i)[Q.AT] >= 0 && h.mode !== "catch" ? loose[i] + 1 : 0; if (loose[i] > 8) { loose[i] = 0; call("ph_do", DO.AT, i, -1); } });
+  loose[4] = st[0] === 2 && !hands.some((h) => h.mode === "draw") ? loose[4] + 1 : 0;
+  if (loose[4] > 8) { loose[4] = 0; act("ph_lift"); }
+}
 canvas.addEventListener("contextmenu", (e) => e.preventDefault());
 /* Safari would go back a page from the left edge, and zoom at two fingers */
 canvas.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
@@ -299,6 +325,9 @@ for (const t of ["gesturestart", "dblclick"]) document.addEventListener(t, (e) =
 function lifted(ok) {
   for (const h of hands) if (h.mode === "held") h.mode = "";
   if (!ok) { say("Draw a line, and it goes round"); return; }
+  const quiet = hands.findIndex((h, i) => st[104 + i] && h.last);
+  for (const h of hands) h.last = 0;
+  if (quiet >= 0) { did("draw"); say(`${soft(says[quiet][0])}: turned all the way down. Tap ${soft(own.text(6, st[5]))} below for its level`, 4500); return; }
   if (!kept.done.draw) say("Round it goes, at a quarter of your speed", 4000);
   did("draw");
 }
@@ -413,7 +442,8 @@ function fillSound() {
   sheet.append(ul);
   const fresh = el("div", "", { className: "set" }), end = el("div");
   fresh.style.marginTop = "14px";
-  fresh.append(el("button", "Start fresh", { className: "plain", onclick: () => { clearTimeout(keepTimer); localStorage.removeItem(KEY); node.port.onmessage = null; location.reload(); } }));
+  fresh.append(el("button", "Start fresh", { className: "plain", onclick: anew }));
+  if (kept.before) fresh.append(el("button", "Bring back the one before", { className: "plain", onclick: back }));
   end.append(el("a", "All the toys", { href: "../../toys/" }), el("a", "The FM-1 version", { href: "../../sketch/quarters/" }));
   sheet.append(fresh, end);
   sheet.sync = () => { [...set.children].forEach((b, k) => pressed(b, k === st[5])); [...fit.children].forEach((b, k) => pressed(b, k === st[4])); };
@@ -423,8 +453,36 @@ const askDials = () => call("dials");
 $("song").onclick = () => { if (!playing) return; if (open === "sound") openSheet(null); else { sheet.want = true; askDials(); } };
 $("undo").onclick = () => {
   if (!playing) return;
+  if (kept.before && (since === 0 || ![0, 1, 2, 3].some((i) => pane(i)[Q.HAD]))) { back(); return; }
   if (![0, 1, 2, 3].some((i) => pane(i)[Q.HAD])) { say("Nothing to undo"); return; }
   order(DO.UNDO); say("As it was before. Again: put it back");
+};
+/* a clean slate, and the way back: what was is kept beside it, a reload long too */
+let since = null, moving = null;                            // since: things done after the last clean slate or way back; null: there was none yet
+const b64 = (a) => btoa(String.fromCharCode(...a)), bytes = (s) => (s ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) : null);
+function over(store, words, stash) {
+  if (moving) return;
+  gone(); openSheet(null); clearTimeout(keepTimer);
+  moving = { store, words, stash };
+  call("over", bytes(store), true);
+}
+function arrived(before) {                                  // the worklet has gone over
+  const m = moving;
+  moving = null;
+  if (!m) return;
+  if (m.stash && before) kept.before = b64(before);
+  kept.store = m.store; keep(); since = 0;
+  song = ""; say(m.words, 4000);
+}
+function anew() { over(null, "A clean slate. Undo brings yours back", since !== 0 || !!kept.store); }
+function back() { over(kept.before, "As it was before. Again: the other one", true); }
+$("fresh").onclick = () => { if (playing) anew(); };
+$("anew").onclick = () => {                                 // before anything plays: what was kept steps aside
+  if (starting) return;
+  if (kept.store) kept.before = kept.store;
+  kept.store = null; keep(); since = 0;
+  own.ex.web_store_set_len(0, 0); own.ex.ph_again();
+  start();
 };
 $("stop").onclick = () => { if (!playing) { start(); return; } act("ph_stop", st[3] ? 0 : 1); };
 addEventListener("keydown", (e) => { if (e.key === "Escape") openSheet(null); else if (e.key === " " && e.target === document.body) { e.preventDefault(); $("stop").click(); } });
@@ -440,8 +498,9 @@ function boot(mod, store) {
   return { ex, text };
 }
 const wasm = fetch(`app.wasm?b=${BUILD}`).then((r) => { if (!r.ok) throw new Error("app.wasm " + r.status); return r.arrayBuffer(); }).then((b) => WebAssembly.compile(b));
-const saved = () => (kept.store ? Uint8Array.from(atob(kept.store), (c) => c.charCodeAt(0)) : null);
+const saved = () => bytes(kept.store);
 wasm.then((mod) => {
+  if (kept.store) { $("anew").hidden = false; $("start").querySelector("em").textContent = "Go on"; $("start").querySelector("span").textContent = "It's all as you left it."; }
   own = boot(mod, saved());
   own.pairs = [];
   const { ex, text } = own, at = [ex.ph_dial_at(0, D_SPEED + 4), ex.ph_dial_at(0, D_SPEED + 5)];
@@ -459,24 +518,44 @@ wasm.then((mod) => {
 
 let lock = null;
 const awake = async () => { try { lock = await navigator.wakeLock?.request("screen"); } catch { /* the phone would rather sleep */ } };
-async function start() {
-  if (ac) { await ac.resume(); up2(); return; }
+let told = 0;                                               // when the sound last said something
+const quit = () => { const a = ac; ac = moving = undefined; if (node) node.port.onmessage = node.onprocessorerror = null; node = undefined; if (a) { a.onstatechange = null; a.close().catch(() => {}); } };
+let starting = false;
+async function start() {                                    // one at a time: a second tap would take the first one's sound away
+  if (starting) return;
+  starting = true;
+  try { await begins(); } finally { starting = false; }
+}
+async function begins() {
+  if (ac) {                                                 // it stood still: on it goes. Or, when the phone won't have that, another one from what was kept
+    const from = performance.now();
+    ac.resume().catch(() => {});
+    while (performance.now() - from < 1000) { await new Promise((r) => setTimeout(r, 50)); if (told > from) { up2(); return; } }
+    quit();
+  }
   if (navigator.audioSession) try { navigator.audioSession.type = "playback"; } catch { /* an older Safari */ }   // heard with the ringer off
   const em = $("start").querySelector("em");
-  em.textContent = "Starting";
+  em.textContent = "Starting"; $("anew").hidden = true;
   ac = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
   const woke = ac.resume();                                 // within the tap
+  let heard = false, awoke = false;
   try {
-    const mod = await wasm;
-    await ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`);
+    const late = new Promise((_, no) => setTimeout(no, 15000, new Error("it didn't load"))), within = (p) => Promise.race([p, late]);
+    late.catch(() => {});                                   // (a load that hangs may not hold the next tap up either)
+    const mod = await within(wasm);
+    await within(ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`));
     node = new AudioWorkletNode(ac, "pocket", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, store: saved() } });
-    node.onprocessorerror = () => { playing = false; $("start").hidden = false; em.textContent = "The sound broke. Tap to load it again"; $("start").onclick = () => location.reload(); };
-    await new Promise((res) => {
+    await new Promise((res, no) => {
+      node.onprocessorerror = () => { quit(); halt("The sound broke. Tap to go on"); $("anew").hidden = false; no(new Error("the sound broke")); };
+      setTimeout(no, 8000, new Error("no sound came"));     // (or no tap would ever be heard again)
+      woke.then(() => { awoke = true; if (heard) res(); }, no);
       node.port.onmessage = ({ data: d }) => {
+        told = performance.now();
+        if (d.over) { arrived(d.before); return; }
         if (d.lifted !== undefined) { lifted(d.lifted); return; }
         if (d.dials) { Object.assign(dials, d.dials); if (sheet.want || open === "sound") { sheet.want = false; openSheet("sound"); } return; }
         const was = st ? st[0] : 0;
-        st = d.st;
+        st = d.st; letGo();
         d.says.forEach((s, i) => { says[i] = s; });
         for (const [i, l] of d.lines) line[i] = l;
         if (was === 2 && !st[0] && st[1] > 35 && hands.some((h) => h.mode === "draw")) {   // (a finger that has caught another square's loop keeps it)
@@ -484,22 +563,25 @@ async function start() {
           act("keep"); did("draw");
           say("That's 35 seconds, all it can hold. Round it goes");
         }
-        if (d.store) { kept.store = btoa(String.fromCharCode(...d.store)); keep(); }
+        if (d.store && !moving) { kept.store = b64(d.store); keep(); }
         if (!document.hidden) { write(); if (open !== null) sheet.sync(); }
-        res();
+        heard = true; if (awoke) res();
       };
       node.connect(ac.destination);
     });
-    await woke;
-    ac.onstatechange = () => { if (ac.state !== "running" && playing) { playing = false; $("start").hidden = false; em.textContent = "Go on"; } };   // a call, or the phone stopped it
+    ac.onstatechange = () => { if (ac?.state !== "running") halt("Go on"); };   // a call, or the phone stopped it
     up2();
   } catch (e) {
     console.error(e);
-    ac.close(); ac = node = undefined;
+    quit();
     em.textContent = "It didn't start. Tap to try again";
   }
 }
-function up2() { playing = true; $("start").hidden = true; awake(); hintLater(); }
+function halt(words) { if (!playing) return; playing = false; gone(); $("start").hidden = false; $("start").querySelector("em").textContent = words; $("start").querySelector("span").textContent = "It's all as you left it."; }
+setInterval(() => { if (playing && !document.hidden && performance.now() - told > 2500 && performance.now() - shown > 2500) halt("The sound stopped. Tap to go on"); }, 500);
+let shown = 0;                                              // when the page was last hidden: its clocks stood still then, that is no fault
+document.addEventListener("visibilitychange", () => { shown = performance.now(); });
+function up2() { playing = true; $("anew").hidden = true; $("start").hidden = true; awake(); hintLater(); }
 document.addEventListener("visibilitychange", () => { if (!document.hidden && playing) awake(); });
 $("start").onclick = start;
 </script>

@@ -17,10 +17,12 @@ class Pocket extends AudioWorkletProcessor {
     this.wait = 0;
     this.was = ["", "", "", ""];
     this.keep = false;
+    this.turn = null;                                       // another state to go over to, when what plays has faded out
     this.port.onmessage = ({ data }) => {
       for (const [f, ...a] of data) {
         if (f === "keep") this.keep = true;
         else if (f === "dials") this.port.postMessage({ dials: Object.fromEntries(Array.from({ length: 30 }, (_, p) => [p, ex.ph_dial_at(0, p)])) });
+        else if (f === "over") { ex.ph_lift(); ex.ph_stop(1); this.turn = { in: 45, store: a[0], keep: a[1] }; }
         else if (f === "ph_lift") this.port.postMessage({ lifted: ex.ph_lift() });
         else ex[f](...a);
       }
@@ -31,6 +33,16 @@ class Pocket extends AudioWorkletProcessor {
     let s = "";
     for (let i = p; b[i]; i++) s += String.fromCharCode(b[i]);
     return s;
+  }
+  over({ store, keep }) {                                   // what was goes back to the page (if it wants it), what is asked for comes: the store given, or as it came
+    const ex = this.ex, bytes = () => new Uint8Array(ex.memory.buffer);
+    let before = null;
+    if (keep && ex.ph_keep()) { const p = ex.web_store(0); before = bytes().slice(p, p + ex.web_store_len(0)); }
+    if (store) bytes().set(store, ex.web_store(0));
+    ex.web_store_set_len(0, store ? store.length : 0);
+    ex.ph_again();
+    this.was = ["", "", "", ""];
+    this.port.postMessage({ before, over: true });
   }
   tell() {
     const ex = this.ex, f = (p, n) => new Float32Array(ex.memory.buffer, p, n).slice(), m = { st: f(ex.ph_state(), ex.ph_state_n()), says: [], lines: [] };
@@ -47,6 +59,7 @@ class Pocket extends AudioWorkletProcessor {
   }
   process(inputs, [out]) {
     const n = out[0].length, ex = this.ex;
+    if (this.turn && !--this.turn.in) { const t = this.turn; this.turn = null; this.over(t); }
     ex.web_render(n);
     out[0].set(new Float32Array(ex.memory.buffer, ex.web_out_l(), n));
     if (out[1]) out[1].set(new Float32Array(ex.memory.buffer, ex.web_out_r(), n));
