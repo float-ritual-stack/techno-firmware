@@ -12,17 +12,24 @@
 <style>
 @font-face { font-family: Q; font-weight: 600; src: url(fonts/BarlowSemiCondensed-600.woff2) format("woff2"); font-display: swap; }
 @font-face { font-family: Q; font-weight: 700; src: url(fonts/BarlowSemiCondensed-700.woff2) format("woff2"); font-display: swap; }
-:root { --ground: #0b090c; --pale: #fff2de; --sand: #c4b4aa; --up: #1e191f; --rim: #50444e; --hue: #ffb054; color-scheme: dark; }
+@font-face { font-family: Grotesk; font-weight: 700; src: url(fonts/Grotesk.woff) format("woff"); font-display: swap; }
+@font-face { font-family: Draft; font-weight: 400; src: url(fonts/Draft.woff) format("woff"); font-display: swap; }
+:root { --ground: #0b090c; --pale: #fff2de; --sand: #c4b4aa; --up: #1e191f; --key: #332a33; --fill: #5d4a43; --rim: #50444e; --veil: #0b090cb8; --hue: #ffb054; color-scheme: dark; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--ground); }
 body { position: fixed; inset: 0; color: var(--pale); font: 600 16px/1.25 Q, "Arial Narrow", system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
-  display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh;
+  display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); height: 100dvh;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; touch-action: manipulation; }
 :focus-visible { outline: 2px solid var(--pale); outline-offset: -2px; }
 [hidden] { display: none !important; }
+#head { display: flex; justify-content: space-between; align-items: center; height: 40px; padding-left: 14px; font-size: 16px; font-weight: 700; color: var(--sand); }
+#head button { height: 40px; padding: 0 14px; display: flex; align-items: center; gap: 9px; }
+#head svg, #view svg { fill: none; stroke: currentColor; stroke-width: 2; }
+#head b svg, .study-only { display: none; }
 #field { position: relative; min-height: 0; touch-action: none; }
-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.t { top: 0; } .b { bottom: 0; } .l { left: 0; } .r { right: 0; } .says.t { top: 42px; } .says.b { bottom: 42px; }
 .tag { position: absolute; width: 50%; height: 44px; display: flex; justify-content: space-between; pointer-events: none; }
 .tag button { pointer-events: auto; height: 44px; padding: 0 14px; color: var(--hue); touch-action: none; }
 .tag .name { font-size: 19px; font-weight: 700; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -30,9 +37,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 .tag .speed svg { width: 18px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .says { position: absolute; width: 50%; padding: 0 14px; font-size: 14px; line-height: 18px; color: var(--sand); pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .quiet .name::after { content: " (silent)"; font-weight: 600; color: var(--sand); }
-.says b { color: var(--pale); font-weight: 600; }
+.says b { color: var(--pale); font-weight: 600; } .says em { font-style: normal; } .speed small { display: none; }
 #hub { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px; border-radius: 50%; touch-action: none; }
-#word { position: absolute; left: 50%; top: calc(50% + 48px); transform: translateX(-50%); width: max-content; max-width: 86%; padding: 7px 14px; border-radius: 17px; background: #0b090ce8;
+#word { position: absolute; left: 50%; top: calc(50% + 48px); transform: translateX(-50%); width: max-content; max-width: 86%; padding: 7px 14px; border-radius: 17px; background: var(--ground);
   text-align: center; text-wrap: balance; pointer-events: none; opacity: 0; transition: opacity .25s; }
 #word.on { opacity: 1; }
 #word.up { top: auto; bottom: calc(50% + 48px); }
@@ -47,41 +54,98 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block
 #sheet header button { height: 48px; padding: 0 14px; }
 .set { display: flex; flex-wrap: wrap; gap: 8px; }
 .row { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; touch-action: pan-x; scrollbar-width: none; }
-.set button, .row button { min-height: 44px; padding: 0 14px; border-radius: 22px; background: #332a33; flex: none; }
+.set button, .row button { min-height: 44px; padding: 0 14px; border-radius: 22px; background: var(--key); flex: none; }
 .set button[aria-pressed=true], .row button[aria-pressed=true] { background: var(--hue); color: #0b090c; }
 .set .plain { background: none; box-shadow: inset 0 0 0 1px var(--rim); }
-.slide { position: relative; height: 48px; margin-top: 8px; border-radius: 8px; background: linear-gradient(90deg, #5d4a43 var(--at), #332a33 var(--at)); display: flex; align-items: center; justify-content: space-between; padding: 0 14px; touch-action: pan-y; cursor: ew-resize; }
+.slide { position: relative; height: 48px; margin-top: 8px; border-radius: 8px; background: linear-gradient(90deg, var(--fill) var(--at), var(--key) var(--at)); display: flex; align-items: center; justify-content: space-between; padding: 0 14px; touch-action: pan-y; cursor: ew-resize; }
 #levels { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; height: 132px; touch-action: none; margin-top: 12px; }
-#levels div { border-radius: 8px; background: linear-gradient(0deg, #5d4a43 var(--at), #332a33 var(--at)); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; font-size: 15px; }
+#levels div { border-radius: 8px; background: linear-gradient(0deg, var(--fill) var(--at), var(--key) var(--at)); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; font-size: 15px; }
 #sheet ul { list-style: none; margin: 0; padding: 0; } #sheet li { padding: 5px 0; } #sheet li b { color: var(--pale); } #sheet li { color: var(--sand); }
 #sheet a { color: var(--sand); display: inline-flex; align-items: center; min-height: 44px; margin-right: 22px; text-underline-offset: 4px; }
-#start { position: absolute; inset: 0; z-index: 3; width: 100%; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 28px; background: #0b090cb8; text-align: center; }
+#start { position: absolute; inset: 0; z-index: 3; width: 100%; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 28px; background: var(--veil); text-align: center; }
 #start strong { font-size: clamp(52px, 17vw, 84px); line-height: .9; font-weight: 700; }
 #start span { font-size: 20px; max-width: 15em; text-wrap: balance; }
 #anew { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); z-index: 4; min-height: 52px; padding: 0 26px; border-radius: 26px; box-shadow: inset 0 0 0 1px var(--sand); font-size: 18px; }
 #start em { font-style: normal; font-size: 20px; font-weight: 700; margin-top: 12px; padding: 15px 34px; border-radius: 30px; background: var(--hue); color: #0b090c; }
+/* ---- the three looks after lf1m's redesign: 400 units (--u) wide, as it is. The words are the page's own, set as it has them */
+.study { font: 400 14px/1.35 Draft, ui-monospace, monospace; grid-template-columns: calc(400 * var(--u)); justify-content: center; }
+.study .study-only { display: block; }
+.study #head { height: calc(52 * var(--u)); padding: 0; font: calc(13 * var(--u))/1 Draft, monospace; position: relative; color: var(--pale); }
+.study #head b { font: 700 calc(20 * var(--u))/1 Grotesk, sans-serif; letter-spacing: -.053em; display: flex; align-items: center; gap: calc(7 * var(--u)); padding-left: calc(18 * var(--u)); }
+.study #head b svg { display: block; width: calc(19 * var(--u)); fill: currentColor; stroke: none; }
+.study #head button { height: 100%; padding: 0 calc(18 * var(--u)); gap: calc(14 * var(--u)); white-space: pre; }
+.study #head button svg { stroke: var(--ac); }
+.study #head::after, .study #bar::before, .one .tag.on::before { content: ""; position: absolute; left: calc(18 * var(--u)); right: calc(18 * var(--u)); height: 1px; background: var(--pale); }
+.study #head::after { bottom: 0; } .study #bar::before { top: 0; }
+.study .tag, .study .tag button { height: calc(42 * var(--u)); }
+.study .tag button { padding: 0 calc(13 * var(--u)); }
+.study .tag .name { font: 700 calc(var(--fs, 21) * var(--u))/1 Grotesk, sans-serif; letter-spacing: -.055em; text-transform: uppercase; padding-right: 0; flex: 1; text-overflow: clip; }
+.study .tag .speed { font: calc(12 * var(--u))/1 Draft, monospace; gap: calc(5 * var(--u)); min-width: calc(63 * var(--u)); justify-content: flex-end; }
+.study .tag .speed svg { width: calc(15 * var(--u)); height: calc(12 * var(--u)); }
+.study .says { padding: 0 calc(13 * var(--u)); font-size: calc(11 * var(--u)); line-height: calc(16 * var(--u)); text-transform: uppercase; }
+.study .says.t { top: calc(39 * var(--u)); } .study .says.b { bottom: calc(39 * var(--u)); }
+.study .says div { display: flex; justify-content: space-between; } .study .says em { display: none; }
+.study .says b { font-weight: 400; font-size: calc(12 * var(--u)); text-transform: none; }
+.study .quiet .name { opacity: .45; } .study .quiet .name::after { content: none; }
+.study:not(.one) .quiet + .says::after { content: "Silent"; color: var(--ac); }
+#what { position: absolute; left: 0; top: 0; height: calc(44 * var(--u)); padding: 0 calc(18 * var(--u)); font-size: calc(11.5 * var(--u)); white-space: pre; align-items: center; gap: calc(9 * var(--u)); }
+#what svg { width: 10px; height: 7px; fill: none; stroke: var(--ac); stroke-width: 2; }
+.one #what { display: flex; } body:not(.one) #what, .one .tag, .one .says { display: none; }
+.one .tag.on { display: flex; left: 0; right: 0; width: 100%; top: auto; bottom: calc(60 * var(--u)); height: calc(73 * var(--u)); }
+.one .tag.on button { height: calc(73 * var(--u)); }
+.one .tag.on .name { font-size: calc(var(--big, 64) * var(--u)); letter-spacing: -.065em; padding-left: calc(15 * var(--u)); }
+.one .tag.on .speed { font-size: calc(19 * var(--u)); padding-right: calc(18 * var(--u)); min-width: calc(107 * var(--u)); flex-wrap: wrap; align-content: center; row-gap: calc(7 * var(--u)); width: calc(107 * var(--u)); padding-left: 0; }
+.one .tag.on .speed svg { width: calc(22 * var(--u)); height: calc(17 * var(--u)); }
+.one .tag.on .speed small { display: block; width: 100%; text-align: right; font-size: calc(11.5 * var(--u)); letter-spacing: .14em; margin-right: -.14em; color: var(--sand); }
+.one .says.on { display: grid; grid-template-columns: 1fr 1fr; left: 0; width: 100%; top: auto; bottom: 0; padding: 0; }
+.one .says.on div { height: calc(60 * var(--u)); pointer-events: auto; touch-action: none; cursor: ew-resize; position: relative; align-items: flex-start; padding: calc(8 * var(--u)) calc(8 * var(--u)) 0 calc(18 * var(--u)); font-size: calc(12 * var(--u)); line-height: calc(22 * var(--u)); }
+.one .says.on div + div { padding: calc(8 * var(--u)) calc(18 * var(--u)) 0 calc(8 * var(--u)); }
+.one .says.on b { font-size: calc(16 * var(--u)); }
+.one .says.on div::before { content: ""; position: absolute; top: calc(38 * var(--u)); left: calc(18 * var(--u)); width: calc(174 * var(--u)); height: calc(2 * var(--u)); background: linear-gradient(90deg, var(--hue) calc(var(--at) * 1%), var(--rim) 0); }
+.one .says.on div::after { content: ""; position: absolute; top: calc(34 * var(--u)); left: calc(18 * var(--u)); width: calc(5 * var(--u)); height: calc(10 * var(--u)); margin-left: calc(-2.5 * var(--u)); background: var(--ac); transform: translateX(calc(var(--at) * 1.74 * var(--u))); }
+.one .says.on div + div::before, .one .says.on div + div::after { left: calc(8 * var(--u)); }
+.study #hub { width: calc(58 * var(--u)); height: calc(58 * var(--u)); margin: calc(-29 * var(--u)); left: var(--hx); top: var(--hy); }
+#hub canvas { display: none; } .study #hub canvas { display: block; width: 100%; height: 100%; }
+.study #bar { position: relative; grid-template-columns: 95fr 46fr 59fr 54fr 83fr 63fr; height: calc(68 * var(--u)); font-size: calc(12.2 * var(--u)); text-transform: uppercase; }
+.study #bar button { height: 100%; color: var(--pale); text-align: left; text-transform: inherit; }
+.study #view { display: flex; align-items: center; gap: calc(9 * var(--u)); padding-left: calc(18 * var(--u)); }
+#view svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); } #view .all, .one #view .near { display: none; } .one #view .all { display: block; }
+.study #bar #undo, .study #bar #fresh { text-align: center; } .study #bar #undo.off { color: var(--sand); }
+.study:not(.one) #beats { display: flex; gap: calc(3 * var(--u)); padding-left: calc(9 * var(--u)); } .one #beats { visibility: hidden; }
+#beats i { width: calc(6 * var(--u)); height: calc(14 * var(--u)); background: var(--rim); } #beats i.on { background: var(--ac); }
+.study #bar #song { font: 700 calc(11.6 * var(--u))/1.25 Grotesk, sans-serif; padding-left: calc(8 * var(--u)); }
+.study #song span { display: block; margin: 0; font: calc(11.4 * var(--u))/1.3 Draft, monospace; } .study #song span::after { content: " BPM"; }
+.study #stop span { display: none; } .study #stop::after { content: ""; display: block; margin-left: calc(21 * var(--u)); width: calc(17 * var(--u)); height: calc(18 * var(--u)); box-sizing: border-box; border: solid; border-width: 0 calc(6 * var(--u)); }
+.study #stop.still::after { border: 0; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+.study #word { border-radius: 0; background: var(--pale); color: var(--ground); padding: 9px 13px; }
+.study #sheet { font-size: 14px; } .study #sheet h2, .study #start strong, .study #start em { font-family: Grotesk, sans-serif; letter-spacing: -.045em; text-transform: uppercase; } .study #sheet h3 { font-weight: 400; font-size: 13px; }
+.study .set button, .study .row button, .study .slide, .study #levels div, .study #start em, .study #anew { border-radius: 0; }
+.study #levels div { font-size: 12px; } .study #start strong { font-size: calc(62 * var(--u)); letter-spacing: -.065em; } .study #start span { font-size: 16px; } .study #start em { background: var(--ac); }
 @media (prefers-reduced-motion: reduce) { #word { transition: none; } }
 </style>
 </head>
 <body>
+<header id="head"><b><svg viewBox="0 0 19 19" aria-hidden="true"><path d="M0 0H7.900L0 7.900ZM10.500 10.500H19L10.500 19ZM8.500 10.500V19L0 10.500ZM8.500 8.500H0L8.500 0ZM10.500 8.500V0L19 8.500Z"/></svg>QUARTERS</b><button id="look"><span></span><svg width="7" height="11" viewBox="0 0 7 11" aria-hidden="true"><path d="M1 1L5.500 5.500L1 10"/></svg></button></header>
 <div id="field">
   <canvas id="c" role="img" aria-label="Four squares, each with a dot that moves one part of the sound. Draw in a square and the move repeats."></canvas>
-  <button id="hub" aria-label="All four loops: tap to start them together, slide for faster or slower"></button>
+  <button id="what" class="study-only"><span></span><svg viewBox="0 0 10 7" aria-hidden="true"><path d="M1 1L5 5.500L9 1"/></svg></button>
+  <button id="hub" aria-label="All four loops: tap to start them together, slide for faster or slower"><canvas></canvas></button>
   <div id="word" role="status"></div>
   <section id="sheet" hidden></section>
   <button id="start"><strong>QUARTERS</strong><span>Draw in a square. Lift, and it goes round at a quarter of your speed.</span><em>Start</em></button>
   <button id="anew" hidden>Start fresh</button>
 </div>
-<nav id="bar"><button id="undo">Undo</button><button id="fresh" aria-label="Start fresh: everything as it came. Undo brings yours back">Fresh</button><button id="song" aria-expanded="false" aria-controls="sheet">Sound</button><button id="stop">Stop</button></nav>
+<nav id="bar"><button id="view" class="study-only"><svg class="near" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 6V1H6M10 15H15V10"/><path d="M5 5H11V11H5Z" fill="currentColor" stroke="none"/></svg><svg class="all" viewBox="0 0 16 16" aria-hidden="true"><path d="M1 1H7V7H1ZM9 1H15V7H9ZM1 9H7V15H1ZM9 9H15V15H9Z" fill="currentColor" stroke="none"/></svg><span></span></button><button id="undo">Undo</button><button id="fresh" aria-label="Start fresh: everything as it came. Undo brings yours back">Fresh</button><span id="beats" class="study-only" aria-hidden="true"><i></i><i></i><i></i><i></i></span><button id="song" aria-expanded="false" aria-controls="sheet">Sound</button><button id="stop"><span>Stop</span></button></nav>
 <script type="module">
 import { TEXTURES } from "./textures.js?b={{BUILD}}";
+import { LOOKS as STUDIES, clock, hueOf, lay as put_down, marks, over as overlay, paint as print, strip } from "./looks.js?b={{BUILD}}";
 const BUILD = "{{BUILD}}", KEY = "quarters-pocket";
 const $ = (id) => document.getElementById(id), field = $("field"), canvas = $("c"), g = canvas.getContext("2d"), sheet = $("sheet"), word = $("word");
 const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
 /* the firmware's own numbers: core.h's orders and values, app.c's dials, web.c's state of a pane */
 const DO = { UNDO: 2, ERASE: 3, DICE: 4, HOLD: 5, AT: 6, TOP: 7, SPEED: 8, WAY: 9, SIZE: 10, SMOOTH: 11, WHAT: 12, FIT: 13 };
 const T = { LID: 0, RING: 1, ROOM: 19, AGAIN: 20, LKICK: 21, TEMPO: 27, KEY: 28, GROOVE: 29 }, PANED = 27, D_SPEED = 100, D_THING = 106;
-const Q = { X: 0, Y: 1, LOOP: 2, HELD: 3, AT: 4, SPEED: 5, WAY: 6, SIZE: 7, SMOOTH: 8, WX: 9, WY: 10, PLACE: 11, LIT: 12, LASTS: 13, HAD: 14, MINE: 23 };
+const Q = { X: 0, Y: 1, LOOP: 2, HELD: 3, AT: 4, SPEED: 5, WAY: 6, SIZE: 7, SMOOTH: 8, WX: 9, WY: 10, PLACE: 11, LIT: 12, LASTS: 13, HAD: 14, MINE: 23 }, BARS = 108, WAITS = 172;
 const HUE = [[255, 176, 84], [255, 112, 92], [196, 214, 112], [200, 172, 255]], WAYS = ["Forward", "Backward", "To and fro", "In jumps"], SPEEDS = 13;
 const WAY = ["M2 7H16M11 2L16 7L11 12", "M16 7H2M7 2L2 7L7 12", "M2 7H16M12 3L16 7L12 11M6 3L2 7L6 11", "M2 11Q5 1 8 11Q11 1 14 8M10.500 7.500L14.500 9L16 4.500"];
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)), rgb = (i, a = 1) => `rgba(${HUE[i]},${a})`;
@@ -97,6 +161,29 @@ const pane = (i) => st.subarray(8 + 24 * i, 32 + 24 * i);
 const call = (...c) => { if (node) node.port.postMessage([c]); };
 const act = (...c) => { call(...c); if (since !== null) since++; clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 1200); };   // something worth keeping was done
 const order = (what, a = 0, b = 0) => act("ph_do", what, a, b);
+
+/* ---- the look: one of three after lf1m's redesign (looks.js), or the textures. The three also have one square up close */
+const VIEWS = ["index", "surface", "vector", "texture"];
+let look = VIEWS.includes(kept.look) ? kept.look : "vector", one = kept.one ?? null;      // one: the square that is up close
+const study = () => look !== "texture";
+function wear(name, close = one) {
+  look = kept.look = name;
+  one = kept.one = study() ? close : one;
+  keep();
+  const L = STUDIES[look], b = document.body, set = (k, v) => (v ? b.style.setProperty(k, v) : b.style.removeProperty(k));
+  b.classList.toggle("study", study()); b.classList.toggle("one", study() && one !== null);
+  for (const [k, v] of Object.entries({ "--ground": L?.bg, "--pale": L?.fg, "--sand": L?.lo, "--up": L?.up, "--key": L?.key, "--fill": L?.faint, "--rim": L?.faint, "--ac": L?.ac, "--hue": L?.ac, "--veil": L && L.bg + "c4" })) set(k, v);
+  document.documentElement.style.background = L?.bg ?? ""; document.documentElement.style.colorScheme = L?.light ? "light" : "dark";
+  document.querySelector("meta[name=theme-color]").content = L?.bg ?? "#0b090c";
+  $("look").firstChild.textContent = `0${VIEWS.indexOf(look) + 1}  /  ${look.toUpperCase()}`;
+  $("look").ariaLabel = `The look: ${look}. Tap for the next one`;
+  $("view").lastChild.textContent = one === null ? "Focus" : "4 pads";
+  $("view").ariaLabel = one === null ? "One square up close" : "All four squares";
+  if (L && one !== null) { $("what").firstChild.textContent = `Q.0${one + 1}   /   ${look === "surface" ? "MESH" : L.art[one]}`; $("what").ariaLabel = `Square ${one + 1}: choose what it moves`; }
+  fine = study() ? 3 : 2; slow = 0; refit = true;
+  if (open !== null) openSheet(null);
+  dress();
+}
 
 /* ---- the picture */
 /* a texture lies in every square and moves with it: it gathers where the dot is, and heaves when that square's sound does. It lies flat
@@ -168,16 +255,25 @@ let W = 0, H = 0, now = 0;
 const show = [0, 1, 2, 3].map(() => ({ x: .5, y: .5, lit: 0, tail: [], drawn: [], line: 0, dot: 1, touched: 0 }));
 function box(i) {                                          // where a pane's 0..1 goes: clear of its words
   const x = (i & 1) * W / 2, y = (i >> 1) * H / 2;
+  if (study()) {                                            // the redesign's own measures
+    const u = W / 400, top = one === null ? 0 : H - 133 * u, w = one === null ? Math.min(182 * u, H / 2 - 88 * u) : Math.min(360 * u, top - 53 * u);
+    return one === null ? { x: x + 100 * u - w / 2, y: y + H / 4 + (i < 2 ? 30 : -30) * u - w / 2, w, h: w } : { x: 200 * u - w / 2, y: 38 * u + (top - 38 * u - w) / 2, w, h: w };
+  }
   return { x: x + 18, y: y + (i < 2 ? 86 : 18), w: W / 2 - 36, h: H / 2 - 104 };
 }
-let fine = 2;                                               // canvas points to a point of the page: the words are not on it, so two are plenty
+function paneAt(x, y) { return study() && one !== null ? (y < H - 133 * W / 400 ? one : -1) : (x > W / 2 ? 1 : 0) + (y > H / 2 ? 2 : 0); }
+let fine = 2, refit = true;                                               // canvas points to a point of the page: the words are not on it, so two are plenty
 function fit() {
+  refit = false;
+  if (study()) { const b = document.body, p = getComputedStyle(b), w = b.clientWidth - parseFloat(p.paddingLeft) - parseFloat(p.paddingRight), h = b.clientHeight - parseFloat(p.paddingTop) - parseFloat(p.paddingBottom); b.style.setProperty("--u", `${Math.min(w, h / 1.44) / 400}px`); }
   const r = field.getBoundingClientRect(), d = Math.min(fine, devicePixelRatio || 1);
   W = r.width; H = r.height;
+  field.style.setProperty("--hx", one === null ? "50%" : `${W * .57}px`); field.style.setProperty("--hy", one === null ? "50%" : `${H + 34 * W / 400}px`);
   canvas.width = Math.round(W * d); canvas.height = Math.round(H * d);
   g.setTransform(d, 0, 0, d, 0, 0);
 }
-new ResizeObserver(fit).observe(field);
+const resized = new ResizeObserver(() => { refit = true; });       // (done as the next picture is drawn: cleared by itself, it would show for a moment)
+resized.observe(field); resized.observe(document.body);
 function stroke(pts, width, style) {
   if (pts.length < 2) return;
   g.beginPath(); g.moveTo(...pts[0]);
@@ -188,32 +284,41 @@ function disc(x, y, r, fill) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle 
 let hubLit = 0, slow = 0;
 function draw(t) {
   requestAnimationFrame(draw);
-  if (!st || !W || document.hidden) return;
+  if (document.hidden) return;
+  if (refit) fit();
+  if (!st || !W) return;
   const dt = Math.min(.1, (t - now) / 1000 || 0), near = 1 - Math.exp(-dt * 28);
   now = t;
   slow += (dt - slow) * .01;
   if (slow > .042 && fine > 1 && playing) { fine -= .5; slow = 0; fit(); }     // a phone that can't keep up gets a coarser picture, never a stuttering one
+  for (let i = 0; i < 4; i++) {                              // where everything is
+    const q = pane(i), s = show[i], h = hands[i], live = h.mode === "draw";
+    s.lit = Math.max(q[Q.LIT] * .9, s.lit - dt * 4);
+    s.x += (q[Q.X] - s.x) * near; s.y += (q[Q.Y] - s.y) * near;
+    if (live || h.mode === "place") { s.x = h.x; s.y = h.y; }                // the dot is under the finger, not behind it
+    s.tail.push([s.x, s.y, t]);
+    while (s.tail[0][2] < t - 900) s.tail.shift();
+    s.line = live ? 1 : h.mode ? Math.min(1, s.line + dt * 8) : Math.max(0, s.line - dt / 1.3);             // the line is there while a finger is, then the picture has it
+    if (h.mode || h.on.size || !playing) s.touched = t;      // the dot is there for a finger; left alone it goes, and the colors say where the loop is
+    s.dot = t - s.touched > AWAY && q[Q.LOOP] && !q[Q.HELD] ? Math.max(0, s.dot - dt / 1.6) : Math.min(1, s.dot + dt * 6);
+  }
+  hubLit = Math.max(st[7], hubLit - dt * 5);
   g.lineCap = g.lineJoin = "round";
+  if (study()) { studied(t, dt); return; }
   g.fillStyle = "#0b090c"; g.fillRect(0, 0, W, H);
   for (let i = 0; i < 4; i++) {
     const q = pane(i), s = show[i], b = box(i), h = hands[i], live = h.mode === "draw", X = (i & 1) * W / 2, Y = (i >> 1) * H / 2;
     const px = (x, y) => [b.x + b.w * x, b.y + b.h * (1 - y)];
-    s.lit = Math.max(q[Q.LIT] * .9, s.lit - dt * 4);
-    s.x += (q[Q.X] - s.x) * near; s.y += (q[Q.Y] - s.y) * near;
-    if (live || h.mode === "place") { s.x = h.x; s.y = h.y; }                // the dot is under the finger, not behind it
     const ground = .075 + .05 * clamp(s.lit) + (live ? .05 : 0) + (open === i ? .06 : 0);
     g.fillStyle = mix(i, ground);
     g.fillRect(X + (i & 1 ? 1 : 0), Y + (i > 1 ? 1 : 0), W / 2 - 1, H / 2 - 1);
     const at = px(s.x, s.y), still = q[Q.HELD] || st[3], path = line[i];
-    s.tail.push([s.x, s.y, t]);
-    while (s.tail[0][2] < t - 900) s.tail.shift();
     const loop = [], tail = [], bare = !TEXTURES[lookOf(i)];
     if (live) for (const p of s.drawn) loop.push(px(...p));
     else if (q[Q.LOOP] && path) for (let k = 0; k < path.length; k += 2) loop.push(px(path[k], path[k + 1]));
     if (!live && q[Q.LOOP] && s.tail.some((p) => Math.hypot(p[0] - s.x, p[1] - s.y) > .004)) for (const [x, y, then] of s.tail) tail.push([...px(x, y), 1 - (t - then) / 900]);   // where it has just been
     const hair = /ripple|cubo/.test(lookOf(i)) ? .2 : 0, inks = loop.length > 1 ? times(i, s, X, Y, loop, live ? t : path, (still ? .42 : .56) + hair) : null;   // (hairlines need more)
     weave(i, s, X, Y, at, dt, ground, st[3] || st[104 + i] ? (live ? .8 : 0) : live ? 1 : calm.matches ? .6 : .35 + .65 * clamp(s.lit), loop, tail, inks);
-    s.line = live ? 1 : h.mode ? Math.min(1, s.line + dt * 8) : Math.max(0, s.line - dt / 1.3);             // the line is there while a finger is, then the texture has it
     const seen = bare ? 1 : live ? 1 : s.line * s.line * (3 - 2 * s.line);
     if (seen > .004) {
       if (bare && inks) lay(inks, X, Y, 1);
@@ -221,9 +326,6 @@ function draw(t) {
       stroke(loop, 12, bare && inks && !live ? inks[1] : rgb(i, .6 * seen));
       if (!bare || !live) for (let k = 1; k < tail.length; k++) if (Math.hypot(tail[k][0] - tail[k - 1][0], tail[k][1] - tail[k - 1][1]) >= .2) stroke([tail[k - 1].slice(0, 2), tail[k].slice(0, 2)], 3 + 9 * tail[k][2], bare && inks ? inks[0] : rgb(i, tail[k][2] * .8 * seen));
     }
-    if (h.mode || h.on.size || !playing) s.touched = t;      // the dot is there for a finger; left alone it goes, and the colors say where the loop is
-    const away = t - s.touched > AWAY && q[Q.LOOP] && !q[Q.HELD];
-    s.dot = away ? Math.max(0, s.dot - dt / 1.6) : Math.min(1, s.dot + dt * 6);
     if (h.mode === "catch") { g.beginPath(); g.arc(...at, 46, 0, 7); g.lineWidth = 3; g.strokeStyle = rgb(i); g.stroke(); }
     g.globalAlpha = s.dot;
     if (q[Q.HELD] && !live && h.mode !== "catch") { disc(...at, 14, "#0b090c"); g.beginPath(); g.arc(...at, 12, 0, 7); g.lineWidth = 4; g.strokeStyle = rgb(i); g.stroke(); }
@@ -232,7 +334,6 @@ function draw(t) {
     if (playing && !q[Q.LOOP] && !live && !kept.done["draw"]) { g.fillStyle = rgb(i, .85); g.font = "600 17px Q, sans-serif"; g.textAlign = "center"; g.fillText("Draw here", b.x + b.w / 2, b.y + b.h * .3); }
   }
   /* the middle: the bar going round, and the kick */
-  hubLit = Math.max(st[7], hubLit - dt * 5);
   const cx = W / 2 + clamp(hub.dx, -W * .3, W * .3), cy = H / 2;
   if (hub.dx) { g.fillStyle = "#0b090c"; g.beginPath(); g.roundRect(Math.min(W / 2, cx) - 6, cy - 6, Math.abs(cx - W / 2) + 12, 12, 6); g.fill(); }
   disc(cx, cy, 34, "#0b090c");
@@ -242,28 +343,77 @@ function draw(t) {
   }
   disc(cx, cy, 7 + 11 * clamp(hubLit), "#fff2de");
 }
-requestAnimationFrame(draw);
+/* one of the three looks. The drawings are heavy, so of four squares two are drawn at a time; the line and the dot are on every picture */
+const dial = $("hub").firstChild, dg = dial.getContext("2d");
+let beats = 0, odd = 0, dialed = "";
+function studied(t, dt) {
+  const L = STUDIES[look], u = W / 400, all = one === null, d = canvas.width / W;
+  if (!st[3] && !calm.matches) beats += dt * st[6] / 60;
+  odd ^= 1;
+  g.fillStyle = L.bg; g.fillRect(0, 0, W, H);
+  if (all) { g.fillStyle = L.faint; g.fillRect(W / 2 - .5, 0, 1, H); g.fillRect(0, H / 2 - .5, W, 1); }
+  for (let i = 0; i < 4; i++) {
+    if (!all && i !== one) continue;
+    const q = pane(i), s = show[i], b = box(i), h = hands[i], live = h.mode === "draw", loop = live || !!q[Q.LOOP] && !!line[i], lit = clamp(s.lit) * (calm.matches ? .4 : 1);
+    if (loop && !live && s.of !== line[i]) { s.of = line[i]; s.pts = []; for (let k = 0; k < s.of.length; k += 2) s.pts.push([s.of[k], s.of[k + 1]]); }
+    const moving = s.tail.some((p) => Math.hypot(p[0] - s.x, p[1] - s.y) > .004);
+    const p = { x: s.x, y: s.y, loop, pts: live ? s.drawn : loop ? s.pts : [[s.x, s.y]], key: live ? `${s.takes} ${s.drawn.length}` : loop ? s.pts : `${s.x.toFixed(2)} ${s.y.toFixed(2)}`,
+      held: q[Q.HELD] && !live, caught: h.mode === "catch", line: s.line * s.line * (3 - 2 * s.line), dot: s.dot, s: lit, tail: moving ? s.tail.filter((_, k) => k % 3 === 0).map(([x, y, then]) => [x, y, 1 - (t - then) / 900]) : [] };
+    if (live && all || (all ? i & 1 : 0) === odd || s.seen !== look + one) { s.seen = look + one; print(look, i, p, lit, all, beats, Math.round(b.w * Math.min(d, 2.5))); }
+    if (!all) { marks(g, look, i, u, b.x, b.y, b.w); strip(g, look, u, 382 * u, 21 * u, Array.from(st.subarray(BARS + 16 * i, BARS + 16 + 16 * i)), st[2]); }
+    put_down(g, i, b.x, b.y, b.w);
+    g.save(); g.beginPath(); g.rect(all ? (i & 1) * W / 2 : 0, all ? (i >> 1) * H / 2 : 0, all ? W / 2 : W, all ? H / 2 : H); g.clip(); g.translate(b.x, b.y); g.scale(b.w / 360, b.w / 360); overlay(g, look, i, p, all); g.restore();
+    if (playing && !q[Q.LOOP] && !live && !kept.done.draw) { const m = 12 * u, w = 84 * u; g.fillStyle = L.fg; g.fillRect(b.x + b.w / 2 - w / 2, b.y + b.h * .2, w, 2 * m); g.fillStyle = L.bg; g.font = `${m}px Draft, monospace`; g.textAlign = "center"; g.fillText("DRAW HERE", b.x + b.w / 2, b.y + b.h * .2 + 1.35 * m); }
+    if (!all) [s.x, s.y].forEach((v, a) => { const at = (100 * clamp(v)).toFixed(1), e = tags[i].bars[a]; if (e.at !== at) { e.at = at; e.style.setProperty("--at", at); } });
+  }
+  const sig = `${look} ${st[2]} ${Math.round(hubLit * 12)} ${st[WAITS]} ${W} ${d}`;
+  if (sig !== dialed) {                                      // the clock in the middle, or in the bar
+    dialed = sig;
+    dial.width = dial.height = Math.round(58 * u * d); dg.setTransform(u * d, 0, 0, u * d, dial.width / 2, dial.width / 2);
+    clock(dg, look, all ? 29 : 24, st[2], hubLit, st[WAITS]);
+    [...$("beats").children].forEach((e, k) => e.classList.toggle("on", k === st[2] >> 2));
+  }
+  const pull = hub.dx ? `translateX(${clamp(hub.dx, -W * .3, W * .3)}px)` : "";
+  if (dial.style.transform !== pull) dial.style.transform = pull;
+}
 
 /* ---- the words on it */
 const tags = [0, 1, 2, 3].map((i) => {
   const d = el("div", "", { className: "tag" }), n = el("button", "", { className: "name" }), s = el("button", "", { className: "speed" }), w = el("div", "", { className: "says" });
-  const side = i < 2 ? "top" : "bottom", x = i & 1 ? "right" : "left";
-  d.style = `--hue:${rgb(i)};${side}:0;${x}:0`; w.style = `${side}:42px;${x}:0`;
-  s.innerHTML = '<svg viewBox="0 0 18 14" aria-hidden="true"><path/></svg><span></span>';
-  w.innerHTML = "<div>across: <span></span> <b></b></div><div>up: <span></span> <b></b></div>";
+  for (const e of [d, w]) e.classList.add(i < 2 ? "t" : "b", i & 1 ? "r" : "l");
+  s.innerHTML = '<svg viewBox="0 0 18 14" aria-hidden="true"><path/></svg><span></span><small></small>';
+  w.innerHTML = "<div><em>across: </em><span></span> <b></b></div><div><em>up: </em><span></span> <b></b></div>";
   d.append(n, s); field.insertBefore(d, $("hub")); field.insertBefore(w, $("hub"));
-  n.onclick = () => openSheet(open === i ? null : i);
-  return { n, s, w: w.querySelectorAll("span, b"), path: s.querySelector("path"), num: s.querySelector("span") };
+  n.onclick = () => { if (study()) { wear(look, one === null ? i : (i + 1) % 4); did("name"); } else openSheet(open === i ? null : i); };
+  return { d, box: w, bars: [...w.children], n, s, small: s.querySelector("small"), w: w.querySelectorAll("span, b"), path: s.querySelector("path"), num: s.querySelector("span") };
 });
 const put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
 const speedOf = (s) => own.text(4, D_SPEED, s).replace("X", "×");
 let song = "";
+function dress() {                                          // the words in a look's colors and sizes
+  tags.forEach((t, i) => {
+    for (const e of [t.d, t.box]) { e.style.setProperty("--hue", study() ? hueOf(look, i) : rgb(i)); e.classList.toggle("on", i === one); }
+    t.sized = "";
+  });
+  song = "";
+  if (st) write();
+}
+document.fonts?.ready.then(() => dress());
+function sizeName(t, name) {                                // as large as the redesign has it, or as large as there is room for
+  if (!study() || t.sized === name) return;
+  t.sized = name;
+  g.save(); g.font = "700 100px Grotesk, sans-serif"; const w = g.measureText(name.toUpperCase()).width - 5.5 * name.length; g.restore();
+  t.d.style.setProperty("--fs", Math.min(21, 118 / w * 100)); t.d.style.setProperty("--big", Math.min(64, 268 / w * 100));
+}
 function write() {
   tags.forEach((t, i) => {
     const q = pane(i), [name, ax, vx, ay, vy] = says[i];
-    put(t.n, soft(name || "")); t.n.ariaLabel = `Square ${i + 1}, ${soft(name || "")}: choose what it moves`;
+    put(t.n, soft(name || "")); sizeName(t, name || "");
+    t.n.ariaLabel = `Square ${i + 1}, ${soft(name || "")}: ${!study() ? "choose what it moves" : one === null ? "see it up close" : "go to the next one"}`;
     [ax, vx, ay, vy].forEach((v, k) => put(t.w[k], k & 1 ? soft(v || "") : (v || "").toLowerCase()));
     t.s.hidden = !q[Q.LOOP]; t.n.parentNode.classList.toggle("quiet", !!st[104 + i]);
+    put(t.small, st[104 + i] ? "SILENT" : q[Q.HELD] ? "HOLD" : "LOOP");
+    if (i === one && study()) t.bars.forEach((b, a) => { const v = `${ax && (a ? ay : ax)}, ${soft((a ? vy : vx) || "")}`; if (b.ariaValueText !== v) { b.ariaValueText = v; b.ariaValueNow = Math.round(100 * q[a]); } });
     const s = t.want ?? q[Q.SPEED];
     put(t.num, speedOf(s)); t.path.setAttribute("d", WAY[q[Q.WAY]]);
     const l = `Speed ${speedOf(s)}, ${WAYS[q[Q.WAY]].toLowerCase()}. Slide for faster or slower, tap for another way round`;
@@ -271,18 +421,21 @@ function write() {
   });
   const s = `${soft(own.text(6, st[5]))}<span>${Math.round(st[6])}</span>`;
   if (s !== song) $("song").innerHTML = song = s;
-  put($("stop"), playing && !st[3] ? "Stop" : "Play");
+  const going = playing && !st[3];
+  put($("stop").firstChild, going ? "Stop" : "Play"); $("stop").ariaLabel = going ? "Stop" : "Play"; $("stop").classList.toggle("still", !going);
+  $("undo").classList.toggle("off", !kept.before && ![0, 1, 2, 3].some((i) => pane(i)[Q.HAD]));
 }
 let wordTimer = 0, hintTimer = 0;
 function say(t, ms = 2600) { put(word, t); word.classList.add("on"); clearTimeout(wordTimer); wordTimer = setTimeout(() => word.classList.remove("on"), ms); hintLater(); }
 /* one thing a hand has not tried yet, when it has been quiet for a while; then never again */
 const HINTS = [["tap", "Tap a square: its loop waits. Again: it goes on"], ["two", "Two fingers in a square: move its loop, or stretch it"], ["speed", "Slide a square's speed sideways"],
-  ["catch", "Press on a loop and stay: you've caught it. Drag it along"], ["name", "Tap a square's name to put another sound in it"], ["hub", "Tap the middle: all four start over together"]];
+  ["catch", "Press on a loop and stay: you've caught it. Drag it along"], ["name", "Tap a square's name to put another sound in it", () => !study()], ["name", "Tap a name: that square up close", study],
+  ["what", "Tap the line on top: another sound in this square", () => study() && one !== null], ["look", "Tap the look's name, top right: there are four"], ["hub", "Tap the clock: all four start over together"]];
 function did(k) { if (!kept.done[k]) { kept.done[k] = 1; keep(); } hintLater(); }
 function hintLater() {
   clearTimeout(hintTimer);
   hintTimer = setTimeout(() => {
-    const h = HINTS.find(([k]) => !kept.done[k]);
+    const h = HINTS.find(([k, , when]) => !kept.done[k] && (!when || when()));
     if (h && playing && kept.done.draw && open === null && !hands.some((x) => x.mode)) say(h[1], 5000);
   }, 9000);
 }
@@ -292,7 +445,7 @@ const hands = [0, 1, 2, 3].map(() => ({ mode: "", on: new Map(), x: 0, y: 0 }));
 const spot = (i, x, y) => { const r = field.getBoundingClientRect(), b = box(i); return [clamp((x - r.left - b.x) / b.w), clamp(1 - (y - r.top - b.y) / b.h)]; };
 function begin(i, h, p) {
   h.mode = "draw"; h.last = 1;
-  show[i].drawn = [];
+  show[i].drawn = []; show[i].takes = (show[i].takes || 0) + 1;
   trace(i, h, p, 1);
 }
 function trace(i, h, p, first = 0) {
@@ -316,7 +469,8 @@ function down(e) {
   newest = null;
   if (!playing || moving || e.button) return;               // (moving: what is there is just being put aside, for Undo)
   newest = e;
-  const r = field.getBoundingClientRect(), i = (e.clientX - r.left > W / 2 ? 1 : 0) + (e.clientY - r.top > H / 2 ? 2 : 0), h = hands[i], p = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
+  const r = field.getBoundingClientRect(), i = paneAt(e.clientX - r.left, e.clientY - r.top), h = hands[i], p = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
+  if (!h) return;
   if (h.on.size > 1) return;
   canvas.setPointerCapture(e.pointerId);
   h.on.set(e.pointerId, p);
@@ -426,6 +580,20 @@ tags.forEach((t, i) => {
     tap: () => { const w = (pane(i)[Q.WAY] + 1) % 4; order(DO.WAY, i, w); say(`${soft(says[i][0])}: ${WAYS[w].toLowerCase()}`); } });
   t.s.addEventListener("keydown", (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) order(DO.SPEED, i, clamp(pane(i)[Q.SPEED] + d, 0, SPEEDS - 1)); });
 });
+/* up close, the two values: a bar takes the whole loop along, as two fingers do; without a loop, the dot */
+tags.forEach((t, i) => t.bars.forEach((b, a) => {
+  let id = null, at = 0;
+  const go = (v) => { v = clamp(v); const q = pane(i); if (q[Q.LOOP]) act("ph_move", i, a ? 0 : v - at, a ? v - at : 0); else act("ph_place", i, a ? q[Q.X] : v, a ? v : q[Q.Y]); at = v; };
+  const where = (e) => { const r = b.getBoundingClientRect(), u = W / 400; return (e.clientX - r.left - (a ? 8 : 18) * u) / (174 * u); };
+  Object.assign(b, { tabIndex: 0, role: "slider", ariaLabel: a ? "Up and down" : "Left and right", ariaValueMin: 0, ariaValueMax: 100 });
+  b.addEventListener("pointerdown", (e) => { if (e.button || !playing || id !== null) return; b.setPointerCapture(id = e.pointerId); at = pane(i)[a]; go(where(e)); });
+  b.addEventListener("pointermove", (e) => { if (e.pointerId === id) go(where(e)); });
+  for (const n of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(n, (e) => { if (e.pointerId === id) { id = null; hintLater(); } });
+  b.addEventListener("keydown", (e) => { const s = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (s && playing) { e.preventDefault(); at = pane(i)[a]; go(at + .05 * s); } });
+}));
+$("look").onclick = () => { gone(); wear(VIEWS[(VIEWS.indexOf(look) + 1) % 4]); did("look"); };
+$("view").onclick = () => { gone(); if (one === null) wear(look, kept.near ?? 0); else { kept.near = one; wear(look, null); } };
+$("what").onclick = () => { if (playing) openSheet(open === one ? null : one); };
 const hub = { dx: 0, was: null, by: 0 };
 slides($("hub"), {
   start: () => { hub.was = [0, 1, 2, 3].map((i) => pane(i)[Q.SPEED]); hub.by = 0; },
@@ -446,11 +614,11 @@ function openSheet(which) {
   sheet.hidden = which === null;
   $("song").ariaExpanded = which === "sound";
   if (which === null) { word.classList.remove("up"); return; }
-  const top = which === 2 || which === 3;
-  sheet.style = `${top ? "top" : "bottom"}:0;--hue:${which === "sound" ? "#fff2de" : rgb(which)}`;
+  const top = (which === 2 || which === 3) && !(study() && one !== null);
+  sheet.style = `${top ? "top" : "bottom"}:0;--hue:${study() ? STUDIES[look].pads?.[which] ?? STUDIES[look].ac : which === "sound" ? "#fff2de" : rgb(which)}`;
   sheet.scrollTop = 0;
   word.classList.toggle("up", !top);
-  if (which !== "sound") did("name");
+  if (which !== "sound") did(study() ? "what" : "name");
   fill();
 }
 function pressed(b, on) { b.ariaPressed = on; return b; }
@@ -481,8 +649,9 @@ function fill() {
   const across = one(0), upward = one(1), loop = group("Its loop", "set");
   loop.append(el("button", "Draw one for me", { className: "plain", onclick: () => { order(DO.DICE, i); say("A loop from the machine. Undo brings yours back"); } }),
     el("button", "Let go of it", { className: "plain", onclick: () => { order(DO.ERASE, i); say("The loop is gone, the dot stays"); } }));
-  const looks = group("Its texture", "set"), names = ["", ...Object.keys(TEXTURES)];
+  const looks = group(study() ? "" : "Its texture", "set"), names = ["", ...Object.keys(TEXTURES)];
   for (const n of names) looks.append(el("button", n ? soft(n) : "Plain", { onclick: () => { kept.looks = [0, 1, 2, 3].map(lookOf); kept.looks[i] = n; keep(); if (since !== null) since++; sheet.looks(); } }));
+  looks.hidden = study();
   (sheet.looks = () => [...looks.children].forEach((b, k) => pressed(b, names[k] === lookOf(i))))();
   sheet.append(slider("Smooth", D_SPEED + 3, () => pane(i)[Q.SMOOTH], (v) => order(DO.SMOOTH, i, v)));
   let was = "";
@@ -519,8 +688,11 @@ function fillSound() {
   sheet.append(el("h3", "The four loops"), fit, el("h3", "What fingers do"));
   const ul = el("ul");
   for (const [a, b] of [["Draw in a square", "lift, and it goes round. Two thumbs in two squares make one take"], ["Tap", "the loop waits, or goes on"], ["Press and stay", "you've caught it; drag it along its line"], ["Two fingers", "move the loop, stretch it"],
-    ["The speed", "slide it; tap it for backward, to and fro, jumps"], ["The middle", "tap: all start over together. Slide: all faster, all slower"]]) { const li = el("li"); li.append(el("b", a), `: ${b}`); ul.append(li); }
+    ["The speed", "slide it; tap it for backward, to and fro, jumps"], ["The clock in the middle", "tap: all start over together. Slide: all faster, all slower"]]) { const li = el("li"); li.append(el("b", a), `: ${b}`); ul.append(li); }
   sheet.append(ul);
+  const worn = el("div", "", { className: "set", role: "group", ariaLabel: "Look" });
+  for (const v of VIEWS) worn.append(pressed(el("button", soft(v), { onclick: () => { wear(v); did("look"); } }), v === look));
+  sheet.append(el("h3", "The look"), worn);
   const by = el("div", ""); by.innerHTML = '<a href="https://textures.dev" target="_blank" rel="noopener">The textures are from Textures</a>'; sheet.append(by);
   const fresh = el("div", "", { className: "set" }), end = el("div");
   fresh.style.marginTop = "14px";
@@ -599,6 +771,9 @@ wasm.then((mod) => {
     requestAnimationFrame(before);
   })();
 }).catch((e) => { console.error(e); $("start").querySelector("span").textContent = "It didn't load. Check the connection and open it again."; });
+
+wear(look);
+requestAnimationFrame(draw);
 
 let lock = null;
 const awake = async () => { try { lock = await navigator.wakeLock?.request("screen"); } catch { /* the phone would rather sleep */ } };
