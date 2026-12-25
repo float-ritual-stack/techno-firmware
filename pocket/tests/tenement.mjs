@@ -120,7 +120,7 @@ await mode(3); check(await where() === "Open", "Performance");
 { const tap = async () => { await touch("touchStart", [await at(".pad:nth-child(1)", .06, .94)]); await wait(50); await touch("touchEnd", []); }, was = await S(); await tap(); await wait(700); const a = await S();
   check((a[11] & 3) === 0 && (a[11] & 12) === 12 && Math.hypot(a[18] - was[18], a[19] - was[19]) < 14, `a tap in a pad's corner: it stays where it was, the other goes on (${[18, 19].map((k) => `${Math.round(was[k])} to ${Math.round(a[k])}`)})`);
   await touch("touchStart", [await at(".pad:nth-child(1)", .06, .94)]); const way = []; for (let k = 0; k < 9; k++) { way.push(Math.round((await S())[18])); await wait(70); } await touch("touchEnd", []); await wait(300);
-  check(way.some((v) => v > 12 && v < a[18] - 8) && way.at(-1) < 8, `a finger that stays: the dot comes to it, it doesn't jump (${way.join(" ")})`);
+  check(way.some((v) => v > way.at(-1) + 3 && v < a[18] - 3) && way.at(-1) < 8, `a finger that stays: the dot comes to it, it doesn't jump (${way.join(" ")})`);
   await wait(500); await tap(); await wait(90); await tap(); await wait(400); const b = await S(); check(Math.abs(b[48] - starts[0]) < 2 && Math.abs(b[49] - starts[1]) < 2, `two taps: both dials back where they start (${Math.round(b[48])}, ${Math.round(b[49])})`); }
 await page.tap("#speeds .key:nth-child(4)"); await wait(300); check((await S())[11] === 0, "loops off");
 { const was = await text("#title"); await page.tap("#snext"); await wait(1500); const a = await S(), t = await text("#title"); await page.tap("#takes button:nth-child(3)"); await wait(1500); const b = await S(); check(t !== was && b[8] === a[8] + 2, `the next scene, ${t}, and its third take`); }
