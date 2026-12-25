@@ -47,7 +47,10 @@ typedef struct { tn_sound s[KL_N]; int16_t bpm, key, swing, room, echo, lid, rin
 
 /* the fields of a sound, for tn_do(O_FIELD) and the dials */
 enum { F_V0, F_ATTACK = K_PROPS, F_HOLD, F_FADE, F_FLOOR, F_RATE, F_DEPTH, F_SHAPE, F_TO, F_LEVEL, F_TURN, F_LOOP, F_TRIM, F_N };
-enum { TO_TONE, TO_PUSH, TO_LENGTH, TO_LEVEL, TO_PITCH, TO_N };
+enum { TO_TONE, TO_PUSH, TO_LENGTH, TO_LEVEL, TO_PITCH, TO_N };   /* what an LFO moves, as the takes have it; TO_N + a prop: that one of the voice's */
+/* F_TO as a dial: the voice's own props in their order, then LEVEL. How many there are, and the name of one */
+int tn_tos(int voice);
+const char *tn_to_name(int voice, int at);
 enum { SH_SINE, SH_FALLS, SH_RISES, SH_STEPS, SH_WANDERS, SH_SQUARE, SH_N };
 #define TN_RATES 10
 extern const uint8_t TN_RATE[TN_RATES];  /* 16ths */
@@ -105,7 +108,7 @@ struct sk_core {
     uint8_t owns, owns_env, owns_lfo;
     int16_t p[SK_DEEP];                  /* the dials that are not the take's (the first eight) */
     volatile uint8_t state, stopped, had, picked;
-    uint8_t held, mute, alone, soon;     /* bits: keys held; sounds off; the one that is alone + 1; something changes at the next line */
+    uint8_t held, mute, alone, soon;     /* bits: keys held; sounds off; the one that is alone + 1 (SOLO: it goes along with what NOODLE has in hand); something changes at the next line */
     int16_t land;                        /* a take on its way, or -1 */
     float bpm_to;                        /* a tempo on its way, or 0 */
     float hold[TN_HOLDS], push[4], sway[4], dial[4], shown[KL_N][K_PROPS], lfo[KL_N];   /* how far each has come; the dials as heard */
@@ -132,7 +135,7 @@ enum {
     O_CUT, O_ENV, O_LFO, O_PHRASE,       /* a preset for the picked one: a. From 100 on: a person's own */
     O_STEP,                              /* step a of its pattern, on or off */
     O_NOTE,                              /* the picked one played by hand: a, semitones */
-    O_MUTE, O_ALONE, O_ALL,              /* sound a off or on; alone or not; all back */
+    O_MUTE, O_ALONE, O_ALL,              /* sound a off or on (while one is alone: all are back); alone, b 1, or not, 2, or the other, 0; all back */
     O_HOLD,                              /* key a: b down */
     O_UNDO, O_STOP,                      /* ; b 1 stop, 0 start */
     O_MIDDLE,                            /* dial a back to 50 */
@@ -146,7 +149,9 @@ void tn_do(sk_core *c, int what, int a, int b);
 int tn_presets(const sk_core *c, int engine, uint8_t *list);   /* all of a voice's, in their order; list holds TN_MANY */
 int tn_preset_is(const sk_core *c, const tn_sound *s);         /* the one it is now, or -1: bent by hand */
 int tn_field(const tn_sound *s, int f);
+void tn_ends(const tn_sound *s, int f, int *lo, int *hi);   /* the least and the most it can be */
 const k_prop *tn_prop(const tn_sound *s, int i);
+const k_prop *tn_prop_of(int voice, int i);
 int tn_role(int voice, int to);          /* the prop that is a voice's TONE, PUSH or LENGTH; -1 - prop: by semitones */
 int tn_env_is(const tn_sound *s);        /* which preset it is, or -1 */
 int tn_lfo_is(const tn_sound *s);

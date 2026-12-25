@@ -37,7 +37,7 @@ const where = () => text("#state span");
 let s = await S();
 check(await where() === "Roams", `it opens in Generative, moving by itself (${await where()})`);
 { await page.tap("#cells button:nth-child(2)"); await wait(200); const a = await S(); await page.tap("#cells button:nth-child(2)"); await wait(200); const b = await S(); check(a[4] === 2 && b[4] === 0, "a tap on a sound: off, and back"); }
-{ await touch("touchStart", [await at("#cells button:nth-child(5)")]); await wait(600); const a = await S(); await touch("touchEnd", []); await wait(200); const b = await S(); check(a[5] === 5 && b[5] === 0, "press and stay: that one alone, for as long as it is held"); }
+{ await touch("touchStart", [await at("#cells button:nth-child(5)")]); await wait(600); await touch("touchEnd", []); await wait(200); const a = await S(), seenIt = await text("#solo"); await page.tap("#cells button:nth-child(2)"); await wait(200); const b = await S(); check(a[5] === 5 && /metal/i.test(seenIt) && b[5] === 0 && b[4] === 0, `press and stay: solo, and it stays (${seenIt}); a tap: all back, none of them off`); }
 { await drag("#gen .dial:nth-child(1)", [.5, .5], [.95, .5]); const b = await S(); check(b[26] > s[26] + 20, `LEAN by a drag (${s[26]} to ${b[26]})`); }
 { await page.tap("#now"); await wait(5000); await shot("1-generative"); const n = await S(); let moved = 0; for (let l = 0; l < 6; l++) for (let k = 8; k < 16; k++) moved += Math.abs(L(n, l, k) - L(s, l, k)) > 1; check(moved > 3, `left alone, the sounds move: ${moved} of 48 values`); }
 { await page.tap("#stay"); await wait(300); check(await where() === "Rests" && await page.isVisible("#tab"), "stay like this: Coffee table, at rest"); const a = await S(); await wait(2500); const b = await S(); let moved = 0; for (let l = 0; l < 6; l++) moved += L(a, l, 0) !== L(b, l, 0) || L(a, l, 8) !== L(b, l, 8); check(!moved, "and nothing moves by itself now"); }
@@ -47,6 +47,9 @@ await shot("2-coffee-table");
 await mode(2); check(await where() === "Listens", "Noodle");
 await page.tap("#lanes button:nth-child(4)"); await wait(250);
 check((await S())[2] === 3, "a sound picked");
+{ await page.tap("#lanes button:nth-child(1)"); await wait(200); await page.tap("#lanes button:nth-child(1)"); await wait(200); const a = await S(); await shot("3-solo"); await page.tap("#lanes button:nth-child(4)"); await wait(200); const b = await S(); await mode(3); const c = await S(); await page.tap("#solo"); await wait(200); const d = await S(); await mode(2); await page.tap("#one"); await wait(200); const e = await S(); await page.tap("#one"); await wait(200);
+  check(a[5] === 1 && b[5] === 4 && c[5] === 4 && d[5] === 0 && e[5] === 4 && (await S())[5] === 0, "solo: a second tap on a sound; it goes along to the next one, and to another mode; its label ends it, and so does the button"); }
+{ await page.tap("#lanes button:nth-child(1)"); await page.tap("#secs button:nth-child(2)"); await wait(200); const a = await S(); await drag("#panel .dial:nth-child(3)", [.4, .5], [.7, .5]); const b = await S(), F = 48 + 6 * 48 + 3 * 11; check(a[F] === 100 && b[F] === 0, "the kick's envelope opens by itself when one of its dials is turned"); await page.tap("#secs button:nth-child(1)"); await page.tap("#lanes button:nth-child(4)"); await wait(200); }
 const secs = ["voice", "envelope", "LFO", "pattern"];
 for (let k = 0; k < 4; k++) {
   await page.tap(`#secs button:nth-child(${k + 1})`); await wait(200);
@@ -78,7 +81,7 @@ await page.tap("#speeds .key:nth-child(4)"); await wait(300); check((await S())[
 { const was = await text("#title"); await page.tap("#snext"); await wait(1500); const a = await S(), t = await text("#title"); await page.tap("#takes button:nth-child(3)"); await wait(1500); const b = await S(); check(t !== was && b[8] === a[8] + 2, `the next scene, ${t}, and its third take`); }
 await page.tap("#title"); await wait(200); check(await page.locator(".room button").count() === 32, "all 32 takes on one sheet"); await shot("7-scenes"); await page.tap("#sheet header button");
 await page.tap("#state"); await wait(200); const been = await page.locator(".was li").count(); check(been >= 5, `where it has been: ${been} moves`); await shot("8-where"); await page.tap("#sheet header button");
-await page.tap("#song"); await wait(200); { const a = await S(); await drag("#sheet .dials:nth-of-type(3) .dial:nth-child(1)", [.5, .5], [.8, .5]); const b = await S(); check(b[13] > a[13], `the tempo (${Math.round(a[13])} to ${Math.round(b[13])})`); } await shot("9-sound"); await page.tap("#sheet header button");
+await page.tap("#song"); await wait(200); { const a = await S(); await drag("#sheet .dials:nth-of-type(4) .dial:nth-child(1)", [.5, .5], [.8, .5]); const b = await S(); check(b[13] > a[13], `the tempo (${Math.round(a[13])} to ${Math.round(b[13])})`); } await shot("9-sound"); await page.tap("#sheet header button");
 { await wait(800); const [rms, peak] = await page.evaluate(() => level()); check(rms > .01 && peak <= 1, `it sounds (rms ${rms.toFixed(3)}, peak ${peak.toFixed(2)})`); }
 { await page.tap("#stop"); await wait(3500); const [r] = await page.evaluate(() => level()); check(r < .003, `pause: quiet (${r.toFixed(5)})`); await page.tap("#stop"); await wait(300); }
 { await wait(1300); const a = await S(); await page.reload(); await page.waitForFunction(() => document.querySelector("#title")?.textContent); await go(); const b = await S(); check(a[8] === b[8] && a[13] === b[13] && Math.round(a[18]) === Math.round(b[18]), "after a reload it is where it was");

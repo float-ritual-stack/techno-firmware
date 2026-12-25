@@ -50,6 +50,51 @@ turn ALGO 2
 wait 1500
 expect take 3
 shot scene2.png
+# solo: a black key twice, or held; it goes along with the sound in hand, and to the other modes
+tapkey 3
+wait 100
+tapkey 1
+wait 100
+expect picked 1
+expect alone 0
+tapkey 1
+wait 100
+expect alone 1
+shot solo.png
+tapkey 3
+wait 100
+expect alone 2
+tapkey 3
+wait 100
+expect alone 0
+key 1 down
+wait 500
+key 1 up
+wait 100
+expect alone 1
+press SEL
+tap HOME
+wait 200
+release SEL
+wait 100
+expect mode 3
+expect alone 1
+shot solo_per.png
+tapkey 5
+wait 100
+expect alone 0
+expect mute 0
+tapkey 5
+wait 100
+expect mute 4
+tapkey 5
+wait 100
+expect mute 0
+tap EDIT
+wait 200
+expect mode 2
+tap HOME
+wait 100
 # one sound: which, its voice, the presets in it
 turn SELECT 2
 wait 100
@@ -89,9 +134,14 @@ shot env.png
 turn PRESET 1
 wait 300
 shot env_long.png
+turn ALGO 4
+wait 200
+expect env 0
+expect f11 100
 turn K1 15
 wait 200
 expect env -1
+expect f11 0
 shot env_bent.png
 tap LFO
 wait 100

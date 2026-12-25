@@ -17,6 +17,14 @@ generator and its presets; ENV, short or long and which; LFO, what it moves and 
 the scene's again. SAVE on EDIT, ENV or LFO makes what you have one of yours, and ALGO flips through it with the rest; anywhere else, SEQ too, SAVE
 keeps the take, in the place of the one it came from.
 
+**One sound alone.** Hold its black key for a third of a second, in any mode, and it stays alone until the key is pressed again; in NOODLE, pressing
+the key of the sound in hand does it too, and it goes along when another sound is picked. On the phone: hold a sound's button, or tap it twice in
+Noodle, and `Solo: KICK` in the corner ends it.
+
+**No dial waits for another.** Turning an envelope's ATTACK, HOLD or FADE opens it (LEFT to 0), an LFO's RATE, SHAPE or MOVES gives it a depth, and
+a few of a voice's own do the same for the one they need (`WAITS` in `core.c`). `FAR` there says which dials reach further than the kit's. An LFO can
+move any dial its sound has on EDIT, or its LEVEL. What the envelope shapes is how loud each hit is, over its own length.
+
 | Where | What |
 | --- | --- |
 | `modes.h` | the machine: eleven states, ten events, where each leads, and what may move by itself in each. Included by the core, the app, the phone page and the test |

@@ -57,7 +57,7 @@ PH_EXPORT int ph_hue(int mode) { return HUE[mode][0] << 16 | HUE[mode][1] << 8 |
 PH_EXPORT int ph_scene_rgb(int s) { return TN_HUE[s][0] << 16 | TN_HUE[s][1] << 8 | TN_HUE[s][2]; }
 PH_EXPORT int ph_state_of(int state, int what) { return what ? TN_STATE[state].moves : TN_STATE[state].mode; }
 PH_EXPORT int ph_next(int state, int event) { return tn_next(state, event); }
-PH_EXPORT int ph_prop(int engine, int i, int hi) { return hi ? K_VOICE[engine].prop[i & 7].hi : K_VOICE[engine].prop[i & 7].lo; }
+PH_EXPORT int ph_prop(int engine, int i, int hi) { return hi ? tn_prop_of(engine, i)->hi : tn_prop_of(engine, i)->lo; }
 PH_EXPORT int ph_cut_v(int cut, int i) { return K_CUT[cut].v[i & 7]; }
 PH_EXPORT int ph_role(int engine, int to) { return tn_role(engine, to); }   /* the prop that is a voice's tone, push, length */
 PH_EXPORT int ph_dial_end(int p, int hi) { return hi ? SK_PAR[p].hi : SK_PAR[p].lo; }

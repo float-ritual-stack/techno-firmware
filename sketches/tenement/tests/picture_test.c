@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* TENEMENT's machine, tested (make sketch S=tenement builds and runs a file of this name): every state with every event; the diary; that a
  * mode is left with the sound as it was heard; that undo is undo; that every preset of every voice makes a sound; the loops of the dials. */
+#include <math.h>
 #include <stdio.h>
 #include <string.h>
 #include "core.h"
@@ -24,6 +25,61 @@ static float go(int looks)               /* and how loud the loudest of it was *
     return most;
 }
 static void fresh(void) { sk_init(&c, 1u, mem); go(400); }
+
+/* the kick alone, as a small speaker has it: how loud each octave from 125 Hz up is, in the hit's front, its body and its tail */
+#define OCTS 7
+#define PARTS 4
+static void hear_kick(int cut, int f, int v, float g[OCTS][PARTS])
+{
+    static const int END[PARTS] = { 500, 2200, 7000, 20000 };
+    float x1[OCTS] = { 0 }, x2[OCTS] = { 0 }, y1[OCTS] = { 0 }, y2[OCTS] = { 0 };
+    int i, q, p, n, at = 1 << 28;
+    uint32_t hits;
+    fresh();
+    tn_do(&c, O_EVENT, EV_NOO, 0);
+    tn_do(&c, O_PICK, KL_FLOOR, 0);
+    tn_do(&c, O_CUT, cut, 0);
+    tn_do(&c, O_ALONE, KL_FLOOR, 0);
+    if (f >= 0)
+        tn_do(&c, O_FIELD, f, v);
+    go(400);
+    memset(g, 0, sizeof(float) * OCTS * PARTS);
+    hits = c.b.lane[KL_FLOOR].hits;
+    for (n = 0; n < 500; n++) {          /* two kicks or three */
+        go(1);
+        if (c.b.lane[KL_FLOOR].hits != hits) {
+            hits = c.b.lane[KL_FLOOR].hits;
+            at = 0;
+        }
+        for (i = 0; i < (int)TN_CTL; i++, at++) {
+            for (p = 0; p < PARTS && at >= END[p]; p++) { }
+            for (q = 0; q < OCTS; q++) {
+                float w = 6.2831853f * 125.0f * (float)(1 << q) / 44100.0f, a = 0.35f * sinf(w), x = out[2 * i];
+                float y = (a * (x - x2[q]) + 2.0f * cosf(w) * y1[q] - (1.0f - a) * y2[q]) / (1.0f + a);
+                x2[q] = x1[q]; x1[q] = x; y2[q] = y1[q]; y1[q] = y;
+                if (p < PARTS)
+                    g[q][p] += y * y;
+            }
+        }
+    }
+}
+static float apart(float a[OCTS][PARTS], float b[OCTS][PARTS])   /* dB, where they are furthest apart: 3 is plain to hear */
+{
+    static const float EAR[OCTS] = { -16.0f, -9.0f, -3.0f, 0.0f, 1.0f, 1.0f, -1.0f };
+    float top = -200.0f, most = 0.0f, x[2];
+    int q, p, k, go_;
+    for (go_ = 0; go_ < 2; go_++)
+        for (q = 0; q < OCTS; q++)
+            for (p = 0; p < PARTS; p++) {
+                for (k = 0; k < 2; k++) {
+                    x[k] = 10.0f * log10f((k ? b : a)[q][p] + 1e-9f) + EAR[q];
+                    if (!go_) top = x[k] > top ? x[k] : top;
+                    else x[k] = x[k] > top - 35.0f ? x[k] : top - 35.0f;
+                }
+                if (go_) most = fabsf(x[0] - x[1]) > most ? fabsf(x[0] - x[1]) : most;
+            }
+    return most;
+}
 
 int main(void)
 {
@@ -137,6 +193,75 @@ int main(void)
     tn_do(&c, O_EVENT, EV_NOO, 0);
     n = c.hand.s[KL_LOW].level;
     check(n * n * 10 > i * i * 4 && n * n * 10 < i * i * 6, "caught half faded in, a sound stays as loud as it was");
+    for (ok = 1, i = 0; i < KL_N; i++)   /* a dial of an envelope or an LFO that is off turns it on: none of them waits for another */
+        for (n = F_ATTACK; n <= F_TO; n++) {
+            int lo, hi;
+            if (n == F_FLOOR || n == F_DEPTH)
+                continue;
+            fresh();
+            tn_do(&c, O_EVENT, EV_NOO, 0);
+            tn_do(&c, O_PICK, i, 0);
+            tn_do(&c, O_ENV, 0, 0);
+            tn_do(&c, O_LFO, 0, 0);
+            tn_ends(&c.hand.s[i], n, &lo, &hi);
+            s = tn_field(&c.hand.s[i], n);
+            tn_do(&c, O_FIELD, n, s);
+            ok &= c.hand.s[i].env.floor == 100 && !c.hand.s[i].lfo.depth;
+            tn_do(&c, O_FIELD, n, s == lo ? lo + 1 : lo);
+            ok &= n <= F_FADE ? c.hand.s[i].env.floor < 100 : c.hand.s[i].lfo.depth > 0;
+        }
+    check(ok, "a dial of an envelope or an LFO that is off turns it on");
+    for (ok = 1, i = 0; i < K_CUTS; i++) {   /* "why can't i target top / tune / drop or hold?": every dial of every sound, and nothing else moves */
+        int l = K_VOICE[K_CUT[i].voice].strike == K_VOICE[KV_KICK].strike ? KL_FLOOR : KL_VOICE, at, k, n_ = tn_tos(K_CUT[i].voice);
+        for (at = 0; at < n_; at++) {
+            float lo_[K_PROPS + 1], hi_[K_PROPS + 1];
+            int moved = 0;
+            fresh();
+            tn_do(&c, O_EVENT, EV_NOO, 0);
+            tn_do(&c, O_PICK, l, 0);
+            tn_do(&c, O_CUT, i, 0);
+            tn_do(&c, O_ENV, 0, 0);
+            tn_do(&c, O_FIELD, F_RATE, 2);
+            tn_do(&c, O_FIELD, F_SHAPE, SH_SINE);
+            tn_do(&c, O_FIELD, F_TO, at);
+            tn_do(&c, O_FIELD, F_DEPTH, 100);
+            ok &= tn_field(&c.hand.s[l], F_TO) == at;
+            go(60);
+            for (n = 0; n < 60; n++) {
+                go(1);
+                for (k = 0; k <= K_PROPS; k++) {
+                    float v = k < K_PROPS ? c.b.lane[l].v[k] : c.b.lane[l].level;
+                    if (!n || v < lo_[k]) lo_[k] = v;
+                    if (!n || v > hi_[k]) hi_[k] = v;
+                }
+            }
+            for (k = 0; k <= K_PROPS; k++)
+                moved += hi_[k] - lo_[k] > (k < K_PROPS ? 0.02f * (float)(tn_prop_of(K_CUT[i].voice, k)->hi - tn_prop_of(K_CUT[i].voice, k)->lo) : 0.05f * hi_[k]);
+            if (moved != 1 && !(moved > 1 && !strcmp(tn_to_name(K_CUT[i].voice, at), "TONE") && (K_CUT[i].voice == KV_BASS || K_CUT[i].voice == KV_DRIP))) {   /* (a sine's TONE brings in something for it to open on) */
+                printf("    %s: %s moves %d\n", K_CUT[i].name, tn_to_name(K_CUT[i].voice, at), moved);
+                ok = 0;
+            }
+        }
+    }
+    check(ok, "an LFO moves any dial of any sound, and that one alone");
+    for (i = 0; i < 2; i++)              /* lf1m, 2026-12-25: "trying to tune the kick but i can't hear any changes" */
+        for (ok = 1, n = 0; n <= F_LEVEL; n = n == F_FLOOR ? F_LEVEL : n + 1) {
+            static float was_[OCTS][PARTS], low[OCTS][PARTS], high[OCTS][PARTS];
+            int cut = k_cut_at(i ? "NIGHT WALK" : "HEARTBEAT"), lo, hi;
+            float a, b;
+            if (!n) hear_kick(cut, -1, 0, was_);
+            tn_ends(&c.hand.s[KL_FLOOR], n, &lo, &hi);
+            hear_kick(cut, n, lo, low);
+            hear_kick(cut, n, n >= F_ATTACK && n <= F_FADE ? hi / 4 : hi, high);   /* (at its longest an envelope is as long as the kick) */
+            a = apart(was_, low);
+            b = apart(was_, high);
+            if (a < 2.5f && b < 2.5f) {
+                printf("    %s field %d: %.1f dB at its lowest, %.1f at its highest\n", K_CUT[cut].name, n, (double)a, (double)b);
+                ok = 0;
+            }
+            if (n == F_LEVEL)
+                check(ok, i ? "every dial of the kick is heard on a small speaker: NIGHT WALK" : "every dial of the kick is heard on a small speaker: HEARTBEAT");
+        }
     check(!broken, "and no sample anywhere was broken");
     printf(bad ? "the machine: %d FAILED\n" : "the machine: ok\n", bad);
     return bad != 0;
