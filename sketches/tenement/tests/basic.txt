@@ -50,6 +50,18 @@ expect alone 0
 tap HOME
 wait 200
 expect bare 0
+press HOME
+wait 100
+press FX
+wait 60
+release FX
+wait 500
+release HOME
+wait 100
+expect bare 0
+expect page 12
+tap HOME
+wait 200
 expect page 2
 wait 5000
 expect state 2

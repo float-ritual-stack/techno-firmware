@@ -325,7 +325,7 @@ int main(void)
                     hi_ = v > hi_ ? v : hi_;
                     got++;
                 }
-                if (got < most_ || (hi_ < 1.6f * lo_ && hi_ - lo_ < 0.15f * (float)(q->hi - q->lo))) {
+                if (got < most_ || hi_ <= lo_ || (hi_ < 1.6f * lo_ && hi_ - lo_ < 0.15f * (float)(q->hi - q->lo))) {
                     printf("    %s, rate %d, shape %d: %d hits, from %.0f to %.0f\n", q->label, i, n, got, (double)lo_, (double)hi_);
                     ok = 0;
                 }

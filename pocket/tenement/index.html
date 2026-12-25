@@ -125,7 +125,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 /* just the picture: nothing else is there, and a tap anywhere brings the rest back */
 body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start, #anew, script) { display: none; }
 .bare #stage { position: absolute; inset: 0; border: 0; } .bare #stage > :not(canvas) { display: none; }
-#back { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; } #back:focus { outline: none; }
+#back { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; } #back:focus-visible { outline-offset: -3px; animation: seen 2.5s forwards; } @keyframes seen { 60% { outline-color: var(--sand); } to { outline-color: transparent; } }
 @media (prefers-reduced-motion: reduce) { #word { transition: none; } #takes .soon { animation: none; } }
 </style>
 </head>

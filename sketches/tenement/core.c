@@ -949,7 +949,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
                 n->v[KB_CORNER] += 0.12f * 250.0f * v;   /* (0.12: what is smoothed above takes as much away) */
                 n->v[KB_DRIVE] += 0.12f * 30.0f * v;
             } else
-                n->v[KD_BRIGHT] += 0.12f * 300.0f * v;
+                n->v[KD_BRIGHT] += (by_hits == KD_BRIGHT ? 1.0f : 0.12f) * 300.0f * v;   /* (by hits, nothing above was smoothed) */
         }
         /* its pattern */
         less = crowd < 0.0f ? -crowd * (l == KL_LOW ? 0.55f : l && l < KL_AIR ? 0.8f : 0.0f) : 0.0f;
@@ -972,6 +972,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         if (n->next == n->cut)
             n->gain = k_gain(0.1f * db) * (l ? 1.6f : 1.3f);
         lev = UP[l] * level_of((float)s->level) * (c->alone == l + 1 ? 1.0f : p_sqrt(d->in));   /* (alone, it is there even if the weather had it out) */
+        if (to == TO_LEVEL && tn_by_hits(s))
+            lfo = c->lfo[l];             /* (heard all through the hit: what this one got, not what is due the next) */
         if (to == TO_LEVEL)
             lev *= l ? p_clamp(1.0f + lfo, 0.0f, 2.0f) : p_clamp(1.0f + 0.8f * lfo, 0.0f, 1.4f);
         more = crowd > 0.0f ? 1.0f + 0.45f * crowd : l >= KL_METAL ? 1.0f + 0.8f * crowd : 1.0f;

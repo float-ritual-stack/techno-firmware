@@ -430,6 +430,7 @@ static void go(int page)
 {
     ui.page = page;
     ui.bare = 0;
+    ui.home_at = 0;                      /* (another button while HOME was down: HOME is done) */
     ui.turned = -1;
     ui.note[0] = 0;
     ui.redraw = 1;
