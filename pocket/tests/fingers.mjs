@@ -161,11 +161,11 @@ await wait(1700); check(await page.evaluate(() => seen.keeps > 0), "it keeps wha
     while (!(await shown()).includes(name)) { await page.tap("#look"); await wait(150); }
     await wait(300);
     const f = await page.locator("#field").boundingBox(), u = f.width / 400, spot = (x, y) => ({ x: f.x + x * u, y: f.y + y * u }), h = f.height / u;
-    const loop = async (cx, cy, r) => { const p = (k) => spot(cx + r * Math.cos(k), cy + .8 * r * Math.sin(k)); await touch("touchStart", [p(0)]); for (let k = 1; k <= 30; k++) { await touch("touchMove", [p(k / 30 * 6.28)]); await wait(16); } await touch("touchEnd", []); await wait(300); };
+    const loop = async (cx, cy, r) => { let rec; const p = (k) => spot(cx + r * Math.cos(k), cy + .8 * r * Math.sin(k)); await touch("touchStart", [p(0)]); for (let k = 1; k <= 30; k++) { await touch("touchMove", [p(k / 30 * 6.28)]); await wait(16); } rec = (await q(1)).rec; await touch("touchEnd", []); await wait(300); return rec === 2; };
     const changed = (ms) => page.evaluate(async (ms) => { const c = document.getElementById("c"), look = () => c.getContext("2d").getImageData(0, 0, c.width, c.height).data, a = look(); await new Promise((r) => setTimeout(r, ms)); const b = look(); let n = 0; if (a.length !== b.length) return -1;
       for (let k = 0; k < a.length; k += 4) n += Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 24; return n; }, ms);
     const wide = () => page.evaluate(() => [...document.querySelectorAll(".name,.speed,.says,.says div,#bar button,#head button,#what")].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.className + e.id + " " + e.textContent));
-    const n0 = (await q(1)).len; await loop(300, h / 4 + 30, 50); const a = await q(1); check(a.loop && (n0 !== a.len || name === "VECTOR"), `${name}: drawn in the square top right, it goes round (${a.len} points)`);
+    const took = await loop(300, h / 4 + 30, 50), a = await q(1); check(took && a.loop && !a.rec, `${name}: drawn in the square top right, it goes round (${a.len} points)`);
     const all = await wide(); await page.tap(".name >> nth=1"); await wait(400); const near = await wide();
     check(await page.isVisible("#what") && (await page.locator(".name:visible").count()) === 1 && !all.length && !near.length, `${name}: its name shows it up close, and every word has room ${[...all, ...near].join("; ")}`);
     await loop(200, (h - 133) / 2, 90); const b = await q(1); check(b.loop && !b.rec, `${name}: drawn up close, it goes round (${b.len} points)`);
@@ -180,8 +180,8 @@ await wait(1700); check(await page.evaluate(() => seen.keeps > 0), "it keeps wha
     await page.tap("#view"); await wait(300); check((await page.locator(".name:visible").count()) === 4, `${name}: and back to all four`); await shot(`22-${name}`);
   }
   { const s = await st(), bars = [0, 1, 2, 3].map((i) => s.slice(108 + 16 * i, 124 + 16 * i).join("")); check(bars[0] === "3000200020002000" && bars.every((b) => /[123]/.test(b)), `the bar shown is the one that plays (${bars.join(" ")})`); }
-  { let w = 0; const h = await page.locator("#hub").boundingBox(), p = { x: h.x + h.width / 2, y: h.y + h.height / 2 }; await touch("touchStart", [p]); await wait(40); await touch("touchEnd", []); for (let k = 0; k < 30 && !w; k++) { w = (await st())[172]; await wait(20); } let done = 1; for (let k = 0; k < 60 && done; k++) { await wait(60); done = (await st())[172]; }
-    check((w || !done) && !done, "the clock, tapped: all four wait for the next one, and start over"); }
+  { let w = 0; const h = await page.locator("#hub").boundingBox(), p = { x: h.x + h.width / 2, y: h.y + h.height / 2 }; await page.waitForFunction(() => seen.st[2] === 1); await touch("touchStart", [p]); await wait(40); await touch("touchEnd", []); for (let k = 0; k < 30 && !w; k++) { w = (await st())[172]; await wait(20); } let done = 1; for (let k = 0; k < 60 && done; k++) { await wait(60); done = (await st())[172]; }
+    check(w && !done, "the clock, tapped: all four wait for the next one, and start over"); }
   await page.tap("#look"); await wait(200); const was = (await saved()).look; await page.reload(); await page.waitForFunction(() => document.querySelector(".name")?.textContent); await wait(400); check(was === "vector" && /VECTOR/.test(await shown()), "the look is kept"); }
 for (const [w, h, n] of [[320, 568, "12-small"], [844, 390, "13-landscape"]]) { await page.setViewportSize({ width: w, height: h }); await wait(400); await shot(n); }
 check(!errors.length, `no errors ${errors.join("; ")}`);
