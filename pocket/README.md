@@ -25,6 +25,11 @@ are Swell, Ripple, Cells, Cubo, Rip and Lift, chosen in a square's sheet; `quart
 React and SVG components they come as: four of those at once is too much for a phone that makes the sound too. **Ripple, Rip and Cubo are
 Textures Pro**, licensed to lf1m's account: keep the notice at the top of that file, and leave them out if this folder ever goes public.
 
+The loop is a mask over it (lf1m, the same night: "after lifting the finger the drawn path fades out so just the pattern remains ... spots of
+the pattern touch change colours like a mask"). Where the line ran, the texture has another square's color, brightest where the dot has just
+been. The line itself is there while a finger is, and fades in 1.3 s; a square on Plain keeps it. The texture is drawn again inside the line's
+shape (`wide`): a second canvas to cut on took seven times as long.
+
 It saves by itself, as the firmware's SAVE does, in the browser; the FM-1's page keeps its own. A finger is finer than a knob's
 hundredths, so `web.c` puts its place straight into the pane's `hand`; the takes, loops and sound are the core's.
 
