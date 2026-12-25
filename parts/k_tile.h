@@ -9,7 +9,9 @@
 #include "k_voice.h"
 
 #define KB_LINES 8
+#ifndef KB_LINE                          /* (a toy whose SIZE never passes 1 may ask for shorter ones first: 1150) */
 #define KB_LINE 2100u                    /* the longest line: 1009 at twice the size, and its sway */
+#endif
 #define KB_EARLY 2750u                   /* 120 ms and a little */
 #define KB_TAPS 12
 #define KB_RINGN 700u

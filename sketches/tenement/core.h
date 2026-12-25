@@ -13,6 +13,7 @@
 #ifndef CORE_H
 #define CORE_H
 #define SK_DEEP 21
+#define KB_LINE 1150u   /* the basement (k_tile.h) stays at its own size here: shorter lines, 30 KB of the pool left over */
 #include "sk.h"
 #include "k_play.h"
 #include "modes.h"

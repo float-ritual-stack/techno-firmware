@@ -57,11 +57,14 @@ static const int8_t NOTE[KV_N] = { [KV_KICK] = KK_REST, [KV_BASS] = 0, [KV_RUBBE
     [KV_DRIP] = 0, [KV_METAL] = KT_TUNE, [KV_BUZZ] = 0, [KV_HUM] = 0, [KV_WALL] = -1, [KV_STRINGS] = 0, [KV_HISS] = -1 };
 
 /* ----------------------------------------------------------------- takes --- */
-void tn_copy(void *to, const void *from, uint32_t bytes)   /* (volatile: no memcpy on the FM-1) */
+static void put8(uint8_t *p, uint8_t v) { *(volatile uint8_t *)&p[0] = v; }   /* a plain copy loop becomes memcpy, and the FM-1 has none */
+void tn_copy(void *to, const void *from, uint32_t bytes)
 {
+    uint8_t *t = to;
+    const uint8_t *f = from;
     uint32_t i;
     for (i = 0; i < bytes; i++)
-        ((volatile uint8_t *)to)[i] = ((const uint8_t *)from)[i];
+        put8(&t[i], f[i]);
 }
 
 static int lim(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
