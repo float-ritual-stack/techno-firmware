@@ -540,8 +540,10 @@ async function begins() {
   const woke = ac.resume();                                 // within the tap
   let heard = false, awoke = false;
   try {
-    const mod = await wasm;
-    await ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`);
+    const late = new Promise((_, no) => setTimeout(no, 15000, new Error("it didn't load"))), within = (p) => Promise.race([p, late]);
+    late.catch(() => {});                                   // (a load that hangs may not hold the next tap up either)
+    const mod = await within(wasm);
+    await within(ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`));
     node = new AudioWorkletNode(ac, "pocket", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, store: saved() } });
     await new Promise((res, no) => {
       node.onprocessorerror = () => { quit(); halt("The sound broke. Tap to go on"); $("anew").hidden = false; no(new Error("the sound broke")); };
