@@ -233,10 +233,12 @@ function grab(i, h) {                                       // two fingers have 
   h.mode = "two";
   h.mid = [(a.x + b.x) / 2, (a.y + b.y) / 2]; h.wide = Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)); h.size = pane(i)[Q.SIZE];
 }
-canvas.addEventListener("pointerdown", (e) => {
-  if (!playing || e.button) return;
-  if (e.pointerType === "touch" && !glass) gone(performance.now() - 150);   // (the first on the glass: whoever else is still listed has left. Two put down at once are both new)
-  const r = field.getBoundingClientRect(), i = (e.clientX - r.left > W / 2 ? 1 : 0) + (e.clientY - r.top > H / 2 ? 2 : 0), h = hands[i], p = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: performance.now() };
+let newest = null;                                          // the last finger to come down
+function down(e) {
+  newest = null;
+  if (!playing || moving || e.button) return;               // (moving: what is there is just being put aside, for Undo)
+  newest = e;
+  const r = field.getBoundingClientRect(), i = (e.clientX - r.left > W / 2 ? 1 : 0) + (e.clientY - r.top > H / 2 ? 2 : 0), h = hands[i], p = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
   if (h.on.size > 1) return;
   canvas.setPointerCapture(e.pointerId);
   h.on.set(e.pointerId, p);
@@ -256,7 +258,8 @@ canvas.addEventListener("pointerdown", (e) => {
     call("ph_do", DO.AT, i, nearest(i, ...spot(i, p.x, p.y)));
     did("catch");
   }, 330);
-});
+}
+canvas.addEventListener("pointerdown", down);
 canvas.addEventListener("pointermove", (e) => {
   const i = hands.findIndex((h) => h.on.has(e.pointerId)), h = hands[i];
   if (!h) return;
@@ -298,7 +301,12 @@ function up(e) {
 for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(t, up);
 /* A phone may take a finger away and never say so (a banner, another app, too many fingers). What is left is put right from two sides:
  * fingers that are not on the glass are lifted, and a loop nobody has hold of is let go, whatever the reason */
-function gone(before = Infinity) { for (const h of hands) for (const [id, p] of [...h.on]) if (p.t < before) up({ pointerId: id, type: "pointercancel" }); }
+function gone() { for (const h of hands) for (const id of [...h.on.keys()]) up({ pointerId: id, type: "pointercancel" }); }
+canvas.addEventListener("touchstart", (e) => {              // the only finger on the glass, and others still listed: they have left. It comes down again without them
+  if (e.touches.length !== 1 || !newest || hands.every((h) => [...h.on.keys()].every((id) => id === newest.pointerId))) return;
+  const n = newest;
+  gone(); down(n);
+}, { passive: true });
 for (const t of ["touchend", "touchcancel"]) canvas.addEventListener(t, (e) => { if (!e.touches.length) setTimeout(() => { if (!glass) gone(); }, 60); });
 let glass = 0;                                              // fingers on the glass, anywhere on the page
 for (const t of ["touchstart", "touchend", "touchcancel"]) addEventListener(t, (e) => { glass = e.touches.length; }, { capture: true, passive: true });
@@ -470,6 +478,7 @@ function anew() { over(null, "A clean slate. Undo brings yours back", since !== 
 function back() { over(kept.before, "As it was before. Again: the other one", true); }
 $("fresh").onclick = () => { if (playing) anew(); };
 $("anew").onclick = () => {                                 // before anything plays: what was kept steps aside
+  if (starting) return;
   if (kept.store) kept.before = kept.store;
   kept.store = null; keep(); since = 0;
   own.ex.web_store_set_len(0, 0); own.ex.ph_again();
@@ -511,7 +520,13 @@ let lock = null;
 const awake = async () => { try { lock = await navigator.wakeLock?.request("screen"); } catch { /* the phone would rather sleep */ } };
 let told = 0;                                               // when the sound last said something
 const quit = () => { const a = ac; ac = moving = undefined; if (node) node.port.onmessage = node.onprocessorerror = null; node = undefined; if (a) { a.onstatechange = null; a.close().catch(() => {}); } };
-async function start() {
+let starting = false;
+async function start() {                                    // one at a time: a second tap would take the first one's sound away
+  if (starting) return;
+  starting = true;
+  try { await begins(); } finally { starting = false; }
+}
+async function begins() {
   if (ac) {                                                 // it stood still: on it goes. Or, when the phone won't have that, another one from what was kept
     const from = performance.now();
     ac.resume().catch(() => {});
@@ -523,12 +538,15 @@ async function start() {
   em.textContent = "Starting"; $("anew").hidden = true;
   ac = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
   const woke = ac.resume();                                 // within the tap
+  let heard = false, awoke = false;
   try {
     const mod = await wasm;
     await ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`);
     node = new AudioWorkletNode(ac, "pocket", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, store: saved() } });
-    node.onprocessorerror = () => { quit(); halt("The sound broke. Tap to go on"); $("anew").hidden = false; };
-    await new Promise((res) => {
+    await new Promise((res, no) => {
+      node.onprocessorerror = () => { quit(); halt("The sound broke. Tap to go on"); $("anew").hidden = false; no(new Error("the sound broke")); };
+      setTimeout(no, 8000, new Error("no sound came"));     // (or no tap would ever be heard again)
+      woke.then(() => { awoke = true; if (heard) res(); }, no);
       node.port.onmessage = ({ data: d }) => {
         told = performance.now();
         if (d.over) { arrived(d.before); return; }
@@ -545,11 +563,10 @@ async function start() {
         }
         if (d.store && !moving) { kept.store = b64(d.store); keep(); }
         if (!document.hidden) { write(); if (open !== null) sheet.sync(); }
-        res();
+        heard = true; if (awoke) res();
       };
       node.connect(ac.destination);
     });
-    await woke;
     ac.onstatechange = () => { if (ac?.state !== "running") halt("Go on"); };   // a call, or the phone stopped it
     up2();
   } catch (e) {
