@@ -6,7 +6,7 @@
 #define PH_EXPORT __attribute__((used, visibility("default")))
 
 #define QUICK 64                         /* places of a finger kept beside the tape: more than a flick too short for it can have */
-static struct { uint8_t loops; char text[96]; float path[2 * TRAIL]; float st[8 + QT_PANES * 24];
+static struct { uint8_t loops; char text[96]; float path[2 * TRAIL]; float st[8 + QT_PANES * 24 + QT_PANES];
     uint8_t n[QT_PANES]; float drawn[QT_PANES][QUICK][2]; } ph;
 
 /* a finger draws in a pane, 0..1 across and up. The first one starts a take, the next ones join it. 0: no take is running any more */
@@ -31,12 +31,9 @@ PH_EXPORT int ph_draw(int pane, float x, float y, int first)
         return 0;
     q->hand[0] = p_clamp(x, 0.0f, 1.0f);
     q->hand[1] = p_clamp(y, 0.0f, 1.0f);
-    i = ph.n[pane & 3];
-    if (i < QUICK) {
-        ph.drawn[pane & 3][i][0] = q->hand[0];
-        ph.drawn[pane & 3][i][1] = q->hand[1];
-        ph.n[pane & 3]++;
-    }
+    i = ph.n[pane & 3] < QUICK ? ph.n[pane & 3]++ : QUICK - 1;   /* (full: the last one is where the finger is now) */
+    ph.drawn[pane & 3][i][0] = q->hand[0];
+    ph.drawn[pane & 3][i][1] = q->hand[1];
     return 1;
 }
 
@@ -152,7 +149,21 @@ PH_EXPORT const float *ph_path(int pane)
     return ph.path;
 }
 
-/* what the page draws from: 8 about all of it, then 24 a pane (the page's PANE names them) */
+/* a square whose sound is turned all the way down: whatever a hand does in it, nothing is heard. Not one that moves that level itself */
+static int silent(int pane)
+{
+    int a, lane, some = 0;
+    for (a = 0; a < 2; a++) {
+        int p = core.p[pane].what[a];
+        lane = lane_of(p);
+        if (lane < 0 || p >= T_LKICK || core.want[T_LKICK + lane] > 9.5f)
+            return 0;
+        some = 1;
+    }
+    return some;
+}
+
+/* what the page draws from: 8 about all of it, then 24 a pane (the page's Q names them), then for each pane whether it is silent */
 PH_EXPORT int ph_state_n(void) { return (int)(sizeof ph.st / sizeof ph.st[0]); }
 PH_EXPORT const float *ph_state(void)
 {
@@ -194,6 +205,7 @@ PH_EXPORT const float *ph_state(void)
         s[21] = n ? (float)core.tape[i][q->side & 1][n / 3].x : 0.0f;
         s[22] = n ? (float)core.tape[i][q->side & 1][n / 2].y : 0.0f;
         s[23] = (float)(core.touched >> i & 1u && core.rec == 2);
+        ph.st[8 + 24 * QT_PANES + i] = (float)silent(i);
     }
     return ph.st;
 }
@@ -205,6 +217,19 @@ PH_EXPORT int ph_keep(void)
         return 0;
     keep_all();
     return plat_store_save(OBJ_SETTINGS, &set, sizeof set) >= 0;
+}
+
+/* all of it again from what the store holds, or as it came when that is nothing. The page has stopped it first: nothing clicks */
+PH_EXPORT void ph_again(void)
+{
+    uint32_t i;
+    for (i = 0; i < SK_MEM_FLOATS; i++)
+        sk_mem[i] = 0.0f;                /* (the echo of what was) */
+    order_out = order_in;
+    ui.stop = 0;
+    ui.at = 0;
+    app_init();
+    gain_now = 0.0f;
 }
 
 /* for the test */

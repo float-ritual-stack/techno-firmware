@@ -19,7 +19,7 @@ page.on("response", (r) => r.status() >= 400 && !r.url().endsWith("favicon.ico")
 // the page's messages from the sound are read as they come
 await page.addInitScript(() => {
   const N = AudioWorkletNode;
-  window.AudioWorkletNode = class extends N { constructor(c, ...a) { super(c, ...a); window.seen = { st: null, says: [], keeps: 0 };
+  window.AudioWorkletNode = class extends N { constructor(c, ...a) { super(c, ...a); window.port = this.port; window.ctx = c; window.seen = { st: null, says: [], keeps: 0 };
     this.port.addEventListener("message", ({ data: d }) => { if (d.st) { seen.st = Array.from(d.st); seen.says = d.says; } if (d.store) seen.keeps++; });
     const an = new AnalyserNode(c, { fftSize: 32768 }); this.connect(an); window.level = () => { const b = new Float32Array(32768); an.getFloatTimeDomainData(b); return [Math.sqrt(b.reduce((s, x) => s + x * x, 0) / b.length), Math.max(...b.map(Math.abs))]; }; } };
 });
@@ -103,6 +103,28 @@ await wait(1700); check(await page.evaluate(() => seen.keeps > 0), "it keeps wha
 { const a = [await q(0), await q(1), await q(2)]; await page.reload(); await page.waitForFunction(() => document.querySelector(".name")?.textContent); await wait(300); await page.tap("#start"); await page.waitForFunction(() => window.seen?.st, null, { timeout: 15000 }); await wait(500);
   const b = [await q(0), await q(1), await q(2)]; check(b.every((x, i) => x.loop === a[i].loop && x.len === a[i].len && x.speed === a[i].speed && x.what.join() === a[i].what.join()) && b[0].groove === 2, "opened again, it is all as you left it"); }
 { const wide = await page.evaluate(() => [...document.querySelectorAll(".name,.says,#bar button")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)); check(!wide.length, `no word is too wide for its place ${wide.join("; ")}`); }
+{ // Fresh, and the way back; over a reload too; and from the first screen
+  const all = async () => Promise.all([0, 1, 2, 3].map(q)), same = (a, b) => a.every((x, i) => x.loop === b[i].loop && x.len === b[i].len && x.speed === b[i].speed && x.what.join() === b[i].what.join() && x.groove === b[i].groove);
+  const mine = await all(); await page.tap("#fresh"); await wait(500); const clean = await all();
+  check(!same(mine, clean) && clean[0].groove === 0 && !clean[0].loop && clean[2].loop && !clean[0].stopped && !clean[0].held, "Fresh: all of it as it came, and playing");
+  await wait(500); const [r] = await page.evaluate(() => level()); check(r > .01, `and it sounds (rms ${r.toFixed(3)})`);
+  await page.tap("#undo"); await wait(500); check(same(mine, await all()), "Undo: yours is back"); await page.tap("#undo"); await wait(500); check(same(clean.map((x, i) => (i > 1 ? { ...x } : x)), await all()), "again: the clean one"); 
+  const again = async () => { await page.reload(); await page.waitForFunction(() => document.querySelector(".name")?.textContent && window.document.querySelector("#start em").textContent !== "Starting"); await wait(300); };
+  await again(); await page.tap("#start"); await page.waitForFunction(() => window.seen?.st, null, { timeout: 15000 }); await wait(400); await page.tap("#undo"); await wait(500); check(same(mine, await all()), "Undo after a reload: yours is back all the same");
+  await again(); await shot("14-kept"); check(await page.isVisible("#anew"), "opened with something kept, it offers a clean slate"); await page.tap("#anew"); await page.waitForFunction(() => window.seen?.st, null, { timeout: 15000 }); await wait(500);
+  check((await q(0)).groove === 0 && !(await q(0)).loop, "taken: it starts as it came"); await page.tap("#undo"); await wait(500); check(same(mine, await all()), "and Undo has yours"); }
+{ // a loop left caught with nobody's finger on it, and a take nobody ends: it lets go by itself
+  await page.evaluate(() => { window.port.postMessage([["ph_do", 6, 2, 5]]); }); await wait(100); const a = await q(2); await wait(900); const b = await q(2); check(a.at === 5 && b.at === -1, "a loop caught by no finger is let go");
+  await page.evaluate(() => { window.port.postMessage([["ph_draw", 1, .2, .2, 1], ["ph_draw", 1, .8, .8, 0]]); }); await wait(100); const c = await q(1); await wait(1200); const d = await q(1); check(c.rec === 2 && d.rec === 0 && d.loop, "a take no finger is on ends, and goes round"); }
+{ // the phone takes a finger away and says nothing: the next one works
+  await page.evaluate(() => { const f = document.getElementById("c"), s = f.setPointerCapture; f.setPointerCapture = () => {}; const r = f.getBoundingClientRect(); f.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 777, pointerType: "touch", clientX: r.x + 60, clientY: r.y + r.height - 100, bubbles: true })); f.setPointerCapture = s; });
+  await wait(500); const a = await q(2); await tap(at(2, .5, .5)); await wait(100); const b = await q(2); check(a.at >= 0 && b.at < 0 && b.held !== a.held, "a finger that vanished is forgotten at the next touch, which does what it should"); if (b.held) await tap(at(2, .5, .5)); }
+{ // a square turned all the way down says so
+  await page.evaluate(() => { window.port.postMessage([["ph_dial", 0, 21, 0]]); }); await wait(200); await flick(2, [.2, .8], [.8, .3], 3, 16); const w = await page.textContent("#word"), c = await page.locator(".tag").nth(2).getAttribute("class"); await shot("15-silent");
+  check(/turned all the way down/.test(w) && /quiet/.test(c), `a silent square says so (${w})`); await page.evaluate(() => { window.port.postMessage([["ph_dial", 0, 21, 70]]); }); await wait(200); check(!/quiet/.test(await page.locator(".tag").nth(2).getAttribute("class")), "and no longer when it is up"); }
+{ // the sound stands still, and the phone won't have it go on: a tap makes another
+  const mine = await q(0); await wait(1500); await page.evaluate(() => { const c = window.ctx; c.suspend(); c.resume = () => new Promise(() => {}); }); await wait(700); check(await page.isVisible("#start"), "stopped by the phone: it says so"); const old = await page.evaluate(() => { window.seen0 = window.seen; return 1; });
+  await page.tap("#start"); await page.waitForFunction(() => window.seen !== window.seen0 && window.seen.st && document.getElementById("start").hidden, null, { timeout: 15000 }); await wait(1200); const [r] = await page.evaluate(() => level()), b = await q(0); check(old && r > .01 && b.loop === mine.loop && b.len === mine.len, `a tap: it plays again, as it was (rms ${r.toFixed(3)})`); }
 for (const [w, h, n] of [[320, 568, "12-small"], [844, 390, "13-landscape"]]) { await page.setViewportSize({ width: w, height: h }); await wait(400); await shot(n); }
 check(!errors.length, `no errors ${errors.join("; ")}`);
 await browser.close();

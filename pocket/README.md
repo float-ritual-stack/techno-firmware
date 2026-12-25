@@ -12,6 +12,7 @@ designed for mobile, not a fatter select wheel". So nothing here is a knob, a bu
 | --- | --- |
 | Draw in a square, lift | that is a take: no REC. It goes round at a quarter of your speed. Two thumbs in two squares are one take, which ends with the last. A flick, however quick, goes round too |
 | Tap a square | its loop waits, or goes on; in a square without a loop the dot goes there |
+| Fresh | everything as it came. Undo brings yours back, after a reload too. The first screen offers the same when something was kept |
 | Press and stay | the loop is caught there (the FM-1's white keys); drag it along its line |
 | Two fingers in a square | move the whole loop; stretch it or shrink it (SIZE) |
 | A square's speed | slide it; tap it for backward, to and fro, jumps |

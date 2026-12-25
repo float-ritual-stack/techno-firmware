@@ -115,8 +115,7 @@ int main(void)
                 go(200);
                 for (l = 0; l < KL_N; l++)
                     for (k = 0; k < K_PROPS; k++) {
-                        float d = off(c.b.lane[l].v[k], was[l][k]);
-                        moved |= step && d > 0.005f * was[l][k];
+                        moved |= step && off(c.b.lane[l].v[k], was[l][k]) > 0.005f * was[l][k];
                         was[l][k] = c.b.lane[l].v[k];
                     }
                 if (step && !moved) {
