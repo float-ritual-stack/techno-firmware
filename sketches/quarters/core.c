@@ -63,28 +63,44 @@ const qt_groove QT_GROOVE[QT_GROOVES] = {
 };
 
 /* the prop of a voice that is its TONE, its PUSH, its LENGTH (-1: it has none), and how far each goes from where the cut has it, octaves.
- * In the middle a value is the cut's own: every groove comes as its sounds were made */
+ * In the middle a value is the cut's own: every groove comes as its sounds were made. No two of a voice may be the same prop: the one
+ * written last is then the only one heard */
 static const struct { int8_t tone, push, len; } PROP[KV_N] = {
     [KV_KICK] = { -1, KK_DRIVE, KK_LENGTH }, [KV_BASS] = { KB_TONE, KB_DRIVE, KB_LENGTH }, [KV_RUBBER] = { KR_CUT, KR_OPENS, KR_LENGTH },
     [KV_MURK] = { KM_OPENS, KM_DRIVE, KM_LENGTH }, [KV_RUMBLE] = { KU_TONE, KU_GRIT, KU_BACK }, [KV_GRAIN] = { KG_TONE, KG_NARROW, KG_LENGTH },
     [KV_PING] = { -1, KP_METAL, KP_LENGTH }, [KV_DRIP] = { KD_TONE, KD_RESO, KD_LENGTH }, [KV_METAL] = { KT_WITH, KT_RATTLE, KT_RING },
-    [KV_BUZZ] = { KZ_TONE, KZ_HOLD, KZ_LENGTH }, [KV_HUM] = { KH_DRIVE, KH_DRIVE, KH_LENGTH }, [KV_WALL] = { 0, 6, 3 },
+    [KV_BUZZ] = { KZ_TONE, KZ_HOLD, KZ_LENGTH }, [KV_HUM] = { KH_OCTAVE, KH_DRIVE, KH_LENGTH }, [KV_WALL] = { 0, 6, 3 },
     [KV_STRINGS] = { 2, 3, 7 }, [KV_HISS] = { 0, 5, 1 },
 };
 static const int8_t SCALE[11] = { -12, -9, -7, -5, -2, 0, 3, 5, 7, 10, 12 };   /* the voice's notes: a minor five, over where it was */
 
-static float near_cut(const sk_core *c, int lane, int prop, float v, float oct)
+/* A prop that ends before the octaves do has them squeezed into what there is, so that no part of a pane does nothing. A cut that is at
+ * its prop's lowest has nothing under its middle (a drive that is off): in a pane it goes from there up over the whole way */
+static float near_cut(const sk_core *c, int lane, int p, int prop, float v, float oct)
 {
     int cut = c->b.lane[lane].next;
     const k_prop *q;
+    float at, lo, hi, far;
     if (cut < 0 || prop < 0)
         return 0.0f;
     q = &K_VOICE[K_CUT[cut].voice].prop[prop];
-    return p_clamp((float)K_CUT[cut].v[prop] * p_exp2(0.02f * (v - 50.0f) * oct), (float)q->lo, (float)q->hi);
+    at = (float)K_CUT[cut].v[prop];
+    lo = (float)q->lo;
+    hi = (float)q->hi;
+    if (at <= 0.0f)
+        return p_clamp(at, lo, hi);
+    far = p_exp2(oct);
+    hi = hi < at * far ? hi : at * far;
+    lo = lo > at / far ? lo : at / far;
+    if (at <= (float)q->lo && c->moved[p])
+        return at + (hi - at) * (p_exp2(0.01f * v * oct) - 1.0f) / (far - 1.0f);
+    if (v >= 50.0f)
+        return at + (hi - at) * (p_exp2(0.02f * (v - 50.0f) * oct) - 1.0f) / (far - 1.0f);
+    return at - (at - lo) * (1.0f - p_exp2(0.02f * (v - 50.0f) * oct)) / (1.0f - 1.0f / far);
 }
 
 static int note_of(float v) { int i = (int)(0.1f * v + 0.5f); return SCALE[i < 0 ? 0 : i > 10 ? 10 : i]; }
-static float metal_of(float v) { return 0.24f * (v - 50.0f); }
+static float metal_of(float v) { return 0.24f * (v - 50.0f); }   /* an octave down, an octave up */
 static float level_of(float v) { v *= 1.0f / 70.0f; return v * v; }
 static float lid_of(float v) { return 130.0f * p_exp2(0.066f * v); }   /* 130 Hz .. 12.6 kHz */
 
@@ -98,7 +114,7 @@ static int prop_of(const sk_core *c, int p, int *lane, float *oct)
     *oct = 2.0f;
     switch (p) {
     case T_LTONE: case T_HTONE: case T_PTONE: return PROP[vo].tone;
-    case T_ATONE: *oct = 2.4f; return PROP[vo].tone;
+    case T_ATONE: *oct = 2.4f; return vo == KV_HUM ? KH_DRIVE : PROP[vo].tone;   /* (the long one has no octave in it to bring out) */
     case T_LPUSH: *oct = 1.8f; return PROP[vo].push;
     case T_KDRIVE: return PROP[vo].push;
     case T_HLEN: case T_VLEN: case T_PRING: return PROP[vo].len;
@@ -117,13 +133,19 @@ static void apply(sk_core *c)            /* the values into the band */
     float oct;
     for (p = T_LTONE; p <= T_KTUNE; p++)
         if ((k = prop_of(c, p, &l, &oct)) >= 0 && b->lane[l].next >= 0)
-            b->lane[l].v[k] = near_cut(c, l, k, c->v[p], oct);
+            b->lane[l].v[k] = near_cut(c, l, p, k, c->v[p], oct);
     l = b->lane[KL_VOICE].next;
     if (l >= 0)                          /* (TUNE is the first prop of both the voices it can be) */
         b->lane[KL_VOICE].v[0] = (float)(K_CUT[l].v[0] + note_of(c->v[T_VNOTE]));
     l = b->lane[KL_METAL].next;
     if (l >= 0 && K_CUT[l].voice == KV_METAL)   /* (what it is hit with is hardly heard alone: it goes up and down too) */
         b->lane[KL_METAL].v[KT_TUNE] = metal_of(c->v[T_PTONE]);
+    l = b->lane[KL_DUST].next;
+    if (l >= 0 && K_CUT[l].voice == KV_PING)   /* (a struck sine has no filter: its tone is its note) */
+        b->lane[KL_DUST].v[0] = (float)K_CUT[l].v[0] + metal_of(c->v[T_HTONE]);
+    l = b->lane[KL_LOW].next;
+    if (l >= 0 && K_CUT[l].voice == KV_HUM)   /* (sines: open is the fifth and the octave over them, shut is the root alone) */
+        b->lane[KL_LOW].v[KH_FIFTH] = near_cut(c, KL_LOW, T_LTONE, KH_FIFTH, c->v[T_LTONE], 2.0f);
     for (p = 0; p < 3; p++) {
         b->lane[MANY[p][0]].how.trim = 1.0f - 0.01f * c->v[MANY[p][1]];
         if (MANY[p][2])
@@ -510,7 +532,8 @@ int qt_shows(const sk_core *c, int p, float v, const char **unit, int *dec)
         *unit = "ST";
         return note_of(v);
     }
-    if (p == T_PTONE && c->b.lane[KL_METAL].next >= 0 && K_CUT[c->b.lane[KL_METAL].next].voice == KV_METAL) {
+    if ((p == T_PTONE && c->b.lane[KL_METAL].next >= 0 && K_CUT[c->b.lane[KL_METAL].next].voice == KV_METAL) ||
+        (p == T_HTONE && c->b.lane[KL_DUST].next >= 0 && K_CUT[c->b.lane[KL_DUST].next].voice == KV_PING)) {
         *unit = "ST";
         return (int)metal_of(v);
     }
@@ -518,7 +541,7 @@ int qt_shows(const sk_core *c, int p, float v, const char **unit, int *dec)
         const k_prop *q = &K_VOICE[K_CUT[c->b.lane[lane].next].voice].prop[k];
         *unit = q->unit;
         *dec = q->dec;
-        return (int)near_cut(c, lane, k, v, oct);
+        return (int)(near_cut(c, lane, p, k, v, oct) + 0.5f);
     }
     return (int)(v + 0.5f);
 }

@@ -298,7 +298,7 @@ canvas.addEventListener("touchstart", (e) => e.preventDefault(), { passive: fals
 for (const t of ["gesturestart", "dblclick"]) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
 function lifted(ok) {
   for (const h of hands) if (h.mode === "held") h.mode = "";
-  if (!ok) { say("Too quick to go round. Draw a little longer"); return; }
+  if (!ok) { say("Draw a line, and it goes round"); return; }
   if (!kept.done.draw) say("Round it goes, at a quarter of your speed", 4000);
   did("draw");
 }
