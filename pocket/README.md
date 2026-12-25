@@ -31,6 +31,27 @@ the line ran, the texture has other colors, from the start of the take to its en
 there while a finger is, and fades in 1.3 s; a square on Plain keeps it. The dot goes when its square has had no finger for 8 s (`AWAY`). The texture is drawn again inside the line's
 shape (`wide`): a second canvas to cut on took seven times as long.
 
+### The looks
+
+The page wears one of four, changed with the name at the top right (or under the groove's name) and kept: INDEX, SURFACE, VECTOR and TEXTURE,
+the one described above. The first three are lf1m's own redesign, sent as a silent prototype on 2026-12-25 ("Three visual studies") and
+ported to the real firmware; reading it as "make the page look like this" was Claude's. `quarters/looks.js` has the drawings, moved by where
+a square's dot is, its loop and its sound's level. They are 400 units (`--u`) wide, as the prototype is; the words are the page's own elements.
+
+| In those three | What |
+| --- | --- |
+| FOCUS / 4 PADS, or a square's name | one square up close; its name again: the next one |
+| The line on top, up close | what the square moves (the sheet the name opens in TEXTURE) |
+| The two bars, up close | the whole loop along one value (`ph_move`), or the dot when there is no loop |
+| The 16 marks | the bar that plays now, read from the firmware (`bar_of` in web.c), so START and MANY show |
+| The clock | the middle's tap and slide; a ring round its center while the four wait to start over (`WAITS`) |
+
+What the prototype has and the firmware does not: an Undo many steps deep (here it is the last take, or Fresh), and one that also undoes
+speed, direction and the bars. The firmware has more in two places: thirteen speeds, and "in jumps" as a fourth way round.
+Two of the four squares are drawn anew on each picture, a wire ball in 24 flat colors (one gradient took three times as long), and VECTOR's
+glow is its own drawing made small and laid under itself: Safari has no blur on a canvas. The fonts, Inter and DM Mono, are under
+the OFL; their licenses are in `quarters/fonts/` and go out with the page.
+
 It saves by itself, as the firmware's SAVE does, in the browser; the FM-1's page keeps its own. A finger is finer than a knob's
 hundredths, so `web.c` puts its place straight into the pane's `hand`; the takes, loops and sound are the core's.
 

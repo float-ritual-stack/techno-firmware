@@ -6,7 +6,7 @@
 #define PH_EXPORT __attribute__((used, visibility("default")))
 
 #define QUICK 64                         /* places of a finger kept beside the tape: more than a flick too short for it can have */
-static struct { uint8_t loops; char text[96]; float path[2 * TRAIL]; float st[8 + QT_PANES * 24 + QT_PANES];
+static struct { uint8_t loops; char text[96]; float path[2 * TRAIL]; float st[8 + QT_PANES * 24 + QT_PANES + QT_PANES * 16 + 1];
     uint8_t n[QT_PANES]; float drawn[QT_PANES][QUICK][2]; } ph;
 
 /* a finger draws in a pane, 0..1 across and up. The first one starts a take, the next ones join it. 0: no take is running any more */
@@ -163,7 +163,25 @@ static int silent(int pane)
     return some;
 }
 
-/* what the page draws from: 8 about all of it, then 24 a pane (the page's Q names them), then for each pane whether it is silent */
+/* the bar that plays now, of the sound a pane is about: 16 places, 0 nothing, 1 soft, 2 a hit, 3 loud. A phrase of another length than a bar
+ * stands differently in every one, and START and MANY move it: this is what is played, not what is written */
+static void bar_of(int lane, float *s)
+{
+    const k_lane *l = &core.b.lane[lane];
+    uint32_t from = (core.b.step ? core.b.step - 1u : 0u) & ~15u;
+    k_read_t r;
+    int k;
+    for (k = 0; k < 16; k++) {
+        s[k] = 0.0f;
+        if (l->cut < 0)
+            continue;
+        k_read(&K_PHRASE[l->phrase], &l->how, from + (uint32_t)k, &r);
+        s[k] = r.c == '.' ? 0.0f : r.c == 'o' ? 1.0f : r.c == 'X' ? 3.0f : 2.0f;
+    }
+}
+
+/* what the page draws from: 8 about all of it, then 24 a pane (the page's Q names them), then for each pane whether it is silent, its bar
+ * (bar_of), and at the end whether the four wait for the next one to start over */
 PH_EXPORT int ph_state_n(void) { return (int)(sizeof ph.st / sizeof ph.st[0]); }
 PH_EXPORT const float *ph_state(void)
 {
@@ -206,7 +224,9 @@ PH_EXPORT const float *ph_state(void)
         s[22] = n ? (float)core.tape[i][q->side & 1][n / 2].y : 0.0f;
         s[23] = (float)(core.touched >> i & 1u && core.rec == 2);
         ph.st[8 + 24 * QT_PANES + i] = (float)silent(i);
+        bar_of(lane < 0 ? KL_FLOOR : lane, ph.st + 8 + 25 * QT_PANES + 16 * i);
     }
+    ph.st[8 + 41 * QT_PANES] = core.top;
     return ph.st;
 }
 

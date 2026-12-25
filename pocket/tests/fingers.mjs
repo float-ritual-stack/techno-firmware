@@ -17,12 +17,13 @@ page.on("pageerror", (e) => errors.push(e.message));
 page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
 page.on("response", (r) => r.status() >= 400 && !r.url().endsWith("favicon.ico") && errors.push(`${r.status()} ${r.url()}`));
 // the page's messages from the sound are read as they come
-await page.addInitScript(() => {
+await page.addInitScript((look) => {
+  if (!localStorage.getItem("quarters-pocket")) localStorage.setItem("quarters-pocket", JSON.stringify({ look }));   // most of this is about the hands: in the look with no other view
   const N = AudioWorkletNode;
   window.AudioWorkletNode = class extends N { constructor(c, ...a) { super(c, ...a); window.port = this.port; window.ctx = c; window.seen = { st: null, says: [], keeps: 0 };
     this.port.addEventListener("message", ({ data: d }) => { if (d.st) { seen.st = Array.from(d.st); seen.says = d.says; } if (d.store) seen.keeps++; });
     const an = new AnalyserNode(c, { fftSize: 32768 }); this.connect(an); window.level = () => { const b = new Float32Array(32768); an.getFloatTimeDomainData(b); return [Math.sqrt(b.reduce((s, x) => s + x * x, 0) / b.length), Math.max(...b.map(Math.abs))]; }; } };
-});
+}, "texture");
 await page.goto(url);
 await page.waitForFunction(() => document.querySelector(".name")?.textContent);
 const shot = (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
@@ -91,7 +92,7 @@ for (const [n, ms, name] of [[1, 0, "one move, no time at all"], [3, 16, "three 
 { const h = { x: box.x + W / 2, y: box.y + H / 2 }, a = [await q(0), await q(2)]; await touch("touchStart", [h]); for (let k = 1; k <= 10; k++) await touch("touchMove", [{ x: h.x + 7.2 * k, y: h.y }]); await wait(120); await shot("7-the-middle"); await touch("touchEnd", []); await wait(200); const b = [await q(0), await q(2)];
   check(b[0].speed === a[0].speed + 2 && b[1].speed === a[1].speed + 2, "the middle, slid right: all of them faster"); await tap(h); }
 await page.tap(".name >> nth=2"); await wait(200); await shot("8-what-it-moves");
-{ const s = await page.locator("#sheet").boundingBox(); check(s.y < H * .1 && s.y + s.height < H * .52, "a lower square's sheet opens over the upper half: the square stays in reach");
+{ const s = await page.locator("#sheet").boundingBox(); check(s.y - box.y < H * .1 && s.y - box.y + s.height < H * .52, "a lower square's sheet opens over the upper half: the square stays in reach");
   await page.tap("#sheet .set button >> nth=9"); await wait(250); check((await q(2)).what.join() === "16,17", "Kick, tapped: the square moves the kick"); await page.tap("#sheet header button"); }
 await page.tap("#song"); await page.waitForSelector("#levels"); await wait(200); await shot("9-sound");
 { await page.tap("#sheet .set button >> nth=2"); await wait(300); const a = await q(0); check(a.groove === 2 && Math.round(a.tempo) === 104, `another groove, at its own tempo (${a.tempo})`);
@@ -152,6 +153,36 @@ await wait(1700); check(await page.evaluate(() => seen.keeps > 0), "it keeps wha
 { // the sound stands still, and the phone won't have it go on: a tap makes another
   const mine = await q(0); await wait(1500); await page.evaluate(() => { const c = window.ctx; c.suspend(); c.resume = () => new Promise(() => {}); }); await wait(700); check(await page.isVisible("#start"), "stopped by the phone: it says so"); const old = await page.evaluate(() => { window.seen0 = window.seen; return 1; });
   await page.tap("#start"); await wait(500); if (await page.isVisible("#start")) await page.tap("#start"); await page.waitForFunction(() => window.seen !== window.seen0 && window.seen.st && document.getElementById("start").hidden, null, { timeout: 15000 }); await wait(1200); const [r] = await page.evaluate(() => level()), b = await q(0); check(old && r > .01 && b.loop === mine.loop && b.len === mine.len, `a tap, or two in a hurry: it plays again, as it was (rms ${r.toFixed(3)})`); }
+{ // the three looks after lf1m's redesign: the same hands, one square up close, and what it shows is the firmware's
+  const st = () => page.evaluate(() => seen.st), shown = () => page.textContent("#look"), saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("quarters-pocket")));
+  await page.setViewportSize({ width: 390, height: 664 }); await page.evaluate(() => localStorage.setItem("quarters-pocket", "{}")); await page.reload(); await page.waitForFunction(() => document.querySelector(".name")?.textContent); await wait(400);
+  check(/03 .*VECTOR/.test(await shown()), "opened for the first time, it is VECTOR"); await page.tap("#start"); await page.waitForFunction(() => window.seen?.st && document.getElementById("start").hidden, null, { timeout: 15000 });
+  for (const name of ["VECTOR", "INDEX", "SURFACE"]) {
+    while (!(await shown()).includes(name)) { await page.tap("#look"); await wait(150); }
+    await wait(300);
+    const f = await page.locator("#field").boundingBox(), u = f.width / 400, spot = (x, y) => ({ x: f.x + x * u, y: f.y + y * u }), h = f.height / u;
+    const loop = async (cx, cy, r) => { const p = (k) => spot(cx + r * Math.cos(k), cy + .8 * r * Math.sin(k)); await touch("touchStart", [p(0)]); for (let k = 1; k <= 30; k++) { await touch("touchMove", [p(k / 30 * 6.28)]); await wait(16); } await touch("touchEnd", []); await wait(300); };
+    const changed = (ms) => page.evaluate(async (ms) => { const c = document.getElementById("c"), look = () => c.getContext("2d").getImageData(0, 0, c.width, c.height).data, a = look(); await new Promise((r) => setTimeout(r, ms)); const b = look(); let n = 0; if (a.length !== b.length) return -1;
+      for (let k = 0; k < a.length; k += 4) n += Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 24; return n; }, ms);
+    const wide = () => page.evaluate(() => [...document.querySelectorAll(".name,.speed,.says,.says div,#bar button,#head button,#what")].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.className + e.id + " " + e.textContent));
+    const n0 = (await q(1)).len; await loop(300, h / 4 + 30, 50); const a = await q(1); check(a.loop && (n0 !== a.len || name === "VECTOR"), `${name}: drawn in the square top right, it goes round (${a.len} points)`);
+    const all = await wide(); await page.tap(".name >> nth=1"); await wait(400); const near = await wide();
+    check(await page.isVisible("#what") && (await page.locator(".name:visible").count()) === 1 && !all.length && !near.length, `${name}: its name shows it up close, and every word has room ${[...all, ...near].join("; ")}`);
+    await loop(200, (h - 133) / 2, 90); const b = await q(1); check(b.loop && !b.rec, `${name}: drawn up close, it goes round (${b.len} points)`);
+    await tap(spot(200, (h - 133) / 2)); const c = await q(1); check(c.held === 1 && /HOLD/.test(await page.textContent(".tag.on small")), `${name}: a tap holds it, and it says so`); await shot(`20-${name}`);
+    const bar = (k) => spot(k ? 208 : 18, h - 60 + 38), at0 = bar(0); await touch("touchStart", [{ x: at0.x + 20 * u, y: at0.y }]); await wait(120); const l = await q(1); for (let k = 1; k <= 10; k++) await touch("touchMove", [{ x: at0.x + (20 + 13 * k) * u, y: at0.y }]); await touch("touchEnd", []); await wait(250);
+    const m = await q(1); check(m.x > l.x + .2 && Math.abs(m.y - l.y) < .03 && m.loop && m.len === b.len, `${name}: a bar moves the whole loop along one value (${l.x.toFixed(2)} to ${m.x.toFixed(2)})`);
+    await tap(spot(200, (h - 133) / 2)); const s0 = (await q(1)).speed, sp = await page.locator(".tag.on .speed").boundingBox(), sx = { x: sp.x + sp.width / 2, y: sp.y + sp.height / 2 };
+    await tap(sx); const way = (await q(1)).way; await tap(sx); await tap(sx); await tap(sx); check(way === 1 && s0 === (await q(1)).speed, `${name}: its arrow, tapped, turns it round`);
+    await page.tap("#what"); await wait(200); const sheet = await page.locator("#sheet").boundingBox(); check(sheet.y > f.y + f.height * .4, `${name}: the line on top opens what it moves, below the picture`); await shot(`21-${name}-sheet`); await page.tap("#sheet header button");
+    await page.tap("#stop"); await wait(1100); const still = await changed(400); await page.tap("#stop"); await wait(300); const going = await changed(400);   // (a dot that is leaving is a few hundred points)
+    check(still >= 0 && going > 5000 && still < going / 20, `${name}: it moves while it plays and stands still when it is stopped (${going}, ${still} points)`);
+    await page.tap("#view"); await wait(300); check((await page.locator(".name:visible").count()) === 4, `${name}: and back to all four`); await shot(`22-${name}`);
+  }
+  { const s = await st(), bars = [0, 1, 2, 3].map((i) => s.slice(108 + 16 * i, 124 + 16 * i).join("")); check(bars[0] === "3000200020002000" && bars.every((b) => /[123]/.test(b)), `the bar shown is the one that plays (${bars.join(" ")})`); }
+  { let w = 0; const h = await page.locator("#hub").boundingBox(), p = { x: h.x + h.width / 2, y: h.y + h.height / 2 }; await touch("touchStart", [p]); await wait(40); await touch("touchEnd", []); for (let k = 0; k < 30 && !w; k++) { w = (await st())[172]; await wait(20); } let done = 1; for (let k = 0; k < 60 && done; k++) { await wait(60); done = (await st())[172]; }
+    check((w || !done) && !done, "the clock, tapped: all four wait for the next one, and start over"); }
+  await page.tap("#look"); await wait(200); const was = (await saved()).look; await page.reload(); await page.waitForFunction(() => document.querySelector(".name")?.textContent); await wait(400); check(was === "vector" && /VECTOR/.test(await shown()), "the look is kept"); }
 for (const [w, h, n] of [[320, 568, "12-small"], [844, 390, "13-landscape"]]) { await page.setViewportSize({ width: w, height: h }); await wait(400); await shot(n); }
 check(!errors.length, `no errors ${errors.join("; ")}`);
 await browser.close();
