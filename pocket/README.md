@@ -26,8 +26,9 @@ React and SVG components they come as: four of those at once is too much for a p
 Textures Pro**, licensed to lf1m's account: keep the notice at the top of that file, and leave them out if this folder ever goes public.
 
 The loop is a mask over it (lf1m, the same night: "after lifting the finger the drawn path fades out so just the pattern remains ... spots of
-the pattern touch change colours like a mask"). Where the line ran, the texture has another square's color, brightest where the dot has just
-been. The line itself is there while a finger is, and fades in 1.3 s; a square on Plain keeps it. The texture is drawn again inside the line's
+the pattern touch change colours like a mask"; then "a colour gradient to represent time", "not even have the dot display after awhile"). Where
+the line ran, the texture has other colors, from the start of the take to its end (`TIME`), brightest where the loop is now. The line is
+there while a finger is, and fades in 1.3 s; a square on Plain keeps it. The dot goes when its square has had no finger for 8 s (`AWAY`). The texture is drawn again inside the line's
 shape (`wide`): a second canvas to cut on took seven times as long.
 
 It saves by itself, as the firmware's SAVE does, in the browser; the FM-1's page keeps its own. A finger is finer than a knob's

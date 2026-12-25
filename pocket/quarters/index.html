@@ -100,11 +100,13 @@ const order = (what, a = 0, b = 0) => act("ph_do", what, a, b);
 
 /* ---- the picture */
 /* a texture lies in every square and moves with it: it gathers where the dot is, and heaves when that square's sound does. It lies flat
- * when nothing sounds. Its loop is a mask: where the line runs, the texture has another color, strongest where the dot has just been, and the
- * line itself is only there while a finger is. LOOKS: what each square starts with; how strong its ink is, since some are mostly ink and some hardly any */
+ * when nothing sounds. Its loop is a mask: where the line runs, the texture has other colors, which run from the start of the take to its end and
+ * are strongest where the loop is now. The line itself is only there while a finger is, the dot for a while longer. LOOKS: what each square starts with; how strong its ink is, since some are mostly ink and some hardly any */
 const LOOKS = ["ripple", "swell", "cells", "rip"], INK = { ripple: .42, swell: .36, cells: .3, rip: .17, cubo: .42, lift: .19 };
 const lookOf = (i) => kept.looks?.[i] ?? LOOKS[i], calm = matchMedia("(prefers-reduced-motion: reduce)");
-const OTHER = [3, 2, 1, 0];                                 // whose color a loop has: the one furthest from its square's own
+const TIME = [[[84, 206, 190], [168, 150, 255], [255, 116, 186]], [[206, 224, 104], [70, 204, 188], [150, 150, 255]],   // a loop's start, middle and end: never its square's own color
+  [[164, 142, 255], [255, 104, 146], [255, 184, 88]], [[150, 226, 130], [255, 196, 84], [255, 96, 84]]];
+const AWAY = 8000;                                          // ms without a finger, and a square's dot goes
 const mix = (i, a) => `rgb(${HUE[i].map((v, k) => Math.round([11, 9, 12][k] * (1 - a) + v * a))})`;   // a square's color on the ground, as one that covers
 function wide(pts, r) {                                      // the shape of a line that is 2 r(k) wide, to cut with: cutting costs a phone less than a second sheet does
   const p = new Path2D();
@@ -118,14 +120,32 @@ function wide(pts, r) {                                      // the shape of a l
   }
   return p;
 }
-function weave(i, s, X, Y, at, dt, ground, wake, loop, tail, bright) {
+/* the colors of a loop's time, painted once along its line (again only when the line changes) and then used as ink: three strengths of them */
+const SOFT = .5;
+function times(i, s, X, Y, loop, key, bright) {
+  if (s.key === key && s.size === W * 1e4 + H && s.bright === bright) return s.inks;
+  s.key = key; s.size = W * 1e4 + H; s.bright = bright;
+  s.maps ??= [1, 0, 0].map(() => document.createElement("canvas").getContext("2d"));
+  const w = Math.ceil(W / 2 * SOFT), h = Math.ceil(H / 2 * SOFT), [m] = s.maps;
+  const color = (u) => { const [a, b, c] = TIME[i], v = u * 2, [from, to, f] = v < 1 ? [a, b, v] : [b, c, v - 1]; return `rgb(${from.map((x, k) => Math.round(x + (to[k] - x) * f))})`; };
+  for (const { canvas: c } of s.maps) { c.width = w; c.height = h; }
+  m.fillStyle = color(.5); m.fillRect(0, 0, w, h);
+  m.setTransform(SOFT, 0, 0, SOFT, -X * SOFT, -Y * SOFT); m.lineWidth = 46; m.lineCap = "round";
+  const jump = Math.max(1, Math.floor(loop.length / 64));
+  for (let k = Math.floor((loop.length - 2) / jump) * jump; k >= 0; k -= jump) {   // from the end, so the way back to the start doesn't cover the take
+    m.beginPath(); m.moveTo(...loop[k]); m.lineTo(...loop[Math.min(loop.length - 1, k + jump)]); m.strokeStyle = color(k / Math.max(1, loop.length - 2)); m.stroke(); }
+  [bright, bright * .38].forEach((a, k) => { const c = s.maps[k + 1]; c.drawImage(m.canvas, 0, 0); c.fillStyle = `rgba(11,9,12,${1 - a})`; c.fillRect(0, 0, w, h); });
+  return s.inks = s.maps.map((c) => g.createPattern(c.canvas, "no-repeat"));
+}
+function lay(inks, x, y, k) { for (const p of inks) p.setTransform(new DOMMatrix([1 / (SOFT * k), 0, 0, 1 / (SOFT * k), x, y])); }
+function weave(i, s, X, Y, at, dt, ground, wake, loop, tail, inks) {
   const name = lookOf(i), w = W / 2, h = H / 2;
   if (!TEXTURES[name]) return;
   if (s.look !== name) { s.look = name; s.weave = TEXTURES[name](); s.wake = 0; }
   const k = Math.max(w / 732, h / 516), ox = X + (w - 732 * k) / 2, oy = Y + (h - 516 * k) / 2;    // over all of it, as theirs do
   s.wake += (wake - s.wake) * (1 - Math.exp(-dt * (wake > s.wake ? 40 : 9)));
   s.weave.step((at[0] - ox) / k, (at[1] - oy) / k, s.wake, Math.max(dt, .001));
-  const packed = name === "cells" || name === "lift", thin = name === "ripple" || name === "cubo" ? .25 : 0;   // (those two keep their still parts by what can be seen; those are hairlines)
+  const packed = name === "cells" || name === "lift";   // (those two keep their still parts by what can be seen)
   const paint = (ink, faint, line, r) => {
     let x0 = X, x1 = X + w;
     if (line && !packed) { x0 = Math.max(X, Math.min(...line.map((p) => p[0])) - 24); x1 = Math.min(x1, Math.max(...line.map((p) => p[0])) + 24); }
@@ -135,14 +155,17 @@ function weave(i, s, X, Y, at, dt, ground, wake, loop, tail, bright) {
     g.restore();
   };
   paint(mix(i, ground + INK[name] * (.55 + .45 * s.wake)), mix(i, ground + .07));
-  if (loop.length > 1) paint(mix(OTHER[i], bright + thin), mix(OTHER[i], bright * .36), loop, () => 17);   // the same in the other color, only where the line runs
-  if (tail.length > 1) paint(mix(OTHER[i], 1), mix(OTHER[i], .5), tail, (n) => 6 + 14 * tail[n][2]);
+  if (inks) {
+    lay(inks, (X - ox) / k, (Y - oy) / k, k);
+    paint(inks[1], inks[2], loop, () => 17);                 // the same in the loop's colors, only where the line runs
+    if (tail.length > 1) paint(inks[0], inks[1], tail, (n) => 6 + 15 * tail[n][2]);
+  }
   const top = i < 2, y = top ? Y : Y + h, f = g.createLinearGradient(0, y, 0, y + (top ? 112 : -112)), c = mix(i, ground).slice(4, -1);   // it stops short of the words
   f.addColorStop(0, `rgba(${c},.96)`); f.addColorStop(.66, `rgba(${c},.88)`); f.addColorStop(1, `rgba(${c},0)`);
   g.fillStyle = f; g.fillRect(X, top ? Y : Y + h - 112, w, 112);
 }
 let W = 0, H = 0, now = 0;
-const show = [0, 1, 2, 3].map(() => ({ x: .5, y: .5, lit: 0, tail: [], drawn: [], line: 0 }));
+const show = [0, 1, 2, 3].map(() => ({ x: .5, y: .5, lit: 0, tail: [], drawn: [], line: 0, dot: 1, touched: 0 }));
 function box(i) {                                          // where a pane's 0..1 goes: clear of its words
   const x = (i & 1) * W / 2, y = (i >> 1) * H / 2;
   return { x: x + 18, y: y + (i < 2 ? 86 : 18), w: W / 2 - 36, h: H / 2 - 104 };
@@ -188,17 +211,24 @@ function draw(t) {
     if (live) for (const p of s.drawn) loop.push(px(...p));
     else if (q[Q.LOOP] && path) for (let k = 0; k < path.length; k += 2) loop.push(px(path[k], path[k + 1]));
     if (!live && q[Q.LOOP] && s.tail.some((p) => Math.hypot(p[0] - s.x, p[1] - s.y) > .004)) for (const [x, y, then] of s.tail) tail.push([...px(x, y), 1 - (t - then) / 900]);   // where it has just been
-    weave(i, s, X, Y, at, dt, ground, st[3] || st[104 + i] ? (live ? .8 : 0) : live ? 1 : calm.matches ? .6 : .35 + .65 * clamp(s.lit), loop, tail, still ? .45 : .66);
+    const hair = /ripple|cubo/.test(lookOf(i)) ? .2 : 0, inks = loop.length > 1 ? times(i, s, X, Y, loop, live ? t : path, (still ? .42 : .56) + hair) : null;   // (hairlines need more)
+    weave(i, s, X, Y, at, dt, ground, st[3] || st[104 + i] ? (live ? .8 : 0) : live ? 1 : calm.matches ? .6 : .35 + .65 * clamp(s.lit), loop, tail, inks);
     s.line = live ? 1 : h.mode ? Math.min(1, s.line + dt * 8) : Math.max(0, s.line - dt / 1.3);             // the line is there while a finger is, then the texture has it
     const seen = bare ? 1 : live ? 1 : s.line * s.line * (3 - 2 * s.line);
     if (seen > .004) {
+      if (bare && inks) lay(inks, X, Y, 1);
       stroke(loop, 20, `rgba(${mix(i, ground * .5).slice(4, -1)},${.72 * seen})`);
-      stroke(loop, 12, rgb(i, (live ? .6 : bare ? (still ? .2 : .34) : .6) * seen));
-      for (let k = 1; k < tail.length; k++) if (Math.hypot(tail[k][0] - tail[k - 1][0], tail[k][1] - tail[k - 1][1]) >= .2) stroke([tail[k - 1].slice(0, 2), tail[k].slice(0, 2)], 3 + 9 * tail[k][2], rgb(i, tail[k][2] * .8 * seen));
+      stroke(loop, 12, bare && inks && !live ? inks[1] : rgb(i, .6 * seen));
+      if (!bare || !live) for (let k = 1; k < tail.length; k++) if (Math.hypot(tail[k][0] - tail[k - 1][0], tail[k][1] - tail[k - 1][1]) >= .2) stroke([tail[k - 1].slice(0, 2), tail[k].slice(0, 2)], 3 + 9 * tail[k][2], bare && inks ? inks[0] : rgb(i, tail[k][2] * .8 * seen));
     }
+    if (h.mode || h.on.size || !playing) s.touched = t;      // the dot is there for a finger; left alone it goes, and the colors say where the loop is
+    const away = t - s.touched > AWAY && q[Q.LOOP] && !q[Q.HELD];
+    s.dot = away ? Math.max(0, s.dot - dt / 1.6) : Math.min(1, s.dot + dt * 6);
     if (h.mode === "catch") { g.beginPath(); g.arc(...at, 46, 0, 7); g.lineWidth = 3; g.strokeStyle = rgb(i); g.stroke(); }
+    g.globalAlpha = s.dot;
     if (q[Q.HELD] && !live && h.mode !== "catch") { disc(...at, 14, "#0b090c"); g.beginPath(); g.arc(...at, 12, 0, 7); g.lineWidth = 4; g.strokeStyle = rgb(i); g.stroke(); }
     else { disc(...at, 15 + 11 * clamp(s.lit) + (live ? 8 : 0), `rgba(${mix(i, ground * .5).slice(4, -1)},.8)`); disc(...at, 11 + 11 * clamp(s.lit) + (live ? 8 : 0), rgb(i)); disc(...at, 4, "#fff2de"); }
+    g.globalAlpha = 1;
     if (playing && !q[Q.LOOP] && !live && !kept.done["draw"]) { g.fillStyle = rgb(i, .85); g.font = "600 17px Q, sans-serif"; g.textAlign = "center"; g.fillText("Draw here", b.x + b.w / 2, b.y + b.h * .3); }
   }
   /* the middle: the bar going round, and the kick */
