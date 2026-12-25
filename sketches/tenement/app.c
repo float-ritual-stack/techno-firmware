@@ -108,6 +108,8 @@ static const uint8_t HUE[M_N][3] = { { 196, 214, 112 }, { 255, 176, 84 }, { 204,
 static struct {
     int32_t page, turned, mode, state;
     uint32_t turned_at, note_at, drawn_at, spun_at, btn, keys, save_at;
+    int save_page;                       /* the page SAVE was let go on, and the last order given before that */
+    uint32_t save_order;
     uint8_t redraw, edge, saving, used, stay;   /* used: SEL was held for something, so its letting go is not a tap */
     int8_t held[16];                     /* what each white key has down in PERFORMANCE */
     char note[56];
@@ -622,9 +624,12 @@ enum { SAVE_HELD = 1, SAVE_TOLD, SAVE_SOON };
 static void save_key(int down)
 {
     if (ui.saving == SAVE_SOON) {        /* let go: once the core has taken what was turned in the same look */
-        if (order_out == order_in) {
+        if ((int32_t)(order_out - ui.save_order) >= 0) {
+            int page = ui.page;          /* (a page button may have been faster) */
             ui.saving = 0;
+            ui.page = ui.save_page;
             keep();
+            ui.page = page;
         }
         return;
     }
@@ -648,8 +653,11 @@ static void save_key(int down)
     ui.saving = 0;
     if (since(ui.save_at) > 600)
         note("NOTHING CHANGED", "");
-    else
+    else {
         ui.saving = SAVE_SOON;
+        ui.save_page = ui.page;
+        ui.save_order = order_in;
+    }
 }
 
 static void button(int b)

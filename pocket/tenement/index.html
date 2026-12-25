@@ -263,7 +263,7 @@ function build() {
   for (let k = 0; k < 8; k++) {
     const b = el("button", kit.holds[k], { className: "big" }); holds.push(b); $("keys").append(b);
     hand(b, { down: () => { order(DO.HOLD, k, 1); say(soft(kit.holdSays[k]), 1500, true); }, up: () => { if (![...fingers.values()].some((o) => o.on === b)) order(DO.HOLD, k, 0); } });
-    b.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); downKeys.set(`${e.key} ${k}`, k); order(DO.HOLD, k, 1); } }; b.onkeyup = (e) => { if (downKeys.delete(`${e.key} ${k}`)) order(DO.HOLD, k, 0); };
+    b.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); downKeys.set(e.key.toLowerCase(), k); order(DO.HOLD, k, 1); } };   // (let go below, wherever the focus is by then)
   }
   ["1/4", "1/2", "1x"].forEach((s, k) => $("speeds").append(el("button", s, { className: "key", onclick: () => { order(DO.SPEED, k); say(`The loops go at ${s === "1x" ? "your speed" : s + " of your speed"}`); } })));
   $("speeds").append(el("button", "Loops off", { className: "key", onclick: () => { order(DO.LOOSE); say("Loops gone. The dials stay where they were"); } }));
@@ -577,7 +577,7 @@ addEventListener("keydown", (e) => {
   else if (k === "arrowup" || k === "arrowdown") take((coming() & ~3) + ((coming() + (k === "arrowdown" ? 1 : -1)) & 3));
   else if (HELD.includes(k) && mode() === PER) { downKeys.set(k, HELD.indexOf(k)); order(DO.HOLD, HELD.indexOf(k), 1); }
 });
-addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); if (downKeys.delete(k)) order(DO.HOLD, HELD.indexOf(k), 0); });
+addEventListener("keyup", (e) => { const k = e.key.toLowerCase(), h = downKeys.get(k); if (downKeys.delete(k)) order(DO.HOLD, h, 0); });
 const letGo = () => { for (const k of downKeys.values()) order(DO.HOLD, k, 0); downKeys.clear(); };
 addEventListener("blur", letGo);
 
