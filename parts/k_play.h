@@ -59,7 +59,7 @@ typedef struct {
     uint32_t loop_at, loop_n;
     uint32_t step, at;                   /* 16ths begun; where we are in the tick */
     float floor[K_TICK], under[K_TICK], wet[K_TICK], out[2 * K_TICK];
-    uint8_t ghost;                       /* the low room hears the floor even when its fader is down: a rumble outlives a muted kick */
+    uint8_t ghost;                       /* the low room hears the floor even when its fader is down: a rumble outlives a muted kick. 2: what is hung on the walls feels it too */
     float tl[K_TICK], tr[K_TICK], ml[K_TICK], mr[K_TICK], ein[K_TICK], rin[K_TICK], hin[K_TICK];   /* one tick's work: here, not on the interrupt's stack */
 } k_band;
 
@@ -120,6 +120,7 @@ static inline float k_shape_tick(k_shape *s)   /* a tick further: where it is at
 static __attribute__((noinline)) void k_lane_strike(k_band *b, k_lane *l, const k_voice *v, const k_env *e, const k_hit *h, int n)
 {
     if (l->env.floor < 1.0f) k_shape_hit(&l->env);
+    else l->env.now = 1.0f;              /* switched off while it was down: it shapes nothing */
     v->strike(&l->s, l->v, e, h);
     if (!n && l->level > 0.0f) b->duck = 1.0f;
 }
@@ -185,10 +186,12 @@ static inline void k_band_tick(k_band *b)
                     if (!n) b->floor[i] = x;
                     ein[i] += 0.4f * send * x; rin[i] += 0.35f * send * x;
                 }
-            }
+            } else if (l->env.floor < 1.0f)
+                k_shape_tick(&l->env);   /* the sound is over, its envelope is not: or the next hit would find it still up */
         }
         top *= SEE[n];
         l->lit = top > l->lit ? (top > 1.0f ? 1.0f : top) : l->lit * 0.985f;
+        if (!n && b->ghost == 2) e.floor = b->under;
         if (!n) k_lowroom_run(&b->low, b->ghost ? b->under : b->floor, b->wet);
     }
     if (b->tile) {                       /* (as wide as its walls are; it takes the kick's push as the hits do) */

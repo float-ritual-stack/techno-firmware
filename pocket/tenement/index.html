@@ -61,6 +61,9 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #lanes { display: grid; grid-template-columns: repeat(6, 1fr); margin: 0 calc(8 * var(--u)); }
 #lanes button { height: calc(34 * var(--u)); text-align: center; font-size: calc(11 * var(--u)); color: var(--sand); border-bottom: 1px solid var(--rim); }
 #lanes [aria-pressed=true] { color: var(--ground); background: var(--ac); border-color: var(--ac); } #lanes .off { text-decoration: line-through; }
+#solo { margin-left: auto; height: calc(28 * var(--u)); padding: 0 calc(10 * var(--u)); font-size: calc(11 * var(--u)); color: var(--ground); background: var(--pale); white-space: nowrap; } #solo[hidden] { display: none; }
+#under #one[aria-pressed=true] { color: var(--ground); background: var(--pale); padding: 0 calc(6 * var(--u)); } #under #one[aria-pressed=true]::first-letter { color: inherit; }
+.six { display: grid; grid-template-columns: repeat(6, 1fr); margin: 0 calc(16 * var(--u)); } .six button { height: calc(38 * var(--u)); text-align: center; font-size: calc(11 * var(--u)); color: var(--sand); border: 1px solid var(--rim); border-width: 1px 0; } .six [aria-pressed=true] { color: var(--ground); background: var(--pale); }
 #figure { flex: 1; min-height: calc(90 * var(--u)); position: relative; cursor: crosshair; }
 #figure .x, #figure .y { position: absolute; font-size: calc(10.5 * var(--u)); color: var(--sand); } #figure .x { right: calc(16 * var(--u)); bottom: calc(5 * var(--u)); } #figure .y { left: calc(16 * var(--u)); top: calc(6 * var(--u)); }
 #secs { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 calc(16 * var(--u)); border-top: 1px solid var(--pale); }
@@ -121,14 +124,14 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 </style>
 </head>
 <body>
-<header id="head"><b class="big"><svg viewBox="0 0 17 19" aria-hidden="true"><path d="M0 0H8V5H0ZM9 0H17V5H9ZM0 6H8V11H0ZM9 6H17V11H9ZM0 12H8V19H0Z"/></svg>TENEMENT</b><button id="state" aria-label="Where it is, and where it has been"><i></i><span></span></button></header>
+<header id="head"><b class="big"><svg viewBox="0 0 17 19" aria-hidden="true"><path d="M0 0H8V5H0ZM9 0H17V5H9ZM0 6H8V11H0ZM9 6H17V11H9ZM0 12H8V19H0Z"/></svg>TENEMENT</b><button id="solo" hidden></button><button id="state" aria-label="Where it is, and where it has been"><i></i><span></span></button></header>
 <nav id="modes" aria-label="Mode"></nav>
 <main id="stage"><canvas id="c" aria-hidden="true"></canvas>
   <section class="mode" id="gen" hidden><div id="cells" class="touch"></div><div class="dials"></div><div class="row"><button class="key" id="now">Change now</button><button class="key" id="stay">Stay like this</button><button class="key" id="calm">Back to the take</button></div></section>
   <section class="mode touch" id="tab" hidden></section>
   <section class="mode" id="noo" hidden><div id="lanes" role="group" aria-label="Which sound"></div><div id="figure" class="touch"><span class="y"></span><span class="x"></span></div>
     <div id="secs" role="group" aria-label="Which part of it"></div><div id="flip"><button id="prev" aria-label="The preset before"><svg viewBox="0 0 12 18"><path d="M10 1L2 9L10 17"/></svg></button><div id="name"><div class="big"></div></div><button id="next" aria-label="The next preset"><svg viewBox="0 0 12 18"><path d="M2 1L10 9L2 17"/></svg></button></div>
-    <div id="under"><button id="kind"></button><button id="throw">~ Throw it</button><button id="mine">+ Make it mine</button></div><div id="panel"></div></section>
+    <div id="under"><button id="kind"></button><button id="one">Solo</button><button id="throw">~ Throw it</button><button id="mine">+ Make it mine</button></div><div id="panel"></div></section>
   <section class="mode" id="per" hidden><div id="pads"></div><div id="keys"></div><div class="row" id="speeds"></div></section>
   <div id="word" role="status"></div>
 </main>
@@ -223,18 +226,26 @@ const pressed = (b, on) => { if (b.ariaPressed !== String(!!on)) b.ariaPressed =
 
 /* ---- the four modes' own hands */
 const cells = [], bands = [], chips = [], pads = [], holds = [];
+/* SOLO: one sound alone, until it is asked again. In NOODLE it goes along with the sound in hand */
+function solo(l, on) { order(DO.ALONE, l, on ? 1 : 2); if (!on) say("All six again", 1300, true); }
+function tapped(l) {                                        // a sound off or on; while one is alone, all are back
+  const only = st[S.ALONE], was = st[S.MUTE] >> l & 1;
+  order(DO.MUTE, l); say(only ? "All six again" : `${soft(kit.lanes[l])} ${was ? "is back" : "is off. Tap: back"}`, 1300, true);
+}
+$("solo").onclick = () => solo(st[S.ALONE] - 1, false);
+$("one").onclick = () => solo(st[S.PICKED], !st[S.ALONE]);
 let drawing = 0;                                            // fingers on the two pads: the tape runs from the first to the last
 function build() {
   for (let m = 0; m < 4; m++) { const b = el("button", soft(kit.modes[m]), { onclick: () => { order(DO.EVENT, EV.GEN + m); openSheet(null); } }); b.style.setProperty("--hue", kit.hues[m]); $("modes").append(b); }
   for (let l = 0; l < 6; l++) {
     const c = el("button"), n = el("span", "", { className: "big" }), w = el("span", "", { className: "cap" });
     c.append(n, w); c.n = n; c.w = w; cells.push(c); $("cells").append(c);
-    c.onclick = (e) => { if (!e.detail) order(DO.MUTE, l); };   // (from a keyboard)
+    c.onclick = (e) => { if (!e.detail) tapped(l); };   // (from a keyboard)
     hand(c, {
-      down: (f) => { f.timer = setTimeout(() => { if (f.far < 14 && st[S.ALONE] !== l + 1) { f.alone = true; order(DO.ALONE, l); say(`Only ${soft(kit.lanes[l])}, while you hold it`, 1500, true); } }, 420); },
-      up: (f, lost) => { if (f.alone) order(DO.ALL); else if (!lost && f.far < 14) { const off = st[S.MUTE] >> l & 1; order(DO.MUTE, l); say(`${soft(kit.lanes[l])} ${off ? "is back" : "is off. Tap: back"}`, 1300, true); } },
+      down: (f) => { f.timer = setTimeout(() => { if (f.far < 14) { f.alone = true; solo(l, st[S.ALONE] !== l + 1); } }, 420); },
+      up: (f, lost) => { if (!f.alone && !lost && f.far < 14) tapped(l); },
     });
-    const b = el("button", soft(kit.lanes[l]), { onclick: () => order(DO.PICK, l) }); chips.push(b); $("lanes").append(b);
+    const b = el("button", soft(kit.lanes[l]), { onclick: () => { if (l === st[S.PICKED]) solo(l, st[S.ALONE] !== l + 1); else order(DO.PICK, l); } }); chips.push(b); $("lanes").append(b);
   }
   $("gen").querySelector(".dials").append(...[0, 1, 2].map((k) => all(4 + k, () => st[S.WEATHER + k])));
   for (let k = 0; k < 4; k++) {
@@ -281,7 +292,7 @@ $("title").onclick = (e) => { if (!e.detail) openSheet("scenes"); };
 /* NOODLE: one part of one sound, its presets, its values */
 const flip = (by, kind = 0) => { act("ph_wheel", section, kind, by); };
 $("prev").onclick = () => flip(-1); $("next").onclick = () => flip(1);
-$("kind").onclick = () => { if (section === 0 && !st[S.PICKED]) say("The floor is a kick. Flip through them with the arrows"); else flip(1, 1); };
+$("kind").onclick = () => flip(1, 1);
 $("throw").onclick = () => { order(DO.THROW); say("Another of its kind, bent a little. Undo brings it back"); };
 $("mine").onclick = () => { act("ph_mine", section === 3 ? 4 : section); say(section === 3 ? "Kept, with the take" : "Kept. It's among its presets now, as yours", 2200); };
 hand($("name"), { up: (f, lost) => { const d = f.x - f.x0; if (!lost && Math.abs(d) > 24) flip(d < 0 ? 1 : -1); } });
@@ -365,7 +376,9 @@ function openSheet(what) {
     const r = el("div", "", { className: "row" });
     r.append(el("button", "Start fresh", { className: "key", onclick: anew }));
     if (kept.before) r.append(el("button", "Bring back the one before", { className: "key", onclick: back }));
-    sheet.append(el("h3", "How loud"), d, el("h3", "Room and lid"), e, el("h3", "Time"), t, r);
+    const six = el("div", "", { className: "six" }), its = kit.lanes.map((n, l) => el("button", soft(n), { onclick: () => solo(l, st[S.ALONE] !== l + 1) })); six.append(...its);
+    sheet.sync = () => its.forEach((b, l) => pressed(b, st[S.ALONE] === l + 1)); sheet.sync();
+    sheet.append(el("h3", "How loud"), d, el("h3", "Solo"), six, el("h3", "Room and lid"), e, el("h3", "Time"), t, r);
     const a = el("div"); a.append(el("a", "All the toys", { href: "../../toys/" }), el("a", "The FM-1 version", { href: "../../sketch/tenement/" })); sheet.append(a);
   } else {
     title("Where it is"); sheet.sync = whereabouts(sheet);
@@ -389,6 +402,8 @@ function write() {
     [...$("modes").children].forEach((b, k) => pressed(b, k === m));
   }
   put($("state").lastChild, soft(s.name));
+  $("solo").hidden = !st[S.ALONE]; if (st[S.ALONE]) put($("solo"), `Solo: ${soft(kit.lanes[st[S.ALONE] - 1])}  \u00d7`);
+  pressed($("one"), !!st[S.ALONE]);
   big($("title"), kit.scenes[name >> 2], 35, 340);
   [...$("takes").children].forEach((b, k) => { put(b, soft(kit.takes[(name & ~3) + k])); pressed(b, k === (name & 3) && st[S.LAND] < 0); b.classList.toggle("soon", st[S.LAND] >= 0 && k === (name & 3)); });
   put($("song").lastChild, `${Math.round(st[S.BPM])} BPM`); $("stop").classList.toggle("still", !!st[S.STOPPED]); $("undo").classList.toggle("off", !st[S.HAD]);
