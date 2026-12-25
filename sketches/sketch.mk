@@ -13,6 +13,7 @@ S ?= zero
 SK_SECS ?= 180
 SK_SEED ?= 1
 SK_SCRIPT ?=
+SK_AUD_tenement := 64                     # (the generative dials work over eight-bar lines)
 SK_AUD_woe := 32                         # (a row is a bar, and the sparse pieces play a few notes in each)
 SK_AUD_scab := 40                         # (it heals over some bars, and goes to another now and then)
 SK_AUD ?= $(or $(SK_AUD_$(S)),16)                             # seconds each audibility render lasts: longer for a knob on a slow process

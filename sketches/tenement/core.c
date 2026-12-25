@@ -1,0 +1,970 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* TENEMENT's core: core.h says what it is, modes.h what may happen when, scenes.h what there is to play. */
+#include "core.h"
+#include "scenes.h"
+
+const char *const SK_KNOB[] = { "CROWD", "MELT", "SINK", "FAR" };
+const float SK_DEF[] = { 0.5f, 0.5f, 0.5f, 0.5f };
+#define LEVEL_(n, s) { n, "%", s, 0, 100, 70, 0, 0, 0, 0 }
+const sk_par SK_PAR[SK_DEEP] = {
+    { "crowd", "", "FEWER HITS TO THE LEFT, MORE OF THEM TO THE RIGHT", 0, 100, 50, 0, 0, 0, 0 },
+    { "melt", "", "LEFT: SHORT AND DRY.  RIGHT: IT ALL RUNS TOGETHER", 0, 100, 50, 0, 0, 0, 0 },
+    { "sink", "", "LEFT: BRIGHT.  RIGHT: DARK, UNDER A LID", 0, 100, 50, 0, 0, 0, 0 },
+    { "far", "", "LEFT: IN YOUR FACE.  RIGHT: DOWN THE HALL", 0, 100, 50, 0, 0, 0, 0 },
+    { "lean", "%", "HOW FAR A SOUND LEANS TOWARD ITS RELATIVES", 0, 100, 55, 0, 0, 0, 0 },
+    { "often", "%", "HOW OFTEN SOMETHING COMES OR GOES", 0, 100, 60, 0, 0, 0, 0 },
+    { "full", "", "HOW MANY SOUNDS PLAY OVER THE KICK", 1, 5, 4, 0, 0, 0, 0 },
+    { "roam", "", "WHERE NEW SOUNDS COME FROM", 0, 2, 1, 0, 1 + P_OFTEN, 0, 100 },
+    { "tempo", "BPM", "HOW FAST IT GOES", 70, 150, 116, 0, 0, 0, 0 },
+    { "key", "ST", "ALL BUT THE KICK, HIGHER OR LOWER", -12, 12, 0, 0, 0, 0, 0 },
+    { "swing", "%", "HOW LATE EVERY OTHER 16TH IS", 0, 33, 6, 0, 0, 0, 0 },
+    { "room", "%", "HOW MUCH ROOM AND ECHO IS ROUND IT ALL", 0, 100, 42, 0, 0, 0, 0 },
+    { "echo", "%", "HOW MUCH OF THE ECHO COMES ROUND AGAIN", 0, 100, 60, 0, 1 + P_ROOM, 0, 60 },
+    { "lid", "%", "A LID OVER ALL BUT THE KICK.  LEFT: SHUT", 0, 100, 72, 0, 0, 0, 0 },
+    { "ring", "%", "HOW MUCH THE LID SINGS AT ITS EDGE", 0, 100, 20, 0, 0, 0, 0 },
+    LEVEL_("kick.level", "HOW LOUD THE KICK IS"), LEVEL_("low.level", "HOW LOUD THE LOW SOUND IS"), LEVEL_("dust.level", "HOW LOUD THE HATS AND DUST ARE"),
+    LEVEL_("voice.level", "HOW LOUD THE VOICE IS"), LEVEL_("metal.level", "HOW LOUD THE METAL IS"), LEVEL_("air.level", "HOW LOUD THE LONG SOUND IS"),
+};
+
+const uint8_t TN_RATE[TN_RATES] = { 1, 2, 3, 4, 6, 8, 16, 32, 64, 128 };
+const tn_env_preset TN_ENV[TN_ENVS] = {
+    { "AS MADE", "THE SOUND'S OWN SHAPE, NOTHING OVER IT", { 0, 0, 20, 100 } }, { "PLUCK", "THE FRONT OF IT, THEN GONE", { 0, 10, 180, 0 } },
+    { "CHOP", "A SHORT PIECE, CUT OFF", { 0, 55, 30, 0 } }, { "GATED", "FULL, THEN A DOOR SHUTS", { 2, 120, 20, 0 } },
+    { "SWELL", "IT LEANS IN", { 250, 100, 600, 20 } }, { "LONG BREATH", "IN FOR A SECOND, OUT FOR TWO", { 900, 400, 1600, 25 } },
+    { "REVERSE", "IT GROWS, AND STOPS DEAD", { 320, 0, 20, 0 } }, { "TAIL ONLY", "THE FRONT IS GONE, THE REST RINGS", { 90, 20, 900, 0 } },
+};
+const tn_lfo_preset TN_LFO[TN_LFOS] = {
+    { "OFF", "IT STANDS STILL", 6, 0, SH_SINE }, { "TIDE", "OUT AND IN AGAIN OVER EIGHT BARS", 9, 45, SH_SINE },
+    { "BREATH", "IN AND OUT, TWO BARS LONG", 7, 40, SH_SINE }, { "SHIVER", "QUICK, TWICE A STEP PAIR", 1, 35, SH_SINE },
+    { "STAIRS", "ANOTHER PLACE EVERY BEAT", 3, 50, SH_STEPS }, { "PUMP", "FULL ON THE BEAT, THEN IT SAGS", 3, 60, SH_FALLS },
+    { "DRUNK", "IT WANDERS, AND NEVER TWICE THE SAME", 5, 45, SH_WANDERS }, { "LIMP", "ON FOR THREE, OFF FOR THREE", 4, 50, SH_SQUARE },
+};
+const char *const TN_HOLD[TN_HOLDS] = { "NO KICK", "ONLY KICK", "LID DOWN", "WASH", "STUTTER", "STUTTER 4", "BONES", "THROW" };
+const char *const TN_HOLD_SAY[TN_HOLDS] = {
+    "THE KICK IS OUT WHILE YOU HOLD IT", "ONLY THE KICK WHILE YOU HOLD IT", "THE LID COMES DOWN OVER ALL BUT THE KICK", "THE ROOM TAKES OVER",
+    "THESE TWO STEPS, OVER AND OVER", "THIS BEAT, OVER AND OVER", "ONLY THE LOUDEST HITS ARE LEFT", "EVERYTHING INTO THE ECHO" };
+
+/* the prop that is a voice's TONE, its PUSH, its LENGTH. -1: a struck sine has no filter; its tone is its note */
+static const int8_t ROLE[KV_N][3] = {
+    [KV_KICK] = { KK_TONE, KK_DRIVE, KK_LENGTH }, [KV_BASS] = { KB_TONE, KB_DRIVE, KB_LENGTH }, [KV_RUBBER] = { KR_CUT, KR_OPENS, KR_LENGTH },
+    [KV_MURK] = { KM_OPENS, KM_DRIVE, KM_LENGTH }, [KV_RUMBLE] = { KU_TONE, KU_GRIT, KU_BACK }, [KV_GRAIN] = { KG_TONE, KG_NARROW, KG_LENGTH },
+    [KV_PING] = { -1, KP_METAL, KP_LENGTH }, [KV_DRIP] = { KD_TONE, KD_RESO, KD_LENGTH }, [KV_METAL] = { KT_WITH, KT_RATTLE, KT_RING },
+    [KV_BUZZ] = { KZ_TONE, KZ_HOLD, KZ_LENGTH }, [KV_HUM] = { KH_OCTAVE, KH_DRIVE, KH_LENGTH }, [KV_WALL] = { 0, 6, 3 },
+    [KV_STRINGS] = { 2, 3, 7 }, [KV_HISS] = { 0, 5, 1 },
+};
+/* and the one that is its note, or -1 */
+static const int8_t NOTE[KV_N] = { [KV_KICK] = KK_REST, [KV_BASS] = 0, [KV_RUBBER] = 0, [KV_MURK] = 0, [KV_RUMBLE] = -1, [KV_GRAIN] = -1, [KV_PING] = 0,
+    [KV_DRIP] = 0, [KV_METAL] = KT_TUNE, [KV_BUZZ] = 0, [KV_HUM] = 0, [KV_WALL] = -1, [KV_STRINGS] = 0, [KV_HISS] = -1 };
+
+/* ----------------------------------------------------------------- takes --- */
+void tn_copy(void *to, const void *from, uint32_t bytes)   /* (volatile: no memcpy on the FM-1) */
+{
+    uint32_t i;
+    for (i = 0; i < bytes; i++)
+        ((volatile uint8_t *)to)[i] = ((const uint8_t *)from)[i];
+}
+
+static int lim(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+const char *tn_take_name(int name) { return ROOM[lim(name / TN_TAKES, 0, TN_SCENES - 1)].take[name & 3].name; }
+int tn_scene_bpm(int scene) { return ROOM[scene & 7].bpm; }
+static int voice_of(const tn_sound *s) { return K_CUT[s->cut].voice; }
+const k_prop *tn_prop(const tn_sound *s, int i) { return &K_VOICE[voice_of(s)].prop[i & 7]; }
+int tn_role(int voice, int to) { int r = ROLE[voice][to]; return r < 0 ? -1 - NOTE[voice] : r; }
+
+static float held_in(const k_prop *q, float v) { return p_clamp(v, (float)q->lo, (float)q->hi); }
+static float by_oct(const k_prop *q, float v, float oct)   /* so many octaves on. One that stands at nothing has a scale of its own to climb */
+{
+    if (v <= 0.0f)
+        return oct > 0.0f ? held_in(q, v + 0.22f * oct * (float)(q->hi - q->lo)) : held_in(q, v);
+    return held_in(q, v * p_exp2(oct));
+}
+
+static void cut_in(tn_sound *s, int cut)
+{
+    int i;
+    s->cut = (int16_t)cut;
+    for (i = 0; i < K_PROPS; i++)
+        s->v[i] = K_CUT[cut].v[i];
+}
+
+static void line_in(tn_sound *s, const tn_line *q)
+{
+    int i = k_cut_at(q->cut), j = k_phrase_at(q->phrase), r;
+    cut_in(s, i < 0 ? 0 : i);
+    s->phrase = (int16_t)(j < 0 ? 0 : j);
+    for (i = 0; i < 2; i++) {
+        int by = i ? q->len : q->tone;
+        r = ROLE[voice_of(s)][i ? TO_LENGTH : TO_TONE];
+        if (by && r >= 0)
+            s->v[r] = (int16_t)by_oct(tn_prop(s, r), (float)s->v[r], 0.02f * (float)by);
+        else if (by)
+            s->v[0] = (int16_t)(s->v[0] + by / 5);
+    }
+    s->env.attack = TN_ENV[q->env].e.attack; s->env.hold = TN_ENV[q->env].e.hold; s->env.fade = TN_ENV[q->env].e.fade; s->env.floor = TN_ENV[q->env].e.floor;
+    s->lfo.rate = TN_LFO[q->lfo].rate; s->lfo.depth = TN_LFO[q->lfo].depth; s->lfo.shape = TN_LFO[q->lfo].shape; s->lfo.to = q->to;
+    s->level = q->level;
+    s->turn = s->loop = s->trim = 0;
+    s->add = s->off = 0;
+}
+
+void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came)
+{
+    const tn_room *r = &ROOM[lim(name / TN_TAKES, 0, TN_SCENES - 1)];
+    const tn_rom *q = &r->take[name & 3];
+    int l;
+    if (!as_it_came && c && c->kept[name]) {
+        tn_copy(t, c->kept[name], sizeof *t);
+        t->name = (int16_t)name;
+        return;
+    }
+    for (l = 0; l < KL_N; l++)
+        line_in(&t->s[l], &q->s[l]);
+    t->bpm = r->bpm; t->key = q->key; t->swing = q->swing; t->room = q->room; t->echo = q->echo; t->lid = q->lid; t->ring = q->ring;
+    t->name = (int16_t)name;
+}
+
+static int16_t *field(tn_sound *s, int f)
+{
+    if (f < K_PROPS)
+        return &s->v[f < 0 ? 0 : f];
+    switch (f) {
+    case F_ATTACK: return &s->env.attack;
+    case F_HOLD: return &s->env.hold;
+    case F_FADE: return &s->env.fade;
+    case F_FLOOR: return &s->env.floor;
+    case F_RATE: return &s->lfo.rate;
+    case F_DEPTH: return &s->lfo.depth;
+    case F_SHAPE: return &s->lfo.shape;
+    case F_TO: return &s->lfo.to;
+    case F_LEVEL: return &s->level;
+    case F_TURN: return &s->turn;
+    case F_LOOP: return &s->loop;
+    default: return &s->trim;
+    }
+}
+int tn_field(const tn_sound *s, int f) { return *field((tn_sound *)(uintptr_t)s, f); }
+static void field_hi_lo(const tn_sound *s, int f, int *lo, int *hi)
+{
+    static const int16_t HI[F_N - K_PROPS] = { 2000, 2000, 6000, 100, TN_RATES - 1, 100, SH_N - 1, TO_N - 1, 100, 31, 32, 100 };
+    *lo = f < K_PROPS ? tn_prop(s, f)->lo : 0;
+    *hi = f < K_PROPS ? tn_prop(s, f)->hi : HI[f - K_PROPS];
+}
+
+/* every generator has at least four to flip through: the kit's cuts are one or two for some of them. Each is
+ * { the cut it bends, the voice's eight props in their order (parts/k_cuts.h) } */
+const tn_bend TN_BEND[TN_BENDS] = {
+    { "SUB DOWN", { 7, { 0, 220, 90, 12, 10, 0, 8, 0 } } },   /* bends ONE LINE */
+    { "KNOTTED", { 7, { 0, 60, 700, 60, 80, 0, 1, 20 } } },   /* bends ONE LINE */
+    { "LONG SLIDE", { 7, { 0, 300, 240, 30, 40, 220, 20, 60 } } },   /* bends ONE LINE */
+    { "SHUT MOUTH", { 8, { 12, 90, 240, 520, 80, 90, 140, 0 } } },   /* bends LATEX */
+    { "CORD", { 8, { 12, 260, 90, 160, 260, 0, 40, 60 } } },   /* bends LATEX */
+    { "GULP", { 8, { 0, 110, 200, 900, 60, 180, 160, 40 } } },   /* bends LATEX */
+    { "GRAVEL", { 9, { 60, 220, 20, 110, 160, 80, 34, 100 } } },   /* bends DROWNED */
+    { "FAR TRAIN", { 9, { 60, 90, 20, 60, 420, 60, 28, 160 } } },   /* bends DROWNED */
+    { "TAR", { 11, { 0, 420, 3200, 60, 180, 12, 20, 12 } } },   /* bends THE STONES */
+    { "LOW BREATH", { 12, { 12, 240, 900, 110, 380, 20, 10, 18 } } },   /* bends SILT */
+    { "TRANSFORMER", { 13, { 0, 60, 10, 12, 40, 20, 200, 120 } } },   /* bends HUM */
+    { "BEATING", { 13, { 12, 0, 60, 45, 14, 80, 900, 100 } } },   /* bends HUM */
+    { "STEAM PIPE", { 48, { 2600, 22, 900, 50, 40, 10, 8, 60 } } },   /* bends THE AC */
+    { "FAR ROAD", { 48, { 240, 9, 40, 140, 1200, 0, 0, 20 } } },   /* bends THE AC */
+    { "WASP", { 44, { 24, 333, 30, 3, 400, 5200, 2, 60 } } },   /* bends BUZZ */
+    { "BAD LAMP", { 45, { 0, 118, 130, 6, 90, 1800, 60, 30 } } },   /* bends CRUSHED */
+    { "LEAK", { 34, { 31, 900, 60, 60, 40, 140, 0, 60 } } },   /* bends DRIP */
+    { "SWALLOW", { 36, { 12, 220, 55, 200, 340, 60, 20, 30 } } },   /* bends WET DOT */
+    { "FAR SHEET", { 42, { 16, 500, 260, -5, 120, 110, 30, 80 } } },   /* bends BIG DUCT */
+    { "COIN", { 43, { 3, 3400, 90, 12, 10, 30, 30, 90 } } },   /* bends SPRINKLER */
+    { "COLD ROOM", { 49, { 12, 5, 340, 22, 1800, 2600, 60, 140 } } },   /* bends BOWED */
+};
+
+static int same_v(const int16_t *a, const int16_t *b)
+{
+    int i;
+    for (i = 0; i < K_PROPS; i++)
+        if (a[i] != b[i])
+            return 0;
+    return 1;
+}
+int tn_presets(const sk_core *c, int engine, uint8_t *list)
+{
+    int i, n = 0;
+    for (i = 0; i < K_CUTS; i++)
+        if (K_CUT[i].voice == engine)
+            list[n++] = (uint8_t)i;
+    for (i = 0; i < TN_BENDS; i++)
+        if (K_CUT[TN_BEND[i].o.cut].voice == engine)
+            list[n++] = (uint8_t)(200 + i);
+    for (i = 0; i < c->owns; i++)
+        if (K_CUT[c->own[i].cut].voice == engine)
+            list[n++] = (uint8_t)(100 + i);
+    return n;
+}
+int tn_preset_is(const sk_core *c, const tn_sound *s)
+{
+    int i;
+    if (tn_cut_is(s) >= 0)
+        return s->cut;
+    for (i = 0; i < TN_BENDS; i++)
+        if (TN_BEND[i].o.cut == s->cut && same_v(TN_BEND[i].o.v, s->v))
+            return 200 + i;
+    for (i = 0; i < c->owns; i++)
+        if (c->own[i].cut == s->cut && same_v(c->own[i].v, s->v))
+            return 100 + i;
+    return -1;
+}
+
+int tn_cut_is(const tn_sound *s)
+{
+    int i;
+    for (i = 0; i < K_PROPS; i++)
+        if (s->v[i] != K_CUT[s->cut].v[i])
+            return -1;
+    return s->cut;
+}
+int tn_env_is(const tn_sound *s)
+{
+    int i;
+    for (i = 0; i < TN_ENVS; i++)
+        if (s->env.floor == TN_ENV[i].e.floor && s->env.hold == TN_ENV[i].e.hold && s->env.fade == TN_ENV[i].e.fade && s->env.attack == TN_ENV[i].e.attack)
+            return i;
+    return -1;
+}
+int tn_lfo_is(const tn_sound *s)
+{
+    int i;
+    for (i = 0; i < TN_LFOS; i++)
+        if (s->lfo.depth == TN_LFO[i].depth && (!i || (s->lfo.rate == TN_LFO[i].rate && s->lfo.shape == TN_LFO[i].shape)))
+            return i;
+    return -1;
+}
+
+const tn_sound *tn_heard(const sk_core *c, int lane) { return c->d[lane].has ? &c->d[lane].got : &c->hand.s[lane]; }
+
+/* -------------------------------------------------------------- weather --- */
+static float lg2(float x)                /* x > 0; close enough to morph by: within 0.01 */
+{
+    union { float f; uint32_t u; } z;
+    float m;
+    z.f = x;
+    m = (float)((int)(z.u >> 23) - 127);
+    z.u = (z.u & 0x7FFFFFu) | 0x3F800000u;
+    return m + (-0.34484843f * z.f + 2.02466578f) * z.f - 1.67487759f;
+}
+
+static float between(const k_prop *q, float a, float b, float w)   /* one prop of a sound on its way to being another */
+{
+    float d = b - a;
+    if (w <= 0.0f || d == 0.0f)
+        return a;
+    if (w >= 1.0f)
+        return b;
+    if (q->unit[0] == 'S' && q->unit[1] == 'T') {   /* a note goes by octaves and fifths: in between it would only be wrong */
+        float x = d * w, s = d < 0.0f ? -1.0f : 1.0f, o;
+        x *= s;
+        o = 12.0f * (float)(int)(x * (1.0f / 12.0f));
+        o += x - o >= 9.5f ? 12.0f : x - o >= 3.5f ? 7.0f : 0.0f;
+        o = o > s * d ? s * d : o;
+        return a + s * o;
+    }
+    if (q->hi - q->lo < 20 || (q->hi <= 40 && q->lo >= 1))   /* a thing, a chord, samples held: one or the other */
+        return w < 0.5f ? a : b;
+    if (a > 0.0f && b > 0.0f && q->hi - q->lo >= 300)
+        return a * p_exp2(w * (lg2(b) - lg2(a)));
+    return a + d * w;
+}
+
+static int kin_of(sk_core *c, int cut)   /* another cut of the same voice, or -1 */
+{
+    int i, n = 0, pick;
+    for (i = 0; i < K_CUTS; i++)
+        n += i != cut && K_CUT[i].voice == K_CUT[cut].voice;
+    if (!n)
+        return -1;
+    pick = (int)(p_rndf(&c->dice) * (float)n);
+    for (i = 0; i < K_CUTS; i++)
+        if (i != cut && K_CUT[i].voice == K_CUT[cut].voice && !pick--)
+            return i;
+    return -1;
+}
+
+static void round_of(sk_core *c, int l)  /* a new round of leaning */
+{
+    tn_drift *d = &c->d[l];
+    d->kin = (int16_t)kin_of(c, tn_heard(c, l)->cut);
+    d->turn = 0.0f;
+    d->len = (float)(8 + 4 * (int)(p_rndf(&c->dice) * 7.0f));   /* 8 .. 32 bars */
+}
+
+static void calm(sk_core *c)             /* no weather: the take, and nothing else */
+{
+    int l;
+    for (l = 0; l < KL_N; l++) {
+        tn_drift *d = &c->d[l];
+        if (d->has)
+            c->snap |= (uint8_t)(1u << l);
+        d->has = 0;
+        d->on = 1;
+        d->wants = 0;
+        d->in = 1.0f;
+        d->lean = 0.0f;
+        round_of(c, l);
+    }
+}
+
+/* where the bit of weather that is left goes when a person takes over: into the take. Nothing jumps, and it is theirs */
+static void settle(sk_core *c)
+{
+    int l, i;
+    for (l = 0; l < KL_N; l++) {
+        tn_drift *d = &c->d[l];
+        tn_sound *s = &c->hand.s[l];
+        if (d->has)
+            tn_copy(s, &d->got, sizeof *s);
+        if (d->lean > 0.0f)
+            for (i = 0; i < K_PROPS; i++) {
+                float v = c->shown[l][i];
+                s->v[i] = (int16_t)(v + (v < 0.0f ? -0.5f : 0.5f));
+            }
+        if (d->lean > 0.5f && d->kin >= 0)
+            s->cut = d->kin;             /* (nearer to that one now: its name, its look, its level) */
+        s->level = (int16_t)(d->in >= 1.0f ? s->level : (float)s->level * p_sqrt(d->in));
+        d->has = 0;
+        d->on = 1;
+        d->wants = 0;
+        d->in = 1.0f;
+        d->lean = 0.0f;
+        round_of(c, l);
+    }
+}
+
+static void fetch(sk_core *c, int l)     /* another sound for that place, from where ROAM lets it look */
+{
+    tn_drift *d = &c->d[l];
+    int from = c->hand.name, tries;
+    tn_take t;
+    if (c->p[P_ROAM] == 1)
+        from = (from & ~3) + (int)(p_rndf(&c->dice) * 4.0f);
+    else if (c->p[P_ROAM] == 2)
+        from = (int)(p_rndf(&c->dice) * (float)(TN_SCENES * TN_TAKES));
+    for (tries = 0; tries < 2 && from == d->from; tries++)
+        from = (from & ~3) + ((from + 1) & 3);
+    if (!c->p[P_ROAM] || from == c->hand.name)
+        d->has = 0;
+    else {
+        tn_load(c, &t, from, 0);
+        tn_copy(&d->got, &t.s[l], sizeof d->got);
+        d->has = 1;
+    }
+    d->from = (int16_t)from;
+    c->snap |= (uint8_t)(1u << l);
+    round_of(c, l);
+}
+
+static int one_that(sk_core *c, int on)  /* one of the five that is playing, or one that is not: 0 if there is none */
+{
+    int l, n = 0, pick;
+    for (l = 1; l < KL_N; l++)
+        n += c->d[l].on == on;
+    if (!n)
+        return 0;
+    pick = (int)(p_rndf(&c->dice) * (float)n);
+    for (l = 1; l < KL_N; l++)
+        if (c->d[l].on == on && !pick--)
+            return l;
+    return 0;
+}
+
+static void line(sk_core *c)             /* at an 8-bar line, if it is time: one thing comes, goes, or turns into another. Never the floor */
+{
+    int l, n = 0, all;
+    for (l = 1; l < KL_N; l++)
+        n += c->d[l].on;
+    all = c->p[P_FULL];
+    if (n < all) {
+        l = one_that(c, 0);
+        c->d[l].wants = 1;
+        return;
+    }
+    if (n > all) {
+        c->d[one_that(c, 1)].on = 0;
+        return;
+    }
+    l = one_that(c, 1);
+    if (n < KL_N - 1 && p_chance(&c->dice, 0.5f)) {   /* one goes, another comes */
+        c->d[one_that(c, 0)].wants = 1;
+        c->d[l].on = 0;
+    } else {
+        c->d[l].on = 0;
+        c->d[l].wants = 1;
+    }
+}
+
+/* ---------------------------------------------------------------- modes --- */
+static void note_before(sk_core *c) { tn_copy(&c->before, &c->hand, sizeof c->hand); c->had = 1; }
+static float bar(const sk_core *c) { return P_SR * 240.0f / c->b.bpm; }
+
+static void tape_done(sk_core *c)
+{
+    int i, n = c->reel_n;
+    if (n < 8 || !c->touched)
+        return;
+    for (i = 0; i < 4; i++) {
+        float bars;
+        if (!(c->touched >> i & 1u))
+            continue;
+        tn_copy(c->tape[i], c->reel[i], (uint32_t)n);
+        c->tape_n[i] = (uint16_t)n;
+        bars = (float)n * (float)(TN_CTL * TN_POINT) / bar(c);
+        c->tape_bars[i] = (float)(int)(bars + 0.5f) < 1.0f ? 1.0f : (float)(int)(bars + 0.5f);   /* whole bars: it stays with the groove */
+        c->tape_at[i] = 0.0f;
+        c->tape_off[i] = 0.0f;
+        c->looped |= (uint8_t)(1u << i);
+    }
+}
+
+static void settle_dials(sk_core *c)     /* where they are now is where they stand */
+{
+    int i;
+    for (i = 0; i < 4; i++) {
+        c->p[i] = (int16_t)(p_clamp(c->dial[i], 0.0f, 100.0f) + 0.5f);
+        c->sway[i] = 0.0f;
+    }
+}
+
+static void enter(sk_core *c, int event)
+{
+    int from = c->state, to = tn_next(from, event), was = TN_STATE[from].mode, is = TN_STATE[to].mode;
+    if (event != EV_QUIET)
+        c->quiet = 0;
+    if (to == from)
+        return;
+    c->was[c->was_n % TN_WAS].step = c->b.step;
+    c->was[c->was_n % TN_WAS].from = (uint8_t)from;
+    c->was[c->was_n % TN_WAS].event = (uint8_t)event;
+    c->was[c->was_n % TN_WAS].to = (uint8_t)to;
+    c->was_n++;
+    c->state = (uint8_t)to;
+    c->quiet = 0;
+    if (was == M_GEN && is != M_GEN) {   /* caught: what is heard is the take now */
+        note_before(c);
+        settle(c);
+        settle_dials(c);
+    } else if (TN_STATE[from].moves & MV_SWAY && is != M_GEN)
+        settle_dials(c);
+    if (is == M_GEN && was != M_GEN) {
+        calm(c);
+        c->last_line = c->b.step / 128u;
+    }
+    if (to == ST_TWEAKS && from == ST_LISTENS)
+        note_before(c);                  /* one undo a fiddle, not one a detent */
+    if (is != M_PER) {
+        c->held = 0;
+        if (was == M_PER && c->looped)
+            settle_dials(c);
+    }
+    if (TN_STATE[to].moves & MV_TAPE && !(TN_STATE[from].moves & MV_TAPE)) {
+        c->reel_n = 0;
+        c->touched = 0;
+        c->look = 0;
+    }
+    if (TN_STATE[from].moves & MV_TAPE && !(TN_STATE[to].moves & MV_TAPE))
+        tape_done(c);
+}
+
+/* --------------------------------------------------------------- orders --- */
+int tn_dial(const sk_core *c, int p)
+{
+    const tn_take *t = &c->hand;
+    if (p >= P_LEVEL)
+        return p < P_ALL ? tn_heard(c, p - P_LEVEL)->level : 0;
+    switch (p) {
+    case P_TEMPO: return t->bpm;
+    case P_KEY: return t->key;
+    case P_SWING: return t->swing;
+    case P_ROOM: return t->room;
+    case P_ECHO: return t->echo;
+    case P_LID: return t->lid;
+    case P_RING: return t->ring;
+    default: return c->p[p < 0 ? 0 : p];
+    }
+}
+
+static void put_dial(sk_core *c, int p, int v)
+{
+    tn_take *t = &c->hand;
+    v = lim(v, SK_PAR[p].lo, SK_PAR[p].hi);
+    if (p >= P_LEVEL) {
+        t->s[p - P_LEVEL].level = (int16_t)v;
+        if (c->d[p - P_LEVEL].has)
+            c->d[p - P_LEVEL].got.level = (int16_t)v;
+        return;
+    }
+    switch (p) {
+    case P_TEMPO: t->bpm = (int16_t)v; c->bpm_to = 0.0f; c->b.bpm = (float)v; break;
+    case P_KEY: t->key = (int16_t)v; break;
+    case P_SWING: t->swing = (int16_t)v; break;
+    case P_ROOM: t->room = (int16_t)v; break;
+    case P_ECHO: t->echo = (int16_t)v; break;
+    case P_LID: t->lid = (int16_t)v; break;
+    case P_RING: t->ring = (int16_t)v; break;
+    default:
+        if (p <= P_FAR && c->looped >> p & 1u && TN_STATE[c->state].moves & MV_LOOPS) {
+            if (!(TN_STATE[c->state].moves & MV_TAPE)) {   /* a dial that goes round: the hand moves the whole round */
+                c->tape_off[p] = p_clamp(c->tape_off[p] + (float)(v - c->p[p]), -100.0f, 100.0f);
+                break;
+            }
+            c->looped &= (uint8_t)~(1u << p);
+        }
+        c->p[p] = (int16_t)v;
+        break;
+    }
+}
+
+static void land(sk_core *c, int name)   /* a take, now */
+{
+    tn_load(c, &c->hand, name & 63, name >> 6 & 1);
+    c->snap = 63u;
+    c->bpm_to = (float)c->hand.bpm;
+    c->land = -1;
+    calm(c);
+}
+
+void tn_do(sk_core *c, int what, int a, int b)
+{
+    tn_sound *s = &c->hand.s[c->picked];
+    int i, lo, hi;
+    switch (what) {
+    case O_EVENT:
+        if (a >= 0 && a < EV_N && a != EV_QUIET)
+            enter(c, a);
+        break;
+    case O_DIAL:
+        if (a < 0 || a >= P_ALL)
+            break;
+        enter(c, EV_TURN);
+        put_dial(c, a, b);
+        c->count |= a == P_FULL;
+        if (a <= P_FAR && TN_STATE[c->state].moves & MV_TAPE)
+            c->touched |= (uint8_t)(1u << a);
+        break;
+    case O_TAKE:
+        if (a < 0 || a >= TN_SCENES * TN_TAKES)
+            break;
+        if (c->land < 0)
+            note_before(c);              /* (several on the way: back to where it was before the first) */
+        c->land = (int16_t)(a + (b ? 64 : 0));
+        if (c->stopped || tn_mode(c) == M_NOO)
+            land(c, c->land);
+        break;
+    case O_PICK:
+        c->picked = (uint8_t)lim(a, 0, KL_N - 1);
+        break;
+    case O_FIELD:
+        if (a < 0 || a >= F_N)
+            break;
+        enter(c, EV_TURN);
+        field_hi_lo(s, a, &lo, &hi);
+        *field(s, a) = (int16_t)lim(b, lo, hi);
+        break;
+    case O_CUT:
+        enter(c, EV_TURN);
+        if (a >= 200 ? a - 200 < TN_BENDS : a >= 100 && a - 100 < c->owns) {
+            const tn_voice *o = a >= 200 ? &TN_BEND[a - 200].o : &c->own[a - 100];
+            cut_in(s, o->cut);
+            for (i = 0; i < K_PROPS; i++)
+                s->v[i] = o->v[i];
+        } else if (a >= 0 && a < K_CUTS)
+            cut_in(s, a);
+        c->snap |= (uint8_t)(1u << c->picked);
+        break;
+    case O_ENV: {
+        const tn_env *e = a >= 100 ? &c->own_env[lim(a - 100, 0, TN_OWN - 1)] : &TN_ENV[lim(a, 0, TN_ENVS - 1)].e;
+        enter(c, EV_TURN);
+        s->env.attack = e->attack; s->env.hold = e->hold; s->env.fade = e->fade; s->env.floor = e->floor;
+        break;
+    }
+    case O_LFO:
+        enter(c, EV_TURN);
+        if (a >= 100) {
+            const tn_lfo *w = &c->own_lfo[lim(a - 100, 0, TN_OWN - 1)];
+            s->lfo.rate = w->rate; s->lfo.depth = w->depth; s->lfo.shape = w->shape;
+        } else {
+            const tn_lfo_preset *w = &TN_LFO[lim(a, 0, TN_LFOS - 1)];
+            s->lfo.rate = w->rate; s->lfo.depth = w->depth; s->lfo.shape = w->shape;
+        }
+        break;
+    case O_PHRASE:
+        enter(c, EV_TURN);
+        s->phrase = (int16_t)lim(a, 0, K_PHRASES - 1);
+        s->add = s->off = 0;
+        s->turn = s->loop = 0;
+        break;
+    case O_STEP:
+        if (a < 0 || a > 31)
+            break;
+        enter(c, EV_TURN);
+        {
+            const k_phrase *q = &K_PHRASE[s->phrase];
+            int len = k_length(q), written = a < len && k_is_hit(q->grid[a]);
+            uint32_t bit = 1u << a;
+            if (written)
+                s->off ^= bit;
+            else
+                s->add ^= bit;
+        }
+        break;
+    case O_NOTE:
+        c->b.lane[c->picked].poke = 1.0f;
+        c->b.lane[c->picked].poke_note = (float)a;
+        break;
+    case O_MUTE:
+        c->mute ^= (uint8_t)(1u << lim(a, 0, KL_N - 1));
+        c->alone = 0;
+        break;
+    case O_ALONE:
+        c->alone = (uint8_t)(c->alone == a + 1 ? 0 : lim(a, 0, KL_N - 1) + 1);
+        break;
+    case O_ALL:
+        c->mute = c->alone = 0;
+        break;
+    case O_HOLD:
+        if (a < 0 || a >= TN_HOLDS || tn_mode(c) != M_PER)
+            break;
+        if (b && (a == 4 || a == 5) && !(c->held & 48u))
+            c->b.loop_at = a == 4 ? c->b.step & ~1u : c->b.step & ~3u;
+        c->held = (uint8_t)(b ? c->held | 1u << a : c->held & ~(1u << a));
+        enter(c, c->held ? EV_HOLD : EV_FREE);
+        break;
+    case O_UNDO: {
+        tn_take t;
+        if (!c->had)
+            break;
+        tn_copy(&t, &c->hand, sizeof t);
+        tn_copy(&c->hand, &c->before, sizeof t);
+        tn_copy(&c->before, &t, sizeof t);
+        c->land = -1;
+        c->bpm_to = (float)c->hand.bpm;
+        c->snap = 63u;
+        calm(c);
+        break;
+    }
+    case O_STOP:
+        if (c->stopped && !b) {          /* it starts at the top of a bar */
+            c->b.step = (c->b.step + 15u) & ~15u;
+            c->b.due = 0.0f;
+        }
+        c->stopped = (uint8_t)(b != 0);
+        break;
+    case O_MIDDLE:
+        if (a < 0 || a > 3)
+            break;
+        enter(c, EV_TURN);
+        c->looped &= (uint8_t)~(1u << a);
+        c->p[a] = 50;
+        break;
+    case O_CALM: calm(c); break;
+    case O_NOW: c->soon = 1; break;
+    case O_SPEED: c->tape_speed = (uint8_t)lim(a, 0, 2); break;
+    case O_LOOSE:
+        settle_dials(c);
+        c->looped = 0;
+        break;
+    case O_THROW:
+        enter(c, EV_TURN);
+        i = kin_of(c, s->cut);
+        cut_in(s, i < 0 ? s->cut : i);
+        for (i = 0; i < 3; i++) {
+            int r = ROLE[voice_of(s)][i];
+            if (r >= 0)
+                s->v[r] = (int16_t)by_oct(tn_prop(s, r), (float)s->v[r], 1.6f * (p_rndf(&c->dice) - 0.5f));
+        }
+        c->snap |= (uint8_t)(1u << c->picked);
+        break;
+    default: break;
+    }
+}
+
+/* --------------------------------------------------------- what is heard --- */
+static float wave(const sk_core *c, const tn_lfo *w, int l)   /* -1 .. 1 */
+{
+    uint32_t n = TN_RATE[w->rate], s = c->b.step ? c->b.step - 1u : 0u, lap = s / n;
+    float len = P_SR * 15.0f / c->b.bpm, f = p_clamp(1.0f - c->b.due / len, 0.0f, 1.0f), at = ((float)(s % n) + f) / (float)n, a, b;
+    if (c->stopped)
+        at = 0.0f;
+    switch (w->shape) {
+    case SH_FALLS: return 1.0f - 2.0f * at;
+    case SH_RISES: return 2.0f * at - 1.0f;
+    case SH_STEPS: return 2.0f * k_hash(lap, (uint32_t)l, 71u) - 1.0f;
+    case SH_SQUARE: return at < 0.5f ? 1.0f : -1.0f;
+    case SH_WANDERS:
+        a = 2.0f * k_hash(lap, (uint32_t)l, 71u) - 1.0f;
+        b = 2.0f * k_hash(lap + 1u, (uint32_t)l, 71u) - 1.0f;
+        return a + (b - a) * at * at * (3.0f - 2.0f * at);
+    default: return p_sin((uint32_t)(at * 4294900000.0f));
+    }
+}
+
+static float level_of(float v) { v *= 1.0f / 70.0f; return v * v; }
+static float lid_of(float v) { return 130.0f * p_exp2(0.066f * v); }   /* 130 Hz .. 12.6 kHz */
+
+/* where CROWD puts hits that nobody wrote, the first ones first: off the beat, and not where the others get theirs */
+static const uint8_t MORE[3][6] = { { 7, 14, 3, 9, 1, 13 }, { 10, 5, 13, 2, 15, 7 }, { 6, 11, 15, 3, 9, 1 } };
+
+static void hear(sk_core *c)             /* every TN_CTL samples: the layers, one on the other, into the band */
+{
+    static const float UP[KL_N] = { 0.88f, 0.95f, 2.1f, 1.8f, 3.4f, 1.15f };
+    k_band *b = &c->b;
+    float crowd = 0.02f * (c->dial[0] - 50.0f), melt = 0.02f * (c->dial[1] - 50.0f), sink = 0.02f * (c->dial[2] - 50.0f), far = 0.02f * (c->dial[3] - 50.0f);
+    float *h = c->hold, room, lid;
+    int l, i;
+    for (l = 0; l < KL_N; l++) {
+        tn_drift *d = &c->d[l];
+        const tn_sound *s = tn_heard(c, l);
+        const k_cut *k = &K_CUT[s->cut], *kin = d->kin >= 0 ? &K_CUT[d->kin] : k;
+        k_lane *n = &b->lane[l];
+        const k_voice *vo = &K_VOICE[k->voice];
+        const int8_t *role = ROLE[k->voice];
+        float oct[3], st = 0.0f, lev, w = d->lean, lfo, db, many, v, more, less;
+        int fresh = c->snap >> l & 1;
+        if (n->next != s->cut || n->next_phrase != s->phrase)
+            k_band_put(b, l, s->cut, s->phrase);
+        lfo = s->lfo.depth ? 0.01f * (float)s->lfo.depth * wave(c, &s->lfo, l) : 0.0f;
+        c->lfo[l] = lfo;
+        /* the four dials, on what every voice has: a tone, a push, a length */
+        oct[TO_TONE] = -1.5f * sink * (l ? 1.0f : 0.8f) - 0.4f * (far > 0.0f ? far : 0.0f) + (s->lfo.to == TO_TONE ? 2.2f * lfo : 0.0f);
+        oct[TO_PUSH] = 0.5f * sink + (s->lfo.to == TO_PUSH ? 1.8f * lfo : 0.0f);
+        oct[TO_LENGTH] = (l ? 1.7f : 0.9f) * melt + (s->lfo.to == TO_LENGTH ? 1.8f * lfo : 0.0f);
+        if (s->lfo.to == TO_PITCH)
+            st = 12.0f * lfo;
+        if (d->kin < 0 && w > 0.0f) {    /* no relative: it leans on its own tone and length */
+            oct[TO_TONE] += 1.1f * w;
+            oct[TO_LENGTH] -= 0.8f * w;
+        }
+        for (i = 0; i < K_PROPS; i++) {
+            v = between(&vo->prop[i], (float)s->v[i], (float)(d->kin >= 0 ? kin->v[i] : s->v[i]), w);
+            c->shown[l][i] = v;
+            if (i == role[TO_TONE]) v = by_oct(&vo->prop[i], v, oct[TO_TONE]);
+            if (i == role[TO_PUSH]) v = by_oct(&vo->prop[i], v, oct[TO_PUSH]);
+            if (i == role[TO_LENGTH]) v = by_oct(&vo->prop[i], v, oct[TO_LENGTH]);
+            if (i == NOTE[k->voice]) {
+                if (role[TO_TONE] < 0)   /* a struck sine: its tone is its note, by octaves and fifths */
+                    v += oct[TO_TONE] > 0.9f ? 12.0f : oct[TO_TONE] > 0.4f ? 7.0f : oct[TO_TONE] < -0.9f ? -12.0f : oct[TO_TONE] < -0.4f ? -5.0f : 0.0f;
+                v = l ? v + st : v * k_semis(0.5f * st);
+                v = held_in(&vo->prop[i], v);
+            } else if (NOTE[k->voice] < 0 && i == role[TO_TONE] && st != 0.0f)
+                v = held_in(&vo->prop[i], v * k_semis(st));   /* (noise has no note: where it sits is its pitch) */
+            n->v[i] = fresh ? v : n->v[i] + 0.12f * (v - n->v[i]);
+        }
+        /* its pattern */
+        less = crowd < 0.0f ? -crowd * (l == KL_LOW ? 0.55f : l && l < KL_AIR ? 0.8f : 0.0f) : 0.0f;
+        less = 1.0f - (1.0f - less) * (1.0f - 0.01f * (float)s->trim) * (1.0f - (l ? 0.72f : 0.5f) * (h[6] > 0.5f ? 1.0f : 0.0f));
+        n->how.trim = less;
+        n->how.turn = s->turn;
+        n->how.loop = s->loop;
+        n->how.cut = s->off;
+        n->how.add = s->add;
+        if (crowd > 0.0f && l >= KL_DUST && l <= KL_METAL)
+            for (i = 0, many = crowd * (l == KL_METAL ? 4.0f : 6.0f); (float)i < many - 0.5f; i++)
+                n->how.add |= 1u << MORE[l - KL_DUST][i] & ~s->off;
+        /* its envelope */
+        n->env.attack = (float)s->env.attack;
+        n->env.hold = (float)s->env.hold;
+        n->env.fade = (float)s->env.fade * p_exp2(1.5f * melt);
+        n->env.floor = 0.01f * (float)s->env.floor;
+        /* how loud */
+        db = (float)k->db + w * (float)(kin->db - k->db);
+        if (n->next == n->cut)
+            n->gain = k_gain(0.1f * db) * (l ? 1.6f : 1.3f);
+        lev = UP[l] * level_of((float)s->level) * p_sqrt(d->in);
+        if (s->lfo.to == TO_LEVEL)
+            lev *= l ? p_clamp(1.0f + lfo, 0.0f, 2.0f) : p_clamp(1.0f + 0.4f * lfo, 0.0f, 1.4f);
+        more = crowd > 0.0f ? 1.0f + 0.45f * crowd : l >= KL_METAL ? 1.0f + 0.8f * crowd : 1.0f;
+        lev *= l > KL_LOW ? more : 1.0f;
+        lev *= far > 0.0f ? 1.0f - (l ? 0.45f : 0.25f) * far : 1.0f - (l > KL_LOW ? 0.55f : 0.1f) * far;   /* near: the small sounds come up */
+        n->send = p_exp2(1.8f * far + 0.9f * melt) * (1.0f + 2.2f * h[3] + 2.5f * h[7]);
+        if (c->alone ? c->alone != l + 1 : c->mute >> l & 1)
+            lev = 0.0f;
+        lev *= l ? (1.0f - h[1]) * (1.0f - 0.45f * h[3]) : 1.0f - h[0];
+        n->level = lev;
+    }
+    c->snap = 0;
+    lid = p_clamp((float)c->hand.lid - 34.0f * sink - 12.0f * (far > 0.0f ? far : 0.0f), 4.0f, 100.0f);
+    lid += h[2] * (8.0f - lid);
+    b->lid = lid_of(lid);
+    b->lid_q = 0.6f * p_exp2(0.03f * (float)c->hand.ring + 0.9f * h[2]);
+    room = (float)c->hand.room * p_exp2(0.8f * melt) + 34.0f * far;
+    room = p_clamp(room, 0.0f, 100.0f);
+    room += (h[3] > h[7] ? h[3] : h[7]) * (100.0f - room);
+    b->room += 0.05f * (0.01f * room - b->room);
+    room = p_clamp((float)c->hand.echo + 14.0f * melt, 0.0f, 98.0f);
+    room += h[7] * (100.0f - room);
+    b->again = (float)(int)(0.85f * room) * 0.01f;   /* (in steps: its corner is worked out again at each) */
+    b->swing = 0.01f * (float)c->hand.swing;
+    b->key = (float)c->hand.key;
+    b->loop_n = c->held & 16u ? 2u : c->held & 32u ? 4u : 0u;
+    room = melt + 0.6f * far;            /* the tiles, only when they have moved: it is a dear sum */
+    if (room - c->walls_was > 0.02f || room - c->walls_was < -0.02f) {
+        c->walls_was = room;
+        k_tile_set(&c->tile, 46.0f + 22.0f * room, 900.0f * p_exp2(1.5f * room), 1.0f, 2600.0f, 0.18f, 0.6f);
+    }
+}
+
+static void look(sk_core *c)             /* every TN_CTL samples: what moves by itself, a bit further */
+{
+    const tn_state *q = &TN_STATE[c->state];
+    float by = c->stopped ? 0.0f : (float)TN_CTL / bar(c), x;
+    int l, i;
+    if (q->quiet && ++c->quiet >= (uint32_t)q->quiet * ((uint32_t)P_SR / TN_CTL))
+        enter(c, EV_QUIET);
+    q = &TN_STATE[c->state];
+    /* sounds that come and go: over four bars, in any mode, so that nothing is cut off when the mode changes */
+    for (l = 0; l < KL_N; l++) {
+        tn_drift *d = &c->d[l];
+        if (q->mode == M_GEN) {          /* (a hand on HOW MANY is answered within a bar, the weather's own over four) */
+            x = (d->on ? by : -by) * (q->moves & MV_WEATHER ? 0.25f : 1.0f);
+            d->in = p_clamp(d->in + x, 0.0f, 1.0f);
+            if (d->wants && d->in <= 0.0f) {
+                fetch(c, l);
+                d->wants = 0;
+                d->on = 1;
+            }
+        }
+        if (q->mode == M_GEN && q->moves & MV_WEATHER) {
+            d->turn += by / d->len;
+            if (d->turn >= 1.0f)
+                round_of(c, l);
+        }
+        if (q->mode == M_GEN) {
+            x = 0.5f - 0.5f * p_sin((uint32_t)(d->turn * 4294900000.0f) + 0x40000000u);   /* out, and back */
+            x *= 0.01f * (float)c->p[P_LEAN] * (l ? 1.0f : 0.5f);
+            d->lean += 0.02f * (x - d->lean);
+        }
+    }
+    if (q->mode == M_GEN && c->count && !c->stopped && c->b.step % 4u == 1u) {   /* HOW MANY was turned: on the next beat */
+        int n = 0;
+        for (l = 1; l < KL_N; l++)
+            n += c->d[l].on | c->d[l].wants;
+        if (n > c->p[P_FULL])
+            c->d[one_that(c, 1)].on = 0;
+        else if (n < c->p[P_FULL]) {
+            for (l = 1; c->d[l].on | c->d[l].wants; l++) { }
+            c->d[l].wants = 1;
+        } else
+            c->count = 0;
+    }
+    if (q->moves & MV_WEATHER && !c->stopped) {
+        uint32_t at = c->b.step / 128u;
+        if (at != c->last_line) {
+            int every = c->p[P_OFTEN] ? 1 + (100 - c->p[P_OFTEN]) / 15 : 0;
+            c->last_line = at;
+            if (c->soon || (every && at % (uint32_t)every == 0u))
+                line(c);
+            c->soon = 0;
+        } else if (c->soon && c->b.step % 16u == 1u) {   /* asked for: at the next bar */
+            line(c);
+            c->soon = 0;
+        }
+    }
+    /* the dials */
+    for (i = 0; i < 4; i++) {
+        float to = 0.0f, v = (float)c->p[i];
+        c->push[i] += 0.0009f * by * 400.0f;
+        if (c->push[i] >= 1.0f)
+            c->push[i] -= 1.0f;
+        if (q->moves & MV_SWAY)          /* two slow waves that never fall together, some 40 and 90 bars long */
+            to = (q->mode == M_GEN ? 14.0f : 18.0f) * (0.6f * p_sin((uint32_t)i * 0x31000000u + (c->b.step << 21) / (uint32_t)(5 + i)) + 0.4f * p_sin((uint32_t)i * 0x57000000u + c->b.step * (1234567u + 211111u * (uint32_t)i)));
+        if (q->moves & MV_SWAY || q->mode == M_GEN)
+            c->sway[i] += (q->moves & MV_SWAY ? 0.0006f : 0.0f) * (to - c->sway[i]);
+        v += c->sway[i];
+        if (c->looped >> i & 1u && q->moves & MV_LOOPS && c->tape_n[i]) {
+            static const float SPEED[3] = { 0.25f, 0.5f, 1.0f };
+            float at, f;
+            int n = c->tape_n[i], j;
+            c->tape_at[i] += by / c->tape_bars[i] * SPEED[c->tape_speed];
+            if (c->tape_at[i] >= 1.0f)
+                c->tape_at[i] -= 1.0f;
+            at = c->tape_at[i] * (float)(n - 1);
+            j = (int)at;
+            f = at - (float)j;
+            v = (float)c->tape[i][j] + f * (float)(c->tape[i][j + 1 < n ? j + 1 : j] - c->tape[i][j]) + c->tape_off[i];
+            if (c->tape_at[i] > 0.94f)   /* its end leans into its start */
+                v += (c->tape_at[i] - 0.94f) * (1.0f / 0.06f) * ((float)c->tape[i][0] + c->tape_off[i] - v);
+        }
+        c->dial[i] += 0.12f * (p_clamp(v, 0.0f, 100.0f) - c->dial[i]);
+    }
+    if (q->moves & MV_TAPE && c->touched) {
+        if (c->look++ % TN_POINT == 0) {
+            for (i = 0; i < 4; i++)
+                c->reel[i][c->reel_n] = (int8_t)c->p[i];
+            if (++c->reel_n >= TN_TAPE)
+                enter(c, EV_REC);        /* full: it goes round */
+        }
+    }
+    for (i = 0; i < TN_HOLDS; i++) {     /* the lid takes its time, the rest is as quick as it can be without a click */
+        x = c->held >> i & 1u ? 1.0f : 0.0f;
+        c->hold[i] += (i == 2 ? 0.02f : 0.2f) * (x - c->hold[i]);
+        c->hold[i] = p_tidy(c->hold[i]);
+    }
+}
+
+void sk_init(sk_core *c, uint32_t seed, float *mem)
+{
+    int i;
+    sk_zero(c, sizeof *c);
+    p_rng_seed(&c->dice, seed);
+    k_band_init(&c->b, mem);
+    k_tile_init(&c->tile, mem + K_BAND_FLOATS);
+    c->b.tile = &c->tile;
+    c->b.ghost = 1;
+    c->walls_was = 9.0f;
+    for (i = 0; i < KL_N; i++)
+        c->b.lane[i].hold_gain = 1;
+    for (i = 0; i < SK_DEEP; i++)
+        c->p[i] = SK_PAR[i].def;
+    for (i = 0; i < 4; i++)
+        c->dial[i] = 50.0f;
+    c->tape_speed = 2;
+    c->state = ST_ROAMS;
+    land(c, 0);
+    c->b.bpm = (float)c->hand.bpm;
+    c->bpm_to = 0.0f;
+    hear(c);
+}
+
+void sk_set(sk_core *c, int k, float v) { sk_deep(c, k, (int)(100.0f * v + 0.5f)); }
+
+void sk_deep(sk_core *c, int p, int v)
+{
+    if (p < 0 || p >= SK_DEEP || tn_dial(c, p) == lim(v, SK_PAR[p].lo, SK_PAR[p].hi))
+        return;
+    tn_do(c, O_DIAL, p, v);
+}
+
+void sk_render(sk_core *c, float *lr, uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        if (c->b.at >= K_TICK) {
+            /* a take lands a moment before the beat, so that its own first hits are there on it; a tempo only on the one */
+            if (c->land >= 0 && (c->b.step & 3u) == 0u && c->b.due < 7.0f * (float)K_TICK)
+                land(c, c->land);
+            if (c->bpm_to > 0.0f && (c->stopped || ((c->b.step & 15u) == 0u && c->b.due < 1.5f * (float)K_TICK))) {
+                c->b.bpm = c->bpm_to;
+                c->bpm_to = 0.0f;
+            }
+            if (c->ctl++ % (TN_CTL / K_TICK) == 0 || c->snap) {
+                if ((c->ctl - 1u) % (TN_CTL / K_TICK) == 0)
+                    look(c);
+                hear(c);
+            }
+            if (c->stopped)
+                c->b.due = 4096.0f;      /* no more steps; what rings rings out, and a key still plays */
+            k_band_tick(&c->b);
+            c->b.at = 0;
+        }
+        lr[2 * i] = 0.98f * c->b.out[2 * c->b.at];
+        lr[2 * i + 1] = 0.98f * c->b.out[2 * c->b.at + 1];
+        c->b.at++;
+    }
+}
+
+int sk_step(const sk_core *c) { return c->stopped ? -1 : k_band_step(&c->b); }
