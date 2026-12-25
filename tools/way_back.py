@@ -19,23 +19,21 @@ TABLE = 'id="coffee-table"'
 POCKET = 'id="pocket"'
 
 
-def pocket(page, site, s):
-    """a toy with a page made for a phone (pocket/README.md) says so there too"""
-    toy = page.parent
-    if POCKET in s or toy.parent != site / "sketch" or not (site / "pocket" / toy.name / "index.html").is_file():
-        return s
-    a = '&larr; All the toys</a>'
-    return s.replace(a, f'{a} &middot; <a {POCKET} href="../../pocket/{toy.name}/" style="color:inherit">On a phone: draw it with your fingers</a>', 1)
+LINK = re.compile(r' (?:&middot; )?<a id="(?:pocket|coffee-table)"[^>]*>[^<]*</a>')
+BUTTON = "display:inline-block;margin:0 0 0 12px;padding:7px 14px;border:1px solid currentColor;border-radius:18px;color:inherit;text-decoration:none"
 
 
 def table(page, site, s):
-    """a toy that coffee table mode can play (coffee/README.md) says so beside the way back, on its own page"""
-    s = pocket(page, site, s)
-    toy = page.parent
-    if TABLE in s or toy.parent != site / "sketch" or not (site / "coffee" / "toys" / f"{toy.name}.wasm").is_file():
+    """a toy with another version, for a phone (pocket/README.md) or for a coffee table (coffee/README.md), has a button to it beside the way back"""
+    toy, a = page.parent, '&larr; All the toys</a>'
+    if toy.parent != site / "sketch":
         return s
-    a = '&larr; All the toys</a>'
-    return s.replace(a, f'{a} &middot; <a {TABLE} href="../../coffee/?toy={toy.name}" style="color:inherit">Coffee table mode: one dial, four buttons</a>', 1)
+    more = ""
+    if (site / "pocket" / toy.name / "index.html").is_file():
+        more += f' <a {POCKET} href="../../pocket/{toy.name}/" style="{BUTTON}">Phone version &rsaquo;</a>'
+    if (site / "coffee" / "toys" / f"{toy.name}.wasm").is_file():
+        more += f' <a {TABLE} href="../../coffee/?toy={toy.name}" style="{BUTTON}">Coffee table version &rsaquo;</a>'
+    return LINK.sub("", s).replace(a, a + more, 1)
 
 
 def add(page, site):
@@ -46,7 +44,7 @@ def add(page, site):
         if t == s:
             return "has it"
         put(page, t)
-        return "its other page added"
+        return "its other versions"
     href = os.path.relpath(site / "toys", page.parent) + "/"
     line = f'<p {MARK} style="flex:0 0 100%;margin:0 0 10px;font-size:15px"><a href="{href}" style="color:inherit">&larr; All the toys</a></p>\n'
     at = re.search(r"<body[^>]*>\s*(<(header|main)[^>]*>\s*)?", s)   # inside the page's own column

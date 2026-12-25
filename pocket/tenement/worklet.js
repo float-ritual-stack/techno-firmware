@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: MPL-2.0
 // TENEMENT's firmware in an AudioWorklet, for the page beside it. The page's messages are calls to web.c's ph_* functions, made between two
 // quanta; what it draws from goes back some thirty times a second, the words and the loops' lines only when they have changed.
-const EVERY = 11, FIELDS = 20;
+const EVERY = 11, FIELDS = 20, ABOUT = 80, EACH = 48;
 class Pocket extends AudioWorkletProcessor {
-  constructor({ processorOptions: { module, store } }) {
+  constructor({ processorOptions: { module, store, fresh } }) {
     super();
     const stub = new Proxy({}, { get: () => () => 0 });
     const ex = this.ex = new WebAssembly.Instance(module, { wasi_snapshot_preview1: stub, env: stub }).exports;
@@ -12,8 +12,9 @@ class Pocket extends AudioWorkletProcessor {
       new Uint8Array(ex.memory.buffer, ex.web_store(0), store.length).set(store);
       ex.web_store_set_len(0, store.length);
     }
-    ex.web_master(4096);
+    ex.web_master(2800);                                    // as loud as the FM-1 page starts: the two are to sound the same
     ex.web_boot();
+    if (fresh) ex.ph_fresh();
     this.wait = 0;
     this.anew();
     this.keep = false;
@@ -21,7 +22,7 @@ class Pocket extends AudioWorkletProcessor {
     this.port.onmessage = ({ data }) => {
       for (const [f, ...a] of data) {
         if (f === "keep") this.keep = true;
-        else if (f === "over") { ex.ph_do(a[2], 0, 1); this.turn = { in: 45, store: a[0], keep: a[1] }; }
+        else if (f === "over") { ex.ph_do(a[2], 0, 1); this.turn = { in: 45, store: a[0], keep: a[1], fresh: a[3] }; }
         else { ex[f](...a); if (f === "ph_mine") this.words = ""; }   // (it has a name now, though none of its values moved)
       }
     };
@@ -33,19 +34,23 @@ class Pocket extends AudioWorkletProcessor {
     for (let i = p; b[i]; i++) s += String.fromCharCode(b[i]);
     return s;
   }
-  over({ store, keep }) {                                   // what was goes back to the page (if it wants it), what is asked for comes: the store given, or as it came
+  over({ store, keep, fresh }) {                                   // what was goes back to the page (if it wants it), what is asked for comes: the store given, or a clean start with what is kept
     const ex = this.ex, bytes = () => new Uint8Array(ex.memory.buffer);
     let before = null;
     if (keep && ex.ph_keep()) { const p = ex.web_store(0); before = bytes().slice(p, p + ex.web_store_len(0)); }
-    if (store) bytes().set(store, ex.web_store(0));
-    ex.web_store_set_len(0, store ? store.length : 0);
-    ex.ph_again();
+    if (fresh) ex.ph_fresh();
+    else {
+      if (store) bytes().set(store, ex.web_store(0));
+      ex.web_store_set_len(0, store ? store.length : 0);
+      ex.ph_again();
+    }
     this.anew();
     this.port.postMessage({ before, over: true });
+    this.keep = true;                                       // and what is here now is what is kept
   }
   tell() {
     const ex = this.ex, f = (p, n) => new Float32Array(ex.memory.buffer, p, n).slice(), m = { st: f(ex.ph_state(), ex.ph_state_n()) }, s = m.st;
-    const fields = s.subarray(s.length - 48 - 3 * FIELDS, s.length - 48), words = [s[2], s[48 + 48 * s[2]], s[37], s[39], s[41], s[43], s[45], ...fields].join();
+    const fields = s.subarray(s.length - 48 - 3 * FIELDS, s.length - 48), words = [s[2], s[ABOUT + EACH * s[2]], s[37], s[39], s[41], s[43], s[45], ...fields].join();
     if (words !== this.words) {
       this.words = words;
       m.names = [0, 1, 2, 3].map((k) => this.text(15, k, 0));

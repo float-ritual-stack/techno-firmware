@@ -5,7 +5,7 @@
  * press does to that, is the firmware's own table (modes.h): the page asks for an event and draws the state that comes of it. */
 #define PH_EXPORT __attribute__((used, visibility("default")))
 
-#define ABOUT 48                         /* numbers about all of it, */
+#define ABOUT 80                         /* numbers about all of it, */
 #define EACH 48                          /* then these many a sound (the page's L names them), */
 #define FIELDS (3 * F_N)                 /* then the picked sound's fields: where each is, its lowest and its highest, */
 #define PH_N (ABOUT + KL_N * EACH + FIELDS + 3 * TN_WAS)   /* and the diary, newest first: from, event, to */
@@ -15,6 +15,7 @@ static const uint8_t SECTION[5] = { PG_VOICE, PG_ENV, PG_LFO, PG_SEQ, PG_GEN }; 
 
 PH_EXPORT void ph_do(int what, int a, int b)          /* core.h's orders */
 {
+    core.reel_in = 10;                   /* a pad's dot takes a third of a second to come to the finger: 10 points, which are no part of the loop */
     if (what >= 0 && what < O_N)
         tn_do(&core, what, a, b);
 }
@@ -43,6 +44,17 @@ PH_EXPORT void ph_again(void)
     order_out = order_in;
     app_init();
     gain_now = 0.0f;
+}
+
+/* a clean start, as the FM-1 has at every switching on: what is kept (a person's presets, their takes) stays, what a hand left bent does not */
+PH_EXPORT void ph_fresh(void)
+{
+    int i;
+    ph_again();
+    sk_init(&core, 1u, sk_mem);
+    owns_in();
+    for (i = 0; i < set.keeps; i++)
+        core.kept[kept[i].name] = &kept[i];
 }
 
 /* what never changes, for the page to ask once */
@@ -79,8 +91,9 @@ PH_EXPORT const char *ph_text(int kind, int a, int b)
     case 7: s = TN_EVENT[a]; break;
     case 8: s = TN_MODE[a]; break;
     case 9: s = b ? TN_HOLD_SAY[a] : TN_HOLD[a]; break;
-    case 10: s = b ? SK_PAR[a].say : LABEL[a]; break;
-    case 11: s = ENDS[a][b]; break;
+    case 10: s = b ? says(a) : label(a); break;   /* (the first four are the scene's that plays) */
+    case 11: s = a > P_BIG4 ? "" : b ? big(a)->hi : big(a)->lo; break;
+    case 18: { const tn_big *q = &TN_BIG[(a >> 2) & 7][a & 3]; s = b == 0 ? q->name : b == 1 ? q->lo : b == 2 ? q->hi : q->say; break; }   /* (a: scene * 4 + dial) */
     case 12: s = label(D_FIELD + a); break;
     case 13: put_value(t, D_FIELD + a, dial(D_FIELD + a)); break;
     case 14: s = says(D_FIELD + a); break;
@@ -188,6 +201,12 @@ PH_EXPORT const float *ph_state(void)
     s[44] = (float)n;
     s[45] = K_PHRASE[m->phrase].lane;
     s[46] = core.soon;
+    for (i = 0; i < 4; i++)              /* where the four big dials were set, and where the rest of them are now with what moves them */
+        s[48 + i] = core.p[i];
+    for (i = 0; i < 7; i++)
+        s[52 + i] = tn_live(&core, P_TEMPO + i);
+    for (i = 0; i < F_N; i++)
+        s[60 + i] = tn_field_live(&core, i);
     s[47] = (float)(core.tape_n[0] + 3 * core.tape_n[1] + 7 * core.tape_n[2] + 11 * core.tape_n[3]);
     for (i = 0; i < KL_N; i++) {
         const tn_sound *h = tn_heard(&core, i);
@@ -209,6 +228,7 @@ PH_EXPORT const float *ph_state(void)
         o[34] = d->has ? (float)d->from : -1.0f;
         o[35] = d->wants;
         o[36] = h->lfo.to;
+        o[37] = tn_live(&core, P_LEVEL + i);
     }
     s += ABOUT + KL_N * EACH;
     for (i = 0; i < F_N; i++) {

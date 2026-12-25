@@ -18,7 +18,7 @@
 #include "fastmath.h"
 #include "k_look.h"
 
-#define SET_MAGIC 0x314E4554u            /* "TEN1" */
+#define SET_MAGIC 0x324E4554u            /* "TEN2" */
 
 static sk_core core;                     /* the audio interrupt's; the main loop only reads it */
 static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
@@ -39,7 +39,7 @@ typedef struct {
     int16_t v[K_PROPS], attack, hold, fade;
     uint8_t cut, phrase, floor, rate, depth, shape, to, level, turn, loop, trim, spare[3];
 } small_sound;
-typedef struct { small_sound s[KL_N]; int16_t bpm; int8_t key, swing, room, echo, lid, ring, name, spare; } small_take;
+typedef struct { small_sound s[KL_N]; int16_t bpm; int8_t key, swing, room, echo, lid, ring, name, spare, big[4]; } small_take;
 static struct {
     uint32_t magic;
     small_take hand, kept[KEEPS];
@@ -61,9 +61,9 @@ typedef struct { uint8_t sect; const char *name; int16_t k[4]; } page_t;   /* -1
 enum { PG_GEN, PG_TAB, PG_NOO, PG_PER, PG_VOICE, PG_VOICE2, PG_ENV, PG_LFO, PG_SEQ, PG_SEL, PG_SEL2, PG_FX, PG_GLO, PG_WAS, PG_KEYS, NPAGE };
 static const page_t PAGE[NPAGE] = {
     { S_HOME, "GENERATIVE", { P_LEAN, P_OFTEN, P_FULL, P_ROAM } },
-    { S_HOME, "COFFEE TABLE", { P_CROWD, P_MELT, P_SINK, P_FAR } },
+    { S_HOME, "COFFEE TABLE", { P_BIG, P_BIG2, P_BIG3, P_BIG4 } },
     { S_HOME, "NOODLE", { D_ROLE + TO_TONE, D_ROLE + TO_PUSH, D_ROLE + TO_LENGTH, D_FIELD + F_LEVEL } },
-    { S_HOME, "PERFORMANCE", { P_CROWD, P_MELT, P_SINK, P_FAR } },
+    { S_HOME, "PERFORMANCE", { P_BIG, P_BIG2, P_BIG3, P_BIG4 } },
     { S_EDIT, "ITS VOICE", { D_FIELD, D_FIELD + 1, D_FIELD + 2, D_FIELD + 3 } },
     { S_EDIT, "ITS VOICE", { D_FIELD + 4, D_FIELD + 5, D_FIELD + 6, D_FIELD + 7 } },
     { S_ENV, "ITS ENVELOPE", { D_FIELD + F_ATTACK, D_FIELD + F_HOLD, D_FIELD + F_FADE, D_FIELD + F_FLOOR } },
@@ -77,7 +77,7 @@ static const page_t PAGE[NPAGE] = {
     { S_HOME, "THE KEYS", { -1, -1, -1, -1 } },
 };
 static const char *const LANE[KL_N] = { "KICK", "LOW", "DUST", "VOICE", "METAL", "AIR" };
-static const char *const LABEL[P_ALL] = { "CROWD", "MELT", "SINK", "FAR", "LEAN", "OFTEN", "HOW MANY", "FROM", "TEMPO", "KEY", "SWING", "ROOM", "ECHO", "LID", "RING",
+static const char *const LABEL[P_ALL] = { 0, 0, 0, 0, "LEAN", "OFTEN", "HOW MANY", "FROM", "TEMPO", "KEY", "SWING", "ROOM", "ECHO", "LID", "RING",
                                           "KICK", "LOW", "DUST", "VOICE", "METAL", "AIR" };
 static const char *const FLABEL[F_N - K_PROPS] = { "ATTACK", "HOLD", "FADE", "LEFT", "RATE", "DEPTH", "SHAPE", "MOVES", "LEVEL", "START", "LOOP", "THIN" };
 static const char *const FSAY[F_N - K_PROPS] = {
@@ -89,8 +89,7 @@ static const char *const SHAPE[SH_N] = { "SINE", "FALLS", "RISES", "STEPS", "WAN
 static const char *const RATE[TN_RATES] = { "1/16", "1/8", "3/16", "1 BEAT", "3/8", "HALF", "1 BAR", "2 BARS", "4 BARS", "8 BARS" };
 static const char *const FROM[3] = { "NOWHERE", "THIS SCENE", "ANYWHERE" };
 static const char *const SPEEDS[3] = { "1/4", "1/2", "1X" };
-/* the four dials, at their two ends */
-static const char *const ENDS[4][2] = { { "FEWER", "MORE" }, { "SHORT", "MELTED" }, { "BRIGHT", "UNDER" }, { "NEAR", "FAR" } };
+static const tn_big *big(int i) { return &TN_BIG[core.hand.name / TN_TAKES][i]; }   /* a big dial, as the scene that plays has it */
 
 #define X0 8
 #define Y_NOTE 17
@@ -119,6 +118,9 @@ static struct {
     uint8_t black_was[6];                /* what it was then: 1 in hand already, 2 alone already */
     int8_t held[16];                     /* what each white key has down in PERFORMANCE */
     char note[56];
+    struct { int id, who, set, at, a, b; float lo, hi; } way[4];   /* the dials on this page: where each is now and how far it has been moved, 0..135 */
+    uint32_t way_at, ways_at;
+    int ways;
 } ui;
 
 static int32_t since(uint32_t t) { return (int32_t)(plat_ms() - t); }
@@ -154,6 +156,8 @@ static void pack(small_take *t, const tn_take *f)
     }
     t->bpm = f->bpm; t->key = (int8_t)f->key; t->swing = (int8_t)f->swing; t->room = (int8_t)f->room; t->echo = (int8_t)f->echo;
     t->lid = (int8_t)f->lid; t->ring = (int8_t)f->ring; t->name = (int8_t)f->name;
+    for (i = 0; i < 4; i++)
+        t->big[i] = (int8_t)f->big[i];
 }
 
 static void unpack(tn_take *f, const small_take *t)
@@ -173,6 +177,8 @@ static void unpack(tn_take *f, const small_take *t)
     }
     f->bpm = (int16_t)within(t->bpm, 70, 150); f->key = t->key; f->swing = t->swing; f->room = t->room; f->echo = t->echo;
     f->lid = t->lid; f->ring = t->ring; f->name = (int16_t)within(t->name, 0, TN_SCENES * TN_TAKES - 1);
+    for (i = 0; i < 4; i++)
+        f->big[i] = (int16_t)within(t->big[i], 0, 100);
 }
 
 static void owns_in(void)                /* a person's presets, from the store's form to the core's */
@@ -338,8 +344,8 @@ static void ends(int id, int *lo, int *hi)
     *lo = SK_PAR[id].lo;
     *hi = SK_PAR[id].hi;
 }
-static const char *label(int id) { return id < D_FIELD ? LABEL[id] : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->label : FLABEL[id - D_FIELD - K_PROPS]; }
-static const char *says(int id) { return id < D_FIELD ? SK_PAR[id].say : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->say : FSAY[id - D_FIELD - K_PROPS]; }
+static const char *label(int id) { return id <= P_BIG4 ? big(id)->name : id < D_FIELD ? LABEL[id] : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->label : FLABEL[id - D_FIELD - K_PROPS]; }
+static const char *says(int id) { return id <= P_BIG4 ? big(id)->say : id < D_FIELD ? SK_PAR[id].say : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->say : FSAY[id - D_FIELD - K_PROPS]; }
 
 static char *put_unit(char *b, int v, int dec, const char *unit)
 {
@@ -477,7 +483,7 @@ static void turn(int id, int32_t e)
     ui.edge = v < lo || v > hi;
     v = within(v, lo, hi);
     if (id < D_FIELD) {
-        if (id <= P_FAR && core.looped >> id & 1 && tn_mode(&core) == M_PER)
+        if (id <= P_BIG4 && core.looped >> id & 1 && tn_mode(&core) == M_PER)
             v = core.p[id] + (int)e * 2;   /* (its loop moves; p stands: the core takes the difference) */
         ask(O_DIAL, id, v);
     } else
@@ -613,6 +619,8 @@ static void keep(void)                   /* SAVE, let go soon: on a sound's own 
         }
         core.kept[name] = 0;
         pack(&set.kept[k], &core.hand);
+        for (i = 0; i < 4; i++)          /* and it starts from where the dials are now */
+            set.kept[k].big[i] = (int8_t)core.p[i];
         unpack(&kept[k], &set.kept[k]);
         core.kept[name] = &kept[k];
         if (k >= set.keeps)
@@ -790,7 +798,7 @@ static void white(int k, int down)
         take(k * TN_TAKES + (k == scene ? coming() & 3 : 0));
     else if (m == M_TAB) {
         ask(O_MIDDLE, k - 12, 0);
-        note(LABEL[k - 12], ": BACK IN THE MIDDLE");
+        note(label(k - 12), ": BACK WHERE IT STARTS");
     } else if (k == 12) {
         ask(O_NOW, 0, 0);
         note("SOMETHING CHANGES ON THE NEXT BAR", "");
@@ -899,7 +907,7 @@ static char *put_white(char *b, int k)   /* two lines on a key: what it does now
         return b;
     }
     (void)scene;
-    return m == M_PER ? put_s(b, LOOP[k - 12]) : m == M_TAB ? put_s(put_s(b, LABEL[k - 12]), "|MIDDLE") : put_s(b, GEN[k - 12]);
+    return m == M_PER ? put_s(b, LOOP[k - 12]) : m == M_TAB ? put_s(put_s(b, label(k - 12)), "|START") : put_s(b, GEN[k - 12]);
 }
 
 [[clang::export_name("web_labels")]] const char *web_labels(void);   /* (the host build takes __attribute__ away: plat_host.c) */
@@ -1174,6 +1182,48 @@ static void dial_dot(int32_t cx, int32_t cy, int i, int r, int32_t w, uint16_t c
     cv_rect(cx + (int32_t)(sn * 0.5f * (float)r + 64.5f) - 64 - w / 2, cy - (int32_t)(cs * 0.5f * (float)r + 64.5f) + 64 - w / 2, w, w, c);
 }
 
+/* what something else moves (an LFO, a loop, the wandering, the four big dials) shows where it is as well as where it was set, as in GNOMON:
+ * a thin ring for how far it has been lately, and a dot for now. a < 0: nothing moves it */
+static int look_ways(void)               /* 1: it is time to draw them again */
+{
+    float w = p_clamp((float)since(ui.way_at) * (1.0f / 3000.0f), 0.0f, 1.0f);
+    int k, sum = 0;
+    ui.way_at = plat_ms();
+    for (k = 0; k < 4; k++) {
+        int id = id_of(ui.page, k), lo, hi;
+        float at, set;
+        if (id < 0) {
+            ui.way[k].id = id;
+            continue;
+        }
+        ends(id, &lo, &hi);
+        at = id >= D_FIELD ? tn_field_live(&core, id - D_FIELD) : tn_live(&core, id);
+        at = 135.0f * p_clamp((at - (float)lo) / (float)(hi - lo), 0.0f, 1.0f);
+        set = 135.0f * p_clamp((float)(dial(id) - lo) / (float)(hi - lo), 0.0f, 1.0f);
+        if (ui.way[k].id != id || ui.way[k].who != core.picked) {
+            ui.way[k].id = id;           /* (from the next look on: the core may not have come to this sound yet) */
+            ui.way[k].who = core.picked;
+            at = ui.way[k].lo = ui.way[k].hi = set;
+        } else if (ui.way[k].set != dial(id))
+            ui.way[k].lo = ui.way[k].hi = at;   /* the hand turned it: how far it went before was round another place */
+        ui.way[k].set = dial(id);
+        ui.way[k].lo += w * (at - ui.way[k].lo);
+        ui.way[k].hi += w * (at - ui.way[k].hi);
+        ui.way[k].lo = at < ui.way[k].lo ? at : ui.way[k].lo;
+        ui.way[k].hi = at > ui.way[k].hi ? at : ui.way[k].hi;
+        ui.way[k].at = (int)(at + 0.5f);
+        /* (a scene's dials lean on a sound a little all the time: standing still and near by, that is not worth a ring) */
+        ui.way[k].a = ui.way[k].hi - ui.way[k].lo > 2.0f || set - ui.way[k].lo > 13.0f || ui.way[k].hi - set > 13.0f ? (int)(ui.way[k].lo + 0.5f) : -1;
+        ui.way[k].b = (int)(ui.way[k].hi + 0.5f);
+        sum = sum * 137 + (ui.way[k].a < 0 ? 0 : 1 + ui.way[k].at + 7 * ui.way[k].a + 11 * ui.way[k].b);
+    }
+    if (sum == ui.ways || since(ui.ways_at) < 70)
+        return 0;
+    ui.ways = sum;
+    ui.ways_at = plat_ms();
+    return 1;
+}
+
 static void draw_dials(void)
 {
     char t[48];
@@ -1196,6 +1246,11 @@ static void draw_dials(void)
                 dial_dot(cx, 28, i, r, 1, i <= at ? (hot ? PALE : hue(m, 100)) : RIM);
         for (r = 6; r <= 21; r++)
             dial_dot(cx, 28, at, r, 2, PALE);
+        if (ui.way[k].id == id && ui.way[k].a >= 0) {
+            for (i = ui.way[k].a; i <= ui.way[k].b; i++)
+                dial_dot(cx, 28, i, 31, 1, WARN);
+            dial_dot(cx, 28, ui.way[k].at, 24, 5, WARN);
+        }
         put_value(t, id, v);
         cv_text(within(cx - text_w(&FONT_T, t) / 2, 1, 239 - text_w(&FONT_T, t)), 48, &FONT_T, t, PALE);
     }
@@ -1244,30 +1299,44 @@ static void draw_gen(void)
     cv_blit(0, Y_PIC);
 }
 
-/* COFFEE TABLE: four big ones and nothing else. The middle is the take as it is */
+/* COFFEE TABLE: the place, with its four dials in it (world.h). The middle is the take as it was written */
+#include "world.h"
+
+static void dials_now(float *v)          /* the four, 0..1, as they are heard */
+{
+    int i;
+    for (i = 0; i < 4; i++)
+        v[i] = 0.01f * p_clamp(core.dial[i], 0.0f, 100.0f);
+}
+
 static void draw_tab(void)
 {
-    static const uint8_t L[4] = { KL_DUST, KL_VOICE, KL_LOW, KL_AIR };
+    const uint8_t *hues = TN_HUE[core.hand.name / TN_TAKES];
+    float v[4];
     int i;
-    char t[40];
     cv_begin(240, 240 - Y_PIC, GROUND);
+    dials_now(v);
+    world(core.hand.name / TN_TAKES, v, 0, 240, 110);
+    cv_rect(0, 110, 240, 240 - Y_PIC - 110, GROUND);   /* (what is in it may hang out of it) */
     for (i = 0; i < 4; i++) {
-        int32_t x = 4 + 59 * i, h = 128, y0 = 6, mid = y0 + h / 2, v = (int32_t)(core.dial[i] * 0.01f * (float)(h - 2) + 0.5f), y = y0 + h - 1 - v, a, b, hot = ui.turned == i;
-        float lit = lit_of(L[i]);
-        cv_rect(x, y0, 55, h, FAINT);
-        a = y < mid ? y : mid;
-        b = y < mid ? mid : y;
-        cv_rect(x, a, 55, b - a + 1, hue(M_TAB, 34 + (int)(40.0f * lit)));
-        cv_rect(x, mid, 55, 1, RIM);
-        cv_rect(x, y - 2, 55, 4, hot ? PALE : hue(M_TAB, 100));
-        cv_text(x + 28 - text_w(&FONT_T, ENDS[i][1]) / 2, y0 + 3, &FONT_T, ENDS[i][1], core.dial[i] > 53.0f ? PALE : RIM);
-        cv_text(x + 28 - text_w(&FONT_T, ENDS[i][0]) / 2, y0 + h - 14, &FONT_T, ENDS[i][0], core.dial[i] < 47.0f ? PALE : RIM);
-        cv_text(x + 28 - text_w(&FONT_B, LABEL[i]) / 2, y0 + h + 4, &FONT_B, LABEL[i], hot ? PALE : SAND);
+        const tn_big *q = big(i);
+        int32_t x = 4 + 59 * i, now = x + (int32_t)(54.0f * v[i]), set = x + 54 * core.p[i] / 100, hot = ui.turned == i;
+        cv_text(x + 28 - text_w(&FONT_B, q->name) / 2, 113, &FONT_B, q->name, hot ? PALE : SAND);
+        cv_rect(x, 134, 55, 5, FAINT);
+        cv_rect(x, 134, now - x + 1, 5, of_scene(hues, hot ? 1.0f : 0.6f));
+        cv_rect(x + 54 * core.hand.big[i] / 100, 140, 1, 3, RIM);   /* where it starts */
+        cv_rect(set - 1, 131, 3, 11, PALE);
+        if (now - set > 2 || set - now > 2) {   /* moved by something else: it was set there, and it is here */
+            cv_rect(now - 3, 131, 7, 1, WARN);
+            cv_rect(now - 3, 141, 7, 1, WARN);
+            cv_rect(now - 3, 131, 1, 11, WARN);
+            cv_rect(now + 3, 131, 1, 11, WARN);
+        }
+        cv_text(x + 28 - text_w(&FONT_T, v[i] < 0.5f ? q->lo : q->hi) / 2, 145, &FONT_T, v[i] < 0.5f ? q->lo : q->hi, v[i] < 0.4f || v[i] > 0.6f ? of_scene(hues, 0.95f) : RIM);
     }
-    cv_text(X0, 162, &FONT_T, ui.turned >= 0 && ui.turned < 4 ? SK_PAR[ui.turned].say : TN_STATE[core.state].say, hue(M_TAB, 100));
-    put_s(put_s(t, "PRESET: ANOTHER SCENE   ALGO: ITS TAKES"), "");
-    cv_text(X0, 176, &FONT_T, t, SAND);
-    cv_text(X0, 190, &FONT_T, "HOLD HOME: JUST THE PICTURE", SAND);
+    cv_text(X0, 163, &FONT_T, ui.turned >= 0 && ui.turned < 4 ? says(ui.turned) : TN_STATE[core.state].say, hue(M_TAB, 100));
+    cv_text(X0, 177, &FONT_T, "PRESET: ANOTHER SCENE   ALGO: ITS TAKES", SAND);
+    cv_text(X0, 191, &FONT_T, "HOLD HOME: JUST THE PICTURE", SAND);
     cv_blit(0, Y_PIC);
 }
 
@@ -1343,7 +1412,7 @@ static void draw_per(void)
         cy = iy + ih - (int32_t)(0.01f * core.dial[b] * (float)ih);
         ball(cx, cy, 3 + (int32_t)(4.0f * lit_of(p ? KL_LOW : KL_DUST)), live ? RED : hue(M_PER, 100));
         ball(cx, cy, 1, PALE);
-        put_s(put_s(put_s(t, LABEL[a]), " X "), LABEL[b]);
+        put_s(put_s(put_s(t, label(a)), " X "), label(b));
         cv_text(x + 6, y + 2, &FONT_T, t, SAND);
         put_n(put_s(put_n(t, (int32_t)(core.dial[a] + 0.5f), 0), "  "), (int32_t)(core.dial[b] + 0.5f), 0);
         cv_text(x + 6, y + h - 15, &FONT_T, t, PALE);
@@ -1366,7 +1435,7 @@ static void draw_per(void)
     if (i < TN_HOLDS)
         cv_text(X0, 168, &FONT_T, TN_HOLD_SAY[i], PALE);
     else if (ui.turned >= 0 && ui.turned < 4)
-        cv_text(X0, 168, &FONT_T, SK_PAR[ui.turned].say, PALE);
+        cv_text(X0, 168, &FONT_T, says(ui.turned), PALE);
     else
         cv_text(X0, 168, &FONT_T, TN_STATE[core.state].say, hue(M_PER, 100));
     cv_text(X0, 184, &FONT_T, "9-12 TAKES   13-15 LOOP SPEED   16 NO LOOPS", SAND);
@@ -1600,7 +1669,11 @@ static void draw_bare(void)
     int l, half;
     for (half = 0; half < 2; half++) {   /* (the canvas holds little more than half a screen) */
         cv_begin(240, 120, RGB(8, 7, 10));
-        if (core.alone)
+        if (tn_mode(&core) == M_TAB) {   /* the place itself */
+            float v[4];
+            dials_now(v);
+            world(core.hand.name / TN_TAKES, v, -120 * half, 240, 240);
+        } else if (core.alone)
             look_big(core.alone - 1, 0, -120 * half, 240, 240);
         else
             for (l = 3 * half; l < 3 * half + 3; l++)
@@ -1663,9 +1736,12 @@ void app_frame(void)
     case PG_KEYS: if (ui.redraw) draw_keys(); break;
     default: draw_loud(); break;
     }
-    if (ui.redraw && ui.page != PG_TAB && ui.page != PG_PER && ui.page < PG_WAS) {
-        draw_line();
-        draw_dials();
+    if (ui.page != PG_TAB && ui.page != PG_PER && ui.page < PG_WAS) {
+        int moved = look_ways();
+        if (ui.redraw)
+            draw_line();
+        if (ui.redraw || moved)
+            draw_dials();
     }
     ui.redraw = 0;
     ui.drawn_at = plat_ms();
@@ -1674,7 +1750,7 @@ void app_frame(void)
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name; mode, state (from 0, as modes.h has them); page (from 1); scene, take (from 1); picked; cut, phrase,
  * env, lfo (-1: bent) of the one in hand; f0..f19 its fields; held, mute, alone, looped, stopped, had, owns, keeps; wide (words too wide for
- * their place); bare; sound, clips, bad */
+ * their place); bare; ways (bits: which dials here show that something else moves them); sound, clips, bad */
 static int too_wide(void)
 {
     int i, k, m, n = 0, lo, hi, was = core.hand.s[core.picked].cut;
@@ -1721,9 +1797,12 @@ static int too_wide(void)
         WIDE(&FONT_T, TN_HOLD[i], 53);
         WIDE(&FONT_T, TN_HOLD_SAY[i], 230);
     }
-    for (i = 0; i < 4; i++) {
-        WIDE(&FONT_T, ENDS[i][0], 53);
-        WIDE(&FONT_T, ENDS[i][1], 53);
+    for (i = 0; i < TN_SCENES * 4; i++) {
+        const tn_big *q = &TN_BIG[i / 4][i & 3];
+        WIDE(&FONT_T, q->lo, 56);
+        WIDE(&FONT_T, q->hi, 56);
+        WIDE(&FONT_B, q->name, 57);
+        WIDE(&FONT_T, q->say, 230);
     }
     for (i = 0; i < 14; i++) {
         put_s(put_s(put_s(t, BTN_IS[i]), "  "), btn_says(i));
@@ -1752,6 +1831,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "state")) *got = core.state;
     else if (!strcmp(what, "page")) *got = ui.page + 1;
     else if (!strcmp(what, "bare")) *got = ui.bare;
+    else if (!strcmp(what, "ways")) *got = (ui.way[0].id >= 0 && ui.way[0].a >= 0) | (ui.way[1].id >= 0 && ui.way[1].a >= 0) << 1 | (ui.way[2].id >= 0 && ui.way[2].a >= 0) << 2 | (ui.way[3].id >= 0 && ui.way[3].a >= 0) << 3;
     else if (!strcmp(what, "scene")) *got = core.hand.name / 4 + 1;
     else if (!strcmp(what, "take")) *got = (core.hand.name & 3) + 1;
     else if (!strcmp(what, "picked")) *got = core.picked + 1;

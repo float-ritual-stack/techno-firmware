@@ -21,7 +21,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 header { width: 100%; max-width: 560px; display: flex; align-items: center; gap: 22px; min-height: 48px; }
 .toy { min-height: 48px; font-weight: 700; font-size: 19px; color: var(--dim); }
 .toy[aria-pressed=true] { color: var(--ink); box-shadow: inset 0 -2px var(--red); }
-#pause { margin-left: auto; min-height: 48px; min-width: 56px; text-align: right; color: var(--dim); }
+#knobs { margin-left: auto; min-height: 32px; padding: 0 12px; display: inline-flex; align-items: center; border: 1px solid var(--line); border-radius: 16px; color: var(--ink); text-decoration: none; white-space: nowrap; }
+#pause { min-height: 48px; min-width: 56px; text-align: right; color: var(--dim); }
 #pause[hidden] { display: block; visibility: hidden; }
 #dial { position: relative; width: min(100%, 560px, 54svh); aspect-ratio: 1; touch-action: none; cursor: grab; border-radius: 50%; }
 #dial.turning { cursor: grabbing; }
@@ -55,6 +56,7 @@ footer a { color: var(--dim); min-height: 44px; display: inline-flex; align-item
 <div class="table">
   <header>
     <span id="toys" style="display:flex;gap:22px" role="group" aria-label="Which toy"></span>
+    <a id="knobs" href="#" aria-label="The FM-1 version, with all the knobs">FM-1 &rsaquo;</a>
     <button id="pause" hidden>Pause</button>
   </header>
   <div id="dial" role="slider" tabindex="0" aria-label="How close it is" aria-valuemin="0" aria-valuemax="100" aria-valuenow="50">
@@ -69,7 +71,7 @@ footer a { color: var(--dim); min-height: 44px; display: inline-flex; align-item
   </div>
   <div id="says" role="status">One dial, four buttons. Nothing here can break.</div>
   <div class="moods" role="group" aria-label="Moods"></div>
-  <footer><a href="../toys/">All the toys</a><a id="knobs" href="#">All the knobs</a></footer>
+  <footer><a href="../toys/">All the toys</a></footer>
 </div>
 <script type="module">
 const BUILD = "{{BUILD}}";

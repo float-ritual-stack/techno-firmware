@@ -274,3 +274,26 @@ expect keeps 1
 expect sound 1
 expect clips 0
 expect bad 0
+# the thin ring: a dial that something else moves says so, and only that one
+tap HOME
+wait 200
+press SEL
+tap HOME
+wait 50
+tap HOME
+wait 50
+tap HOME
+release SEL
+wait 200
+expect mode 2
+tap EDIT
+wait 1500
+expect ways 0
+tap LFO
+wait 200
+turn K2 40
+wait 200
+tap EDIT
+wait 2500
+expect ways 1
+shot ways.png
