@@ -120,6 +120,7 @@ static inline float k_shape_tick(k_shape *s)   /* a tick further: where it is at
 static __attribute__((noinline)) void k_lane_strike(k_band *b, k_lane *l, const k_voice *v, const k_env *e, const k_hit *h, int n)
 {
     if (l->env.floor < 1.0f) k_shape_hit(&l->env);
+    else l->env.now = 1.0f;              /* switched off while it was down: it shapes nothing */
     v->strike(&l->s, l->v, e, h);
     if (!n && l->level > 0.0f) b->duck = 1.0f;
 }

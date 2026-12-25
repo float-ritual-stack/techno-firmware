@@ -1095,7 +1095,7 @@ static void draw_head(void)
     else if (ui.page == PG_KEYS || ui.page == PG_WAS)
         s = ui.page == PG_WAS ? "NEWEST FIRST.  HOME: THE KEYS" : "THEY WORK FROM HERE TOO";
     else if (core.alone) {               /* it stays on the screen for as long as it is so */
-        put_s(put_s(put_s(t, "SOLO: "), LANE[core.alone - 1]), m == M_NOO ? ".  ITS KEY AGAIN: ALL BACK" : ".  ANY BLACK KEY: ALL BACK");
+        put_s(put_s(put_s(t, "SOLO: "), LANE[core.alone - 1]), m == M_NOO ? ".  ITS KEY AGAIN: ALL BACK" : ".  A SOUND'S KEY: ALL BACK");
         s = t;
         c = PALE;
     } else {

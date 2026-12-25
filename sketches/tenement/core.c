@@ -1094,11 +1094,12 @@ static void tick(sk_core *c)
 {
     k_lane *n = &c->b.lane[KL_LOW];
     uint32_t hits = n->hits, i;
-    const k_cut *k = &K_CUT[n->cut < 0 ? 0 : n->cut];
+    const k_cut *k;
     float up;
     k_band_tick(&c->b);
     if (n->hits == hits || n->cut < 0)
         return;
+    k = &K_CUT[n->cut];                  /* (the tick may just have changed it) */
     if (k->voice == KV_BASS && (up = n->v[KB_SLIDE] - (float)k->v[KB_SLIDE]) > 1.0f)
         n->s.b.f = n->s.b.to * k_semis(-0.1f * p_clamp(up, 0.0f, 70.0f));
     if (k->voice == KV_RUBBER) {
