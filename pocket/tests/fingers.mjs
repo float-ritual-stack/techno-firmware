@@ -162,7 +162,8 @@ await wait(1700); check(await page.evaluate(() => seen.keeps > 0), "it keeps wha
     await wait(300);
     const f = await page.locator("#field").boundingBox(), u = f.width / 400, spot = (x, y) => ({ x: f.x + x * u, y: f.y + y * u }), h = f.height / u;
     const loop = async (cx, cy, r) => { const p = (k) => spot(cx + r * Math.cos(k), cy + .8 * r * Math.sin(k)); await touch("touchStart", [p(0)]); for (let k = 1; k <= 30; k++) { await touch("touchMove", [p(k / 30 * 6.28)]); await wait(16); } await touch("touchEnd", []); await wait(300); };
-    const color = () => page.evaluate(() => { const c = document.getElementById("c"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 0; k < d.length; k += 16) n = (n * 31 + d[k] + d[k + 1] * 3 + d[k + 2] * 7) % 1e9; return n; });
+    const changed = (ms) => page.evaluate(async (ms) => { const c = document.getElementById("c"), look = () => c.getContext("2d").getImageData(0, 0, c.width, c.height).data, a = look(); await new Promise((r) => setTimeout(r, ms)); const b = look(); let n = 0; if (a.length !== b.length) return -1;
+      for (let k = 0; k < a.length; k += 4) n += Math.abs(a[k] - b[k]) + Math.abs(a[k + 1] - b[k + 1]) + Math.abs(a[k + 2] - b[k + 2]) > 24; return n; }, ms);
     const wide = () => page.evaluate(() => [...document.querySelectorAll(".name,.speed,.says,.says div,#bar button,#head button,#what")].filter((e) => e.offsetParent && e.scrollWidth > e.clientWidth + 1).map((e) => e.className + e.id + " " + e.textContent));
     const n0 = (await q(1)).len; await loop(300, h / 4 + 30, 50); const a = await q(1); check(a.loop && (n0 !== a.len || name === "VECTOR"), `${name}: drawn in the square top right, it goes round (${a.len} points)`);
     const all = await wide(); await page.tap(".name >> nth=1"); await wait(400); const near = await wide();
@@ -174,7 +175,8 @@ await wait(1700); check(await page.evaluate(() => seen.keeps > 0), "it keeps wha
     await tap(spot(200, (h - 133) / 2)); const s0 = (await q(1)).speed, sp = await page.locator(".tag.on .speed").boundingBox(), sx = { x: sp.x + sp.width / 2, y: sp.y + sp.height / 2 };
     await tap(sx); const way = (await q(1)).way; await tap(sx); await tap(sx); await tap(sx); check(way === 1 && s0 === (await q(1)).speed, `${name}: its arrow, tapped, turns it round`);
     await page.tap("#what"); await wait(200); const sheet = await page.locator("#sheet").boundingBox(); check(sheet.y > f.y + f.height * .4, `${name}: the line on top opens what it moves, below the picture`); await shot(`21-${name}-sheet`); await page.tap("#sheet header button");
-    await page.tap("#stop"); await wait(700); const x1 = await color(); await wait(400); const x2 = await color(); await page.tap("#stop"); await wait(300); const y1 = await color(); await wait(400); check(x1 === x2 && y1 !== await color(), `${name}: it moves while it plays and stands still when it is stopped`);
+    await page.tap("#stop"); await wait(1100); const still = await changed(400); await page.tap("#stop"); await wait(300); const going = await changed(400);   // (a dot that is leaving is a few hundred points)
+    check(still >= 0 && going > 5000 && still < going / 20, `${name}: it moves while it plays and stands still when it is stopped (${going}, ${still} points)`);
     await page.tap("#view"); await wait(300); check((await page.locator(".name:visible").count()) === 4, `${name}: and back to all four`); await shot(`22-${name}`);
   }
   { const s = await st(), bars = [0, 1, 2, 3].map((i) => s.slice(108 + 16 * i, 124 + 16 * i).join("")); check(bars[0] === "3000200020002000" && bars.every((b) => /[123]/.test(b)), `the bar shown is the one that plays (${bars.join(" ")})`); }
