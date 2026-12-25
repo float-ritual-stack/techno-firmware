@@ -1,0 +1,35 @@
+# Pocket
+
+A toy played with fingers on a phone: https://bbs.floatbbs.net/tm/pocket/quarters/
+
+The firmware is the toy's own, all of it: its sources are staged and built for the browser as `make sketch-web` does, with
+`NAME/web.c` compiled in beside them (fm1-base's `APP_WEB`). Only the way in is new. Asked for by lf1m, 2026-12-25: "like a experience
+designed for mobile, not a fatter select wheel". So nothing here is a knob, a button or a page of the FM-1.
+
+## QUARTERS
+
+| Fingers | What |
+| --- | --- |
+| Draw in a square, lift | that is a take: no REC. It goes round at a quarter of your speed. Two thumbs in two squares are one take, which ends with the last |
+| Tap a square | its loop waits, or goes on; in a square without a loop the dot goes there |
+| Press and stay | the loop is caught there (the FM-1's white keys); drag it along its line |
+| Two fingers in a square | move the whole loop; stretch it or shrink it (SIZE) |
+| A square's speed | slide it; tap it for backward, to and fro, jumps |
+| A square's name | what it moves, on a sheet over the other half, so the square stays in reach |
+| The middle | tap: all four start over on the next one. Slide: all faster, all slower |
+
+It saves by itself, as the firmware's SAVE does, in the browser; the FM-1's page keeps its own. A finger is finer than a knob's
+hundredths, so `web.c` puts its place straight into the pane's `hand`; the takes, loops and sound are the core's.
+
+## Another toy
+
+`NAME/web.c` (what the page may ask, and what it draws from), `NAME/worklet.js`, `NAME/index.html`. The way in should come from what that toy
+is about: QUARTERS is a hand's movement, so here it is drawing.
+
+## Build, check, publish
+
+    pocket/build.sh quarters                                          # build/pocket/site/quarters
+    python3 -m http.server 8000 --directory build/pocket/site         # in another terminal, for the next one
+    node pocket/tests/fingers.mjs http://localhost:8000/quarters/     # real touches, several at once, in a phone-sized Chromium
+    LONG=1 node pocket/tests/fingers.mjs http://localhost:8000/quarters/   # only the take that fills the tape: 45 seconds
+    pocket/publish.sh quarters ~/projects/techno-firmware/site        # on float-box, from a worktree of its own

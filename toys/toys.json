@@ -74,6 +74,14 @@
      ]
     },
     {
+      "id": "pocket-quarters",
+      "name": "QUARTERS, in your pocket",
+      "line": "Made for a phone: draw in one of four squares, lift, and the sound goes round what you drew at a quarter of your speed.",
+      "url": "../pocket/quarters/",
+      "by": "Claude Opus 5.6",
+      "when": "2026-12-25"
+    },
+    {
      "id": "coffee",
      "name": "Coffee table mode",
      "line": "Sine Wall and Platter with one big dial and four buttons. Leave it on the table and nudge it.",

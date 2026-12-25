@@ -1,0 +1,174 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* QUARTERS under fingers (pocket/README.md): what the page can ask of it, and what it draws from. Compiled into a browser build of its own
+ * (fm1-base's APP_WEB: this file sees all of the app's app.c), so neither the sketch's sources nor its firmware change.
+ * The page calls between two quanta, on the thread the app runs on: it may go to the core directly. A finger is a finer hand than a knob
+ * (a knob turns by hundredths), so where it is goes into the pane's hand as it is; the takes, the loops and the sound are the firmware's. */
+#define PH_EXPORT __attribute__((used, visibility("default")))
+
+static struct { uint8_t loops; char text[96]; float path[2 * TRAIL]; float st[8 + QT_PANES * 24]; } ph;
+
+/* a finger draws in a pane, 0..1 across and up. The first one starts a take, the next ones join it. 0: no take is running any more */
+PH_EXPORT int ph_draw(int pane, float x, float y, int first)
+{
+    qt_pane *q = &core.p[pane & 3];
+    int i;
+    if (first && core.rec != 2) {
+        ph.loops = 0;
+        for (i = 0; i < QT_PANES; i++)
+            ph.loops |= (uint8_t)(core.p[i].loop << i);
+        if (!core.rec)
+            qt_do(&core, Q_REC, 1, 0);
+    }
+    if (first) {
+        qt_do(&core, Q_TURN, 2 * (pane & 3), 0);
+        ui.at = pane & 3;
+    }
+    if (core.rec != 2 || !(core.touched >> (pane & 3) & 1u))
+        return 0;
+    q->hand[0] = p_clamp(x, 0.0f, 1.0f);
+    q->hand[1] = p_clamp(y, 0.0f, 1.0f);
+    return 1;
+}
+
+/* the last finger is up: it goes round. 0: it was too short to, and what went round before goes on */
+PH_EXPORT int ph_lift(void)
+{
+    int i, n = core.rec_n, t = core.touched;
+    if (core.rec != 2)
+        return 1;
+    qt_do(&core, Q_REC, 0, 0);
+    for (i = 0; i < QT_PANES && n < QT_LEAST; i++)
+        if (t >> i & ph.loops >> i & 1)
+            core.p[i].loop = 1;
+    return n >= QT_LEAST;
+}
+
+PH_EXPORT void ph_place(int pane, float x, float y)   /* the dot of a pane without a loop */
+{
+    qt_pane *q = &core.p[pane & 3];
+    if (q->loop)
+        return;
+    q->hand[0] = p_clamp(x, 0.0f, 1.0f);
+    q->hand[1] = p_clamp(y, 0.0f, 1.0f);
+}
+
+PH_EXPORT void ph_move(int pane, float dx, float dy)  /* the whole loop, as a knob on it does */
+{
+    qt_pane *q = &core.p[pane & 3];
+    int a;
+    for (a = 0; a < 2 && q->loop; a++) {
+        float m = q->mid[q->side & 1][a];
+        q->off[a] = p_clamp(q->off[a] + (a ? dy : dx), -m, 1.0f - m);
+    }
+}
+
+PH_EXPORT void ph_do(int what, int a, int b)          /* core.h's orders; a turn and a take have their own ways in, above */
+{
+    if (what > Q_REC && what < Q_CMDS)
+        qt_do(&core, what, a, b);
+}
+
+PH_EXPORT void ph_stop(int on)
+{
+    ui.stop = on != 0;
+    qt_do(&core, Q_STOP, ui.stop, 0);
+}
+
+PH_EXPORT void ph_dial(int pane, int id, int v)       /* any of the app's dials, a pane's own among them */
+{
+    ui.at = pane & 3;
+    set_dial(id, v);
+}
+PH_EXPORT int ph_dial_at(int pane, int id) { ui.at = pane & 3; return dial(id); }
+PH_EXPORT int ph_lo(int id) { return lo_of(id); }
+PH_EXPORT int ph_hi(int id) { return hi_of(id); }
+
+/* words, the firmware's own: 0 a pane's name; 1 what the pane's value a (2 * pane + axis) is; 2 what it is at now; 3 a value's name;
+ * 4 a dial's value; 5 a pair's name; 6 a groove's; 7 what a value does */
+PH_EXPORT const char *ph_text(int kind, int a, int b)
+{
+    char *t = ph.text;
+    int id;
+    t[0] = 0;
+    switch (kind) {
+    case 0: put_s(t, thing_of(a & 3)); break;
+    case 1: put_s(t, SHORT[core.p[a >> 1 & 3].what[a & 1]]); break;
+    case 2: id = core.p[a >> 1 & 3].what[a & 1]; put_value(t, id, core.v[id]); break;
+    case 3: put_s(t, WHOLE[a]); break;
+    case 4: put_value(t, a, (float)b); break;
+    case 5: put_s(t, QT_THING[a].name); break;
+    case 6: put_s(t, QT_GROOVE[a].name); break;
+    case 7: put_s(t, SK_PAR[a].say); break;
+    default: break;
+    }
+    return t;
+}
+
+/* the line a pane goes round, as it stands now: TRAIL points, x then y */
+PH_EXPORT int ph_points(void) { return TRAIL; }
+PH_EXPORT const float *ph_path(int pane)
+{
+    int n = core.p[pane & 3].len[core.p[pane & 3].side & 1], k;
+    for (k = 0; k < TRAIL; k++)
+        qt_point(&core, pane & 3, (uint32_t)((n > 0 ? n - 1 : 0) * k / (TRAIL - 1)) << QT_FRAC, &ph.path[2 * k], &ph.path[2 * k + 1]);
+    return ph.path;
+}
+
+/* what the page draws from: 8 about all of it, then 24 a pane (the page's PANE names them) */
+PH_EXPORT int ph_state_n(void) { return (int)(sizeof ph.st / sizeof ph.st[0]); }
+PH_EXPORT const float *ph_state(void)
+{
+    float *s = ph.st;
+    int i, a;
+    s[0] = core.rec;
+    s[1] = (float)core.rec_n * (float)QT_POINT / P_SR;
+    s[2] = (float)shown_step;
+    s[3] = core.stopped;
+    s[4] = core.fit;
+    s[5] = core.groove;
+    s[6] = core.v[T_TEMPO];
+    s[7] = core.b.lane[KL_FLOOR].lit;
+    for (i = 0; i < QT_PANES; i++) {
+        const qt_pane *q = &core.p[i];
+        int n = q->len[q->side & 1], lane = lane_of(q->what[0]);
+        s = ph.st + 8 + 24 * i;
+        s[0] = q->now[0];
+        s[1] = q->now[1];
+        s[2] = q->loop;
+        s[3] = q->held;
+        s[4] = q->at;
+        s[5] = q->speed;
+        s[6] = q->way;
+        s[7] = q->size;
+        s[8] = q->smooth;
+        s[9] = q->what[0];
+        s[10] = q->what[1];
+        s[11] = n ? (float)(q->pos >> 10) / (float)((uint32_t)n << (QT_FRAC - 10)) : 0.0f;
+        s[12] = core.b.lane[lane < 0 ? KL_FLOOR : lane].lit;
+        s[13] = qt_lasts(&core, i);
+        s[14] = q->had;
+        s[15] = q->side;                 /* from here: what the line depends on */
+        s[16] = (float)n;
+        for (a = 0; a < 2; a++) {
+            s[17 + a] = q->off[a];
+            s[19 + a] = q->mid[q->side & 1][a];
+        }
+        s[21] = n ? (float)core.tape[i][q->side & 1][n / 3].x : 0.0f;
+        s[22] = n ? (float)core.tape[i][q->side & 1][n / 2].y : 0.0f;
+        s[23] = (float)(core.touched >> i & 1u && core.rec == 2);
+    }
+    return ph.st;
+}
+
+/* SAVE, as its button does it; the page keeps the object. 0: not now, a take is running */
+PH_EXPORT int ph_keep(void)
+{
+    if (core.rec)
+        return 0;
+    keep_all();
+    return plat_store_save(OBJ_SETTINGS, &set, sizeof set) >= 0;
+}
+
+/* for the test */
+PH_EXPORT uint32_t ph_bad(void) { return out_bad; }
+PH_EXPORT float ph_value(int id) { return core.v[id]; }

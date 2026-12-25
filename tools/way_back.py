@@ -16,10 +16,21 @@ from pathlib import Path
 
 MARK = 'id="way-back"'
 TABLE = 'id="coffee-table"'
+POCKET = 'id="pocket"'
+
+
+def pocket(page, site, s):
+    """a toy with a page made for a phone (pocket/README.md) says so there too"""
+    toy = page.parent
+    if POCKET in s or toy.parent != site / "sketch" or not (site / "pocket" / toy.name / "index.html").is_file():
+        return s
+    a = '&larr; All the toys</a>'
+    return s.replace(a, f'{a} &middot; <a {POCKET} href="../../pocket/{toy.name}/" style="color:inherit">On a phone: draw it with your fingers</a>', 1)
 
 
 def table(page, site, s):
     """a toy that coffee table mode can play (coffee/README.md) says so beside the way back, on its own page"""
+    s = pocket(page, site, s)
     toy = page.parent
     if TABLE in s or toy.parent != site / "sketch" or not (site / "coffee" / "toys" / f"{toy.name}.wasm").is_file():
         return s
@@ -35,7 +46,7 @@ def add(page, site):
         if t == s:
             return "has it"
         put(page, t)
-        return "coffee table mode added"
+        return "its other page added"
     href = os.path.relpath(site / "toys", page.parent) + "/"
     line = f'<p {MARK} style="flex:0 0 100%;margin:0 0 10px;font-size:15px"><a href="{href}" style="color:inherit">&larr; All the toys</a></p>\n'
     at = re.search(r"<body[^>]*>\s*(<(header|main)[^>]*>\s*)?", s)   # inside the page's own column

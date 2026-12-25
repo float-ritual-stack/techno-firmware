@@ -1,0 +1,507 @@
+<!doctype html>
+<html lang="en">
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b090c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>QUARTERS, in your pocket</title>
+<style>
+@font-face { font-family: Q; font-weight: 600; src: url(fonts/BarlowSemiCondensed-600.woff2) format("woff2"); font-display: swap; }
+@font-face { font-family: Q; font-weight: 700; src: url(fonts/BarlowSemiCondensed-700.woff2) format("woff2"); font-display: swap; }
+:root { --ground: #0b090c; --pale: #fff2de; --sand: #c4b4aa; --up: #1e191f; --rim: #50444e; --hue: #ffb054; color-scheme: dark; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--ground); }
+body { position: fixed; inset: 0; color: var(--pale); font: 600 16px/1.25 Q, "Arial Narrow", system-ui, sans-serif; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  display: grid; grid-template-rows: minmax(0, 1fr) auto; height: 100dvh;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; margin: 0; cursor: pointer; touch-action: manipulation; }
+:focus-visible { outline: 2px solid var(--pale); outline-offset: -2px; }
+[hidden] { display: none !important; }
+#field { position: relative; min-height: 0; touch-action: none; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.tag { position: absolute; width: 50%; height: 44px; display: flex; justify-content: space-between; pointer-events: none; }
+.tag button { pointer-events: auto; height: 44px; padding: 0 14px; color: var(--hue); touch-action: none; }
+.tag .name { font-size: 19px; font-weight: 700; min-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tag .speed { flex: none; display: flex; align-items: center; gap: 6px; font-size: 17px; font-variant-numeric: tabular-nums; }
+.tag .speed svg { width: 18px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.says { position: absolute; width: 50%; padding: 0 14px; font-size: 14px; line-height: 18px; color: var(--sand); pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.says b { color: var(--pale); font-weight: 600; }
+#hub { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px; border-radius: 50%; touch-action: none; }
+#word { position: absolute; left: 50%; top: calc(50% + 48px); transform: translateX(-50%); width: max-content; max-width: 86%; padding: 7px 14px; border-radius: 17px; background: #0b090ce8;
+  text-align: center; text-wrap: balance; pointer-events: none; opacity: 0; transition: opacity .25s; }
+#word.on { opacity: 1; }
+#word.up { top: auto; bottom: calc(50% + 48px); }
+#bar { display: grid; grid-template-columns: 84px 1fr 84px; align-items: center; height: 58px; }
+#bar button { height: 58px; color: var(--sand); }
+#bar #song { color: var(--pale); font-size: 18px; font-weight: 700; }
+#song span { color: var(--sand); font-weight: 600; font-size: 16px; margin-left: 6px; }
+#sheet { position: absolute; left: 0; right: 0; height: 50%; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; background: var(--up); padding: 0 16px 18px; z-index: 2; }
+#sheet header { position: sticky; top: 0; background: var(--up); display: flex; align-items: center; justify-content: space-between; z-index: 1; margin: 0 -16px 4px; padding: 0 4px 0 16px; }
+#sheet h2 { margin: 0; font-size: 19px; font-weight: 700; color: var(--hue); }
+#sheet h3 { margin: 16px 0 6px; font-size: 15px; font-weight: 600; color: var(--sand); }
+#sheet header button { height: 48px; padding: 0 14px; }
+.set { display: flex; flex-wrap: wrap; gap: 8px; }
+.row { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 0 16px; touch-action: pan-x; scrollbar-width: none; }
+.set button, .row button { min-height: 44px; padding: 0 14px; border-radius: 22px; background: #332a33; flex: none; }
+.set button[aria-pressed=true], .row button[aria-pressed=true] { background: var(--hue); color: #0b090c; }
+.set .plain { background: none; box-shadow: inset 0 0 0 1px var(--rim); }
+.slide { position: relative; height: 48px; margin-top: 8px; border-radius: 8px; background: linear-gradient(90deg, #5d4a43 var(--at), #332a33 var(--at)); display: flex; align-items: center; justify-content: space-between; padding: 0 14px; touch-action: pan-y; cursor: ew-resize; }
+#levels { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; height: 132px; touch-action: none; margin-top: 12px; }
+#levels div { border-radius: 8px; background: linear-gradient(0deg, #5d4a43 var(--at), #332a33 var(--at)); display: flex; align-items: flex-end; justify-content: center; padding-bottom: 8px; font-size: 15px; }
+#sheet ul { list-style: none; margin: 0; padding: 0; } #sheet li { padding: 5px 0; } #sheet li b { color: var(--pale); } #sheet li { color: var(--sand); }
+#sheet a { color: var(--sand); display: inline-flex; align-items: center; min-height: 44px; margin-right: 22px; text-underline-offset: 4px; }
+#start { position: absolute; inset: 0; z-index: 3; width: 100%; display: grid; align-content: center; justify-items: center; gap: 14px; padding: 28px; background: #0b090cb8; text-align: center; }
+#start strong { font-size: clamp(52px, 17vw, 84px); line-height: .9; font-weight: 700; }
+#start span { font-size: 20px; max-width: 15em; text-wrap: balance; }
+#start em { font-style: normal; font-size: 20px; font-weight: 700; margin-top: 12px; padding: 15px 34px; border-radius: 30px; background: var(--hue); color: #0b090c; }
+@media (prefers-reduced-motion: reduce) { #word { transition: none; } }
+</style>
+</head>
+<body>
+<div id="field">
+  <canvas id="c" role="img" aria-label="Four squares, each with a dot that moves one part of the sound. Draw in a square and the move repeats."></canvas>
+  <button id="hub" aria-label="All four loops: tap to start them together, slide for faster or slower"></button>
+  <div id="word" role="status"></div>
+  <section id="sheet" hidden></section>
+  <button id="start"><strong>QUARTERS</strong><span>Draw in a square. Lift, and it goes round at a quarter of your speed.</span><em>Start</em></button>
+</div>
+<nav id="bar"><button id="undo">Undo</button><button id="song" aria-expanded="false" aria-controls="sheet">Sound</button><button id="stop">Stop</button></nav>
+<script type="module">
+const BUILD = "{{BUILD}}", KEY = "quarters-pocket";
+const $ = (id) => document.getElementById(id), field = $("field"), canvas = $("c"), g = canvas.getContext("2d"), sheet = $("sheet"), word = $("word");
+const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
+/* the firmware's own numbers: core.h's orders and values, app.c's dials, web.c's state of a pane */
+const DO = { UNDO: 2, ERASE: 3, DICE: 4, HOLD: 5, AT: 6, TOP: 7, SPEED: 8, WAY: 9, SIZE: 10, SMOOTH: 11, WHAT: 12, FIT: 13 };
+const T = { LID: 0, RING: 1, ROOM: 19, AGAIN: 20, LKICK: 21, TEMPO: 27, KEY: 28, GROOVE: 29 }, PANED = 27, D_SPEED = 100, D_THING = 106;
+const Q = { X: 0, Y: 1, LOOP: 2, HELD: 3, AT: 4, SPEED: 5, WAY: 6, SIZE: 7, SMOOTH: 8, WX: 9, WY: 10, PLACE: 11, LIT: 12, LASTS: 13, HAD: 14, MINE: 23 };
+const HUE = [[255, 176, 84], [255, 112, 92], [196, 214, 112], [200, 172, 255]], WAYS = ["Forward", "Backward", "To and fro", "In jumps"], SPEEDS = 13;
+const WAY = ["M2 7H16M11 2L16 7L11 12", "M16 7H2M7 2L2 7L7 12", "M2 7H16M12 3L16 7L12 11M6 3L2 7L6 11", "M2 11Q5 1 8 11Q11 1 14 8M10.500 7.500L14.500 9L16 4.500"];
+const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)), rgb = (i, a = 1) => `rgba(${HUE[i]},${a})`;
+const soft = (s) => { s = s.toLowerCase().replace(/\bkhz\b/, "kHz").replace(/\bhz\b/, "Hz").replace(/\bbpm\b/, "BPM"); return s[0] ? s[0].toUpperCase() + s.slice(1) : s; };
+let kept = {};
+try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* a page that may not keep anything */ }
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* the same */ } };
+kept.done ||= {};
+
+let own, ac, node, st, playing = false, open = null, keepTimer = 0;      // own: the page's own copy of the firmware, for the words and the picture before it plays
+const says = [[], [], [], []], line = [null, null, null, null];
+const pane = (i) => st.subarray(8 + 24 * i, 32 + 24 * i);
+const call = (...c) => { if (node) node.port.postMessage([c]); };
+const act = (...c) => { call(...c); clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 1200); };   // something worth keeping was done
+const order = (what, a = 0, b = 0) => act("ph_do", what, a, b);
+
+/* ---- the picture */
+let W = 0, H = 0, now = 0;
+const show = [0, 1, 2, 3].map(() => ({ x: .5, y: .5, lit: 0, tail: [], drawn: [] }));
+function box(i) {                                          // where a pane's 0..1 goes: clear of its words
+  const x = (i & 1) * W / 2, y = (i >> 1) * H / 2;
+  return { x: x + 18, y: y + (i < 2 ? 86 : 18), w: W / 2 - 36, h: H / 2 - 104 };
+}
+function fit() {
+  const r = field.getBoundingClientRect(), d = Math.min(3, devicePixelRatio || 1);
+  W = r.width; H = r.height;
+  canvas.width = Math.round(W * d); canvas.height = Math.round(H * d);
+  g.setTransform(d, 0, 0, d, 0, 0);
+}
+new ResizeObserver(fit).observe(field);
+function stroke(pts, width, style) {
+  if (pts.length < 2) return;
+  g.beginPath(); g.moveTo(...pts[0]);
+  for (let k = 1; k < pts.length - 1; k++) g.quadraticCurveTo(...pts[k], (pts[k][0] + pts[k + 1][0]) / 2, (pts[k][1] + pts[k + 1][1]) / 2);
+  g.lineTo(...pts.at(-1)); g.lineWidth = width; g.strokeStyle = style; g.stroke();
+}
+function disc(x, y, r, fill) { g.beginPath(); g.arc(x, y, r, 0, 7); g.fillStyle = fill; g.fill(); }
+let hubLit = 0;
+function draw(t) {
+  requestAnimationFrame(draw);
+  if (!st || !W || document.hidden) return;
+  const dt = Math.min(.1, (t - now) / 1000 || 0), near = 1 - Math.exp(-dt * 28);
+  now = t;
+  g.lineCap = g.lineJoin = "round";
+  g.fillStyle = "#0b090c"; g.fillRect(0, 0, W, H);
+  for (let i = 0; i < 4; i++) {
+    const q = pane(i), s = show[i], b = box(i), h = hands[i], live = h.mode === "draw", X = (i & 1) * W / 2, Y = (i >> 1) * H / 2;
+    const px = (x, y) => [b.x + b.w * x, b.y + b.h * (1 - y)];
+    s.lit = Math.max(q[Q.LIT] * .9, s.lit - dt * 4);
+    s.x += (q[Q.X] - s.x) * near; s.y += (q[Q.Y] - s.y) * near;
+    if (live || h.mode === "place") { s.x = h.x; s.y = h.y; }                // the dot is under the finger, not behind it
+    g.fillStyle = rgb(i, .075 + .085 * clamp(s.lit) + (live ? .05 : 0) + (open === i ? .06 : 0));
+    g.fillRect(X + (i & 1 ? 1 : 0), Y + (i > 1 ? 1 : 0), W / 2 - 1, H / 2 - 1);
+    const at = px(s.x, s.y), still = q[Q.HELD] || st[3], path = line[i];
+    if (live) stroke(s.drawn.map(([x, y]) => px(x, y)), 12, rgb(i, .5));
+    else if (q[Q.LOOP] && path) {
+      const pts = [];
+      for (let k = 0; k < path.length; k += 2) pts.push(px(path[k], path[k + 1]));
+      stroke(pts, 12, rgb(i, still ? .13 : .24));
+    }
+    s.tail.push([s.x, s.y, t]);
+    while (s.tail[0][2] < t - 900) s.tail.shift();
+    if (!live && q[Q.LOOP]) for (let k = 1; k < s.tail.length; k++) {          // where it has just been
+      const a = px(...s.tail[k - 1]), z = px(...s.tail[k]), f = 1 - (t - s.tail[k][2]) / 900;
+      if (Math.hypot(a[0] - z[0], a[1] - z[1]) < .2) continue;
+      g.beginPath(); g.moveTo(a[0], a[1]); g.lineTo(z[0], z[1]); g.lineWidth = 3 + 9 * f; g.strokeStyle = rgb(i, f * .8); g.stroke();
+    }
+    if (h.mode === "catch") { g.beginPath(); g.arc(...at, 46, 0, 7); g.lineWidth = 3; g.strokeStyle = rgb(i); g.stroke(); }
+    if (q[Q.HELD] && !live && h.mode !== "catch") { disc(...at, 14, "#0b090c"); g.beginPath(); g.arc(...at, 12, 0, 7); g.lineWidth = 4; g.strokeStyle = rgb(i); g.stroke(); }
+    else { disc(...at, 11 + 11 * clamp(s.lit) + (live ? 8 : 0), rgb(i)); disc(...at, 4, "#fff2de"); }
+    if (playing && !q[Q.LOOP] && !live && !kept.done["draw"]) { g.fillStyle = rgb(i, .85); g.font = "600 17px Q, sans-serif"; g.textAlign = "center"; g.fillText("Draw here", b.x + b.w / 2, b.y + b.h * .3); }
+  }
+  /* the middle: the bar going round, and the kick */
+  hubLit = Math.max(st[7], hubLit - dt * 5);
+  const cx = W / 2 + clamp(hub.dx, -W * .3, W * .3), cy = H / 2;
+  if (hub.dx) { g.fillStyle = "#0b090c"; g.beginPath(); g.roundRect(Math.min(W / 2, cx) - 6, cy - 6, Math.abs(cx - W / 2) + 12, 12, 6); g.fill(); }
+  disc(cx, cy, 34, "#0b090c");
+  for (let k = 0; k < 16; k++) {
+    const a = k / 8 * Math.PI - Math.PI / 2, on = st[2] === k;
+    disc(cx + 27 * Math.cos(a), cy + 27 * Math.sin(a), on ? 4 : k % 4 ? 1.5 : 2.4, on ? "#fff2de" : "#8a7b80");
+  }
+  disc(cx, cy, 7 + 11 * clamp(hubLit), "#fff2de");
+}
+requestAnimationFrame(draw);
+
+/* ---- the words on it */
+const tags = [0, 1, 2, 3].map((i) => {
+  const d = el("div", "", { className: "tag" }), n = el("button", "", { className: "name" }), s = el("button", "", { className: "speed" }), w = el("div", "", { className: "says" });
+  const side = i < 2 ? "top" : "bottom", x = i & 1 ? "right" : "left";
+  d.style = `--hue:${rgb(i)};${side}:0;${x}:0`; w.style = `${side}:42px;${x}:0`;
+  s.innerHTML = '<svg viewBox="0 0 18 14" aria-hidden="true"><path/></svg><span></span>';
+  w.innerHTML = "<div>across: <span></span> <b></b></div><div>up: <span></span> <b></b></div>";
+  d.append(n, s); field.insertBefore(d, $("hub")); field.insertBefore(w, $("hub"));
+  n.onclick = () => openSheet(open === i ? null : i);
+  return { n, s, w: w.querySelectorAll("span, b"), path: s.querySelector("path"), num: s.querySelector("span") };
+});
+const put = (e, t) => { if (e.textContent !== t) e.textContent = t; };
+const speedOf = (s) => own.text(4, D_SPEED, s).replace("X", "×");
+let song = "";
+function write() {
+  tags.forEach((t, i) => {
+    const q = pane(i), [name, ax, vx, ay, vy] = says[i];
+    put(t.n, soft(name || "")); t.n.ariaLabel = `Square ${i + 1}, ${soft(name || "")}: choose what it moves`;
+    [ax, vx, ay, vy].forEach((v, k) => put(t.w[k], k & 1 ? soft(v || "") : (v || "").toLowerCase()));
+    t.s.hidden = !q[Q.LOOP];
+    const s = t.want ?? q[Q.SPEED];
+    put(t.num, speedOf(s)); t.path.setAttribute("d", WAY[q[Q.WAY]]);
+    const l = `Speed ${speedOf(s)}, ${WAYS[q[Q.WAY]].toLowerCase()}. Slide for faster or slower, tap for another way round`;
+    if (t.s.ariaLabel !== l) t.s.ariaLabel = l;
+  });
+  const s = `${soft(own.text(6, st[5]))}<span>${Math.round(st[6])}</span>`;
+  if (s !== song) $("song").innerHTML = song = s;
+  put($("stop"), playing && !st[3] ? "Stop" : "Play");
+}
+let wordTimer = 0, hintTimer = 0;
+function say(t, ms = 2600) { put(word, t); word.classList.add("on"); clearTimeout(wordTimer); wordTimer = setTimeout(() => word.classList.remove("on"), ms); hintLater(); }
+/* one thing a hand has not tried yet, when it has been quiet for a while; then never again */
+const HINTS = [["tap", "Tap a square: its loop waits. Again: it goes on"], ["two", "Two fingers in a square: move its loop, or stretch it"], ["speed", "Slide a square's speed sideways"],
+  ["catch", "Press on a loop and stay: you've caught it. Drag it along"], ["name", "Tap a square's name to put another sound in it"], ["hub", "Tap the middle: all four start over together"]];
+function did(k) { if (!kept.done[k]) { kept.done[k] = 1; keep(); } hintLater(); }
+function hintLater() {
+  clearTimeout(hintTimer);
+  hintTimer = setTimeout(() => {
+    const h = HINTS.find(([k]) => !kept.done[k]);
+    if (h && playing && kept.done.draw && open === null && !hands.some((x) => x.mode)) say(h[1], 5000);
+  }, 9000);
+}
+
+/* ---- hands. In a square: draw, and lift: it goes round.  Tap: it waits.  Press and stay: caught, drag it along its line.  Two fingers: move it, stretch it */
+const hands = [0, 1, 2, 3].map(() => ({ mode: "", on: new Map(), x: 0, y: 0 }));
+const spot = (i, x, y) => { const r = field.getBoundingClientRect(), b = box(i); return [clamp((x - r.left - b.x) / b.w), clamp(1 - (y - r.top - b.y) / b.h)]; };
+function begin(i, h, p) {
+  h.mode = "draw";
+  show[i].drawn = [];
+  trace(i, h, p, 1);
+}
+function trace(i, h, p, first = 0) {
+  [h.x, h.y] = spot(i, p.x, p.y);
+  show[i].drawn.push([h.x, h.y]);
+  call("ph_draw", i, h.x, h.y, first);
+}
+function nearest(i, x, y) {                                 // the 16th of the loop whose place on its line is closest to the finger
+  const l = line[i], b = box(i);
+  let best = 0, far = 1e9;
+  for (let k = 0; l && k < l.length; k += 2) { const d = Math.hypot((l[k] - x) * b.w, (l[k + 1] - y) * b.h); if (d < far) { far = d; best = k / 2; } }
+  return Math.min(15, Math.floor(16 * best / (l ? l.length / 2 : 1)));
+}
+function grab(i, h) {                                       // two fingers have it, as a picture is had
+  const [a, b] = [...h.on.values()];
+  h.mode = "two";
+  h.mid = [(a.x + b.x) / 2, (a.y + b.y) / 2]; h.wide = Math.max(24, Math.hypot(a.x - b.x, a.y - b.y)); h.size = pane(i)[Q.SIZE];
+}
+canvas.addEventListener("pointerdown", (e) => {
+  if (!playing || e.button) return;
+  const r = field.getBoundingClientRect(), i = (e.clientX - r.left > W / 2 ? 1 : 0) + (e.clientY - r.top > H / 2 ? 2 : 0), h = hands[i], p = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY };
+  if (h.on.size > 1) return;
+  canvas.setPointerCapture(e.pointerId);
+  h.on.set(e.pointerId, p);
+  if (h.on.size === 2) {
+    if (h.mode === "wait" || h.mode === "catch") {
+      if (h.mode === "catch") call("ph_do", DO.AT, i, -1);
+      clearTimeout(h.timer);
+      if (pane(i)[Q.LOOP]) grab(i, h); else h.mode = "over";
+    }
+    return;
+  }
+  h.mode = "wait";
+  h.timer = setTimeout(() => {
+    if (h.mode !== "wait") return;
+    if (!pane(i)[Q.LOOP]) { begin(i, h, p); return; }
+    h.mode = "catch";
+    call("ph_do", DO.AT, i, nearest(i, ...spot(i, p.x, p.y)));
+    did("catch");
+  }, 330);
+});
+canvas.addEventListener("pointermove", (e) => {
+  const i = hands.findIndex((h) => h.on.has(e.pointerId)), h = hands[i];
+  if (!h) return;
+  const p = h.on.get(e.pointerId);
+  for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) {
+    p.x = c.clientX; p.y = c.clientY;
+    if (h.mode === "draw") trace(i, h, p);
+  }
+  if (h.mode === "wait" && Math.hypot(p.x - p.x0, p.y - p.y0) > 7) { clearTimeout(h.timer); begin(i, h, { x: p.x0, y: p.y0 }); trace(i, h, p); }
+  else if (h.mode === "catch") { const a = nearest(i, ...spot(i, p.x, p.y)); if (a !== h.at) call("ph_do", DO.AT, i, h.at = a); }
+  else if (h.mode === "two") {
+    const [a, b] = [...h.on.values()], m = [(a.x + b.x) / 2, (a.y + b.y) / 2], bx = box(i);
+    act("ph_move", i, (m[0] - h.mid[0]) / bx.w, -(m[1] - h.mid[1]) / bx.h);
+    h.mid = m;
+    const s = Math.round(clamp(h.size * Math.hypot(a.x - b.x, a.y - b.y) / h.wide, 5, 200));
+    if (s !== h.sized) order(DO.SIZE, i, h.sized = s);
+    did("two");
+  }
+});
+function up(e) {
+  const i = hands.findIndex((h) => h.on.has(e.pointerId)), h = hands[i];
+  if (!h) return;
+  const p = h.on.get(e.pointerId);
+  h.on.delete(e.pointerId);
+  if (h.mode === "wait") {
+    clearTimeout(h.timer);
+    const q = pane(i);
+    if (e.type !== "pointerup") { /* the phone took it away: nothing was meant */ }
+    else if (q[Q.LOOP]) { order(DO.HOLD, i, q[Q.HELD] ? 0 : 1); say(q[Q.HELD] ? "On it goes" : "It waits here"); did("tap"); }
+    else act("ph_place", i, ...spot(i, p.x, p.y));
+  } else if (h.mode === "catch") { call("ph_do", DO.AT, i, -1); h.at = -1; }
+  else if (h.mode === "draw" && !h.on.size) {
+    h.mode = "";
+    if (!hands.some((o) => o.mode === "draw")) act("ph_lift");
+    else h.mode = "held";                                  // another finger still draws: the take is both of them, and ends with the last
+  } else if (h.mode === "two") h.mode = "over";
+  if (!h.on.size) { if (h.mode !== "held") h.mode = ""; hintLater(); }
+}
+for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) canvas.addEventListener(t, up);
+canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+/* Safari would go back a page from the left edge, and zoom at two fingers */
+canvas.addEventListener("touchstart", (e) => e.preventDefault(), { passive: false });
+for (const t of ["gesturestart", "dblclick"]) document.addEventListener(t, (e) => e.preventDefault(), { passive: false });
+function lifted(ok) {
+  for (const h of hands) if (h.mode === "held") h.mode = "";
+  if (!ok) { say("Too quick to go round. Draw a little longer"); return; }
+  if (!kept.done.draw) say("Round it goes, at a quarter of your speed", 4000);
+  did("draw");
+}
+
+/* a thing that is slid sideways, or tapped */
+function slides(b, { start, move, tap, end }) {
+  let from = null;
+  b.addEventListener("pointerdown", (e) => { if (e.button || !playing) return; b.setPointerCapture(e.pointerId); from = { x: e.clientX, far: false }; start?.(); });
+  b.addEventListener("pointermove", (e) => { if (!from) return; const d = e.clientX - from.x; if (Math.abs(d) > 7) from.far = true; if (from.far) move(d); });
+  const done = (e) => { if (!from) return; const f = from; from = null; end?.(); if (!f.far && e.type === "pointerup") tap(); };
+  for (const t of ["pointerup", "pointercancel", "lostpointercapture"]) b.addEventListener(t, done);
+  b.addEventListener("click", (e) => { if (e.detail === 0 && playing) tap(); });     // a keyboard, a screen reader
+}
+tags.forEach((t, i) => {
+  let was = 0;
+  const go = (s) => { s = clamp(s, 0, SPEEDS - 1); if (s === t.want) return; t.want = s; order(DO.SPEED, i, s); say(`${soft(says[i][0])}: ${speedOf(s)} of your speed`); write(); did("speed"); };
+  slides(t.s, { start: () => { was = t.want = pane(i)[Q.SPEED]; }, move: (d) => go(was + Math.round(d / 20)), end: () => setTimeout(() => { t.want = undefined; }, 150),
+    tap: () => { const w = (pane(i)[Q.WAY] + 1) % 4; order(DO.WAY, i, w); say(`${soft(says[i][0])}: ${WAYS[w].toLowerCase()}`); } });
+  t.s.addEventListener("keydown", (e) => { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key]; if (d) order(DO.SPEED, i, clamp(pane(i)[Q.SPEED] + d, 0, SPEEDS - 1)); });
+});
+const hub = { dx: 0, was: null, by: 0 };
+slides($("hub"), {
+  start: () => { hub.was = [0, 1, 2, 3].map((i) => pane(i)[Q.SPEED]); hub.by = 0; },
+  move: (d) => {
+    hub.dx = d;
+    const by = Math.round(d / 34);
+    if (by === hub.by) return;
+    hub.by = by;
+    hub.was.forEach((s, i) => order(DO.SPEED, i, clamp(s + by, 0, SPEEDS - 1)));
+    say(by > 0 ? "All four faster" : by < 0 ? "All four slower" : "As they were");
+  },
+  end: () => { hub.dx = 0; }, tap: () => { order(DO.TOP); say("All four start over, on the next one"); did("hub"); },
+});
+
+/* ---- the sheet: what is in a square, or the sound. It opens over the other half, so what it is about stays in reach */
+function openSheet(which) {
+  open = which;
+  sheet.hidden = which === null;
+  $("song").ariaExpanded = which === "sound";
+  if (which === null) { word.classList.remove("up"); return; }
+  const top = which === 2 || which === 3;
+  sheet.style = `${top ? "top" : "bottom"}:0;--hue:${which === "sound" ? "#fff2de" : rgb(which)}`;
+  sheet.scrollTop = 0;
+  word.classList.toggle("up", !top);
+  if (which !== "sound") did("name");
+  fill();
+}
+function pressed(b, on) { b.ariaPressed = on; return b; }
+function slider(name, id, get, set) {                       // the whole bar is the handle: it goes along with the finger from where it is
+  const lo = own.ex.ph_lo(id), hi = own.ex.ph_hi(id), d = el("div", "", { className: "slide", tabIndex: 0, role: "slider" }), v = el("span", "");
+  let at = get(), from = null;
+  const paint = () => { d.style.setProperty("--at", `${100 * (at - lo) / (hi - lo)}%`); v.textContent = soft(own.text(4, id, at)); d.ariaValueNow = at; d.ariaValueText = v.textContent; };
+  const go = (n) => { n = Math.round(clamp(n, lo, hi)); if (n === at) return; at = n; paint(); set(at); };
+  d.append(el("span", name), v); d.ariaLabel = name; d.ariaValueMin = lo; d.ariaValueMax = hi;
+  d.addEventListener("pointerdown", (e) => { d.setPointerCapture(e.pointerId); from = { x: e.clientX, at: at = get() }; });
+  d.addEventListener("pointermove", (e) => { if (from) go(from.at + (e.clientX - from.x) / d.clientWidth * (hi - lo)); });
+  for (const t of ["pointerup", "pointercancel"]) d.addEventListener(t, () => { from = null; });
+  d.addEventListener("keydown", (e) => { const s = { ArrowLeft: -1, ArrowDown: -1, ArrowRight: 1, ArrowUp: 1 }[e.key]; if (s) { e.preventDefault(); go(at + s); } });
+  paint();
+  return d;
+}
+const dials = {};                                           // where the sound's own dials stand: the worklet says, web.c's ph_dial_at
+const dialSlider = (name, id) => slider(name, id, () => dials[id], (v) => { dials[id] = v; act("ph_dial", 0, id, v); });
+function fill() {
+  const head = el("header"), i = open;
+  head.append(el("h2", i === "sound" ? "The sound under it" : `What this square moves`), el("button", "Done", { onclick: () => openSheet(null) }));
+  sheet.replaceChildren(head);
+  if (i === "sound") { fillSound(); return; }
+  const q = pane(i), group = (name, cls) => { const d = el("div", "", { className: cls, role: "group", ariaLabel: name }); if (name) sheet.append(el("h3", name)); sheet.append(d); return d; };
+  const pairs = group("", "set"), both = [...own.pairs.keys()];
+  const one = (a) => { const r = group(a ? "Or your own: up and down" : "Or your own: left and right", "row"); for (let p = 0; p < PANED; p++) r.append(el("button", soft(own.text(3, p)), { onclick: () => order(DO.WHAT, 2 * i + a, p) })); return r; };
+  for (const k of both) pairs.append(el("button", soft(own.pairs[k].name), { onclick: () => { order(DO.WHAT, 2 * i, own.pairs[k].x); order(DO.WHAT, 2 * i + 1, own.pairs[k].y); } }));
+  const across = one(0), upward = one(1), loop = group("Its loop", "set");
+  loop.append(el("button", "Draw one for me", { className: "plain", onclick: () => { order(DO.DICE, i); say("A loop from the machine. Undo brings yours back"); } }),
+    el("button", "Let go of it", { className: "plain", onclick: () => { order(DO.ERASE, i); say("The loop is gone, the dot stays"); } }));
+  sheet.append(slider("Smooth", D_SPEED + 3, () => pane(i)[Q.SMOOTH], (v) => order(DO.SMOOTH, i, v)));
+  let was = "";
+  sheet.sync = () => {
+    const q = pane(i), sig = `${q[Q.WX]},${q[Q.WY]},${q[Q.LOOP]}`;
+    if (sig === was) return;
+    [...pairs.children].forEach((b, k) => pressed(b, own.pairs[k].x === q[Q.WX] && own.pairs[k].y === q[Q.WY]));
+    [[across, Q.WX], [upward, Q.WY]].forEach(([r, w]) => { [...r.children].forEach((b, p) => pressed(b, p === q[w])); if (!was) { const b = r.children[q[w]]; r.scrollLeft = b.offsetLeft - r.offsetLeft - 60; } });
+    loop.children[1].hidden = !q[Q.LOOP];
+    was = sig;
+  };
+  sheet.sync();
+}
+function fillSound() {
+  const set = el("div", "", { className: "set", role: "group", ariaLabel: "Groove" }), lv = el("div", "", { id: "levels" });
+  for (let k = 0; k < 6; k++) set.append(el("button", soft(own.text(6, k)), { onclick: () => { act("ph_dial", 0, T.GROOVE, k + 1); setTimeout(askDials, 150); } }));
+  sheet.append(set, el("h3", "How loud. Draw across them"), lv);
+  ["Kick", "Low", "Hats", "Voice", "Metal", "Air"].forEach((n) => lv.append(el("div", n)));
+  const level = (e) => {
+    const r = lv.getBoundingClientRect(), k = clamp(Math.floor((e.clientX - r.left) / r.width * 6), 0, 5), v = Math.round(100 * clamp(1 - (e.clientY - r.top - 6) / (r.height - 12)));
+    if (dials[T.LKICK + k] === v) return;
+    dials[T.LKICK + k] = v; act("ph_dial", 0, T.LKICK + k, v); lv.children[k].ariaValueNow = v; lv.children[k].style.setProperty("--at", v + "%");
+  };
+  lv.addEventListener("pointerdown", (e) => { lv.setPointerCapture(e.pointerId); level(e); });
+  lv.addEventListener("pointermove", (e) => { if (lv.hasPointerCapture(e.pointerId)) for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) level(c); });
+  [...lv.children].forEach((d, k) => {
+    Object.assign(d, { tabIndex: 0, role: "slider", ariaLabel: `${d.textContent} level`, ariaValueMin: 0, ariaValueMax: 100, ariaValueNow: dials[T.LKICK + k] });
+    d.style.setProperty("--at", dials[T.LKICK + k] + "%");
+    d.addEventListener("keydown", (e) => { const s = { ArrowUp: 5, ArrowDown: -5 }[e.key], id = T.LKICK + k; if (!s) return; e.preventDefault(); dials[id] = clamp(dials[id] + s, 0, 100); act("ph_dial", 0, id, dials[id]); d.style.setProperty("--at", dials[id] + "%"); d.ariaValueNow = dials[id]; });
+  });
+  sheet.append(el("h3", "Time and room"), dialSlider("Tempo", T.TEMPO), dialSlider("Key", T.KEY), dialSlider("Room", T.ROOM), dialSlider("Echo", T.AGAIN), dialSlider("Lid", T.LID), dialSlider("Lid ring", T.RING));
+  const fit = el("div", "", { className: "set", role: "group", ariaLabel: "Loops" });
+  ["Drift apart", "Whole bars each"].forEach((n, k) => fit.append(el("button", n, { onclick: () => order(DO.FIT, k) })));
+  sheet.append(el("h3", "The four loops"), fit, el("h3", "What fingers do"));
+  const ul = el("ul");
+  for (const [a, b] of [["Draw in a square", "lift, and it goes round. Two thumbs in two squares make one take"], ["Tap", "the loop waits, or goes on"], ["Press and stay", "you've caught it; drag it along its line"], ["Two fingers", "move the loop, stretch it"],
+    ["The speed", "slide it; tap it for backward, to and fro, jumps"], ["The middle", "tap: all start over together. Slide: all faster, all slower"]]) { const li = el("li"); li.append(el("b", a), `: ${b}`); ul.append(li); }
+  sheet.append(ul);
+  const fresh = el("div", "", { className: "set" }), end = el("div");
+  fresh.style.marginTop = "14px";
+  fresh.append(el("button", "Start fresh", { className: "plain", onclick: () => { clearTimeout(keepTimer); localStorage.removeItem(KEY); node.port.onmessage = null; location.reload(); } }));
+  end.append(el("a", "All the toys", { href: "../../toys/" }), el("a", "The FM-1 version", { href: "../../sketch/quarters/" }));
+  sheet.append(fresh, end);
+  sheet.sync = () => { [...set.children].forEach((b, k) => pressed(b, k === st[5])); [...fit.children].forEach((b, k) => pressed(b, k === st[4])); };
+  sheet.sync();
+}
+const askDials = () => call("dials");
+$("song").onclick = () => { if (!playing) return; if (open === "sound") openSheet(null); else { sheet.want = true; askDials(); } };
+$("undo").onclick = () => {
+  if (!playing) return;
+  if (![0, 1, 2, 3].some((i) => pane(i)[Q.HAD])) { say("Nothing to undo"); return; }
+  order(DO.UNDO); say("As it was before. Again: put it back");
+};
+$("stop").onclick = () => { if (!playing) { start(); return; } act("ph_stop", st[3] ? 0 : 1); };
+addEventListener("keydown", (e) => { if (e.key === "Escape") openSheet(null); else if (e.key === " " && e.target === document.body) { e.preventDefault(); $("stop").click(); } });
+
+/* ---- its sound: the firmware itself, in a worklet */
+function boot(mod, store) {
+  const stub = new Proxy({}, { get: () => () => 0 }), ex = new WebAssembly.Instance(mod, { wasi_snapshot_preview1: stub, env: stub }).exports;
+  if (ex._initialize) ex._initialize();
+  if (store) { new Uint8Array(ex.memory.buffer, ex.web_store(0), store.length).set(store); ex.web_store_set_len(0, store.length); }
+  ex.web_boot();
+  ex.web_render(128);
+  const text = (...a) => { const b = new Uint8Array(ex.memory.buffer); let s = ""; for (let p = ex.ph_text(...a); b[p]; p++) s += String.fromCharCode(b[p]); return s; };
+  return { ex, text };
+}
+const wasm = fetch(`app.wasm?b=${BUILD}`).then((r) => { if (!r.ok) throw new Error("app.wasm " + r.status); return r.arrayBuffer(); }).then((b) => WebAssembly.compile(b));
+const saved = () => (kept.store ? Uint8Array.from(atob(kept.store), (c) => c.charCodeAt(0)) : null);
+wasm.then((mod) => {
+  own = boot(mod, saved());
+  own.pairs = [];
+  const { ex, text } = own, at = [ex.ph_dial_at(0, D_SPEED + 4), ex.ph_dial_at(0, D_SPEED + 5)];
+  const other = boot(mod);                                  // (put each pair in a square and look what it has)
+  for (let k = 0; k <= ex.ph_hi(D_THING); k++) { other.ex.ph_dial(0, D_THING, k); other.ex.web_render(1024); own.pairs.push({ name: text(5, k), x: other.ex.ph_dial_at(0, D_SPEED + 4), y: other.ex.ph_dial_at(0, D_SPEED + 5) }); }
+  (function before() {                                      // it moves behind the start button already, unheard
+    if (playing) return;
+    for (let k = 0; k < 6; k++) ex.web_render(128);
+    st = new Float32Array(ex.memory.buffer, ex.ph_state(), ex.ph_state_n()).slice();
+    for (let i = 0; i < 4; i++) { line[i] = pane(i)[Q.LOOP] ? new Float32Array(ex.memory.buffer, ex.ph_path(i), 2 * ex.ph_points()).slice() : null; says[i] = [text(0, i), text(1, 2 * i), text(2, 2 * i), text(1, 2 * i + 1), text(2, 2 * i + 1)]; }
+    write();
+    requestAnimationFrame(before);
+  })();
+}).catch((e) => { console.error(e); $("start").querySelector("span").textContent = "It didn't load. Check the connection and open it again."; });
+
+let lock = null;
+const awake = async () => { try { lock = await navigator.wakeLock?.request("screen"); } catch { /* the phone would rather sleep */ } };
+async function start() {
+  if (ac) { await ac.resume(); up2(); return; }
+  if (navigator.audioSession) try { navigator.audioSession.type = "playback"; } catch { /* an older Safari */ }   // heard with the ringer off
+  const em = $("start").querySelector("em");
+  em.textContent = "Starting";
+  ac = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
+  const woke = ac.resume();                                 // within the tap
+  try {
+    const mod = await wasm;
+    await ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`);
+    node = new AudioWorkletNode(ac, "pocket", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, store: saved() } });
+    node.onprocessorerror = () => { playing = false; $("start").hidden = false; em.textContent = "The sound broke. Tap to load it again"; $("start").onclick = () => location.reload(); };
+    await new Promise((res) => {
+      node.port.onmessage = ({ data: d }) => {
+        if (d.lifted !== undefined) { lifted(d.lifted); return; }
+        if (d.dials) { Object.assign(dials, d.dials); if (sheet.want || open === "sound") { sheet.want = false; openSheet("sound"); } return; }
+        const was = st ? st[0] : 0;
+        st = d.st;
+        d.says.forEach((s, i) => { says[i] = s; });
+        for (const [i, l] of d.lines) line[i] = l;
+        if (was === 2 && !st[0] && st[1] > 35 && hands.some((h) => h.mode === "draw")) {   // (a finger that has caught another square's loop keeps it)
+          for (const h of hands) if (h.mode === "draw" || h.mode === "held") h.mode = h.on.size ? "over" : "";
+          act("keep"); did("draw");
+          say("That's 35 seconds, all it can hold. Round it goes");
+        }
+        if (d.store) { kept.store = btoa(String.fromCharCode(...d.store)); keep(); }
+        if (!document.hidden) { write(); if (open !== null) sheet.sync(); }
+        res();
+      };
+      node.connect(ac.destination);
+    });
+    await woke;
+    ac.onstatechange = () => { if (ac.state !== "running" && playing) { playing = false; $("start").hidden = false; em.textContent = "Go on"; } };   // a call, or the phone stopped it
+    up2();
+  } catch (e) {
+    console.error(e);
+    ac.close(); ac = node = undefined;
+    em.textContent = "It didn't start. Tap to try again";
+  }
+}
+function up2() { playing = true; $("start").hidden = true; awake(); hintLater(); }
+document.addEventListener("visibilitychange", () => { if (!document.hidden && playing) awake(); });
+$("start").onclick = start;
+</script>
+</body>
+</html>
