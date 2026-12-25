@@ -95,6 +95,40 @@ int main(void)
     qt_do(&c, Q_WHAT, 2, T_KLEN);
     go(50);
     check(off(c.v[T_KLEN], a) < 0.5f, "a still pane given another value takes it from where it is");
+    for (n = 1; n <= QT_GROOVES; n++) {  /* in every groove, every part of a pane changes the sound: each value that has a prop, tenth by tenth */
+        int p, k, l, same = 0;
+        sk_init(&c, 1u, mem);
+        sk_deep(&c, T_GROOVE, n);
+        qt_do(&c, Q_ERASE, 2, 0);        /* (the two that go round by themselves would move something all the time) */
+        qt_do(&c, Q_ERASE, 3, 0);
+        for (p = 0; p < QT_PANED; p++) {
+            float was[KL_N][K_PROPS];
+            int step;
+            if (p == T_LTONE)            /* (the pane they are in: a value at its lowest goes the whole way there) */
+                qt_do(&c, Q_WHAT, 0, T_KDRIVE);
+            qt_do(&c, Q_WHAT, 2, p);
+            if (p < T_LTONE || p > T_KTUNE || p == T_HMANY || p == T_HTURN || p == T_VMANY || p == T_VTURN || p == T_PMANY)
+                continue;
+            for (step = 0; step <= 10; step++) {
+                int moved = 0;
+                sk_deep(&c, p, 10 * step);
+                go(200);
+                for (l = 0; l < KL_N; l++)
+                    for (k = 0; k < K_PROPS; k++) {
+                        float d = off(c.b.lane[l].v[k], was[l][k]);
+                        moved |= step && d > 0.005f * was[l][k];
+                        was[l][k] = c.b.lane[l].v[k];
+                    }
+                if (step && !moved) {
+                    printf("     (%s: %s does nothing from %d to %d)\n", QT_GROOVE[n - 1].name, SK_PAR[p].name, 10 * step - 10, 10 * step);
+                    same++;
+                }
+            }
+        }
+        printf("     (%s)\n", QT_GROOVE[n - 1].name);
+        check(!same, "every part of every pane does something");
+    }
+    sk_init(&c, 1u, mem);
     {
         int silent = 0, m;
         float top = 0.0f, low = 1.0f;

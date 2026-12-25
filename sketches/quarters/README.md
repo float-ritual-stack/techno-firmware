@@ -14,5 +14,5 @@ going round (on, back, to and fro, jumps), so four short fiddles drift apart unl
 | `tests/picture_test.c` | the tapes' test: a quarter of the speed is what the hand did, no jump at the seam, undo (`make sketch S=quarters`) |
 | `tests/basic.txt` | the host simulator's script, with the screens |
 
-A dial's middle is the groove as it was made. A take is at most 35 seconds of hand. Turning a knob on a loop that goes round moves the
+A dial's middle is the groove as it was made. (Except a drive that is off in the groove: in a pane it goes up from the very bottom.) A take is at most 35 seconds of hand. Turning a knob on a loop that goes round moves the
 whole loop. It saves the panes, the loops (thinned to 256 points) and the dials at flash 0xC2000.

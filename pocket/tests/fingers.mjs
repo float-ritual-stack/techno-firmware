@@ -75,9 +75,16 @@ await tap(at(0, .5, .5)); check((await q(0)).held === 0, "a tap: it goes on");
   const a = await q(1), b = await q(3); check(mid.rec === 2 && a.loop && b.loop && a.len === b.len, `two thumbs in two squares are one take, which ends with the last (${a.len} points each)`); }
 { const a = await q(1); await tap({ x: 330, y: box.y + box.height + 28 }); const s = await q(1); await tap({ x: 330, y: box.y + box.height + 28 }); check(!a.stopped && s.stopped && !(await q(1)).stopped, "Stop, and Play"); }
 { const a = await q(1); await page.tap("#undo"); await wait(200); const b = await q(1), c = await q(3); check(a.loop && !b.loop && c.loop, "Undo: the last take is gone from both its squares; the one that had a loop has it back"); await page.tap("#undo"); await wait(200); check((await q(1)).loop === 1, "again: it is back"); }
-{ // too quick a flick, on a loop
-  const a = await q(2); await touch("touchStart", [at(2, .3, .5)]); await touch("touchMove", [at(2, .5, .4)]); await wait(40); await touch("touchMove", [at(2, .7, .3)]); await touch("touchEnd", []); await wait(200); const b = await q(2);
-  check(b.loop && b.len === a.len && b.rec === 0, "a flick too short to go round leaves the loop that was there"); }
+// flicks: over before the tape has the points of a take. They go round all the same, along the finger's own line
+const flick = async (i, from, to, n, ms) => { await touch("touchStart", [at(i, ...from)]); for (let k = 1; k <= n; k++) { await touch("touchMove", [at(i, from[0] + (to[0] - from[0]) * k / n, from[1] + (to[1] - from[1]) * k / n)]); if (ms) await wait(ms); } await touch("touchEnd", []); await wait(200); };
+for (const [n, ms, name] of [[1, 0, "one move, no time at all"], [3, 16, "three moves"], [6, 16, "six moves"]]) {
+  await flick(2, [.2, .8], [.8, .3], n, ms); const b = await q(2), xs = [], ys = [];
+  for (let k = 0; k < 24; k++) { const p = await q(2); xs.push(p.x); ys.push(p.y); await wait(60); }
+  const w = Math.max(...xs) - Math.min(...xs), h = Math.max(...ys) - Math.min(...ys), told = await page.textContent("#word");
+  check(b.loop && !b.rec && b.len >= 8 && b.len < 20 && w > .4 && h > .25 && !/Draw a line/.test(told), `a flick, ${name}: it goes round (${b.len} points, ${w.toFixed(2)} across, ${h.toFixed(2)} up)`);
+}
+{ await flick(2, [.8, .8], [.2, .8], 2, 0); const mid = async () => { const ys = []; for (let k = 0; k < 20; k++) { ys.push((await q(2)).y); await wait(60); } return Math.max(...ys) - Math.min(...ys); };
+  const flat = await mid(); await page.tap("#undo"); await wait(300); const before = await mid(); check(flat < .05 && before > .25, `Undo after a flick: the loop before it is back (${flat.toFixed(2)}, then ${before.toFixed(2)} up)`); }
 { const s = await page.locator(".speed").nth(0).boundingBox(), p = { x: s.x + s.width / 2, y: s.y + s.height / 2 }; const a = await q(0);
   await touch("touchStart", [p]); for (let k = 1; k <= 10; k++) await touch("touchMove", [{ x: p.x - 9 * k * .5, y: p.y }]); await touch("touchEnd", []); await wait(200); const b = await q(0); check(b.speed === a.speed - 2, `a square's speed slides (${a.speed} to ${b.speed})`);
   await tap(p); check((await q(0)).way === 1, "and a tap sends it backward"); await tap(p); await tap(p); await tap(p); }

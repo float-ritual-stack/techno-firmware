@@ -5,7 +5,9 @@
  * (a knob turns by hundredths), so where it is goes into the pane's hand as it is; the takes, the loops and the sound are the firmware's. */
 #define PH_EXPORT __attribute__((used, visibility("default")))
 
-static struct { uint8_t loops; char text[96]; float path[2 * TRAIL]; float st[8 + QT_PANES * 24]; } ph;
+#define QUICK 64                         /* places of a finger kept beside the tape: more than a flick too short for it can have */
+static struct { uint8_t loops; char text[96]; float path[2 * TRAIL]; float st[8 + QT_PANES * 24];
+    uint8_t n[QT_PANES]; float drawn[QT_PANES][QUICK][2]; } ph;
 
 /* a finger draws in a pane, 0..1 across and up. The first one starts a take, the next ones join it. 0: no take is running any more */
 PH_EXPORT int ph_draw(int pane, float x, float y, int first)
@@ -14,8 +16,10 @@ PH_EXPORT int ph_draw(int pane, float x, float y, int first)
     int i;
     if (first && core.rec != 2) {
         ph.loops = 0;
-        for (i = 0; i < QT_PANES; i++)
+        for (i = 0; i < QT_PANES; i++) {
             ph.loops |= (uint8_t)(core.p[i].loop << i);
+            ph.n[i] = 0;
+        }
         if (!core.rec)
             qt_do(&core, Q_REC, 1, 0);
     }
@@ -27,15 +31,49 @@ PH_EXPORT int ph_draw(int pane, float x, float y, int first)
         return 0;
     q->hand[0] = p_clamp(x, 0.0f, 1.0f);
     q->hand[1] = p_clamp(y, 0.0f, 1.0f);
+    i = ph.n[pane & 3];
+    if (i < QUICK) {
+        ph.drawn[pane & 3][i][0] = q->hand[0];
+        ph.drawn[pane & 3][i][1] = q->hand[1];
+        ph.n[pane & 3]++;
+    }
     return 1;
 }
 
-/* the last finger is up: it goes round. 0: it was too short to, and what went round before goes on */
+/* a flick is over before the tape has the points of a take (QT_LEAST: with a knob that is a slip, with a finger it is how one plays). The
+ * finger was looked at far more often than that: its line is put on the tape as the shortest take there is, and is one like any other */
+static void ph_quick(void)
+{
+    int i, k, j, some = 0;
+    for (i = 0; i < QT_PANES; i++)
+        some |= (core.touched >> i & 1) && ph.n[i] > 1;
+    if (!some)
+        return;
+    for (i = 0; i < QT_PANES; i++) {
+        qt_pt *t = core.tape[i][!core.p[i].side];
+        if (!(core.touched >> i & 1) || !ph.n[i])
+            continue;
+        for (k = 0; k < QT_LEAST; k++) {
+            float at = (float)(k * (ph.n[i] - 1)) / (float)(QT_LEAST - 1), f;
+            const float (*d)[2] = (const float (*)[2])ph.drawn[i];
+            j = (int)at;
+            f = at - (float)j;
+            t[k].x = (int16_t)((float)QT_FULL * k_mix(d[j][0], d[j + (f > 0.0f)][0], f));
+            t[k].y = (int16_t)((float)QT_FULL * k_mix(d[j][1], d[j + (f > 0.0f)][1], f));
+        }
+    }
+    core.rec_n = QT_LEAST;
+}
+
+/* the last finger is up: it goes round, however quick it was. 0: the finger went nowhere, and what went round before goes on */
 PH_EXPORT int ph_lift(void)
 {
-    int i, n = core.rec_n, t = core.touched;
+    int i, n, t = core.touched;
     if (core.rec != 2)
         return 1;
+    if (core.rec_n < QT_LEAST)
+        ph_quick();
+    n = core.rec_n;
     qt_do(&core, Q_REC, 0, 0);
     for (i = 0; i < QT_PANES && n < QT_LEAST; i++)
         if (t >> i & ph.loops >> i & 1)
