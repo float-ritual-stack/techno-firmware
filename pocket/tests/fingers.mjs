@@ -123,6 +123,11 @@ await wait(1700); check(await page.evaluate(() => seen.keeps > 0), "it keeps wha
   const looks = () => page.evaluate(() => JSON.parse(localStorage.getItem("quarters-pocket")).looks);
   await page.tap(".tag:nth-of-type(1) .name").catch(() => page.locator(".tag .name").first().tap()); await page.locator("#sheet").getByRole("button", { name: "Cubo" }).tap(); await wait(400); await shot("16-texture"); check((await looks())?.[0] === "cubo", "another texture for a square, from its sheet"); await page.getByRole("button", { name: "Done" }).tap();
   await page.tap("#fresh"); await wait(500); const clean = await looks(); await page.tap("#undo"); await wait(500); check(!clean && (await looks())?.[0] === "cubo", "Fresh has the first ones, Undo brings yours back"); }
+{ // the drawn line goes when the finger has, and its texture has another color where it ran
+  const count = () => page.evaluate(() => { const c = document.getElementById("c"), w = c.width >> 1, h = c.height >> 1, d = c.getContext("2d").getImageData(w + 30, h + 30, w - 60, h - 160).data; let own = 0, other = 0;
+    for (let k = 0; k < d.length; k += 4) { const [r, , b] = d.subarray(k, k + 3); if (r - b > 50) other++; else if (b - r > 20 && b > 110) own++; } return [own, other]; });
+  await circle(3); await wait(60); const [line] = await count(); await wait(2300); const [gone, mask] = await count(); await shot("17-the-texture-has-it");
+  check(line > 3 * gone && mask > 1500, `the line fades after the finger lifts, and the texture has another color where it ran (${line} to ${gone}, ${mask})`); }
 { // a loop left caught with nobody's finger on it, and a take nobody ends: it lets go by itself
   await page.evaluate(() => { window.port.postMessage([["ph_do", 6, 2, 5]]); }); await wait(100); const a = await q(2); await wait(900); const b = await q(2); check(a.at === 5 && b.at === -1, "a loop caught by no finger is let go");
   await page.evaluate(() => { window.port.postMessage([["ph_draw", 1, .2, .2, 1], ["ph_draw", 1, .8, .8, 0]]); }); await wait(100); const c = await q(1); await wait(1200); const d = await q(1); check(c.rec === 2 && d.rec === 0 && d.loop, "a take no finger is on ends, and goes round"); }
