@@ -68,8 +68,15 @@ everything that chooses on the left, with the map of the states in sight, and th
 | Generative | Tap a sound: off and back. Press and stay: solo, and it stays; a tap on any sound, or on `Solo` at the top, ends it. The dotted line is the relative it leans toward |
 | Coffee table | Drag anywhere across a band; two taps: its middle |
 | Noodle | Pick a sound; drag its dot (two of the dials under it: tone and push, or fade and left, rate and depth, start and thin) or tap it to strike it. Its button again: solo. Voice, envelope, LFO, pattern: arrows or a swipe go through its presets, `>` to another kind, `+` keeps yours |
-| Performance | Draw in a pad and lift: it goes round. Tap: there it stays. Eight keys, as many at once as there are fingers |
+| Performance | Draw in a pad and lift: it goes round. The dot comes to the finger in a third of a second, it doesn't jump. Tap: a loop stops and the dials stay where they are; two taps: both back in the middle. Eight keys, as many at once as there are fingers |
 | Keys on a computer | 1 to 4 modes, arrows scene and take, QWER ASDF the eight held keys, Z undo, V just the picture, space stop |
+
+It opens clean, as the FM-1 does when it is switched on (Start), with what was kept; the other button goes on where it was left. It plays as loud as the
+FM-1 page does (`web_master`), a good way under the limiter. A slider that something else moves (an LFO, a big dial, the wandering) keeps its handle
+where it was set and shows a thin outline: how far it has been lately, and where it is now.
+
+Every phone page has a link to the toy's FM-1 page at its top, and `tools/way_back.py` puts a button to the phone page and to the coffee table at the
+top of the FM-1 page. SCAB's phone page is its own (`sketches/scab/page/`); `pocket/build.sh scab` and `pocket/publish.sh scab` take it from there.
 
 A sound's figure is drawn from its own eight values, so another preset is another shape. A key, a tape or a sound alone that no finger holds any more
 lets go by itself (`loose`). The page finds the core's orders by number (`DO`, `EV`, `S`): change `core.h`'s list and those follow by hand;

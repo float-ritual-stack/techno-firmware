@@ -27,7 +27,7 @@ const go = async () => { await page.tap("#start"); await page.waitForFunction(()
 await page.goto(url);
 await page.waitForFunction(() => document.querySelector("#title")?.textContent);
 await go();
-const S = () => page.evaluate(() => seen.st), L = (s, l, k) => s[48 + 48 * l + k], text = (q) => page.textContent(q);
+const S = () => page.evaluate(() => seen.st), L = (s, l, k) => s[80 + 48 * l + k], text = (q) => page.textContent(q);
 const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map((p, id) => ({ x: p.x, y: p.y, id: p.id ?? id })) });
 const at = async (q, x = .5, y = .5, id) => { const b = await page.locator(q).boundingBox(); return { x: b.x + x * b.width, y: b.y + y * b.height, id }; };
 const drag = async (q, a, b, n = 12) => { const p = await at(q, ...a), z = await at(q, ...b); await touch("touchStart", [p]); for (let k = 1; k <= n; k++) { await touch("touchMove", [{ x: p.x + (z.x - p.x) * k / n, y: p.y + (z.y - p.y) * k / n }]); await wait(16); } await touch("touchEnd", []); await wait(200); };
@@ -49,7 +49,7 @@ await page.tap("#lanes button:nth-child(4)"); await wait(250);
 check((await S())[2] === 3, "a sound picked");
 { await page.tap("#lanes button:nth-child(1)"); await wait(200); await page.tap("#lanes button:nth-child(1)"); await wait(200); const a = await S(); await shot("3-solo"); await page.tap("#lanes button:nth-child(4)"); await wait(200); const b = await S(); await mode(3); const c = await S(); await page.tap("#solo"); await wait(200); const d = await S(); await mode(2); await page.tap("#one"); await wait(200); const e = await S(); await page.tap("#one"); await wait(200);
   check(a[5] === 1 && b[5] === 4 && c[5] === 4 && d[5] === 0 && e[5] === 4 && (await S())[5] === 0, "solo: a second tap on a sound; it goes along to the next one, and to another mode; its label ends it, and so does the button"); }
-{ await page.tap("#lanes button:nth-child(1)"); await page.tap("#secs button:nth-child(2)"); await wait(200); const a = await S(); await drag("#panel .dial:nth-child(3)", [.4, .5], [.7, .5]); const b = await S(), F = 48 + 6 * 48 + 3 * 11; check(a[F] === 100 && b[F] === 0, "the kick's envelope opens by itself when one of its dials is turned"); await page.tap("#secs button:nth-child(1)"); await page.tap("#lanes button:nth-child(4)"); await wait(200); }
+{ await page.tap("#lanes button:nth-child(1)"); await page.tap("#secs button:nth-child(2)"); await wait(200); const a = await S(); await drag("#panel .dial:nth-child(3)", [.4, .5], [.7, .5]); const b = await S(), F = 368 + 3 * 11; check(a[F] === 100 && b[F] === 0, "the kick's envelope opens by itself when one of its dials is turned"); await page.tap("#secs button:nth-child(1)"); await page.tap("#lanes button:nth-child(4)"); await wait(200); }
 const secs = ["voice", "envelope", "LFO", "pattern"];
 for (let k = 0; k < 4; k++) {
   await page.tap(`#secs button:nth-child(${k + 1})`); await wait(200);
@@ -62,9 +62,9 @@ for (let k = 0; k < 4; k++) {
 await mode(1); await mode(2);
 { const a = await S(), i = await page.locator("#grid button").first().boundingBox(); await touch("touchStart", [{ x: i.x + 5, y: i.y + 5 }]); await touch("touchEnd", []); await wait(250); const b = await S(); check((a[14] ^ b[14]) === 1, "a step, by a tap"); await page.tap("#undo"); await wait(250); check((await S())[14] === a[14], "Undo takes it back"); }
 await page.tap("#secs button:nth-child(1)"); await wait(200);
-{ const a = await S(); await drag("#panel .dial:nth-child(3)", [.5, .5], [.8, .5]); const b = await S(); let n = 0; for (let k = 0; k < 8; k++) n += b[336 + 3 * k] !== a[336 + 3 * k]; check(n === 1, "a value of the voice, by its slider: that one and no other"); await page.tap("#mine"); await wait(300); check((await text("#name .big")) !== "BENT BY HAND", `made mine: ${await text("#name .big")}`); }
+{ const a = await S(); await drag("#panel .dial:nth-child(3)", [.5, .5], [.8, .5]); const b = await S(); let n = 0; for (let k = 0; k < 8; k++) n += b[368 + 3 * k] !== a[368 + 3 * k]; check(n === 1, "a value of the voice, by its slider: that one and no other"); await page.tap("#mine"); await wait(300); check((await text("#name .big")) !== "BENT BY HAND", `made mine: ${await text("#name .big")}`); }
 { // the figure's dot, on each of the four: it goes where the finger is, and two of the dials under it with it. The first time and the next
-  const F = (b, k) => b[336 + 3 * k], fig = await page.locator("#figure").boundingBox(), q = { x: 24 / fig.width, y: 11 / fig.height, w: 1 - 48 / fig.width, h: 1 - 35 / fig.height }, names = ["voice", "envelope", "LFO", "pattern"];
+  const F = (b, k) => b[368 + 3 * k], fig = await page.locator("#figure").boundingBox(), q = { x: 24 / fig.width, y: 11 / fig.height, w: 1 - 48 / fig.width, h: 1 - 35 / fig.height }, names = ["voice", "envelope", "LFO", "pattern"];
   for (let k = 0; k < 4; k++) {
     await page.tap(`#secs button:nth-child(${k + 1})`); await wait(150); if (k === 1 || k === 2) { await page.evaluate((q) => port.postMessage([["ph_do", q, 0, 0]]), k === 1 ? 6 : 7); await wait(200); }
     for (const to of [[.75, .35], [.4, .6]]) {
@@ -87,6 +87,12 @@ await page.tap("#secs button:nth-child(1)"); await wait(200);
   const t = await page.evaluate(() => ({ tip: document.querySelector("#panel .dials").dataset.tip, box: document.getElementById("word").classList.contains("on") })); await shot("3-tip"); await touch("touchEnd", []); check(/full/i.test(t.tip) && !t.box, `what a dial is for: a line over the dials, no box (${t.tip})`);
   await page.tap("#secs button:nth-child(1)"); await wait(150);
 }
+{ // an LFO on the kick's first dial: a thin outline on that dial, that goes to and fro while its handle stays
+  await page.tap("#lanes button:nth-child(1)"); await page.evaluate(() => port.postMessage([["ph_do", 13, 0, 0], ["ph_do", 4, 12, 5], ["ph_do", 4, 13, 80], ["ph_do", 4, 15, 0]])); await wait(900);
+  const look = () => page.evaluate(() => { const d = document.querySelector("#panel .dial"), v = (k) => parseFloat(d.style.getPropertyValue(k)); return { on: d.classList.contains("moved"), at: v("--at"), now: v("--now"), others: document.querySelectorAll("#panel .dial.moved").length }; }), seen_ = [];
+  for (let k = 0; k < 24; k++) { seen_.push(await look()); if (k === 12) await shot("3-outline"); await wait(110); }
+  const now = seen_.map((e) => e.now); check(seen_.every((e) => e.on && e.at === seen_[0].at) && Math.max(...now) - Math.min(...now) > 15, `an LFO on a dial: an outline goes ${Math.min(...now)} to ${Math.max(...now)}, the handle stays at ${seen_[0].at.toFixed(1)}`);
+  await page.evaluate(() => port.postMessage([["ph_do", 4, 13, 0]])); await wait(4000); const rest = []; for (let k = 0; k < 8; k++) { rest.push((await look()).now); await wait(250); } check(Math.max(...rest) - Math.min(...rest) < 1.5, `the LFO off: it rests where the big dials have it (${rest[0]})`); }
 await mode(3); check(await where() === "Open", "Performance");
 { // a loop drawn in each pad
   for (const p of [1, 2]) {
@@ -99,7 +105,11 @@ await mode(3); check(await where() === "Open", "Performance");
 { await touch("touchStart", [await at("#keys button:nth-child(3)")]); await wait(200); const a = await S(); await touch("touchCancel", []); await wait(300); check(a[3] === 4 && (await S())[3] === 0, "a finger the phone takes away: its key is let go"); }
 { await page.evaluate(() => port.postMessage([["ph_do", 14, 2, 1]])); await wait(1500); check((await S())[3] === 0, "a key held by no finger lets go by itself"); }
 { await page.focus("#keys button:nth-child(2)"); await page.keyboard.down("Enter"); await wait(1500); const a = await S(); await page.focus("#keys button:nth-child(5)"); await page.keyboard.up("Enter"); await wait(300); check(a[3] === 2 && (await S())[3] === 0, "a key held from a keyboard stays held, and lets go wherever the focus is"); await page.evaluate(() => document.activeElement.blur()); }
-{ await touch("touchStart", [await at(".pad:nth-child(1)", .2, .8)]); await wait(60); await touch("touchEnd", []); await wait(400); const a = await S(); check((a[11] & 3) === 0 && (a[11] & 12) === 12 && a[18] < 30, `a tap in a pad: there it stays, the other goes on (${Math.round(a[18])}, ${Math.round(a[19])})`); }
+{ const tap = async () => { await touch("touchStart", [await at(".pad:nth-child(1)", .06, .94)]); await wait(50); await touch("touchEnd", []); }, was = await S(); await tap(); await wait(700); const a = await S();
+  check((a[11] & 3) === 0 && (a[11] & 12) === 12 && Math.hypot(a[18] - was[18], a[19] - was[19]) < 14, `a tap in a pad's corner: it stays where it was, the other goes on (${[18, 19].map((k) => `${Math.round(was[k])} to ${Math.round(a[k])}`)})`);
+  await touch("touchStart", [await at(".pad:nth-child(1)", .06, .94)]); const way = []; for (let k = 0; k < 9; k++) { way.push(Math.round((await S())[18])); await wait(70); } await touch("touchEnd", []); await wait(300);
+  check(way.some((v) => v > 12 && v < a[18] - 8) && way.at(-1) < 8, `a finger that stays: the dot comes to it, it doesn't jump (${way.join(" ")})`);
+  await wait(500); await tap(); await wait(90); await tap(); await wait(400); const b = await S(); check(Math.round(b[18]) === 50 && Math.round(b[19]) === 50, "two taps: both dials back in the middle"); }
 await page.tap("#speeds .key:nth-child(4)"); await wait(300); check((await S())[11] === 0, "loops off");
 { const was = await text("#title"); await page.tap("#snext"); await wait(1500); const a = await S(), t = await text("#title"); await page.tap("#takes button:nth-child(3)"); await wait(1500); const b = await S(); check(t !== was && b[8] === a[8] + 2, `the next scene, ${t}, and its third take`); }
 await page.tap("#title"); await wait(200); check(await page.locator(".room button").count() === 32, "all 32 takes on one sheet"); await shot("7-scenes"); await page.tap("#sheet header button");
@@ -107,8 +117,9 @@ await page.tap("#state"); await wait(200); const been = await page.locator(".was
 await page.tap("#song"); await wait(200); { const a = await S(); await drag("#sheet .dials:nth-of-type(4) .dial:nth-child(1)", [.5, .5], [.8, .5]); const b = await S(); check(b[13] > a[13], `the tempo (${Math.round(a[13])} to ${Math.round(b[13])})`); } await shot("9-sound"); await page.tap("#sheet header button");
 { await wait(800); const [rms, peak] = await page.evaluate(() => level()); check(rms > .01 && peak <= 1, `it sounds (rms ${rms.toFixed(3)}, peak ${peak.toFixed(2)})`); }
 { await page.tap("#stop"); await wait(3500); const [r] = await page.evaluate(() => level()); check(r < .003, `pause: quiet (${r.toFixed(5)})`); await page.tap("#stop"); await wait(300); }
-{ await wait(1300); const a = await S(); await page.reload(); await page.waitForFunction(() => document.querySelector("#title")?.textContent); await go(); const b = await S(); check(a[8] === b[8] && a[13] === b[13] && Math.round(a[18]) === Math.round(b[18]), "after a reload it is where it was");
-  await page.tap("#fresh"); await wait(1200); const c = await S(); check(c[8] === 0 && Math.round(c[18]) === 50, "Fresh: a clean slate"); await page.tap("#undo"); await wait(1200); const d = await S(); check(d[8] === a[8] && Math.round(d[18]) === Math.round(a[18]), "Undo brings yours back"); }
+{ await wait(1300); const a = await S(); await page.reload(); await page.waitForFunction(() => document.querySelector("#title")?.textContent); await wait(300); const said = await text("#anew"); await shot("0-start"); await go(); const z = await S(), at_ = await where(); check(z[8] === 0 && Math.round(z[48]) === 50 && at_ === "Roams" && z[40] === a[40], `a reload opens clean, in Generative, with what was kept (${a[40]} envelopes, ${z[40]})`);
+  await page.reload(); await page.waitForFunction(() => document.querySelector("#title")?.textContent); await wait(300); await page.tap("#anew"); await page.waitForFunction(() => window.seen?.st && document.getElementById("start").hidden, null, { timeout: 15000 }); await wait(500); const b = await S(); check(/left off/.test(said) && a[8] === b[8] && a[13] === b[13] && a[48] === b[48], `or where it was left: "${said}"`);
+  await page.tap("#fresh"); await wait(1200); const c = await S(); check(c[8] === 0 && Math.round(c[18]) === 50 && c[40] === a[40], "Fresh: a clean slate, and what was kept is still there"); await page.tap("#undo"); await wait(1200); const d = await S(); check(d[8] === a[8] && Math.round(d[18]) === Math.round(a[18]), "Undo brings yours back"); }
 { let n = 0; for (const m of [0, 1, 2, 3]) { await mode(m); n += await page.evaluate(() => [...document.querySelectorAll("button, .dial b")].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1).length); } check(!n, `no word is cut (${n})`); }
 { // just the picture
   await mode(0); await page.tap("#look"); await wait(600);
@@ -118,6 +129,7 @@ await page.tap("#song"); await wait(200); { const a = await S(); await drag("#sh
   await touch("touchStart", [{ x: 200, y: 300 }]); await touch("touchEnd", []); await wait(300); check(await page.isVisible("#modes") && await page.isHidden("#back"), "a tap anywhere: the rest is back"); await shot("9-back");
   await touch("touchStart", [await at("#cells button:nth-child(1)")]); await wait(600); await touch("touchEnd", []); await wait(200); await page.tap("#look"); await wait(500); await shot("9-picture-solo"); await touch("touchStart", [{ x: 200, y: 300 }]); await touch("touchEnd", []); await wait(300); check((await S())[5] === 1, "one alone has all of it; the tap that ends the picture touches nothing else"); await page.tap("#solo"); await wait(200);
 }
+{ const a = await page.locator("#fm").boundingBox(), to = await page.getAttribute("#fm", "href"); check(a.y < 60 && a.x + a.width < 390 && /sketch\/tenement/.test(to), "a link to the FM-1 version, at the top"); }
 check((await S())[16] === 0, "no bad samples"); check(!errors.length, `no errors ${errors.join("; ")}`);
 await browser.close();
 console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);

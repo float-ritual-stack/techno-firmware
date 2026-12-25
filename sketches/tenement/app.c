@@ -119,6 +119,9 @@ static struct {
     uint8_t black_was[6];                /* what it was then: 1 in hand already, 2 alone already */
     int8_t held[16];                     /* what each white key has down in PERFORMANCE */
     char note[56];
+    struct { int id, who, set, at, a, b; float lo, hi; } way[4];   /* the dials on this page: where each is now and how far it has been moved, 0..135 */
+    uint32_t way_at, ways_at;
+    int ways;
 } ui;
 
 static int32_t since(uint32_t t) { return (int32_t)(plat_ms() - t); }
@@ -1174,6 +1177,47 @@ static void dial_dot(int32_t cx, int32_t cy, int i, int r, int32_t w, uint16_t c
     cv_rect(cx + (int32_t)(sn * 0.5f * (float)r + 64.5f) - 64 - w / 2, cy - (int32_t)(cs * 0.5f * (float)r + 64.5f) + 64 - w / 2, w, w, c);
 }
 
+/* what something else moves (an LFO, a loop, the wandering, the four big dials) shows where it is as well as where it was set, as in GNOMON:
+ * a thin ring for how far it has been lately, and a dot for now. a < 0: nothing moves it */
+static int look_ways(void)               /* 1: it is time to draw them again */
+{
+    float w = p_clamp((float)since(ui.way_at) * (1.0f / 3000.0f), 0.0f, 1.0f);
+    int k, sum = 0;
+    ui.way_at = plat_ms();
+    for (k = 0; k < 4; k++) {
+        int id = id_of(ui.page, k), lo, hi;
+        float at, set;
+        if (id < 0) {
+            ui.way[k].id = id;
+            continue;
+        }
+        ends(id, &lo, &hi);
+        at = id >= D_FIELD ? tn_field_live(&core, id - D_FIELD) : tn_live(&core, id);
+        at = 135.0f * p_clamp((at - (float)lo) / (float)(hi - lo), 0.0f, 1.0f);
+        set = 135.0f * p_clamp((float)(dial(id) - lo) / (float)(hi - lo), 0.0f, 1.0f);
+        if (ui.way[k].id != id || ui.way[k].who != core.picked) {
+            ui.way[k].id = id;           /* (from the next look on: the core may not have come to this sound yet) */
+            ui.way[k].who = core.picked;
+            at = ui.way[k].lo = ui.way[k].hi = set;
+        } else if (ui.way[k].set != dial(id))
+            ui.way[k].lo = ui.way[k].hi = at;   /* the hand turned it: how far it went before was round another place */
+        ui.way[k].set = dial(id);
+        ui.way[k].lo += w * (at - ui.way[k].lo);
+        ui.way[k].hi += w * (at - ui.way[k].hi);
+        ui.way[k].lo = at < ui.way[k].lo ? at : ui.way[k].lo;
+        ui.way[k].hi = at > ui.way[k].hi ? at : ui.way[k].hi;
+        ui.way[k].at = (int)(at + 0.5f);
+        ui.way[k].a = set - ui.way[k].lo > 2.0f || ui.way[k].hi - set > 2.0f ? (int)(ui.way[k].lo + 0.5f) : -1;
+        ui.way[k].b = (int)(ui.way[k].hi + 0.5f);
+        sum = sum * 137 + (ui.way[k].a < 0 ? 0 : 1 + ui.way[k].at + 7 * ui.way[k].a + 11 * ui.way[k].b);
+    }
+    if (sum == ui.ways || since(ui.ways_at) < 70)
+        return 0;
+    ui.ways = sum;
+    ui.ways_at = plat_ms();
+    return 1;
+}
+
 static void draw_dials(void)
 {
     char t[48];
@@ -1196,6 +1240,11 @@ static void draw_dials(void)
                 dial_dot(cx, 28, i, r, 1, i <= at ? (hot ? PALE : hue(m, 100)) : RIM);
         for (r = 6; r <= 21; r++)
             dial_dot(cx, 28, at, r, 2, PALE);
+        if (ui.way[k].id == id && ui.way[k].a >= 0) {
+            for (i = ui.way[k].a; i <= ui.way[k].b; i++)
+                dial_dot(cx, 28, i, 31, 1, WARN);
+            dial_dot(cx, 28, ui.way[k].at, 24, 5, WARN);
+        }
         put_value(t, id, v);
         cv_text(within(cx - text_w(&FONT_T, t) / 2, 1, 239 - text_w(&FONT_T, t)), 48, &FONT_T, t, PALE);
     }
@@ -1253,13 +1302,20 @@ static void draw_tab(void)
     cv_begin(240, 240 - Y_PIC, GROUND);
     for (i = 0; i < 4; i++) {
         int32_t x = 4 + 59 * i, h = 128, y0 = 6, mid = y0 + h / 2, v = (int32_t)(core.dial[i] * 0.01f * (float)(h - 2) + 0.5f), y = y0 + h - 1 - v, a, b, hot = ui.turned == i;
+        int32_t set = y0 + h - 1 - (int32_t)(0.01f * (float)(core.p[i] * (h - 2)) + 0.5f);
         float lit = lit_of(L[i]);
         cv_rect(x, y0, 55, h, FAINT);
         a = y < mid ? y : mid;
         b = y < mid ? mid : y;
         cv_rect(x, a, 55, b - a + 1, hue(M_TAB, 34 + (int)(40.0f * lit)));
         cv_rect(x, mid, 55, 1, RIM);
-        cv_rect(x, y - 2, 55, 4, hot ? PALE : hue(M_TAB, 100));
+        cv_rect(x, set - 2, 55, 4, hot ? PALE : hue(M_TAB, 100));
+        if (y - set > 2 || set - y > 2) {   /* moved by something else: it was set there, and it is here */
+            cv_rect(x, y - 3, 55, 1, WARN);
+            cv_rect(x, y + 3, 55, 1, WARN);
+            cv_rect(x, y - 3, 1, 7, WARN);
+            cv_rect(x + 54, y - 3, 1, 7, WARN);
+        }
         cv_text(x + 28 - text_w(&FONT_T, ENDS[i][1]) / 2, y0 + 3, &FONT_T, ENDS[i][1], core.dial[i] > 53.0f ? PALE : RIM);
         cv_text(x + 28 - text_w(&FONT_T, ENDS[i][0]) / 2, y0 + h - 14, &FONT_T, ENDS[i][0], core.dial[i] < 47.0f ? PALE : RIM);
         cv_text(x + 28 - text_w(&FONT_B, LABEL[i]) / 2, y0 + h + 4, &FONT_B, LABEL[i], hot ? PALE : SAND);
@@ -1663,9 +1719,12 @@ void app_frame(void)
     case PG_KEYS: if (ui.redraw) draw_keys(); break;
     default: draw_loud(); break;
     }
-    if (ui.redraw && ui.page != PG_TAB && ui.page != PG_PER && ui.page < PG_WAS) {
-        draw_line();
-        draw_dials();
+    if (ui.page != PG_TAB && ui.page != PG_PER && ui.page < PG_WAS) {
+        int moved = look_ways();
+        if (ui.redraw)
+            draw_line();
+        if (ui.redraw || moved)
+            draw_dials();
     }
     ui.redraw = 0;
     ui.drawn_at = plat_ms();
@@ -1674,7 +1733,7 @@ void app_frame(void)
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name; mode, state (from 0, as modes.h has them); page (from 1); scene, take (from 1); picked; cut, phrase,
  * env, lfo (-1: bent) of the one in hand; f0..f19 its fields; held, mute, alone, looped, stopped, had, owns, keeps; wide (words too wide for
- * their place); bare; sound, clips, bad */
+ * their place); bare; ways (bits: which dials here show that something else moves them); sound, clips, bad */
 static int too_wide(void)
 {
     int i, k, m, n = 0, lo, hi, was = core.hand.s[core.picked].cut;
@@ -1752,6 +1811,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "state")) *got = core.state;
     else if (!strcmp(what, "page")) *got = ui.page + 1;
     else if (!strcmp(what, "bare")) *got = ui.bare;
+    else if (!strcmp(what, "ways")) *got = (ui.way[0].id >= 0 && ui.way[0].a >= 0) | (ui.way[1].id >= 0 && ui.way[1].a >= 0) << 1 | (ui.way[2].id >= 0 && ui.way[2].a >= 0) << 2 | (ui.way[3].id >= 0 && ui.way[3].a >= 0) << 3;
     else if (!strcmp(what, "scene")) *got = core.hand.name / 4 + 1;
     else if (!strcmp(what, "take")) *got = (core.hand.name & 3) + 1;
     else if (!strcmp(what, "picked")) *got = core.picked + 1;

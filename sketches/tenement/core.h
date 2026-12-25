@@ -114,10 +114,12 @@ struct sk_core {
     float hold[TN_HOLDS], push[4], sway[4], dial[4], shown[KL_N][K_PROPS], lfo[KL_N];   /* how far each has come; the dials as heard */
     float lfo_at[KL_N], due_lfo[KL_N], due_at[KL_N];   /* where in its lap that is, 0..1; the same two for the next hit, where a dial is read only as a hit begins */
     uint32_t lfo_lap[KL_N], due_lap[KL_N], lfo_hits[KL_N], was_hits[KL_N], lfo_step;
+    float live[F_N], due_live, loud[KL_N], walls[4];   /* where a dial is now that something else moves, in the dial's own numbers (tn_live, tn_field_live) */
+    uint32_t live_hits;
     uint16_t struck[KL_N];               /* the last sixteen 16ths, the newest lowest: was it hit */
     tn_drift d[KL_N];
     int8_t tape[4][TN_TAPE], reel[4][TN_TAPE];
-    uint16_t reel_n, tape_n[4];
+    uint16_t reel_n, tape_n[4], reel_in; /* reel_in: points at a reel's start in which a dial only came to the finger (the phone page's pads); not a part of the loop */
     uint8_t touched, looped, tape_speed;
     float tape_at[4], tape_off[4], tape_bars[4];
     uint32_t ctl, quiet, last_line, was_n, look;
@@ -162,6 +164,8 @@ int tn_cut_is(const tn_sound *s);        /* its cut, if nobody has bent it, or -
 const tn_sound *tn_heard(const sk_core *c, int lane);   /* the one that plays there now */
 int tn_by_hits(const tn_sound *s);       /* its LFO has a place for each hit, not one for each moment: what it moves is read only as a hit begins, or each hit is short */
 int tn_dial(const sk_core *c, int p);
+float tn_live(const sk_core *c, int p);        /* where it is now, whatever moves it */
+float tn_field_live(const sk_core *c, int f);   /* the same, for the sound in hand */
 void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came);
 void tn_copy(void *to, const void *from, uint32_t bytes);
 #define tn_mode(c) (TN_STATE[(c)->state].mode)

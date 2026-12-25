@@ -13,7 +13,7 @@
 @font-face { font-family: Grotesk; font-weight: 700; src: url(fonts/Grotesk.woff) format("woff"); font-display: swap; }
 @font-face { font-family: Draft; font-weight: 400; src: url(fonts/Draft.woff) format("woff"); font-display: swap; }
 /* 400 units (--u) wide, as lf1m's redesign of QUARTERS is: hairlines, heavy names, small monospaced words, square handles */
-:root { --u: min(100vw / 400, 100dvh / 664); --ground: #08070c; --pale: #f4efe4; --sand: #a29ba6; --rim: #3b3644; --up: #121018; --ac: #c4d670; color-scheme: dark; }
+:root { --u: min(100vw / 400, 100dvh / 664); --ground: #08070c; --pale: #f4efe4; --sand: #a29ba6; --rim: #3b3644; --up: #121018; --ac: #c4d670; --else: #ffa860; color-scheme: dark; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--ground); }
 body { position: fixed; inset: 0; color: var(--pale); font: calc(12 * var(--u))/1.35 Draft, ui-monospace, monospace; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
@@ -28,7 +28,8 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #head b { font-size: calc(20 * var(--u)); display: flex; align-items: center; gap: calc(7 * var(--u)); }
 #head b svg { width: calc(17 * var(--u)); height: calc(19 * var(--u)); fill: currentColor; }
 #state { height: 100%; padding: 0 calc(16 * var(--u)); display: flex; align-items: center; gap: calc(8 * var(--u)); }
-#look { margin-left: auto; width: calc(44 * var(--u)); height: 100%; display: grid; place-items: center; } #solo:not([hidden]) + #look { margin-left: 0; }
+#fm { margin-left: auto; height: calc(28 * var(--u)); padding: 0 calc(10 * var(--u)); display: flex; align-items: center; box-shadow: inset 0 0 0 1px var(--sand); color: var(--pale); font-size: calc(11 * var(--u)); text-decoration: none; white-space: nowrap; } #solo:not([hidden]) + #fm { display: none; }
+#look { width: calc(44 * var(--u)); height: 100%; display: grid; place-items: center; }
 #look svg { width: calc(15 * var(--u)); height: calc(15 * var(--u)); fill: none; stroke: var(--sand); stroke-width: 1.6; }
 #state i { width: calc(8 * var(--u)); height: calc(8 * var(--u)); background: var(--ac); }
 #modes { grid-area: modes; display: grid; grid-template-columns: 109fr 121fr 72fr 98fr; margin: 0 calc(8 * var(--u)); border-top: 1px solid var(--pale); }
@@ -44,6 +45,9 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .dial span { color: var(--sand); } .dial b { font-weight: 400; font-size: calc(12 * var(--u)); overflow: hidden; }
 .dial::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(10 * var(--u)); height: calc(2 * var(--u)); background: linear-gradient(90deg, var(--ac) calc(var(--at) * 1%), var(--rim) 0); }
 .dial::after { content: ""; position: absolute; left: calc(var(--at) * 1%); bottom: calc(6 * var(--u)); width: calc(6 * var(--u)); height: calc(10 * var(--u)); margin-left: calc(-3 * var(--u)); background: var(--pale); }
+.dial i { display: none; position: absolute; left: 0; right: 0; bottom: calc(5 * var(--u)); height: calc(12 * var(--u)); pointer-events: none; } .dial.moved i { display: block; }
+.dial i::before, .dial i::after { content: ""; position: absolute; top: 0; bottom: 0; } .dial i::before { left: calc(var(--lo) * 1%); width: calc((var(--hi) - var(--lo)) * 1%); border: 1px solid var(--else); opacity: .7; }
+.dial i::after { left: calc(var(--now) * 1%); width: calc(8 * var(--u)); margin-left: calc(-4 * var(--u)); border: calc(1.6 * var(--u)) solid var(--else); }
 .dials { display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(18 * var(--u)); padding: 0 calc(16 * var(--u)); }
 /* what a dial is for, while it is turned: a quiet line over its own group, never on top of anything */
 .dials::before { content: attr(data-tip); grid-column: 1 / -1; height: calc(16 * var(--u)); font-size: calc(10.5 * var(--u)); line-height: calc(15 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ac); }
@@ -113,9 +117,9 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .map { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(6 * var(--u)); } .map div { border-top: calc(2 * var(--u)) solid var(--h); padding-top: calc(5 * var(--u)); font-size: calc(10 * var(--u)); color: var(--h); letter-spacing: -.02em; }
 .map span { display: block; margin-top: calc(6 * var(--u)); padding: calc(7 * var(--u)) calc(5 * var(--u)); box-shadow: inset 0 0 0 1px var(--rim); color: var(--sand); font-size: calc(11 * var(--u)); } .map .on { background: var(--h); color: var(--ground); box-shadow: none; }
 .was { list-style: none; margin: 0; padding: 0; font-size: calc(11 * var(--u)); } .was li { padding: calc(4 * var(--u)) 0; color: var(--sand); border-top: 1px solid var(--rim); display: grid; grid-template-columns: 1fr 1.25fr 1fr; } .was b { font-weight: 400; color: var(--h); }
-#start { position: absolute; inset: 0; z-index: 5; width: 100%; display: grid; align-content: center; justify-items: center; gap: calc(16 * var(--u)); padding: calc(28 * var(--u)); background: #08070ccc; text-align: center; }
-#start .big { font-size: calc(70 * var(--u)); } #start span { font-size: calc(15 * var(--u)); max-width: 24em; text-wrap: balance; } #start em { font: 700 calc(20 * var(--u))/1 Grotesk, sans-serif; letter-spacing: -.045em; margin-top: calc(8 * var(--u)); padding: calc(16 * var(--u)) calc(36 * var(--u)); background: var(--ac); color: var(--ground); }
-#anew { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); z-index: 6; min-height: 48px; padding: 0 24px; box-shadow: inset 0 0 0 1px var(--sand); font-size: calc(13 * var(--u)); }
+#start { position: absolute; inset: 0; z-index: 5; width: 100%; display: grid; align-content: center; justify-items: center; grid-template-columns: 100%; gap: calc(16 * var(--u)); padding: calc(28 * var(--u)); background: #08070ccc; text-align: center; }
+#start .big { font-size: calc(66 * var(--u)); } #start span { font-size: calc(15 * var(--u)); max-width: 24em; text-wrap: balance; } #start em { font: 700 calc(20 * var(--u))/1 Grotesk, sans-serif; letter-spacing: -.045em; margin-top: calc(8 * var(--u)); padding: calc(16 * var(--u)) calc(36 * var(--u)); background: var(--ac); color: var(--ground); }
+#anew { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); z-index: 6; min-height: 48px; padding: 0 24px; white-space: nowrap; text-align: center; box-shadow: inset 0 0 0 1px var(--sand); font-size: calc(13 * var(--u)); }
 /* a wide window: everything that chooses on the left, the picture on the right */
 @media (min-width: 860px) and (min-aspect-ratio: 11/10) {
   :root { --u: min(100vw / 980, 100dvh / 600); }
@@ -132,7 +136,7 @@ body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start
 </style>
 </head>
 <body>
-<header id="head"><b class="big"><svg viewBox="0 0 17 19" aria-hidden="true"><path d="M0 0H8V5H0ZM9 0H17V5H9ZM0 6H8V11H0ZM9 6H17V11H9ZM0 12H8V19H0Z"/></svg>TENEMENT</b><button id="solo" hidden></button><button id="look" aria-label="Just the picture"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 5V1H5M11 1H15V5M15 11V15H11M5 15H1V11"/></svg></button><button id="state" aria-label="Where it is, and where it has been"><i></i><span></span></button></header>
+<header id="head"><b class="big"><svg viewBox="0 0 17 19" aria-hidden="true"><path d="M0 0H8V5H0ZM9 0H17V5H9ZM0 6H8V11H0ZM9 6H17V11H9ZM0 12H8V19H0Z"/></svg>TENEMENT</b><button id="solo" hidden></button><a id="fm" href="../../sketch/tenement/" aria-label="The FM-1 version">FM-1 &rsaquo;</a><button id="look" aria-label="Just the picture"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 5V1H5M11 1H15V5M15 11V15H11M5 15H1V11"/></svg></button><button id="state" aria-label="Where it is, and where it has been"><i></i><span></span></button></header>
 <nav id="modes" aria-label="Mode"></nav>
 <main id="stage"><canvas id="c" aria-hidden="true"></canvas>
   <section class="mode" id="gen" hidden><div id="cells" class="touch"></div><div class="dials"></div><div class="row"><button class="key" id="now">Change now</button><button class="key" id="stay">Stay like this</button><button class="key" id="calm">Back to the take</button></div></section>
@@ -157,8 +161,8 @@ const el = (tag, text = "", props = {}) => Object.assign(document.createElement(
 /* the firmware's own numbers: core.h's orders, modes.h's events, web.c's state */
 const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, HOLD: 14, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, SPEED: 20, LOOSE: 21, THROW: 22 };
 const EV = { GEN: 1, TAB: 2, REC: 9 }, GEN = 0, TAB = 1, NOO = 2, PER = 3;
-const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, LOOPED: 11, SPEED: 12, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, AT: 22, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46 };
-const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33 }, ABOUT = 48, EACH = 48, FIELD = ABOUT + 6 * EACH, WAS = FIELD + 60;
+const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, LOOPED: 11, SPEED: 12, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, AT: 22, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46, SET: 48, TIME_NOW: 52, FIELD_NOW: 60 };
+const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, LEVEL_NOW: 37 }, ABOUT = 80, EACH = 48, FIELD = ABOUT + 6 * EACH, WAS = FIELD + 60;
 const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN"], OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16], [12, 13, 14, 15], [17, 18, 19, 16]];
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)), mix = (a, b, w) => a + (b - a) * w, TAU = 2 * Math.PI;
 const soft = (s) => { s = s.toLowerCase().replace(/\bkhz\b/, "kHz").replace(/\bhz\b/, "Hz").replace(/\bbpm\b/, "BPM").replace(/\blfo/g, "LFO"); return s[0] ? s[0].toUpperCase() + s.slice(1) : s; };
@@ -212,12 +216,20 @@ const gone = () => { for (const f of [...fingers.values()]) lift(f, true); };
 addEventListener("blur", gone); document.addEventListener("visibilitychange", () => { if (document.hidden) gone(); });
 document.addEventListener("gesturestart", (e) => e.preventDefault()); document.addEventListener("contextmenu", (e) => e.preventDefault());
 
-/* a slider: read() gives { v, lo, hi, name, text, say }, put(v) asks. A drag moves it from where it is: a finger set down changes nothing */
+/* a slider: read() gives { v, lo, hi, name, text, say, now }, put(v) asks. Where something else moves it (now: an LFO, a loop, the wandering, a
+   big dial), a thin outline says how far it has been lately and where it is, as the rings of the FM-1's dials do. A drag moves it from where it is: a finger set down changes nothing */
 const sliders = new Set();
+function went(w, name, set, now) {                          // how far it has been from where it was set, in the last few seconds
+  const t = performance.now(); now = clamp(now);
+  if (!w || w.name !== name) return { name, set, now: set, lo: set, hi: set, t, on: false };   // (from the next look on)
+  const f = w.set === set ? Math.min(1, (t - w.t) / 3000) : 1;   // (turned by hand: how far it went before was round another place)
+  const lo = Math.min(now, mix(w.lo, now, f)), hi = Math.max(now, mix(w.hi, now, f));
+  return { name, set, now, lo, hi, t, on: set - lo > .015 || hi - set > .015 };
+}
 function dial(read, put) {
   const d = el("div", "", { className: "dial", tabIndex: 0 }), n = el("span"), t = el("b");
-  d.setAttribute("role", "slider"); d.append(n, t);
-  let hold = null;
+  d.setAttribute("role", "slider"); d.append(n, t, el("i"));
+  let hold = null, way = null;
   const tell = (f) => { const g_ = d.closest(".dials"), t = soft(f.r.say); if (g_) tip(g_, t); else say(t, 2600, true); };
   d.sync = () => {
     if (!d.isConnected) { sliders.delete(d); return; }
@@ -225,6 +237,9 @@ function dial(read, put) {
     if (was.x !== x) d.style.setProperty("--at", clamp(x) * 100);
     if (was.n !== r.name) { n.textContent = soft(r.name); d.ariaLabel = soft(r.name); }
     if (was.t !== r.text) { t.textContent = soft(r.text); d.ariaValueText = r.text; d.ariaValueNow = r.v; d.ariaValueMin = r.lo; d.ariaValueMax = r.hi; }
+    way = went(way, r.name, place(r.v, r.lo, r.hi), place(r.now ?? r.v, r.lo, r.hi));
+    d.classList.toggle("moved", way.on);
+    if (way.on) for (const k of ["lo", "hi", "now"]) d.style.setProperty("--" + k, (100 * way[k]).toFixed(1));
     d.was = { x, n: r.name, t: r.text };
   };
   hand(d, {
@@ -236,8 +251,8 @@ function dial(read, put) {
   sliders.add(d);
   return d;
 }
-const all = (p, at, name) => dial(() => ({ v: at(), lo: kit.ends[p][0], hi: kit.ends[p][1], name: name ?? kit.dials[p], text: own.text(16, p, at()), say: kit.says[p] }), (v) => order(DO.DIAL, p, v));
-const field = (f) => dial(() => ({ ...fieldOf(f), name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[2] }), (v) => order(DO.FIELD, f, v));
+const all = (p, at, name, now) => dial(() => ({ v: at(), now: now?.(), lo: kit.ends[p][0], hi: kit.ends[p][1], name: name ?? kit.dials[p], text: own.text(16, p, at()), say: kit.says[p] }), (v) => order(DO.DIAL, p, v));
+const field = (f) => dial(() => ({ ...fieldOf(f), now: st[S.FIELD_NOW + f], name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[2] }), (v) => order(DO.FIELD, f, v));
 const pressed = (b, on) => { if (b.ariaPressed !== String(!!on)) b.ariaPressed = String(!!on); return b; };
 
 /* ---- the four modes' own hands */
@@ -250,6 +265,7 @@ function tapped(l) {                                        // a sound off or on
 }
 $("solo").onclick = () => solo(st[S.ALONE] - 1, false);
 $("one").onclick = () => solo(st[S.PICKED], !st[S.ALONE]);
+const ELSE = "#ffa860";                                      // (what something else moves: --else)
 let drawing = 0;                                            // fingers on the two pads: the tape runs from the first to the last
 function build() {
   for (let m = 0; m < 4; m++) { const b = el("button", soft(kit.modes[m]), { onclick: () => { order(DO.EVENT, EV.GEN + m); openSheet(null); } }); b.style.setProperty("--hue", kit.hues[m]); $("modes").append(b); }
@@ -280,11 +296,24 @@ function build() {
   for (let p = 0; p < 2; p++) {
     const d = el("div", "", { className: "pad" });
     d.append(el("span", soft(kit.dials[2 * p + 1]), { className: "y" }), el("span", soft(kit.dials[2 * p]), { className: "x" })); pads.push(d); $("pads").append(d);
-    const put = (f) => { const x = Math.round(100 * clamp((f.x - f.box.left - 8) / (f.box.width - 16))), y = Math.round(100 * clamp(1 - (f.y - f.box.top - 8) / (f.box.height - 16))); if (x !== f.vx) order(DO.DIAL, 2 * p, f.vx = x); if (y !== f.vy) order(DO.DIAL, 2 * p + 1, f.vy = y); };
+    /* the dot comes to the finger, it doesn't jump there: how far off it was goes to nothing in a third of a second */
+    const put = (f) => {
+      const late = clamp(1 - (performance.now() - f.t0) / 340) ** 2, to = [clamp((f.x - f.box.left - 8) / (f.box.width - 16)), clamp(1 - (f.y - f.box.top - 8) / (f.box.height - 16))];
+      f.off ??= f.from.map((v, i) => v - 100 * to[i]);
+      to.forEach((v, i) => { const n = Math.round(clamp(100 * v + late * f.off[i], 0, 100)); if (n !== f.v[i]) order(DO.DIAL, 2 * p + i, f.v[i] = n); });
+    };
+    const come = (f) => { if (fingers.get(f.id) !== f || performance.now() - f.t0 > 400) return; put(f); requestAnimationFrame(() => come(f)); };
     hand(d, {
-      down: (f) => { if ([...fingers.values()].some((o) => o !== f && o.on === d)) { f.idle = true; return; } if (!drawing++) order(DO.EVENT, EV.REC); f.t0 = performance.now(); put(f); },
+      down: (f) => { if ([...fingers.values()].some((o) => o !== f && o.on === d)) { f.idle = true; return; } if (!drawing++) order(DO.EVENT, EV.REC); f.t0 = performance.now(); f.from = [0, 1].map((i) => Math.round(st[S.DIAL + 2 * p + i])); f.v = []; come(f); },
       move: (f) => { if (!f.idle) put(f); },
-      up: (f) => { if (f.idle) return; if (!--drawing) { order(DO.EVENT, EV.REC); if (f.far > 14 && performance.now() - f.t0 > 300) say("Round it goes. Tap the pad: it stays put", 1800); } },
+      up: (f, lost) => {
+        if (f.idle) return;
+        const now = performance.now(), tap = !lost && f.far < 10 && now - f.t0 < 240;
+        if (tap) f.from.forEach((v, i) => order(DO.DIAL, 2 * p + i, v));   // (a tap leaves it where it was)
+        if (!--drawing) { order(DO.EVENT, EV.REC); if (f.far > 14 && now - f.t0 > 300) say("Round it goes. Tap the pad: it stays put", 1800); }
+        if (tap && now - (d.tapped ?? -1e9) < 420) { order(DO.MIDDLE, 2 * p); order(DO.MIDDLE, 2 * p + 1); d.tapped = undefined; say("Both back in the middle, as it was made", 1500); }
+        else d.tapped = tap ? now : undefined;
+      },
     });
   }
   for (let k = 0; k < 8; k++) {
@@ -406,7 +435,7 @@ function openSheet(what) {
   } else if (what === "sound") {
     title("Sound");
     const d = el("div", "", { className: "dials" }), e = el("div", "", { className: "dials" }), t = el("div", "", { className: "dials" });
-    d.append(...[0, 1, 2, 3, 4, 5].map((l) => all(15 + l, () => lane(l, L.LEVEL)))); e.append(...[3, 4, 5, 6].map((k) => all(8 + k, () => st[S.TIME + k]))); t.append(...[0, 1, 2].map((k) => all(8 + k, () => st[S.TIME + k])));
+    d.append(...[0, 1, 2, 3, 4, 5].map((l) => all(15 + l, () => lane(l, L.LEVEL), undefined, () => lane(l, L.LEVEL_NOW)))); e.append(...[3, 4, 5, 6].map((k) => all(8 + k, () => st[S.TIME + k], undefined, () => st[S.TIME_NOW + k]))); t.append(...[0, 1, 2].map((k) => all(8 + k, () => st[S.TIME + k])));
     const r = el("div", "", { className: "row" });
     r.append(el("button", "Start fresh", { className: "key", onclick: anew }));
     if (kept.before) r.append(el("button", "Bring back the one before", { className: "key", onclick: back }));
@@ -446,7 +475,7 @@ function write() {
     big(c.n, cutName(lane(l, L.PRESET), lane(l, L.HEARD)), 14.5, 172);
     put(c.w, off(l) ? "Off" : on < .02 ? "Out for now" : kin >= 0 && lean > .03 ? `${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : on < .98 ? "Coming or going" : soft(kit.lanes[l]));
   });
-  if (m === TAB) bands.forEach((b, k) => { const v = Math.round(st[S.DIAL + k]); put(b.v, String(v)); b.ariaValueNow = v; });
+  if (m === TAB) bands.forEach((b, k) => { const v = Math.round(st[S.SET + k]); put(b.v, String(v)); b.ariaValueNow = v; });
   if (m === NOO) {
     chips.forEach((b, l) => { pressed(b, l === st[S.PICKED]); b.classList.toggle("off", off(l)); });
     big($("name").firstChild, names[section], 23, 400);
@@ -553,7 +582,7 @@ function drawTab(now) {
   let lit = 0; for (let l = 1; l < 6; l++) lit += .3 * lane(l, L.LIT);
   const kick = lane(0, L.LIT);
   spots.bands.forEach((b, k) => {
-    const v = st[S.DIAL + k] / 100, x0 = 16 * U, w = b.w - 32 * U, top = b.y + 46 * U, h = Math.max(8, b.h - 70 * U), n = k === 0 ? Math.round(10 + 78 * v) : 48, edge = x0 + w * v;
+    const v = st[S.DIAL + k] / 100, x0 = 16 * U, w = b.w - 32 * U, top = b.y + 46 * U, h = Math.max(8, b.h - 70 * U), n = k === 0 ? Math.round(10 + 78 * v) : 48, edge = x0 + w * v, set = x0 + w * st[S.SET + k] / 100;
     for (const part of [0, 1]) {
       g.beginPath(); g.lineWidth = 1.4; g.strokeStyle = part ? "#4a4354" : kit.hues[1];
       for (let i = 0; i < n; i++) {
@@ -566,7 +595,8 @@ function drawTab(now) {
       }
       g.stroke();
     }
-    g.fillStyle = "#3b3644"; g.fillRect(x0, top + h + 2 * U, w, 1.5); g.fillStyle = kit.hues[1]; g.fillRect(x0, top + h + 1.5 * U, w * v, 2); g.fillStyle = "#f4efe4"; g.fillRect(edge - 4 * U, top - 2 * U, 8 * U, h + 8 * U);
+    g.fillStyle = "#3b3644"; g.fillRect(x0, top + h + 2 * U, w, 1.5); g.fillStyle = kit.hues[1]; g.fillRect(x0, top + h + 1.5 * U, w * v, 2); g.fillStyle = "#f4efe4"; g.fillRect(set - 4 * U, top - 2 * U, 8 * U, h + 8 * U);
+    if (Math.abs(edge - set) > .015 * w) { g.strokeStyle = ELSE; g.lineWidth = 1.6; g.strokeRect(edge - 4 * U, top - 2 * U, 8 * U, h + 8 * U); }   // set there, and moved to here
   });
 }
 function drawNoo(now) {
@@ -578,6 +608,10 @@ function drawNoo(now) {
   shape(l, X(.5), Y(.5), Math.min(q.h * .47, f.w * .4), color, off(l) ? .25 : 1, now, true);
   if (section === 1) envelope(X, Y, color, p); else if (section === 2) wave(X, Y, l);
   else { g.strokeStyle = "#f4efe466"; g.beginPath(); g.moveTo(X(p.x), Y(1)); g.lineTo(X(p.x), Y(0)); g.moveTo(X(0), Y(p.y)); g.lineTo(X(1), Y(p.y)); g.stroke(); }
+  if (!section) {                                           // where the two of them are now, with what moves them
+    const [x, y] = [p.a, p.b].map((q) => clamp(place(st[S.FIELD_NOW + q.f], q.lo, q.hi)));
+    if (Math.abs(x - p.x) > .015 || Math.abs(y - p.y) > .015) { g.strokeStyle = ELSE; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(y), 9 * U, 0, TAU); g.stroke(); }
+  }
   g.globalAlpha = p.idle ? .55 : 1; dot(X(p.x), Y(p.y), kit.hues[2]); g.globalAlpha = 1;
 }
 const dot = (x, y, c) => { g.beginPath(); g.arc(x, y, 9 * U, 0, TAU); g.fillStyle = c; g.fill(); g.lineWidth = 2; g.strokeStyle = "#f4efe4"; g.stroke(); g.beginPath(); g.arc(x, y, 2.5 * U, 0, TAU); g.fillStyle = "#08070c"; g.fill(); };
@@ -637,12 +671,14 @@ function draw(now) {
 let since = null, moving = null;
 const b64 = (a) => { let s = ""; for (const x of a) s += String.fromCharCode(x); return btoa(s); }, bytes = (s) => (s ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) : null);
 $("undo").onclick = () => { if (!playing) return; if (kept.before && since === st[S.WAS_N] && !st[S.HAD]) { back(); return; } if (!st[S.HAD]) { say("Nothing to undo"); return; } order(DO.UNDO); say("As it was before you started on it. Again: put it back"); };
-function over(store, words, stash) { if (moving) return; gone(); openSheet(null); clearTimeout(keepTimer); moving = { store, words, stash }; call("over", bytes(store), true, DO.STOP); }
-function arrived(was) { const m = moving; moving = null; if (!m) return; if (m.stash && was) kept.before = b64(was); kept.store = m.store; keep(); since = 0; say(m.words, 3500); }
-function anew() { over(null, "A clean slate. Undo brings yours back", true); }
+function over(store, words, stash, fresh = false) { if (moving) return; gone(); openSheet(null); clearTimeout(keepTimer); moving = { store, words, stash }; call("over", bytes(store), true, DO.STOP, fresh); }
+function arrived(was) { const m = moving; moving = null; if (!m) return; if (m.stash && was) kept.before = b64(was); if (m.store) kept.store = m.store; keep(); since = 0; say(m.words, 3500); }
+function anew() { over(null, "A clean slate. What you kept is still there, and Undo brings the rest back", true, true); }
 function back() { over(kept.before, "As it was before", true); }
 $("fresh").onclick = () => { if (playing) anew(); };
-$("anew").onclick = () => { if (starting) return; kept.before = kept.store; kept.store = null; keep(); since = 0; own.ex.web_store_set_len(0, 0); own.ex.ph_again(); start(); };
+/* it opens clean, as the FM-1 does when it is switched on, with a person's presets and takes in it. Where they left off is one button away */
+let clean = true, other = false;                            // other: what the second button does, where it isn't to start clean
+$("anew").onclick = () => { if (starting) return; clean = !other; start(); };
 
 /* ---- a keyboard: 1..4 the modes, space, arrows for scene and take, QWER ASDF the eight held keys, Z undo, V just the picture */
 const HELD = "qwerasdf", downKeys = new Map();                 // what is held down, and which of the eight it holds
@@ -682,8 +718,8 @@ function learn() {                                          // all that never ch
 }
 const wasm = fetch(`app.wasm?b=${BUILD}`).then((r) => { if (!r.ok) throw new Error("app.wasm " + r.status); return r.arrayBuffer(); }).then((b) => WebAssembly.compile(b));
 wasm.then((mod) => {
-  if (kept.store) { $("anew").hidden = false; $("start").querySelector("em").textContent = "Go on"; $("start").querySelector("span").textContent = "It's all as you left it."; }
-  own = boot(mod, bytes(kept.store)); learn();
+  if (kept.store) offer("Pick up where you left off", true);
+  own = boot(mod, bytes(kept.store)); own.ex.ph_fresh(); own.ex.web_render(128); learn();
   const { ex, text } = own, look = () => { st = new Float32Array(ex.memory.buffer, ex.ph_state(), ex.ph_state_n()).slice(); names = [0, 1, 2, 3].map((k) => text(15, k)); fields = Array.from({ length: 20 }, (_, k) => [12, 13, 14].map((q) => text(q, k))); };
   look(); build(); write(); measure();
   (function early() { if (playing) return; for (let k = 0; k < 6; k++) ex.web_render(128); look(); write(); requestAnimationFrame(early); })();
@@ -693,6 +729,7 @@ requestAnimationFrame(draw);
 let lock = null, told = 0, starting = false, shown = 0;
 const awake = async () => { try { lock = await navigator.wakeLock?.request("screen"); } catch { /* the phone would rather sleep */ } };
 const quit = () => { const a = ac; ac = moving = undefined; if (node) node.port.onmessage = node.onprocessorerror = null; node = undefined; if (a) { a.onstatechange = null; a.close().catch(() => {}); } };
+const offer = (words, was) => { other = was; $("anew").textContent = words; $("anew").hidden = false; };
 async function start() { if (starting) return; starting = true; try { await begins(); } finally { starting = false; } }
 async function begins() {
   if (ac) {                                                 // it stood still: on it goes. Or, when the phone won't have that, another one from what was kept
@@ -712,9 +749,10 @@ async function begins() {
     late.catch(() => {});
     const mod = await within(wasm);
     await within(ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`));
-    node = new AudioWorkletNode(ac, "pocket", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, store: bytes(kept.store) } });
+    node = new AudioWorkletNode(ac, "pocket", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, store: bytes(kept.store), fresh: clean } });
+    if (clean && kept.store) { kept.before = kept.store; keep(); since = 0; }   // (Undo, first thing, brings it back)
     await new Promise((res, no) => {
-      node.onprocessorerror = () => { quit(); halt("The sound broke. Tap to go on"); $("anew").hidden = false; no(new Error("the sound broke")); };
+      node.onprocessorerror = () => { quit(); halt("The sound broke. Tap to go on"); offer("Start clean", false); no(new Error("the sound broke")); };
       setTimeout(no, 8000, new Error("no sound came"));
       woke.then(() => { awoke = true; if (heard) res(); }, no);
       node.port.onmessage = ({ data: d }) => {
@@ -722,7 +760,7 @@ async function begins() {
         if (d.over) { arrived(d.before); return; }
         st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.tapes) tapes = d.tapes;
         loose();
-        if (d.store && !moving) { kept.store = b64(d.store); keep(); }
+        if (d.store && !moving) { kept.store = b64(d.store); clean = false; keep(); }
         if (!document.hidden) write();
         heard = true; if (awoke) res();
       };

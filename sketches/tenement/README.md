@@ -24,6 +24,9 @@ Noodle, and `Solo: KICK` in the corner ends it.
 **Just the picture.** Hold HOME: six windows, each with its sound's own look, and no words; a sound that is solo has the whole screen. Every knob and
 key still plays. HOME again, or a button with a page of its own, brings the dials back. On the phone: the four corners at the top, and a tap.
 
+**The thin ring round a dial** is there when something else moves it (an LFO, one of the four dials, the wandering, a loop): the ring is how far it has
+been lately, its dot where it is now; the dial itself stays where it was set.
+
 **No dial waits for another.** Turning an envelope's ATTACK, HOLD or FADE opens it (LEFT to 0), an LFO's RATE, SHAPE or MOVES gives it a depth, and
 a few of a voice's own do the same for the one they need (`WAITS` in `core.c`). `FAR` there says which dials reach further than the kit's. An LFO can
 move any dial its sound has on EDIT, or its LEVEL. Some dials are read only as a hit begins (the kick's TOP, DROP and HOLD; `STRUCK` in `core.c`), and some

@@ -500,16 +500,17 @@ static float bar(const sk_core *c) { return P_SR * 240.0f / c->b.bpm; }
 
 static void tape_done(sk_core *c)
 {
-    int i, n = c->reel_n;
+    int i, n = c->reel_n, in = n > 2 * c->reel_in ? c->reel_in : 0;
     if (n < 8 || !c->touched)
         return;
+    n -= in;
     for (i = 0; i < 4; i++) {
         float bars;
         if (!(c->touched >> i & 1u))
             continue;
-        tn_copy(c->tape[i], c->reel[i], (uint32_t)n);
+        tn_copy(c->tape[i], c->reel[i] + in, (uint32_t)n);
         c->tape_n[i] = (uint16_t)n;
-        bars = (float)n * (float)(TN_CTL * TN_POINT) / bar(c);
+        bars = (float)(n + in) * (float)(TN_CTL * TN_POINT) / bar(c);
         c->tape_bars[i] = (float)(int)(bars + 0.5f) < 1.0f ? 1.0f : (float)(int)(bars + 0.5f);   /* whole bars: it stays with the groove */
         c->tape_at[i] = 0.0f;
         c->tape_off[i] = 0.0f;
@@ -567,6 +568,23 @@ static void enter(sk_core *c, int event)
 }
 
 /* --------------------------------------------------------------- orders --- */
+/* where a dial is now, with everything that moves it besides the hand: LFOs, loops, the wandering, the four big dials, the held keys */
+float tn_live(const sk_core *c, int p)
+{
+    if (p >= 0 && p < 4)
+        return c->dial[p];
+    if (p == P_TEMPO)
+        return c->b.bpm;
+    if (p >= P_ROOM && p <= P_RING)
+        return c->walls[p - P_ROOM];
+    return p >= P_LEVEL && p < P_ALL ? c->loud[p - P_LEVEL] : (float)tn_dial(c, p);
+}
+float tn_field_live(const sk_core *c, int f)   /* (of the sound in hand; while it wanders as another kind of voice, that one's values say nothing about these dials) */
+{
+    const tn_sound *s = &c->hand.s[c->picked];
+    return f < K_PROPS && K_CUT[tn_heard(c, c->picked)->cut].voice != K_CUT[s->cut].voice ? (float)tn_field(s, f) : c->live[f];
+}
+
 int tn_dial(const sk_core *c, int p)
 {
     const tn_take *t = &c->hand;
@@ -890,8 +908,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     static const float UP[KL_N] = { 0.88f, 0.95f, 2.1f, 1.8f, 3.4f, 1.15f };
     k_band *b = &c->b;
     float crowd = 0.02f * (c->dial[0] - 50.0f), melt = 0.02f * (c->dial[1] - 50.0f), sink = 0.02f * (c->dial[2] - 50.0f), far = 0.02f * (c->dial[3] - 50.0f);
-    float *h = c->hold, room, lid;
-    int l, i;
+    float *h = c->hold, room, lid, plain;
+    int l, i, mine = c->picked;
     if (c->lfo_step != b->step) {
         c->lfo_step = b->step;
         for (l = 0; l < KL_N; l++) {
@@ -936,6 +954,16 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
                 v = held_in(q, v);
             } else if (NOTE[k->voice] < 0 && i == role[TO_TONE] && st != 0.0f)
                 v = held_in(q, v * k_semis(st));   /* (noise has no note: where it sits is its pitch) */
+            if (l == mine) {             /* (a dial read only at a hit: what this hit got, not what is due the next) */
+                if (i != by_hits)
+                    c->live[i] = v;
+                else {
+                    if (fresh || c->live_hits != n->hits)
+                        c->live[i] = fresh ? v : c->due_live;
+                    c->live_hits = n->hits;
+                    c->due_live = v;
+                }
+            }
             if (!l && i == KK_DRIVE)     /* the floor is never a bare sine: a few overtones, so that a small speaker has its note too */
                 v = 18.0f + (v - 10.0f) * (62.0f / 70.0f);
             v = reach(k->voice, i, v, (float)k->v[i]);
@@ -967,6 +995,13 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         n->env.hold = (float)s->env.hold;
         n->env.fade = (float)s->env.fade * p_exp2(1.5f * melt);
         n->env.floor = 0.01f * (float)s->env.floor;
+        if (l == mine) {
+            for (i = F_ATTACK; i < F_N; i++)
+                c->live[i] = (float)tn_field(s, i);
+            if (s->env.floor < 100)
+                c->live[F_FADE] = n->env.fade;
+            c->live[F_TRIM] = 100.0f * less;
+        }
         /* how loud */
         db = (float)k->db + w * (float)(kin->db - k->db);
         if (n->next == n->cut)
@@ -979,6 +1014,10 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         more = crowd > 0.0f ? 1.0f + 0.45f * crowd : l >= KL_METAL ? 1.0f + 0.8f * crowd : 1.0f;
         lev *= (l > KL_LOW ? more : 1.0f) * (k->voice == KV_METAL ? 1.6f : 1.0f);   /* (the pipes: the hit, now that it is what is heard) */
         lev *= far > 0.0f ? 1.0f - (l ? 0.45f : 0.25f) * far : 1.0f - (l > KL_LOW ? 0.55f : 0.1f) * far;   /* near: the small sounds come up */
+        plain = UP[l] * (k->voice == KV_METAL ? 1.6f : 1.0f);
+        c->loud[l] = p_clamp(70.0f * p_sqrt(lev / plain), (float)SK_PAR[P_LEVEL + l].lo, (float)SK_PAR[P_LEVEL + l].hi);
+        if (l == mine)
+            c->live[F_LEVEL] = c->loud[l];
         n->send = p_exp2(1.8f * far + 0.9f * melt) * (1.0f + 2.2f * h[3] + 2.5f * h[7]);
         if (c->alone ? c->alone != l + 1 : c->mute >> l & 1)
             lev = 0.0f;
@@ -989,14 +1028,18 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     b->ghost = c->alone > 1 || c->mute & 1u ? 2 : 1;   /* the kick is off or somebody else is alone: what lives by it lives on */
     lid = p_clamp((float)c->hand.lid - 34.0f * sink - 12.0f * (far > 0.0f ? far : 0.0f), 4.0f, 100.0f);
     lid += h[2] * (8.0f - lid);
+    c->walls[2] = lid;
+    c->walls[3] = p_clamp((float)c->hand.ring + 30.0f * h[2], 0.0f, 100.0f);
     b->lid = lid_of(lid);
     b->lid_q = 0.6f * p_exp2(0.03f * (float)c->hand.ring + 0.9f * h[2]);
     room = (float)c->hand.room * p_exp2(0.8f * melt) + 34.0f * far;
     room = p_clamp(room, 0.0f, 100.0f);
     room += (h[3] > h[7] ? h[3] : h[7]) * (100.0f - room);
     b->room += 0.05f * (0.01f * room - b->room);
+    c->walls[0] = room;
     room = p_clamp((float)c->hand.echo + 14.0f * melt, 0.0f, 98.0f);
     room += h[7] * (100.0f - room);
+    c->walls[1] = room;
     b->again = (float)(int)(0.85f * room) * 0.01f;   /* (in steps: its corner is worked out again at each) */
     b->swing = 0.01f * (float)c->hand.swing;
     b->key = (float)c->hand.key;
