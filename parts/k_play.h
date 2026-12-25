@@ -131,7 +131,7 @@ static inline void k_band_tick(k_band *b)
     float *const tl = b->tl, *const tr = b->tr, *const ml = b->ml, *const mr = b->mr, *const ein = b->ein, *const rin = b->rin;
     float len = P_SR * 15.0f / b->bpm, top, x;
     uint32_t i;
-    int n, hit = 0;
+    int n, hit = 0, hiss;
     k_env e;
     if (b->bpm != b->bpm_was || b->again != b->again_was) {
         b->bpm_was = b->bpm;
@@ -167,13 +167,14 @@ static inline void k_band_tick(k_band *b)
                 k_lane_strike(b, l, v, &e, &h, n);
             }
             l->poke = 0.0f;
-            if (v->run == kv_hiss_run && b->tile ? kv_hiss_in(&l->s, tl, tr, b->hin, K_TICK) : v->run(&l->s, l->next == l->cut ? l->v : l->was, &e, tl, tr, K_TICK)) {
+            hiss = v->run == kv_hiss_run && b->tile;
+            if (hiss ? kv_hiss_in(&l->s, tl, tr, b->hin, K_TICK) : v->run(&l->s, l->next == l->cut ? l->v : l->was, &e, tl, tr, K_TICK)) {
                 float g = l->gain * l->amp * l->now * (n ? 1.0f - 0.3f * b->duck : 1.0f), send = (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, w = l->env.now, dw;
                 if (l->env.floor < 1.0f || w < 0.999f) {   /* (joined by straight lines: a tick is 0.7 ms) */
                     dw = (k_shape_tick(&l->env) - w) * (1.0f / (float)K_TICK);
-                    for (i = 0; i < K_TICK; i++) { w += dw; tl[i] *= w; tr[i] *= w; b->hin[i] *= w; }
+                    for (i = 0; i < K_TICK; i++) { w += dw; tl[i] *= w; tr[i] *= w; if (hiss) b->hin[i] *= w; }   /* (hin: only by the lane that put it there) */
                 }
-                if (v->run == kv_hiss_run && b->tile) for (i = 0; i < K_TICK; i++) b->hin[i] *= g;
+                if (hiss) for (i = 0; i < K_TICK; i++) b->hin[i] *= g;
                 if (!n && b->ghost) for (i = 0; i < K_TICK; i++) b->under[i] = 0.5f * (tl[i] + tr[i]) * l->gain * l->amp;
                 for (i = 0; i < K_TICK; i++) {
                     tl[i] *= g; tr[i] *= g;

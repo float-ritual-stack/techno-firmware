@@ -329,7 +329,7 @@ static void settle(sk_core *c)
             }
         if (d->lean > 0.5f && d->kin >= 0)
             s->cut = d->kin;             /* (nearer to that one now: its name, its look, its level) */
-        s->level = (int16_t)(d->in >= 1.0f ? s->level : (float)s->level * p_sqrt(d->in));
+        s->level = (int16_t)(d->in >= 1.0f ? s->level : (float)s->level * p_sqrt(p_sqrt(d->in)) + 0.5f);   /* (level_of squares it) */
         d->has = 0;
         d->on = 1;
         d->wants = 0;
@@ -846,9 +846,14 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
         int n = 0;
         for (l = 1; l < KL_N; l++)
             n += c->d[l].on | c->d[l].wants;
-        if (n > c->p[P_FULL])
-            c->d[one_that(c, 1)].on = 0;
-        else if (n < c->p[P_FULL]) {
+        if (n > c->p[P_FULL]) {
+            if ((l = one_that(c, 1)) != 0)
+                c->d[l].on = 0;
+            else {                       /* only ones still on their way: one of them stays away. Never the kick, which is 0 */
+                for (l = 1; !c->d[l].wants; l++) { }
+                c->d[l].wants = 0;
+            }
+        } else if (n < c->p[P_FULL]) {
             for (l = 1; c->d[l].on | c->d[l].wants; l++) { }
             c->d[l].wants = 1;
         } else

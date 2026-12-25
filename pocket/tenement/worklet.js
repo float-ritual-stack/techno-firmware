@@ -22,7 +22,7 @@ class Pocket extends AudioWorkletProcessor {
       for (const [f, ...a] of data) {
         if (f === "keep") this.keep = true;
         else if (f === "over") { ex.ph_do(a[2], 0, 1); this.turn = { in: 45, store: a[0], keep: a[1] }; }
-        else ex[f](...a);
+        else { ex[f](...a); if (f === "ph_mine") this.words = ""; }   // (it has a name now, though none of its values moved)
       }
     };
   }

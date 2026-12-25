@@ -14,8 +14,8 @@ Hold SEL and tap HOME for the next one. Leaving GENERATIVE keeps what you were h
 
 **Presets have presets.** PRESET is the scene and ALGO the take in it. On a page about one sound the same two knobs are that page's: EDIT, the
 generator and its presets; ENV, short or long and which; LFO, what it moves and how; SEQ, whose patterns and which. Hold SEL there and they are
-the scene's again. SAVE on one of those pages makes what you have one of yours, and ALGO flips through it with the rest; anywhere else SAVE keeps
-the take, in the place of the one it came from.
+the scene's again. SAVE on EDIT, ENV or LFO makes what you have one of yours, and ALGO flips through it with the rest; anywhere else, SEQ too, SAVE
+keeps the take, in the place of the one it came from.
 
 | Where | What |
 | --- | --- |

@@ -7,7 +7,7 @@
 
 static sk_core c;
 static float mem[SK_MEM_FLOATS], out[2 * TN_CTL];
-static int bad;
+static int bad, broken;
 static void check(int ok, const char *what) { printf("  %s %s\n", ok ? "ok" : "FAIL", what); bad += !ok; }
 static float go(int looks)               /* and how loud the loudest of it was */
 {
@@ -16,7 +16,10 @@ static float go(int looks)               /* and how loud the loudest of it was *
     while (looks-- > 0) {
         sk_render(&c, out, TN_CTL);
         for (i = 0; i < 2u * TN_CTL; i++)
+{
+            if (!(out[i] - out[i] == 0.0f)) broken = 1;   /* NaN or infinity */
             most = out[i] > most ? out[i] : -out[i] > most ? -out[i] : most;
+        }
     }
     return most;
 }
@@ -111,9 +114,30 @@ int main(void)
     for (most = 0.0f, i = 0; i < 2000; i++) {
         float a = c.dial[P_MELT];
         go(1);
-        most = c.dial[P_MELT] - a > most ? c.dial[P_MELT] - a : most;
+        a = c.dial[P_MELT] - a;
+        a = a < 0.0f ? -a : a;
+        most = a > most ? a : most;
     }
     check(most < 0.2f, "on the COFFEE TABLE nothing goes round");
+
+    fresh();                             /* every sound called for and sent away again before it came: the kick stays */
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    for (n = 1, i = 0; i < 40; i++) {
+        tn_do(&c, O_DIAL, P_FULL, i & 1 ? 5 : 1);
+        for (s = 0; s < 4000 && c.count; s++) {
+            go(1);
+            n &= c.d[0].on;
+        }
+    }
+    check(n, "HOW MANY, up and down, never takes the kick");
+    fresh();
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    c.d[KL_LOW].in = 0.25f;
+    i = c.hand.s[KL_LOW].level;
+    tn_do(&c, O_EVENT, EV_NOO, 0);
+    n = c.hand.s[KL_LOW].level;
+    check(n * n * 10 > i * i * 4 && n * n * 10 < i * i * 6, "caught half faded in, a sound stays as loud as it was");
+    check(!broken, "and no sample anywhere was broken");
     printf(bad ? "the machine: %d FAILED\n" : "the machine: ok\n", bad);
     return bad != 0;
 }

@@ -517,7 +517,7 @@ static void wheel(int preset, int e)     /* PRESET (1) or ALGO (0), a detent */
         } else {
             i = i < 0 ? 0 : (i + e + n) % n;
             for (int k = 0; k < core.owns_env && tn_env_is(s) < 0; k++)   /* standing on one of a person's own */
-                if (core.own_env[k].attack == s->env.attack && core.own_env[k].fade == s->env.fade && core.own_env[k].hold == s->env.hold)
+                if (core.own_env[k].attack == s->env.attack && core.own_env[k].fade == s->env.fade && core.own_env[k].hold == s->env.hold && core.own_env[k].floor == s->env.floor)
                     i = (TN_ENVS + k + e + n) % n;
         }
         ask(O_ENV, i < TN_ENVS ? i : 100 + i - TN_ENVS, 0);
@@ -618,8 +618,16 @@ static void keep(void)                   /* SAVE, let go soon: on a sound's own 
     note(saved ? "KEPT.  ALGO HAS IT, AS YOURS " : "IT COULD NOT BE SAVED ", t);
 }
 
+enum { SAVE_HELD = 1, SAVE_TOLD, SAVE_SOON };
 static void save_key(int down)
 {
+    if (ui.saving == SAVE_SOON) {        /* let go: once the core has taken what was turned in the same look */
+        if (order_out == order_in) {
+            ui.saving = 0;
+            keep();
+        }
+        return;
+    }
     if (!ui.saving)
         return;
     if (down) {
@@ -631,15 +639,17 @@ static void save_key(int down)
             sk_zero(&set, sizeof set);
             owns_in();
             note(plat_store_save(OBJ_SETTINGS, &set, sizeof set) < 0 ? "IT COULD NOT BE SAVED" : "FORGOTTEN: EVERYTHING YOU KEPT", "");
-        } else if (since(ui.save_at) > 600 && !ui.note[0])
+        } else if (since(ui.save_at) > 600 && ui.saving != SAVE_TOLD) {   /* (whatever else is being said) */
+            ui.saving = SAVE_TOLD;
             note("KEEP HOLDING TO FORGET ALL YOU KEPT", "");
+        }
         return;
     }
     ui.saving = 0;
     if (since(ui.save_at) > 600)
         note("NOTHING CHANGED", "");
     else
-        keep();
+        ui.saving = SAVE_SOON;
 }
 
 static void button(int b)
@@ -698,7 +708,7 @@ static void button(int b)
         break;
     case B_SAVE:
         ui.save_at = plat_ms();
-        ui.saving = 1;
+        ui.saving = SAVE_HELD;
         break;
     default: note("NOTHING ON THIS BUTTON", ""); break;
     }
