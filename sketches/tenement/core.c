@@ -2,15 +2,16 @@
 /* TENEMENT's core: core.h says what it is, modes.h what may happen when, scenes.h what there is to play. */
 #include "core.h"
 #include "scenes.h"
+#include "dials.h"
 
-const char *const SK_KNOB[] = { "CROWD", "MELT", "SINK", "FAR" };
+const char *const SK_KNOB[] = { "ONE", "TWO", "THREE", "FOUR" };
 const float SK_DEF[] = { 0.5f, 0.5f, 0.5f, 0.5f };
 #define LEVEL_(n, s) { n, "%", s, 0, 100, 70, 0, 0, 0, 0 }
 const sk_par SK_PAR[SK_DEEP] = {
-    { "crowd", "", "FEWER HITS TO THE LEFT, MORE OF THEM TO THE RIGHT", 0, 100, 50, 0, 0, 0, 0 },
-    { "melt", "", "LEFT: SHORT AND DRY.  RIGHT: IT ALL RUNS TOGETHER", 0, 100, 50, 0, 0, 0, 0 },
-    { "sink", "", "LEFT: BRIGHT.  RIGHT: DARK, UNDER A LID", 0, 100, 50, 0, 0, 0, 0 },
-    { "far", "", "LEFT: IN YOUR FACE.  RIGHT: DOWN THE HALL", 0, 100, 50, 0, 0, 0, 0 },
+    { "one", "", "THE SCENE'S FIRST DIAL", 0, 100, 50, 0, 0, 0, 0 },     /* (what they are is the scene's: dials.h) */
+    { "two", "", "THE SCENE'S SECOND DIAL", 0, 100, 50, 0, 0, 0, 0 },
+    { "three", "", "THE SCENE'S THIRD DIAL", 0, 100, 50, 0, 0, 0, 0 },
+    { "four", "", "THE SCENE'S FOURTH DIAL", 0, 100, 50, 0, 0, 0, 0 },
     { "lean", "%", "HOW FAR A SOUND LEANS TOWARD ITS RELATIVES", 0, 100, 55, 0, 0, 0, 0 },
     { "often", "%", "HOW OFTEN SOMETHING COMES OR GOES", 0, 100, 60, 0, 0, 0, 0 },
     { "full", "", "HOW MANY SOUNDS PLAY OVER THE KICK", 1, 5, 4, 0, 0, 0, 0 },
@@ -150,6 +151,8 @@ void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came)
     }
     for (l = 0; l < KL_N; l++)
         line_in(&t->s[l], &q->s[l]);
+    for (l = 0; l < 4; l++)
+        t->big[l] = START[name][l];
     t->bpm = r->bpm; t->key = q->key; t->swing = q->swing; t->room = q->room; t->echo = q->echo; t->lid = q->lid; t->ring = q->ring;
     t->name = (int16_t)name;
 }
@@ -495,7 +498,14 @@ static void line(sk_core *c)             /* at an 8-bar line, if it is time: one
 }
 
 /* ---------------------------------------------------------------- modes --- */
-static void note_before(sk_core *c) { tn_copy(&c->before, &c->hand, sizeof c->hand); c->had = 1; }
+static void note_before(sk_core *c)
+{
+    int i;
+    tn_copy(&c->before, &c->hand, sizeof c->hand);
+    for (i = 0; i < 4; i++)
+        c->p_before[i] = c->p[i];
+    c->had = 1;
+}
 static float bar(const sk_core *c) { return P_SR * 240.0f / c->b.bpm; }
 
 static void tape_done(sk_core *c)
@@ -621,7 +631,7 @@ static void put_dial(sk_core *c, int p, int v)
     case P_LID: t->lid = (int16_t)v; break;
     case P_RING: t->ring = (int16_t)v; break;
     default:
-        if (p <= P_FAR && c->looped >> p & 1u && TN_STATE[c->state].moves & MV_LOOPS) {
+        if (p <= P_BIG4 && c->looped >> p & 1u && TN_STATE[c->state].moves & MV_LOOPS) {
             if (!(TN_STATE[c->state].moves & MV_TAPE)) {   /* a dial that goes round: the hand moves the whole round */
                 c->tape_off[p] = p_clamp(c->tape_off[p] + (float)(v - c->p[p]), -100.0f, 100.0f);
                 break;
@@ -635,10 +645,14 @@ static void put_dial(sk_core *c, int p, int v)
 
 static void land(sk_core *c, int name)   /* a take, now */
 {
+    int i;
     tn_load(c, &c->hand, name & 63, name >> 6 & 1);
     c->snap = 63u;
     c->bpm_to = (float)c->hand.bpm;
     c->land = -1;
+    for (i = 0; i < 4; i++)              /* its dials are where it has them; one that goes round, or is under a finger that records, goes on */
+        if (!((c->looped | (TN_STATE[c->state].moves & MV_TAPE ? c->touched : 0)) >> i & 1))
+            c->p[i] = c->hand.big[i];
     calm(c);
 }
 
@@ -687,7 +701,7 @@ void tn_do(sk_core *c, int what, int a, int b)
         enter(c, EV_TURN);
         put_dial(c, a, b);
         c->count |= a == P_FULL;
-        if (a <= P_FAR && TN_STATE[c->state].moves & MV_TAPE)
+        if (a <= P_BIG4 && TN_STATE[c->state].moves & MV_TAPE)
             c->touched |= (uint8_t)(1u << a);
         break;
     case O_TAKE:
@@ -797,6 +811,11 @@ void tn_do(sk_core *c, int what, int a, int b)
         tn_copy(&t, &c->hand, sizeof t);
         tn_copy(&c->hand, &c->before, sizeof t);
         tn_copy(&c->before, &t, sizeof t);
+        for (i = 0; i < 4 && t.name != c->hand.name; i++) {   /* another scene's dials say another thing: they go back with it */
+            lo = c->p[i];
+            c->p[i] = c->p_before[i];
+            c->p_before[i] = (int16_t)lo;
+        }
         c->land = -1;
         c->bpm_to = (float)c->hand.bpm;
         c->snap = 63u;
@@ -815,7 +834,7 @@ void tn_do(sk_core *c, int what, int a, int b)
             break;
         enter(c, EV_TURN);
         c->looped &= (uint8_t)~(1u << a);
-        c->p[a] = 50;
+        c->p[a] = c->hand.big[a];
         break;
     case O_CALM: calm(c); break;
     case O_NOW: c->soon = 1; break;
@@ -905,11 +924,22 @@ static const uint8_t MORE[3][6] = { { 7, 14, 3, 9, 1, 13 }, { 10, 5, 13, 2, 15, 
 
 static void hear(sk_core *c)             /* every TN_CTL samples: the layers, one on the other, into the band */
 {
-    static const float UP[KL_N] = { 0.88f, 0.95f, 2.1f, 1.8f, 3.4f, 1.15f };
+    static const float UP[KL_N] = { 0.95f, 1.0f, 1.45f, 1.9f, 3.0f, 0.85f };
+    static const float DUCK[KL_N][2] = { { 0.0f, 0.0f }, { 0.35f, 0.4f }, { 0.5f, 0.45f }, { 0.25f, 0.6f }, { 0.3f, 0.6f }, { 0.6f, 0.38f } };   /* how the kick pushes each down: by itself, and with a dial */
     k_band *b = &c->b;
-    float crowd = 0.02f * (c->dial[0] - 50.0f), melt = 0.02f * (c->dial[1] - 50.0f), sink = 0.02f * (c->dial[2] - 50.0f), far = 0.02f * (c->dial[3] - 50.0f);
+    float aim[A_N], crowd, melt, sink, far, heavy;
     float *h = c->hold, room, lid, plain;
     int l, i, mine = c->picked;
+    for (l = 0; l < A_N; l++)            /* the four dials: each pulls its own way at what all six have */
+        for (i = 0, aim[l] = 0.0f; i < 4; i++) {
+            float x = 0.0002f * (c->dial[i] - 50.0f);
+            aim[l] += (x < 0.0f ? -x : x) * (float)TN_BIG[c->hand.name / TN_TAKES][i].to[x > 0.0f][l];
+        }
+    crowd = p_clamp(aim[A_CROWD], -1.1f, 1.1f);
+    melt = p_clamp(aim[A_MELT], -1.1f, 1.1f);
+    sink = p_clamp(aim[A_SINK], -1.1f, 1.2f);
+    far = p_clamp(aim[A_FAR], -1.1f, 1.1f);
+    heavy = p_clamp(aim[A_HEAVY] + (sink > 0.0f ? 0.5f * sink : 0.0f), -1.2f, 1.5f);   /* (what goes under gets heavier, not only duller) */
     if (c->lfo_step != b->step) {
         c->lfo_step = b->step;
         for (l = 0; l < KL_N; l++) {
@@ -928,12 +958,14 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         if (n->next != s->cut || n->next_phrase != s->phrase)
             k_band_put(b, l, s->cut, s->phrase);
         lfo = lfo_now(c, s, l);
-        /* the four dials, on what every voice has: a tone, a push, a length */
-        oct[TO_TONE] = -1.5f * sink * (l ? 1.0f : 0.8f) - 0.4f * (far > 0.0f ? far : 0.0f) + (to == TO_TONE ? 2.2f * lfo : 0.0f);
-        oct[TO_PUSH] = 0.5f * sink + (to == TO_PUSH ? 1.8f * lfo : 0.0f);
-        oct[TO_LENGTH] = (l ? 1.7f : 0.9f) * melt + (to == TO_LENGTH ? 1.8f * lfo : 0.0f);
+        /* the four dials, on what every voice has: a tone, a push, a length. (The kick keeps most of its edge: under water its DROP was not heard) */
+        oct[TO_TONE] = -1.5f * sink * (l ? 1.0f : 0.3f) - 0.4f * (far > 0.0f ? far : 0.0f) + (to == TO_TONE ? 2.2f * lfo : 0.0f);
+        oct[TO_PUSH] = 0.5f * sink + 1.3f * aim[A_PUSH] + (to == TO_PUSH ? 1.8f * lfo : 0.0f);
+        oct[TO_LENGTH] = (l ? 1.7f : 0.9f) * melt + (l == KL_VOICE || l == KL_METAL ? 1.3f * aim[A_RING] : 0.0f) + (to == TO_LENGTH ? 1.8f * lfo : 0.0f);
         if (to == TO_PITCH)
             st = 12.0f * lfo;
+        if (l && aim[A_WARP] > 0.0f)     /* each at its own pace, some two seconds round */
+            st += 1.1f * aim[A_WARP] * p_sin(c->ctl * (1500000u + 190000u * (uint32_t)l) + ((uint32_t)l << 29));
         if (d->kin < 0 && w > 0.0f) {    /* no relative: it leans on its own tone and length */
             oct[TO_TONE] += 1.1f * w;
             oct[TO_LENGTH] -= 0.8f * w;
@@ -965,7 +997,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
                 }
             }
             if (!l && i == KK_DRIVE)     /* the floor is never a bare sine: a few overtones, so that a small speaker has its note too */
-                v = 18.0f + (v - 10.0f) * (62.0f / 70.0f);
+                v = 18.0f + (v - 10.0f) * (62.0f / 70.0f) + 8.0f * (heavy > 0.0f ? heavy : 0.0f);
             v = reach(k->voice, i, v, (float)k->v[i]);
             n->v[i] = fresh || i == by_hits ? v : n->v[i] + 0.12f * (v - n->v[i]);
         }
@@ -1013,14 +1045,20 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             lev *= l ? p_clamp(1.0f + lfo, 0.0f, 2.0f) : p_clamp(1.0f + 0.8f * lfo, 0.0f, 1.4f);
         more = crowd > 0.0f ? 1.0f + 0.45f * crowd : l >= KL_METAL ? 1.0f + 0.8f * crowd : 1.0f;
         lev *= (l > KL_LOW ? more : 1.0f) * (k->voice == KV_METAL ? 1.6f : 1.0f);   /* (the pipes: the hit, now that it is what is heard) */
-        lev *= far > 0.0f ? 1.0f - (l ? 0.45f : 0.25f) * far : 1.0f - (l > KL_LOW ? 0.55f : 0.1f) * far;   /* near: the small sounds come up */
+        if (l <= KL_LOW)
+            lev *= p_exp2((l ? 0.4f : 0.3f) * heavy);
+        else
+            lev *= p_exp2(1.5f * aim[A_DUST + l - KL_DUST] - (melt > 0.0f && l != KL_VOICE ? 0.6f * melt : 0.0f));   /* (what gets longer gets no louder) */
+        lev *= far > 0.0f ? 1.0f - (l > KL_LOW ? 0.45f : l ? 0.15f : 0.08f) * far : 1.0f - (l > KL_LOW ? 0.55f : 0.1f) * far;   /* near: the small sounds come up */
         plain = UP[l] * (k->voice == KV_METAL ? 1.6f : 1.0f);
         c->loud[l] = p_clamp(70.0f * p_sqrt(lev / plain), (float)SK_PAR[P_LEVEL + l].lo, (float)SK_PAR[P_LEVEL + l].hi);
         if (l == mine)
             c->live[F_LEVEL] = c->loud[l];
-        n->send = p_exp2(1.8f * far + 0.9f * melt) * (1.0f + 2.2f * h[3] + 2.5f * h[7]);
+        n->send = p_exp2(1.8f * far + 0.9f * melt + 1.2f * aim[A_ECHO]) * (1.0f + 2.2f * h[3] + 2.5f * h[7]);
         if (c->alone ? c->alone != l + 1 : c->mute >> l & 1)
             lev = 0.0f;
+        if (!c->alone)
+            lev *= 1.0f - p_clamp(DUCK[l][0] + DUCK[l][1] * aim[A_PUMP], 0.0f, 0.97f) * b->duck;
         lev *= l ? (1.0f - h[1]) * (1.0f - 0.45f * h[3]) : 1.0f - h[0];
         n->level = lev;
     }
@@ -1031,18 +1069,18 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     c->walls[2] = lid;
     c->walls[3] = p_clamp((float)c->hand.ring + 30.0f * h[2], 0.0f, 100.0f);
     b->lid = lid_of(lid);
-    b->lid_q = 0.6f * p_exp2(0.03f * (float)c->hand.ring + 0.9f * h[2]);
+    b->lid_q = 0.6f * p_exp2(0.03f * (float)c->hand.ring + 0.7f * aim[A_RING] + 0.9f * h[2]);
     room = (float)c->hand.room * p_exp2(0.8f * melt) + 34.0f * far;
     room = p_clamp(room, 0.0f, 100.0f);
     room += (h[3] > h[7] ? h[3] : h[7]) * (100.0f - room);
     b->room += 0.05f * (0.01f * room - b->room);
     c->walls[0] = room;
-    room = p_clamp((float)c->hand.echo + 14.0f * melt, 0.0f, 98.0f);
+    room = p_clamp((float)c->hand.echo + 14.0f * melt + 34.0f * aim[A_ECHO], 0.0f, 98.0f);
     room += h[7] * (100.0f - room);
     c->walls[1] = room;
     b->again = (float)(int)(0.85f * room) * 0.01f;   /* (in steps: its corner is worked out again at each) */
-    b->swing = 0.01f * (float)c->hand.swing;
-    b->key = (float)c->hand.key;
+    b->swing = 0.01f * p_clamp((float)c->hand.swing + 20.0f * aim[A_SWING], 0.0f, 45.0f);
+    b->key = (float)(c->hand.key + (int)(100.0f * aim[A_KEY] + (aim[A_KEY] < 0.0f ? -0.5f : 0.5f)));   /* (whole semitones) */
     b->loop_n = c->held & 16u ? 2u : c->held & 32u ? 4u : 0u;
     room = melt + 0.6f * far;            /* the tiles, only when they have moved: it is a dear sum */
     if (room - c->walls_was > 0.02f || room - c->walls_was < -0.02f) {
@@ -1168,11 +1206,11 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
         c->b.lane[i].hold_gain = 1;
     for (i = 0; i < SK_DEEP; i++)
         c->p[i] = SK_PAR[i].def;
-    for (i = 0; i < 4; i++)
-        c->dial[i] = 50.0f;
     c->tape_speed = 2;
     c->state = ST_ROAMS;
     land(c, 0);
+    for (i = 0; i < 4; i++)
+        c->dial[i] = (float)c->p[i];
     c->b.bpm = (float)c->hand.bpm;
     c->bpm_to = 0.0f;
     hear(c);

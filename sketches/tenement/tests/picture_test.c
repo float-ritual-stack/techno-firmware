@@ -188,23 +188,23 @@ int main(void)
     tn_do(&c, O_EVENT, EV_REC, 0);
     go(200);
     for (i = 0; i < 40; i++) {
-        tn_do(&c, O_DIAL, P_MELT, 50 + i);
+        tn_do(&c, O_DIAL, P_BIG2, 50 + i);
         go(12);
     }
     tn_do(&c, O_EVENT, EV_REC, 0);
-    check(c.looped == 1 << P_MELT, "a loop is only of the dial the hand was on");
+    check(c.looped == 1 << P_BIG2, "a loop is only of the dial the hand was on");
     for (most = 0.0f, least = 100.0f, i = 0; i < 6000; i++) {
         go(1);
-        most = c.dial[P_MELT] > most ? c.dial[P_MELT] : most;
-        least = c.dial[P_MELT] < least ? c.dial[P_MELT] : least;
+        most = c.dial[P_BIG2] > most ? c.dial[P_BIG2] : most;
+        least = c.dial[P_BIG2] < least ? c.dial[P_BIG2] : least;
     }
     check(most > 80.0f && least < 60.0f, "and it goes round");
     tn_do(&c, O_EVENT, EV_TAB, 0);
     go(400);
     for (most = 0.0f, i = 0; i < 2000; i++) {
-        float a = c.dial[P_MELT];
+        float a = c.dial[P_BIG2];
         go(1);
-        a = c.dial[P_MELT] - a;
+        a = c.dial[P_BIG2] - a;
         a = a < 0.0f ? -a : a;
         most = a > most ? a : most;
     }
@@ -259,6 +259,9 @@ int main(void)
             tn_do(&c, O_FIELD, F_SHAPE, SH_SINE);
             tn_do(&c, O_FIELD, F_TO, at);
             tn_do(&c, O_FIELD, F_DEPTH, 100);
+            for (n = 0; n < 4; n++)      /* (the scene's dials out of it, and the kick: they move sounds too) */
+                tn_do(&c, O_DIAL, P_BIG + n, 50);
+            tn_do(&c, O_ALONE, l, 0);
             ok &= tn_field(&c.hand.s[l], F_TO) == at;
             go(60);
             for (n = 0; n < 1200; n++) {   /* (some bars: what is read as a hit begins has a new place with each) */
@@ -350,6 +353,22 @@ int main(void)
             if (n == F_LEVEL)
                 check(ok, i ? "every dial of the kick is heard on a small speaker: NIGHT WALK" : "every dial of the kick is heard on a small speaker: HEARTBEAT");
         }
+    for (ok = 1, i = 0; i < TN_SCENES * TN_TAKES; i++) {   /* every take puts the scene's own four dials where it wants them; two taps and undo go back there */
+        fresh();
+        tn_do(&c, O_EVENT, EV_TAB, 0);
+        tn_do(&c, O_TAKE, i, 0);
+        go(4000);
+        ok &= c.hand.name == i;
+        for (n = 0; n < 4; n++) {
+            int at = c.hand.big[n];
+            ok &= c.p[P_BIG + n] == at && TN_BIG[i / TN_TAKES][n].name && at > 0 && at < 100;
+            tn_do(&c, O_DIAL, P_BIG + n, 100 - at / 2);
+            ok &= c.p[P_BIG + n] != at;
+            tn_do(&c, O_MIDDLE, P_BIG + n, 0);
+            ok &= c.p[P_BIG + n] == at;
+        }
+    }
+    check(ok, "every take starts its scene's four dials where it wants them, and they find their way back");
     check(!broken, "and no sample anywhere was broken");
     printf(bad ? "the machine: %d FAILED\n" : "the machine: ok\n", bad);
     return bad != 0;

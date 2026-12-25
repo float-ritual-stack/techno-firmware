@@ -35,15 +35,25 @@ const mode = async (m) => { await page.tap(`#modes button:nth-child(${m + 1})`);
 const where = () => text("#state span");
 
 let s = await S();
+const opened = Math.round(s[48]);
 check(await where() === "Roams", `it opens in Generative, moving by itself (${await where()})`);
 { await page.tap("#cells button:nth-child(2)"); await wait(200); const a = await S(); await page.tap("#cells button:nth-child(2)"); await wait(200); const b = await S(); check(a[4] === 2 && b[4] === 0, "a tap on a sound: off, and back"); }
 { await touch("touchStart", [await at("#cells button:nth-child(5)")]); await wait(600); await touch("touchEnd", []); await wait(200); const a = await S(), seenIt = await text("#solo"); await page.tap("#cells button:nth-child(2)"); await wait(200); const b = await S(); check(a[5] === 5 && /metal/i.test(seenIt) && b[5] === 0 && b[4] === 0, `press and stay: solo, and it stays (${seenIt}); a tap: all back, none of them off`); }
 { await drag("#gen .dial:nth-child(1)", [.5, .5], [.95, .5]); const b = await S(); check(b[26] > s[26] + 20, `LEAN by a drag (${s[26]} to ${b[26]})`); }
 { await page.tap("#now"); await wait(5000); await shot("1-generative"); const n = await S(); let moved = 0; for (let l = 0; l < 6; l++) for (let k = 8; k < 16; k++) moved += Math.abs(L(n, l, k) - L(s, l, k)) > 1; check(moved > 3, `left alone, the sounds move: ${moved} of 48 values`); }
 { await page.tap("#stay"); await wait(300); check(await where() === "Rests" && await page.isVisible("#tab"), "stay like this: Coffee table, at rest"); const a = await S(); await wait(2500); const b = await S(); let moved = 0; for (let l = 0; l < 6; l++) moved += L(a, l, 0) !== L(b, l, 0) || L(a, l, 8) !== L(b, l, 8); check(!moved, "and nothing moves by itself now"); }
-for (let k = 0; k < 4; k++) { const a = await S(); await drag(`#tab .band:nth-child(${k + 1})`, [.5, .5], [k & 1 ? .2 : .8, .5]); const b = await S(); check(Math.abs(b[18 + k] - a[18 + k]) > 15, `big dial ${k + 1} (${Math.round(a[18 + k])} to ${Math.round(b[18 + k])})`); }
+let starts = (await S()).slice(48, 52).map(Math.round);
+for (let k = 0; k < 4; k++) { const a = await S(); await drag(`#tab .band:nth-child(${k + 2})`, [.5, .5], [k & 1 ? .2 : .8, .5]); const b = await S(); check(Math.abs(b[18 + k] - a[18 + k]) > 15, `big dial ${k + 1} (${Math.round(a[18 + k])} to ${Math.round(b[18 + k])})`); }
 await shot("2-coffee-table");
-{ const p = await at("#tab .band:nth-child(1)"); for (let k = 0; k < 2; k++) { await touch("touchStart", [p]); await wait(40); await touch("touchEnd", []); await wait(80); } await wait(400); check(Math.round((await S())[18]) === 50, "two taps: the middle"); }
+{ const p = await at("#tab .band:nth-child(2)"); for (let k = 0; k < 2; k++) { await touch("touchStart", [p]); await wait(40); await touch("touchEnd", []); await wait(80); } await wait(400); check(Math.abs((await S())[48] - starts[0]) < 1, `two taps: back where it starts (${starts[0]})`); }
+{ const a = await S(); await drag("#grip", [.7, .7], [.4, .3]); const b = await S(), went = [0, 1, 2, 3].filter((k) => Math.abs(b[48 + k] - a[48 + k]) > 10); check(went.length === 2, `a finger on the place itself turns two of them (${went.map((k) => k + 1).join(" and ")})`); }
+{ const names = new Set(), looks = new Set(), first = (await S())[8] >> 2;
+  for (let s = 0; s < 8; s++) {
+    for (const n of (await page.locator("#tab .band .big").allTextContents())) names.add(n);
+    looks.add(await page.evaluate(() => { const c = document.getElementById("c"), t = document.createElement("canvas"); t.width = t.height = 6; const g = t.getContext("2d", { willReadFrequently: true }); g.drawImage(c, 0, 0, c.width, c.height * .5, 0, 0, 6, 6); return [...g.getImageData(0, 0, 6, 6).data].map((v) => v >> 4).join(); }));
+    await shot(`2-place-${s + 1}`); await page.tap("#snext"); await wait(2600);
+  }
+  check(names.size === 32 && looks.size === 8 && (await S())[8] >> 2 === first, `eight places: ${names.size} dials with names of their own, ${looks.size} pictures`); starts = (await S()).slice(48, 52).map(Math.round); }
 await mode(2); check(await where() === "Listens", "Noodle");
 await page.tap("#lanes button:nth-child(4)"); await wait(250);
 check((await S())[2] === 3, "a sound picked");
@@ -109,7 +119,7 @@ await mode(3); check(await where() === "Open", "Performance");
   check((a[11] & 3) === 0 && (a[11] & 12) === 12 && Math.hypot(a[18] - was[18], a[19] - was[19]) < 14, `a tap in a pad's corner: it stays where it was, the other goes on (${[18, 19].map((k) => `${Math.round(was[k])} to ${Math.round(a[k])}`)})`);
   await touch("touchStart", [await at(".pad:nth-child(1)", .06, .94)]); const way = []; for (let k = 0; k < 9; k++) { way.push(Math.round((await S())[18])); await wait(70); } await touch("touchEnd", []); await wait(300);
   check(way.some((v) => v > 12 && v < a[18] - 8) && way.at(-1) < 8, `a finger that stays: the dot comes to it, it doesn't jump (${way.join(" ")})`);
-  await wait(500); await tap(); await wait(90); await tap(); await wait(400); const b = await S(); check(Math.round(b[18]) === 50 && Math.round(b[19]) === 50, "two taps: both dials back in the middle"); }
+  await wait(500); await tap(); await wait(90); await tap(); await wait(400); const b = await S(); check(Math.abs(b[48] - starts[0]) < 2 && Math.abs(b[49] - starts[1]) < 2, `two taps: both dials back where they start (${Math.round(b[48])}, ${Math.round(b[49])})`); }
 await page.tap("#speeds .key:nth-child(4)"); await wait(300); check((await S())[11] === 0, "loops off");
 { const was = await text("#title"); await page.tap("#snext"); await wait(1500); const a = await S(), t = await text("#title"); await page.tap("#takes button:nth-child(3)"); await wait(1500); const b = await S(); check(t !== was && b[8] === a[8] + 2, `the next scene, ${t}, and its third take`); }
 await page.tap("#title"); await wait(200); check(await page.locator(".room button").count() === 32, "all 32 takes on one sheet"); await shot("7-scenes"); await page.tap("#sheet header button");
@@ -117,9 +127,9 @@ await page.tap("#state"); await wait(200); const been = await page.locator(".was
 await page.tap("#song"); await wait(200); { const a = await S(); await drag("#sheet .dials:nth-of-type(4) .dial:nth-child(1)", [.5, .5], [.8, .5]); const b = await S(); check(b[13] > a[13], `the tempo (${Math.round(a[13])} to ${Math.round(b[13])})`); } await shot("9-sound"); await page.tap("#sheet header button");
 { await wait(800); const [rms, peak] = await page.evaluate(() => level()); check(rms > .01 && peak <= 1, `it sounds (rms ${rms.toFixed(3)}, peak ${peak.toFixed(2)})`); }
 { await page.tap("#stop"); await wait(3500); const [r] = await page.evaluate(() => level()); check(r < .003, `pause: quiet (${r.toFixed(5)})`); await page.tap("#stop"); await wait(300); }
-{ await wait(1300); const a = await S(); await page.reload(); await page.waitForFunction(() => document.querySelector("#title")?.textContent); await wait(300); const said = await text("#anew"); await shot("0-start"); await go(); const z = await S(), at_ = await where(); check(z[8] === 0 && Math.round(z[48]) === 50 && at_ === "Roams" && z[40] === a[40], `a reload opens clean, in Generative, with what was kept (${a[40]} envelopes, ${z[40]})`);
+{ await wait(1300); const a = await S(); await page.reload(); await page.waitForFunction(() => document.querySelector("#title")?.textContent); await wait(300); const said = await text("#anew"); await shot("0-start"); await go(); const z = await S(), at_ = await where(); check(z[8] === 0 && Math.round(z[48]) === opened && at_ === "Roams" && z[40] === a[40], `a reload opens clean, in Generative, with what was kept (${a[40]} envelopes, ${z[40]})`);
   await page.reload(); await page.waitForFunction(() => document.querySelector("#title")?.textContent); await wait(300); await page.tap("#anew"); await page.waitForFunction(() => window.seen?.st && document.getElementById("start").hidden, null, { timeout: 15000 }); await wait(500); const b = await S(); check(/left off/.test(said) && a[8] === b[8] && a[13] === b[13] && a[48] === b[48], `or where it was left: "${said}"`);
-  await page.tap("#fresh"); await wait(1200); const c = await S(); check(c[8] === 0 && Math.round(c[18]) === 50 && c[40] === a[40], "Fresh: a clean slate, and what was kept is still there"); await page.tap("#undo"); await wait(1200); const d = await S(); check(d[8] === a[8] && Math.round(d[18]) === Math.round(a[18]), "Undo brings yours back"); }
+  await page.tap("#fresh"); await wait(1200); const c = await S(); check(c[8] === 0 && Math.round(c[48]) === opened && c[40] === a[40], "Fresh: a clean slate, and what was kept is still there"); await page.tap("#undo"); await wait(1200); const d = await S(); check(d[8] === a[8] && Math.round(d[18]) === Math.round(a[18]), "Undo brings yours back"); }
 { let n = 0; for (const m of [0, 1, 2, 3]) { await mode(m); n += await page.evaluate(() => [...document.querySelectorAll("button, .dial b")].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1).length); } check(!n, `no word is cut (${n})`); }
 { // just the picture
   await mode(0); await page.tap("#look"); await wait(600);
@@ -129,6 +139,15 @@ await page.tap("#song"); await wait(200); { const a = await S(); await drag("#sh
   await touch("touchStart", [{ x: 200, y: 300 }]); await touch("touchEnd", []); await wait(300); check(await page.isVisible("#modes") && await page.isHidden("#back"), "a tap anywhere: the rest is back"); await shot("9-back");
   await touch("touchStart", [await at("#cells button:nth-child(1)")]); await wait(600); await touch("touchEnd", []); await wait(200); await page.tap("#look"); await wait(500); await shot("9-picture-solo"); await touch("touchStart", [{ x: 200, y: 300 }]); await touch("touchEnd", []); await wait(300); check((await S())[5] === 1, "one alone has all of it; the tap that ends the picture touches nothing else"); await page.tap("#solo"); await wait(200);
 }
+{ // six sounds, six pictures: each its own, each of its eight values to be seen in it, and all six drawn well inside a frame
+  const r = await page.evaluate(async () => {
+    const { figure } = await import("./figures.js"), c = Object.assign(document.createElement("canvas"), { width: 160, height: 160 }), g = c.getContext("2d", { willReadFrequently: true });
+    const draw = (l, v) => { g.clearRect(0, 0, 160, 160); figure(g, l, { v, lit: .3, now: 5000, n: 3, since: 200, rx: 74, ry: 74, big: false, u: 1 }, 80, 80, [230, 120, 80], 1); return g.getImageData(0, 0, 160, 160).data.filter((_, k) => (k & 3) === 3); };
+    const far = (a, b) => { let n = 0; for (let k = 0; k < a.length; k++) n += Math.abs(a[k] - b[k]) > 40; return n; }, half = Array(8).fill(.5), base = [0, 1, 2, 3, 4, 5].map((l) => draw(l, half)), dials = [], pairs = [];
+    for (let l = 0; l < 6; l++) { for (let k = 0; k < 8; k++) dials.push(far(draw(l, half.map((v, i) => i === k ? .1 : v)), draw(l, half.map((v, i) => i === k ? .9 : v)))); for (let m = 0; m < l; m++) pairs.push(far(base[l], base[m])); }
+    const t = performance.now(); for (let k = 0; k < 40; k++) for (let l = 0; l < 6; l++) draw(l, half); return { dials, least: Math.min(...pairs), ms: (performance.now() - t) / 40 };
+  });
+  check(r.least > 2000 && Math.min(...r.dials) > 60, `six pictures: the two most alike differ in ${r.least} of 25600 points; the dial that shows least moves ${Math.min(...r.dials)}; all six drawn in ${r.ms.toFixed(1)} ms`); if (Math.min(...r.dials) <= 60) console.log(r.dials.join(" ")); }
 { const a = await page.locator("#fm").boundingBox(), to = await page.getAttribute("#fm", "href"); check(a.y < 60 && a.x + a.width < 390 && /sketch\/tenement/.test(to), "a link to the FM-1 version, at the top"); }
 check((await S())[16] === 0, "no bad samples"); check(!errors.length, `no errors ${errors.join("; ")}`);
 await browser.close();

@@ -91,8 +91,9 @@ PH_EXPORT const char *ph_text(int kind, int a, int b)
     case 7: s = TN_EVENT[a]; break;
     case 8: s = TN_MODE[a]; break;
     case 9: s = b ? TN_HOLD_SAY[a] : TN_HOLD[a]; break;
-    case 10: s = b ? SK_PAR[a].say : LABEL[a]; break;
-    case 11: s = ENDS[a][b]; break;
+    case 10: s = b ? says(a) : label(a); break;   /* (the first four are the scene's that plays) */
+    case 11: s = a > P_BIG4 ? "" : b ? big(a)->hi : big(a)->lo; break;
+    case 18: { const tn_big *q = &TN_BIG[(a >> 2) & 7][a & 3]; s = b == 0 ? q->name : b == 1 ? q->lo : b == 2 ? q->hi : q->say; break; }   /* (a: scene * 4 + dial) */
     case 12: s = label(D_FIELD + a); break;
     case 13: put_value(t, D_FIELD + a, dial(D_FIELD + a)); break;
     case 14: s = says(D_FIELD + a); break;

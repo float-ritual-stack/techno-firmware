@@ -1,0 +1,262 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* TENEMENT's coffee table: each scene is a place, and its four dials (dials.h) are things in it. The water rises, the thumb comes down, the
+ * door opens. What plays is in it too: the kick, the dust, the voice each light or shake something. app.c includes this after its own line()
+ * and ball(); the phone page has the same eight in pocket/tenement/worlds.js.
+ *   world(scene, v, y0, w, h): the four dials 0..1 as heard; the picture is w x h, its top at y0 of the canvas */
+#ifndef TN_WORLD_H
+#define TN_WORLD_H
+
+static const uint8_t ALSO[TN_SCENES][3] = { { 60, 150, 190 }, { 255, 70, 120 }, { 255, 206, 120 }, { 150, 110, 240 }, { 110, 130, 150 }, { 255, 90, 160 }, { 255, 120, 80 }, { 230, 150, 90 } };
+static uint16_t of_scene(const uint8_t *h, float a)   /* so much of a colour over the ground */
+{
+    a = p_clamp(a, 0.0f, 1.0f);
+    return RGB(10 + (int)(a * (float)(h[0] - 10)), 9 + (int)(a * (float)(h[1] - 9)), 13 + (int)(a * (float)(h[2] - 13)));
+}
+static float wv(float turns)             /* a sine, by turns; from -64 on */
+{
+    turns += 64.0f;
+    turns -= (float)(int)turns;
+    return p_sin((uint32_t)(turns * 4294967040.0f));
+}
+static float by_chance(int a, int b)     /* 0..1, always the same for the same two */
+{
+    uint32_t h = ((uint32_t)a * 374761393u) ^ ((uint32_t)b * 668265263u + 1013904223u);
+    h = (h ^ h >> 13) * 1274126177u;
+    return (float)((h ^ h >> 16) & 4095u) * (1.0f / 4096.0f);
+}
+static void curve(float *was, int first, float x, float y, int w, uint16_t c)
+{
+    if (!first)
+        line((int32_t)was[0], (int32_t)was[1], (int32_t)x, (int32_t)y, w, c);
+    was[0] = x;
+    was[1] = y;
+}
+
+static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t high)
+{
+    const uint8_t *A = TN_HUE[scene], *B = ALSO[scene];
+    float w = (float)wide, h = (float)high, y0 = (float)top, t = (float)(plat_ms() & 0x3FFFFFu) * 0.001f, kick = lit_of(KL_FLOOR), low = lit_of(KL_LOW),
+          dust = lit_of(KL_DUST), voice = lit_of(KL_VOICE), metal = lit_of(KL_METAL), air = lit_of(KL_AIR), x, y, r, a, was[2] = { 0.0f, 0.0f };
+    int i, k, n;
+#define BAR(X, Y, W, H, C) cv_rect((int32_t)(X), (int32_t)(Y), (int32_t)(W) < 1 ? 1 : (int32_t)(W), (int32_t)(H) < 1 ? 1 : (int32_t)(H), C)
+    switch (scene) {
+    case 0: {                            /* TIDE: where the water stands. DRIPS fall in it, PULL drags it about, FOG lies on it */
+        float sea = y0 + h * (0.9f - 0.68f * v[0]);
+        r = h * (0.17f + 0.02f * air);
+        ball((int32_t)(w * 0.68f), (int32_t)(y0 + h * 0.3f), (int32_t)r, of_scene(A, (1.0f - 0.75f * v[3]) * (0.75f + 0.25f * voice)));
+        BAR(0, sea, w, y0 + h - sea, of_scene(B, 0.1f));
+        for (k = 0, y = sea; y < y0 + h; k++, y += 7.0f + 0.4f * (float)k)
+            for (i = 0; i < 12; i++) {
+                a = wv(0.13f * (float)k + 0.09f * (float)i + t * (0.05f + 0.16f * v[2]));
+                x = w * ((float)i + 0.5f * (float)(k & 1)) / 12.0f + 22.0f * v[2] * (wv(0.07f * (float)k - t * 0.11f) + kick * (0.5f - (float)i / 12.0f) * 2.0f);
+                n = x > w * 0.68f - r && x < w * 0.68f + r;
+                BAR(x, y + 2.0f * a, 6.0f + 7.0f * (a + 1.0f), 2, of_scene(n ? A : B, 0.3f + 0.35f * a * a + 0.35f * (n ? voice : low)));
+            }
+        n = 1 + (int)(9.0f * v[1]);
+        for (i = 0; i < n; i++) {
+            a = t * (0.35f + 0.25f * by_chance(i, 3)) + by_chance(i, 1);
+            k = (int)a;
+            a -= (float)k;
+            x = w * (0.06f + 0.88f * by_chance(i, k));
+            if (a < 0.6f)
+                BAR(x, y0 + (sea - y0) * a * a * 2.78f, 2, 7, of_scene(A, 0.9f));
+            else {
+                r = 34.0f * (a - 0.6f) * 2.5f;
+                for (k = 0; k < 10; k++)
+                    BAR(x + r * wv(0.1f * (float)k), sea + 5.0f + 0.3f * r * wv(0.1f * (float)k + 0.25f), 3, 1, of_scene(A, 1.0f - (a - 0.6f) * 2.5f));
+            }
+        }
+        for (k = 0; k < (int)(13.0f * v[3]); k++) {
+            y = y0 + h * (0.12f + 0.06f * (float)k);
+            for (i = 0; i < 15; i++)
+                BAR(w * (float)i / 15.0f + 9.0f * wv(0.17f * (float)k + t * 0.03f), y, 9 + (k * 5 + i * 3) % 7, 2, of_scene(A, 0.2f + 0.18f * v[3]));
+        }
+        break;
+    }
+    case 1: {                            /* LINES: how many. BEND, EDGE: from a sine to a razor. GAP: what is missing in the middle */
+        float each;
+        n = 2 + (int)(13.0f * v[0] + 0.5f);
+        each = h / (float)n;
+        for (k = 0; k < n; k++) {
+            float lit = k % 5 == 0 ? kick : k % 5 == 1 ? low : k % 5 == 2 ? voice : k % 5 == 3 ? metal : air, high_ = each * (0.12f + 0.3f * v[1] + 0.6f * lit);
+            for (i = 0; i <= 48; i++) {
+                float u = (float)i / 48.0f, off = u < 0.5f ? 0.5f - u : u - 0.5f;
+                a = wv(u * (1.0f + 5.0f * v[1] + 0.22f * (float)k * v[1]) + t * (0.12f + 0.03f * (float)k) + 0.09f * (float)k);
+                a = p_clamp(a * (1.0f + 9.0f * v[2] * v[2]), -1.0f, 1.0f);
+                y = y0 + each * ((float)k + 0.5f) + high_ * a;
+                if (off < 0.3f * v[3] * (1.0f - 0.35f * kick)) {
+                    was[0] = u * w;
+                    was[1] = y;
+                } else
+                    curve(was, i == 0, u * w, y, 1 + (lit > 0.5f), of_scene(k % 3 == 2 ? B : A, 0.35f + 0.65f * lit));
+            }
+        }
+        break;
+    }
+    case 2: {                            /* HEAT: the air shakes. SWEAT runs down, PIPES bang, a DOOR opens on the right */
+        float open = w * 0.34f * v[3];
+        BAR(w - open, y0 + h * 0.12f, open, h * 0.88f, of_scene(B, 0.35f + 0.5f * v[3]));
+        for (k = 0; k < 5 && open > 4.0f; k++)
+            line((int32_t)(w - open), (int32_t)(y0 + h - 1.0f), (int32_t)(w - open - (12.0f + 22.0f * (float)k) * v[3]), (int32_t)(y0 + h * 0.99f - 3.0f * (float)k), 2, of_scene(B, 0.4f));
+        n = 1 + (int)(6.0f * v[2] + 0.5f);
+        for (k = 0; k < n; k++) {
+            float at = (w - open) * ((float)k + 0.5f) / (float)n, hit = metal * (by_chance(k, core.b.lane[KL_METAL].hits) > 0.45f ? 1.0f : 0.25f), fat = 7.0f + 5.0f * by_chance(k, 9);
+            for (i = 0; i < 16; i++) {
+                x = at + (1.0f + 11.0f * v[0]) * wv(0.09f * (float)i - t * (0.5f + 0.5f * v[0]) + 0.3f * (float)k) * (0.4f + 0.6f * kick) + 5.0f * hit * wv(t * 9.0f);
+                BAR(x - fat, y0 + h * (float)i / 16.0f, 2.0f * fat, h / 16.0f + 1.0f, of_scene(A, 0.16f + 0.1f * v[0] + 0.5f * hit));
+                BAR(x - 0.5f * fat, y0 + h * (float)i / 16.0f, 2, h / 16.0f + 1.0f, of_scene(A, 0.6f + 0.4f * hit));
+            }
+            BAR(at - fat - 3.0f, y0 + h * (0.2f + 0.5f * by_chance(k, 2)), 2.0f * fat + 6.0f, 5, of_scene(A, 0.55f));
+        }
+        for (i = 0; i < 2 + (int)(34.0f * v[1]); i++) {
+            a = t * (0.1f + 0.25f * by_chance(i, 4)) + by_chance(i, 5);
+            k = (int)a;
+            a -= (float)k;
+            BAR(w * by_chance(i, k), y0 + h * a, 2, 4.0f + 12.0f * by_chance(i, 6) * v[1], of_scene(B, 0.55f + 0.45f * voice));
+        }
+        break;
+    }
+    case 3: {                            /* a record: the THUMB on it, FLUFF, how WARPed it is, and a GROOVE that slips */
+        float cx = w * 0.5f, cy = y0 + h * 0.52f, big_ = h * (w > 1.6f * h ? 0.9f : 0.5f), turn = t * (0.55f - 0.42f * v[0]);
+        for (k = 0; k < 8; k++) {
+            r = big_ * (1.0f - 0.1f * (float)k);
+            for (i = 0; i <= 32; i++) {
+                float u = (float)i / 32.0f, s = wv(u), c = wv(u + 0.25f), away = u > 0.5f ? 1.0f - u : u;
+                a = r * (1.0f + 0.09f * v[3] * wv(5.0f * u + turn + 0.13f * (float)k) * (k & 1 ? 1.0f : -1.0f)) * (1.0f - (0.06f + 0.3f * v[0]) * p_exp2(-90.0f * away * away));
+                x = cx + a * c;
+                y = cy + a * s * 0.5f + h * 0.17f * v[2] * wv(u + turn);
+                curve(was, i == 0, x, y, k == (int)(core.b.step & 7u) && low > 0.2f ? 2 : 1, of_scene(k > 5 ? B : A, 0.24f + 0.09f * (float)(k & 1) + 0.6f * (k == (int)(core.b.step & 7u) ? voice : 0.25f * kick)));
+            }
+        }
+        for (i = 0; i < (int)(90.0f * v[1]); i++) {
+            a = by_chance(i, 1) + turn;
+            r = big_ * (0.25f + 0.75f * by_chance(i, 2));
+            BAR(cx + r * wv(a + 0.25f), cy + 0.5f * r * wv(a) + h * 0.17f * v[2] * wv(a + turn), 1.0f + 2.0f * dust, 1.0f + 2.0f * dust, of_scene(B, 0.6f + 0.4f * dust));
+        }
+        ball((int32_t)cx, (int32_t)cy, 3 + (int32_t)(5.0f * kick), of_scene(A, 1.0f));
+        r = h * (0.08f + 0.07f * v[0]);
+        x = cx + big_ * (0.98f - 0.3f * v[0]);
+        y = cy - h * 0.5f * (1.0f - v[0]) + h * 0.17f * v[2] * wv(turn);
+        for (i = 0; i < 9; i++)
+            ball((int32_t)(x + (float)i * 6.0f), (int32_t)(y - (float)i * 5.0f), (int32_t)r, of_scene(A, i ? 0.42f : 0.62f + 0.3f * kick));
+        ball((int32_t)(x + 3.0f), (int32_t)(y - 2.0f), (int32_t)(r * 0.6f), of_scene(A, 0.95f));
+        break;
+    }
+    case 4: {                            /* a corridor: WEIGHT on the ceiling, SLABS along it, a HATCH at its end, and how long the HALL is */
+        float cx = w * (0.5f + 0.03f * wv(t * 0.05f)), cy = y0 + h * (0.5f + 0.16f * v[0]), end = 0.34f - 0.29f * v[3], roof;
+        n = 2 + (int)(9.0f * v[1] + 0.5f);
+        for (k = 0; k < n; k++) {
+            a = (float)k / (float)n;
+            r = 1.0f + (end - 1.0f) * (1.0f - (1.0f - a) * (1.0f - a));
+            roof = 0.5f * h * r * (1.0f - 0.55f * v[0]) * (1.0f - 0.12f * kick);
+            a = 0.8f - 0.62f * a + 0.5f * (k == (int)(core.b.step % (uint32_t)n) ? metal : 0.0f);
+            i = 2 + (int)(9.0f * r);
+            BAR(cx - 0.5f * w * r, cy - roof, w * r, (float)i * (1.0f + 1.6f * v[0]), of_scene(k & 1 ? B : A, a * (0.45f + 0.4f * kick)));   /* the lintel */
+            BAR(cx - 0.5f * w * r, cy - roof, i, roof + 0.5f * h * r, of_scene(k & 1 ? B : A, a * 0.55f));
+            BAR(cx + 0.5f * w * r - (float)i, cy - roof, i, roof + 0.5f * h * r, of_scene(k & 1 ? B : A, a * 0.7f));
+        }
+        for (k = 0; k < 4; k++)
+            line((int32_t)(k & 1 ? w - 1.0f : 0.0f), (int32_t)(k & 2 ? y0 + h - 1.0f : cy - 0.5f * h * (1.0f - 0.55f * v[0])), (int32_t)(cx + (k & 1 ? 0.5f : -0.5f) * w * end), (int32_t)(cy + (k & 2 ? 0.5f : -0.5f + 0.27f * v[0]) * h * end), 1, of_scene(B, 0.5f));
+        r = 0.42f * end;
+        BAR(cx - w * r, cy - h * r * 0.8f, 2.0f * w * r, 1.8f * h * r, of_scene(A, 0.12f));
+        BAR(cx - w * r * v[2], cy - h * r * 0.8f, 2.0f * w * r * v[2], 1.8f * h * r, of_scene(A, 0.6f + 0.4f * voice));
+        for (i = 0; i < (int)(7.0f * v[2]); i++)    /* what comes in through it */
+            BAR(cx - w * (r + 0.05f * (float)i), y0 + h - 3.0f - 4.0f * (float)(6 - i), 2.0f * w * (r + 0.05f * (float)i), 2, of_scene(A, 0.5f - 0.05f * (float)i));
+        break;
+    }
+    case 5: {                            /* a heap of BLOCKS that LIMPs, stretches like RUBBER, and SULKs */
+        static const uint8_t LANE_OF[5] = { KL_LOW, KL_VOICE, KL_DUST, KL_METAL, KL_AIR };
+        float foot = y0 + h * 0.96f, limp = core.b.step & 4u ? 1.0f : -1.0f, size = h * 0.2f;
+        n = 2 + (int)(13.0f * v[1] + 0.5f);
+        for (k = n - 1; k >= 0; k--) {
+            int col = k < 5 ? k : k < 9 ? k - 5 : k < 12 ? k - 9 : k < 14 ? k - 12 : 0, row = k < 5 ? 0 : k < 9 ? 1 : k < 12 ? 2 : k < 14 ? 3 : 4, many = 5 - row;
+            float hit = lit_of(LANE_OF[(col + 2 * row) % 5]), tall = size * (1.0f + (0.1f + 0.9f * v[2]) * hit) * (1.0f - 0.35f * v[3]), broad = w / 6.4f * (1.0f - 0.25f * v[2] * hit + 0.18f * v[3]);
+            float lean = (v[0] * 0.7f * (0.5f + 0.5f * kick) * limp + 0.12f * v[3]) * (float)(row + 1);
+            if (n < 5)
+                many = n;
+            x = w * 0.5f + ((float)col - 0.5f * (float)(many - 1)) * w / 5.6f;
+            y = foot - (float)row * size * (1.0f - 0.35f * v[3]);
+            for (i = 0; i < 8; i++)      /* leaning: slice by slice */
+                BAR(x - 0.5f * broad + lean * 6.0f * ((float)i + 1.0f) / 8.0f + lean * 5.0f * (float)row, y - tall * ((float)i + 1.0f) / 8.0f, broad, tall / 8.0f + 1.0f,
+                    of_scene((k * 7) % 3 ? A : B, (0.24f + 0.03f * (float)i + 0.6f * hit) * (1.0f - 0.45f * v[3])));
+            BAR(x - 0.5f * broad + lean * 6.0f + lean * 5.0f * (float)row, y - tall, broad, 2, of_scene(A, 0.95f - 0.4f * v[3]));
+        }
+        for (i = 0; i < (int)(10.0f * v[3]); i++)   /* its own weather */
+            BAR(w * 0.2f + w * 0.6f * by_chance(i, 1), y0 + h * 0.08f + (float)((int)(t * 40.0f + 90.0f * by_chance(i, 2)) % (int)(h * 0.4f)), 1, 6, of_scene(B, 0.6f));
+        break;
+    }
+    case 6: {                            /* a SWARM round a light, the last of the DUSK, a drum's SKIN, and how far AWAY it all is */
+        float near_ = 1.0f - 0.72f * v[3], land = y0 + h * (0.62f + 0.12f * v[3]);
+        for (k = 0; k < 9; k++) {
+            a = (1.0f - v[1]) * (0.12f + 0.085f * (float)k);
+            BAR(0, y0 + (land - y0) * (float)k / 9.0f, w, (land - y0) / 9.0f + 1.0f, of_scene(k > 5 ? B : A, 0.55f * a));
+        }
+        for (i = 0; i < 26; i++)
+            if (by_chance(i, 8) < v[1])
+                BAR(w * by_chance(i, 1), y0 + (land - y0) * by_chance(i, 2), 1 + (i & 1), 1 + (i & 1), of_scene(A, 0.35f + 0.5f * by_chance(i, (int)(t * 2.0f))));
+        BAR(0, land, w, y0 + h - land, of_scene(A, 0.07f));
+        for (i = 0; i < 20; i++) {       /* the trees over there */
+            a = h * 0.34f * near_ * (0.4f + 0.6f * by_chance(i, 5));
+            BAR(w * (float)i / 20.0f, land - a, w / 20.0f - 1.0f, a, of_scene(A, 0.02f + 0.05f * v[3]));
+        }
+        for (k = 0; k < 5; k++) {        /* the skin: rings that the voice sends out */
+            r = w * 0.42f * near_ * ((float)k + 1.0f) / 5.0f;
+            for (i = 0; i <= 20; i++) {
+                float u = (float)i / 20.0f;
+                curve(was, i == 0, w * 0.36f + r * wv(u + 0.25f), land + (y0 + h - land) * 0.55f + 0.26f * r * wv(u) + (1.0f + 8.0f * v[2]) * (0.25f + voice) * wv(0.24f * (float)k - t * 1.7f) * near_, 1, of_scene(k & 1 ? B : A, 0.25f + 0.35f * v[2] + 0.4f * voice));
+            }
+        }
+        x = w * 0.7f;
+        y = y0 + h * 0.34f;
+        ball((int32_t)x, (int32_t)y, (int32_t)(h * 0.09f * near_ + 2.0f + 2.0f * kick), of_scene(B, 0.9f));
+        n = 3 + (int)(75.0f * v[0]);
+        for (i = 0; i < n; i++) {
+            float speed = 0.2f + 0.5f * by_chance(i, 3);
+            r = h * near_ * (0.14f + 0.55f * by_chance(i, 4)) * (1.0f + 0.5f * dust * by_chance(i, 6));
+            BAR(x + 1.5f * r * wv(t * speed + by_chance(i, 1)), y + 0.7f * r * wv(t * speed * 1.37f + by_chance(i, 2)), 1.0f + 2.2f * near_ * (0.4f + dust), 1.0f + 2.2f * near_ * (0.4f + dust), of_scene(A, 0.6f + 0.4f * dust));
+        }
+        break;
+    }
+    default: {                           /* looking down the stairwell: how far it DROPs, the LEAK into it, STEAM coming up, and the earth that BURYs it */
+        float cx = w * 0.5f, cy = y0 + h * 0.54f, deep = 0.75f - 0.17f * v[2];
+        n = 3 + (int)(9.0f * v[2]);
+        for (k = 0, r = 1.0f; k < n; k++, r *= deep) {
+            float hx = 0.5f * w * r, hy = 0.5f * h * r, tw = 0.08f * v[2] * (float)k * wv(t * 0.06f);
+            float px[4] = { -hx, hx, hx, -hx }, py[4] = { -hy, -hy, hy, hy };
+            a = 0.75f - 0.55f * (float)k / (float)n + 0.5f * (k == (int)(core.b.step % (uint32_t)n) ? kick : 0.0f);
+            for (i = 0; i < 4; i++) {
+                float qx = px[(i + 1) & 3], qy = py[(i + 1) & 3];
+                int j;
+                line((int32_t)(cx + px[i] - tw * py[i]), (int32_t)(cy + py[i] + tw * px[i]), (int32_t)(cx + qx - tw * qy), (int32_t)(cy + qy + tw * qx), 1, of_scene(k & 1 ? B : A, a));
+                for (j = 1; j < 5; j++) {        /* its tiles, as far as the next landing */
+                    float mx = px[i] + (qx - px[i]) * (float)j / 5.0f, my = py[i] + (qy - py[i]) * (float)j / 5.0f;
+                    if (k < 4)
+                        line((int32_t)(cx + mx - tw * my), (int32_t)(cy + my + tw * mx), (int32_t)(cx + deep * (mx - tw * my)), (int32_t)(cy + deep * (my + tw * mx)), 1, of_scene(A, 0.4f * a + 0.3f * metal));
+                }
+            }
+        }
+        ball((int32_t)cx, (int32_t)cy, 2 + (int32_t)(6.0f * low), of_scene(B, 0.5f + 0.5f * low));
+        for (i = 0; i < 1 + (int)(15.0f * v[1]); i++) {   /* drops, away from you and down */
+            a = t * (0.45f + 0.3f * by_chance(i, 3)) + by_chance(i, 4);
+            k = (int)a;
+            a -= (float)k;
+            r = 1.0f - a;
+            x = by_chance(i, k) - 0.5f;
+            BAR(cx + w * x * r * r, cy - 0.5f * h * r * r, 1.0f + 4.0f * r, 2.0f + 8.0f * r, of_scene(A, 0.5f + 0.5f * voice));
+        }
+        for (i = 0; i < (int)(46.0f * v[0]); i++) {
+            a = t * (0.07f + 0.1f * by_chance(i, 7)) + by_chance(i, 8);
+            k = (int)a;
+            a -= (float)k;
+            r = 3.0f + 15.0f * a;
+            BAR(w * by_chance(i, k) + 12.0f * wv(a + by_chance(i, 9)) - r, y0 + h * (1.0f - a), 2.0f * r, 2, of_scene(A, (0.5f + 0.4f * air) * (1.0f - a)));
+        }
+        for (k = 0; k < (int)(10.0f * v[3] + 0.3f); k++)   /* the earth, in layers */
+            for (i = 0; i < 16; i++)
+                BAR(w * (float)i / 16.0f, y0 + 7.0f * (float)k + 2.0f * wv(0.11f * (float)i + 0.3f * (float)k), w / 16.0f - (float)((i + k) % 3), 6, of_scene(B, 0.2f + 0.05f * (float)(k % 3) + 0.12f * kick));
+        break;
+    }
+    }
+#undef BAR
+}
+#endif

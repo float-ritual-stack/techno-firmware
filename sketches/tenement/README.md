@@ -6,7 +6,7 @@ Which of the four you are in is one variable in one table, and it is always on t
 | Mode | What it is for | What moves by itself |
 | --- | --- | --- |
 | GENERATIVE | leave it on | each sound leans toward a relative made by the same generator and comes back; at a line of eight bars one is swapped. The kick never leaves |
-| COFFEE TABLE | four big dials, nothing else | nothing; left alone for 45 seconds, the dials wander a little |
+| COFFEE TABLE | the place the scene is, with four dials in it, other ones in every scene | nothing; left alone for 45 seconds, the dials wander a little |
 | NOODLE | one sound at a time: its voice, envelope, LFO, pattern | only its own LFO |
 | PERFORMANCE | keys that do something while they are held, and dials that go round | the loops you recorded |
 
@@ -48,3 +48,10 @@ NOCTURNAL and GNOMON, the cuts and phrases (through `parts/`); THUMP, the kick's
 SCAB, that it goes back to where it was by itself; OFFCUTS, that things are taken away as often as added.
 
 It saves at flash 0xC0000. Its phone version is `pocket/tenement/`, the same core.
+
+## The scenes' own four dials
+
+`dials.h`: every scene names its own four (LOW TIDE has TIDE, DRIPS, PULL and FOG; BUNKER has WEIGHT, SLABS, HATCH and HALL), says what is at
+their two ends, and what each end does to the sixteen things a big dial can move (`A_CROWD` to `A_AIR` in `core.h`). Every take starts them where it
+wants them (`START`), and undo, KEEP and two taps on the phone go back there. `world.h` draws the eight places; the phone's are in
+`pocket/tenement/worlds.js`. A dial there is something in the picture: the water, the thumb, the door.

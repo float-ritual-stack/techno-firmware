@@ -65,8 +65,8 @@ everything that chooses on the left, with the map of the states in sight, and th
 | Always there | The four modes. The scene: swipe or arrows, tap for all 32 takes. Its four takes. UNDO, FRESH, KEEP, the clock (everything that is off comes back), SOUND (levels, room, time) |
 | The word at the top right | Which state it is in; tap: the map of all of them, and where it has been |
 | The four corners beside it | Just the picture: the six sounds over the whole screen, or the one that is solo. A tap anywhere brings the rest back |
-| Generative | Tap a sound: off and back. Press and stay: solo, and it stays; a tap on any sound, or on `Solo` at the top, ends it. The dotted line is the relative it leans toward |
-| Coffee table | Drag anywhere across a band; two taps: its middle |
+| Generative | Tap a sound: off and back. Press and stay: solo, and it stays; a tap on any sound, or on `Solo` at the top, ends it. The dotted arc round it is how far it has come toward a relative, in that one's color |
+| Coffee table | The place the scene is (`tenement/worlds.js`), and its own four dials over its foot. Drag across a dial; two taps: back where it starts. Drag the place itself: two of the four |
 | Noodle | Pick a sound; drag its dot (two of the dials under it: tone and push, or fade and left, rate and depth, start and thin) or tap it to strike it. Its button again: solo. Voice, envelope, LFO, pattern: arrows or a swipe go through its presets, `>` to another kind, `+` keeps yours |
 | Performance | Draw in a pad and lift: it goes round. The dot comes to the finger in a third of a second, it doesn't jump. Tap: a loop stops and the dials stay where they are; two taps: both back in the middle. Eight keys, as many at once as there are fingers |
 | Keys on a computer | 1 to 4 modes, arrows scene and take, QWER ASDF the eight held keys, Z undo, V just the picture, space stop |
@@ -78,7 +78,7 @@ where it was set and shows a thin outline: how far it has been lately, and where
 Every phone page has a link to the toy's FM-1 page at its top, and `tools/way_back.py` puts a button to the phone page and to the coffee table at the
 top of the FM-1 page. SCAB's phone page is its own (`sketches/scab/page/`); `pocket/build.sh scab` and `pocket/publish.sh scab` take it from there.
 
-A sound's figure is drawn from its own eight values, so another preset is another shape. A key, a tape or a sound alone that no finger holds any more
+Each of the six sounds has a kind of picture of its own (`tenement/figures.js`), drawn from its own eight values, so another preset is another shape. A key, a tape or a sound alone that no finger holds any more
 lets go by itself (`loose`). The page finds the core's orders by number (`DO`, `EV`, `S`): change `core.h`'s list and those follow by hand;
 `tests/tenement.mjs` fails when they don't.
 

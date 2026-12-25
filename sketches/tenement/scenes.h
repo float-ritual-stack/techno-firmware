@@ -29,14 +29,14 @@ static const tn_room ROOM[TN_SCENES] = {
         { "SLACK", 0, 10, 56, 66, 58, 25, {
             { "SIMMER", "LEAN", 70, 0, 0, 0, 0, 0 }, { "DROWNED", "BY THE BEAT", 64, 0, W_BREATH, TO_TONE, -10, 0 },
             { "WET CLOTH", "HARDLY", 44, 0, 0, 0, 0, 20 }, { "TABLA", "SEVEN ROUND", 62, 0, W_DRUNK, TO_LEVEL, 0, 25 },
-            { "BIG DUCT", "ONCE", 72, 0, 0, 0, 0, 30 }, { "LONG NOTES", "SLOW TURN", 52, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
+            { "BIG DUCT", "ONCE", 54, 0, 0, 0, 0, 30 }, { "LONG NOTES", "SLOW TURN", 52, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
         { "MUD", -2, 14, 36, 55, 50, 34, {
             { "NIGHT WALK", "LIMP", 70, 0, 0, 0, 0, 0 }, { "SILT", "SHADOW", 90, 0, W_TIDE, TO_TONE, 10, 10 },
             { "LONG DROP", "ELEVEN", 62, 0, 0, 0, 0, 0 }, { "DRIP", "CALLING", 64, 0, W_STAIRS, TO_TONE, -20, 20 },
             { "LOCKER", "SIX", 66, E_PLUCK, 0, 0, -10, 0 }, { "GARBAGE BAGS", "ANSWER", 64, 0, 0, 0, -10, 0 } } },
         { "GULLS", 3, 4, 62, 72, 80, 15, {
             { "RED LINE", "HALF TIME", 74, 0, 0, 0, 0, 0 }, { "UNDERTOW", "HELD", 64, 0, W_TIDE, TO_TONE, 0, 0 },
-            { "BREATH", "FIVE", 46, 0, W_BREATH, TO_LEVEL, 0, 20 }, { "FAR SONG", "ONE, FAR OFF", 68, 0, 0, 0, 0, 20 },
+            { "BREATH", "FIVE", 34, 0, W_BREATH, TO_LEVEL, 0, 20 }, { "FAR SONG", "ONE, FAR OFF", 56, 0, 0, 0, 0, 20 },
             { "SPRINKLER", "THIRTEEN", 44, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "REACH", "SLOW TURN", 66, E_BREATH, 0, 0, 0, 0 } } } } },
     { 124, {
         { "ONE HEARTBEAT", 0, 0, 22, 50, 90, 10, {
@@ -62,12 +62,12 @@ static const tn_room ROOM[TN_SCENES] = {
             { "LOCKER", "THIRTEEN", 56, 0, 0, 0, 0, 0 }, { "THE AC", "ALL OF IT", 52, 0, W_TIDE, TO_TONE, 0, 0 } } },
         { "BOILER", 0, 7, 48, 64, 56, 30, {
             { "WAREHOUSE", "LEAN", 72, 0, 0, 0, 0, 0 }, { "ONE LINE", "SWEATBOX 1", 64, 0, W_BREATH, TO_PUSH, -12, 10 },
-            { "STEAM", "FIVE", 54, 0, W_BREATH, TO_LEVEL, 0, 0 }, { "DRIP", "DRIPPING 11", 60, 0, 0, 0, 0, 10 },
-            { "MAIN PIPE", "BACK OF IT", 62, 0, 0, 0, 0, 20 }, { "GARBAGE BAGS", "HALF A BAR", 60, 0, W_TIDE, TO_TONE, 0, 0 } } },
+            { "STEAM", "FIVE", 54, 0, W_BREATH, TO_LEVEL, 0, 0 }, { "DRIP", "DRIPPING 11", 48, 0, 0, 0, 0, 10 },
+            { "MAIN PIPE", "BACK OF IT", 42, 0, 0, 0, 0, 20 }, { "GARBAGE BAGS", "HALF A BAR", 60, 0, W_TIDE, TO_TONE, 0, 0 } } },
         { "LOADING DOCK", -3, 10, 54, 70, 66, 25, {
             { "SHYPHT", "DEMBOW", 70, 0, 0, 0, 0, 0 }, { "DROWNED", "BY THE BEAT", 60, 0, 0, 0, 0, 0 },
-            { "RIM", "SEVEN OF 16", 70, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "LOCKED BELL", "ONE, FAR OFF", 74, 0, 0, 0, 0, 40 },
-            { "BIG DUCT", "FACTORY", 58, 0, W_STAIRS, TO_TONE, 0, 0 }, { "THE AC", "UNDER THE KICK", 62, 0, 0, 0, 10, 0 } } },
+            { "RIM", "SEVEN OF 16", 70, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "LOCKED BELL", "ONE, FAR OFF", 62, 0, 0, 0, 0, 40 },
+            { "BIG DUCT", "FACTORY", 33, 0, W_STAIRS, TO_TONE, 0, 0 }, { "THE AC", "UNDER THE KICK", 62, 0, 0, 0, 10, 0 } } },
         { "LIGHTS UP", 5, 3, 34, 55, 86, 12, {
             { "WAREHOUSE", "FOUR", 72, 0, 0, 0, 0, 0 }, { "LATEX", "SHADOW", 92, 0, W_TIDE, TO_TONE, 0, -10 },
             { "HATS", "EVERY 16TH", 64, E_PLUCK, W_LIMP, TO_LEVEL, -10, 0 }, { "TABLA", "SKIN", 62, 0, 0, 0, 0, 0 },
@@ -76,7 +76,7 @@ static const tn_room ROOM[TN_SCENES] = {
         { "SIDE A", 0, 4, 34, 56, 66, 30, {
             { "RED LINE", "FOUR", 70, 0, 0, 0, 0, 0 }, { "RUN-OUT", "HELD", 62, 0, W_TIDE, TO_TONE, 0, 0 },
             { "SURFACE", "GHOSTS", 72, 0, 0, 0, 0, 0 }, { "LOCKED BELL", "SEVEN ROUND", 70, 0, W_DRUNK, TO_LEVEL, 0, 0 },
-            { "MAIN PIPE", "ONCE", 70, 0, 0, 0, 0, 0 }, { "SPECKS", "ALL OF IT", 92, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
+            { "MAIN PIPE", "ONCE", 56, 0, 0, 0, 0, 0 }, { "SPECKS", "ALL OF IT", 92, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
         { "THUMB ON IT", -4, 12, 28, 60, 44, 45, {
             { "RED LINE", "LIMP", 68, 0, 0, 0, 0, 20 }, { "SILT", "STRETCHED", 74, 0, W_DRUNK, TO_PITCH, 0, 0 },
             { "DOT", "ELEVEN", 86, 0, 0, 0, 0, 0 }, { "LOCKED BELL", "DRIPPING 11", 92, E_REVERSE, 0, 0, 0, 0 },
@@ -84,7 +84,7 @@ static const tn_room ROOM[TN_SCENES] = {
         { "RUN-OUT GROOVE", 0, 6, 58, 76, 56, 25, {
             { "SIMMER", "HALF TIME", 74, 0, 0, 0, 0, 0 }, { "RUN-OUT", "BY THE BEAT", 64, 0, W_BREATH, TO_TONE, 10, 0 },
             { "TILE MIST", "HARDLY", 64, 0, 0, 0, 0, 0 }, { "FAR SONG", "CALLING", 62, 0, W_TIDE, TO_LEVEL, 0, 0 },
-            { "BIG DUCT", "SIX", 56, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "BOWED", "SLOW TURN", 58, 0, W_TIDE, TO_TONE, -10, 0 } } },
+            { "BIG DUCT", "SIX", 46, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "BOWED", "SLOW TURN", 58, 0, W_TIDE, TO_TONE, -10, 0 } } },
         { "SIDE B", 3, 8, 38, 50, 72, 25, {
             { "NIGHT WALK", "FOUR", 70, 0, 0, 0, 0, 0 }, { "THE STONES", "SHADOW", 86, 0, W_TIDE, TO_PUSH, 0, 0 },
             { "SURFACE", "OFF BEATS", 74, 0, W_BREATH, TO_TONE, 0, 15 }, { "REED", "THREE NOTES", 62, 0, W_DRUNK, TO_LEVEL, 0, -10 },
@@ -97,14 +97,14 @@ static const tn_room ROOM[TN_SCENES] = {
         { "THE STONES", 0, 6, 44, 58, 50, 35, {
             { "BUNKER", "LEAN", 68, 0, 0, 0, 0, 0 }, { "THE STONES", "THREES", 84, E_CHOP, W_TIDE, TO_TONE, 0, 0 },
             { "GRIT", "GHOSTS", 52, 0, 0, 0, -10, 0 }, { "TABLA", "DRIPPING 11", 58, 0, 0, 0, 0, 10 },
-            { "BIG DUCT", "BACK OF IT", 66, 0, 0, 0, 0, 0 }, { "GARBAGE BAGS", "UNDER THE KICK", 62, 0, 0, 0, 0, 0 } } },
+            { "BIG DUCT", "BACK OF IT", 33, 0, 0, 0, 0, 0 }, { "GARBAGE BAGS", "UNDER THE KICK", 62, 0, 0, 0, 0, 0 } } },
         { "GENERATOR", -2, 2, 26, 62, 66, 40, {
             { "WAREHOUSE", "FOUR", 74, 0, 0, 0, 0, 0 }, { "LATEX", "THREES", 82, 0, W_TIDE, TO_TONE, -10, -10 },
-            { "THIN METAL", "SEVEN OF 16", 40, 0, W_STAIRS, TO_LEVEL, 0, 0 }, { "PIP", "SKIN", 64, 0, W_TIDE, TO_LEVEL, 0, 0 },
+            { "THIN METAL", "SEVEN OF 16", 31, 0, W_STAIRS, TO_LEVEL, 0, 0 }, { "PIP", "SKIN", 64, 0, W_TIDE, TO_LEVEL, 0, 0 },
             { "CRUSHED", "SINE WALL 7", 34, 0, W_TIDE, TO_TONE, 0, 0 }, { "WHITE WALL", "SLABS", 70, 0, W_DRUNK, TO_TONE, 0, 0 } } },
         { "LAST ONE OUT", 0, 9, 66, 74, 46, 25, {
             { "SIMMER", "FOUR", 68, 0, 0, 0, 0, 0 }, { "DROWNED", "HELD", 62, 0, W_BREATH, TO_TONE, -10, 0 },
-            { "DRIPS", "FIVE", 50, 0, 0, 0, 0, 0 }, { "FAR SONG", "ONE, FAR OFF", 68, 0, 0, 0, 0, 0 },
+            { "DRIPS", "FIVE", 38, 0, 0, 0, 0, 0 }, { "FAR SONG", "ONE, FAR OFF", 68, 0, 0, 0, 0, 0 },
             { "MAIN PIPE", "THIRTEEN", 64, E_TAIL, 0, 0, 0, 30 }, { "BOWED", "ANSWER", 68, 0, W_TIDE, TO_TONE, -20, 0 } } } } },
     { 98, {
         { "BLOCKS", 0, 12, 30, 55, 74, 25, {
@@ -134,7 +134,7 @@ static const tn_room ROOM[TN_SCENES] = {
             { "MAIN PIPE", "THIRTEEN", 56, 0, 0, 0, 0, 20 }, { "LONG NOTES", "SLOW TURN", 50, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
         { "FAR FIELD", 3, 6, 74, 78, 66, 15, {
             { "SIMMER", "HALF TIME", 74, 0, 0, 0, 0, 0 }, { "HUM", "HELD, MOVING", 52, 0, W_TIDE, TO_PUSH, 0, 0 },
-            { "BREATH", "HARDLY", 84, 0, 0, 0, 0, 25 }, { "FAR SONG", "THREE NOTES", 58, 0, W_TIDE, TO_LEVEL, 0, 0 },
+            { "BREATH", "HARDLY", 56, 0, 0, 0, 0, 25 }, { "FAR SONG", "THREE NOTES", 48, 0, W_TIDE, TO_LEVEL, 0, 0 },
             { "BIG DUCT", "ONCE", 80, E_TAIL, 0, 0, 0, 40 }, { "REACH", "SLOW TURN", 68, E_BREATH, 0, 0, -10, 0 } } },
         { "BAT HOUSE", 0, 12, 46, 72, 72, 28, {
             { "NIGHT WALK", "DEMBOW", 66, 0, 0, 0, 0, 0 }, { "THE STONES", "TWELVE", 82, 0, W_TIDE, TO_PUSH, 0, 0 },
@@ -144,7 +144,7 @@ static const tn_room ROOM[TN_SCENES] = {
         { "WET TILES", 0, 10, 40, 58, 72, 18, {
             { "SIMMER", "FOUR", 72, 0, 0, 0, 0, 0 }, { "DROWNED", "BY THE BEAT", 62, 0, W_TIDE, TO_TONE, 0, 0 },
             { "IN THE TILES", "GHOSTS", 54, 0, 0, 0, 0, 0 }, { "DRIP", "ONE, FAR OFF", 74, 0, 0, 0, 0, 20 },
-            { "MAIN PIPE", "ONCE", 70, 0, 0, 0, 0, 0 }, { "THE AC", "ALL OF IT", 52, 0, W_TIDE, TO_TONE, -20, 0 } } },
+            { "MAIN PIPE", "ONCE", 58, 0, 0, 0, 0, 0 }, { "THE AC", "ALL OF IT", 52, 0, W_TIDE, TO_TONE, -20, 0 } } },
         { "LONG DROP", 0, 14, 50, 66, 64, 24, {
             { "SIMMER", "LEAN", 70, 0, 0, 0, 0, 0 }, { "HUM", "BY THE BEAT", 62, E_SWELL, 0, 0, 0, 0 },
             { "LONG DROP", "SEVEN OF 16", 48, 0, W_DRUNK, TO_TONE, 0, 0 }, { "TABLA", "SEVEN ROUND", 64, 0, W_DRUNK, TO_LEVEL, 0, 0 },
@@ -155,7 +155,7 @@ static const tn_room ROOM[TN_SCENES] = {
             { "SPRINKLER", "SIX", 42, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "SPECKS", "ALL OF IT", 92, 0, 0, 0, 0, 0 } } },
         { "STEAM ROOM", -3, 6, 62, 70, 52, 22, {
             { "RED LINE", "LEAN", 70, 0, 0, 0, 0, 0 }, { "RUN-OUT", "HELD", 64, 0, W_BREATH, TO_TONE, 0, 0 },
-            { "STEAM", "OFF BEATS", 64, 0, W_BREATH, TO_LEVEL, 0, 20 }, { "FAR SONG", "CALLING", 62, 0, 0, 0, 0, 0 },
-            { "BIG DUCT", "KNOCK 14", 62, 0, 0, 0, 0, 0 }, { "WHITE WALL", "HALF A BAR", 84, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
+            { "STEAM", "OFF BEATS", 64, 0, W_BREATH, TO_LEVEL, 0, 20 }, { "FAR SONG", "CALLING", 52, 0, 0, 0, 0, 0 },
+            { "BIG DUCT", "KNOCK 14", 30, 0, 0, 0, 0, 0 }, { "WHITE WALL", "HALF A BAR", 84, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
 };
 #endif
