@@ -23,6 +23,7 @@ printf '\nweb_cflags = ["-DAPP_WEB=1"]\n' >> "$B/fm1.toml"
 "$PY" fm1-base/tools/build.py "$B" --web > "$B/web.log" 2>&1 || { tail -40 "$B/web.log"; exit 1; }
 cp "$B/build/emu/app.wasm" pocket/"$N"/*.js pocket/"$N"/index.html "$SITE/"
 cp fm1-base/web/fonts/BarlowSemiCondensed-{600,700}.woff2 fm1-base/web/fonts/OFL.txt "$SITE/fonts/"
+[ ! -d "pocket/$N/fonts" ] || cp "pocket/$N"/fonts/* "$SITE/fonts/"
 ID=$(cat "$SITE/app.wasm" "$SITE"/*.js "$SITE/index.html" | sha256sum | cut -c1-10)
 sed -i "s/{{BUILD}}/$ID/g" "$SITE/index.html"
 DIRTY=$(git diff --quiet HEAD -- pocket sketches parts && [ -z "$(git ls-files -o --exclude-standard pocket sketches parts)" ] || echo -dirty)
