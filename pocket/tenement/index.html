@@ -28,6 +28,8 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #head b { font-size: calc(20 * var(--u)); display: flex; align-items: center; gap: calc(7 * var(--u)); }
 #head b svg { width: calc(17 * var(--u)); height: calc(19 * var(--u)); fill: currentColor; }
 #state { height: 100%; padding: 0 calc(16 * var(--u)); display: flex; align-items: center; gap: calc(8 * var(--u)); }
+#look { margin-left: auto; width: calc(44 * var(--u)); height: 100%; display: grid; place-items: center; } #solo:not([hidden]) + #look { margin-left: 0; }
+#look svg { width: calc(15 * var(--u)); height: calc(15 * var(--u)); fill: none; stroke: var(--sand); stroke-width: 1.6; }
 #state i { width: calc(8 * var(--u)); height: calc(8 * var(--u)); background: var(--ac); }
 #modes { grid-area: modes; display: grid; grid-template-columns: 109fr 121fr 72fr 98fr; margin: 0 calc(8 * var(--u)); border-top: 1px solid var(--pale); }
 #modes button { height: calc(38 * var(--u)); padding: 0 calc(8 * var(--u)); font-size: calc(11 * var(--u)); color: var(--sand); position: relative; white-space: nowrap; }
@@ -120,11 +122,15 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
   #modes { grid-template-columns: 1fr 1fr; } #modes button { height: calc(44 * var(--u)); font-size: calc(13 * var(--u)); } #scene { margin-top: calc(16 * var(--u)); }
   #stage { border-left: 1px solid var(--rim); } #sheet { grid-area: 1 / 1 / 5 / 2; } #tab .big { font-size: calc(48 * var(--u)); } #cells .big { font-size: calc(22 * var(--u)); } #cells .cap { font-size: calc(12 * var(--u)); }
 }
+/* just the picture: nothing else is there, and a tap anywhere brings the rest back */
+body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start, #anew, script) { display: none; }
+.bare #stage { position: absolute; inset: 0; border: 0; } .bare #stage > :not(canvas) { display: none; }
+#back { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; } #back:focus { outline: none; }
 @media (prefers-reduced-motion: reduce) { #word { transition: none; } #takes .soon { animation: none; } }
 </style>
 </head>
 <body>
-<header id="head"><b class="big"><svg viewBox="0 0 17 19" aria-hidden="true"><path d="M0 0H8V5H0ZM9 0H17V5H9ZM0 6H8V11H0ZM9 6H17V11H9ZM0 12H8V19H0Z"/></svg>TENEMENT</b><button id="solo" hidden></button><button id="state" aria-label="Where it is, and where it has been"><i></i><span></span></button></header>
+<header id="head"><b class="big"><svg viewBox="0 0 17 19" aria-hidden="true"><path d="M0 0H8V5H0ZM9 0H17V5H9ZM0 6H8V11H0ZM9 6H17V11H9ZM0 12H8V19H0Z"/></svg>TENEMENT</b><button id="solo" hidden></button><button id="look" aria-label="Just the picture"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 5V1H5M11 1H15V5M15 11V15H11M5 15H1V11"/></svg></button><button id="state" aria-label="Where it is, and where it has been"><i></i><span></span></button></header>
 <nav id="modes" aria-label="Mode"></nav>
 <main id="stage"><canvas id="c" aria-hidden="true"></canvas>
   <section class="mode" id="gen" hidden><div id="cells" class="touch"></div><div class="dials"></div><div class="row"><button class="key" id="now">Change now</button><button class="key" id="stay">Stay like this</button><button class="key" id="calm">Back to the take</button></div></section>
@@ -139,6 +145,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 <aside id="side"></aside>
 <nav id="bar"><button id="undo">UNDO</button><button id="fresh">FRESH</button><button id="keepit">KEEP</button><button id="clock" aria-label="The bar. Tap: everything that is off comes back"><canvas></canvas></button><button id="song"><span class="big">SOUND</span><span class="cap"></span></button><button id="stop" aria-label="Stop or go on"></button></nav>
 <section id="sheet" hidden></section>
+<button id="back" aria-label="Show the controls again" hidden></button>
 <button id="start"><strong class="big">TENEMENT</strong><span>Every toy under one roof. Four ways to be in it: leave it alone, lean on it, take it apart, or play it.</span><em>Start</em></button>
 <button id="anew" hidden>Start fresh</button>
 <script type="module">
@@ -434,7 +441,7 @@ const cutName = (p, cut) => (p >= 0 && p < 100 ? kit.cuts[p] : p >= 200 ? own.be
 let W = 0, H = 0, U = 1, ratio = 1, spots = {};
 function measure() {
   const r = stage.getBoundingClientRect(); ratio = Math.min(2, devicePixelRatio || 1) * quality;
-  W = r.width; H = r.height; U = parseFloat(getComputedStyle($("modes")).borderTopWidth) && $("bar").getBoundingClientRect().height / 58;
+  W = r.width; H = r.height; U = bare ? Math.min(innerWidth / 400, innerHeight / 664) : parseFloat(getComputedStyle($("modes")).borderTopWidth) && $("bar").getBoundingClientRect().height / 58;
   canvas.width = Math.round(W * ratio); canvas.height = Math.round(H * ratio);
   const at = (n) => { const b = n.getBoundingClientRect(); return { x: b.left - r.left, y: b.top - r.top, w: b.width, h: b.height }; };
   spots = { cells: cells.map(at), bands: bands.map(at), fig: at($("figure")), pads: pads.map(at) };
@@ -478,6 +485,33 @@ function marks(l, x, y, w, h, color, dim) {                 // the bar that play
   for (let k = 0; k < 16; k++) { const b = lane(l, L.BAR + k), t = [.16, .45, .75, 1][b] * h; g.globalAlpha = k === here ? 1 : b ? dim : .35; g.fillStyle = k === here ? "#f4efe4" : b ? color : "#3b3644"; g.fillRect(x + k * n, y + h - t, Math.max(1.5, n - 1.5 * U), t); }
   g.globalAlpha = 1;
 }
+/* JUST THE PICTURE. The six of them over the whole screen, or the one that is alone: each struck, it swells and throws a ring outward */
+let bare = false;
+const thrown = Array.from({ length: 6 }, () => []), hitBefore = new Float32Array(6);
+function drawBare(now) {
+  const only = st[S.ALONE] - 1, across = only >= 0 ? 1 : W > H ? 3 : 2, down = only >= 0 ? 1 : 6 / across, w = W / across, h = H / down;
+  for (let l = 0; l < 6; l++) {
+    if (only >= 0 && l !== only) { thrown[l].length = 0; continue; }
+    const k = only >= 0 ? 0 : l, cx = w * (k % across + .5), cy = h * (Math.floor(k / across) + .5), size = Math.min(w, h) * (only >= 0 ? .43 : .46), color = tint(l), lit = off(l) ? 0 : lane(l, L.LIT), dim = off(l) ? .1 : .12 + .88 * lane(l, L.IN), rings = thrown[l];
+    if (lit > hitBefore[l] + .12 && now - (rings.at(-1) ?? 0) > 90) rings.push(now);
+    hitBefore[l] = lit;
+    while (rings.length && now - rings[0] > 1500) rings.shift();
+    g.strokeStyle = color;
+    for (const t of rings) {                                // (they run on over the neighbours: it is one picture)
+      const f = (now - t) / 1500;
+      g.globalAlpha = dim * .55 * (1 - f) * (1 - f); g.lineWidth = 2.5 - 2 * f;
+      outline(calmly[l], kit.engine[lane(l, L.HEARD)], size * (.95 + 1.1 * f), cx, cy, now * .00004 * (l & 1 ? -1 : 1) + l, 1); g.stroke();
+    }
+    shape(l, cx, cy, size * (.92 + .1 * lit), color, dim, now, true);
+  }
+  g.globalAlpha = 1;
+}
+function show(on) {
+  bare = on; if (on) { gone(); openSheet(null); }
+  document.body.classList.toggle("bare", on); $("back").hidden = !on; measure();
+  (on ? $("back") : $("look")).focus({ preventScroll: true });
+}
+$("look").onclick = () => show(true); $("back").onclick = () => show(false);
 function drawGen(now) {
   spots.cells.forEach((c, l) => {
     const dim = off(l) ? .15 : .12 + .88 * lane(l, L.IN);
@@ -564,6 +598,7 @@ function draw(now) {
   const dt = now - before; before = now;                    // a phone that can't keep up gets a coarser picture, not a slower one
   slow = dt > 40 && dt < 400 ? slow + 1 : Math.max(0, slow - .25); if (slow > 40 && quality > .5) { quality -= .25; slow = 0; measure(); }
   g.setTransform(ratio, 0, 0, ratio, 0, 0); g.clearRect(0, 0, W, H);
+  if (bare) { drawBare(now); return; }
   [drawGen, drawTab, drawNoo, drawPer][mode()](now); drawClock();
 }
 
@@ -578,12 +613,14 @@ function back() { over(kept.before, "As it was before", true); }
 $("fresh").onclick = () => { if (playing) anew(); };
 $("anew").onclick = () => { if (starting) return; kept.before = kept.store; kept.store = null; keep(); since = 0; own.ex.web_store_set_len(0, 0); own.ex.ph_again(); start(); };
 
-/* ---- a keyboard: 1..4 the modes, space, arrows for scene and take, QWER ASDF the eight held keys, Z undo */
+/* ---- a keyboard: 1..4 the modes, space, arrows for scene and take, QWER ASDF the eight held keys, Z undo, V just the picture */
 const HELD = "qwerasdf", downKeys = new Map();                 // what is held down, and which of the eight it holds
 addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || !st) return;
   const k = e.key.toLowerCase();
-  if (k === "escape") openSheet(null);
+  if (k === "escape" && bare) show(false);
+  else if (k === "escape") openSheet(null);
+  else if (k === "v") show(!bare);
   else if (k === " " && (e.target === document.body || !e.target.matches("button, a, [role=slider]"))) { e.preventDefault(); $("stop").click(); }
   else if (!playing || e.repeat) return;
   else if (k >= "1" && k <= "4") order(DO.EVENT, EV.GEN + Number(k) - 1);

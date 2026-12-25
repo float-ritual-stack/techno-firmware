@@ -25,6 +25,34 @@ expect state 3
 shot nudged.png
 wait 5000
 expect state 2
+# hold HOME: just the picture, and the knobs still play; HOME again: back
+press HOME
+wait 600
+release HOME
+wait 100
+expect bare 1
+expect page 2
+shot bare.png
+turn K1 -10
+wait 200
+expect bare 1
+expect state 3
+key 1 down
+wait 500
+key 1 up
+wait 100
+expect alone 1
+expect bare 1
+shot bare_solo.png
+tapkey 1
+wait 200
+expect alone 0
+tap HOME
+wait 200
+expect bare 0
+expect page 2
+wait 5000
+expect state 2
 # hold SEL, turn SELECT: the same
 press SEL
 turn SELECT 1

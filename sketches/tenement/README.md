@@ -21,9 +21,13 @@ keeps the take, in the place of the one it came from.
 the key of the sound in hand does it too, and it goes along when another sound is picked. On the phone: hold a sound's button, or tap it twice in
 Noodle, and `Solo: KICK` in the corner ends it.
 
+**Just the picture.** Hold HOME: six windows, each with its sound's own look, and no words; a sound that is solo has the whole screen. Every knob and
+key still plays. HOME again, or a button with a page of its own, brings the dials back. On the phone: the four corners at the top, and a tap.
+
 **No dial waits for another.** Turning an envelope's ATTACK, HOLD or FADE opens it (LEFT to 0), an LFO's RATE, SHAPE or MOVES gives it a depth, and
 a few of a voice's own do the same for the one they need (`WAITS` in `core.c`). `FAR` there says which dials reach further than the kit's. An LFO can
-move any dial its sound has on EDIT, or its LEVEL. What the envelope shapes is how loud each hit is, over its own length.
+move any dial its sound has on EDIT, or its LEVEL. Some dials are read only as a hit begins (the kick's TOP, DROP and HOLD; `STRUCK` in `core.c`), and some
+sounds are over before an LFO gets anywhere: there it has a place for each hit, on the clock while three hits or more fit in a round, else counting hits. What the envelope shapes is how loud each hit is, over its own length.
 
 | Where | What |
 | --- | --- |
@@ -31,7 +35,7 @@ move any dial its sound has on EDIT, or its LEVEL. What the envelope shapes is h
 | `core.c`, `core.h` | the layers a value goes through: the take in hand, the weather, the four dials, the LFO, a held key. The takes, the loops, undo, the diary |
 | `scenes.h` | the 32 takes, by the kit's names for its cuts and phrases |
 | `app.c` | the FM-1: its first comment lists every knob and key |
-| `tests/picture_test.c` | every state with every event; the diary; undo to the byte; every preset of every voice sounds; loops |
+| `tests/picture_test.c` | every state with every event; the diary; undo to the byte; every preset of every voice sounds; loops; what an LFO does to each hit |
 | `tests/basic.txt` | the host simulator's script, with the screens |
 
 HOME twice is WHERE IT HAS BEEN: every state the machine was in and what moved it, newest first.

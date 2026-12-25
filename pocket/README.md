@@ -64,11 +64,12 @@ everything that chooses on the left, with the map of the states in sight, and th
 | --- | --- |
 | Always there | The four modes. The scene: swipe or arrows, tap for all 32 takes. Its four takes. UNDO, FRESH, KEEP, the clock (everything that is off comes back), SOUND (levels, room, time) |
 | The word at the top right | Which state it is in; tap: the map of all of them, and where it has been |
+| The four corners beside it | Just the picture: the six sounds over the whole screen, or the one that is solo. A tap anywhere brings the rest back |
 | Generative | Tap a sound: off and back. Press and stay: solo, and it stays; a tap on any sound, or on `Solo` at the top, ends it. The dotted line is the relative it leans toward |
 | Coffee table | Drag anywhere across a band; two taps: its middle |
 | Noodle | Pick a sound; drag its figure (tone across, push up) or tap it to strike it. Its button again: solo. Voice, envelope, LFO, pattern: arrows or a swipe go through its presets, `>` to another kind, `+` keeps yours |
 | Performance | Draw in a pad and lift: it goes round. Tap: there it stays. Eight keys, as many at once as there are fingers |
-| Keys on a computer | 1 to 4 modes, arrows scene and take, QWER ASDF the eight held keys, Z undo, space stop |
+| Keys on a computer | 1 to 4 modes, arrows scene and take, QWER ASDF the eight held keys, Z undo, V just the picture, space stop |
 
 A sound's figure is drawn from its own eight values, so another preset is another shape. A key, a tape or a sound alone that no finger holds any more
 lets go by itself (`loose`). The page finds the core's orders by number (`DO`, `EV`, `S`): change `core.h`'s list and those follow by hand;

@@ -112,6 +112,9 @@ struct sk_core {
     int16_t land;                        /* a take on its way, or -1 */
     float bpm_to;                        /* a tempo on its way, or 0 */
     float hold[TN_HOLDS], push[4], sway[4], dial[4], shown[KL_N][K_PROPS], lfo[KL_N];   /* how far each has come; the dials as heard */
+    float lfo_at[KL_N], due_lfo[KL_N], due_at[KL_N];   /* where in its lap that is, 0..1; the same two for the next hit, where a dial is read only as a hit begins */
+    uint32_t lfo_lap[KL_N], due_lap[KL_N], lfo_hits[KL_N], was_hits[KL_N], lfo_step;
+    uint16_t struck[KL_N];               /* the last sixteen 16ths, the newest lowest: was it hit */
     tn_drift d[KL_N];
     int8_t tape[4][TN_TAPE], reel[4][TN_TAPE];
     uint16_t reel_n, tape_n[4];
@@ -157,6 +160,7 @@ int tn_env_is(const tn_sound *s);        /* which preset it is, or -1 */
 int tn_lfo_is(const tn_sound *s);
 int tn_cut_is(const tn_sound *s);        /* its cut, if nobody has bent it, or -1 */
 const tn_sound *tn_heard(const sk_core *c, int lane);   /* the one that plays there now */
+int tn_by_hits(const tn_sound *s);       /* its LFO has a place for each hit, not one for each moment: what it moves is read only as a hit begins, or each hit is short */
 int tn_dial(const sk_core *c, int p);
 void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came);
 void tn_copy(void *to, const void *from, uint32_t bytes);

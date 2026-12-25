@@ -81,6 +81,40 @@ static float apart(float a[OCTS][PARTS], float b[OCTS][PARTS])   /* dB, where th
     return most;
 }
 
+/* does this voice read prop p while it rings, or only as it is struck? One and the same hit, run on with p where it was and with p turned */
+static int only_struck(int voice, int p)
+{
+    static float line_[2][K_TICK], out_[4][K_TICK];
+    const k_voice *w = &K_VOICE[voice];
+    const k_prop *q = tn_prop_of(voice, p);
+    int k, i, t;
+    for (k = 0; k < K_CUTS; k++) {
+        k_state a, b;
+        k_env e;
+        k_hit h = { 1.0f, 87.3f, 8000.0f, 0, 0, 0, 1 };
+        float va[K_PROPS], vb[K_PROPS], far = 0.35f * (float)(q->hi - q->lo);
+        if (K_CUT[k].voice != voice)
+            continue;
+        memset(&a, 0, sizeof a);
+        memset(&e, 0, sizeof e);
+        e.floor = line_[0]; e.wet = line_[1]; e.open = 1.0f;
+        for (i = 0; i < K_PROPS; i++)
+            va[i] = vb[i] = (float)K_CUT[k].v[i];
+        vb[p] += va[p] + far > (float)q->hi ? -far : far;
+        w->strike(&a, va, &e, &h);
+        b = a;
+        for (t = 0; t < 900; t++) {
+            memset(out_, 0, sizeof out_);
+            w->run(&a, va, &e, out_[0], out_[1], K_TICK);
+            w->run(&b, vb, &e, out_[2], out_[3], K_TICK);
+            for (i = 0; i < (int)K_TICK; i++)
+                if (fabsf(out_[0][i] - out_[2][i]) > 1e-5f)
+                    return 0;
+        }
+    }
+    return 1;
+}
+
 int main(void)
 {
     int s, e, i, n, ok = 1, modes = 1, seen = 0;
@@ -227,7 +261,7 @@ int main(void)
             tn_do(&c, O_FIELD, F_DEPTH, 100);
             ok &= tn_field(&c.hand.s[l], F_TO) == at;
             go(60);
-            for (n = 0; n < 60; n++) {
+            for (n = 0; n < 1200; n++) {   /* (some bars: what is read as a hit begins has a new place with each) */
                 go(1);
                 for (k = 0; k <= K_PROPS; k++) {
                     float v = k < K_PROPS ? c.b.lane[l].v[k] : c.b.lane[l].level;
@@ -244,6 +278,60 @@ int main(void)
         }
     }
     check(ok, "an LFO moves any dial of any sound, and that one alone");
+    for (ok = 1, i = 0; i < K_CUTS; i++) {
+        if (i && K_CUT[i].voice == K_CUT[i - 1].voice)
+            continue;
+        for (n = 0; n < K_PROPS; n++) {
+            const k_prop *q = tn_prop_of(K_CUT[i].voice, n);
+            tn_sound one = c.hand.s[KL_VOICE], loud;
+            one.cut = (int16_t)i;
+            one.lfo.to = TO_LEVEL;
+            loud = one;                  /* (a voice whose LEVEL goes by hits: all of it does) */
+            one.lfo.to = (int16_t)(TO_N + n);
+            if (q->hi > q->lo && tn_by_hits(&one) != only_struck(K_CUT[i].voice, n) && !(tn_by_hits(&one) && tn_by_hits(&loud))) {
+                printf("    %s: %s is read %s\n", K_VOICE[K_CUT[i].voice].name, q->label, tn_by_hits(&one) ? "while it rings too" : "only as it is struck");
+                ok = 0;
+            }
+        }
+    }
+    check(ok, "which dials are read only as a hit begins (STRUCK in core.c) is as the voices have it");
+    for (ok = 1, i = 0; i < TN_RATES; i++)   /* lf1m, 2026-12-25: TOP, DROP and HOLD stood still. A kick on every beat, and an LFO of a beat, found the same place each time */
+        for (n = 0; n < SH_N; n++) {
+            static const uint8_t TO[3] = { 0, 2, 3 };   /* the kick's TOP, DROP, HOLD */
+            for (s = 0; s < 3; s++) {
+                const k_prop *q = tn_prop_of(KV_KICK, TO[s]);
+                float lo_ = 1e9f, hi_ = -1e9f, v = 0.0f;
+                uint32_t hits;
+                int got = 0, t, to = 0, most_ = i > 6 && (n == SH_STEPS || n == SH_WANDERS) ? 200 : 20;   /* (chance, one throw in eight bars, needs some of them) */
+                fresh();
+                tn_do(&c, O_EVENT, EV_NOO, 0);
+                tn_do(&c, O_PICK, KL_FLOOR, 0);
+                tn_do(&c, O_CUT, k_cut_at("HEARTBEAT"), 0);
+                tn_do(&c, O_FIELD, F_SHAPE, n);
+                tn_do(&c, O_FIELD, F_RATE, i);
+                while (to < tn_tos(KV_KICK) && strcmp(tn_to_name(KV_KICK, to), q->label))
+                    to++;
+                tn_do(&c, O_FIELD, F_TO, to);
+                tn_do(&c, O_FIELD, F_DEPTH, 70);
+                go(400);
+                hits = c.b.lane[KL_FLOOR].hits;
+                for (t = 0; t < 60000 && got < most_; t++) {
+                    v = c.b.lane[KL_FLOOR].v[TO[s]];
+                    go(1);
+                    if (c.b.lane[KL_FLOOR].hits == hits)
+                        continue;
+                    hits = c.b.lane[KL_FLOOR].hits;
+                    lo_ = v < lo_ ? v : lo_;
+                    hi_ = v > hi_ ? v : hi_;
+                    got++;
+                }
+                if (got < most_ || (hi_ < 1.6f * lo_ && hi_ - lo_ < 0.15f * (float)(q->hi - q->lo))) {
+                    printf("    %s, rate %d, shape %d: %d hits, from %.0f to %.0f\n", q->label, i, n, got, (double)lo_, (double)hi_);
+                    ok = 0;
+                }
+            }
+        }
+    check(ok, "at every RATE and in every SHAPE, the kick's hits get TOP, DROP and HOLD in different places");
     for (i = 0; i < 2; i++)              /* lf1m, 2026-12-25: "trying to tune the kick but i can't hear any changes" */
         for (ok = 1, n = 0; n <= F_LEVEL; n = n == F_FLOOR ? F_LEVEL : n + 1) {
             static float was_[OCTS][PARTS], low[OCTS][PARTS], high[OCTS][PARTS];

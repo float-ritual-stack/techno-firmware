@@ -87,6 +87,14 @@ await page.tap("#song"); await wait(200); { const a = await S(); await drag("#sh
 { await wait(1300); const a = await S(); await page.reload(); await page.waitForFunction(() => document.querySelector("#title")?.textContent); await go(); const b = await S(); check(a[8] === b[8] && a[13] === b[13] && Math.round(a[18]) === Math.round(b[18]), "after a reload it is where it was");
   await page.tap("#fresh"); await wait(1200); const c = await S(); check(c[8] === 0 && Math.round(c[18]) === 50, "Fresh: a clean slate"); await page.tap("#undo"); await wait(1200); const d = await S(); check(d[8] === a[8] && Math.round(d[18]) === Math.round(a[18]), "Undo brings yours back"); }
 { let n = 0; for (const m of [0, 1, 2, 3]) { await mode(m); n += await page.evaluate(() => [...document.querySelectorAll("button, .dial b")].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1).length); } check(!n, `no word is cut (${n})`); }
+{ // just the picture
+  await mode(0); await page.tap("#look"); await wait(600);
+  const seenNow = await page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => e.checkVisibility() && !["CANVAS", "MAIN", "SCRIPT"].includes(e.tagName) && e.id !== "back").length), box = await page.locator("#c").boundingBox(), v = page.viewportSize();
+  const ink = await page.evaluate(() => { const c = document.getElementById("c"), d = c.getContext("2d").getImageData(0, 0, c.width, c.height).data; let n = 0; for (let k = 3; k < d.length; k += 4) n += d[k] > 40; return n / (d.length / 4); });
+  check(!seenNow && Math.abs(box.width - v.width) < 2 && Math.abs(box.height - v.height) < 2 && ink > .02, `just the picture: nothing else on the screen (${seenNow}), all of it drawn on (${Math.round(ink * 100)}% inked)`); await shot("9-picture");
+  await touch("touchStart", [{ x: 200, y: 300 }]); await touch("touchEnd", []); await wait(300); check(await page.isVisible("#modes") && await page.isHidden("#back"), "a tap anywhere: the rest is back"); await shot("9-back");
+  await touch("touchStart", [await at("#cells button:nth-child(1)")]); await wait(600); await touch("touchEnd", []); await wait(200); await page.tap("#look"); await wait(500); await shot("9-picture-solo"); await touch("touchStart", [{ x: 200, y: 300 }]); await touch("touchEnd", []); await wait(300); check((await S())[5] === 1, "one alone has all of it; the tap that ends the picture touches nothing else"); await page.tap("#solo"); await wait(200);
+}
 check((await S())[16] === 0, "no bad samples"); check(!errors.length, `no errors ${errors.join("; ")}`);
 await browser.close();
 console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);

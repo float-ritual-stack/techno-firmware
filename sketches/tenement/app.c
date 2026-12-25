@@ -5,6 +5,7 @@
  *                        Hold SEL there and they are the scene's again
  *   SELECT               NOODLE: which sound.  The others: the next page
  *   HOME                 the mode's own screen; again: where it has been; again: the keys
+ *                        HOLD it: just the picture. Every knob and key still plays; HOME again, or a button with a page of its own, ends it
  *   EDIT ENV LFO SEQ     one sound's voice, envelope, LFO, pattern: NOODLE.  FX room and lid.  GLO time
  *   BLACK 1-6            a sound off and on; in NOODLE: that sound in hand.  7 all back.  8 off, 9 solo (the one in hand)
  *                        HOLD one, in any mode: SOLO, and again: all back. In NOODLE a tap on the one in hand does it too, and then
@@ -112,6 +113,8 @@ static struct {
     int save_page;                       /* the page SAVE was let go on, and the last order given before that */
     uint32_t save_order;
     uint8_t redraw, edge, saving, used, stay;   /* used: SEL was held for something, so its letting go is not a tap */
+    uint8_t bare;                        /* just the picture; the page it lies over is still ui.page, and the knobs are that one's */
+    uint32_t home_at;                    /* when HOME went down; 0: up, or done */
     uint32_t black_at[6];                /* when each of the sounds' keys went down; 0: up, or done */
     uint8_t black_was[6];                /* what it was then: 1 in hand already, 2 alone already */
     int8_t held[16];                     /* what each white key has down in PERFORMANCE */
@@ -426,6 +429,7 @@ static const char *preset_name(char *t, int page)   /* what the page's preset is
 static void go(int page)
 {
     ui.page = page;
+    ui.bare = 0;
     ui.turned = -1;
     ui.note[0] = 0;
     ui.redraw = 1;
@@ -674,8 +678,10 @@ static void button(int b)
         if (plat_buttons() >> B_SEL & 1u) {
             ui.used = 1;
             event(EV_NEXT);
-        } else
-            go(ui.page == m ? PG_WAS : ui.page == PG_WAS ? PG_KEYS : m);
+        } else if (ui.bare)
+            go(ui.page);
+        else
+            ui.home_at = plat_ms() | 1u; /* (a tap or a hold: home_key) */
         break;
     case B_EDIT: case B_ENV: case B_LFO: case B_SEQ:
         if (m != M_NOO) {
@@ -721,6 +727,23 @@ static void button(int b)
         ui.saving = SAVE_HELD;
         break;
     default: note("NOTHING ON THIS BUTTON", ""); break;
+    }
+}
+
+static void home_key(int down)
+{
+    int m = tn_mode(&core);
+    if (!ui.home_at)
+        return;
+    if (!down) {
+        ui.home_at = 0;
+        go(ui.page == m ? PG_WAS : ui.page == PG_WAS ? PG_KEYS : m);
+    } else if (since(ui.home_at) > 400) {
+        ui.home_at = 0;
+        if (ui.page >= PG_WAS)           /* (pages of words: nothing on the knobs) */
+            go(m);
+        ui.bare = 1;
+        app_say("JUST THE PICTURE.", "HOME ENDS IT");
     }
 }
 
@@ -980,6 +1003,7 @@ static void input(void)
     if (off >> B_SEL & 1u && !ui.used)
         go(ui.page == PG_SEL ? PG_SEL2 : PG_SEL);
     save_key((int)(btn >> B_SAVE & 1u));
+    home_key((int)(btn >> B_HOME & 1u));
     for (k = 0; k < 16; k++)
         if ((down | up) >> WHITE[k] & 1u)
             white(k, (int)(down >> WHITE[k] & 1u));
@@ -1111,7 +1135,7 @@ static void draw_head(void)
 static void draw_line(void)              /* under the picture: what is being turned, or what to try */
 {
     static const char *const TRY[NPAGE][2] = {
-        { "KEYS 1-8 SCENES, 9-12 TAKES", "13 CHANGE NOW   14 STAY LIKE THIS" }, { "", "" },
+        { "KEYS: 1-8 SCENES  9-12 TAKES  13 CHANGE NOW", "HOLD HOME: JUST THE PICTURE" }, { "", "" },
         { "SELECT: WHICH SOUND   BLACK KEY TWICE: SOLO", "EDIT VOICE  ENV SHAPE  LFO MOVES  SEQ STEPS" }, { "", "" },
         { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" },
         { "PRESET: SHORT OR LONG   ALGO: WHICH", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: WHAT IT MOVES   ALGO: HOW", "SAVE: MAKE THIS ONE OF YOURS" },
@@ -1241,7 +1265,8 @@ static void draw_tab(void)
     }
     cv_text(X0, 162, &FONT_T, ui.turned >= 0 && ui.turned < 4 ? SK_PAR[ui.turned].say : TN_STATE[core.state].say, hue(M_TAB, 100));
     put_s(put_s(t, "PRESET: ANOTHER SCENE   ALGO: ITS TAKES"), "");
-    cv_text(X0, 178, &FONT_T, t, SAND);
+    cv_text(X0, 176, &FONT_T, t, SAND);
+    cv_text(X0, 190, &FONT_T, "HOLD HOME: JUST THE PICTURE", SAND);
     cv_blit(0, Y_PIC);
 }
 
@@ -1421,9 +1446,8 @@ static void draw_lfo(void)
     const char *to;
     const tn_lfo *w = &mine()->lfo;
     char t[24];
-    uint32_t n = TN_RATE[within(w->rate, 0, TN_RATES - 1)], s = core.b.step ? core.b.step - 1u : 0u, lap = s / n;
+    uint32_t lap = core.lfo_lap[core.picked];
     int32_t x, px = 0, py = 0, y, amp = 34 * w->depth / 100;
-    float now = ((float)(s % n) + 0.5f) / (float)n;
     cv_begin(240, H_PIC, GROUND);
     draw_which();
     cv_rect(2, 17, 236, 94, FAINT);
@@ -1443,10 +1467,12 @@ static void draw_lfo(void)
         py = y;
     }
     if (w->depth)
-        ball(6 + (int32_t)(114.0f * now), 74 - (int32_t)(34.0f * core.lfo[core.picked]), 4, PALE);
+        ball(6 + (int32_t)(114.0f * core.lfo_at[core.picked]), 74 - (int32_t)(34.0f * core.lfo[core.picked]), 4, PALE);
     cv_text(X0, 19, &FONT_B, preset_name(t, PG_LFO), PALE);
     to = tn_to_name(K_CUT[mine()->cut].voice, tn_field(mine(), F_TO));
     cv_text(232 - text_w(&FONT_T, to), 21, &FONT_T, to, hue(M_NOO, 100));
+    if (w->depth && tn_by_hits(mine()))   /* (the ball jumps: this dial is read as a hit begins, so each hit has a place of its own) */
+        cv_text(X0, 97, &FONT_T, "A NEW PLACE WITH EVERY HIT", SAND);
     cv_blit(0, Y_PIC);
 }
 
@@ -1525,8 +1551,61 @@ static void draw_keys(void)
         cv_text(x, y, &FONT_T, BTN_IS[i], SAND);
         cv_text(x + text_w(&FONT_T, BTN_IS[i]) + 5, y, &FONT_T, btn_says(i), PALE);
     }
-    cv_text(X0, 180, &FONT_T, "HOLD SAVE: FORGET ALL YOU KEPT", SAND);
+    cv_text(X0, 178, &FONT_T, "HOLD HOME: JUST THE PICTURE", PALE);
+    cv_text(X0, 191, &FONT_T, "HOLD SAVE: FORGET ALL YOU KEPT", SAND);
     cv_blit(0, Y_PIC);
+}
+
+/* JUST THE PICTURE: the house from the street. Six windows, each with its sound's own look in it, filling the screen; a sound that is alone
+ * has all of it. The colour goes where the sound does, toward its relative; one that is off is a dark window */
+static void look_big(int l, int32_t x, int32_t y, int32_t w, int32_t h)
+{
+    const tn_drift *d = &core.d[l];
+    const k_cut *k = &K_CUT[tn_heard(&core, l)->cut], *to = d->kin >= 0 ? &K_CUT[d->kin] : k;
+    float on = lit_of(l), in = is_off(l) ? 0.0f : core.alone ? 1.0f : d->in, lean = p_clamp(d->lean, 0.0f, 1.0f);
+    int32_t r = (w < h ? w : h) / 2 - 2, cx = x + w / 2, cy = y + h / 2, n, i;
+    k_cell q;
+    q.x = x + 3; q.y = y + 5; q.w = w - 6; q.h = h - 10;
+    q.lit = w > 120 ? 0.75f * on : on;   /* (a whole screen of it need not go white) */
+    q.weight = 0.5f;
+    q.dim = 0.12f + 0.88f * in;
+    q.r = (uint8_t)(k->r + (int)(lean * (float)(to->r - k->r)));
+    q.g = (uint8_t)(k->g + (int)(lean * (float)(to->g - k->g)));
+    q.b = (uint8_t)(k->b + (int)(lean * (float)(to->b - k->b)));
+    q.seed = (uint32_t)(l * 16 + 3);
+    q.ms = plat_ms();
+    if (k->look != LK_DISC && k->look != LK_RING) {
+        k_look(k->look, &q);
+        return;
+    }
+    if (k->look == LK_DISC) {            /* the kit's own stops at 44 pixels: here it has as much room as there is, and rings that the hit pushes out */
+        n = (int32_t)((float)r * (0.34f + 0.42f * on));
+        for (i = 4; i > 0; i--)
+            k_disc(cx, cy, n + (r - n) * i / 4, n + (r - n) * i / 4 - 1 - (int32_t)(2.0f * on), k_ink(&q, q.dim * (0.1f + 0.75f * on) * (1.0f - 0.18f * (float)i)));
+        k_disc(cx, cy, n, 0, k_ink(&q, q.dim * (0.5f + 0.75f * q.lit)));
+        k_disc(cx, cy, n * 3 / 4, n * 3 / 4 - 2, k_ink(&q, q.dim * 0.3f));
+        return;
+    }
+    k_disc(cx, cy, 3 + r / 14, 0, k_ink(&q, q.dim * (0.6f + q.lit)));
+    for (i = 0; i < 4; i++) {            /* rings that run out as it fades */
+        n = 4 + r / 14 + (int32_t)((float)r * (1.0f - on * on)) - i * r / 5;
+        if (n > 4 + r / 14 && on > 0.02f)
+            k_disc(cx, cy, n < r ? n : r, (n < r ? n : r) - 2, k_ink(&q, q.dim * (1.1f - 0.24f * (float)i) * (0.35f + 0.65f * on)));
+    }
+}
+
+static void draw_bare(void)
+{
+    int l, half;
+    for (half = 0; half < 2; half++) {   /* (the canvas holds little more than half a screen) */
+        cv_begin(240, 120, RGB(8, 7, 10));
+        if (core.alone)
+            look_big(core.alone - 1, 0, -120 * half, 240, 240);
+        else
+            for (l = 3 * half; l < 3 * half + 3; l++)
+                look_big(l, 80 * (l % 3), 0, 80, 120);
+        cv_blit(0, 120u * (uint32_t)half);
+    }
 }
 
 void app_ui_init(void)
@@ -1562,6 +1641,12 @@ void app_frame(void)
         return;
     if (ui.redraw && since(ui.drawn_at) < 16)
         return;                          /* (a spun knob asks more often than a screen can show) */
+    if (ui.bare) {
+        draw_bare();
+        ui.redraw = 0;
+        ui.drawn_at = plat_ms();
+        return;
+    }
     if (ui.redraw)
         draw_head();
     switch (ui.page) {
@@ -1588,7 +1673,7 @@ void app_frame(void)
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name; mode, state (from 0, as modes.h has them); page (from 1); scene, take (from 1); picked; cut, phrase,
  * env, lfo (-1: bent) of the one in hand; f0..f19 its fields; held, mute, alone, looped, stopped, had, owns, keeps; wide (words too wide for
- * their place); sound, clips, bad */
+ * their place); bare; sound, clips, bad */
 static int too_wide(void)
 {
     int i, k, m, n = 0, lo, hi, was = core.hand.s[core.picked].cut;
@@ -1665,6 +1750,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "mode")) *got = tn_mode(&core);
     else if (!strcmp(what, "state")) *got = core.state;
     else if (!strcmp(what, "page")) *got = ui.page + 1;
+    else if (!strcmp(what, "bare")) *got = ui.bare;
     else if (!strcmp(what, "scene")) *got = core.hand.name / 4 + 1;
     else if (!strcmp(what, "take")) *got = (core.hand.name & 3) + 1;
     else if (!strcmp(what, "picked")) *got = core.picked + 1;
