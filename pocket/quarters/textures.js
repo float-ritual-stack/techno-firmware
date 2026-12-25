@@ -74,7 +74,7 @@ function ripple() {                                         // a lens opens in r
 
 function cells() {                                          // a small square in every cell, which swells until it fills it
   const { COLS, ROWS, X0, Y0, P, S, PLATE } = CELLS, R = .42 * 516, v = new Float32Array(COLS * ROWS), vel = new Float32Array(COLS * ROWS);
-  let seen = 0, plates = null;
+  let seen = 0, upto, plates = null;
   return {
     step(x, y, active, dt) {
       const n = Math.max(1, Math.ceil(dt * 240)), h = dt / n;
@@ -93,7 +93,7 @@ function cells() {                                          // a small square in
         }
         return path;
       };
-      if (seen !== x0 + x1) { seen = x0 + x1; plates = each(new Path2D(), () => PLATE); }   // (these never move)
+      if (seen !== x0 || upto !== x1) { seen = x0; upto = x1; plates = each(new Path2D(), () => PLATE); }   // (these never move)
       g.fillStyle = faint; g.fill(plates);
       g.fillStyle = ink; g.fill(each(new Path2D(), (i) => S * (1 + 5.5 * Math.max(0, v[i]))));
     },
@@ -177,7 +177,7 @@ function lift() {                                           // a round thing in 
   const COLS = 23, ROWS = 16, X0 = 11, Y0 = 12, P = 31, TILE = 27, R = 15.5, CX = 19.5, CY = 24.5, N = COLS * ROWS, at = new Float32Array(2 * N);
   const pull = (d) => (d <= 5.5 ? .09 + .91 * smooth(clamp((5.5 - d) / 4.5, 0, 1)) : .09 * smooth(clamp((15 - d) / 9.5, 0, 1)));
   const M = 20, RX = Float32Array.from({ length: M }, (_, k) => R * Math.cos(k / M * TAU)), RY = Float32Array.from({ length: M }, (_, k) => R * Math.sin(k / M * TAU));
-  let was = 0, tiles = null, list = [];
+  let was = 0, upto, tiles = null, list = [];
   return {
     step(x, y, active, dt) {
       const pc = (x - X0 - CX) / P, pr = (y - Y0 - CY) / P, k = 1 - Math.exp(-dt / .06);
@@ -187,8 +187,8 @@ function lift() {                                           // a round thing in 
       }
     },
     paint(g, ink, field, x0, x1) {
-      if (was !== x0 + x1) {
-        was = x0 + x1; tiles = new Path2D(); list = [];
+      if (was !== x0 || upto !== x1) {
+        was = x0; upto = x1; tiles = new Path2D(); list = [];
         for (let i = 0; i < N; i++) { const x = X0 + (i % COLS) * P; if (x + TILE > x0 && x < x1) { list.push(i); tiles.rect(x, Y0 + Math.floor(i / COLS) * P, TILE, TILE); } }
       }
       g.fillStyle = ink; g.fill(tiles);

@@ -117,7 +117,7 @@ await wait(1700); check(await page.evaluate(() => seen.keeps > 0), "it keeps wha
   check((await q(0)).groove === 0 && !(await q(0)).loop, "taken: it starts as it came"); await page.tap("#undo"); await wait(500); check(same(mine, await all()), "and Undo has yours"); }
 { // a square's texture: it moves with the dot and heaves with the sound, lies flat when nothing sounds, and can be another one, which is kept
   const grain = () => page.evaluate(() => { const c = document.getElementById("c"), d = c.width / c.clientWidth, w = c.clientWidth / 2, h = c.clientHeight / 2; return Array.from(c.getContext("2d").getImageData((w + 6) * d, (h - 60) * d, 1 * d, 50 * d).data); });
-  const moved = async (ms) => { const a = await grain(); await wait(ms); const b = await grain(); return a.reduce((n, v, k) => n + Math.abs(v - b[k]), 0) / a.length; };
+  const moved = async (ms) => { const a = await grain(); await wait(ms); const b = await grain(); return a.length !== b.length ? moved(ms) : a.reduce((n, v, k) => n + Math.abs(v - b[k]), 0) / a.length; };
   const alive = Math.max(await moved(150), await moved(150), await moved(150)); await page.tap("#stop"); await wait(1200); const flat = await moved(400); await page.tap("#stop"); await wait(300);
   check(alive > .1 && flat < .02, `the texture moves while it sounds and lies still when it is stopped (${alive.toFixed(2)}, ${flat.toFixed(2)})`);
   const looks = () => page.evaluate(() => JSON.parse(localStorage.getItem("quarters-pocket")).looks);
