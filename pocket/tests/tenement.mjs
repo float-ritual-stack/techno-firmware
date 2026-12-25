@@ -63,7 +63,22 @@ await mode(1); await mode(2);
 { const a = await S(), i = await page.locator("#grid button").first().boundingBox(); await touch("touchStart", [{ x: i.x + 5, y: i.y + 5 }]); await touch("touchEnd", []); await wait(250); const b = await S(); check((a[14] ^ b[14]) === 1, "a step, by a tap"); await page.tap("#undo"); await wait(250); check((await S())[14] === a[14], "Undo takes it back"); }
 await page.tap("#secs button:nth-child(1)"); await wait(200);
 { const a = await S(); await drag("#panel .dial:nth-child(3)", [.5, .5], [.8, .5]); const b = await S(); let n = 0; for (let k = 0; k < 8; k++) n += b[336 + 3 * k] !== a[336 + 3 * k]; check(n === 1, "a value of the voice, by its slider: that one and no other"); await page.tap("#mine"); await wait(300); check((await text("#name .big")) !== "BENT BY HAND", `made mine: ${await text("#name .big")}`); }
-{ const a = await S(); await drag("#figure", [.5, .5], [.7, .3]); const b = await S(); let n = 0; for (let k = 0; k < 8; k++) n += b[336 + 3 * k] !== a[336 + 3 * k]; check(n >= 1 && n <= 2, `the figure dragged: its tone and its push (${n})`); }
+{ // the figure's dot, on each of the four: it goes where the finger is, and two of the dials under it with it. The first time and the next
+  const F = (b, k) => b[336 + 3 * k], fig = await page.locator("#figure").boundingBox(), q = { x: 24 / fig.width, y: 11 / fig.height, w: 1 - 48 / fig.width, h: 1 - 35 / fig.height }, names = ["voice", "envelope", "LFO", "pattern"];
+  for (let k = 0; k < 4; k++) {
+    await page.tap(`#secs button:nth-child(${k + 1})`); await wait(150); if (k === 1 || k === 2) { await page.evaluate((q) => port.postMessage([["ph_do", q, 0, 0]]), k === 1 ? 6 : 7); await wait(200); }
+    for (const to of [[.75, .35], [.4, .6]]) {
+      const a = await S(), from = (await page.getAttribute("#figure", "data-dot")).split(",").map(Number); await drag("#figure", [q.x + q.w * from[0], q.y + q.h * (1 - from[1])], to); await wait(250);
+      const b = await S(), p = await page.evaluate(() => { const [x, y] = document.querySelector("#figure").dataset.dot.split(",").map(Number), q = { x, y }, d = document.querySelectorAll("#panel .dial span"); return { x: q.x, y: q.y, both: [...d].map((e) => e.textContent), says: document.querySelector("#figure").textContent }; });
+      const moved = Array.from({ length: 20 }, (_, i) => i).filter((i) => F(a, i) !== F(b, i)), seen_ = p.says.match(/[\u2191\u2192] [A-Za-z ]+/g).map((t) => t.slice(2).trim());
+      check(moved.length === 2 && Math.abs(q.x + q.w * p.x - to[0]) < .08 && Math.abs(q.y + q.h * (1 - p.y) - to[1]) < .12 && (to[0] !== .75 || !(k === 1 || k === 2) || from[2] === 1) && seen_.every((t) => p.both.some((d) => t.startsWith(d))), `the dot on its ${names[k]}${from[2] ? ", from nothing" : ""}: ${p.says}`);
+    }
+    await shot(`3-dot-${k + 1}`);
+  }
+  await page.tap("#secs button:nth-child(2)"); await wait(150); const p = await at("#panel .dial:nth-child(2)", .3), z = await at("#panel .dial:nth-child(2)", .6); await touch("touchStart", [p]); for (let k = 1; k < 9; k++) { await touch("touchMove", [{ x: p.x + (z.x - p.x) * k / 8, y: p.y }]); await wait(16); } await wait(300);
+  const t = await page.evaluate(() => ({ tip: document.querySelector("#panel .dials").dataset.tip, box: document.getElementById("word").classList.contains("on") })); await shot("3-tip"); await touch("touchEnd", []); check(/full/i.test(t.tip) && !t.box, `what a dial is for: a line over the dials, no box (${t.tip})`);
+  await page.tap("#secs button:nth-child(1)"); await wait(150);
+}
 await mode(3); check(await where() === "Open", "Performance");
 { // a loop drawn in each pad
   for (const p of [1, 2]) {

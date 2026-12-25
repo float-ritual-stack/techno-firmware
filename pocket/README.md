@@ -67,7 +67,7 @@ everything that chooses on the left, with the map of the states in sight, and th
 | The four corners beside it | Just the picture: the six sounds over the whole screen, or the one that is solo. A tap anywhere brings the rest back |
 | Generative | Tap a sound: off and back. Press and stay: solo, and it stays; a tap on any sound, or on `Solo` at the top, ends it. The dotted line is the relative it leans toward |
 | Coffee table | Drag anywhere across a band; two taps: its middle |
-| Noodle | Pick a sound; drag its figure (tone across, push up) or tap it to strike it. Its button again: solo. Voice, envelope, LFO, pattern: arrows or a swipe go through its presets, `>` to another kind, `+` keeps yours |
+| Noodle | Pick a sound; drag its dot (two of the dials under it: tone and push, or fade and left, rate and depth, start and thin) or tap it to strike it. Its button again: solo. Voice, envelope, LFO, pattern: arrows or a swipe go through its presets, `>` to another kind, `+` keeps yours |
 | Performance | Draw in a pad and lift: it goes round. Tap: there it stays. Eight keys, as many at once as there are fingers |
 | Keys on a computer | 1 to 4 modes, arrows scene and take, QWER ASDF the eight held keys, Z undo, V just the picture, space stop |
 

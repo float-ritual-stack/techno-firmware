@@ -45,6 +45,8 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .dial::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(10 * var(--u)); height: calc(2 * var(--u)); background: linear-gradient(90deg, var(--ac) calc(var(--at) * 1%), var(--rim) 0); }
 .dial::after { content: ""; position: absolute; left: calc(var(--at) * 1%); bottom: calc(6 * var(--u)); width: calc(6 * var(--u)); height: calc(10 * var(--u)); margin-left: calc(-3 * var(--u)); background: var(--pale); }
 .dials { display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(18 * var(--u)); padding: 0 calc(16 * var(--u)); }
+/* what a dial is for, while it is turned: a quiet line over its own group, never on top of anything */
+.dials::before { content: attr(data-tip); grid-column: 1 / -1; height: calc(16 * var(--u)); font-size: calc(10.5 * var(--u)); line-height: calc(15 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ac); }
 .row { display: flex; gap: calc(6 * var(--u)); padding: 0 calc(16 * var(--u)); }
 .key { flex: 1; min-height: calc(36 * var(--u)); padding: 0 calc(8 * var(--u)); text-align: center; box-shadow: inset 0 0 0 1px var(--rim); font-size: calc(11 * var(--u)); white-space: nowrap; }
 .key:active, .key[aria-pressed=true] { background: var(--ac); color: var(--ground); box-shadow: none; }
@@ -67,14 +69,14 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #under #one[aria-pressed=true] { color: var(--ground); background: var(--pale); padding: 0 calc(6 * var(--u)); } #under #one[aria-pressed=true]::first-letter { color: inherit; }
 .six { display: grid; grid-template-columns: repeat(6, 1fr); margin: 0 calc(16 * var(--u)); } .six button { height: calc(38 * var(--u)); text-align: center; font-size: calc(11 * var(--u)); color: var(--sand); border: 1px solid var(--rim); border-width: 1px 0; } .six [aria-pressed=true] { color: var(--ground); background: var(--pale); }
 #figure { flex: 1; min-height: calc(90 * var(--u)); position: relative; cursor: crosshair; }
-#figure .x, #figure .y { position: absolute; font-size: calc(10.5 * var(--u)); color: var(--sand); } #figure .x { right: calc(16 * var(--u)); bottom: calc(5 * var(--u)); } #figure .y { left: calc(16 * var(--u)); top: calc(6 * var(--u)); }
+#figure span { position: absolute; bottom: calc(4 * var(--u)); font-size: calc(10.5 * var(--u)); line-height: calc(14 * var(--u)); color: var(--sand); } #figure .x { left: calc(24 * var(--u)); } #figure .y { right: calc(24 * var(--u)); } #figure.held span { color: var(--pale); }
 #secs { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 calc(16 * var(--u)); border-top: 1px solid var(--pale); }
 #secs button { height: calc(32 * var(--u)); text-align: center; font-size: calc(11 * var(--u)); color: var(--sand); } #secs [aria-pressed=true] { color: var(--ac); }
 #flip { display: grid; grid-template-columns: calc(44 * var(--u)) 1fr calc(44 * var(--u)); align-items: center; }
 #flip > button { height: calc(48 * var(--u)); display: grid; place-items: center; } #flip svg { width: calc(12 * var(--u)); height: calc(18 * var(--u)); fill: none; stroke: var(--ac); stroke-width: 2; }
 #name { min-width: 0; text-align: center; touch-action: none; } #name .big { font-size: calc(23 * var(--u)); white-space: nowrap; padding: calc(3 * var(--u)) 0; }
 #under { display: flex; justify-content: space-between; margin: calc(-3 * var(--u)) calc(16 * var(--u)) 0; } #under button { min-height: calc(32 * var(--u)); font-size: calc(11 * var(--u)); color: var(--sand); } #under button::first-letter { color: var(--ac); }
-#panel { --dh: 33; height: calc(134 * var(--u)); }
+#panel { --dh: 33; height: calc(150 * var(--u)); }
 #grid { display: grid; grid-template-columns: repeat(16, 1fr); gap: calc(3 * var(--u)); padding: 0 calc(16 * var(--u)) calc(6 * var(--u)); touch-action: none; }
 #grid button { height: calc(29 * var(--u)); background: var(--up); box-shadow: inset 0 0 0 1px var(--rim); } #grid button:nth-child(4n+1) { box-shadow: inset 0 0 0 1px var(--sand); }
 #grid button.on { background: var(--ac); box-shadow: none; } #grid button.now { box-shadow: inset 0 0 0 2px var(--pale); } #grid button.out { opacity: .3; }
@@ -174,7 +176,13 @@ const call = (...m) => node?.port.postMessage([m]);
 const act = (...m) => { if (!playing) return; call(...m); clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
 const order = (what, a = 0, b = 0) => act("ph_do", what, a, b);
 let wordTimer = 0;
-function say(t, ms = 1800, top = false) { word.textContent = t; word.className = top ? "on top" : "on"; clearTimeout(wordTimer); wordTimer = setTimeout(() => word.classList.remove("on"), ms); }
+function say(t, ms = 1800, top = false) {                   // where there is a line for it, it goes there and covers nothing
+  const quiet = playing && !open && [GEN, NOO].includes(mode()) && document.querySelector(mode() === GEN ? "#gen .dials" : "#panel .dials");
+  word.textContent = t; clearTimeout(wordTimer);
+  if (quiet) { word.className = ""; tip(quiet, t, ms); return; }
+  word.className = top ? "on top" : "on"; wordTimer = setTimeout(() => word.classList.remove("on"), ms);
+}
+function tip(group, t, ms = 2600) { group.dataset.tip = t; clearTimeout(group.timer); group.timer = setTimeout(() => { group.dataset.tip = ""; }, ms); }
 
 /* a wide value goes by its own size, as the ear does: 50 to 100 is as far as 5000 to 10000 */
 const wide = (lo, hi) => hi - lo > 400;
@@ -210,6 +218,7 @@ function dial(read, put) {
   const d = el("div", "", { className: "dial", tabIndex: 0 }), n = el("span"), t = el("b");
   d.setAttribute("role", "slider"); d.append(n, t);
   let hold = null;
+  const tell = (f) => { const g_ = d.closest(".dials"), t = soft(f.r.say); if (g_) tip(g_, t); else say(t, 2600, true); };
   d.sync = () => {
     if (!d.isConnected) { sliders.delete(d); return; }
     const r = read(), x = hold ?? place(r.v, r.lo, r.hi), was = d.was ?? {};
@@ -220,8 +229,8 @@ function dial(read, put) {
   };
   hand(d, {
     down: (f) => { const r = read(); f.from = place(r.v, r.lo, r.hi); f.r = r; },
-    move: (f) => { if (f.far < 4) return; hold = clamp(f.from + (f.x - f.x0) / f.box.width); const v = value(hold, f.r.lo, f.r.hi); if (v !== f.v) { f.v = v; put(v); if (!f.said) { f.said = true; if (f.r.say) say(soft(f.r.say), 2600, true); } } },
-    up: (f) => { setTimeout(() => { hold = null; }, 120); if (f.far < 4 && f.r.say) say(soft(f.r.say), 2600, true); },
+    move: (f) => { if (f.far < 4) return; hold = clamp(f.from + (f.x - f.x0) / f.box.width); const v = value(hold, f.r.lo, f.r.hi); if (v !== f.v) { f.v = v; put(v); if (f.r.say) tell(f); } },
+    up: (f) => { setTimeout(() => { hold = null; }, 120); if (f.r.say) tell(f); },
   });
   d.onkeydown = (e) => { const s = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!s) return; e.preventDefault(); e.stopPropagation(); const r = read(); let v = value(place(r.v, r.lo, r.hi) + s * .02, r.lo, r.hi); if (v === r.v) v += s; put(clamp(v, r.lo, r.hi)); };
   sliders.add(d);
@@ -303,15 +312,31 @@ $("kind").onclick = () => flip(1, 1);
 $("throw").onclick = () => { order(DO.THROW); say("Another of its kind, bent a little. Undo brings it back"); };
 $("mine").onclick = () => { act("ph_mine", section === 3 ? 4 : section); say(section === 3 ? "Kept, with the take" : "Kept. It's among its presets now, as yours", 2200); };
 hand($("name"), { up: (f, lost) => { const d = f.x - f.x0; if (!lost && Math.abs(d) > 24) flip(d < 0 ? 1 : -1); } });
+/* the figure's dot: across and up, two values that are among the dials under it. It goes where the finger is */
+/* where its plot is in it: off the glass's edges and off the buttons under it, which would take the finger; its two names go below */
+const plot = (w, h) => ({ x: 24 * U, y: 11 * U, w: w - 48 * U, h: h - 35 * U });
+const AXES = [null, [10, 11], [12, 13], [17, 19]];          // (the voice's: its tone and its push) fade and left, rate and depth, start and thin
+function spot() {
+  const [a, b] = section ? AXES[section].map((f) => ({ f, ...fieldOf(f) })) : [role(0), role(1)], idle = section === 1 ? b.v >= 100 : section === 2 && b.v <= 0;   // (an envelope or an LFO that does nothing yet: the dot waits in the middle)
+  const from = section === 1 && !idle ? .18 * (part(8) + part(9)) : 0;   // where the fade begins
+  return { a, b, idle, from, x: idle ? .5 : from + (1 - from) * place(a.v, a.lo, a.hi), y: idle ? .5 : place(b.v, b.lo, b.hi) };
+}
+const part = (f) => { const v = fieldOf(f); return place(v.v, v.lo, v.hi); };
 hand($("figure"), {
-  down: (f) => { const t = role(0), p = role(1); f.a = t; f.b = p; f.fa = place(t.v, t.lo, t.hi); f.fb = p ? place(p.v, p.lo, p.hi) : 0; },
+  down: (f) => {
+    const s = spot(), q = f.q = plot(f.box.width, f.box.height), dx = f.x - f.box.left - q.x - s.x * q.w, dy = f.y - f.box.top - q.y - (1 - s.y) * q.h, near = Math.hypot(dx, dy) < 34;
+    f.s = s; f.dx = near ? dx : 0; f.dy = near ? dy : 0;   // (taken by the dot itself: no jump)
+  },
   move: (f) => {
     if (f.far < 6) return;
-    const x = value(f.fa + (f.x - f.x0) / f.box.width, f.a.lo, f.a.hi);
-    if (x !== f.vx) order(DO.FIELD, f.a.f, f.vx = x);
-    if (f.b) { const y = value(f.fb - (f.y - f.y0) / f.box.height, f.b.lo, f.b.hi); if (y !== f.vy) order(DO.FIELD, f.b.f, f.vy = y); }
+    const { a, b, from } = f.s, q = f.q, x = value(((f.x - f.dx - f.box.left - q.x) / q.w - from) / (1 - from), a.lo, a.hi);
+    let y = value(1 - (f.y - f.dy - f.box.top - q.y) / q.h, b.lo, b.hi);
+    if (section === 1) y = Math.min(y, 95); else if (section === 2) y = Math.max(y, 5);   // (a finger on it never turns it off)
+    $("figure").classList.add("held");
+    if (x !== f.vx) order(DO.FIELD, a.f, f.vx = x);
+    if (y !== f.vy) order(DO.FIELD, b.f, f.vy = y);       // (after the other: that one may have woken it)
   },
-  up: (f, lost) => { if (f.far < 6 && !lost) order(DO.NOTE, [-12, -7, -5, 0, 3, 5, 7, 12][Math.min(7, Math.floor(8 * (f.x - f.box.left) / f.box.width))]); },
+  up: (f, lost) => { $("figure").classList.remove("held"); if (f.far < 6 && !lost) order(DO.NOTE, [-12, -7, -5, 0, 3, 5, 7, 12][Math.min(7, Math.floor(8 * (f.x - f.box.left) / f.box.width))]); },
 });
 function role(to) {                                         // the prop that is this voice's tone (0) or push (1)
   const e = kit.engine[lane(st[S.PICKED], L.CUT)]; let f = own.ex.ph_role(e, to);
@@ -425,7 +450,9 @@ function write() {
     big($("name").firstChild, names[section], 23, 400);
     const e = kit.engine[lane(st[S.PICKED], L.CUT)], w = st[S.WHERE + 2 * section], n = st[S.WHERE + 2 * section + 1], of = `${w || "-"}/${n}`;
     put($("kind"), section === 0 ? `> ${soft(kit.engines[e])} ${of}` : section === 1 ? `> ${w > 4 ? "Long ones" : "Short ones"} ${of}` : section === 2 ? `> Moves ${soft(fields[15]?.[1] ?? "")} ${of}` : `> For ${soft(kit.lanes[st[S.WHERE + 8]])} ${of}`);
-    put($("figure").firstChild, soft(fields[role(1).f]?.[0] ?? "")); put($("figure").lastChild, soft(fields[role(0).f]?.[0] ?? ""));
+    const p = spot(), named = (q) => `${soft(fields[q.f]?.[0] ?? "")}${p.idle ? "" : " " + soft(fields[q.f]?.[1] ?? "")}`;
+    $("figure").dataset.dot = [p.x.toFixed(3), p.y.toFixed(3), +p.idle];
+    put($("figure").firstChild, `\u2191 ${named(p.b)}`); put($("figure").lastChild, `\u2192 ${named(p.a)}`);
     const here = st[S.STEP] >= 0 ? st[S.STEP] % st[S.LENGTH] : -1;
     steps.forEach((i, k) => { pressed(i, bit(k)); i.className = `${bit(k) ? "on" : ""}${k === here ? " now" : ""}${k >= st[S.LENGTH] ? " out" : ""}`; });
   }
@@ -541,27 +568,29 @@ function drawTab(now) {
   });
 }
 function drawNoo(now) {
-  const f = spots.fig, l = st[S.PICKED], t = role(0), p = role(1), color = tint(l), x = f.x + 16 * U + (f.w - 32 * U) * place(t.v, t.lo, t.hi), y = f.y + f.h - 8 * U - (f.h - 16 * U) * place(p.v, p.lo, p.hi);
+  const f = spots.fig, l = st[S.PICKED], p = spot(), color = tint(l), q = plot(f.w, f.h), X = (v) => f.x + q.x + q.w * v, Y = (v) => f.y + q.y + q.h * (1 - v);
   g.strokeStyle = "#2a2632"; g.lineWidth = 1; g.beginPath();
-  for (let k = 0; k <= 8; k++) { const gx = f.x + 16 * U + (f.w - 32 * U) * k / 8; g.moveTo(gx, f.y + 8 * U); g.lineTo(gx, f.y + f.h - 8 * U); }
-  for (let k = 0; k <= 4; k++) { const gy = f.y + 8 * U + (f.h - 16 * U) * k / 4; g.moveTo(f.x + 16 * U, gy); g.lineTo(f.x + f.w - 16 * U, gy); }
+  for (let k = 0; k <= 8; k++) { g.moveTo(X(k / 8), Y(1)); g.lineTo(X(k / 8), Y(0)); }
+  for (let k = 0; k <= 4; k++) { g.moveTo(X(0), Y(k / 4)); g.lineTo(X(1), Y(k / 4)); }
   g.stroke();
-  shape(l, f.x + f.w / 2, f.y + f.h / 2, Math.min(f.h * .4, f.w * .4), color, off(l) ? .25 : 1, now, true);
-  if (section === 1) envelope(f, color); else if (section === 2) wave(f, l);
-  else { g.strokeStyle = "#f4efe466"; g.beginPath(); g.moveTo(x, f.y + 8 * U); g.lineTo(x, f.y + f.h - 8 * U); g.moveTo(f.x + 16 * U, y); g.lineTo(f.x + f.w - 16 * U, y); g.stroke(); }
-  dot(x, y, kit.hues[2]);
+  shape(l, X(.5), Y(.5), Math.min(q.h * .47, f.w * .4), color, off(l) ? .25 : 1, now, true);
+  if (section === 1) envelope(X, Y, color, p); else if (section === 2) wave(X, Y, l);
+  else { g.strokeStyle = "#f4efe466"; g.beginPath(); g.moveTo(X(p.x), Y(1)); g.lineTo(X(p.x), Y(0)); g.moveTo(X(0), Y(p.y)); g.lineTo(X(1), Y(p.y)); g.stroke(); }
+  g.globalAlpha = p.idle ? .55 : 1; dot(X(p.x), Y(p.y), kit.hues[2]); g.globalAlpha = 1;
 }
 const dot = (x, y, c) => { g.beginPath(); g.arc(x, y, 9 * U, 0, TAU); g.fillStyle = c; g.fill(); g.lineWidth = 2; g.strokeStyle = "#f4efe4"; g.stroke(); g.beginPath(); g.arc(x, y, 2.5 * U, 0, TAU); g.fillStyle = "#08070c"; g.fill(); };
-function envelope(f, color) {                               // a hit, as long as it takes
-  const [a, h, d, r] = [8, 9, 10, 11].map((k) => fieldOf(k).v), T = Math.max(300, (a + h + d) * 1.25), X = (t) => f.x + 16 * U + (f.w - 32 * U) * t / T, Y = (v) => f.y + f.h - 8 * U - (f.h - 20 * U) * v;
-  g.strokeStyle = color; g.lineWidth = 3; g.beginPath(); g.moveTo(X(0), Y(a ? 0 : 1)); g.lineTo(X(a), Y(1)); g.lineTo(X(a + h), Y(1));
-  for (let k = 1; k <= 20; k++) g.lineTo(X(a + h + d * k / 20), Y(mix(r / 100, 1, Math.exp(-k / 4.5))));
-  g.lineTo(X(T), Y(r / 100)); g.stroke();
+function envelope(X, Y, color, p) {                         // a hit: it comes, stays, and fades to where the dot is
+  const a = .18 * part(8), r = fieldOf(11).v / 100;
+  g.strokeStyle = color; g.lineWidth = 3; g.beginPath();
+  if (p.idle) { g.moveTo(X(0), Y(1)); g.lineTo(X(1), Y(1)); g.stroke(); return; }
+  g.moveTo(X(0), Y(a ? 0 : 1)); g.lineTo(X(a), Y(1)); g.lineTo(X(p.from), Y(1));
+  for (let k = 1; k <= 24; k++) g.lineTo(X(mix(p.from, p.x, k / 24)), Y(mix(r, 1, (Math.exp(-k / 5.3) - .0108) / .9892)));
+  g.lineTo(X(1), Y(r)); g.stroke();
 }
-function wave(f, l) {                                       // what the LFO does now, going past
+function wave(X, Y, l) {                                    // what the LFO does now, going past
   const n = trail.length; trail.copyWithin(0, 1); trail[n - 1] = lane(l, L.LFO);
   g.strokeStyle = kit.hues[2]; g.lineWidth = 2.5; g.beginPath();
-  for (let i = 0; i < n; i++) g[i ? "lineTo" : "moveTo"](f.x + 16 * U + (f.w - 32 * U) * i / (n - 1), f.y + f.h / 2 - f.h * .42 * trail[i]);
+  for (let i = 0; i < n; i++) g[i ? "lineTo" : "moveTo"](X(i / (n - 1)), Y(.5 + .47 * trail[i]));
   g.stroke();
 }
 const trail = new Float32Array(160);
