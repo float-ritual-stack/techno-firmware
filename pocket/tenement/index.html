@@ -325,11 +325,13 @@ const part = (f) => { const v = fieldOf(f); return place(v.v, v.lo, v.hi); };
 hand($("figure"), {
   down: (f) => {
     const s = spot(), q = f.q = plot(f.box.width, f.box.height), dx = f.x - f.box.left - q.x - s.x * q.w, dy = f.y - f.box.top - q.y - (1 - s.y) * q.h, near = Math.hypot(dx, dy) < 34;
-    f.s = s; f.dx = near ? dx : 0; f.dy = near ? dy : 0;   // (taken by the dot itself: no jump)
+    f.s = s; f.tab = section; f.dx = near ? dx : 0; f.dy = near ? dy : 0;   // (taken by the dot itself: no jump)
   },
   move: (f) => {
+    if (f.tab !== section) { lift(f, true); return; }     // (another finger went to another tab)
     if (f.far < 6) return;
-    const { a, b, from } = f.s, q = f.q, x = value(((f.x - f.dx - f.box.left - q.x) / q.w - from) / (1 - from), a.lo, a.hi);
+    const { a, b } = f.s, { from } = spot(), q = f.q,    // (where the fade begins may change as the envelope wakes)
+      x = value(((f.x - f.dx - f.box.left - q.x) / q.w - from) / (1 - from), a.lo, a.hi);
     let y = value(1 - (f.y - f.dy - f.box.top - q.y) / q.h, b.lo, b.hi);
     if (section === 1) y = Math.min(y, 95); else if (section === 2) y = Math.max(y, 5);   // (a finger on it never turns it off)
     $("figure").classList.add("held");

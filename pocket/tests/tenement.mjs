@@ -75,6 +75,14 @@ await page.tap("#secs button:nth-child(1)"); await wait(200);
     }
     await shot(`3-dot-${k + 1}`);
   }
+  { // from no envelope but with an attack: still under the finger. And a tab tapped by another finger ends the drag
+    await page.tap("#secs button:nth-child(2)"); await page.evaluate(() => port.postMessage([["ph_do", 6, 0, 0], ["ph_do", 4, 8, 400], ["ph_do", 4, 11, 100]])); await wait(250);
+    const dot = async () => (await page.getAttribute("#figure", "data-dot")).split(",").map(Number), was = await dot(); await drag("#figure", [.5, .4], [.7, .5]); await wait(250); const p = await dot(), a = await S();
+    check(was[2] === 1 && F(a, 8) > 0 && Math.abs(q.x + q.w * p[0] - .7) < .04, `an attack and no envelope yet: the dot stays under the finger (attack ${F(a, 8)}, ${(q.x + q.w * p[0]).toFixed(2)} of .70)`);
+    const one = await at("#figure", .7, .5, 0), up = await at("#figure", .4, .3, 0); await touch("touchStart", [one]); await touch("touchMove", [{ ...one, x: one.x - 20 }]); await wait(60);
+    await page.evaluate(() => document.querySelector("#secs button:nth-child(3)").click()); await wait(100); const b = await S(); await touch("touchMove", [up]); await wait(150); const c = await S(); await touch("touchEnd", []);
+    check([8, 9, 10, 11, 12, 13].every((k) => F(b, k) === F(c, k)), "another tab in the middle of a drag: the drag ends");
+  }
   await page.tap("#secs button:nth-child(2)"); await wait(150); const p = await at("#panel .dial:nth-child(2)", .3), z = await at("#panel .dial:nth-child(2)", .6); await touch("touchStart", [p]); for (let k = 1; k < 9; k++) { await touch("touchMove", [{ x: p.x + (z.x - p.x) * k / 8, y: p.y }]); await wait(16); } await wait(300);
   const t = await page.evaluate(() => ({ tip: document.querySelector("#panel .dials").dataset.tip, box: document.getElementById("word").classList.contains("on") })); await shot("3-tip"); await touch("touchEnd", []); check(/full/i.test(t.tip) && !t.box, `what a dial is for: a line over the dials, no box (${t.tip})`);
   await page.tap("#secs button:nth-child(1)"); await wait(150);
