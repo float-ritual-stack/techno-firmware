@@ -122,6 +122,7 @@ struct sk_core {
     uint32_t lfo_lap[KL_N], due_lap[KL_N], lfo_hits[KL_N], was_hits[KL_N], lfo_step;
     float live[F_N], due_live, loud[KL_N], walls[4];   /* where a dial is now that something else moves, in the dial's own numbers (tn_live, tn_field_live) */
     uint32_t live_hits;
+    uint8_t live_of;                     /* whose hits due_live waits for: the sound and its dial (0: nobody's yet) */
     uint16_t struck[KL_N];               /* the last sixteen 16ths, the newest lowest: was it hit */
     tn_drift d[KL_N];
     int8_t tape[4][TN_TAPE], reel[4][TN_TAPE];

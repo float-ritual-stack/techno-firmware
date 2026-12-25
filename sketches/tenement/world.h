@@ -12,10 +12,11 @@ static uint16_t of_scene(const uint8_t *h, float a)   /* so much of a colour ove
     a = p_clamp(a, 0.0f, 1.0f);
     return RGB(10 + (int)(a * (float)(h[0] - 10)), 9 + (int)(a * (float)(h[1] - 9)), 13 + (int)(a * (float)(h[2] - 13)));
 }
-static float wv(float turns)             /* a sine, by turns; from -64 on */
+static float wv(float turns)             /* a sine, by turns; either way round */
 {
-    turns += 64.0f;
     turns -= (float)(int)turns;
+    if (turns < 0.0f)
+        turns += 1.0f;
     return p_sin((uint32_t)(turns * 4294967040.0f));
 }
 static float by_chance(int a, int b)     /* 0..1, always the same for the same two */

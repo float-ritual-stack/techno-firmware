@@ -585,6 +585,10 @@ float tn_live(const sk_core *c, int p)
         return c->dial[p];
     if (p == P_TEMPO)
         return c->b.bpm;
+    if (p == P_KEY)
+        return c->b.key;
+    if (p == P_SWING)
+        return 100.0f * c->b.swing;
     if (p >= P_ROOM && p <= P_RING)
         return c->walls[p - P_ROOM];
     return p >= P_LEVEL && p < P_ALL ? c->loud[p - P_LEVEL] : (float)tn_dial(c, p);
@@ -955,6 +959,12 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         const int8_t *role = ROLE[k->voice];
         float oct[3], st = 0.0f, lev, w = d->lean, lfo, db, many, v, more, less;
         int fresh = c->snap >> l & 1, to = moves(k->voice, s->lfo.to), by_hits = s->lfo.depth && tn_by_hits(s) ? prop_of(k->voice, to) : -1;
+        int anew = fresh;                /* (another sound in hand, or another dial of it: what was due to the last one is not this one's) */
+        if (l == mine) {
+            i = 1 + l * (K_PROPS + 1) + by_hits + 1;
+            anew |= i != c->live_of;
+            c->live_of = (uint8_t)i;
+        }
         if (n->next != s->cut || n->next_phrase != s->phrase)
             k_band_put(b, l, s->cut, s->phrase);
         lfo = lfo_now(c, s, l);
@@ -990,8 +1000,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
                 if (i != by_hits)
                     c->live[i] = v;
                 else {
-                    if (fresh || c->live_hits != n->hits)
-                        c->live[i] = fresh ? v : c->due_live;
+                    if (anew || c->live_hits != n->hits)
+                        c->live[i] = anew ? v : c->due_live;
                     c->live_hits = n->hits;
                     c->due_live = v;
                 }
@@ -1020,7 +1030,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         n->how.cut = s->off;
         n->how.add = s->add;
         if (crowd > 0.0f && l >= KL_DUST && l <= KL_METAL)
-            for (i = 0, many = crowd * (l == KL_METAL ? 4.0f : 6.0f); (float)i < many - 0.5f; i++)
+            for (i = 0, many = crowd * (l == KL_METAL ? 4.0f : 6.0f); i < 6 && (float)i < many - 0.5f; i++)
                 n->how.add |= 1u << MORE[l - KL_DUST][i] & ~s->off;
         /* its envelope */
         n->env.attack = (float)s->env.attack;
@@ -1067,7 +1077,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     lid = p_clamp((float)c->hand.lid - 34.0f * sink - 12.0f * (far > 0.0f ? far : 0.0f), 4.0f, 100.0f);
     lid += h[2] * (8.0f - lid);
     c->walls[2] = lid;
-    c->walls[3] = p_clamp((float)c->hand.ring + 30.0f * h[2], 0.0f, 100.0f);
+    c->walls[3] = p_clamp((float)c->hand.ring + 23.0f * aim[A_RING] + 30.0f * h[2], 0.0f, 100.0f);
     b->lid = lid_of(lid);
     b->lid_q = 0.6f * p_exp2(0.03f * (float)c->hand.ring + 0.7f * aim[A_RING] + 0.9f * h[2]);
     room = (float)c->hand.room * p_exp2(0.8f * melt) + 34.0f * far;
