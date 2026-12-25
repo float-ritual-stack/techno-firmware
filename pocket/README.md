@@ -19,6 +19,12 @@ designed for mobile, not a fatter select wheel". So nothing here is a knob, a bu
 | A square's name | what it moves, on a sheet over the other half, so the square stays in reach |
 | The middle | tap: all four start over on the next one. Slide: all faster, all slower |
 
+A texture lies in every square (lf1m, 2026-12-25: "what about if we used some of the textures from textures.dev ... animated and moving in
+response"). It gathers where the square's dot is, heaves when that square's sound does (`LIT`), and lies flat when nothing sounds. The six
+are Swell, Ripple, Cells, Cubo, Rip and Lift, chosen in a square's sheet; `quarters/textures.js` has them on the page's canvas, not as the
+React and SVG components they come as: four of those at once is too much for a phone that makes the sound too. **Ripple, Rip and Cubo are
+Textures Pro**, licensed to lf1m's account: keep the notice at the top of that file, and leave them out if this folder ever goes public.
+
 It saves by itself, as the firmware's SAVE does, in the browser; the FM-1's page keeps its own. A finger is finer than a knob's
 hundredths, so `web.c` puts its place straight into the pane's `hand`; the takes, loops and sound are the core's.
 
