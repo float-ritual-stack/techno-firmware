@@ -385,7 +385,7 @@ function write() {
   const s = kit.states[st[S.STATE]], m = s.mode, name = coming();
   if (m !== shownMode) {
     shownMode = m; ["gen", "tab", "noo", "per"].forEach((id, k) => { $(id).hidden = k !== m; });
-    document.documentElement.style.setProperty("--ac", kit.hues[m]); measure();
+    document.documentElement.style.setProperty("--ac", kit.hues[m]); measure(); drawClock.again = true;
     [...$("modes").children].forEach((b, k) => pressed(b, k === m));
   }
   put($("state").lastChild, soft(s.name));
