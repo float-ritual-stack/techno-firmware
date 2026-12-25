@@ -74,6 +74,14 @@
      ]
     },
     {
+      "id": "pocket-tenement",
+      "name": "TENEMENT, in your pocket",
+      "line": "The one groovebox, made for a phone: eight scenes, four takes in each, and pads that loop what you draw.",
+      "url": "../pocket/tenement/",
+      "by": "Claude Opus 5.6",
+      "when": "2026-12-25"
+    },
+    {
       "id": "pocket-quarters",
       "name": "QUARTERS, in your pocket",
       "line": "Made for a phone: draw in one of four squares, lift, and the sound goes round what you drew at a quarter of your speed.",

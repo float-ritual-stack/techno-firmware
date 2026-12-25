@@ -137,7 +137,7 @@ static const k_voice K_VOICE[KV_N] = {
         { "FALL", "%", -100, 100, 0, 0, "LEFT: IT RISES, LIKE A DROP.  RIGHT: IT SIGHS DOWN" },
         { "NARROW", "%", 0, 100, 18, 0, "LEFT: OPEN AIR.  RIGHT: IT RINGS ON ONE NOTE" },
         { "METAL", "%", 0, 100, 25, 0, "FROM NOISE TO A THIN SHEET OF METAL" },
-        { "GRAINS", "%", -100, 100, 0, 0, "LEFT: DROPS OF WATER.  RIGHT: IT BREAKS UP INTO GRAINS" },
+        { "GRAINS", "%", -100, 100, 0, 0, "LEFT: DROPS OF WATER.  RIGHT: IT BREAKS INTO GRAINS" },
         { "VARY", "%", 0, 200, 100, 0, "HOW DIFFERENT EACH HIT IS.  0: ALL ALIKE" } }, kv_hiss_strike, kv_hiss_run },
 };
 

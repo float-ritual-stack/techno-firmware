@@ -1,0 +1,186 @@
+# TENEMENT in the host simulator (make sketch S=tenement): the four modes and how you get between them; scenes and takes; a sound's voice,
+# envelope, LFO and pattern and the presets of each; keeping them; performing: holds and loops; undo; every word fits; nothing clips.
+wait 1500
+expect sound 1
+expect wide 0
+expect mode 0
+expect state 0
+shot gen.png
+# hold SEL, tap HOME: the next mode
+press SEL
+wait 100
+shot sel.png
+tap HOME
+wait 200
+expect mode 1
+expect state 2
+expect page 2
+release SEL
+wait 100
+expect page 2
+shot table.png
+turn K1 25
+wait 200
+expect state 3
+shot nudged.png
+wait 5000
+expect state 2
+# hold SEL, turn SELECT: the same
+press SEL
+turn SELECT 1
+wait 200
+release SEL
+wait 100
+expect mode 2
+shot noodle.png
+# SEL alone: the levels
+tap SEL
+wait 100
+expect page 10
+shot loud.png
+tap HOME
+wait 100
+expect page 3
+# scene and take
+turn PRESET 1
+wait 1500
+expect scene 2
+expect take 1
+turn ALGO 2
+wait 1500
+expect take 3
+shot scene2.png
+# one sound: which, its voice, the presets in it
+turn SELECT 2
+wait 100
+expect picked 3
+tap EDIT
+wait 200
+expect page 5
+shot voice.png
+turn ALGO 1
+wait 300
+shot voice_algo.png
+turn PRESET 1
+wait 300
+shot voice_preset.png
+turn K1 20
+wait 200
+expect state 6
+shot voice_turned.png
+tap SAVE
+wait 200
+expect owns 1
+shot voice_kept.png
+turn ALGO 1
+wait 100
+turn ALGO -1
+wait 200
+expect f0 20
+tap EDIT
+wait 100
+expect page 6
+tap ENV
+wait 200
+expect page 7
+turn ALGO 1
+wait 200
+shot env.png
+turn PRESET 1
+wait 300
+shot env_long.png
+turn K1 15
+wait 200
+expect env -1
+shot env_bent.png
+tap LFO
+wait 100
+turn ALGO 2
+wait 200
+expect lfo 2
+shot lfo.png
+turn PRESET 1
+wait 200
+shot lfo_to.png
+tap SEQ
+wait 200
+shot seq.png
+tapkey 0
+wait 100
+tapkey 4
+wait 300
+shot seq_hand.png
+tap OCT-
+wait 200
+shot undo.png
+tap FX
+wait 100
+shot fx.png
+tap GLO
+wait 100
+shot glo.png
+# performance
+tap REC
+wait 200
+expect mode 3
+expect state 9
+turn K1 20
+wait 300
+turn K2 -20
+wait 300
+turn K1 -30
+wait 500
+shot rec.png
+tap REC
+wait 300
+expect state 7
+expect looped 3
+wait 1500
+shot looped.png
+key 0 down
+wait 300
+expect state 8
+expect held 1
+shot hold.png
+key 0 up
+wait 100
+expect state 7
+expect held 0
+tap ARP
+wait 1500
+shot per_take.png
+tap SAVE
+wait 200
+expect keeps 1
+tap HOME
+wait 200
+expect page 14
+shot was.png
+tap HOME
+wait 200
+expect page 15
+shot keys.png
+tap HOME
+wait 100
+expect page 4
+press SEL
+tap HOME
+wait 200
+release SEL
+wait 100
+expect mode 0
+wait 30000
+shot gen30.png
+tap PLAY
+wait 300
+expect stopped 1
+shot stopped.png
+tap PLAY
+wait 300
+reboot
+wait 1500
+expect owns 1
+expect keeps 1
+expect sound 1
+expect clips 0
+expect bad 0

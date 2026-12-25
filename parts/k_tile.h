@@ -9,7 +9,9 @@
 #include "k_voice.h"
 
 #define KB_LINES 8
+#ifndef KB_LINE                          /* (a toy whose SIZE never passes 1 may ask for shorter ones first: 1150) */
 #define KB_LINE 2100u                    /* the longest line: 1009 at twice the size, and its sway */
+#endif
 #define KB_EARLY 2750u                   /* 120 ms and a little */
 #define KB_TAPS 12
 #define KB_RINGN 700u
@@ -92,7 +94,7 @@ static inline void kb_take(const float *b, uint32_t len, uint32_t at, float g, f
 /* n (even, <= K_TICK) samples of what each side is given; writes the room alone to l and r. Half as many go round, and all of them
  * at once: no line is as short as that, so each step can take the whole piece before the next one does */
 #define KB_HALF (K_TICK / 2u)
-static inline void k_tile_run(k_tile *s, const float *il, const float *ir, float *l, float *r, uint32_t n)
+static __attribute__((noinline)) void k_tile_run(k_tile *s, const float *il, const float *ir, float *l, float *r, uint32_t n)
 {
     float e[2][KB_HALF], y[KB_LINES][KB_HALF], sum[KB_HALF], o[KB_HALF];
     uint32_t j, m = n / 2u;
