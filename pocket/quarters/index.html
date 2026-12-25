@@ -394,7 +394,7 @@ function fillSound() {
   const level = (e) => {
     const r = lv.getBoundingClientRect(), k = clamp(Math.floor((e.clientX - r.left) / r.width * 6), 0, 5), v = Math.round(100 * clamp(1 - (e.clientY - r.top - 6) / (r.height - 12)));
     if (dials[T.LKICK + k] === v) return;
-    dials[T.LKICK + k] = v; act("ph_dial", 0, T.LKICK + k, v); lv.children[k].style.setProperty("--at", v + "%");
+    dials[T.LKICK + k] = v; act("ph_dial", 0, T.LKICK + k, v); lv.children[k].ariaValueNow = v; lv.children[k].style.setProperty("--at", v + "%");
   };
   lv.addEventListener("pointerdown", (e) => { lv.setPointerCapture(e.pointerId); level(e); });
   lv.addEventListener("pointermove", (e) => { if (lv.hasPointerCapture(e.pointerId)) for (const c of e.getCoalescedEvents?.().length ? e.getCoalescedEvents() : [e]) level(c); });
@@ -479,7 +479,11 @@ async function start() {
         st = d.st;
         d.says.forEach((s, i) => { says[i] = s; });
         for (const [i, l] of d.lines) line[i] = l;
-        if (was === 2 && !st[0] && st[1] > 35 && hands.some((h) => h.mode === "draw")) { for (const h of hands) if (h.mode) h.mode = "over"; say("That's 35 seconds, all it can hold. Round it goes"); }
+        if (was === 2 && !st[0] && st[1] > 35 && hands.some((h) => h.mode === "draw")) {   // (a finger that has caught another square's loop keeps it)
+          for (const h of hands) if (h.mode === "draw" || h.mode === "held") h.mode = h.on.size ? "over" : "";
+          act("keep"); did("draw");
+          say("That's 35 seconds, all it can hold. Round it goes");
+        }
         if (d.store) { kept.store = btoa(String.fromCharCode(...d.store)); keep(); }
         if (!document.hidden) { write(); if (open !== null) sheet.sync(); }
         res();

@@ -39,6 +39,16 @@ const circle = async (i, turns = 1, mid) => { const p = (k) => at(i, .5 + .28 * 
 const tap = async (p) => { await touch("touchStart", [p]); await wait(60); await touch("touchEnd", []); await wait(150); };
 
 await wait(700);
+if (process.env.LONG) { // a take that fills the tape while another finger has a loop caught
+  const p = (k) => ({ ...at(0, .5 + .25 * Math.cos(k), .5 + .2 * Math.sin(k)), id: 1 }), hold = { ...at(2, .5, .4), id: 0 };
+  await touch("touchStart", [hold]); await wait(500); await touch("touchStart", [hold, p(0)]);
+  const from = Date.now(); let k = 0, s;
+  do { await touch("touchMove", [hold, p(k += .15)]); await wait(50); s = await q(0); } while ((!s.loop || s.rec) && Date.now() - from < 45000);
+  check(s.loop && s.len === 1024, `the tape is full after ${((Date.now() - from) / 1000).toFixed(0)} s and goes round, the finger still down (${s.len} points)`);
+  check((await q(2)).at >= 0, "the loop another finger has caught stays caught"); await wait(1800); check(await page.evaluate(() => seen.keeps > 0), "it is kept without anything more done");
+  await touch("touchEnd", []); await wait(200); const c = await q(2); check(c.at < 0 && c.loop && (await q(0)).loop, "both lifted: both go on"); check(!errors.length, `no errors ${errors.join("; ")}`);
+  await browser.close(); process.exit(bad ? 1 : 0);
+}
 check(!(await q(0)).loop && (await q(2)).loop, "it opens as the FM-1 does: two still squares, two that go round");
 await tap(at(0, .3, .75));
 { const a = await q(0); check(!a.loop && a.x < .4 && a.y < .35, `a tap in a still square puts the dot there (${a.x.toFixed(2)}, ${a.y.toFixed(2)})`); }

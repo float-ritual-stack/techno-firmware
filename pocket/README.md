@@ -29,5 +29,7 @@ is about: QUARTERS is a hand's movement, so here it is drawing.
 ## Build, check, publish
 
     pocket/build.sh quarters                                          # build/pocket/site/quarters
+    python3 -m http.server 8000 --directory build/pocket/site         # in another terminal, for the next one
     node pocket/tests/fingers.mjs http://localhost:8000/quarters/     # real touches, several at once, in a phone-sized Chromium
+    LONG=1 node pocket/tests/fingers.mjs http://localhost:8000/quarters/   # only the take that fills the tape: 45 seconds
     pocket/publish.sh quarters ~/projects/techno-firmware/site        # on float-box, from a worktree of its own
