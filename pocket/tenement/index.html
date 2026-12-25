@@ -28,7 +28,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #head b { font-size: calc(20 * var(--u)); display: flex; align-items: center; gap: calc(7 * var(--u)); }
 #head b svg { width: calc(17 * var(--u)); height: calc(19 * var(--u)); fill: currentColor; }
 #state { height: 100%; padding: 0 calc(16 * var(--u)); display: flex; align-items: center; gap: calc(8 * var(--u)); }
-#fm { margin-left: auto; height: calc(28 * var(--u)); padding: 0 calc(10 * var(--u)); display: flex; align-items: center; box-shadow: inset 0 0 0 1px var(--sand); color: var(--pale); font-size: calc(11 * var(--u)); text-decoration: none; white-space: nowrap; } #solo:not([hidden]) + #fm { display: none; }
+#fm { position: relative; z-index: 6; margin-left: auto; height: calc(28 * var(--u)); padding: 0 calc(10 * var(--u)); display: flex; align-items: center; box-shadow: inset 0 0 0 1px var(--sand); color: var(--pale); font-size: calc(11 * var(--u)); text-decoration: none; white-space: nowrap; } #solo:not([hidden]) + #fm { display: none; }
 #look { width: calc(44 * var(--u)); height: 100%; display: grid; place-items: center; }
 #look svg { width: calc(15 * var(--u)); height: calc(15 * var(--u)); fill: none; stroke: var(--sand); stroke-width: 1.6; }
 #state i { width: calc(8 * var(--u)); height: calc(8 * var(--u)); background: var(--ac); }

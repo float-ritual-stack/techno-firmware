@@ -26,7 +26,9 @@ const wait = (ms) => page.waitForTimeout(ms), shot = (n) => shots && page.screen
 const go = async () => { await page.tap("#start"); await page.waitForFunction(() => window.seen?.st && document.getElementById("start").hidden, null, { timeout: 15000 }); await wait(500); };
 await page.goto(url);
 await page.waitForFunction(() => document.querySelector("#title")?.textContent);
+const early = await page.evaluate(() => { const b = document.querySelector("#fm").getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.id; });
 await go();
+check(early === "fm", "the FM-1 link can be tapped before the start");
 const S = () => page.evaluate(() => seen.st), L = (s, l, k) => s[80 + 48 * l + k], text = (q) => page.textContent(q);
 const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map((p, id) => ({ x: p.x, y: p.y, id: p.id ?? id })) });
 const at = async (q, x = .5, y = .5, id) => { const b = await page.locator(q).boundingBox(); return { x: b.x + x * b.width, y: b.y + y * b.height, id }; };
@@ -126,7 +128,7 @@ await page.tap("#title"); await wait(200); check(await page.locator(".room butto
 await page.tap("#state"); await wait(200); const been = await page.locator(".was li").count(); check(been >= 5, `where it has been: ${been} moves`); await shot("8-where"); await page.tap("#sheet header button");
 await page.tap("#song"); await wait(200); { const a = await S(); await drag("#sheet .dials:nth-of-type(4) .dial:nth-child(1)", [.5, .5], [.8, .5]); const b = await S(); check(b[13] > a[13], `the tempo (${Math.round(a[13])} to ${Math.round(b[13])})`); } await shot("9-sound"); await page.tap("#sheet header button");
 { await wait(800); const [rms, peak] = await page.evaluate(() => level()); check(rms > .01 && peak <= 1, `it sounds (rms ${rms.toFixed(3)}, peak ${peak.toFixed(2)})`); }
-{ await page.tap("#stop"); await wait(3500); const [r] = await page.evaluate(() => level()); check(r < .003, `pause: quiet (${r.toFixed(5)})`); await page.tap("#stop"); await wait(300); }
+{ await page.tap("#stop"); await wait(3500); const [r] = await page.evaluate(() => level()); await wait(3500); const [q] = await page.evaluate(() => level()); check(r < .008 && q < .001, `pause: quiet: the room rings out (${r.toFixed(5)}, then ${q.toFixed(5)})`); await page.tap("#stop"); await wait(300); }
 { await wait(1300); const a = await S(); await page.reload(); await page.waitForFunction(() => document.querySelector("#title")?.textContent); await wait(300); const said = await text("#anew"); await shot("0-start"); await go(); const z = await S(), at_ = await where(); check(z[8] === 0 && Math.round(z[48]) === opened && at_ === "Roams" && z[40] === a[40], `a reload opens clean, in Generative, with what was kept (${a[40]} envelopes, ${z[40]})`);
   await page.reload(); await page.waitForFunction(() => document.querySelector("#title")?.textContent); await wait(300); await page.tap("#anew"); await page.waitForFunction(() => window.seen?.st && document.getElementById("start").hidden, null, { timeout: 15000 }); await wait(500); const b = await S(); check(/left off/.test(said) && a[8] === b[8] && a[13] === b[13] && a[48] === b[48], `or where it was left: "${said}"`);
   await page.tap("#fresh"); await wait(1200); const c = await S(); check(c[8] === 0 && Math.round(c[48]) === opened && c[40] === a[40], "Fresh: a clean slate, and what was kept is still there"); await page.tap("#undo"); await wait(1200); const d = await S(); check(d[8] === a[8] && Math.round(d[18]) === Math.round(a[18]), "Undo brings yours back"); }
