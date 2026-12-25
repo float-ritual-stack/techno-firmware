@@ -1,6 +1,6 @@
 # Pocket
 
-A toy played with fingers on a phone: https://bbs.floatbbs.net/tm/pocket/quarters/
+A toy played with fingers on a phone: https://bbs.floatbbs.net/tm/pocket/quarters/ and https://bbs.floatbbs.net/tm/pocket/tenement/
 
 The firmware is the toy's own, all of it: its sources are staged and built for the browser as `make sketch-web` does, with
 `NAME/web.c` compiled in beside them (fm1-base's `APP_WEB`). Only the way in is new. Asked for by lf1m, 2026-12-25: "like a experience
@@ -55,6 +55,25 @@ the OFL; their licenses are in `quarters/fonts/` and go out with the page.
 It saves by itself, as the firmware's SAVE does, in the browser; the FM-1's page keeps its own. A finger is finer than a knob's
 hundredths, so `web.c` puts its place straight into the pane's `hand`; the takes, loops and sound are the core's.
 
+## TENEMENT
+
+The same core and the same table of states (`sketches/tenement/modes.h`) as the FM-1's, with a page for each of its four modes. A wide window puts
+everything that chooses on the left, with the map of the states in sight, and the picture on the right.
+
+| Where | Fingers |
+| --- | --- |
+| Always there | The four modes. The scene: swipe or arrows, tap for all 32 takes. Its four takes. UNDO, FRESH, KEEP, the clock (everything that is off comes back), SOUND (levels, room, time) |
+| The word at the top right | Which state it is in; tap: the map of all of them, and where it has been |
+| Generative | Tap a sound: off and back. Press and stay: that one alone while held. The dotted line is the relative it leans toward |
+| Coffee table | Drag anywhere across a band; two taps: its middle |
+| Noodle | Pick a sound; drag its figure (tone across, push up) or tap it to strike it. Voice, envelope, LFO, pattern: arrows or a swipe go through its presets, `>` to another kind, `+` keeps yours |
+| Performance | Draw in a pad and lift: it goes round. Tap: there it stays. Eight keys, as many at once as there are fingers |
+| Keys on a computer | 1 to 4 modes, arrows scene and take, QWER ASDF the eight held keys, Z undo, space stop |
+
+A sound's figure is drawn from its own eight values, so another preset is another shape. A key, a tape or a sound alone that no finger holds any more
+lets go by itself (`loose`). The page finds the core's orders by number (`DO`, `EV`, `S`): change `core.h`'s list and those follow by hand;
+`tests/tenement.mjs` fails when they don't.
+
 ## Another toy
 
 `NAME/web.c` (what the page may ask, and what it draws from), `NAME/worklet.js`, `NAME/index.html`. The way in should come from what that toy
@@ -66,4 +85,5 @@ is about: QUARTERS is a hand's movement, so here it is drawing.
     python3 -m http.server 8000 --directory build/pocket/site         # in another terminal, for the next one
     node pocket/tests/fingers.mjs http://localhost:8000/quarters/     # real touches, several at once, in a phone-sized Chromium
     LONG=1 node pocket/tests/fingers.mjs http://localhost:8000/quarters/   # only the take that fills the tape: 45 seconds
+    node pocket/tests/tenement.mjs http://localhost:8000/tenement/    # the same for TENEMENT
     pocket/publish.sh quarters ~/projects/techno-firmware/site        # on float-box, from a worktree of its own

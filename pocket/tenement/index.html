@@ -1,0 +1,668 @@
+<!doctype html>
+<html lang="en">
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#08070c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>TENEMENT, in your pocket</title>
+<style>
+@font-face { font-family: Grotesk; font-weight: 700; src: url(fonts/Grotesk.woff) format("woff"); font-display: swap; }
+@font-face { font-family: Draft; font-weight: 400; src: url(fonts/Draft.woff) format("woff"); font-display: swap; }
+/* 400 units (--u) wide, as lf1m's redesign of QUARTERS is: hairlines, heavy names, small monospaced words, square handles */
+:root { --u: min(100vw / 400, 100dvh / 664); --ground: #08070c; --pale: #f4efe4; --sand: #a29ba6; --rim: #3b3644; --up: #121018; --ac: #c4d670; color-scheme: dark; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--ground); }
+body { position: fixed; inset: 0; color: var(--pale); font: calc(12 * var(--u))/1.35 Draft, ui-monospace, monospace; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
+  display: grid; height: 100dvh; grid-template: "head" auto "modes" auto "stage" minmax(0, 1fr) "scene" auto "bar" auto / minmax(0, calc(400 * var(--u))); justify-content: center;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+button { font: inherit; color: inherit; background: none; border: 0; border-radius: 0; padding: 0; margin: 0; cursor: pointer; touch-action: manipulation; text-align: left; }
+:focus-visible { outline: 2px solid var(--ac); outline-offset: -2px; }
+[hidden] { display: none !important; }
+.big { font-family: Grotesk, sans-serif; font-weight: 700; letter-spacing: -.055em; text-transform: uppercase; line-height: 1; }
+.cap { color: var(--sand); }
+#head { grid-area: head; height: calc(42 * var(--u)); display: flex; justify-content: space-between; align-items: center; padding-left: calc(16 * var(--u)); }
+#head b { font-size: calc(20 * var(--u)); display: flex; align-items: center; gap: calc(7 * var(--u)); }
+#head b svg { width: calc(17 * var(--u)); height: calc(19 * var(--u)); fill: currentColor; }
+#state { height: 100%; padding: 0 calc(16 * var(--u)); display: flex; align-items: center; gap: calc(8 * var(--u)); }
+#state i { width: calc(8 * var(--u)); height: calc(8 * var(--u)); background: var(--ac); }
+#modes { grid-area: modes; display: grid; grid-template-columns: 109fr 121fr 72fr 98fr; margin: 0 calc(8 * var(--u)); border-top: 1px solid var(--pale); }
+#modes button { height: calc(38 * var(--u)); padding: 0 calc(8 * var(--u)); font-size: calc(11 * var(--u)); color: var(--sand); position: relative; white-space: nowrap; }
+#modes button::before { content: ""; position: absolute; left: calc(8 * var(--u)); right: calc(8 * var(--u)); top: 0; height: calc(3 * var(--u)); background: var(--hue); opacity: 0; }
+#modes [aria-pressed=true] { color: var(--hue); } #modes [aria-pressed=true]::before { opacity: 1; }
+#stage { grid-area: stage; position: relative; min-height: 0; }
+#c { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+.mode { position: absolute; inset: 0; display: flex; flex-direction: column; }
+.touch { touch-action: none; }
+/* a slider: its name, its value, a hairline, a square handle */
+.dial { position: relative; min-width: 0; height: calc(var(--dh, 36) * var(--u)); display: flex; justify-content: space-between; gap: 4px; touch-action: none; cursor: ew-resize; padding-top: calc(3 * var(--u)); font-size: calc(11 * var(--u)); white-space: nowrap; }
+.dial span { color: var(--sand); } .dial b { font-weight: 400; font-size: calc(12 * var(--u)); overflow: hidden; }
+.dial::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(10 * var(--u)); height: calc(2 * var(--u)); background: linear-gradient(90deg, var(--ac) calc(var(--at) * 1%), var(--rim) 0); }
+.dial::after { content: ""; position: absolute; left: calc(var(--at) * 1%); bottom: calc(6 * var(--u)); width: calc(6 * var(--u)); height: calc(10 * var(--u)); margin-left: calc(-3 * var(--u)); background: var(--pale); }
+.dials { display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(18 * var(--u)); padding: 0 calc(16 * var(--u)); }
+.row { display: flex; gap: calc(6 * var(--u)); padding: 0 calc(16 * var(--u)); }
+.key { flex: 1; min-height: calc(36 * var(--u)); padding: 0 calc(8 * var(--u)); text-align: center; box-shadow: inset 0 0 0 1px var(--rim); font-size: calc(11 * var(--u)); white-space: nowrap; }
+.key:active, .key[aria-pressed=true] { background: var(--ac); color: var(--ground); box-shadow: none; }
+/* generative */
+#gen .dial, #gen .dial b { font-size: calc(10.5 * var(--u)); }
+#cells { flex: 1; min-height: 0; display: grid; grid-template: repeat(2, 1fr) / repeat(3, 1fr); }
+#cells button { position: relative; min-width: 0; padding: calc(8 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(10 * var(--u)); display: flex; flex-direction: column; justify-content: space-between; border-right: 1px solid var(--rim); border-bottom: 1px solid var(--rim); overflow: hidden; }
+#cells button:nth-child(3n) { border-right: 0; }
+#cells .big { font-size: calc(14.5 * var(--u)); white-space: nowrap; } #cells .cap { font-size: calc(10.5 * var(--u)); min-height: 2.7em; }
+#gen .dials { grid-template-columns: repeat(3, 1fr); column-gap: calc(13 * var(--u)); padding-top: calc(8 * var(--u)); }
+/* coffee table */
+#tab .band { flex: 1; min-height: 0; position: relative; border-bottom: 1px solid var(--rim); padding: calc(8 * var(--u)) calc(16 * var(--u)); cursor: ew-resize; display: flex; justify-content: space-between; overflow: hidden; }
+#tab .big { font-size: calc(34 * var(--u)); } #tab .band b.n { font-weight: 400; font-size: calc(16 * var(--u)); }
+#tab .ends { position: absolute; left: calc(16 * var(--u)); right: calc(16 * var(--u)); bottom: calc(5 * var(--u)); display: flex; justify-content: space-between; font-size: calc(10.5 * var(--u)); }
+/* noodle */
+#lanes { display: grid; grid-template-columns: repeat(6, 1fr); margin: 0 calc(8 * var(--u)); }
+#lanes button { height: calc(34 * var(--u)); text-align: center; font-size: calc(11 * var(--u)); color: var(--sand); border-bottom: 1px solid var(--rim); }
+#lanes [aria-pressed=true] { color: var(--ground); background: var(--ac); border-color: var(--ac); } #lanes .off { text-decoration: line-through; }
+#figure { flex: 1; min-height: calc(90 * var(--u)); position: relative; cursor: crosshair; }
+#figure .x, #figure .y { position: absolute; font-size: calc(10.5 * var(--u)); color: var(--sand); } #figure .x { right: calc(16 * var(--u)); bottom: calc(5 * var(--u)); } #figure .y { left: calc(16 * var(--u)); top: calc(6 * var(--u)); }
+#secs { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 calc(16 * var(--u)); border-top: 1px solid var(--pale); }
+#secs button { height: calc(32 * var(--u)); text-align: center; font-size: calc(11 * var(--u)); color: var(--sand); } #secs [aria-pressed=true] { color: var(--ac); }
+#flip { display: grid; grid-template-columns: calc(44 * var(--u)) 1fr calc(44 * var(--u)); align-items: center; }
+#flip > button { height: calc(48 * var(--u)); display: grid; place-items: center; } #flip svg { width: calc(12 * var(--u)); height: calc(18 * var(--u)); fill: none; stroke: var(--ac); stroke-width: 2; }
+#name { min-width: 0; text-align: center; touch-action: none; } #name .big { font-size: calc(23 * var(--u)); white-space: nowrap; padding: calc(3 * var(--u)) 0; }
+#under { display: flex; justify-content: space-between; margin: calc(-3 * var(--u)) calc(16 * var(--u)) 0; } #under button { min-height: calc(32 * var(--u)); font-size: calc(11 * var(--u)); color: var(--sand); } #under button::first-letter { color: var(--ac); }
+#panel { --dh: 33; height: calc(134 * var(--u)); }
+#grid { display: grid; grid-template-columns: repeat(16, 1fr); gap: calc(3 * var(--u)); padding: 0 calc(16 * var(--u)) calc(6 * var(--u)); touch-action: none; }
+#grid button { height: calc(29 * var(--u)); background: var(--up); box-shadow: inset 0 0 0 1px var(--rim); } #grid button:nth-child(4n+1) { box-shadow: inset 0 0 0 1px var(--sand); }
+#grid button.on { background: var(--ac); box-shadow: none; } #grid button.now { box-shadow: inset 0 0 0 2px var(--pale); } #grid button.out { opacity: .3; }
+/* performance */
+#pads { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: calc(8 * var(--u)); padding: calc(4 * var(--u)) calc(16 * var(--u)) 0; }
+.pad { position: relative; touch-action: none; cursor: crosshair; } .pad span { position: absolute; font-size: calc(10.5 * var(--u)); color: var(--sand); padding: calc(6 * var(--u)); } .pad .x { right: 0; bottom: 0; } .pad .y { left: 0; top: 0; }
+#keys { display: grid; grid-template: repeat(2, calc(54 * var(--u))) / repeat(4, 1fr); gap: calc(6 * var(--u)); padding: calc(8 * var(--u)) calc(16 * var(--u)); touch-action: none; }
+#keys button { box-shadow: inset 0 0 0 1px var(--sand); touch-action: none; text-align: center; font-size: calc(12.5 * var(--u)); letter-spacing: -.03em; }
+#keys .down { background: var(--ac); color: var(--ground); box-shadow: none; }
+#per .row { padding-bottom: calc(6 * var(--u)); } #per .row .key { min-height: calc(32 * var(--u)); }
+/* the scene, and its four takes */
+#scene { grid-area: scene; margin: 0 calc(16 * var(--u)); border-top: 1px solid var(--pale); }
+#scene > div { display: flex; align-items: center; height: calc(46 * var(--u)); }
+#title { flex: 1; min-width: 0; height: 100%; font-size: calc(35 * var(--u)); white-space: nowrap; overflow: hidden; touch-action: none; }
+#scene .step { width: calc(42 * var(--u)); height: 100%; display: grid; place-items: center; } #scene .step svg { width: calc(12 * var(--u)); height: calc(18 * var(--u)); fill: none; stroke: var(--ac); stroke-width: 2; }
+#takes { display: grid !important; grid-template-columns: repeat(4, 1fr); gap: calc(6 * var(--u)); height: calc(36 * var(--u)) !important; align-items: start !important; }
+#takes button { min-width: 0; height: calc(34 * var(--u)); border-top: calc(2 * var(--u)) solid var(--rim); padding-top: calc(5 * var(--u)); font-size: calc(9.6 * var(--u)); letter-spacing: -.02em; color: var(--sand); white-space: nowrap; }
+#takes [aria-pressed=true] { border-color: var(--ac); color: var(--pale); } #takes .soon { border-color: var(--pale); animation: soon .5s steps(2) infinite; }
+@keyframes soon { 50% { border-color: var(--rim); } }
+#side { display: none; }
+#bar { grid-area: bar; margin: 0 calc(16 * var(--u)); border-top: 1px solid var(--pale); display: grid; grid-template-columns: 52fr 56fr 52fr 62fr 96fr 40fr; align-items: center; height: calc(58 * var(--u)); font-size: calc(11.5 * var(--u)); }
+#bar button { height: 100%; } #undo.off { color: var(--sand); } #clock { width: calc(46 * var(--u)); height: calc(46 * var(--u)) !important; } #clock canvas { width: 100%; height: 100%; display: block; pointer-events: none; }
+#song .big { display: block; font-size: calc(12 * var(--u)); letter-spacing: -.03em; } #song .cap { font-size: calc(11 * var(--u)); }
+#stop::after { content: ""; display: block; margin-left: auto; width: calc(17 * var(--u)); height: calc(18 * var(--u)); border: solid; border-width: 0 calc(6 * var(--u)); } #stop.still::after { border: 0; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
+#word { position: absolute; left: 50%; bottom: calc(8 * var(--u)); transform: translateX(-50%); z-index: 2; width: max-content; max-width: 92%; padding: calc(7 * var(--u)) calc(12 * var(--u)); background: var(--pale); color: var(--ground); text-align: center; text-wrap: balance; pointer-events: none; opacity: 0; transition: opacity .2s; }
+#word.on { opacity: 1; } #word.top { bottom: auto; top: calc(8 * var(--u)); }
+#sheet { grid-area: 3 / 1 / 5 / 2; z-index: 3; background: var(--up); overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; padding: 0 calc(16 * var(--u)) calc(16 * var(--u)); border-top: 1px solid var(--ac); }
+#sheet header { position: sticky; top: 0; z-index: 1; background: var(--up); display: flex; justify-content: space-between; align-items: center; } #sheet h2 { margin: 0; font-size: calc(22 * var(--u)); }
+#sheet header button { height: calc(46 * var(--u)); padding-left: calc(20 * var(--u)); color: var(--ac); }
+#sheet h3 { font-weight: 400; font-size: calc(12 * var(--u)); color: var(--sand); margin: calc(16 * var(--u)) 0 calc(4 * var(--u)); }
+#sheet .dials, #sheet .row { padding: 0; } #sheet .row { flex-wrap: wrap; margin-top: calc(10 * var(--u)); } #sheet p { margin: calc(6 * var(--u)) 0; color: var(--sand); } #sheet a { color: var(--sand); display: inline-flex; min-height: 44px; align-items: center; margin-right: calc(18 * var(--u)); text-underline-offset: 4px; }
+.room { border-top: 1px solid var(--rim); padding: calc(9 * var(--u)) 0 calc(10 * var(--u)); } .room .big { font-size: calc(20 * var(--u)); color: var(--h); } .room .cap { font-size: calc(11 * var(--u)); margin: calc(3 * var(--u)) 0 calc(7 * var(--u)); }
+.room div:last-child { display: grid; grid-template-columns: 1fr 1fr; gap: calc(6 * var(--u)); } .room button { min-height: calc(36 * var(--u)); padding: 0 calc(8 * var(--u)); box-shadow: inset 0 0 0 1px var(--rim); font-size: calc(11 * var(--u)); } .room [aria-pressed=true] { background: var(--h); color: var(--ground); }
+.map { display: grid; grid-template-columns: repeat(4, 1fr); gap: calc(6 * var(--u)); } .map div { border-top: calc(2 * var(--u)) solid var(--h); padding-top: calc(5 * var(--u)); font-size: calc(10 * var(--u)); color: var(--h); letter-spacing: -.02em; }
+.map span { display: block; margin-top: calc(6 * var(--u)); padding: calc(7 * var(--u)) calc(5 * var(--u)); box-shadow: inset 0 0 0 1px var(--rim); color: var(--sand); font-size: calc(11 * var(--u)); } .map .on { background: var(--h); color: var(--ground); box-shadow: none; }
+.was { list-style: none; margin: 0; padding: 0; font-size: calc(11 * var(--u)); } .was li { padding: calc(4 * var(--u)) 0; color: var(--sand); border-top: 1px solid var(--rim); display: grid; grid-template-columns: 1fr 1.25fr 1fr; } .was b { font-weight: 400; color: var(--h); }
+#start { position: absolute; inset: 0; z-index: 5; width: 100%; display: grid; align-content: center; justify-items: center; gap: calc(16 * var(--u)); padding: calc(28 * var(--u)); background: #08070ccc; text-align: center; }
+#start .big { font-size: calc(70 * var(--u)); } #start span { font-size: calc(15 * var(--u)); max-width: 24em; text-wrap: balance; } #start em { font: 700 calc(20 * var(--u))/1 Grotesk, sans-serif; letter-spacing: -.045em; margin-top: calc(8 * var(--u)); padding: calc(16 * var(--u)) calc(36 * var(--u)); background: var(--ac); color: var(--ground); }
+#anew { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); z-index: 6; min-height: 48px; padding: 0 24px; box-shadow: inset 0 0 0 1px var(--sand); font-size: calc(13 * var(--u)); }
+/* a wide window: everything that chooses on the left, the picture on the right */
+@media (min-width: 860px) and (min-aspect-ratio: 11/10) {
+  :root { --u: min(100vw / 980, 100dvh / 600); }
+  body { grid-template: "head stage" auto "modes stage" auto "scene stage" auto "side stage" minmax(0, 1fr) "bar stage" auto / calc(380 * var(--u)) minmax(0, 1fr); }
+  #side { grid-area: side; display: block; overflow: hidden; padding: calc(6 * var(--u)) calc(16 * var(--u)); } #side p { margin: 0 0 calc(12 * var(--u)); color: var(--sand); } #side h3 { font-weight: 400; font-size: calc(11 * var(--u)); color: var(--sand); margin: calc(14 * var(--u)) 0 calc(4 * var(--u)); }
+  #modes { grid-template-columns: 1fr 1fr; } #modes button { height: calc(44 * var(--u)); font-size: calc(13 * var(--u)); } #scene { margin-top: calc(16 * var(--u)); }
+  #stage { border-left: 1px solid var(--rim); } #sheet { grid-area: 1 / 1 / 5 / 2; } #tab .big { font-size: calc(48 * var(--u)); } #cells .big { font-size: calc(22 * var(--u)); } #cells .cap { font-size: calc(12 * var(--u)); }
+}
+@media (prefers-reduced-motion: reduce) { #word { transition: none; } #takes .soon { animation: none; } }
+</style>
+</head>
+<body>
+<header id="head"><b class="big"><svg viewBox="0 0 17 19" aria-hidden="true"><path d="M0 0H8V5H0ZM9 0H17V5H9ZM0 6H8V11H0ZM9 6H17V11H9ZM0 12H8V19H0Z"/></svg>TENEMENT</b><button id="state" aria-label="Where it is, and where it has been"><i></i><span></span></button></header>
+<nav id="modes" aria-label="Mode"></nav>
+<main id="stage"><canvas id="c" aria-hidden="true"></canvas>
+  <section class="mode" id="gen" hidden><div id="cells" class="touch"></div><div class="dials"></div><div class="row"><button class="key" id="now">Change now</button><button class="key" id="stay">Stay like this</button><button class="key" id="calm">Back to the take</button></div></section>
+  <section class="mode touch" id="tab" hidden></section>
+  <section class="mode" id="noo" hidden><div id="lanes" role="group" aria-label="Which sound"></div><div id="figure" class="touch"><span class="y"></span><span class="x"></span></div>
+    <div id="secs" role="group" aria-label="Which part of it"></div><div id="flip"><button id="prev" aria-label="The preset before"><svg viewBox="0 0 12 18"><path d="M10 1L2 9L10 17"/></svg></button><div id="name"><div class="big"></div></div><button id="next" aria-label="The next preset"><svg viewBox="0 0 12 18"><path d="M2 1L10 9L2 17"/></svg></button></div>
+    <div id="under"><button id="kind"></button><button id="throw">~ Throw it</button><button id="mine">+ Make it mine</button></div><div id="panel"></div></section>
+  <section class="mode" id="per" hidden><div id="pads"></div><div id="keys"></div><div class="row" id="speeds"></div></section>
+  <div id="word" role="status"></div>
+</main>
+<section id="scene"><div><button id="title" class="big" aria-label="Scene"></button><button class="step" id="sprev" aria-label="The scene before"><svg viewBox="0 0 12 18"><path d="M10 1L2 9L10 17"/></svg></button><button class="step" id="snext" aria-label="The next scene"><svg viewBox="0 0 12 18"><path d="M2 1L10 9L2 17"/></svg></button></div><div id="takes"></div></section>
+<aside id="side"></aside>
+<nav id="bar"><button id="undo">UNDO</button><button id="fresh">FRESH</button><button id="keepit">KEEP</button><button id="clock" aria-label="The bar. Tap: everything that is off comes back"><canvas></canvas></button><button id="song"><span class="big">SOUND</span><span class="cap"></span></button><button id="stop" aria-label="Stop or go on"></button></nav>
+<section id="sheet" hidden></section>
+<button id="start"><strong class="big">TENEMENT</strong><span>Every toy under one roof. Four ways to be in it: leave it alone, lean on it, take it apart, or play it.</span><em>Start</em></button>
+<button id="anew" hidden>Start fresh</button>
+<script type="module">
+const BUILD = "{{BUILD}}", KEY = "tenement-pocket";
+const $ = (id) => document.getElementById(id), stage = $("stage"), canvas = $("c"), g = canvas.getContext("2d"), sheet = $("sheet"), word = $("word");
+const el = (tag, text = "", props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
+/* the firmware's own numbers: core.h's orders, modes.h's events, web.c's state */
+const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, HOLD: 14, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, SPEED: 20, LOOSE: 21, THROW: 22 };
+const EV = { GEN: 1, TAB: 2, REC: 9 }, GEN = 0, TAB = 1, NOO = 2, PER = 3;
+const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, LOOPED: 11, SPEED: 12, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, AT: 22, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46 };
+const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33 }, ABOUT = 48, EACH = 48, FIELD = ABOUT + 6 * EACH, WAS = FIELD + 60;
+const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN"], OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16], [12, 13, 14, 15], [17, 18, 19, 16]];
+const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)), mix = (a, b, w) => a + (b - a) * w, TAU = 2 * Math.PI;
+const soft = (s) => { s = s.toLowerCase().replace(/\bkhz\b/, "kHz").replace(/\bhz\b/, "Hz").replace(/\bbpm\b/, "BPM").replace(/\blfo/g, "LFO"); return s[0] ? s[0].toUpperCase() + s.slice(1) : s; };
+const css = (n) => "#" + n.toString(16).padStart(6, "0");
+let kept = {};
+try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* a page that may not keep anything */ }
+const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* the same */ } };
+let ac, node, st = null, names = ["", "", "", ""], fields = [], tapes = [null, null], own = null, kit = null, playing = false, open = null, section = 0;
+const lane = (l, k) => st[ABOUT + EACH * l + k], fieldOf = (f) => ({ v: st[FIELD + 3 * f], lo: st[FIELD + 3 * f + 1], hi: st[FIELD + 3 * f + 2] });
+const mode = () => kit.states[st[S.STATE]].mode, coming = () => (st[S.LAND] >= 0 ? st[S.LAND] : st[S.NAME]);
+
+/* ---- what is asked goes to the worklet; it saves by itself a little later */
+let keepTimer = 0;
+const call = (...m) => node?.port.postMessage([m]);
+const act = (...m) => { if (!playing) return; call(...m); clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
+const order = (what, a = 0, b = 0) => act("ph_do", what, a, b);
+let wordTimer = 0;
+function say(t, ms = 1800, top = false) { word.textContent = t; word.className = top ? "on top" : "on"; clearTimeout(wordTimer); wordTimer = setTimeout(() => word.classList.remove("on"), ms); }
+
+/* a wide value goes by its own size, as the ear does: 50 to 100 is as far as 5000 to 10000 */
+const wide = (lo, hi) => hi - lo > 400;
+const place = (v, lo, hi) => (wide(lo, hi) ? Math.log1p((v - lo) / 30) / Math.log1p((hi - lo) / 30) : (v - lo) / (hi - lo || 1));
+const value = (x, lo, hi) => Math.round(wide(lo, hi) ? lo + 30 * Math.expm1(clamp(x) * Math.log1p((hi - lo) / 30)) : lo + clamp(x) * (hi - lo));
+
+/* ---- fingers. Each has a target that says what it does; one the phone has lost is let go of */
+const fingers = new Map();
+function hand(node_, h) {
+  node_.addEventListener("touchstart", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });   // no click after it: a phone may give that to the button next door
+  node_.addEventListener("pointerdown", (e) => {
+    if (!playing || (e.pointerType === "mouse" && e.button)) return;
+    e.preventDefault();
+    const f = { h, id: e.pointerId, on: e.currentTarget, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), far: 0, box: e.currentTarget.getBoundingClientRect() };
+    try { f.on.setPointerCapture(e.pointerId); } catch { /* it goes on without */ }
+    if (fingers.has(e.pointerId)) lift(fingers.get(e.pointerId), true);
+    fingers.set(e.pointerId, f);
+    h.down?.(f);
+  });
+}
+const lift = (f, lost) => { if (fingers.get(f.id) !== f) return; fingers.delete(f.id); clearTimeout(f.timer); f.h.up?.(f, lost); };
+addEventListener("pointermove", (e) => { const f = fingers.get(e.pointerId); if (!f) return; if (e.pointerType === "mouse" && !e.buttons) { lift(f, true); return; } f.x = e.clientX; f.y = e.clientY; f.far = Math.max(f.far, Math.hypot(f.x - f.x0, f.y - f.y0)); f.h.move?.(f); });
+addEventListener("pointerup", (e) => { const f = fingers.get(e.pointerId); if (f) lift(f, false); });
+addEventListener("pointercancel", (e) => { const f = fingers.get(e.pointerId); if (f) lift(f, true); });
+addEventListener("touchend", (e) => { if (!e.touches.length) setTimeout(() => { if (!e.touches.length) for (const f of [...fingers.values()]) if (performance.now() - f.t > 80 && !document.hidden) lift(f, true); }, 60); });
+const gone = () => { for (const f of [...fingers.values()]) lift(f, true); };
+addEventListener("blur", gone); document.addEventListener("visibilitychange", () => { if (document.hidden) gone(); });
+document.addEventListener("gesturestart", (e) => e.preventDefault()); document.addEventListener("contextmenu", (e) => e.preventDefault());
+
+/* a slider: read() gives { v, lo, hi, name, text, say }, put(v) asks. A drag moves it from where it is: a finger set down changes nothing */
+const sliders = new Set();
+function dial(read, put) {
+  const d = el("div", "", { className: "dial", tabIndex: 0 }), n = el("span"), t = el("b");
+  d.setAttribute("role", "slider"); d.append(n, t);
+  let hold = null;
+  d.sync = () => {
+    if (!d.isConnected) { sliders.delete(d); return; }
+    const r = read(), x = hold ?? place(r.v, r.lo, r.hi), was = d.was ?? {};
+    if (was.x !== x) d.style.setProperty("--at", clamp(x) * 100);
+    if (was.n !== r.name) { n.textContent = soft(r.name); d.ariaLabel = soft(r.name); }
+    if (was.t !== r.text) { t.textContent = soft(r.text); d.ariaValueText = r.text; d.ariaValueNow = r.v; d.ariaValueMin = r.lo; d.ariaValueMax = r.hi; }
+    d.was = { x, n: r.name, t: r.text };
+  };
+  hand(d, {
+    down: (f) => { const r = read(); f.from = place(r.v, r.lo, r.hi); f.r = r; },
+    move: (f) => { if (f.far < 4) return; hold = clamp(f.from + (f.x - f.x0) / f.box.width); const v = value(hold, f.r.lo, f.r.hi); if (v !== f.v) { f.v = v; put(v); if (!f.said) { f.said = true; if (f.r.say) say(soft(f.r.say), 2600, true); } } },
+    up: (f) => { setTimeout(() => { hold = null; }, 120); if (f.far < 4 && f.r.say) say(soft(f.r.say), 2600, true); },
+  });
+  d.onkeydown = (e) => { const s = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!s) return; e.preventDefault(); e.stopPropagation(); const r = read(); let v = value(place(r.v, r.lo, r.hi) + s * .02, r.lo, r.hi); if (v === r.v) v += s; put(clamp(v, r.lo, r.hi)); };
+  sliders.add(d);
+  return d;
+}
+const all = (p, at, name) => dial(() => ({ v: at(), lo: kit.ends[p][0], hi: kit.ends[p][1], name: name ?? kit.dials[p], text: own.text(16, p, at()), say: kit.says[p] }), (v) => order(DO.DIAL, p, v));
+const field = (f) => dial(() => ({ ...fieldOf(f), name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[2] }), (v) => order(DO.FIELD, f, v));
+const pressed = (b, on) => { if (b.ariaPressed !== String(!!on)) b.ariaPressed = String(!!on); return b; };
+
+/* ---- the four modes' own hands */
+const cells = [], bands = [], chips = [], pads = [], holds = [];
+let drawing = 0;                                            // fingers on the two pads: the tape runs from the first to the last
+function build() {
+  for (let m = 0; m < 4; m++) { const b = el("button", soft(kit.modes[m]), { onclick: () => { order(DO.EVENT, EV.GEN + m); openSheet(null); } }); b.style.setProperty("--hue", kit.hues[m]); $("modes").append(b); }
+  for (let l = 0; l < 6; l++) {
+    const c = el("button"), n = el("span", "", { className: "big" }), w = el("span", "", { className: "cap" });
+    c.append(n, w); c.n = n; c.w = w; cells.push(c); $("cells").append(c);
+    c.onclick = (e) => { if (!e.detail) order(DO.MUTE, l); };   // (from a keyboard)
+    hand(c, {
+      down: (f) => { f.timer = setTimeout(() => { if (f.far < 14 && st[S.ALONE] !== l + 1) { f.alone = true; order(DO.ALONE, l); say(`Only ${soft(kit.lanes[l])}, while you hold it`, 1500, true); } }, 420); },
+      up: (f, lost) => { if (f.alone) order(DO.ALL); else if (!lost && f.far < 14) { const off = st[S.MUTE] >> l & 1; order(DO.MUTE, l); say(`${soft(kit.lanes[l])} ${off ? "is back" : "is off. Tap: back"}`, 1300, true); } },
+    });
+    const b = el("button", soft(kit.lanes[l]), { onclick: () => order(DO.PICK, l) }); chips.push(b); $("lanes").append(b);
+  }
+  $("gen").querySelector(".dials").append(...[0, 1, 2].map((k) => all(4 + k, () => st[S.WEATHER + k])));
+  for (let k = 0; k < 4; k++) {
+    const b = el("div", "", { className: "band touch", tabIndex: 0, ariaLabel: soft(kit.dials[k]) }), v = el("b", "", { className: "n" }), e = el("div", "", { className: "ends cap" });
+    b.setAttribute("role", "slider");
+    e.append(el("span", soft(own.text(11, k, 0))), el("span", soft(own.text(11, k, 1))));
+    b.append(el("span", kit.dials[k], { className: "big" }), v, e); b.v = v; bands.push(b); $("tab").append(b);
+    hand(b, {
+      down: (f) => { f.from = st[S.DIAL + k]; if (performance.now() - (b.tapped ?? -1e9) < 320) { order(DO.MIDDLE, k); f.done = true; say(`${soft(kit.dials[k])}: back in the middle`, 1300); } },
+      move: (f) => { if (f.done || f.far < 4) return; const x = Math.round(clamp(f.from + 112 * (f.x - f.x0) / f.box.width, 0, 100)); if (x !== f.v) { f.v = x; order(DO.DIAL, k, x); } },
+      up: (f) => { b.tapped = f.far < 6 && !f.done ? performance.now() : undefined; if (f.far < 6 && !f.done) say(soft(kit.says[k]), 2400); },
+    });
+    b.onkeydown = (ev) => { const s = { ArrowRight: 4, ArrowLeft: -4 }[ev.key]; if (s) { ev.preventDefault(); ev.stopPropagation(); order(DO.DIAL, k, clamp(Math.round(st[S.DIAL + k]) + s, 0, 100)); } };
+  }
+  SECTION.forEach((s, k) => $("secs").append(el("button", soft(s), { onclick: () => { section = k; panel(); } })));
+  for (let p = 0; p < 2; p++) {
+    const d = el("div", "", { className: "pad" });
+    d.append(el("span", soft(kit.dials[2 * p + 1]), { className: "y" }), el("span", soft(kit.dials[2 * p]), { className: "x" })); pads.push(d); $("pads").append(d);
+    const put = (f) => { const x = Math.round(100 * clamp((f.x - f.box.left - 8) / (f.box.width - 16))), y = Math.round(100 * clamp(1 - (f.y - f.box.top - 8) / (f.box.height - 16))); if (x !== f.vx) order(DO.DIAL, 2 * p, f.vx = x); if (y !== f.vy) order(DO.DIAL, 2 * p + 1, f.vy = y); };
+    hand(d, {
+      down: (f) => { if ([...fingers.values()].some((o) => o !== f && o.on === d)) { f.idle = true; return; } if (!drawing++) order(DO.EVENT, EV.REC); f.t0 = performance.now(); put(f); },
+      move: (f) => { if (!f.idle) put(f); },
+      up: (f) => { if (f.idle) return; if (!--drawing) { order(DO.EVENT, EV.REC); if (f.far > 14 && performance.now() - f.t0 > 300) say("Round it goes. Tap the pad: it stays put", 1800); } },
+    });
+  }
+  for (let k = 0; k < 8; k++) {
+    const b = el("button", kit.holds[k], { className: "big" }); holds.push(b); $("keys").append(b);
+    hand(b, { down: () => { order(DO.HOLD, k, 1); say(soft(kit.holdSays[k]), 1500, true); }, up: () => { if (![...fingers.values()].some((o) => o.on === b)) order(DO.HOLD, k, 0); } });
+    b.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); order(DO.HOLD, k, 1); } }; b.onkeyup = (e) => { if (e.key === "Enter" || e.key === " ") order(DO.HOLD, k, 0); };
+  }
+  ["1/4", "1/2", "1x"].forEach((s, k) => $("speeds").append(el("button", s, { className: "key", onclick: () => { order(DO.SPEED, k); say(`The loops go at ${s === "1x" ? "your speed" : s + " of your speed"}`); } })));
+  $("speeds").append(el("button", "Loops off", { className: "key", onclick: () => { order(DO.LOOSE); say("Loops gone. The dials stay where they were"); } }));
+  $("speeds").lastChild.style.flex = 2;
+  for (let k = 0; k < 4; k++) $("takes").append(el("button", "", { onclick: () => take((coming() & ~3) + k) }));
+  panel(); side = whereabouts($("side"));
+}
+let side = () => {};
+function take(n) { order(DO.TAKE, n); if (st[S.STOPPED] || mode() === NOO) return; say(`${soft(kit.scenes[n >> 2])}: ${soft(kit.takes[n])}, on the next beat`, 1200); }
+const scene = (by) => take((((coming() >> 2) + by + 8) & 7) << 2);
+$("sprev").onclick = () => scene(-1); $("snext").onclick = () => scene(1);
+hand($("title"), { up: (f, lost) => { const d = f.x - f.x0; if (lost) return; if (Math.abs(d) > 30) scene(d < 0 ? 1 : -1); else if (f.far < 14) openSheet(open === "scenes" ? null : "scenes"); } });
+$("title").onclick = (e) => { if (!e.detail) openSheet("scenes"); };
+
+/* NOODLE: one part of one sound, its presets, its values */
+const flip = (by, kind = 0) => { act("ph_wheel", section, kind, by); };
+$("prev").onclick = () => flip(-1); $("next").onclick = () => flip(1);
+$("kind").onclick = () => { if (section === 0 && !st[S.PICKED]) say("The floor is a kick. Flip through them with the arrows"); else flip(1, 1); };
+$("throw").onclick = () => { order(DO.THROW); say("Another of its kind, bent a little. Undo brings it back"); };
+$("mine").onclick = () => { act("ph_mine", section === 3 ? 4 : section); say(section === 3 ? "Kept, with the take" : "Kept. It's among its presets now, as yours", 2200); };
+hand($("name"), { up: (f, lost) => { const d = f.x - f.x0; if (!lost && Math.abs(d) > 24) flip(d < 0 ? 1 : -1); } });
+hand($("figure"), {
+  down: (f) => { const t = role(0), p = role(1); f.a = t; f.b = p; f.fa = place(t.v, t.lo, t.hi); f.fb = p ? place(p.v, p.lo, p.hi) : 0; },
+  move: (f) => {
+    if (f.far < 6) return;
+    const x = value(f.fa + (f.x - f.x0) / f.box.width, f.a.lo, f.a.hi);
+    if (x !== f.vx) order(DO.FIELD, f.a.f, f.vx = x);
+    if (f.b) { const y = value(f.fb - (f.y - f.y0) / f.box.height, f.b.lo, f.b.hi); if (y !== f.vy) order(DO.FIELD, f.b.f, f.vy = y); }
+  },
+  up: (f, lost) => { if (f.far < 6 && !lost) order(DO.NOTE, [-12, -7, -5, 0, 3, 5, 7, 12][Math.min(7, Math.floor(8 * (f.x - f.box.left) / f.box.width))]); },
+});
+function role(to) {                                         // the prop that is this voice's tone (0) or push (1)
+  const e = kit.engine[lane(st[S.PICKED], L.CUT)]; let f = own.ex.ph_role(e, to);
+  if (f < 0) f = -1 - f;
+  return { f, ...fieldOf(f) };
+}
+let steps = [];
+function panel() {
+  const p = $("panel"); p.replaceChildren(); steps = [];
+  [...$("secs").children].forEach((b, k) => pressed(b, k === section));
+  if (section === 3) {
+    const gr = el("div", "", { id: "grid" });
+    for (let k = 0; k < 32; k++) { const i = el("button", "", { ariaLabel: `Step ${k + 1}`, onclick: (e) => { if (!e.detail) order(DO.STEP, k); } }); steps.push(i); gr.append(i); }   // (buttons: a phone that helps a finger to the nearest one finds these)
+    const at = (f) => clamp(Math.floor(16 * (f.x - f.box.left - 6) / (f.box.width - 12)), 0, 15) + 16 * (f.y - f.box.top > f.box.height / 2);
+    const paint = (f) => { const k = at(f), on = bit(k); if (f.k === k) return; f.to ??= !on; f.k = k; if (on !== f.to) order(DO.STEP, k); };
+    hand(gr, { down: paint, move: paint });
+    p.append(gr);
+  }
+  const d = el("div", "", { className: "dials" });
+  d.append(...OF[section].map(field)); p.append(d);
+}
+const bit = (k) => !!((k < 16 ? st[S.LO] >> k : st[S.HI] >> (k - 16)) & 1);
+
+/* generative's three buttons, and the bar's */
+$("now").onclick = () => { order(DO.NOW); say("Something changes on the next bar", 1500); };
+$("stay").onclick = () => order(DO.EVENT, EV.TAB);
+$("calm").onclick = () => { order(DO.CALM); say("Back to the take, and off again", 1500); };
+$("keepit").onclick = () => { if (!playing) return; act("ph_mine", 4); say(`Kept, in the place of ${soft(kit.takes[st[S.NAME]])}`, 2000); };
+$("clock").onclick = () => { order(DO.ALL); say("All six play", 1000); };
+$("song").onclick = () => { if (playing) openSheet(open === "sound" ? null : "sound"); };
+$("state").onclick = () => { if (st) openSheet(open === "was" ? null : "was"); };
+$("stop").onclick = () => { if (!playing) { start(); return; } order(DO.STOP, 0, st[S.STOPPED] ? 0 : 1); };
+
+/* ---- sheets */
+/* where it is, as the firmware's own table of states has it, and where it has been; a wide window keeps it in sight */
+function whereabouts(into) {
+  const now = el("p"), map = el("div", "", { className: "map" }), was = el("ol", "", { className: "was" }), boxes = [];
+  for (let m = 0; m < 4; m++) { const c = el("div", soft(kit.modes[m])); c.style.setProperty("--h", kit.hues[m]); kit.states.forEach((s, i) => { if (s.mode !== m || i === kit.states.length - 1) return; const b = el("span", soft(s.name)); boxes[i] = b; c.append(b); }); map.append(c); }
+  boxes[kit.states.length - 1] = boxes[kit.states.length - 2];
+  into.append(now, map, el("h3", "From, what did it, to: newest first"), was);
+  let seen = "";
+  return () => {
+    const s = kit.states[st[S.STATE]], sig = `${st[S.STATE]},${st[S.WAS_N]}`;
+    if (sig === seen) return;
+    seen = sig; now.textContent = `${soft(kit.modes[s.mode])}. ${soft(s.say)}. ${s.moves ? "Moving by itself: " + [[1, "the sounds"], [2, "the four dials"], [4, "your loops"], [8, "the tape"]].filter(([b]) => s.moves & b).map(([, t]) => t).join(", ") + "." : s.mode === NOO ? "" : "Nothing moves by itself but the LFOs."}`;
+    boxes.forEach((b) => b.classList.remove("on")); boxes[st[S.STATE]].classList.add("on");
+    was.replaceChildren(...Array.from({ length: 16 }, (_, i) => [...st.subarray(WAS + 3 * i, WAS + 3 * i + 3)]).filter((w) => w[0] >= 0).map(([a, e, b]) => { const li = el("li"), one = (k) => { const x = el("b", soft(kit.states[k].name)); x.style.setProperty("--h", kit.hues[kit.states[k].mode]); return x; }; li.append(one(a), el("span", soft(kit.events[e])), one(b)); return li; }));
+    if (!was.children.length) was.append(el("li", "Nowhere yet"));
+  };
+}
+function openSheet(what) {
+  open = what; sheet.hidden = what === null; sheet.replaceChildren(); sheet.sync = () => {};
+  if (what === null) return;
+  const h = el("header"), title = (t) => { h.append(el("h2", t, { className: "big" }), el("button", "Close", { onclick: () => openSheet(null) })); sheet.append(h); };
+  if (what === "scenes") {
+    title("Scenes");
+    const bs = [];
+    for (let s = 0; s < 8; s++) {
+      const r = el("div", "", { className: "room" }), t = el("div"); r.style.setProperty("--h", kit.sceneHues[s]);
+      for (let k = 0; k < 4; k++) { const b = el("button", soft(kit.takes[4 * s + k]), { onclick: () => take(4 * s + k) }); bs.push(b); t.append(b); }
+      r.append(el("div", kit.scenes[s], { className: "big" }), el("div", soft(kit.abouts[s]), { className: "cap" }), t); sheet.append(r);
+    }
+    sheet.sync = () => bs.forEach((b, k) => pressed(b, k === coming()));
+    sheet.sync(); bs[coming() & ~3].parentNode.parentNode.scrollIntoView({ block: "center" });
+  } else if (what === "sound") {
+    title("Sound");
+    const d = el("div", "", { className: "dials" }), e = el("div", "", { className: "dials" }), t = el("div", "", { className: "dials" });
+    d.append(...[0, 1, 2, 3, 4, 5].map((l) => all(15 + l, () => lane(l, L.LEVEL)))); e.append(...[3, 4, 5, 6].map((k) => all(8 + k, () => st[S.TIME + k]))); t.append(...[0, 1, 2].map((k) => all(8 + k, () => st[S.TIME + k])));
+    const r = el("div", "", { className: "row" });
+    r.append(el("button", "Start fresh", { className: "key", onclick: anew }));
+    if (kept.before) r.append(el("button", "Bring back the one before", { className: "key", onclick: back }));
+    sheet.append(el("h3", "How loud"), d, el("h3", "Room and lid"), e, el("h3", "Time"), t, r);
+    const a = el("div"); a.append(el("a", "All the toys", { href: "../../toys/" }), el("a", "The FM-1 version", { href: "../../sketch/tenement/" })); sheet.append(a);
+  } else {
+    title("Where it is"); sheet.sync = whereabouts(sheet);
+    sheet.sync();
+  }
+}
+
+/* ---- the words, thirty times a second at most, and only those that changed */
+const put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
+const fitted = new Map();
+function big(n, t, size, most) {                            // a heavy name, smaller when it is long
+  if (fitted.get(n) === t) return;
+  fitted.set(n, t); n.textContent = t; n.style.fontSize = `calc(${Math.min(size, most / Math.max(1, t.length)).toFixed(1)} * var(--u))`;
+}
+let shownMode = -1;
+function write() {
+  const s = kit.states[st[S.STATE]], m = s.mode, name = coming();
+  if (m !== shownMode) {
+    shownMode = m; ["gen", "tab", "noo", "per"].forEach((id, k) => { $(id).hidden = k !== m; });
+    document.documentElement.style.setProperty("--ac", kit.hues[m]); measure();
+    [...$("modes").children].forEach((b, k) => pressed(b, k === m));
+  }
+  put($("state").lastChild, soft(s.name));
+  big($("title"), kit.scenes[name >> 2], 35, 340);
+  [...$("takes").children].forEach((b, k) => { put(b, soft(kit.takes[(name & ~3) + k])); pressed(b, k === (name & 3) && st[S.LAND] < 0); b.classList.toggle("soon", st[S.LAND] >= 0 && k === (name & 3)); });
+  put($("song").lastChild, `${Math.round(st[S.BPM])} BPM`); $("stop").classList.toggle("still", !!st[S.STOPPED]); $("undo").classList.toggle("off", !st[S.HAD]);
+  if (m === GEN) cells.forEach((c, l) => {
+    const kin = lane(l, L.KIN), lean = lane(l, L.LEAN), on = lane(l, L.IN);
+    big(c.n, cutName(lane(l, L.PRESET), lane(l, L.HEARD)), 14.5, 172);
+    put(c.w, off(l) ? "Off" : on < .02 ? "Out for now" : kin >= 0 && lean > .03 ? `${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : on < .98 ? "Coming or going" : soft(kit.lanes[l]));
+  });
+  if (m === TAB) bands.forEach((b, k) => { const v = Math.round(st[S.DIAL + k]); put(b.v, String(v)); b.ariaValueNow = v; });
+  if (m === NOO) {
+    chips.forEach((b, l) => { pressed(b, l === st[S.PICKED]); b.classList.toggle("off", off(l)); });
+    big($("name").firstChild, names[section], 23, 400);
+    const e = kit.engine[lane(st[S.PICKED], L.CUT)], w = st[S.WHERE + 2 * section], n = st[S.WHERE + 2 * section + 1], of = `${w || "-"}/${n}`;
+    put($("kind"), section === 0 ? `> ${soft(kit.engines[e])} ${of}` : section === 1 ? `> ${w > 4 ? "Long ones" : "Short ones"} ${of}` : section === 2 ? `> Moves ${soft(fields[15]?.[1] ?? "")} ${of}` : `> For ${soft(kit.lanes[st[S.WHERE + 8]])} ${of}`);
+    put($("figure").firstChild, soft(fields[role(1).f]?.[0] ?? "")); put($("figure").lastChild, soft(fields[role(0).f]?.[0] ?? ""));
+    const here = st[S.STEP] >= 0 ? st[S.STEP] % st[S.LENGTH] : -1;
+    steps.forEach((i, k) => { pressed(i, bit(k)); i.className = `${bit(k) ? "on" : ""}${k === here ? " now" : ""}${k >= st[S.LENGTH] ? " out" : ""}`; });
+  }
+  if (m === PER) { holds.forEach((b, k) => b.classList.toggle("down", !!(st[S.HELD] >> k & 1))); [...$("speeds").children].forEach((b, k) => { if (k < 3) pressed(b, k === st[S.SPEED]); }); }
+  for (const d of sliders) d.sync();
+  sheet.sync?.(); if ($("side").offsetParent) side();
+}
+const off = (l) => (st[S.ALONE] ? st[S.ALONE] !== l + 1 : !!(st[S.MUTE] >> l & 1));
+const cutName = (p, cut) => (p >= 0 && p < 100 ? kit.cuts[p] : p >= 200 ? own.bend(p) : kit.cuts[cut]);
+
+/* ---- pictures. A sound is drawn from its own eight values: a closed line whose waves are as strong as each of them stands, some rings of
+   it, swollen by how loud it is. Another sound, another shape; what it leans toward is there as a dotted line */
+let W = 0, H = 0, U = 1, ratio = 1, spots = {};
+function measure() {
+  const r = stage.getBoundingClientRect(); ratio = Math.min(2, devicePixelRatio || 1) * quality;
+  W = r.width; H = r.height; U = parseFloat(getComputedStyle($("modes")).borderTopWidth) && $("bar").getBoundingClientRect().height / 58;
+  canvas.width = Math.round(W * ratio); canvas.height = Math.round(H * ratio);
+  const at = (n) => { const b = n.getBoundingClientRect(); return { x: b.left - r.left, y: b.top - r.top, w: b.width, h: b.height }; };
+  spots = { cells: cells.map(at), bands: bands.map(at), fig: at($("figure")), pads: pads.map(at) };
+}
+new ResizeObserver(() => { if (kit) measure(); }).observe(stage);
+const RINGS = 5, POINTS = 72, COS = Array.from({ length: 9 }, (_, k) => Float32Array.from({ length: POINTS }, (_, i) => Math.cos(k * TAU * i / POINTS))), SIN = Array.from({ length: 9 }, (_, k) => Float32Array.from({ length: POINTS }, (_, i) => Math.sin(k * TAU * i / POINTS)));
+const calmly = Array.from({ length: 6 }, () => new Float32Array(9));   // what is drawn follows, softly
+function outline(v, e, size, cx, cy, turn, k) {             // one ring
+  const c = Math.cos(turn), s = Math.sin(turn);
+  g.beginPath();
+  for (let i = 0; i <= POINTS; i++) {
+    const j = i % POINTS; let r = 1;
+    for (let q = 0; q < 8; q++) r += .21 * (v[q] - .12) * (q & 1 ? SIN : COS)[2 + (q * 3 + e) % 7][j] * (.35 + .65 * k);
+    r *= size;
+    const x = COS[1][j] * r, y = SIN[1][j] * r;
+    g[i ? "lineTo" : "moveTo"](cx + c * x - s * y, cy + s * x + c * y);
+  }
+}
+const norm = (e, q, v) => clamp(place(v, kit.props[e][q][0], kit.props[e][q][1]));
+function shape(l, cx, cy, size, color, dim, now, detail) {
+  const e = kit.engine[lane(l, L.HEARD)], v = calmly[l], lit = lane(l, L.LIT), kin = lane(l, L.KIN), lean = lane(l, L.LEAN), rings = detail ? 9 : RINGS;
+  for (let q = 0; q < 8; q++) v[q] += .25 * (norm(e, q, lane(l, L.V + q)) - v[q]);
+  const turn = now * .00004 * (l & 1 ? -1 : 1) + l;
+  g.strokeStyle = color; g.lineWidth = detail ? 1.3 : 1.1;
+  for (let k = 1; k <= rings; k++) {
+    const f = k / rings;
+    g.globalAlpha = dim * (.25 + .75 * clamp(lit * 1.6 - (f - .2) * .6)) ;
+    outline(v, e, size * (.16 + .74 * f + .13 * lit * (1 - f * .4)), cx, cy, turn + f * .5 * v[1], f);
+    if (k === 1) { g.fillStyle = color; g.fill(); }
+    g.stroke();
+  }
+  if (kin >= 0 && lean > .03 && kit.engine[kin] === e) {
+    g.globalAlpha = dim * clamp(.2 + lean); g.strokeStyle = css(own.ex.ph_rgb(kin)); g.setLineDash([2, 4]);
+    outline(kit.cutV[kin].map((x, q) => norm(e, q, x)), e, size * .98, cx, cy, turn + .5 * v[1], 1); g.stroke(); g.setLineDash([]);
+  }
+  g.globalAlpha = 1;
+}
+const tint = (l) => css(own.ex.ph_rgb(lane(l, L.HEARD)));
+function marks(l, x, y, w, h, color, dim) {                 // the bar that plays now
+  const here = st[S.STEP] >= 0 ? st[S.STEP] & 15 : -1, n = w / 16;
+  for (let k = 0; k < 16; k++) { const b = lane(l, L.BAR + k), t = [.16, .45, .75, 1][b] * h; g.globalAlpha = k === here ? 1 : b ? dim : .35; g.fillStyle = k === here ? "#f4efe4" : b ? color : "#3b3644"; g.fillRect(x + k * n, y + h - t, Math.max(1.5, n - 1.5 * U), t); }
+  g.globalAlpha = 1;
+}
+function drawGen(now) {
+  spots.cells.forEach((c, l) => {
+    const dim = off(l) ? .15 : .12 + .88 * lane(l, L.IN);
+    shape(l, c.x + c.w / 2, c.y + c.h * .47, Math.min(c.w * .43, c.h * .29), tint(l), dim, now);
+    marks(l, c.x + 10 * U, c.y + c.h - 46 * U, c.w - 20 * U, 7 * U, tint(l), dim);
+  });
+}
+/* the four big dials: a field of lines that does what the dial does to the sound */
+function drawTab(now) {
+  let lit = 0; for (let l = 1; l < 6; l++) lit += .3 * lane(l, L.LIT);
+  const kick = lane(0, L.LIT);
+  spots.bands.forEach((b, k) => {
+    const v = st[S.DIAL + k] / 100, x0 = 16 * U, w = b.w - 32 * U, top = b.y + 46 * U, h = Math.max(8, b.h - 70 * U), n = k === 0 ? Math.round(10 + 78 * v) : 48, edge = x0 + w * v;
+    for (const part of [0, 1]) {
+      g.beginPath(); g.lineWidth = 1.4; g.strokeStyle = part ? "#4a4354" : kit.hues[1];
+      for (let i = 0; i < n; i++) {
+        const f = (i + .5) / n, x = x0 + w * f; if ((x > edge) !== !!part) continue;
+        const wave = Math.sin(i * 1.7 + now * .0011) * .5 + .5, a = part ? .25 : .3 + .5 * clamp(lit) * wave + .2 * kick;
+        if (k === 0) { const t = h * (.25 + .75 * a); g.moveTo(x, top + h - t); g.lineTo(x, top + h); }
+        else if (k === 1) { const s = v * 26 * U * Math.sin(i * .5 + now * .0007); g.moveTo(x, top + h * (.6 - .5 * a)); g.quadraticCurveTo(x + s, top + h * .6, x + s * .4 + v * 9 * U, top + h); }
+        else if (k === 2) { const d = v * .62 + .1 * wave * a; g.moveTo(x, top + h * d); g.lineTo(x, top + h * Math.min(1, d + .1 + .3 * a)); }
+        else { const mid = x0 + w * v, z = 1 - .86 * v * Math.exp(-Math.abs(x - mid) / (w * .3)), t = h * z * (.3 + .7 * a); g.moveTo(x, top + h / 2 - t / 2); g.lineTo(x, top + h / 2 + t / 2); }
+      }
+      g.stroke();
+    }
+    g.fillStyle = "#3b3644"; g.fillRect(x0, top + h + 2 * U, w, 1.5); g.fillStyle = kit.hues[1]; g.fillRect(x0, top + h + 1.5 * U, w * v, 2); g.fillStyle = "#f4efe4"; g.fillRect(edge - 4 * U, top - 2 * U, 8 * U, h + 8 * U);
+  });
+}
+function drawNoo(now) {
+  const f = spots.fig, l = st[S.PICKED], t = role(0), p = role(1), color = tint(l), x = f.x + 16 * U + (f.w - 32 * U) * place(t.v, t.lo, t.hi), y = f.y + f.h - 8 * U - (f.h - 16 * U) * place(p.v, p.lo, p.hi);
+  g.strokeStyle = "#2a2632"; g.lineWidth = 1; g.beginPath();
+  for (let k = 0; k <= 8; k++) { const gx = f.x + 16 * U + (f.w - 32 * U) * k / 8; g.moveTo(gx, f.y + 8 * U); g.lineTo(gx, f.y + f.h - 8 * U); }
+  for (let k = 0; k <= 4; k++) { const gy = f.y + 8 * U + (f.h - 16 * U) * k / 4; g.moveTo(f.x + 16 * U, gy); g.lineTo(f.x + f.w - 16 * U, gy); }
+  g.stroke();
+  shape(l, f.x + f.w / 2, f.y + f.h / 2, Math.min(f.h * .4, f.w * .4), color, off(l) ? .25 : 1, now, true);
+  if (section === 1) envelope(f, color); else if (section === 2) wave(f, l);
+  else { g.strokeStyle = "#f4efe466"; g.beginPath(); g.moveTo(x, f.y + 8 * U); g.lineTo(x, f.y + f.h - 8 * U); g.moveTo(f.x + 16 * U, y); g.lineTo(f.x + f.w - 16 * U, y); g.stroke(); }
+  dot(x, y, kit.hues[2]);
+}
+const dot = (x, y, c) => { g.beginPath(); g.arc(x, y, 9 * U, 0, TAU); g.fillStyle = c; g.fill(); g.lineWidth = 2; g.strokeStyle = "#f4efe4"; g.stroke(); g.beginPath(); g.arc(x, y, 2.5 * U, 0, TAU); g.fillStyle = "#08070c"; g.fill(); };
+function envelope(f, color) {                               // a hit, as long as it takes
+  const [a, h, d, r] = [8, 9, 10, 11].map((k) => fieldOf(k).v), T = Math.max(300, (a + h + d) * 1.25), X = (t) => f.x + 16 * U + (f.w - 32 * U) * t / T, Y = (v) => f.y + f.h - 8 * U - (f.h - 20 * U) * v;
+  g.strokeStyle = color; g.lineWidth = 3; g.beginPath(); g.moveTo(X(0), Y(a ? 0 : 1)); g.lineTo(X(a), Y(1)); g.lineTo(X(a + h), Y(1));
+  for (let k = 1; k <= 20; k++) g.lineTo(X(a + h + d * k / 20), Y(mix(r / 100, 1, Math.exp(-k / 4.5))));
+  g.lineTo(X(T), Y(r / 100)); g.stroke();
+}
+function wave(f, l) {                                       // what the LFO does now, going past
+  const n = trail.length; trail.copyWithin(0, 1); trail[n - 1] = lane(l, L.LFO);
+  g.strokeStyle = kit.hues[2]; g.lineWidth = 2.5; g.beginPath();
+  for (let i = 0; i < n; i++) g[i ? "lineTo" : "moveTo"](f.x + 16 * U + (f.w - 32 * U) * i / (n - 1), f.y + f.h / 2 - f.h * .42 * trail[i]);
+  g.stroke();
+}
+const trail = new Float32Array(160);
+/* a pad's loop runs from its start's color to its end's: time is a gradient, as lf1m had it in QUARTERS */
+const TIME = [[255, 118, 96], [255, 176, 84], [204, 178, 255], [98, 226, 214]], timed = Array.from({ length: 16 }, (_, k) => { const x = k / 15 * 2.999, i = Math.floor(x); return `rgb(${TIME[i].map((c, q) => Math.round(mix(c, TIME[i + 1][q], x - i)))})`; });
+function drawPer(now) {
+  spots.pads.forEach((b, p) => {
+    const X = (v) => b.x + 8 * U + (b.w - 16 * U) * v, Y = (v) => b.y + b.h - 8 * U - (b.h - 16 * U) * v, x = X(st[S.DIAL + 2 * p] / 100), y = Y(st[S.DIAL + 2 * p + 1] / 100), t = tapes[p];
+    // rings of what plays, around the dot
+    g.save(); g.beginPath(); g.rect(b.x, b.y, b.w, b.h); g.clip(); g.lineWidth = 1.2;
+    for (let l = p ? 3 : 0; l < (p ? 6 : 3); l++) { const lit = off(l) ? 0 : lane(l, L.LIT) * clamp(lane(l, L.OUT) * 2); g.strokeStyle = tint(l); for (let k = 0; k < 4; k++) { g.globalAlpha = clamp(lit * 1.3 - k * .17) * .9; if (g.globalAlpha < .02) continue; const r = (18 + 27 * (l % 3) + 7 * k + 22 * lit) * U; g.strokeRect(x - r, y - r, 2 * r, 2 * r); } }
+    g.restore(); g.globalAlpha = 1;
+    g.strokeStyle = st[S.LOOPED] >> 2 * p & 3 ? kit.hues[3] : "#a29ba6"; g.lineWidth = 1; g.strokeRect(b.x + .5, b.y + .5, b.w - 1, b.h - 1);
+    g.strokeStyle = "#3b3644"; g.beginPath(); g.moveTo(X(.5), b.y + 8 * U); g.lineTo(X(.5), b.y + b.h - 8 * U); g.moveTo(b.x + 8 * U, Y(.5)); g.lineTo(b.x + b.w - 8 * U, Y(.5)); g.stroke();
+    if (t) { const n = t.length / 2; g.lineWidth = 3 * U; g.lineJoin = g.lineCap = "round"; for (let k = 0; k < 16; k++) { g.strokeStyle = timed[k]; g.beginPath(); const a = Math.floor(k * (n - 1) / 16), z = Math.floor((k + 1) * (n - 1) / 16); for (let i = a; i <= z; i++) g[i > a ? "lineTo" : "moveTo"](X(t[2 * i]), Y(t[2 * i + 1])); g.stroke(); } }
+    const f = [...fingers.values()].find((o) => o.on === pads[p] && !o.idle);
+    if (f) { (f.path ??= []).push([st[S.DIAL + 2 * p] / 100, st[S.DIAL + 2 * p + 1] / 100]); if (f.path.length > 400) f.path.shift(); g.strokeStyle = "#f4efe4"; g.lineWidth = 2; g.beginPath(); f.path.forEach(([a, c], i) => g[i ? "lineTo" : "moveTo"](X(a), Y(c))); g.stroke(); }
+    dot(x, y, kit.hues[3]);
+  });
+}
+const ring = $("clock").firstChild, rg = ring.getContext("2d");
+let ringed = -2;
+function drawClock() {
+  const at = st[S.STEP] < 0 ? -1 : st[S.STEP] & 15; if (at === ringed && !drawClock.again) return;
+  ringed = at; drawClock.again = false; ring.width = ring.height = 138; rg.translate(69, 69);
+  rg.strokeStyle = "#f4efe4"; rg.lineWidth = 3; rg.beginPath(); rg.arc(0, 0, 66, 0, TAU); rg.stroke();
+  for (let k = 0; k < 16; k++) { const a = TAU * k / 16 - TAU / 4; rg.fillStyle = k === at ? kit.hues[mode()] : k % 4 ? "#6d6575" : "#f4efe4"; rg.beginPath(); rg.arc(50 * Math.cos(a), 50 * Math.sin(a), k === at ? 9 : k % 4 ? 3.5 : 5, 0, TAU); rg.fill(); }
+  rg.fillStyle = "#f4efe4"; rg.beginPath(); rg.arc(0, 0, at >= 0 && !(at & 3) ? 21 : 16, 0, TAU); rg.fill();
+}
+let quality = 1, slow = 0, before = 0;
+function draw(now) {
+  requestAnimationFrame(draw);
+  if (!st || !kit || document.hidden || !W) return;
+  const dt = now - before; before = now;                    // a phone that can't keep up gets a coarser picture, not a slower one
+  slow = dt > 40 && dt < 400 ? slow + 1 : Math.max(0, slow - .25); if (slow > 40 && quality > .5) { quality -= .25; slow = 0; measure(); }
+  g.setTransform(ratio, 0, 0, ratio, 0, 0); g.clearRect(0, 0, W, H);
+  [drawGen, drawTab, drawNoo, drawPer][mode()](now); drawClock();
+}
+
+/* ---- undo, and a clean slate with the way back: what was is kept beside it, a reload long too */
+let since = null, moving = null;
+const b64 = (a) => { let s = ""; for (const x of a) s += String.fromCharCode(x); return btoa(s); }, bytes = (s) => (s ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) : null);
+$("undo").onclick = () => { if (!playing) return; if (kept.before && since === st[S.WAS_N] && !st[S.HAD]) { back(); return; } if (!st[S.HAD]) { say("Nothing to undo"); return; } order(DO.UNDO); say("As it was before you started on it. Again: put it back"); };
+function over(store, words, stash) { if (moving) return; gone(); openSheet(null); clearTimeout(keepTimer); moving = { store, words, stash }; call("over", bytes(store), true, DO.STOP); }
+function arrived(was) { const m = moving; moving = null; if (!m) return; if (m.stash && was) kept.before = b64(was); kept.store = m.store; keep(); since = 0; say(m.words, 3500); }
+function anew() { over(null, "A clean slate. Undo brings yours back", true); }
+function back() { over(kept.before, "As it was before", true); }
+$("fresh").onclick = () => { if (playing) anew(); };
+$("anew").onclick = () => { if (starting) return; kept.before = kept.store; kept.store = null; keep(); since = 0; own.ex.web_store_set_len(0, 0); own.ex.ph_again(); start(); };
+
+/* ---- a keyboard: 1..4 the modes, space, arrows for scene and take, QWER ASDF the eight held keys, Z undo */
+const HELD = "qwerasdf", downKeys = new Set();
+addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || !st) return;
+  const k = e.key.toLowerCase();
+  if (k === "escape") openSheet(null);
+  else if (k === " " && (e.target === document.body || !e.target.matches("button, a, [role=slider]"))) { e.preventDefault(); $("stop").click(); }
+  else if (!playing || e.repeat) return;
+  else if (k >= "1" && k <= "4") order(DO.EVENT, EV.GEN + Number(k) - 1);
+  else if (k === "z") $("undo").click();
+  else if (k === "arrowleft" || k === "arrowright") scene(k === "arrowright" ? 1 : -1);
+  else if (k === "arrowup" || k === "arrowdown") take((coming() & ~3) + ((coming() + (k === "arrowdown" ? 1 : -1)) & 3));
+  else if (HELD.includes(k) && mode() === PER) { downKeys.add(k); order(DO.HOLD, HELD.indexOf(k), 1); }
+});
+addEventListener("keyup", (e) => { const k = e.key.toLowerCase(); if (downKeys.delete(k)) order(DO.HOLD, HELD.indexOf(k), 0); });
+addEventListener("blur", () => { for (const k of downKeys) order(DO.HOLD, HELD.indexOf(k), 0); downKeys.clear(); });
+
+/* ---- its sound: the firmware itself, in a worklet. A second one of it, silent, on the page for the words and for the picture before the start */
+function boot(mod, store) {
+  const stub = new Proxy({}, { get: () => () => 0 }), ex = new WebAssembly.Instance(mod, { wasi_snapshot_preview1: stub, env: stub }).exports;
+  if (ex._initialize) ex._initialize();
+  if (store) { new Uint8Array(ex.memory.buffer, ex.web_store(0), store.length).set(store); ex.web_store_set_len(0, store.length); }
+  ex.web_boot(); ex.web_render(128);
+  const text = (k, a = 0, b = 0) => { const m = new Uint8Array(ex.memory.buffer); let s = ""; for (let p = ex.ph_text(k, a, b); m[p]; p++) s += String.fromCharCode(m[p]); return s; };
+  return { ex, text, bend: (p) => text(17, p) };
+}
+function learn() {                                          // all that never changes, asked once
+  const { ex, text } = own, list = (n, f) => Array.from({ length: ex.ph_count(n) }, (_, k) => f(k));
+  kit = { cuts: list(0, (k) => text(1, k)), engine: list(0, (k) => ex.ph_engine(k)), cutV: list(0, (k) => Array.from({ length: 8 }, (_, q) => ex.ph_cut_v(k, q))), engines: list(1, (k) => text(2, k)),
+    props: list(1, (k) => Array.from({ length: 8 }, (_, q) => [ex.ph_prop(k, q, 0), ex.ph_prop(k, q, 1)])), scenes: list(3, (k) => text(3, k)), abouts: list(3, (k) => text(4, k)), sceneHues: list(3, (k) => css(ex.ph_scene_rgb(k))),
+    takes: Array.from({ length: 32 }, (_, k) => text(5, k)), states: list(5, (k) => ({ name: text(6, k), say: text(6, k, 1), mode: ex.ph_state_of(k, 0), moves: ex.ph_state_of(k, 1) })), events: list(6, (k) => text(7, k)), modes: list(7, (k) => text(8, k)), hues: list(7, (k) => css(ex.ph_hue(k))),
+    holds: list(8, (k) => text(9, k)), holdSays: list(8, (k) => text(9, k, 1)), dials: list(10, (k) => text(10, k)), says: list(10, (k) => text(10, k, 1)), ends: list(10, (k) => [ex.ph_dial_end(k, 0), ex.ph_dial_end(k, 1)]), lanes: list(11, (k) => text(0, k)) };
+}
+const wasm = fetch(`app.wasm?b=${BUILD}`).then((r) => { if (!r.ok) throw new Error("app.wasm " + r.status); return r.arrayBuffer(); }).then((b) => WebAssembly.compile(b));
+wasm.then((mod) => {
+  if (kept.store) { $("anew").hidden = false; $("start").querySelector("em").textContent = "Go on"; $("start").querySelector("span").textContent = "It's all as you left it."; }
+  own = boot(mod, bytes(kept.store)); learn();
+  const { ex, text } = own, look = () => { st = new Float32Array(ex.memory.buffer, ex.ph_state(), ex.ph_state_n()).slice(); names = [0, 1, 2, 3].map((k) => text(15, k)); fields = Array.from({ length: 20 }, (_, k) => [12, 13, 14].map((q) => text(q, k))); };
+  look(); build(); write(); measure();
+  (function early() { if (playing) return; for (let k = 0; k < 6; k++) ex.web_render(128); look(); write(); requestAnimationFrame(early); })();
+}).catch((e) => { console.error(e); $("start").querySelector("span").textContent = "It didn't load. Check the connection and open it again."; });
+requestAnimationFrame(draw);
+
+let lock = null, told = 0, starting = false, shown = 0;
+const awake = async () => { try { lock = await navigator.wakeLock?.request("screen"); } catch { /* the phone would rather sleep */ } };
+const quit = () => { const a = ac; ac = moving = undefined; if (node) node.port.onmessage = node.onprocessorerror = null; node = undefined; if (a) { a.onstatechange = null; a.close().catch(() => {}); } };
+async function start() { if (starting) return; starting = true; try { await begins(); } finally { starting = false; } }
+async function begins() {
+  if (ac) {                                                 // it stood still: on it goes. Or, when the phone won't have that, another one from what was kept
+    const from = performance.now();
+    ac.resume().catch(() => {});
+    while (performance.now() - from < 1000) { await new Promise((r) => setTimeout(r, 50)); if (told > from) { up(); return; } }
+    quit();
+  }
+  if (navigator.audioSession) try { navigator.audioSession.type = "playback"; } catch { /* an older Safari */ }   // heard with the ringer off
+  const em = $("start").querySelector("em");
+  em.textContent = "Starting"; $("anew").hidden = true;
+  ac = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
+  const woke = ac.resume();                                 // within the tap
+  let heard = false, awoke = false;
+  try {
+    const late = new Promise((_, no) => setTimeout(no, 15000, new Error("it didn't load"))), within = (p) => Promise.race([p, late]);
+    late.catch(() => {});
+    const mod = await within(wasm);
+    await within(ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`));
+    node = new AudioWorkletNode(ac, "pocket", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, store: bytes(kept.store) } });
+    await new Promise((res, no) => {
+      node.onprocessorerror = () => { quit(); halt("The sound broke. Tap to go on"); $("anew").hidden = false; no(new Error("the sound broke")); };
+      setTimeout(no, 8000, new Error("no sound came"));
+      woke.then(() => { awoke = true; if (heard) res(); }, no);
+      node.port.onmessage = ({ data: d }) => {
+        told = performance.now();
+        if (d.over) { arrived(d.before); return; }
+        st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.tapes) tapes = d.tapes;
+        loose();
+        if (d.store && !moving) { kept.store = b64(d.store); keep(); }
+        if (!document.hidden) write();
+        heard = true; if (awoke) res();
+      };
+      node.connect(ac.destination);
+    });
+    ac.onstatechange = () => { if (ac?.state !== "running") halt("Go on"); };   // a call, or the phone stopped it
+    up();
+  } catch (e) { console.error(e); quit(); em.textContent = "It didn't start. Tap to try again"; }
+}
+/* nothing stays held that no finger holds: a key, a tape that runs, a sound that is alone because it was pressed */
+let stray = 0;
+function loose() {
+  const held = [...fingers.values()].some((f) => holds.includes(f.on)) || downKeys.size, taping = kit.states[st[S.STATE]].moves & 8;
+  stray = (st[S.HELD] && !held) || (taping && !drawing) || (!taping && drawing) ? stray + 1 : 0;
+  if (stray < 9) return;
+  stray = 0; if (!held) for (let k = 0; k < 8; k++) if (st[S.HELD] >> k & 1) order(DO.HOLD, k, 0);
+  if (taping && !drawing) order(DO.EVENT, EV.REC);
+  if (!taping && drawing) { drawing = 0; for (const f of fingers.values()) if (pads.includes(f.on)) f.idle = true; if (mode() === PER) say("That's 35 seconds, all it can hold. Round it goes"); }
+}
+function halt(words) { if (!playing) return; playing = false; gone(); drawing = 0; $("start").hidden = false; $("start").querySelector("em").textContent = words; $("start").querySelector("span").textContent = "It's all as you left it."; }
+setInterval(() => { if (playing && !document.hidden && performance.now() - told > 2500 && performance.now() - shown > 2500) halt("The sound stopped. Tap to go on"); }, 500);
+document.addEventListener("visibilitychange", () => { shown = performance.now(); if (!document.hidden && playing) awake(); });
+function up() { playing = true; $("anew").hidden = true; $("start").hidden = true; awake(); }
+$("start").onclick = start;
+</script>
+</body>
+</html>

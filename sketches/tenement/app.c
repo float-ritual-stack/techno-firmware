@@ -198,10 +198,12 @@ void app_init(void)
     }
     for (i = 0; i < P_TEMPO; i++)
         core.p[i] = (int16_t)within(set.p[i], SK_PAR[i].lo, SK_PAR[i].hi);
+    for (i = 0; i < 4; i++)
+        core.dial[i] = (float)core.p[i];
     unpack(&core.hand, &set.hand);
     core.b.bpm = (float)core.hand.bpm;
     core.snap = 63u;
-    tn_do(&core, O_EVENT, EV_GEN + within(set.mode, 0, M_N - 1), 0);
+    core.state = (uint8_t)tn_next(core.state, EV_GEN + within(set.mode, 0, M_N - 1));   /* (there from the start: nothing was heard that leaving GENERATIVE could keep) */
 }
 
 static int save(void)
