@@ -323,6 +323,16 @@ int tn_lfo_is(const tn_sound *s)
     return -1;
 }
 
+/* the props a voice reads only as it is struck (a bit each, from the first): tests/picture_test.c turns each one while it rings, and listens */
+static const uint8_t STRUCK[KV_N] = {
+    [KV_KICK] = 0x7D, [KV_BASS] = 0xA3, [KV_RUBBER] = 0x7F, [KV_MURK] = 0x07, [KV_RUMBLE] = 0x80, [KV_GRAIN] = 0x8B, [KV_PING] = 0xB3,
+    [KV_DRIP] = 0x89, [KV_METAL] = 0xEF, [KV_BUZZ] = 0x87, [KV_HUM] = 0x81, [KV_WALL] = 0x88, [KV_STRINGS] = 0xC1, [KV_HISS] = 0xFF };
+int tn_by_hits(const tn_sound *s)        /* (the voices of dust, pings and drops are over before an LFO gets anywhere: theirs all go by hits, LEVEL too) */
+{
+    int v = voice_of(s), p = prop_of(v, s->lfo.to);
+    return v == KV_GRAIN || v == KV_PING || v == KV_DRIP || (p >= 0 && (STRUCK[v] >> p & 1));
+}
+
 const tn_sound *tn_heard(const sk_core *c, int lane) { return c->d[lane].has ? &c->d[lane].got : &c->hand.s[lane]; }
 
 /* -------------------------------------------------------------- weather --- */
@@ -641,7 +651,7 @@ static void wake(tn_sound *s, int f)
         s->env.floor = 0;
     }
     if ((f == F_RATE || f == F_SHAPE || f == F_TO) && !s->lfo.depth)
-        s->lfo.depth = 45;
+        s->lfo.depth = 70;
 }
 
 void tn_do(sk_core *c, int what, int a, int b)
@@ -812,13 +822,10 @@ void tn_do(sk_core *c, int what, int a, int b)
 }
 
 /* --------------------------------------------------------- what is heard --- */
-static float wave(const sk_core *c, const tn_lfo *w, int l)   /* -1 .. 1 */
+static float wave(int shape, float at, uint32_t lap, int l)   /* -1 .. 1; at: where in its lap, 0..1 */
 {
-    uint32_t n = TN_RATE[w->rate], s = c->b.step ? c->b.step - 1u : 0u, lap = s / n;
-    float len = P_SR * 15.0f / c->b.bpm, f = p_clamp(1.0f - c->b.due / len, 0.0f, 1.0f), at = ((float)(s % n) + f) / (float)n, a, b;
-    if (c->stopped)
-        at = 0.0f;
-    switch (w->shape) {
+    float a, b;
+    switch (shape) {
     case SH_FALLS: return 1.0f - 2.0f * at;
     case SH_RISES: return 2.0f * at - 1.0f;
     case SH_STEPS: return 2.0f * k_hash(lap, (uint32_t)l, 71u) - 1.0f;
@@ -829,6 +836,47 @@ static float wave(const sk_core *c, const tn_lfo *w, int l)   /* -1 .. 1 */
         return a + (b - a) * at * at * (3.0f - 2.0f * at);
     default: return p_sin((uint32_t)(at * 4294900000.0f));
     }
+}
+
+/* where the LFO is now. A dial that is read only as a hit begins (the kick's TOP, DROP and HOLD) never hears what it does in between, and a
+ * lap no longer than the way from hit to hit finds every one of them in the same place: a kick on each beat stood still under every RATE up
+ * to half a bar. So there it is where it will be for the next hit; and where a lap has fewer than three hits in it, it counts hits, not 16ths */
+static float lfo_now(sk_core *c, const tn_sound *s, int l)   /* as deep as its DEPTH */
+{
+    static const float LAP[TN_RATES] = { 2.2f, 2.6f, 3.1f, 3.6f, 4.3f, 5.2f, 6.4f, 8.3f, 11.4f, 15.7f };   /* hits; (none a whole number: no hit is twice in one place) */
+    const tn_lfo *w = &s->lfo;
+    uint32_t n = TN_RATE[w->rate], step = c->b.step, hits = c->b.lane[l].hits, lap;
+    float len = P_SR * 15.0f / c->b.bpm, deep = 0.01f * (float)w->depth, at;
+    int i, many = 0;
+    if (!tn_by_hits(s)) {
+        step = step ? step - 1u : 0u;
+        at = c->stopped ? 0.0f : ((float)(step % n) + p_clamp(1.0f - c->b.due / len, 0.0f, 1.0f)) / (float)n;
+        c->lfo_at[l] = c->due_at[l] = at;
+        c->lfo_lap[l] = c->due_lap[l] = step / n;
+        c->lfo_hits[l] = hits;
+        return c->lfo[l] = c->due_lfo[l] = deep * wave(w->shape, at, step / n, l);
+    }
+    if (c->lfo_hits[l] != hits) {        /* struck: what was due is what it got */
+        c->lfo_hits[l] = hits;
+        c->lfo[l] = c->due_lfo[l];
+        c->lfo_at[l] = c->due_at[l];
+        c->lfo_lap[l] = c->due_lap[l];
+    }
+    for (i = 0; i < 16; i++)
+        many += c->struck[l] >> i & 1;
+    if (!c->stopped && n * (uint32_t)many >= 48u) {
+        at = (float)(step % n) / (float)n;
+        lap = step / n;
+    } else {
+        at = (float)(hits & 0xFFFFu) / LAP[w->rate];
+        lap = (uint32_t)at;
+        at -= (float)lap;
+        if (w->shape == SH_STEPS)
+            lap = hits;
+    }
+    c->due_at[l] = at;
+    c->due_lap[l] = lap;
+    return c->due_lfo[l] = deep * wave(w->shape, at, lap, l);
 }
 
 static float level_of(float v) { v *= 1.0f / 70.0f; return v * v; }
@@ -844,6 +892,13 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     float crowd = 0.02f * (c->dial[0] - 50.0f), melt = 0.02f * (c->dial[1] - 50.0f), sink = 0.02f * (c->dial[2] - 50.0f), far = 0.02f * (c->dial[3] - 50.0f);
     float *h = c->hold, room, lid;
     int l, i;
+    if (c->lfo_step != b->step) {
+        c->lfo_step = b->step;
+        for (l = 0; l < KL_N; l++) {
+            c->struck[l] = (uint16_t)(c->struck[l] << 1 | (b->lane[l].hits != c->was_hits[l]));
+            c->was_hits[l] = b->lane[l].hits;
+        }
+    }
     for (l = 0; l < KL_N; l++) {
         tn_drift *d = &c->d[l];
         const tn_sound *s = tn_heard(c, l);
@@ -851,11 +906,10 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         k_lane *n = &b->lane[l];
         const int8_t *role = ROLE[k->voice];
         float oct[3], st = 0.0f, lev, w = d->lean, lfo, db, many, v, more, less;
-        int fresh = c->snap >> l & 1, to = moves(k->voice, s->lfo.to);
+        int fresh = c->snap >> l & 1, to = moves(k->voice, s->lfo.to), by_hits = s->lfo.depth && tn_by_hits(s) ? prop_of(k->voice, to) : -1;
         if (n->next != s->cut || n->next_phrase != s->phrase)
             k_band_put(b, l, s->cut, s->phrase);
-        lfo = s->lfo.depth ? 0.01f * (float)s->lfo.depth * wave(c, &s->lfo, l) : 0.0f;
-        c->lfo[l] = lfo;
+        lfo = lfo_now(c, s, l);
         /* the four dials, on what every voice has: a tone, a push, a length */
         oct[TO_TONE] = -1.5f * sink * (l ? 1.0f : 0.8f) - 0.4f * (far > 0.0f ? far : 0.0f) + (to == TO_TONE ? 2.2f * lfo : 0.0f);
         oct[TO_PUSH] = 0.5f * sink + (to == TO_PUSH ? 1.8f * lfo : 0.0f);
@@ -874,18 +928,18 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             if (i == role[TO_PUSH]) v = by_oct(q, v, oct[TO_PUSH]);
             if (i == role[TO_LENGTH]) v = by_oct(q, v, oct[TO_LENGTH]);
             if (to == TO_N + i && lfo != 0.0f)   /* one of its own: a time or a height by octaves, the rest across their range */
-                v = q->lo >= 0 && (q->unit[0] == 'H' || q->unit[0] == 'M') ? held_in(q, by_oct(q, v, 1.8f * lfo) + 0.06f * (lfo > 0.0f ? lfo : 0.0f) * (float)(q->hi - q->lo)) : held_in(q, v + 0.5f * lfo * (float)(q->hi - q->lo));
+                v = q->lo >= 0 && (q->unit[0] == 'H' || q->unit[0] == 'M') ? held_in(q, by_oct(q, v, 2.4f * lfo) + 0.12f * (lfo > 0.0f ? lfo : 0.0f) * (float)(q->hi - q->lo)) : held_in(q, v + 0.6f * lfo * (float)(q->hi - q->lo));
             if (i == NOTE[k->voice]) {
                 if (role[TO_TONE] < 0)   /* a struck sine: its tone is its note, by octaves and fifths */
                     v += oct[TO_TONE] > 0.9f ? 12.0f : oct[TO_TONE] > 0.4f ? 7.0f : oct[TO_TONE] < -0.9f ? -12.0f : oct[TO_TONE] < -0.4f ? -5.0f : 0.0f;
-                v = l ? v + st : v * k_semis(0.5f * st);
+                v = l ? v + st : v * k_semis(0.8f * st);
                 v = held_in(q, v);
             } else if (NOTE[k->voice] < 0 && i == role[TO_TONE] && st != 0.0f)
                 v = held_in(q, v * k_semis(st));   /* (noise has no note: where it sits is its pitch) */
             if (!l && i == KK_DRIVE)     /* the floor is never a bare sine: a few overtones, so that a small speaker has its note too */
                 v = 18.0f + (v - 10.0f) * (62.0f / 70.0f);
             v = reach(k->voice, i, v, (float)k->v[i]);
-            n->v[i] = fresh ? v : n->v[i] + 0.12f * (v - n->v[i]);
+            n->v[i] = fresh || i == by_hits ? v : n->v[i] + 0.12f * (v - n->v[i]);
         }
         /* a sine has nothing over it for a TONE to open on: opened further than its preset has it, it is given some */
         if (k->voice == KV_BASS || k->voice == KV_DRIP) {
@@ -895,7 +949,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
                 n->v[KB_CORNER] += 0.12f * 250.0f * v;   /* (0.12: what is smoothed above takes as much away) */
                 n->v[KB_DRIVE] += 0.12f * 30.0f * v;
             } else
-                n->v[KD_BRIGHT] += 0.12f * 300.0f * v;
+                n->v[KD_BRIGHT] += (by_hits == KD_BRIGHT ? 1.0f : 0.12f) * 300.0f * v;   /* (by hits, nothing above was smoothed) */
         }
         /* its pattern */
         less = crowd < 0.0f ? -crowd * (l == KL_LOW ? 0.55f : l && l < KL_AIR ? 0.8f : 0.0f) : 0.0f;
@@ -918,8 +972,10 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         if (n->next == n->cut)
             n->gain = k_gain(0.1f * db) * (l ? 1.6f : 1.3f);
         lev = UP[l] * level_of((float)s->level) * (c->alone == l + 1 ? 1.0f : p_sqrt(d->in));   /* (alone, it is there even if the weather had it out) */
+        if (to == TO_LEVEL && tn_by_hits(s))
+            lfo = c->lfo[l];             /* (heard all through the hit: what this one got, not what is due the next) */
         if (to == TO_LEVEL)
-            lev *= l ? p_clamp(1.0f + lfo, 0.0f, 2.0f) : p_clamp(1.0f + 0.4f * lfo, 0.0f, 1.4f);
+            lev *= l ? p_clamp(1.0f + lfo, 0.0f, 2.0f) : p_clamp(1.0f + 0.8f * lfo, 0.0f, 1.4f);
         more = crowd > 0.0f ? 1.0f + 0.45f * crowd : l >= KL_METAL ? 1.0f + 0.8f * crowd : 1.0f;
         lev *= (l > KL_LOW ? more : 1.0f) * (k->voice == KV_METAL ? 1.6f : 1.0f);   /* (the pipes: the hit, now that it is what is heard) */
         lev *= far > 0.0f ? 1.0f - (l ? 0.45f : 0.25f) * far : 1.0f - (l > KL_LOW ? 0.55f : 0.1f) * far;   /* near: the small sounds come up */
