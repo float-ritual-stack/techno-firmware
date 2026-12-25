@@ -128,6 +128,12 @@ await wait(1700); check(await page.evaluate(() => seen.keeps > 0), "it keeps wha
     for (let k = 0; k < d.length; k += 4) { const [r, , b] = d.subarray(k, k + 3); if (r - b > 50) other++; else if (b - r > 20 && b > 110) own++; } return [own, other]; });
   await circle(3); await wait(60); const [line] = await count(); await wait(2300); const [gone, mask] = await count(); await shot("17-the-texture-has-it");
   check(line > 3 * gone && mask > 1500, `the line fades after the finger lifts, and the texture has another color where it ran (${line} to ${gone}, ${mask})`); }
+{ // left alone, the dot goes and the loop's colors show its time and place; a touch brings the dot back
+  const look = () => page.evaluate(() => { const c = document.getElementById("c"), d = c.width / c.clientWidth, w = c.width >> 1, h = c.height >> 1, m = 50 * d, p = c.getContext("2d").getImageData(w + m, h + m, w - m - 9, h - 2.6 * m).data; let cream = 0; const hues = new Set();
+    for (let k = 0; k < p.length; k += 4) { const [r, g, b] = p.subarray(k, k + 3); if (r > 245 && g > 230 && b > 200) cream++; const hi = Math.max(r, g, b), lo = Math.min(r, g, b); if (hi > 110 && (hi - lo) / hi > .5) hues.add(Math.floor((((hi === r ? (g - b) / (hi - lo) : hi === g ? 2 + (b - r) / (hi - lo) : 4 + (r - g) / (hi - lo)) + 6) % 6) * 4)); } return [cream, hues.size]; });
+  await circle(3); await wait(900); const [there] = await look(); await wait(9800); const [gone, hues] = await look(); await shot("18-left-alone");
+  await touch("touchStart", [at(3, .5, .5)]); await wait(260); const [back] = await look(); await touch("touchEnd", []); await wait(300);
+  check(there > 20 && !gone && back > 20, `the dot goes when a square is left alone, and is there again for a finger (${there}, ${gone}, ${back})`); check(hues > 3, `the loop's color runs from its start to its end (${hues} hues)`); if ((await q(3)).held) await tap(at(3, .5, .5)); }
 { // a loop left caught with nobody's finger on it, and a take nobody ends: it lets go by itself
   await page.evaluate(() => { window.port.postMessage([["ph_do", 6, 2, 5]]); }); await wait(100); const a = await q(2); await wait(900); const b = await q(2); check(a.at === 5 && b.at === -1, "a loop caught by no finger is let go");
   await page.evaluate(() => { window.port.postMessage([["ph_draw", 1, .2, .2, 1], ["ph_draw", 1, .8, .8, 0]]); }); await wait(100); const c = await q(1); await wait(1200); const d = await q(1); check(c.rec === 2 && d.rec === 0 && d.loop, "a take no finger is on ends, and goes round"); }
