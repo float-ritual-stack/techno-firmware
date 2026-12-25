@@ -1,0 +1,92 @@
+// SPDX-License-Identifier: MPL-2.0
+// QUARTERS' phone page in a phone-sized browser, with real touches, several at once.   node pocket/tests/fingers.mjs URL [shots folder]
+import { createRequire } from "node:module";
+import { execSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+const require = createRequire(import.meta.url);
+let pw;
+try { pw = require("playwright"); } catch { pw = require(execSync("npm root -g").toString().trim() + "/playwright"); }
+const [url, shots] = process.argv.slice(2);
+if (shots) mkdirSync(shots, { recursive: true });
+let bad = 0;
+const check = (ok, t) => { console.log(`${ok ? "ok    " : "FAILED"} ${t}`); bad += !ok; };
+const browser = await pw.chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+const ctx = await browser.newContext({ ...pw.devices["iPhone 13"], defaultBrowserType: undefined }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+page.on("response", (r) => r.status() >= 400 && !r.url().endsWith("favicon.ico") && errors.push(`${r.status()} ${r.url()}`));
+// the page's messages from the sound are read as they come
+await page.addInitScript(() => {
+  const N = AudioWorkletNode;
+  window.AudioWorkletNode = class extends N { constructor(c, ...a) { super(c, ...a); window.seen = { st: null, says: [], keeps: 0 };
+    this.port.addEventListener("message", ({ data: d }) => { if (d.st) { seen.st = Array.from(d.st); seen.says = d.says; } if (d.store) seen.keeps++; });
+    const an = new AnalyserNode(c, { fftSize: 32768 }); this.connect(an); window.level = () => { const b = new Float32Array(32768); an.getFloatTimeDomainData(b); return [Math.sqrt(b.reduce((s, x) => s + x * x, 0) / b.length), Math.max(...b.map(Math.abs))]; }; } };
+});
+await page.goto(url);
+await page.waitForFunction(() => document.querySelector(".name")?.textContent);
+const shot = (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
+await page.waitForTimeout(600);
+await shot("1-start");
+await page.tap("#start");
+await page.waitForFunction(() => window.seen?.st && document.getElementById("start").hidden, null, { timeout: 15000 });
+const box = await page.locator("#field").boundingBox(), W = box.width, H = box.height;
+const at = (i, x, y) => ({ x: box.x + (i & 1) * W / 2 + x * W / 2, y: box.y + (i >> 1) * H / 2 + y * H / 2 });
+const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map((p, id) => ({ x: p.x, y: p.y, id: p.id ?? id })) });
+const q = async (i) => { const s = await page.evaluate(() => seen.st); const p = s.slice(8 + 24 * i, 32 + 24 * i); return { x: p[0], y: p[1], loop: p[2], held: p[3], at: p[4], speed: p[5], way: p[6], size: p[7], what: [p[9], p[10]], had: p[14], len: p[16], off: [p[17], p[18]], rec: s[0], stopped: s[3], groove: s[5], tempo: s[6] }; };
+const wait = (ms) => page.waitForTimeout(ms);
+const circle = async (i, turns = 1, mid) => { const p = (k) => at(i, .5 + .28 * Math.cos(k), .5 + .22 * Math.sin(k)); await touch("touchStart", [p(0)]); const n = 40 * turns; for (let k = 1; k <= n; k++) { await touch("touchMove", [p(k / 40 * 2 * Math.PI)]); await wait(16); if (mid && k === n >> 1) await mid(); } await touch("touchEnd", []); };
+const tap = async (p) => { await touch("touchStart", [p]); await wait(60); await touch("touchEnd", []); await wait(150); };
+
+await wait(700);
+check(!(await q(0)).loop && (await q(2)).loop, "it opens as the FM-1 does: two still squares, two that go round");
+await tap(at(0, .3, .75));
+{ const a = await q(0); check(!a.loop && a.x < .4 && a.y < .35, `a tap in a still square puts the dot there (${a.x.toFixed(2)}, ${a.y.toFixed(2)})`); }
+let during;
+await circle(0, 1, async () => { during = await q(0); await shot("2-drawing"); });
+check(during.rec === 2 && !during.loop, "a finger that moves is a take, with nothing pressed");
+await wait(300);
+{ const a = await q(0); check(a.loop && a.rec === 0 && a.speed === 3, `lifted: it goes round at 1/4 (${a.len} points)`);
+  const xs = []; for (let k = 0; k < 45; k++) { xs.push((await q(0)).x); await wait(130); } check(Math.max(...xs) - Math.min(...xs) > .4, `and the sound's value moves with it (${Math.min(...xs).toFixed(2)} to ${Math.max(...xs).toFixed(2)})`); }
+await wait(400); await shot("3-going-round");
+await tap(at(0, .5, .5)); check((await q(0)).held === 1, "a tap: it waits"); await shot("4-waits");
+await tap(at(0, .5, .5)); check((await q(0)).held === 0, "a tap: it goes on");
+{ // press and stay, drag
+  await touch("touchStart", [at(0, .78, .5)]); await wait(480); const a = await q(0); await touch("touchMove", [at(0, .22, .5)]); await wait(250); const b = await q(0); await shot("5-caught"); await touch("touchEnd", []); await wait(150); const c = await q(0);
+  check(a.at >= 0 && b.at >= 0 && a.at !== b.at && b.x < a.x && c.at < 0 && c.loop && !c.held, `press and stay catches it at ${a.at}, a drag takes it to ${b.at}, letting go lets it go`); }
+{ // two fingers in one square
+  const a = await q(0); let p = [at(0, .4, .5), at(0, .6, .5)]; await touch("touchStart", p); for (let k = 1; k <= 10; k++) { p = [at(0, .4 + .006 * k, .5 - .01 * k), at(0, .6 - .006 * k, .5 - .01 * k)]; await touch("touchMove", p); await wait(16); } await touch("touchEnd", []); await wait(200);
+  const b = await q(0); check(b.loop && b.size < a.size - 20 && b.off[1] > a.off[1] + .05 && b.len === a.len, `two fingers: smaller (${a.size} to ${b.size}) and higher (${b.off[1].toFixed(2)}), the same take`); }
+{ // two thumbs in two squares, the second later and longer
+  const p = (i, k) => at(i, .5 + .25 * Math.cos(k), .5 + .2 * Math.sin(2 * k)); await touch("touchStart", [p(1, 0)]);
+  for (let k = 1; k <= 20; k++) { await touch("touchMove", [p(1, k / 6)]); await wait(16); }
+  await touch("touchStart", [p(1, 20 / 6), p(3, 0)]); for (let k = 1; k <= 30; k++) { await touch("touchMove", [p(1, (20 + k) / 6), p(3, k / 6)]); await wait(16); } await shot("6-two-thumbs");
+  await touch("touchEnd", [{ ...p(3, 5), id: 1 }]); await wait(60); const mid = await q(1); for (let k = 1; k <= 20; k++) { await touch("touchMove", [{ ...p(3, 5 + k / 6), id: 1 }]); await wait(16); } await touch("touchEnd", []); await wait(200);
+  const a = await q(1), b = await q(3); check(mid.rec === 2 && a.loop && b.loop && a.len === b.len, `two thumbs in two squares are one take, which ends with the last (${a.len} points each)`); }
+{ const a = await q(1); await tap({ x: 330, y: box.y + box.height + 28 }); const s = await q(1); await tap({ x: 330, y: box.y + box.height + 28 }); check(!a.stopped && s.stopped && !(await q(1)).stopped, "Stop, and Play"); }
+{ const a = await q(1); await page.tap("#undo"); await wait(200); const b = await q(1), c = await q(3); check(a.loop && !b.loop && c.loop, "Undo: the last take is gone from both its squares; the one that had a loop has it back"); await page.tap("#undo"); await wait(200); check((await q(1)).loop === 1, "again: it is back"); }
+{ // too quick a flick, on a loop
+  const a = await q(2); await touch("touchStart", [at(2, .3, .5)]); await touch("touchMove", [at(2, .5, .4)]); await wait(40); await touch("touchMove", [at(2, .7, .3)]); await touch("touchEnd", []); await wait(200); const b = await q(2);
+  check(b.loop && b.len === a.len && b.rec === 0, "a flick too short to go round leaves the loop that was there"); }
+{ const s = await page.locator(".speed").nth(0).boundingBox(), p = { x: s.x + s.width / 2, y: s.y + s.height / 2 }; const a = await q(0);
+  await touch("touchStart", [p]); for (let k = 1; k <= 10; k++) await touch("touchMove", [{ x: p.x - 9 * k * .5, y: p.y }]); await touch("touchEnd", []); await wait(200); const b = await q(0); check(b.speed === a.speed - 2, `a square's speed slides (${a.speed} to ${b.speed})`);
+  await tap(p); check((await q(0)).way === 1, "and a tap sends it backward"); await tap(p); await tap(p); await tap(p); }
+{ const h = { x: box.x + W / 2, y: box.y + H / 2 }, a = [await q(0), await q(2)]; await touch("touchStart", [h]); for (let k = 1; k <= 10; k++) await touch("touchMove", [{ x: h.x + 7.2 * k, y: h.y }]); await wait(120); await shot("7-the-middle"); await touch("touchEnd", []); await wait(200); const b = [await q(0), await q(2)];
+  check(b[0].speed === a[0].speed + 2 && b[1].speed === a[1].speed + 2, "the middle, slid right: all of them faster"); await tap(h); }
+await page.tap(".name >> nth=2"); await wait(200); await shot("8-what-it-moves");
+{ const s = await page.locator("#sheet").boundingBox(); check(s.y < H * .1 && s.y + s.height < H * .52, "a lower square's sheet opens over the upper half: the square stays in reach");
+  await page.tap("#sheet .set button >> nth=9"); await wait(250); check((await q(2)).what.join() === "16,17", "Kick, tapped: the square moves the kick"); await page.tap("#sheet header button"); }
+await page.tap("#song"); await page.waitForSelector("#levels"); await wait(200); await shot("9-sound");
+{ await page.tap("#sheet .set button >> nth=2"); await wait(300); const a = await q(0); check(a.groove === 2 && Math.round(a.tempo) === 104, `another groove, at its own tempo (${a.tempo})`);
+  await page.evaluate(() => { document.getElementById("sheet").scrollTop = 0; }); const l = await page.locator("#levels").boundingBox(), v = await page.evaluate(() => 1); await touch("touchStart", [{ x: l.x + 10, y: l.y + 40 }]); for (let k = 1; k <= 30; k++) await touch("touchMove", [{ x: l.x + 10 + (l.width - 20) * k / 30, y: l.y + 40 + k * 2 }]); await touch("touchEnd", []); await wait(200);
+  const lv = await page.$$eval("#levels div", (d) => d.map((x) => parseFloat(x.style.getPropertyValue("--at")))); check(v && lv.every((x, k) => !k || x < lv[k - 1]), `one stroke across the six levels sets them all (${lv.join(" ")})`);
+  await shot("10-levels"); await page.evaluate(() => { document.getElementById("sheet").scrollTop = 420; }); await wait(100); await shot("11-sound-further"); await page.tap("#sheet header button"); }
+const [rms, peak] = await page.evaluate(() => level()); check(rms > .01 && peak <= 1, `it sounds (rms ${rms.toFixed(3)}, peak ${peak.toFixed(2)})`);
+await wait(1700); check(await page.evaluate(() => seen.keeps > 0), "it keeps what you did by itself");
+{ const a = [await q(0), await q(1), await q(2)]; await page.reload(); await page.waitForFunction(() => document.querySelector(".name")?.textContent); await wait(300); await page.tap("#start"); await page.waitForFunction(() => window.seen?.st, null, { timeout: 15000 }); await wait(500);
+  const b = [await q(0), await q(1), await q(2)]; check(b.every((x, i) => x.loop === a[i].loop && x.len === a[i].len && x.speed === a[i].speed && x.what.join() === a[i].what.join()) && b[0].groove === 2, "opened again, it is all as you left it"); }
+{ const wide = await page.evaluate(() => [...document.querySelectorAll(".name,.says,#bar button")].filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent)); check(!wide.length, `no word is too wide for its place ${wide.join("; ")}`); }
+for (const [w, h, n] of [[320, 568, "12-small"], [844, 390, "13-landscape"]]) { await page.setViewportSize({ width: w, height: h }); await wait(400); await shot(n); }
+check(!errors.length, `no errors ${errors.join("; ")}`);
+await browser.close();
+if (bad) { console.log(`${bad} FAILED`); process.exit(1); }

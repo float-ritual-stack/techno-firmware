@@ -1,0 +1,29 @@
+#!/bin/bash
+# SPDX-License-Identifier: MPL-2.0
+# A toy's page for a phone (pocket/README.md), into build/pocket/site/NAME.   pocket/build.sh NAME
+# The toy is staged as `make sketch-web` stages it and built with pocket/NAME/web.c beside it: the same firmware, another way in.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+N=${1:?which toy: a folder in pocket/}
+[ -f "pocket/$N/web.c" ] || { echo "no pocket/$N/web.c"; exit 1; }
+PY=fm1-base/.venv/bin/python
+[ -x "$PY" ] || PY=python3
+B=build/pocket/$N
+SITE=build/pocket/site/$N
+# shellcheck disable=SC1091
+[ ! -f .emsdk/emsdk_env.sh ] || source .emsdk/emsdk_env.sh > /dev/null 2>&1
+command -v emcc > /dev/null || { echo "no emcc: make setup, or put Emscripten on the PATH"; exit 1; }
+make --no-print-directory sketch-stage S="$N"
+rm -rf "$B" "$SITE"
+mkdir -p "$B" "$SITE/fonts"
+cp -pr "build/sketch/$N/." "$B/"
+rm -rf "$B/build"
+cp -p "pocket/$N/web.c" "$B/"
+printf '\nweb_cflags = ["-DAPP_WEB=1"]\n' >> "$B/fm1.toml"
+"$PY" fm1-base/tools/build.py "$B" --web > "$B/web.log" 2>&1 || { tail -40 "$B/web.log"; exit 1; }
+cp "$B/build/emu/app.wasm" pocket/"$N"/worklet.js pocket/"$N"/index.html "$SITE/"
+cp fm1-base/web/fonts/BarlowSemiCondensed-{600,700}.woff2 fm1-base/web/fonts/OFL.txt "$SITE/fonts/"
+ID=$(cat "$SITE/app.wasm" "$SITE/worklet.js" "$SITE/index.html" | sha256sum | cut -c1-10)
+sed -i "s/{{BUILD}}/$ID/g" "$SITE/index.html"
+DIRTY=$(git diff --quiet HEAD -- pocket sketches parts && [ -z "$(git ls-files -o --exclude-standard pocket sketches parts)" ] || echo -dirty)
+echo "{\"id\": \"$ID\", \"commit\": \"$(git rev-parse --short HEAD)$DIRTY\"}" | tee "$SITE/build.json"
