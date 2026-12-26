@@ -59,9 +59,13 @@ if ("coffee_moods" in (await open(file)).ex) { // moods of its own: four that di
   for (let m = 0; m < 4; m++) { const t = await open(file, { mood: m }); t.run(8); check(t.ex.coffee_button() === m, `button ${m}: its mood is on`); four.push(measure(t.run(24))); }
   const d = four.flatMap((a, i) => four.slice(i + 1).map((b) => apart(a, b)));
   check(Math.min(...d) > 2, `its four moods are four sounds (${d.map((x) => x.toFixed(1)).join(" ")} dB apart)`);
-  const t = await open(file), was = new Set();
+  const stays = await open(file);
+  let left = 0;
+  stays.run(420, () => { left += stays.ex.coffee_button() !== 2; });
+  check(!left, "the button it opens on stays on for seven minutes");
+  const t = await open(file, { mood: 0 }), was = new Set();
   t.run(420, () => was.add(t.ex.coffee_button()));
-  check(was.size > 1, `left alone for seven minutes it goes on to others (buttons lit: ${[...was].join(" ")})`);
+  check(was.size > 1, `another, left alone for seven minutes, goes on to others (buttons lit: ${[...was].join(" ")})`);
 }
 { // a button held, then let go: the kick goes and comes back. The hum has the kick's own pitch, so not how loud the low end is but how
   // much it jumps: under 100 Hz, the loudest 20 ms over the middle one, dB

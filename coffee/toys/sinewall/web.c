@@ -1,8 +1,10 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* SINE WALL in coffee table mode (coffee/coffee.h). Far: the kick and the hum in the next room. Near: all of it in, bright and rough. */
 #define CF_SOUND(k, p) sw_sound(k, p)
-#ifdef SW_MOODS                          /* it has moods of its own: the buttons are four of them, over THE WALL, and after a while it goes on by itself */
-static const uint8_t MOOD[4] = { 0, 0, 0, 0 }, CF_GO[4] = { 6, 7, 4, 2 };   /* STILL, MORNING, ENGINE, WIRE: they measured furthest apart */
+#ifdef SW_MOODS                          /* it has moods of its own. The Wall is its first sound and stays as it is; the other three are moods, over its sound EIGHT MOODS,
+                                          * and after a while they go on by themselves */
+#define WALL 2                           /* the button the page opens on: lf1m likes that one best (2026-12-25) */
+static const uint8_t MOOD[4] = { 5, 5, 0, 5 }, CF_GO[4] = { 6, 4, 0, 2 };   /* STILL, ENGINE, THE WALL, WIRE */
 #define CF_OWN_MOODS
 #define NEAR_HUM 75                      /* percent of its own, close up */
 #define NEAR_DRIVE 600
@@ -30,25 +32,33 @@ static const uint8_t FLIP[] = {
 };
 static void cf_open(uint32_t seed)       /* somewhere in the piece where there is something to hear, and not the same place each time */
 {
-    int32_t b = 24 + (int32_t)(seed % 400u), i;
+    int32_t b = 24 + (int32_t)(seed % 200u), i;   /* within its first eight minutes: the piece as it was made */
     for (i = 0; i < 200 && sw_tide(&core, SW_BUZZ, (float)b) + sw_tide(&core, SW_WALL, (float)b) < 0.9f; i++)
         b++;
-    want_round = (int32_t)(seed / 400u % 60u);
+    want_round = (int32_t)(seed / 200u % 6u);
     want_place = b;
 }
 static void cf_lean(int on) { want_break = on; }   /* the kick goes, the rest comes in and apart; back with the next beat */
 static void cf_again(void) { want_round = core.round + 1; }   /* another buzz */
 #ifdef CF_OWN_MOODS
-static void cf_go(int b) { web_mood_go(CF_GO[b]); }
+static int on_wall;
+static void cf_go(int b)
+{
+    on_wall = b == WALL;
+    want_mood = CF_GO[b];
+}
 static int cf_now(void)
 {
-    int b, m = web_mood();
+    int b, m = mood_now();
+    if (on_wall || m == CF_GO[WALL])     /* (gone on to THE WALL as a mood, it will not stay there: no button is lit) */
+        return on_wall ? WALL : -1;
     for (b = 0; b < 4 && CF_GO[b] != m; b++)
         ;
     return b < 4 ? b : -1;
 }
 static void cf_ran(void)
 {
+    want[M_WHICH] = (int16_t)on_wall;    /* a choice: it does not slide */
     if (want_break) {                    /* some of its moods keep the noise low: leaned on, it comes up all the same */
         want[W_LEVEL] = SK_PAR[W_LEVEL].hi;
         want[Z_LEVEL] = SK_PAR[Z_LEVEL].hi;

@@ -93,10 +93,10 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "room.tone", "Hz", "HOW BRIGHT THE ROOM IS", 200, 9000, 5000, 0, FREE },
     { "squeeze", "%", "HOW HARD THE WHOLE IS HELD DOWN. THE KICK PUMPS IT", 0, 200, 100, 0, FREE },
 
-    { "mood.which", "", "STAY IN ONE MOOD, OR LET IT GO FROM ONE TO THE NEXT BY ITSELF", 0, SW_MOODS, 0, 0, FREE },
-    { "mood.far", "%", "HOW FAR A MOOD BENDS EVERYTHING. 0: NO MOODS", 0, 150, 100, 0, FREE },
-    { "mood.every", "bars", "HOW LONG IT STAYS IN ONE, MORE OR LESS", 16, 256, 64, 0, FREE },
-    { "mood.cross", "bars", "HOW SLOWLY ONE TURNS INTO THE NEXT", 1, 128, 32, 0, FREE },
+    { "mood.which", "", "STAY IN ONE MOOD, OR LET IT GO FROM ONE TO THE NEXT BY ITSELF", 0, SW_MOODS, 1, 0, FREE },
+    { "mood.far", "%", "HOW FAR A MOOD BENDS EVERYTHING. 0: NO MOODS", 0, 150, 100, 0, NEEDS(M_WHICH, 1, 0) },
+    { "mood.every", "bars", "HOW LONG IT STAYS IN ONE, MORE OR LESS", 16, 256, 64, 0, NEEDS(M_WHICH, 1, 0) },
+    { "mood.cross", "bars", "HOW SLOWLY ONE TURNS INTO THE NEXT", 1, 128, 32, 0, NEEDS(M_WHICH, 1, 0) },
 };
 _Static_assert(SW_NVAL == SK_DEEP, "a value each");
 
@@ -124,7 +124,7 @@ int sw_target(int voice, int i)
 }
 
 /* the sounds the black keys start with: what each has that is not as the page has it. All but the first are Claude's */
-const char *const SW_SOUND[SW_SOUNDS] = { "THE WALL", "LOW TIDE", "BARCODE", "HUM ROOM", "ALWAYS FALLING" };
+const char *const SW_SOUND[SW_SOUNDS] = { "THE WALL", "LOW TIDE", "BARCODE", "HUM ROOM", "ALWAYS FALLING", "EIGHT MOODS" };
 static const struct { uint8_t k, p; int16_t v; } SOUND[] = {
     /* slower, lower: the line opens and shuts the ring; the wall stays dull */
     { 1, SW_TEMPO, 96 }, { 1, H_LEVEL, 125 }, { 1, H_BEAT, 14 }, { 1, K_TOP, 90 }, { 1, K_REST, 41 }, { 1, K_DROP, 90 }, { 1, K_LENGTH, 620 },
@@ -146,6 +146,8 @@ static const struct { uint8_t k, p; int16_t v; } SOUND[] = {
     { 4, SW_TEMPO, 112 }, { 4, R_CRUMBLE, 90 }, { 4, R_CTIDE, 14 }, { 4, R_SLIP, 90 }, { 4, R_MUTATE, MU_KEY }, { 4, H_RISE, 12 }, { 4, T_HITS, 7 }, { 4, T_SPLIT, 20 },
     { 4, Z_IN, 0 }, { 4, Z_HITS, 9 }, { 4, Z_HOLD, 9 }, { 4, Z_LENGTH, 130 }, { 4, Z_AT, 1 }, { 4, Z_BY, 17 }, { 4, Z_TUNE, -7 }, { 4, L_SHAPE, LS_JAG },
     { 4, W_IN, 2 }, { 4, W_TIDE, 22 }, { 4, Z_TIDE, 18 }, { 4, Z_EBB, 70 }, { 4, W_TONE, 300 }, { 4, W_BY, 40 }, { 4, K_DRIVE, 22 }, { 4, I_IN, 1 }, { 4, I_BY, 30 },
+    /* the page's sound again, but on its way through all the moods */
+    { 5, M_WHICH, 0 },
 };
 int sw_sound(int k, int p)
 {
@@ -226,6 +228,7 @@ static void page_round(int32_t n, int32_t *turn, int32_t *hits)
 static void now_round(sk_core *c, int round)
 {
     static const int8_t KEY[6] = { 0, 5, -2, 3, 7, -4 }, GRIP[6] = { 0, 22, -30, 45, -14, 60 };
+    static const uint8_t STRIDE[8] = { 16, 15, 16, 14, 16, 13, 16, 12 };   /* how long the buzz's loop is, in columns */
     static const float RING[6] = { 1.0f, 0.52f, 1.37f, 0.74f, 1.86f, 0.37f };
     int32_t t0, h0, t, h, kind = (int32_t)c->eff[R_MUTATE], r;
     float ring, grip;
@@ -240,6 +243,7 @@ static void now_round(sk_core *c, int round)
     c->m_ring = kind >= MU_RING ? ring : 1.0f;
     c->m_grip = kind >= MU_RING ? 0.01f * grip : 0.0f;
     c->m_key = kind >= MU_KEY ? KEY[r] : 0;
+    c->m_loop = kind >= MU_TURN && round >= 6 ? STRIDE[(int)(8.0f * hash((uint32_t)round, 5u, 92u))] : 16;
 }
 
 void sw_round(sk_core *c, int round)
@@ -264,14 +268,31 @@ static float swell(float x)
 
 static float guest(const sk_core *c, int voice, float at);   /* how much of it the mood lets in */
 
+/* it stays in THE WALL: the piece as it was before there were moods */
+static int whole(const sk_core *c) { return (int)c->eff[M_WHICH] == 1; }
+
+/* THE WALL is as the page has it until all six buzzes have been, some eight minutes: whether a voice's n-th time is after that */
+static int later(const sk_core *c, int voice, int n) { return whole(c) && (float)n * c->eff[SW_PART[voice].tide] >= 240.0f; }
+
+/* from then on the wall and the pips sit a turn out now and then, never two in a row, and the bars have the room. (Between two turns a sound is as far
+ * out as it goes, so nothing is cut) */
+static int rests(const sk_core *c, int voice, float x)
+{
+    uint32_t n = (uint32_t)x;
+    return (voice == SW_WALL || voice == SW_PIP) && c->eff[R_MUTATE] >= 1.0f && later(c, voice, (int)n) &&
+           hash(n, (uint32_t)voice, 93u) < 0.33f && hash(n - 1u, (uint32_t)voice, 93u) >= 0.33f;
+}
+
 float sw_tide(const sk_core *c, int voice, float at)
 {
     const sw_part *q = &SW_PART[voice];
+    float x;
     if (voice != SW_HUM && at < c->eff[q->in])
         return 0.0f;
     if (q->tide < 0 || c->eff[q->tide] < 1.0f)
         return guest(c, voice, at);
-    return guest(c, voice, at) * (1.0f - 0.01f * c->eff[q->ebb] * (1.0f - swell(turns(c, voice, at))));
+    x = turns(c, voice, at);
+    return guest(c, voice, at) * (1.0f - 0.01f * c->eff[q->ebb] * (1.0f - (rests(c, voice, x) ? 0.0f : swell(x))));
 }
 
 /* ---------------------------------------------------------------- the moods --- */
@@ -467,6 +488,8 @@ static float brought(const sk_core *c, int p, int voice)
     if (voice != SW_WALL && voice != SW_PIP && voice != SW_HUM)
         return 0.0f;
     n = c->back[voice];
+    if (whole(c) && !later(c, voice, n))
+        return 0.0f;
     if (n <= 0 || c->eff[R_MUTATE] < 1.0f)
         return 0.0f;
     r = hash((uint32_t)n, (uint32_t)p, 73u);
@@ -475,8 +498,8 @@ static float brought(const sk_core *c, int p, int voice)
     case H_OCT: return 50.0f * r - 20.0f;
     case W_TONE: return 20.0f * r - 11.0f;
     case W_RES: return 22.0f * r * r;
-    case W_LENGTH: return -65.0f * r * r;
-    case W_HITS: return (float)LESS[(int)(8.0f * r)];
+    case W_LENGTH: return whole(c) ? 0.0f : -65.0f * r * r;      /* THE WALL's wall comes back as full as it was: its breath is half the bite */
+    case W_HITS: return whole(c) ? 0.0f : (float)LESS[(int)(8.0f * r)];
     case I_TUNE: return (float)STEP[(int)(8.0f * r)];
     case I_LENGTH: return 300.0f * r * r;
     case I_RUN: return (float)((int)(5.0f * r) - 2);
@@ -494,11 +517,13 @@ int sw_on(const sk_core *c, int voice, int col)
     if (own)
         return own >> col & 1;
     k = (int)(c->eff[q->hits] + 0.5f);
-    if (voice >= SW_BUZZ && c->eff[M_FAR] >= 50.0f) {   /* in some moods its loop is not a bar long, and walks over the kick */
+    /* some loops are not a bar long, and walk over the kick: in THE WALL the buzz's, once the page's six have been; else as the mood says */
+    if (whole(c))
+        n = voice == SW_BUZZ ? c->m_loop : 16;
+    else if (voice >= SW_BUZZ && c->eff[M_FAR] >= 50.0f)
         n = LOOP[voice - SW_BUZZ][sw_mood(c)];
-        if (n != 16)
-            col = (int)(((c->bars & 0xFFFFu) * 16u + (uint32_t)col) % (uint32_t)n);
-    }
+    if (n != 16)
+        col = (int)(((c->bars & 0xFFFFu) * 16u + (uint32_t)col) % (uint32_t)n);
     if (voice == SW_PIP)
         return col < k;
     turn = (int)c->eff[q->turn];
@@ -702,6 +727,9 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
     for (i = 0; i < SK_DEEP; i++)
         c->hand[i] = c->hand0[i] = 0;
     c->chord = 1.5f;
+    c->h5 = 0.01f * c->eff[H_FIFTH];
+    c->h8 = 0.01f * c->eff[H_OCT];
+    c->hd = 0.1f * c->eff[H_DRIVE];
     c->gain = 1.0f;
     c->fresh = 1;
     c->s = 15;
@@ -868,8 +896,10 @@ void sw_alone(sk_core *c, int p)
         sw_jump(c, 14);
     else if (p == R_MUTATE)
         sw_jump(c, 56);
-    else if (p == M_FAR || p == M_CROSS || p == M_EVERY)
+    else if (p == M_FAR || p == M_CROSS || p == M_EVERY) {
+        apply(c, M_WHICH, 0.0f);
         sw_jump(c, 96);
+    }
 }
 
 void sw_hold(sk_core *c, int on) { c->hold = (uint8_t)on; }
