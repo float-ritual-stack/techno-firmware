@@ -12,14 +12,14 @@
  * The six sounds, the clock, the echo and the room are the kit's band (parts/k_play.h). */
 #ifndef CORE_H
 #define CORE_H
-#define SK_DEEP 21
+#define SK_DEEP 24
 #define KB_LINE 1150u   /* the basement (k_tile.h) stays at its own size here: shorter lines, 30 KB of the pool left over */
 #include "sk.h"
 #include "k_play.h"
 #include "k_kick.h"
 #include "modes.h"
 
-#define SK_AUD_ALONE(c, p) tn_try((c), (p))   /* the renderer's audibility check: FROM is heard at the second return, so there it is next */
+#define SK_AUD_ALONE(c, p) tn_try((c), (p))   /* the renderer's audibility check: FROM is heard at the second return, so there it is next; the mixer's own, in a scene that has one */
 #define SK_TITLE "TENEMENT"
 #define SK_ABOUT "Every toy under one roof: eight scenes, four takes each, presets on every sound, and four modes to live in them."
 #define SK_NK 4
@@ -28,6 +28,7 @@
 enum {
     P_BIG, P_BIG2, P_BIG3, P_BIG4,
     P_LEAN, P_OFTEN, P_FULL, P_ROAM,     /* the generative ones */
+    P_SPACE, P_WEIGHT, P_DEPTH,          /* the mixer's */
     P_TEMPO, P_KEY, P_SWING,             /* from here on they are the take's */
     P_ROOM, P_ECHO, P_LID, P_RING,
     P_LEVEL,                             /* six of them */
@@ -117,7 +118,7 @@ struct sk_core {
     tn_env own_env[TN_OWN];
     tn_lfo own_lfo[TN_OWN];
     uint8_t owns, owns_env, owns_lfo;
-    int16_t p[SK_DEEP], p_before[4];     /* the dials that are not the take's (the first eight); where the big four were before */
+    int16_t p[SK_DEEP], p_before[4];     /* the dials that are not the take's (the first eleven); where the big four were before */
     volatile uint8_t state, stopped, had, picked;
     uint8_t held, mute, alone, soon;     /* bits: keys held; sounds off; the one that is alone + 1 (SOLO: it goes along with what NOODLE has in hand); something changes at the next line */
     int16_t land;                        /* a take on its way, or -1 */
@@ -146,6 +147,10 @@ struct sk_core {
     int kick_is;
     int8_t many;                         /* a dial that is about how much there is: 1 one more plays, -1 one fewer */
     float drown;
+    float mix[KL_N], far[KL_N];          /* the mixer: how far each sound is turned up or down by it, dB; and how much further into the room, octaves of send */
+    uint32_t mix_bar;                    /* the last bar it looked at */
+    uint8_t lead, stay, quick, led[KL_N];   /* who is in front, + 1, or 0: nobody; for so many bars yet; a hand has just put it there; bars since each was */
+    uint8_t dry;                         /* bars that tones have played with no low sound under them */
     p_rng dice;
 };
 
@@ -171,6 +176,7 @@ enum {
 void tn_do(sk_core *c, int what, int a, int b);
 void tn_try(sk_core *c, int p);
 int tn_ebbs(const sk_core *c, int l);    /* it FLOODS, and is out just now */
+int tn_mixes(const sk_core *c);          /* this scene has the mixer: one sound in front at a time */
 int tn_plays(const sk_core *c, int l);   /* it is in, or on its way in; what a hand put out counts as in */
 
 int tn_presets(const sk_core *c, int engine, uint8_t *list);   /* all of a voice's, in their order; list holds TN_MANY */

@@ -165,7 +165,7 @@ const el = (tag, text = "", props = {}) => Object.assign(document.createElement(
 const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, HOLD: 14, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, SPEED: 20, LOOSE: 21, THROW: 22 };
 const EV = { GEN: 1, TAB: 2, REC: 9 }, GEN = 0, TAB = 1, NOO = 2, PER = 3;
 const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, LOOPED: 11, SPEED: 12, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, AT: 22, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46, SET: 48, TIME_NOW: 52, FIELD_NOW: 60 };
-const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, AWAY: 35, LEVEL_NOW: 37 }, ABOUT = 80, EACH = 48, FIELD = ABOUT + 6 * EACH, WAS = FIELD + 60;
+const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39 }, ABOUT = 80, EACH = 48, FIELD = ABOUT + 6 * EACH, WAS = FIELD + 60;
 const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN"], OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16], [12, 13, 14, 15], [17, 18, 19, 16]];
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)), mix = (a, b, w) => a + (b - a) * w, TAU = 2 * Math.PI;
 const soft = (s) => { s = s.toLowerCase().replace(/\bkhz\b/, "kHz").replace(/\bhz\b/, "Hz").replace(/\bbpm\b/, "BPM").replace(/\blfo/g, "LFO"); return s[0] ? s[0].toUpperCase() + s.slice(1) : s; };
@@ -452,13 +452,22 @@ function openSheet(what) {
   } else if (what === "sound") {
     title("Sound");
     const d = el("div", "", { className: "dials" }), e = el("div", "", { className: "dials" }), t = el("div", "", { className: "dials" });
-    d.append(...[0, 1, 2, 3, 4, 5].map((l) => all(15 + l, () => lane(l, L.LEVEL), undefined, () => lane(l, L.LEVEL_NOW)))); e.append(...[3, 4, 5, 6].map((k) => all(8 + k, () => st[S.TIME + k], undefined, () => st[S.TIME_NOW + k]))); t.append(...[0, 1, 2].map((k) => all(8 + k, () => st[S.TIME + k])));
+    d.append(...[0, 1, 2, 3, 4, 5].map((l) => all(18 + l, () => lane(l, L.LEVEL), undefined, () => lane(l, L.LEVEL_NOW)))); e.append(...[3, 4, 5, 6].map((k) => all(11 + k, () => st[S.TIME + k], undefined, () => st[S.TIME_NOW + k]))); t.append(...[0, 1, 2].map((k) => all(11 + k, () => st[S.TIME + k])));
     const r = el("div", "", { className: "row" });
     r.append(el("button", "Start fresh", { className: "key", onclick: anew }));
     if (kept.before) r.append(el("button", "Bring back the one before", { className: "key", onclick: back }));
     const six = el("div", "", { className: "six" }), its = kit.lanes.map((n, l) => el("button", soft(n), { onclick: () => solo(l, st[S.ALONE] !== l + 1) })); six.append(...its);
-    sheet.sync = () => its.forEach((b, l) => pressed(b, st[S.ALONE] === l + 1)); sheet.sync();
-    sheet.append(el("h3", "How loud"), d, el("h3", "Solo"), six, el("h3", "Room and lid"), e, el("h3", "Time"), t, r);
+    const m = el("div"), md = el("div", "", { className: "dials" }), front = el("p", "", { className: "cap" });   /* the mixer: only where the scene has one */
+    md.append(...[0, 1, 2].map((k) => all(8 + k, () => lane(k, L.MIX)))); m.append(el("h3", "Mixer"), md, front);
+    sheet.sync = () => {
+      its.forEach((b, l) => pressed(b, st[S.ALONE] === l + 1));
+      m.hidden = !lane(0, L.FRONT);
+      const l = [0, 1, 2, 3, 4, 5].find((k) => lane(k, L.FRONT) === 2);
+      const thin = [2, 3, 4, 5].every((k) => off(k) || lane(k, L.OUT) < .1);
+      put(front, thin ? "Only the kick and the low play. Space and depth are heard once more comes in." : l === undefined ? "Nobody is in front. The one you turn, or solo, comes to the front." : `In front: ${soft(kit.lanes[l])}. The one you turn, or solo, comes to the front.`);
+    };
+    sheet.sync();
+    sheet.append(el("h3", "How loud"), d, el("h3", "Solo"), six, m, el("h3", "Room and lid"), e, el("h3", "Time"), t, r);
     const a = el("div"); a.append(el("a", "All the toys", { href: "../../toys/" }), el("a", "The FM-1 version", { href: "../../sketch/tenement/" })); sheet.append(a);
   } else {
     title("Where it is"); sheet.sync = whereabouts(sheet);

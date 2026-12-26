@@ -36,6 +36,17 @@ more alinged with what the older one was like".
 the low to it, and the rumble steps back when LOW comes in. The hats play the bar lf1m kept in SMEAR (`BAR` in `core.c`): each of the sixteen a little
 different, the same every time round, with the swell on 2 and 4.
 
+**The low comes back by itself.** In GENERATIVE the LOW used to be out for up to five minutes with tones going on over it: "just meandering with
+dissonant tones and no low end" (lf1m, 2026-12-26). After 24 bars of that (40 over SIMMER's own rumble) it is the next to come in, and the longest there
+goes out if it is full. Not when a hand put it out (`dry_for`, `comes` in `core.c`).
+
+**The mixer, in BUNKER only so far** (`TN_MIXES` in `scenes.h`, `mixer` in `core.c`). One sound over the kick and the low is in front, or none; the others
+step back a few dB, over two bars or so (0.55 dB a beat at the most), and it moves on after 6 to 10 bars. The one a hand turns or puts alone is in
+front within a beat, and still is when the rest comes back. In NOODLE and PERFORMANCE only a hand moves it. SPACE is how far the others step
+back, WEIGHT the low against the rest, DEPTH how much room there is and how far into it, and how dull, the ones behind are. On the phone it is in Sound.
+Who plays, and when, is not its business. What was measured and left out: a high-pass on the small sounds (they hold next to nothing down there) and one
+into the room (1 dB, in one take).
+
 **Just the picture.** Hold HOME: six windows, each with its sound's own look, and no words; a sound that is solo has the whole screen. Every knob and
 key still plays. HOME again, or a button with a page of its own, brings the dials back. On the phone: the four corners at the top, and a tap.
 
@@ -56,7 +67,7 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | `tests/picture_test.c` | every state with every event; the diary; undo to the byte; every preset of every voice sounds; loops; what an LFO does to each hit |
 | `tests/basic.txt` | the host simulator's script, with the screens |
 
-SEL walks two pages of levels, then WHERE IT HAS BEEN (every state the machine was in and what moved it, newest first), then the keys, then home.
+SEL walks two pages of levels, the mixer where the scene has one, then WHERE IT HAS BEEN (every state the machine was in and what moved it, newest first), then the keys, then home.
 
 What came from where: QUARTERS, the dials that loop what a hand did; SMEAR, the hats from the tiled room; SINE WALL, PLATTER, SWEATBOX, WOE,
 NOCTURNAL and GNOMON, the cuts and phrases (through `parts/`); THUMP, the kick's own page; COFFEE TABLE MODE, the four dials and the wandering;
@@ -66,7 +77,7 @@ It saves at flash 0xC0000. Its phone version is `pocket/tenement/`, the same cor
 
 ## The scenes' own four dials
 
-`dials.h`: every scene names its own four (LOW TIDE has TIDE, DRIPS, PULL and FOG; BUNKER has WEIGHT, SLABS, HATCH and HALL), says what is at
+`dials.h`: every scene names its own four (LOW TIDE has TIDE, DRIPS, PULL and FOG; BUNKER has PRESS, SLABS, HATCH and HALL), says what is at
 their two ends, and what each end does to the sixteen things a big dial can move (`A_CROWD` to `A_AIR` in `core.h`). Every take starts them where it
 wants them (`START`), and undo, KEEP and two taps on the phone go back there. `world.h` draws the eight places; the phone's are in
 `pocket/tenement/worlds.js`. A dial there is something in the picture: the water, the thumb, the door.

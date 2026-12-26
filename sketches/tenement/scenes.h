@@ -54,6 +54,8 @@ static const tn_flood FLOOD[] = {
     { 7, KL_METAL, 26, 100, 4, 0, 0, 0 }, { 7, KL_AIR, 34, 100, 8, 0, 0, 0 },
 };
 
+#define TN_MIXES 4                       /* BUNKER: the mixer (core.c) is here first, to be heard before it goes everywhere */
+
 static const tn_room ROOM[TN_SCENES] = {
     { 116, {
         { "HIGH WATER", 0, 6, 42, 60, 72, 20, {
@@ -131,15 +133,15 @@ static const tn_room ROOM[TN_SCENES] = {
         { "THE STONES", 0, 6, 44, 58, 50, 35, {
             { "BUNKER", "LEAN", 68, 0, 0, 0, 0, 0 }, { "THE STONES", "THREES", 84, E_CHOP, W_TIDE, TO_TONE, 0, 0 },
             { "GRIT", "GHOSTS", 52, 0, 0, 0, -10, 0 }, { "TABLA", "DRIPPING 11", 58, 0, 0, 0, 0, 10 },
-            { "BIG DUCT", "BACK OF IT", 33, 0, 0, 0, 0, 0 }, { "GARBAGE BAGS", "UNDER THE KICK", 62, 0, 0, 0, 0, 0 } } },
+            { "BIG DUCT", "BACK OF IT", 90, 0, 0, 0, 0, 0 }, { "GARBAGE BAGS", "UNDER THE KICK", 92, 0, 0, 0, 0, 0 } } },
         { "GENERATOR", -2, 2, 26, 62, 66, 40, {
             { "WAREHOUSE", "FOUR", 74, 0, 0, 0, 0, 0 }, { "LATEX", "THREES", 82, 0, W_TIDE, TO_TONE, -10, -10 },
             { "THIN METAL", "SEVEN OF 16", 31, 0, W_STAIRS, TO_LEVEL, 0, 0 }, { "PIP", "SKIN", 64, 0, W_TIDE, TO_LEVEL, 0, 0 },
-            { "CRUSHED", "SINE WALL 7", 34, 0, W_TIDE, TO_TONE, 0, 0 }, { "WHITE WALL", "SLABS", 70, 0, W_DRUNK, TO_TONE, 0, 0 } } },
+            { "CRUSHED", "SINE WALL 7", 52, 0, W_TIDE, TO_TONE, 0, 0 }, { "WHITE WALL", "SLABS", 70, 0, W_DRUNK, TO_TONE, 0, 0 } } },
         { "LAST ONE OUT", 0, 9, 66, 74, 46, 25, {
             { "SIMMER", "FOUR", 68, 0, 0, 0, 0, 0 }, { "DROWNED", "HELD", 62, 0, W_BREATH, TO_TONE, -10, 0 },
             { "DRIPS", "FIVE", 38, 0, 0, 0, 0, 0 }, { "FAR SONG", "ONE, FAR OFF", 68, 0, 0, 0, 0, 0 },
-            { "MAIN PIPE", "THIRTEEN", 64, E_TAIL, 0, 0, 0, 30 }, { "BOWED", "ANSWER", 68, 0, W_TIDE, TO_TONE, -20, 0 } } } } },
+            { "MAIN PIPE", "THIRTEEN", 92, E_TAIL, 0, 0, 0, 30 }, { "BOWED", "ANSWER", 92, 0, W_TIDE, TO_TONE, -20, 0 } } } } },
     { 98, {
         { "BLOCKS", 0, 12, 30, 55, 74, 25, {
             { "SHYPHT", "DEMBOW", 72, 0, 0, 0, 0, 0 }, { "LATEX", "STRETCHED", 76, 0, W_BREATH, TO_TONE, 0, 0 },

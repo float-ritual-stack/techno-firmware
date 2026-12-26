@@ -18,7 +18,7 @@
 #include "fastmath.h"
 #include "k_look.h"
 
-#define SET_MAGIC 0x334E4554u            /* "TEN3" */
+#define SET_MAGIC 0x344E4554u            /* "TEN4" */
 
 static sk_core core;                     /* the audio interrupt's; the main loop only reads it */
 static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
@@ -58,7 +58,7 @@ enum { S_HOME, S_EDIT, S_ENV, S_LFO, S_SEQ, S_SEL, S_FX, S_GLO, NSECT };
 static const char *const SECT[NSECT] = { "HOME", "EDIT", "ENV", "LFO", "SEQ", "SEL", "FX", "GLO" };
 static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_EDIT, B_ENV, B_LFO, B_SEQ, B_SEL, B_FX, B_GLO };
 typedef struct { uint8_t sect; const char *name; int16_t k[4]; } page_t;   /* -1: no dial */
-enum { PG_GEN, PG_TAB, PG_NOO, PG_PER, PG_VOICE, PG_VOICE2, PG_ENV, PG_LFO, PG_SEQ, PG_SEL, PG_SEL2, PG_FX, PG_GLO, PG_WAS, PG_KEYS, NPAGE };
+enum { PG_GEN, PG_TAB, PG_NOO, PG_PER, PG_VOICE, PG_VOICE2, PG_ENV, PG_LFO, PG_SEQ, PG_SEL, PG_SEL2, PG_MIX, PG_FX, PG_GLO, PG_WAS, PG_KEYS, NPAGE };
 static const page_t PAGE[NPAGE] = {
     { S_HOME, "GENERATIVE", { P_LEAN, P_OFTEN, P_FULL, P_ROAM } },
     { S_HOME, "COFFEE TABLE", { P_BIG, P_BIG2, P_BIG3, P_BIG4 } },
@@ -71,13 +71,14 @@ static const page_t PAGE[NPAGE] = {
     { S_SEQ, "ITS PATTERN", { D_FIELD + F_TURN, D_FIELD + F_LOOP, D_FIELD + F_TRIM, D_FIELD + F_LEVEL } },
     { S_SEL, "HOW LOUD", { P_LEVEL, P_LEVEL + 1, P_LEVEL + 2, P_LEVEL + 3 } },
     { S_SEL, "HOW LOUD", { P_LEVEL + 4, P_LEVEL + 5, -1, -1 } },
+    { S_SEL, "THE MIXER", { P_SPACE, P_WEIGHT, P_DEPTH, -1 } },
     { S_FX, "ROOM AND LID", { P_ROOM, P_ECHO, P_LID, P_RING } },
     { S_GLO, "TIME", { P_TEMPO, P_KEY, P_SWING, -1 } },
     { S_HOME, "WHERE IT HAS BEEN", { -1, -1, -1, -1 } },
     { S_HOME, "THE KEYS", { -1, -1, -1, -1 } },
 };
 static const char *const LANE[KL_N] = { "KICK", "LOW", "DUST", "VOICE", "METAL", "AIR" };
-static const char *const LABEL[P_ALL] = { 0, 0, 0, 0, "LEAN", "OFTEN", "HOW MANY", "FROM", "TEMPO", "KEY", "SWING", "ROOM", "ECHO", "LID", "RING",
+static const char *const LABEL[P_ALL] = { 0, 0, 0, 0, "LEAN", "OFTEN", "HOW MANY", "FROM", "SPACE", "WEIGHT", "DEPTH", "TEMPO", "KEY", "SWING", "ROOM", "ECHO", "LID", "RING",
                                           "KICK", "LOW", "DUST", "VOICE", "METAL", "AIR" };
 static const char *const FLABEL[F_N - K_PROPS] = { "ATTACK", "HOLD", "FADE", "LEFT", "RATE", "DEPTH", "SHAPE", "MOVES", "LEVEL", "START", "LOOP", "THIN" };
 static const char *const FSAY[F_N - K_PROPS] = {
@@ -1017,7 +1018,7 @@ static void input(void)
     if ((hit | off) >> B_SEL & 1u)
         ui.redraw = 1;
     if (off >> B_SEL & 1u && !ui.used)
-        go(ui.page == PG_SEL ? PG_SEL2 : ui.page == PG_SEL2 ? PG_WAS : ui.page == PG_WAS ? PG_KEYS : ui.page == PG_KEYS ? m : PG_SEL);
+        go(ui.page == PG_SEL ? PG_SEL2 : ui.page == PG_SEL2 && tn_mixes(&core) ? PG_MIX : ui.page == PG_SEL2 || ui.page == PG_MIX ? PG_WAS : ui.page == PG_WAS ? PG_KEYS : ui.page == PG_KEYS ? m : PG_SEL);
     save_key((int)(btn >> B_SAVE & 1u));
     home_key((int)(btn >> B_HOME & 1u));
     for (k = 0; k < 16; k++)
@@ -1039,9 +1040,11 @@ static void input(void)
             if (!one_sound(ui.page))
                 go(PG_NOO);
         } else {                         /* this mode's screen, the levels, the room, the time, and the two to read */
-            static const uint8_t ROUND[7] = { 0, PG_SEL, PG_SEL2, PG_FX, PG_GLO, PG_WAS, PG_KEYS };
-            for (k = 6; k > 0 && ROUND[k] != ui.page; k--) { }
-            k = (k + by + 7) % 7;
+            static const uint8_t ROUND[8] = { 0, PG_SEL, PG_SEL2, PG_MIX, PG_FX, PG_GLO, PG_WAS, PG_KEYS };
+            for (k = 7; k > 0 && ROUND[k] != ui.page; k--) { }
+            k = (k + by + 8) % 8;
+            if (ROUND[k] == PG_MIX && !tn_mixes(&core))
+                k += by;
             go(k ? ROUND[k] : m);
         }
     }
@@ -1117,8 +1120,12 @@ static void draw_head(void)
         cv_rect(X0, 1, x, 15, hue(m, 100));
         cv_text(X0 + 4, 1, &FONT_XS, SECT[g->sect], GROUND);
         cv_text(X0 + x + 7, 1, &FONT_XS, g->name, PALE);
-        if (ui.page == PG_VOICE || ui.page == PG_VOICE2 || ui.page == PG_SEL || ui.page == PG_SEL2)
-            cv_text(X0 + x + 13 + text_w(&FONT_XS, g->name), 2, &FONT_T, ui.page == PG_VOICE || ui.page == PG_SEL ? "1/2" : "2/2", SAND);
+        s = ui.page == PG_VOICE ? "1/2" : ui.page == PG_VOICE2 ? "2/2" : ui.page < PG_SEL || ui.page > PG_MIX ? "" : 0;
+        if (!s) {                        /* (the mixer is a third page where there is one) */
+            put_s(put_n(put_s(put_n(t, ui.page - PG_SEL + 1, 0), "/"), tn_mixes(&core) || ui.page == PG_MIX ? 3 : 2, 0), "");
+            s = t;
+        }
+        cv_text(X0 + x + 13 + text_w(&FONT_XS, g->name), 2, &FONT_T, s, SAND);
     }
     for (i = 0; i < M_N; i++)            /* four squares: which of the modes it is */
         cv_rect(203 + 8 * i, 5, 6, 6, i == m ? hue(i, 100) : hue(i, 28));
@@ -1148,6 +1155,15 @@ static void draw_head(void)
     cv_blit(0, 0);
 }
 
+static int small_ones(void)              /* does anything play over the kick and the low? */
+{
+    int l;
+    for (l = KL_DUST; l < KL_N; l++)
+        if (core.d[l].in > 0.1f && !is_shut(l))
+            return 1;
+    return 0;
+}
+
 static void draw_line(void)              /* under the picture: what is being turned, or what to try */
 {
     static const char *const TRY[NPAGE][2] = {
@@ -1155,7 +1171,7 @@ static void draw_line(void)              /* under the picture: what is being tur
         { "SELECT: WHICH SOUND   BLACK KEY TWICE: SOLO", "EDIT VOICE  ENV SHAPE  LFO MOVES  SEQ STEPS" }, { "", "" },
         { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" },
         { "PRESET: SHORT OR LONG   ALGO: WHICH", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: WHAT IT MOVES   ALGO: HOW", "SAVE: MAKE THIS ONE OF YOURS" },
-        { "KEYS: STEPS ON AND OFF", "PRESET: WHOSE PATTERNS   ALGO: WHICH" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: THE OTHER TWO" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: THE FIRST FOUR" },
+        { "KEYS: STEPS ON AND OFF", "PRESET: WHOSE PATTERNS   ALGO: WHICH" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: THE OTHER TWO" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: WHAT ELSE THERE IS" }, { "THE ONE YOU TURN COMES TO THE FRONT", "PLAYING BY ITSELF, IT MOVES ON, SLOWLY" },
         { "THE KICK STAYS OUTSIDE THE LID", "" }, { "", "" }, { "", "" }, { "", "" } };
     char t[72];
     int id = ui.turned;
@@ -1171,6 +1187,10 @@ static void draw_line(void)              /* under the picture: what is being tur
             s = "NOT HEARD: ITS LEVEL IS AT NOTHING";
         else if (ui.edge)
             s = "THAT IS AS FAR AS IT GOES";
+        else if (id >= P_SPACE && id <= P_DEPTH && !tn_mixes(&core))
+            s = "NOT HEARD: ONLY BUNKER HAS IT SO FAR";
+        else if ((id == P_SPACE || id == P_DEPTH) && !small_ones())
+            s = "HEARD ONCE MORE THAN KICK AND LOW PLAYS";
         else if (id == P_ROAM && !core.p[P_OFTEN])
             s = "NOT HEARD WHILE OFTEN IS NEVER";
         cv_text(X0, 0, &FONT_XS, t, PALE);
@@ -1582,6 +1602,11 @@ static void draw_loud(void)
         cv_rect(94, y + 3, 130, 11, FAINT);
         cv_rect(94, y + 3, (int32_t)((float)w * lit_of(l)), 11, ink(k, 90));
         cv_rect(94 + w, y + 1, 2, 15, is_off(l) ? RIM : PALE);
+        if (tn_mixes(&core) && !is_off(l)) {   /* where the mixer has it now, and who is in front */
+            cv_rect(94, y + 14, (int32_t)(1.3f * core.loud[l]), 2, l + 1 == core.lead ? PALE : SAND);
+            if (l + 1 == core.lead)
+                cv_rect(228, y + 4, 6, 9, hue(tn_mode(&core), 100));
+        }
     }
     cv_blit(0, Y_PIC);
 }
@@ -1857,6 +1882,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "had")) *got = core.had;
     else if (!strcmp(what, "owns")) *got = core.owns;
     else if (!strcmp(what, "keeps")) *got = set.keeps;
+    else if (!strcmp(what, "front")) *got = core.lead;
     else if (!strcmp(what, "wide")) *got = too_wide();
     else if (!strcmp(what, "sound")) *got = (int)out_sound;
     else if (!strcmp(what, "clips")) *got = (int)out_clips;
