@@ -1,8 +1,8 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* SINE WALL in coffee table mode (coffee/coffee.h). Far: the kick and the hum in the next room. Near: all of it in, bright and rough. */
 #define CF_SOUND(k, p) sw_sound(k, p)
-#ifdef SW_MOODS                          /* it has moods of its own: the buttons are four of them, over THE WALL, and after a while it goes on by itself */
-static const uint8_t MOOD[4] = { 0, 0, 0, 0 }, CF_GO[4] = { 6, 7, 4, 2 };   /* STILL, MORNING, ENGINE, WIRE: they measured furthest apart */
+#ifdef SW_MOODS                          /* it has moods of its own: the buttons are four of them, over its sound EIGHT MOODS, and after a while it goes on by itself */
+static const uint8_t MOOD[4] = { 5, 5, 5, 5 }, CF_GO[4] = { 6, 7, 4, 2 };   /* STILL, MORNING, ENGINE, WIRE: they measured furthest apart */
 #define CF_OWN_MOODS
 #define NEAR_HUM 75                      /* percent of its own, close up */
 #define NEAR_DRIVE 600
