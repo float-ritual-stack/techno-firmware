@@ -1688,6 +1688,7 @@ static void draw_bare(void)
 void app_ui_init(void)
 {
     lcd_fill(0, 0, 240, 240, GROUND);
+    br_init();
     ui.turned = -1;
     ui.mode = tn_mode(&core);
     ui.page = ui.mode;

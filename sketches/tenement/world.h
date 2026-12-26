@@ -33,6 +33,88 @@ static void curve(float *was, int first, float x, float y, int w, uint16_t c)
     was[1] = y;
 }
 
+/* SWEATBOX: the toy's own sauna full of bears (parts/k_bears.h). HEAT: the ink, the steam, and how far a kick drops them. SWEAT runs down
+ * them. PIPES: how many hang there; whoever sits under the one that rings has his hand on it. DOOR: the one on the right, with a light behind it.
+ * The low leans them, the dust drips, the air glints on the tiles; the metal and the voice are what rings. With the kick out the light goes, and they
+ * wake one after the other, and stomp to what is left. lit: the six sounds', 0..1; out: the kick is */
+#define TN_BEARS 2
+#ifdef APP_WEB                           /* the phone page draws them itself, in finer points: pocket/tenement/web.c, worlds.js */
+#define BR_LIST 60000
+#endif
+#include "k_bears.h"
+#ifdef BR_LIST
+static int bears_ink;                    /* RGB888 */
+#endif
+static void bears_see(br_see *s, const float *v, const float *lit, int out, uint32_t t)
+{
+    static const uint8_t HANGS[BR_KEYS] = { 7, 1, 12, 10, 4, 14, 6, 2, 9, 13, 5, 0, 11, 15, 8, 3 };   /* one after the other, spread over the wall */
+    static struct { float was[2], dark; uint32_t n[2], t, backs; int out; } b;
+    float dt = p_clamp((float)(int32_t)(t - b.t) * 0.001f, 0.0f, 0.1f), warm = 2.0f * v[0], c[3];
+    int k, n = (int)(16.0f * v[2] + 0.5f);
+    b.t = t;
+    b.backs += b.out && !out;            /* the kick back: water on the stones */
+    b.out = out;
+    b.dark = out ? p_clamp(b.dark + 0.16f * dt, 0.0f, 1.0f) : 0.0f;
+    s->kick = lit[0] * (0.55f + 0.75f * v[0]);
+    s->bass = lit[1];
+    s->tick = lit[5];
+    s->drip = lit[2];
+    s->drone = 0.1f + 0.75f * v[0];
+    s->foot = out ? p_clamp(1.2f * (lit[3] > lit[4] ? lit[3] : lit[4]), 0.0f, 1.0f) : 0.0f;
+    s->cut = out;
+    s->heat = b.dark;
+    s->lamp = lit[0];
+    s->backs = b.backs;
+    s->sweat = v[1];
+    s->door = v[3];
+    s->things = 0;
+    for (k = 0; k < BR_KEYS; k++)
+        s->g[k] = 0.0f;
+    for (k = 0; k < n; k++)
+        s->things = (uint16_t)(s->things | 1u << HANGS[k]);
+    for (k = 0; k < 2; k++) {            /* a hit is another one of them each time */
+        float now = lit[k ? 3 : 4], *g;
+        if (now > b.was[k] + 0.12f)
+            b.n[k]++;
+        b.was[k] = now;
+        if (!n)
+            continue;
+        g = &s->g[HANGS[br_hash(b.n[k], 40u + (uint32_t)k) % (uint32_t)n]];
+        now *= k ? 0.6f : 1.0f;
+        *g = now > *g ? now : *g;
+    }
+    for (k = 0; k < 3; k++) {            /* cold: hardly a colour. Boiling: nearly the stove's */
+        static const uint8_t COLD[3] = { 122, 128, 146 }, HOT[3] = { 255, 74, 26 };
+        c[k] = warm < 1.0f ? br_mix((float)COLD[k], (float)TN_HUE[TN_BEARS][k], warm) : br_mix((float)TN_HUE[TN_BEARS][k], (float)HOT[k], warm - 1.0f);
+    }
+    s->ink = RGB((int)c[0], (int)c[1], (int)c[2]);
+#ifdef BR_LIST
+    bears_ink = (int)c[0] << 16 | (int)c[1] << 8 | (int)c[2];
+#endif
+}
+
+#ifndef BR_LIST
+static void bears(const float *v, int32_t top, int32_t high)   /* high 240: the whole room, a half of the screen at a time. Else a window on it */
+{
+    static br_see s;
+    static uint32_t t;
+    float lit[6];
+    int32_t rows = high < 240 ? high : 120;
+    int l;
+    if (top == 0) {                      /* (the second half is the same moment) */
+        t = plat_ms();
+        for (l = 0; l < 6; l++)
+            lit[l] = is_off(l) ? 0.0f : lit_of(l);
+        bears_see(&s, v, lit, is_off(KL_FLOOR), t);
+        br_listen(&s, t);
+    }
+    cv_rect(0, 0, 240, rows, 0);
+    br_draw(&s, t, rows, high < 240 ? 40 : -top);
+}
+#else
+static void bears(const float *v, int32_t top, int32_t high) { (void)v; (void)top; (void)high; }
+#endif
+
 static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t high)
 {
     const uint8_t *A = TN_HUE[scene], *B = ALSO[scene];
@@ -40,6 +122,10 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
           dust = lit_of(KL_DUST), voice = lit_of(KL_VOICE), metal = lit_of(KL_METAL), air = lit_of(KL_AIR), x, y, r, a, was[2] = { 0.0f, 0.0f };
     int i, k, n;
 #define BAR(X, Y, W, H, C) cv_rect((int32_t)(X), (int32_t)(Y), (int32_t)(W) < 1 ? 1 : (int32_t)(W), (int32_t)(H) < 1 ? 1 : (int32_t)(H), C)
+    if (scene == TN_BEARS) {             /* SWEATBOX: a sauna, and who is in it */
+        bears(v, top, high);
+        return;
+    }
     switch (scene) {
     case 0: {                            /* TIDE: where the water stands. DRIPS fall in it, PULL drags it about, FOG lies on it */
         float sea = y0 + h * (0.9f - 0.68f * v[0]);
@@ -91,29 +177,6 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
                 } else
                     curve(was, i == 0, u * w, y, 1 + (lit > 0.5f), of_scene(k % 3 == 2 ? B : A, 0.35f + 0.65f * lit));
             }
-        }
-        break;
-    }
-    case 2: {                            /* HEAT: the air shakes. SWEAT runs down, PIPES bang, a DOOR opens on the right */
-        float open = w * 0.34f * v[3];
-        BAR(w - open, y0 + h * 0.12f, open, h * 0.88f, of_scene(B, 0.35f + 0.5f * v[3]));
-        for (k = 0; k < 5 && open > 4.0f; k++)
-            line((int32_t)(w - open), (int32_t)(y0 + h - 1.0f), (int32_t)(w - open - (12.0f + 22.0f * (float)k) * v[3]), (int32_t)(y0 + h * 0.99f - 3.0f * (float)k), 2, of_scene(B, 0.4f));
-        n = 1 + (int)(6.0f * v[2] + 0.5f);
-        for (k = 0; k < n; k++) {
-            float at = (w - open) * ((float)k + 0.5f) / (float)n, hit = metal * (by_chance(k, core.b.lane[KL_METAL].hits) > 0.45f ? 1.0f : 0.25f), fat = 7.0f + 5.0f * by_chance(k, 9);
-            for (i = 0; i < 16; i++) {
-                x = at + (1.0f + 11.0f * v[0]) * wv(0.09f * (float)i - t * (0.5f + 0.5f * v[0]) + 0.3f * (float)k) * (0.4f + 0.6f * kick) + 5.0f * hit * wv(t * 9.0f);
-                BAR(x - fat, y0 + h * (float)i / 16.0f, 2.0f * fat, h / 16.0f + 1.0f, of_scene(A, 0.16f + 0.1f * v[0] + 0.5f * hit));
-                BAR(x - 0.5f * fat, y0 + h * (float)i / 16.0f, 2, h / 16.0f + 1.0f, of_scene(A, 0.6f + 0.4f * hit));
-            }
-            BAR(at - fat - 3.0f, y0 + h * (0.2f + 0.5f * by_chance(k, 2)), 2.0f * fat + 6.0f, 5, of_scene(A, 0.55f));
-        }
-        for (i = 0; i < 2 + (int)(34.0f * v[1]); i++) {
-            a = t * (0.1f + 0.25f * by_chance(i, 4)) + by_chance(i, 5);
-            k = (int)a;
-            a -= (float)k;
-            BAR(w * by_chance(i, k), y0 + h * a, 2, 4.0f + 12.0f * by_chance(i, 6) * v[1], of_scene(B, 0.55f + 0.45f * voice));
         }
         break;
     }

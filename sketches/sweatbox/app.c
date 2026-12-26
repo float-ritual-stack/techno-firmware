@@ -9,7 +9,7 @@
  *   REC           the crowd stays over the beat, and repeats what you bang there too
  *   PRESET, BLACK KEYS   the sounds: four of its own, seven to keep. The same key again: what was there before. SAVE, then a black key
  *   ALGO          a bar on or back, for what comes and goes
- *   EDIT          who is in the room: the bears in the sauna (bears.h), or nobody, and black plastic on the walls
+ *   EDIT          who is in the room: the bears in the sauna (parts/k_bears.h), or nobody, and black plastic on the walls
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants, app_render applies them at its block's start.
  * The words, the dials and the speed of a spun knob are sketches/sinewall/app.c's; HOME held is sketches/woe/app.c's. */
 #define NP SK_DEEP
@@ -601,7 +601,7 @@ static uint16_t ink(float r, float g, float b)
     return RGB((int)(255.0f * p_clamp(r, 0.0f, 1.0f)), (int)(255.0f * p_clamp(g, 0.0f, 1.0f)), (int)(255.0f * p_clamp(b, 0.0f, 1.0f)));
 }
 
-#include "bears.h"
+#include "k_bears.h"
 
 /* one of the sixteen: g how far it swings now, lamp how much light is on it */
 static void thing(int k, int32_t hh, float g, float lamp, uint32_t t)
@@ -736,6 +736,7 @@ static void draw_bears(int32_t top, int32_t hh)
         RGB(196, 110, 255), RGB(255, 70, 90), RGB(90, 210, 255), RGB(200, 232, 70), RGB(255, 140, 160)
     };
     br_see s;
+    uint32_t now = plat_ms();
     int k;
     s.kick = p_clamp(core.see_kick, 0.0f, 1.2f);
     s.bass = p_clamp(core.see_v[SB_BASS], 0.0f, 1.0f);
@@ -752,8 +753,12 @@ static void draw_bears(int32_t top, int32_t hh)
         float g = p_clamp(2.4f * core.glow[k], 0.0f, 1.0f);
         s.g[k] = g * (2.0f - g);
     }
+    s.things = 0xFFFF;                   /* all sixteen, always; the sweat and the door are TENEMENT's */
+    s.sweat = s.door = 0.0f;
     ui.bang_n = core.bang_n;             /* (the plastic's sweat: none of it is owed) */
-    br_draw(&s, plat_ms(), hh);
+    br_listen(&s, now);
+    cv_begin(240, (uint32_t)hh, 0);
+    br_draw(&s, now, hh, hh >= 200 ? (240 - hh) / 2 : hh >= 150 ? 22 : 40);
     cv_blit(0, (uint32_t)top);
     ui.drawn_at = plat_ms();
 }
