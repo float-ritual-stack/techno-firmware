@@ -553,7 +553,7 @@ void tn_try(sk_core *c, int p)
     if (p == P_ROAM)
         c->backs = c->soon = 1;
     if (p >= P_SPACE && p <= P_DEPTH)
-        land(c, TN_MIXES * TN_TAKES + 2);   /* where the mixer is, with a voice in it */
+        land(c, 4 * TN_TAKES + 2);       /* a take with enough in it to mix: LOW TIDE opens nearly empty */
 }
 
 static void calm(sk_core *c, int now)    /* no weather: the take, and nothing else. now: what waits is out already, the rest is in */
@@ -1355,8 +1355,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     c->snap = 0;
     b->ghost = c->alone > 1 || c->mute & 1u ? 2 : 1;   /* the kick is off or somebody else is alone: what lives by it lives on */
     lid = (float)c->hand.lid - 34.0f * sink - 12.0f * (far > 0.0f ? far : 0.0f);
-    if (tn_mixes(c))                     /* DEPTH: what is further off is duller, */
-        lid -= (c->p[P_DEPTH] > 50 ? 0.4f : 0.3f) * (float)(c->p[P_DEPTH] - 50);
+    lid -= (c->p[P_DEPTH] > 50 ? 0.4f : 0.3f) * (float)(c->p[P_DEPTH] - 50);   /* DEPTH: what is further off is duller, */
     lid = p_clamp(lid, 4.0f, 100.0f);
     lid += h[2] * (8.0f - lid);
     c->walls[2] = lid;
@@ -1364,10 +1363,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     b->lid = lid_of(lid);
     b->lid_q = 0.6f * p_exp2(0.03f * (float)c->hand.ring + 0.7f * aim[A_RING] + 0.9f * h[2]);
     room = (float)c->hand.room * p_exp2(0.8f * melt) + 34.0f * far;
-    if (tn_mixes(c)) {                   /* and there is more of the room */
-        float depth = 0.02f * (float)c->p[P_DEPTH] - 1.0f;
-        room = depth < 0.0f ? room * (1.0f + 0.8f * depth) : room + 40.0f * depth;
-    }
+    const float deep = 0.02f * (float)c->p[P_DEPTH] - 1.0f;
+    room = deep < 0.0f ? room * (1.0f + 0.8f * deep) : room + 40.0f * deep;   /* and there is more of the room */
     room = p_clamp(room, 0.0f, 100.0f);
     room += (h[3] > h[7] ? h[3] : h[7]) * (100.0f - room);
     b->room += 0.05f * (0.01f * room - b->room);
@@ -1438,8 +1435,9 @@ static void swaps(sk_core *c)
  * One sound is in front at a time, or none, and the others step back for it; the kick and the low are the floor, and stay. It changes every six to
  * ten bars where things move by themselves (GENERATIVE, COFFEE TABLE), over three bars, one move at a time. A sound a hand turns, or has alone, is in
  * front within a beat, and it is still there when the rest comes back. lf1m, 2026-12-26: "nothing seems to be changing until i solo it / but lots of
- * times it can get washed out again when other stuff returns". It says who is heard, never who plays: that is the arrangement's. */
-int tn_mixes(const sk_core *c) { return c->hand.name / TN_TAKES == TN_MIXES; }
+ * times it can get washed out again when other stuff returns". It says who is heard, never who plays: that is the arrangement's.
+ * SINE WALL has its own way to put one in front of the others (FLOODS), which lf1m wanted as the toy had it: there only a hand puts one forward, and
+ * with the dials in the middle and no hand on anything the wall is mixed as it was written. */
 static int tones(const sk_core *c)
 {
     int l, n = 0;
@@ -1470,7 +1468,8 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
 {
     const float space = 0.02f * (float)c->p[P_SPACE], weight = 0.02f * (float)c->p[P_WEIGHT] - 1.0f, depth = 0.02f * (float)c->p[P_DEPTH];
     const float step = by * (c->quick ? 24.0f : 2.2f);
-    int l, is = tn_mixes(c), sinks = c->dry > 12;
+    const int wall = c->hand.name / TN_TAKES == TN_WALL, sinks = c->dry > 12 && !wall;
+    int l;
     if (c->b.step / 16u != c->mix_bar) {
         c->mix_bar = c->b.step / 16u;
         for (l = 0; l < KL_N; l++)
@@ -1478,17 +1477,19 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
         c->dry = (uint8_t)(tones(c) && c->d[KL_LOW].in < 0.3f && !(c->mute >> KL_LOW & 1) ? c->dry + (c->dry < 250) : 0);
         c->stay -= c->stay > 0;
         c->quick -= c->quick > 0;
-        if (tn_mode(c) <= M_TAB && !c->alone && (!c->stay || (c->lead > KL_DUST && !heard(c, c->lead - 1))))
+        if (tn_mode(c) <= M_TAB && !c->alone && !wall && (!c->stay || (c->lead > KL_DUST && !heard(c, c->lead - 1))))
             next_front(c);
+        if (wall && !c->stay)
+            c->lead = 0;
     }
     for (l = 0; l < KL_N; l++) {
         float to = 0.0f, far = 0.0f;
-        if (is && l <= KL_LOW)
+        if (l <= KL_LOW)
             to = 2.5f * weight;
-        else if (is) {
-            to = l + 1 == c->lead ? 2.0f * space : (c->lead ? -4.0f : -1.5f) * space * (0.4f + 0.6f * space);
+        else {
+            to = l + 1 == c->lead ? 2.0f * space : (c->lead ? -4.0f : -1.5f) * space * (0.4f + 0.6f * space) + (wall && !c->lead ? 1.5f : 0.0f);
             to -= 2.5f * weight + (sinks && l >= KL_VOICE ? 1.5f : 0.0f);
-            far = l + 1 == c->lead ? -0.5f : c->lead ? 0.8f : 0.4f;
+            far = l + 1 == c->lead ? -0.5f : c->lead ? 0.8f : wall ? 0.0f : 0.4f;
             far += (depth < 1.0f ? 1.5f : l + 1 == c->lead ? 0.8f : 1.7f) * (depth - 1.0f);
             to -= depth > 1.0f && l + 1 != c->lead ? 3.0f * (depth - 1.0f) : 0.0f;   /* further off is also fainter */
             far += sinks && l >= KL_VOICE ? 0.6f : 0.0f;

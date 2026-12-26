@@ -40,9 +40,10 @@ different, the same every time round, with the swell on 2 and 4.
 dissonant tones and no low end" (lf1m, 2026-12-26). After 24 bars of that (40 over SIMMER's own rumble) it is the next to come in, and the longest there
 goes out if it is full. Not when a hand put it out (`dry_for`, `comes` in `core.c`).
 
-**The mixer, in BUNKER only so far** (`TN_MIXES` in `scenes.h`, `mixer` in `core.c`). One sound over the kick and the low is in front, or none; the others
+**The mixer** (`mixer` in `core.c`; first in BUNKER, in every scene since 2026-12-26). One sound over the kick and the low is in front, or none; the others
 step back a few dB, over two bars or so (0.55 dB a beat at the most), and it moves on after 6 to 10 bars. The one a hand turns or puts alone is in
-front within a beat, and still is when the rest comes back. In NOODLE and PERFORMANCE only a hand moves it. SPACE is how far the others step
+front within a beat, and still is when the rest comes back. In NOODLE and PERFORMANCE only a hand moves it, and in SINE WALL too, whose sounds have the toy's own way
+to come and go (`FLOOD`): with the dials in the middle and no hand on anything, it is mixed as it was written. SPACE is how far the others step
 back, WEIGHT the low against the rest, DEPTH how much room there is and how far into it, and how dull, the ones behind are. On the phone it is in Sound.
 Who plays, and when, is not its business. What was measured and left out: a high-pass on the small sounds (they hold next to nothing down there) and one
 into the room (1 dB, in one take).
@@ -67,7 +68,7 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | `tests/picture_test.c` | every state with every event; the diary; undo to the byte; every preset of every voice sounds; loops; what an LFO does to each hit |
 | `tests/basic.txt` | the host simulator's script, with the screens |
 
-SEL walks two pages of levels, the mixer where the scene has one, then WHERE IT HAS BEEN (every state the machine was in and what moved it, newest first), then the keys, then home.
+SEL walks two pages of levels, the mixer, then WHERE IT HAS BEEN (every state the machine was in and what moved it, newest first), then the keys, then home.
 
 What came from where: QUARTERS, the dials that loop what a hand did; SMEAR, the hats from the tiled room; SINE WALL, PLATTER, SWEATBOX, WOE,
 NOCTURNAL and GNOMON, the cuts and phrases (through `parts/`); THUMP, the kick's own page; COFFEE TABLE MODE, the four dials and the wandering;

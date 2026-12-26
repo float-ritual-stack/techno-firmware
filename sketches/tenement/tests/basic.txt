@@ -263,6 +263,9 @@ tap SEL
 wait 100
 expect page 11
 tap SEL
+wait 100
+expect page 12
+tap SEL
 wait 200
 expect page 15
 shot was.png
@@ -322,7 +325,7 @@ wait 200
 tap EDIT
 wait 2500
 expect ways 1
-# the mixer: BUNKER has one, with a page of its own after SEL and SEL again; no other scene shows it
+# the mixer: a page of its own after SEL and SEL again, in every scene
 expect mode 2
 tap HOME
 wait 100
@@ -332,7 +335,7 @@ tap SEL
 wait 100
 tap SEL
 wait 100
-expect page 15
+expect page 12
 tap HOME
 wait 100
 turn PRESET 4
