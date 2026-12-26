@@ -382,16 +382,15 @@ int main(void)
         }
     }
     check(ok, "which dials are read only as a hit begins (STRUCK in core.c) is as the voices have it");
-    for (ok = 1, i = 0; i < TN_RATES; i++)   /* lf1m, 2026-12-25: TOP, DROP and HOLD stood still. A kick on every beat, and an LFO of a beat, found the same place each time */
+    for (ok = 1, i = 0; TN_RATE[i] <= 128; i++)   /* lf1m, 2026-12-25: TOP, DROP and HOLD stood still. A kick on every beat, and an LFO of a beat, found the same place each time.
+                                                      * (The rounds of 26 bars and more go by the clock, as the 8 bars do) */
         for (n = 0; n < SH_N; n++) {
             static const uint8_t TO[3] = { 0, 2, 3 };   /* the kick's TOP, DROP, HOLD */
-            if (i > 9 && (n == SH_STEPS || n == SH_WANDERS))   /* (one throw in 26 bars or more: hours, for what RATE 9 has shown) */
-                continue;
             for (s = 0; s < 3; s++) {
                 const k_prop *q = tn_prop_of(KV_KICK, TO[s]);
                 float lo_ = 1e9f, hi_ = -1e9f, v = 0.0f;
                 uint32_t hits;
-                int got = 0, t, to = 0, most_ = i > 6 && (n == SH_STEPS || n == SH_WANDERS) ? 200 : i > 9 ? 70 : 20;   /* (chance, one throw in eight bars, needs some of them) */
+                int got = 0, t, to = 0, most_ = i > 6 && (n == SH_STEPS || n == SH_WANDERS) ? 200 : 20;   /* (chance, one throw in eight bars, needs some of them) */
                 fresh();
                 tn_do(&c, O_EVENT, EV_NOO, 0);
                 tn_do(&c, O_PICK, KL_FLOOR, 0);
