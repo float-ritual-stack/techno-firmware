@@ -93,21 +93,21 @@ static const tn_room ROOM[TN_SCENES] = {
             { "BARE BUZZ", "SIX", 34, 0, 0, 0, 0, -20 }, { "FULL WALL", "UNDER THE KICK", 64, 0, 0, 0, 0, 0 } } } } },
     { 122, {
         { "FIRST FLOOR", 0, 5, 40, 58, 74, 22, {
-            { "WAREHOUSE", "FOUR", 72, 0, 0, 0, 0, 0 }, { "ONE LINE", "SWEATBOX 2", 60, 0, W_TIDE, TO_TONE, 0, 0 },
-            { "SHAKER", "OFF BEATS", 76, 0, 0, 0, 0, 0 }, { "WET DOT", "THREE NOTES", 70, 0, W_DRUNK, TO_TONE, 0, 0 },
-            { "LOCKER", "THIRTEEN", 56, 0, 0, 0, 0, 0 }, { "THE AC", "ALL OF IT", 52, 0, W_TIDE, TO_TONE, 0, 0 } } },
+            { "WAREHOUSE", "FOUR", 72, 0, 0, 0, 0, 0 }, { "ONE LINE", "SWEATBOX 2", 74, 0, W_TIDE, TO_TONE, 0, 0 },
+            { "SHAKER", "OFF BEATS", 42, 0, 0, 0, -25, 0 }, { "WET DOT", "THREE NOTES", 70, 0, W_DRUNK, TO_TONE, 0, 0 },
+            { "LOCKER", "THIRTEEN", 44, 0, 0, 0, 0, 0 }, { "THE AC", "ALL OF IT", 52, 0, W_TIDE, TO_TONE, 0, 0 } } },
         { "BOILER", 0, 7, 48, 64, 56, 30, {
             { "WAREHOUSE", "LEAN", 72, 0, 0, 0, 0, 0 }, { "ONE LINE", "SWEATBOX 1", 64, 0, W_BREATH, TO_PUSH, -12, 10 },
-            { "STEAM", "FIVE", 54, 0, W_BREATH, TO_LEVEL, 0, 0 }, { "DRIP", "DRIPPING 11", 48, 0, 0, 0, 0, 10 },
+            { "STEAM", "FIVE", 46, 0, W_BREATH, TO_LEVEL, 0, 0 }, { "DRIP", "DRIPPING 11", 48, 0, 0, 0, 0, 10 },
             { "MAIN PIPE", "BACK OF IT", 42, 0, 0, 0, 0, 20 }, { "GARBAGE BAGS", "HALF A BAR", 60, 0, W_TIDE, TO_TONE, 0, 0 } } },
         { "LOADING DOCK", -3, 10, 54, 70, 66, 25, {
             { "SHYPHT", "DEMBOW", 70, 0, 0, 0, 0, 0 }, { "DROWNED", "BY THE BEAT", 60, 0, 0, 0, 0, 0 },
-            { "RIM", "SEVEN OF 16", 70, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "LOCKED BELL", "ONE, FAR OFF", 62, 0, 0, 0, 0, 40 },
+            { "RIM", "SEVEN OF 16", 42, 0, W_DRUNK, TO_LEVEL, -20, 0 }, { "LOCKED BELL", "ONE, FAR OFF", 62, 0, 0, 0, 0, 40 },
             { "BIG DUCT", "FACTORY", 33, 0, W_STAIRS, TO_TONE, 0, 0 }, { "THE AC", "UNDER THE KICK", 62, 0, 0, 0, 10, 0 } } },
         { "LIGHTS UP", 5, 3, 34, 55, 86, 12, {
-            { "WAREHOUSE", "FOUR", 72, 0, 0, 0, 0, 0 }, { "LATEX", "SHADOW", 92, 0, W_TIDE, TO_TONE, 0, -10 },
-            { "HATS", "EVERY 16TH", 64, E_PLUCK, W_LIMP, TO_LEVEL, -10, 0 }, { "TABLA", "SKIN", 62, 0, 0, 0, 0, 0 },
-            { "SPRINKLER", "SIX", 42, 0, W_TIDE, TO_LEVEL, 0, 0 }, { "SPECKS", "ALL OF IT", 92, 0, W_BREATH, TO_LEVEL, 0, 0 } } } } },
+            { "WAREHOUSE", "FOUR", 72, 0, 0, 0, 0, 0 }, { "LATEX", "SHADOW", 84, 0, W_TIDE, TO_TONE, 0, -10 },
+            { "HATS", "EVERY 16TH", 36, E_PLUCK, W_LIMP, TO_LEVEL, -30, 0 }, { "TABLA", "SKIN", 62, 0, 0, 0, 0, 0 },
+            { "SPRINKLER", "SIX", 42, 0, W_TIDE, TO_LEVEL, 0, 0 }, { "SPECKS", "ALL OF IT", 74, 0, W_BREATH, TO_LEVEL, 0, 0 } } } } },
     { 118, {
         { "SIDE A", 0, 4, 34, 56, 66, 30, {
             { "RED LINE", "FOUR", 70, 0, 0, 0, 0, 0 }, { "RUN-OUT", "HELD", 62, 0, W_TIDE, TO_TONE, 0, 0 },
