@@ -16,8 +16,10 @@
 #define KB_LINE 1150u   /* the basement (k_tile.h) stays at its own size here: shorter lines, 30 KB of the pool left over */
 #include "sk.h"
 #include "k_play.h"
+#include "k_kick.h"
 #include "modes.h"
 
+#define SK_AUD_ALONE(c, p) tn_try((c), (p))   /* the renderer's audibility check: FROM is heard at the second return, so there it is next */
 #define SK_TITLE "TENEMENT"
 #define SK_ABOUT "Every toy under one roof: eight scenes, four takes each, presets on every sound, and four modes to live in them."
 #define SK_NK 4
@@ -43,7 +45,7 @@ typedef struct {
     int16_t level, turn, loop, trim;     /* 70 is as it was made; 16ths; 16ths, 0 its own; % */
     uint32_t add, off;                   /* steps put in and taken out by hand */
 } tn_sound;
-typedef struct { tn_sound s[KL_N]; int16_t bpm, key, swing, room, echo, lid, ring, name, big[4]; } tn_take;   /* name: scene * 4 + take; big: where its four dials start */
+typedef struct { tn_sound s[KL_N]; int16_t bpm, key, swing, room, echo, lid, ring, name, big[4], waits; } tn_take;   /* name: scene * 4 + take; big: where its four dials start; waits: bits, the sounds it has and doesn't play yet */
 
 /* the fields of a sound, for tn_do(O_FIELD) and the dials */
 enum { F_V0, F_ATTACK = K_PROPS, F_HOLD, F_FADE, F_FLOOR, F_RATE, F_DEPTH, F_SHAPE, F_TO, F_LEVEL, F_TURN, F_LOOP, F_TRIM, F_N };
@@ -98,6 +100,9 @@ typedef struct { uint32_t step; uint8_t from, event, to; } tn_was;
 typedef struct {
     tn_sound got;                        /* a sound that came from another take: in the place of the take's own */
     uint8_t has, on, wants;              /* it has one; it plays; it goes out and comes back as something else */
+    uint8_t since;                       /* lines since it came or went */
+    int8_t dial;                         /* one of the scene's dials has it in, 1, or out, -1, for as long as it stands there */
+    uint8_t kept;                        /* a hand brought it in: no dial takes it out */
     int16_t from;                        /* the take it came from */
     int16_t kin;                         /* the cut it leans toward, or -1: it leans by itself */
     float in, turn, lean, len;           /* how far in it is; its round of leaning, 0..1; how far it leans now, 0..1; that round, bars */
@@ -134,6 +139,12 @@ struct sk_core {
     float gain, walls_was;
     uint8_t snap;                        /* lanes whose values are to jump, not glide: a new cut */
     uint8_t count;                       /* HOW MANY was turned, and it is not that many yet */
+    uint8_t less, rest, anchor, rounds, backs;   /* GENERATIVE: it is taking away; lines to leave it alone; the sound that holds still; turns and returns so far */
+    kx_kick kick;                        /* the floor, with what THUMP's SIMMER has and the kit's kick has not */
+    kv_rumble under;
+    int kick_is;
+    int8_t many;                         /* a dial that is about how much there is: 1 one more plays, -1 one fewer */
+    float drown;
     p_rng dice;
 };
 
@@ -147,7 +158,7 @@ enum {
     O_CUT, O_ENV, O_LFO, O_PHRASE,       /* a preset for the picked one: a. From 100 on: a person's own */
     O_STEP,                              /* step a of its pattern, on or off */
     O_NOTE,                              /* the picked one played by hand: a, semitones */
-    O_MUTE, O_ALONE, O_ALL,              /* sound a off or on (while one is alone: all are back); alone, b 1, or not, 2, or the other, 0; all back */
+    O_MUTE, O_ALONE, O_ALL,              /* sound a off or on (while one is alone: that is over); alone, b 1, or not, 2, or the other, 0; what a hand put out is back, or if nothing is, what waits comes in */
     O_HOLD,                              /* key a: b down */
     O_UNDO, O_STOP,                      /* ; b 1 stop, 0 start */
     O_MIDDLE,                            /* dial a back to where the take has it */
@@ -157,6 +168,8 @@ enum {
     O_N
 };
 void tn_do(sk_core *c, int what, int a, int b);
+void tn_try(sk_core *c, int p);
+int tn_plays(const sk_core *c, int l);   /* it is in, or on its way in; what a hand put out counts as in */
 
 int tn_presets(const sk_core *c, int engine, uint8_t *list);   /* all of a voice's, in their order; list holds TN_MANY */
 int tn_preset_is(const sk_core *c, const tn_sound *s);         /* the one it is now, or -1: bent by hand */

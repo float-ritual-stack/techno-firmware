@@ -150,7 +150,7 @@ body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start
 </main>
 <section id="scene"><div><button id="title" class="big" aria-label="Scene"></button><button class="step" id="sprev" aria-label="The scene before"><svg viewBox="0 0 12 18"><path d="M10 1L2 9L10 17"/></svg></button><button class="step" id="snext" aria-label="The next scene"><svg viewBox="0 0 12 18"><path d="M2 1L10 9L2 17"/></svg></button></div><div id="takes"></div></section>
 <aside id="side"></aside>
-<nav id="bar"><button id="undo">UNDO</button><button id="fresh">FRESH</button><button id="keepit">KEEP</button><button id="clock" aria-label="The bar. Tap: everything that is off comes back"><canvas></canvas></button><button id="song"><span class="big">SOUND</span><span class="cap"></span></button><button id="stop" aria-label="Stop or go on"></button></nav>
+<nav id="bar"><button id="undo">UNDO</button><button id="fresh">FRESH</button><button id="keepit">KEEP</button><button id="clock" aria-label="The bar. Tap: everything that is off comes back; again: all six play"><canvas></canvas></button><button id="song"><span class="big">SOUND</span><span class="cap"></span></button><button id="stop" aria-label="Stop or go on"></button></nav>
 <section id="sheet" hidden></section>
 <button id="back" aria-label="Show the controls again" hidden></button>
 <button id="start"><strong class="big">TENEMENT</strong><span>Every toy under one roof. Four ways to be in it: leave it alone, lean on it, take it apart, or play it.</span><em>Start</em></button>
@@ -165,7 +165,7 @@ const el = (tag, text = "", props = {}) => Object.assign(document.createElement(
 const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, HOLD: 14, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, SPEED: 20, LOOSE: 21, THROW: 22 };
 const EV = { GEN: 1, TAB: 2, REC: 9 }, GEN = 0, TAB = 1, NOO = 2, PER = 3;
 const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, LOOPED: 11, SPEED: 12, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, AT: 22, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46, SET: 48, TIME_NOW: 52, FIELD_NOW: 60 };
-const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, LEVEL_NOW: 37 }, ABOUT = 80, EACH = 48, FIELD = ABOUT + 6 * EACH, WAS = FIELD + 60;
+const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, AWAY: 35, LEVEL_NOW: 37 }, ABOUT = 80, EACH = 48, FIELD = ABOUT + 6 * EACH, WAS = FIELD + 60;
 const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN"], OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16], [12, 13, 14, 15], [17, 18, 19, 16]];
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)), mix = (a, b, w) => a + (b - a) * w, TAU = 2 * Math.PI;
 const soft = (s) => { s = s.toLowerCase().replace(/\bkhz\b/, "kHz").replace(/\bhz\b/, "Hz").replace(/\bbpm\b/, "BPM").replace(/\blfo/g, "LFO"); return s[0] ? s[0].toUpperCase() + s.slice(1) : s; };
@@ -261,10 +261,10 @@ const pressed = (b, on) => { if (b.ariaPressed !== String(!!on)) b.ariaPressed =
 /* ---- the four modes' own hands */
 const cells = [], bands = [], chips = [], pads = [], holds = [];
 /* SOLO: one sound alone, until it is asked again. In NOODLE it goes along with the sound in hand */
-function solo(l, on) { order(DO.ALONE, l, on ? 1 : 2); if (!on) say("All six again", 1300, true); }
+function solo(l, on) { order(DO.ALONE, l, on ? 1 : 2); if (!on) say("The rest again", 1300, true); }
 function tapped(l) {                                        // a sound off or on; while one is alone, all are back
-  const only = st[S.ALONE], was = st[S.MUTE] >> l & 1;
-  order(DO.MUTE, l); say(only ? "All six again" : `${soft(kit.lanes[l])} ${was ? "is back" : "is off. Tap: back"}`, 1300, true);
+  const only = st[S.ALONE], was = st[S.MUTE] >> l & 1, away = lane(l, L.AWAY);
+  order(DO.MUTE, l); say(only ? "The rest again" : `${soft(kit.lanes[l])} ${was ? "is back" : away ? "comes in" : "is off. Tap: back"}`, 1300, true);
 }
 $("solo").onclick = () => solo(st[S.ALONE] - 1, false);
 $("one").onclick = () => solo(st[S.PICKED], !st[S.ALONE]);
@@ -280,7 +280,7 @@ function build() {
       down: (f) => { f.timer = setTimeout(() => { if (f.far < 14) { f.alone = true; solo(l, st[S.ALONE] !== l + 1); } }, 420); },
       up: (f, lost) => { if (!f.alone && !lost && f.far < 14) tapped(l); },
     });
-    const b = el("button", soft(kit.lanes[l]), { onclick: () => { if (l === st[S.PICKED]) solo(l, st[S.ALONE] !== l + 1); else order(DO.PICK, l); } }); chips.push(b); $("lanes").append(b);
+    const b = el("button", soft(kit.lanes[l]), { onclick: () => { if (l === st[S.PICKED]) solo(l, st[S.ALONE] !== l + 1); else { order(DO.PICK, l); if (lane(l, L.AWAY)) say(`${soft(kit.lanes[l])} waits. Turn a dial and it comes in`, 1800, true); } } }); chips.push(b); $("lanes").append(b);
   }
   $("gen").querySelector(".dials").append(...[0, 1, 2].map((k) => all(4 + k, () => st[S.WEATHER + k])));
   const grip = el("div", "", { id: "grip", className: "touch" }); $("tab").append(grip);
@@ -413,7 +413,7 @@ $("now").onclick = () => { order(DO.NOW); say("Something changes on the next bar
 $("stay").onclick = () => order(DO.EVENT, EV.TAB);
 $("calm").onclick = () => { order(DO.CALM); say("Back to the take, and off again", 1500); };
 $("keepit").onclick = () => { if (!playing) return; act("ph_mine", 4); say(`Kept, in the place of ${soft(kit.takes[st[S.NAME]])}`, 2000); };
-$("clock").onclick = () => { order(DO.ALL); say("All six play", 1000); };
+$("clock").onclick = () => { const some = st?.[S.MUTE] || st?.[S.ALONE]; order(DO.ALL); say(some ? "What you put out is back" : "All six play", 1300); };
 $("song").onclick = () => { if (playing) openSheet(open === "sound" ? null : "sound"); };
 $("state").onclick = () => { if (st) openSheet(open === "was" ? null : "was"); };
 $("stop").onclick = () => { if (!playing) { start(); return; } order(DO.STOP, 0, st[S.STOPPED] ? 0 : 1); };
@@ -491,7 +491,7 @@ function write() {
   if (m === GEN) cells.forEach((c, l) => {
     const kin = lane(l, L.KIN), lean = lane(l, L.LEAN), on = lane(l, L.IN);
     big(c.n, cutName(lane(l, L.PRESET), lane(l, L.HEARD)), 14.5, 172);
-    put(c.w, off(l) ? "Off" : on < .02 ? "Out for now" : kin >= 0 && lean > .03 ? `${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : on < .98 ? "Coming or going" : soft(kit.lanes[l]));
+    put(c.w, shut(l) ? "Off" : on < .02 ? "Out for now" : kin >= 0 && lean > .03 ? `${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : on < .98 ? "Coming or going" : soft(kit.lanes[l]));
   });
   if (m === TAB) bands.forEach((b, k) => { const v = Math.round(st[S.SET + k]); put(b.v, String(v)); b.ariaValueNow = v; });
   if (m === NOO) {
@@ -509,7 +509,9 @@ function write() {
   for (const d of sliders) d.sync();
   sheet.sync?.(); if ($("side").offsetParent) side();
 }
-const off = (l) => (st[S.ALONE] ? st[S.ALONE] !== l + 1 : !!(st[S.MUTE] >> l & 1));
+/* put out by a hand; and that, or in the take but not playing now */
+const shut = (l) => (st[S.ALONE] ? st[S.ALONE] !== l + 1 : !!(st[S.MUTE] >> l & 1));
+const off = (l) => shut(l) || !!lane(l, L.AWAY);
 const cutName = (p, cut) => (p >= 0 && p < 100 ? kit.cuts[p] : p >= 200 ? own.bend(p) : kit.cuts[cut]);
 
 /* ---- pictures. Each of the six sounds has its own kind (figures.js), drawn from its own eight values and swollen by how loud it is: another
@@ -552,7 +554,7 @@ function drawBare(now) {
   const only = st[S.ALONE] - 1, across = only >= 0 ? 1 : W > H ? 3 : 2, down = only >= 0 ? 1 : 6 / across, w = W / across, h = H / down;
   for (let l = 0; l < 6; l++) {
     if (only >= 0 && l !== only) { thrown[l].length = 0; continue; }
-    const k = only >= 0 ? 0 : l, cx = w * (k % across + .5), cy = h * (Math.floor(k / across) + .5), size = Math.min(w, h) * (only >= 0 ? .43 : .46), color = tint(l), lit = off(l) ? 0 : lane(l, L.LIT), dim = off(l) ? .1 : .12 + .88 * lane(l, L.IN), rings = thrown[l];
+    const k = only >= 0 ? 0 : l, cx = w * (k % across + .5), cy = h * (Math.floor(k / across) + .5), size = Math.min(w, h) * (only >= 0 ? .43 : .46), color = tint(l), lit = off(l) ? 0 : lane(l, L.LIT), dim = shut(l) ? .1 : .12 + .88 * lane(l, L.IN), rings = thrown[l];
     if (lit > hitBefore[l] + .12 && now - (rings.at(-1) ?? 0) > 90) rings.push(now);
     hitBefore[l] = lit;
     while (rings.length && now - rings[0] > 1500) rings.shift();
@@ -574,7 +576,7 @@ function show(on) {
 $("look").onclick = () => show(true); $("back").onclick = () => show(false);
 function drawGen(now) {
   spots.cells.forEach((c, l) => {
-    const dim = off(l) ? .15 : .12 + .88 * lane(l, L.IN);
+    const dim = shut(l) ? .15 : .12 + .88 * lane(l, L.IN);
     shape(l, c.x + c.w / 2, c.y + c.h * .47, c.w * .4, Math.min(c.w * .4, c.h * .28), dim, now);
     marks(l, c.x + 10 * U, c.y + c.h - 46 * U, c.w - 20 * U, 7 * U, tint(l), dim);
   });

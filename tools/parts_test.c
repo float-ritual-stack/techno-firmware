@@ -28,7 +28,7 @@ float kit_obj(int cut, uint32_t n, float *l, float *r)      /* any cut, any phra
     static k_lowroom lo;
     const k_voice *v = &K_VOICE[K_CUT[cut].voice];
     float p[K_PROPS], wet[K_TICK];
-    k_env e;
+    k_env e = { 0, 0, 1.0f, 0.0f, 0 };
     k_hit h;
     k_how w;
     k_read_t o;

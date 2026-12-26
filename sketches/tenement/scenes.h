@@ -20,6 +20,25 @@ const char *const TN_ABOUT[TN_SCENES] = {
     "SKINS AND INSECTS, FAR AWAY", "TILES, STEAM AND LONG DROPS" };
 const uint8_t TN_HUE[TN_SCENES][3] = { { 255, 176, 84 }, { 236, 236, 230 }, { 255, 128, 64 }, { 246, 84, 80 }, { 255, 184, 64 }, { 206, 222, 110 }, { 188, 176, 255 }, { 170, 232, 190 } };
 
+/* what plays when a take opens, over its kick. The rest of its line-up waits for a tap, or for GENERATIVE. After lf1m, 2026-12-25: "don't start
+ * every new scene with like all voices and audio spectrum occupied". Never both of a pair that sits in one place (dust and air, voice and metal);
+ * SIMMER brings its own rumble, so its takes leave the low to it; two takes of a scene never open the same way */
+#define OL (1 << KL_LOW)
+#define OD (1 << KL_DUST)
+#define OV (1 << KL_VOICE)
+#define OM (1 << KL_METAL)
+#define OA (1 << KL_AIR)
+static const uint8_t OPENS[TN_SCENES][TN_TAKES] = {
+    { OL | OV, OD | OV, OL | OD, OV | OA },          /* LOW TIDE */
+    { OL | OV, OL | OD, OV | OA, OL | OM },          /* SINE WALL */
+    { OL | OD, OL | OM, OD | OV, OL | OD | OV },     /* SWEATBOX */
+    { OL | OV, OL | OA, OD | OV, OL | OM },          /* PLATTER */
+    { OL, OL | OD, OL | OM, OV },                    /* BUNKER */
+    { OL | OD, OL | OV, OL | OA, OL | OM },          /* WOE */
+    { OD | OV, OV | OA, OA, OL | OD },               /* NOCTURNAL */
+    { OD | OV, OD | OM, OD, OL | OV },               /* BASEMENT */
+};
+
 static const tn_room ROOM[TN_SCENES] = {
     { 116, {
         { "HIGH WATER", 0, 6, 42, 60, 72, 20, {
@@ -151,7 +170,7 @@ static const tn_room ROOM[TN_SCENES] = {
             { "LOCKER", "THIRTEEN", 52, 0, 0, 0, 0, 0 }, { "GARBAGE BAGS", "SLOW TURN", 54, 0, W_TIDE, TO_TONE, -10, 0 } } },
         { "HAT GREMLIN", 0, 8, 30, 72, 78, 20, {
             { "SIMMER", "FOUR", 72, 0, 0, 0, 0, 0 }, { "ONE LINE", "SHADOW", 68, 0, W_TIDE, TO_TONE, -10, 0 },
-            { "LONG DROP", "EVERY 16TH", 46, E_GATED, W_STAIRS, TO_PITCH, 15, 0 }, { "WET DOT", "SKIN", 64, 0, W_STAIRS, TO_TONE, 0, 0 },
+            { "LONG DROP", "EVERY 16TH", 46, 0, 0, 0, 0, 0 }, { "WET DOT", "SKIN", 64, 0, W_STAIRS, TO_TONE, 0, 0 },
             { "SPRINKLER", "SIX", 42, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "SPECKS", "ALL OF IT", 92, 0, 0, 0, 0, 0 } } },
         { "STEAM ROOM", -3, 6, 62, 70, 52, 22, {
             { "RED LINE", "LEAN", 70, 0, 0, 0, 0, 0 }, { "RUN-OUT", "HELD", 64, 0, W_BREATH, TO_TONE, 0, 0 },

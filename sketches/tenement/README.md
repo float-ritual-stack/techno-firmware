@@ -5,7 +5,7 @@ Which of the four you are in is one variable in one table, and it is always on t
 
 | Mode | What it is for | What moves by itself |
 | --- | --- | --- |
-| GENERATIVE | leave it on | each sound leans toward a relative made by the same generator and comes back; at a line of eight bars one is swapped. The kick never leaves |
+| GENERATIVE | leave it on | at a line of eight bars, one sound leaves or one comes back, and nothing else: it thins out to one over the kick, holds, fills up to HOW MANY (3), holds. What comes back is what went; every other time something in its place, if FROM lets it. The sounds lean toward a relative and come back; the kick and one more hold still |
 | COFFEE TABLE | the place the scene is, with four dials in it, other ones in every scene | nothing; left alone for 45 seconds, the dials wander a little |
 | NOODLE | one sound at a time: its voice, envelope, LFO, pattern | only its own LFO |
 | PERFORMANCE | keys that do something while they are held, and dials that go round | the loops you recorded |
@@ -20,6 +20,16 @@ keeps the take, in the place of the one it came from.
 **One sound alone.** Hold its black key for a third of a second, in any mode, and it stays alone until the key is pressed again; in NOODLE, pressing
 the key of the sound in hand does it too, and it goes along when another sound is picked. On the phone: hold a sound's button, or tap it twice in
 Noodle, and `Solo: KICK` in the corner ends it.
+
+**A take opens with one to three sounds over its kick** (`OPENS` in `scenes.h`), after lf1m on 2026-12-25: "don't start every new scene with like all
+voices and audio spectrum occupied". The rest of its six wait. A tap on a sound's key brings it in, and so does a dial of its own; ALL brings in the lot,
+once nothing is put out. A scene's dial that is about a sound that waits (PIPES, SLABS) brings it in when it is turned far enough, and who sits in
+the same place steps out for as long; one about how much there is (LINES, DRIPS) brings one more in, or sends one out. Never dust and air, or voice and metal, from the start: each pair sits in one place. A dial that fills a scene up gives the
+extra hits to one sound and turns the other two down.
+
+**From THUMP and SMEAR.** The kicks run on `k_kick.h`; SIMMER is THUMP's, with its bend, glue, dark top and its own rumble under it, so its takes leave
+the low to it, and the rumble steps back when LOW comes in. The hats play the bar lf1m kept in SMEAR (`BAR` in `core.c`): each of the sixteen a little
+different, the same every time round, with the swell on 2 and 4.
 
 **Just the picture.** Hold HOME: six windows, each with its sound's own look, and no words; a sound that is solo has the whole screen. Every knob and
 key still plays. HOME again, or a button with a page of its own, brings the dials back. On the phone: the four corners at the top, and a tap.
