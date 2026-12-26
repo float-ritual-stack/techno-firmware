@@ -45,47 +45,7 @@ shot line.png
 # the tides
 tap SEQ
 wait 50
-shot moods.png
-tapkey w5
-wait 100
-expect mood 6
-wait 4000
-shot moods-rain.png
-tap HOME
-wait 50
-shot rain-buzz.png
-turn PRESET -1
-wait 100
-expect mood 5
-# a mood bends a value, and a hand has it back at once, also where that is where its dial stood: the fifth is 35, heard as 30 in this ENGINE
-turn SELECT -1
-wait 50
-turn SELECT -1
-wait 5000
-expect fifth 30
-turn K2 5
-wait 60
-expect fifth 35
-expect hum.fifth 35
-wait 1000
-expect fifth 35
-turn SELECT 1
-wait 50
-turn SELECT 1
-wait 50
-press SEQ
-wait 50
 expect on 60
-tapkey w0
-wait 50
-expect mood 1
-release SEQ
-wait 50
-expect on 20
-tap SEQ
-tap SEQ
-wait 50
-expect on 61
 shot tides.png
 turn K2 1
 wait 50
@@ -156,6 +116,75 @@ shot save.png
 tapkey b6
 wait 50
 expect at 7
+# by itself it stays in THE WALL, and PRESET is another buzz there; black key 6 goes through the moods, and there PRESET is the next one
+expect mood 1
+expect mood.which 1
+expect round 2
+turn PRESET 1
+wait 100
+expect round 3
+expect mood 1
+tapkey b5
+wait 100
+expect at 6
+expect mood.which 0
+tap SEQ
+tapkey w0
+wait 100
+expect bar 1
+tap SEQ
+tap SEQ
+tap SEQ
+wait 50
+expect on 63
+shot moods.png
+tapkey w5
+wait 100
+expect mood 6
+expect mood.which 0
+wait 4000
+shot moods-rain.png
+tap HOME
+wait 50
+shot rain-buzz.png
+turn PRESET -1
+wait 100
+expect mood 5
+# a mood bends a value, and a hand has it back at once, also where that is where its dial stood: the fifth is 35, heard as 29 in this ENGINE
+turn SELECT -1
+wait 50
+turn SELECT -1
+wait 50
+turn SELECT -1
+wait 5000
+expect fifth 29
+turn K2 6
+wait 60
+expect fifth 35
+expect hum.fifth 35
+wait 1000
+expect fifth 35
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 50
+turn SELECT 1
+wait 50
+press SEQ
+wait 50
+expect on 60
+tapkey w0
+wait 50
+expect mood 1
+release SEQ
+wait 50
+expect on 30
+# back to the page's own sound, and it is THE WALL again
+tapkey b0
+wait 100
+expect at 1
+expect mood 1
+expect mood.which 1
 # left alone, the picture has the screen again
 wait 8000
 expect bare 1

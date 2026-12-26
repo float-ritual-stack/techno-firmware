@@ -5,9 +5,11 @@
  *           bars, the wall every 56, the hum every 34 and never quite gone. They meet differently every time. While the buzz is
  *           out it changes, so it is something else that comes back. Slower still, it all comes a little apart, and mends.
  *   MOOD    slower than all of that, the whole moves from one mood to another: eight of them, some two minutes each, in another
- *           order every time round, and never twice quite the same. A mood bends the values of every sound but the kick's place
+ *           order every time round, and never twice quite the same. That is the sound EIGHT MOODS; all the others stay in THE WALL. A mood bends the values of every sound but the kick's place
  *           (it stays where it is), changes the hum's chord, and leaves some sounds out. THE WALL is the values as they are.
- *           And each sound that has been away comes back a little other than it left.
+ *           And each sound that has been away comes back a little other than it left; in THE WALL only after its first eight
+ *           minutes, and from then on some of the buzzes loop in 12 to 15 columns, so that the bars walk over the kick, and
+ *           the wall and the pips sit a turn out now and then.
  *   COLUMN  a 16th. Sixteen columns are the bar, the screen and the white keys, all three.
  *   HUM     three sines: the root, 1.5 and 2.003 times it. BREATH adds a second root a part of a Hz off, and they swell together.
  *   KICK    a sine from 64 to 46 Hz and half a hundredth of a second of noise.
@@ -72,7 +74,7 @@ int sw_step(int p, int v, int e);        /* e detents from v */
 #define SW_BENT 44                       /* how many values a mood bends */
 extern const char *const SW_MOOD[SW_MOODS];
 
-#define SW_SOUNDS 5
+#define SW_SOUNDS 6
 extern const char *const SW_SOUND[SW_SOUNDS];
 int sw_sound(int k, int p);              /* value p of factory sound k */
 
@@ -101,7 +103,7 @@ struct sk_core {
     int32_t touch[SW_VOICES];            /* 16ths */
     uint32_t seed, line_ph, line_inc;
     /* the round's own changes */
-    int32_t m_key, m_turn, m_hits;
+    int32_t m_key, m_turn, m_hits, m_loop;
     float m_ring, m_grip;
     /* what waits to be struck: one a voice, and its repeats */
     struct { uint32_t wait, gap; uint8_t n, col; } due[SW_VOICES];
