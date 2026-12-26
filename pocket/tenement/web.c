@@ -248,3 +248,18 @@ PH_EXPORT const float *ph_state(void)
     }
     return ph.st;
 }
+
+/* SWEATBOX's place: the bears as the FM-1 draws them (parts/k_bears.h), but as lines and shapes, which the page then draws in points as fine as
+ * the phone has (worlds.js). The page asks its silent copy of the firmware, so that the one that sounds has nothing to do with it.
+ * It writes the dials and the six sounds' light into ph_bears_in first: ceil is how far the picture goes up over the room. */
+static float bears_in[10];
+PH_EXPORT float *ph_bears_in(void) { return bears_in; }
+PH_EXPORT const float *ph_bears_list(void) { return br_list; }
+PH_EXPORT int ph_bears(int out, int ms, float ceil)
+{
+    br_see s;
+    bears_see(&s, bears_in, bears_in + 4, out, (uint32_t)ms);
+    br_listen(&s, (uint32_t)ms);
+    return br_tell(&s, (uint32_t)ms, ceil);
+}
+PH_EXPORT int ph_bears_ink(void) { return bears_ink; }

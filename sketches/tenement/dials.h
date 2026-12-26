@@ -16,7 +16,7 @@ const tn_big TN_BIG[TN_SCENES][4] = {
         { "PULL", "STILL", "UNDERTOW", "RIGHT: EVERY KICK DRAGS THE REST UNDER", { TO(ON(MELT, -80), ON(PUMP, -60)), TO(ON(PUMP, 100), ON(HEAVY, 60), ON(PUSH, 50), ON(SWING, 40)) } },
         { "FOG", "CLEAR", "THICK", "HOW FAR OFF THE SHORE IS", { TO(ON(FAR, -80), ON(AIR, -100)), TO(ON(FAR, 90), ON(AIR, 60), ON(MELT, 50)) } },
     }, { /* SINE WALL */
-        { "LINES", "ONE", "ALL", "HOW MANY LINES ARE ON THE WALL", { TO(ON(CROWD, -110), ON(DUST, -40)), TO(ON(CROWD, 100), ON(VOICE, 30)) } },
+        { "BARS", "FEW", "ALL", "HOW MANY OF THE SIXTEEN LIGHT UP", { TO(ON(CROWD, -110), ON(DUST, -40)), TO(ON(CROWD, 100), ON(VOICE, 30)) } },
         { "BEND", "STRAIGHT", "BENT", "LEFT: CUT SHORT.  RIGHT: NOTHING STAYS IN TUNE", { TO(ON(MELT, -90), ON(RING, -60)), TO(ON(WARP, 100), ON(ECHO, 50)) } },
         { "EDGE", "ROUND", "RAZOR", "LEFT: SOFT AND LOW.  RIGHT: IT CUTS", { TO(ON(SINK, 80), ON(PUSH, -80)), TO(ON(PUSH, 110), ON(SINK, -40)) } },
         { "GAP", "FULL", "NOTHING", "RIGHT: THE KICK EATS THE WALL", { TO(ON(AIR, 80), ON(PUMP, -100), ON(MELT, 40)), TO(ON(PUMP, 120), ON(AIR, -90), ON(HEAVY, 60)) } },
@@ -58,7 +58,7 @@ const tn_big TN_BIG[TN_SCENES][4] = {
 /* where each take has them when it lands: a scene is not only its sounds but how its room stands that night */
 static const uint8_t START[TN_SCENES * TN_TAKES][4] = {
     { 58, 42, 64, 40 }, { 44, 30, 40, 58 }, { 74, 36, 72, 34 }, { 34, 62, 46, 62 },
-    { 44, 40, 58, 66 }, { 60, 30, 70, 58 }, { 38, 74, 36, 40 }, { 30, 62, 64, 74 },
+    { 50, 50, 50, 50 }, { 60, 30, 70, 58 }, { 38, 74, 36, 40 }, { 30, 62, 64, 74 },
     { 62, 48, 50, 46 }, { 74, 60, 58, 34 }, { 46, 66, 64, 42 }, { 66, 34, 40, 66 },
     { 60, 48, 42, 50 }, { 74, 40, 58, 62 }, { 46, 62, 66, 44 }, { 54, 38, 36, 64 },
     { 58, 46, 40, 40 }, { 66, 56, 32, 48 }, { 70, 64, 52, 28 }, { 52, 32, 44, 72 },

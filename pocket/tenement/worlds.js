@@ -4,12 +4,18 @@
  * shakes its own part of it.
  *   world(g, scene, p): p = { v: the four dials 0..1 as heard, lit: the six sounds' light 0..1 (kick, low, dust, voice, metal, air),
  *     step, now (ms), x, y, w, h: where, u: a pixel of the design, a: the scene's color, clear: how much of it nothing lies over (0..1) }
+ *   bears(v, lit, now, ceil): what the sauna is drawn from, [floats, how many, its ink], and fine: the glass's points to a pixel of the page
  * GRIP says what a finger on the picture itself does: [dial across, its way, dial up, its way] */
 export const GRIP = [[2, 1, 0, 1], [3, 1, 1, 1], [3, -1, 0, 1], [3, 1, 0, -1], [2, 1, 0, -1], [0, 1, 2, 1], [0, 1, 3, 1], [1, 1, 3, -1]];
 const ALSO = [[60, 150, 190], [255, 70, 120], [255, 206, 120], [150, 110, 240], [110, 130, 150], [255, 90, 160], [255, 120, 80], [230, 150, 90]];
 const TAU = 2 * Math.PI, sin = (t) => Math.sin(TAU * t), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, w) => a + (b - a) * w;
 const chance = (a, b) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) + 1013904223; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) & 4095) / 4096; };
 const hue = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${clamp(a).toFixed(3)})`;
+
+const sheet = typeof document === "undefined" ? null : document.createElement("canvas");
+const FALL = [6, 3, 7, 6, 4, 4], lamps = Array.from({ length: 6 }, () => new Float32Array(16));   // SINE WALL's sixteen columns, a light for each sound in each
+lamps.at = 0;
+let inked = 0, inkedFor = 0;                                // the bears as they were drawn last, and when, and for how much room
 
 export function world(g, scene, p) {
   const { v, lit, step, x: X, y: Y, w, h, u } = p, A = p.a, B = ALSO[scene], t = p.now / 1000, [kick, low, dust, voice, metal, air] = lit;
@@ -19,7 +25,7 @@ export function world(g, scene, p) {
   const fall = (c0, a0, c1, a1, y0, y1) => { const q = g.createLinearGradient(0, y0, 0, y1); q.addColorStop(0, hue(c0, a0)); q.addColorStop(1, hue(c1, a1)); return q; };
   const glow = (c, a, x, y, r) => { const q = g.createRadialGradient(x, y, 0, x, y, Math.max(1, r)); q.addColorStop(0, hue(c, a)); q.addColorStop(1, hue(c, 0)); g.fillStyle = q; g.fillRect(x - r, y - r, 2 * r, 2 * r); };
   g.save(); g.beginPath(); g.rect(X, Y, w, h); g.clip(); g.translate(X, Y); g.lineCap = g.lineJoin = "round";
-  [tide, wall, sweat, platter, bunker, heap, night, cellar][scene](p.clear ?? 1);
+  [tide, wall, sauna, platter, bunker, heap, night, cellar][scene](p.clear ?? 1);
   g.restore();
 
   function tide(clear) {                                    // TIDE, DRIPS, PULL, FOG
@@ -41,30 +47,61 @@ export function world(g, scene, p) {
     }
     for (let k = 0; k < 12 * v[3]; k++) { const y = h * clear * (.06 + .075 * k) + 6 * u * sin(t * .04 + k * .3); g.fillStyle = fall(A, 0, A, .1 + .07 * v[3], y, y + 20 * u); g.fillRect(0, y, w, 20 * u); line(A, .13 + .17 * v[3], 1.2, () => { for (let i = 0; i <= 12; i++) g[i ? "lineTo" : "moveTo"](w * i / 12, y + 20 * u + 5 * u * sin(.11 * i + .21 * k + t * .05)); }); }
   }
-  function wall() {                                         // LINES, BEND, EDGE, GAP
-    const n = 1 + Math.round(23 * v[0]), each = h / n, sharp = 1 + 9 * v[2] * v[2];
-    for (let k = 0; k < n; k++) {
-      const s = [0, 1, 3, 4, 5][k % 5], on = lit[s], tall = Math.min(each, 80 * u) * (.14 + .34 * v[1] + .7 * on), gap = .3 * v[3] * (1 - .3 * kick);
-      const at = (q) => each * (k + .5) + tall * clamp(sin(q * (1 + 5 * v[1] + .22 * k * v[1]) + t * (.12 + .02 * k) + .09 * k) * sharp, -1, 1);
-      for (const wide of on > .3 ? [7, 1.6] : [1.4]) line(k % 3 === 2 ? B : A, wide > 5 ? .16 * on : .3 + .7 * on, wide, () => { let pen = false; for (let i = 0; i <= 110; i++) { const q = i / 110; if (Math.abs(q - .5) < gap) { pen = false; continue; } g[pen ? "lineTo" : "moveTo"](q * w, at(q)); pen = true; } });
+  function wall() {                                         // BARS, BEND, EDGE, GAP: SINE WALL's own screen, as in world.h (bars_of)
+    const dt = clamp((p.now - lamps.at) / 1000, 0, .2), each = w / 16, mid = h / 2, col = step & 15; lamps.at = p.now;
+    lamps.forEach((row, l) => { for (let i = 0; i < 16; i++) row[i] *= Math.exp(-FALL[l] * dt); row[col] = Math.max(row[col], lit[l]); });
+    const hole = .46 * h * v[3] * v[3] * (.12 + .88 * kick), hard = .6 + 5 * v[2] * v[2], bent = clamp(2 * v[1] - 1), wide = each * (.92 - .42 * v[2]), row = Math.max(2, Math.round(3 * u));
+    fill(A, .13 * kick, 0, 0, w, h);
+    for (let i = 0; i < 16; i++) {
+      const x = each * i, noise = lamps[5][i]; fill(A, .07 + .13 * kick, x, 0, Math.max(1, .8 * u), h);
+      if (noise > .03) {                                    // the noise: grains, a band a column
+        g.fillStyle = hue(A, .35 + .65 * noise); g.beginPath(); const s = 2.2 * u;
+        for (let k = Math.round(330 * clamp(noise)); k > 0; k--) { const y = h * (i + Math.random()) / 16; if (Math.abs(y - mid) > hole) g.rect(Math.random() * w, y, 2.4 * s, .8 * s); }
+        g.fill();
+      }
+      const on = clamp(Math.max(lamps[4][i], 1.2 * v[0] * Math.max(lamps[0][i], lamps[2][i], lamps[3][i])));
+      if (on > .03) {
+        if (on > .4) { const q = g.createLinearGradient(x - each, 0, x + 2 * each, 0); q.addColorStop(0, hue(A, 0)); q.addColorStop(.5, hue(A, .22 * on * (1 - .6 * v[2]))); q.addColorStop(1, hue(A, 0)); g.fillStyle = q; g.fillRect(x - each, 0, 3 * each, h); }
+        for (let y = 0, k; y < h; y += row) {
+          if (Math.abs(y - mid) < hole) continue;
+          k = y / h * 200; const s = clamp(.5 + hard * .5 * sin(.043 * k) * sin(.0159 * k));
+          fill(A, on * (s + (1 - s) * on * on), x + 1 + .9 * each * bent * sin(.011 * k + .4 * t), y, wide, row);
+        }
+      }
+      if (lamps[2][i] > .05) fill(A, .3 + lamps[2][i], x + .25 * each, .05 * h, .5 * each, 8 * u);
+      if (lamps[3][i] > .05) fill(B, .2 + lamps[3][i], 0, h * (.14 + .011 * i), w, 1.6 * u);
+      if (lamps[0][i] > .2) fill(A, lamps[0][i], x, h - 18 * u, each - 1, 10 * u);
     }
+    for (const thick of [8, 1.8 + low]) line(B, thick > 5 ? .2 * low : .45 + .5 * low, thick, () => { for (let i = 0; i <= 90; i++) { const q = i / 90; g[i ? "lineTo" : "moveTo"](q * w, mid + h * (.05 + .3 * v[1]) * sin(q * (1 + bent + v[1]) + .05 * t)); } });
   }
-  function sweat() {                                        // HEAT, SWEAT, PIPES, DOOR
-    const open = w * .42 * v[3], room = w - open;
-    glow(A, .1 + .3 * v[0] + .1 * kick, room * .5, h, h * .9);
-    if (open > 2) { g.fillStyle = fall(B, .3 + .5 * v[3], B, .5 + .4 * v[3], 0, h); g.fillRect(room, h * .05, open, h); for (let k = 0; k < 5; k++) { g.fillStyle = hue(B, .06 * v[3]); g.beginPath(); g.moveTo(room, h * .05); g.lineTo(room, h); g.lineTo(room - open * (.4 + .35 * k), h); g.fill(); } }
-    const n = 1 + Math.round(8 * v[2]);
-    for (let k = 0; k < n; k++) {
-      const at = room * (k + .5) / n, hit = metal * (chance(k, Math.floor(step / 2) & 15) > .45 ? 1 : .2), fat = (9 + 9 * chance(k, 9)) * u;
-      const x = (y) => at + (1 + 17 * v[0]) * u * sin(1.6 * y / h - t * (.4 + .5 * v[0]) + .3 * k) * (.4 + .6 * kick) + 5 * u * hit * sin(t * 9 + y / h);
-      const pipe = (dx) => { for (let i = 0; i <= 28; i++) g[i ? "lineTo" : "moveTo"](x(h * i / 28) + dx, h * i / 28); };
-      line(A, .16 + .1 * v[0] + .45 * hit, 2 * fat / u, () => pipe(0)); line(A, .5 + .5 * hit, 1.6, () => { pipe(-fat); pipe(fat); }); line([255, 240, 220], .14 + .3 * hit, 2.4, () => pipe(-fat * .45));
-      for (const q of [2, 3]) { const y = h * chance(k, q); fill(A, .55 + .4 * hit, x(y) - fat - 4 * u, y, 2 * fat + 8 * u, 8 * u); }
+  function sauna(clear) {                                   // HEAT, SWEAT, PIPES, DOOR: SWEATBOX's bears (parts/k_bears.h by way of web.c)
+    if (!p.bears) return;
+    const k = Math.min(w / 240, h * clear / 130), rows = h * clear / k, top = clear < .99 ? Math.min(44, 236 - rows) : Math.min(44, 262 - rows), x0 = (w - 240 * k) / 2, s = sheet;   // the room is as wide as the glass; their heads are always in it, and with more height the pipes go on up
+    if (s.width !== Math.round(w * p.fine) || s.height !== Math.round(h * p.fine)) { s.width = Math.round(w * p.fine); s.height = Math.round(h * p.fine); inked = 0; }
+    if (Math.abs(p.now - inked) > 36 || clear !== inkedFor) { inked = p.now; inkedFor = clear; draw(s.getContext("2d"), k * p.fine, x0 * p.fine, -top * k * p.fine, Math.min(0, top)); }   // 25 times a second, as the FM-1 does
+    g.drawImage(s, 0, 0, w, h);
+  }
+  function draw(q, k, x0, y0, ceil) {
+    const [f, n, ink] = p.bears(v, lit, p.now, ceil);
+    q.setTransform(1, 0, 0, 1, 0, 0); q.fillStyle = "#060507"; q.fillRect(0, 0, q.canvas.width, q.canvas.height); q.setTransform(k, 0, 0, k, x0, y0);
+    let open = "";
+    const brush = (a, hot) => {                             // lines of one brightness are one shape: a third of the work
+      const c = a < 0 ? "#060507" : hue(ink.map((e) => Math.round(e + (255 - e) * hot)), Math.round(a * 24) / 24);
+      if (c !== open) { if (open) q.fill(); q.fillStyle = open = c; q.beginPath(); }
+    };
+    for (let i = 0; i < n;) {
+      brush(f[i + 1], f[i + 2]);
+      if (f[i] === 1) {
+        const ax = f[i + 3], ay = f[i + 4], bx = f[i + 5], by = f[i + 6], l = Math.hypot(bx - ax, by - ay) || 1, dx = (bx - ax) / l, dy = (by - ay) / l, r0 = Math.max(.3, f[i + 7] * .56), r1 = Math.max(.3, f[i + 8] * .56), e = .3;
+        q.moveTo(ax - dx * e - dy * r0, ay - dy * e + dx * r0); q.lineTo(bx + dx * e - dy * r1, by + dy * e + dx * r1); q.lineTo(bx + dx * e + dy * r1, by + dy * e - dx * r1); q.lineTo(ax - dx * e + dy * r0, ay - dy * e - dx * r0); q.closePath();
+        i += 9;
+      } else {
+        const m = f[i + 3]; q.fill(); open = ""; brush(f[i + 1], f[i + 2]);
+        for (let j = 0; j < m; j++) q[j ? "lineTo" : "moveTo"](f[i + 4 + 2 * j], f[i + 5 + 2 * j]);
+        q.closePath(); q.fill("evenodd"); open = ""; i += 4 + 2 * m;
+      }
     }
-    for (let i = 0; i < 3 + 60 * v[1]; i++) {
-      const f = t * (.05 + .16 * chance(i, 4)) + chance(i, 5), k = Math.floor(f), y = h * (f - k) * 1.1, x = w * chance(i, k), len = (8 + 40 * chance(i, 6) * v[1]) * u;
-      line(B, .25 + .3 * voice, 1.2, () => { g.moveTo(x, y - len); g.lineTo(x, y); }); round(B, .7 + .3 * voice, x, y, (1.6 + 1.6 * chance(i, 8)) * u);
-    }
+    if (open) q.fill();
   }
   function platter(clear) {                                 // THUMB, FLUFF, WARP, GROOVE
     const cx = w * .47, cy = h * .5 * mix(1, .92, 1 - clear), R = w * .56, turn = t * mix(.5, .1, v[0]), px = cx + R * mix(.98, .56, v[0]), py = cy - R * mix(.62, .1, v[0]) + 34 * u * v[2] * sin(turn), way = Math.atan2(py - cy, px - cx) / TAU;

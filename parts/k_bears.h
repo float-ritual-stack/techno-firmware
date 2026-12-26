@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* SWEATBOX's other room: a sauna full of bears (big, bearded, in towels), in one color of loose ink on black. Included by app.c.
+/* A sauna full of bears (big, bearded, in towels), in one color of loose ink on black. SWEATBOX's room, and the place of TENEMENT's
+ * SWEATBOX scene. An app.c includes it after its own headers; it needs p_math.h's helpers and a canvas 240 wide, and no more.
  * The feel is a hand-inked T-shirt's; every figure here is drawn from its own numbers, none is traced.
  *   THE LINES    curves through a few points each, with a width that wanders as a brush's does. Each kick inks them again, a hair
  *                off where they were; between kicks they stand still
@@ -8,12 +9,21 @@
  *                it rings, and the bear under it has his hand on it for as long
  *   THE CUT      the light goes. Each bang wakes one more of them; past half way they stomp. The kick back: water on the stones
  * It draws into the canvas as ink (0..255, and in the high byte how hot), and colors that in one pass at the end: no memory of its
- * own but the tables. Coordinates are pixels of a 240 x 240 room; a shorter canvas is a window on it. */
+ * own but the tables. Coordinates are pixels of a 240 x 240 room; a shorter canvas is a window on it.
+ *   BR_LIST      a page that has finer points than those defines it (how many floats): then nothing is drawn. The same lines and shapes
+ *                are written down in br_list instead, each with how bright it is, for the page to draw as sharp as it can */
+#define BR_KEYS 16
+enum { BR_DUCT, BR_PIPE, BR_SHEET };
+static const uint8_t BR_KIND[BR_KEYS] = {   /* the sixteen on the wall, as SWEATBOX's core has them */
+    BR_DUCT, BR_DUCT, BR_SHEET, BR_SHEET, BR_DUCT, BR_PIPE, BR_PIPE, BR_PIPE, BR_PIPE, BR_PIPE, BR_PIPE, BR_PIPE, BR_SHEET, BR_SHEET, BR_SHEET, BR_SHEET
+};
 typedef struct {
-    float kick, bass, tick, drip, drone, foot, heat, lamp, g[SB_KEYS];
+    float kick, bass, tick, drip, drone, foot, heat, lamp, g[BR_KEYS];
     int cut;                             /* the beat is out */
     uint32_t backs;                      /* how many times it came back */
     uint16_t ink;                        /* RGB565 */
+    uint16_t things;                     /* which of the sixteen hang there, a bit each (all: 0xFFFF) */
+    float sweat, door;                   /* 0..1: how much runs down; how far the door on the right stands open */
 } br_see;
 
 typedef struct { float x, y; } br_pt;
@@ -23,8 +33,9 @@ typedef struct { float a, b, c, d, x, y; } br_xf;   /* x' = a x + b y + x, y' = 
 static br_pt br_p[BR_NPT];               /* the curve being drawn, in pixels */
 static int br_n;
 static int32_t br_h, br_y0;              /* rows of the canvas, and the room's row at its top */
+static float br_ceil;                    /* the ceiling: 0, or as far over it as a taller picture goes (below 0) */
 static uint32_t br_ink_seed;             /* which inking this is */
-static struct { float reach[4], wake[4], steam, wob, glint; int8_t key[4]; float was[SB_KEYS]; uint32_t backs, clock; float k_was, d_was, t_was, dy, dv; int16_t dx, gx, gy; } br;
+static struct { float reach[4], wake[4], steam, wob, glint; int8_t key[4]; float was[BR_KEYS]; uint32_t backs, clock; float k_was, d_was, t_was, dy, dv; int16_t dx, gx, gy; } br;
 
 static uint32_t br_hash(uint32_t a, uint32_t b)
 {
@@ -39,6 +50,36 @@ static float br_mix(float a, float b, float k) { return a + (b - a) * k; }
 /* ------------------------------------------------------------------- ink --- */
 static int32_t br_pen = 255, br_hot;     /* how much ink; how hot. br_pen < 0: it scratches ink away */
 
+#ifdef BR_LIST
+static float br_list[BR_LIST], br_lit[BR_KEYS + 2];
+static int br_listed;
+static float br_shine(float x)           /* how lit it is there */
+{
+    int k;
+    x = p_clamp((x + 7.0f) * (1.0f / 15.0f), 0.0f, 16.99f);
+    k = (int)x;
+    return br_mix(br_lit[k], br_lit[k + 1], x - (float)k) * (1.0f / 256.0f);
+}
+static float *br_note(int n)
+{
+    float *o = br_list + br_listed;
+    if (br_listed + n > BR_LIST)
+        return 0;
+    br_listed += n;
+    return o;
+}
+/* 1, how bright (-1: black), how hot, from x y, to x y, how wide at either end */
+static void br_line(br_pt a, br_pt b, float w0, float w1)
+{
+    float *o = br_note(9);
+    if (!o)
+        return;
+    o[0] = 1.0f;
+    o[1] = br_pen < 0 ? -1.0f : (float)br_pen * (1.0f / 255.0f) * br_shine(0.5f * (a.x + b.x));
+    o[2] = (float)br_hot * (1.0f / 255.0f);
+    o[3] = a.x; o[4] = a.y; o[5] = b.x; o[6] = b.y; o[7] = w0; o[8] = w1;
+}
+#else
 static void br_line(br_pt a, br_pt b, float w0, float w1)
 {
     float dx = b.x - a.x, dy = b.y - a.y, m, len, k;
@@ -95,6 +136,7 @@ static void br_line(br_pt a, br_pt b, float w0, float w1)
         }
     }
 }
+#endif
 
 /* a curve through n points: where they are by f, then wandering a little. Kept in br_p */
 static void br_curve(const br_xf *f, const int8_t *q, int n, int closed, uint32_t id)
@@ -102,6 +144,18 @@ static void br_curve(const br_xf *f, const int8_t *q, int n, int closed, uint32_
     br_pt c[4];
     int i, j, s, span = closed ? n : n - 1;
     br_n = 0;
+#ifndef BR_LIST
+    {                                    /* wholly over or under the canvas: no need to work it out */
+        float lo = 1000.0f, hi = -1000.0f;
+        for (i = 0; i < n; i++) {
+            float y = f->c * (float)q[2 * i] + f->d * (float)q[2 * i + 1] + f->y;
+            lo = y < lo ? y : lo;
+            hi = y > hi ? y : hi;
+        }
+        if (hi < (float)br_y0 - 16.0f || lo > (float)(br_y0 + br_h) + 16.0f)
+            return;
+    }
+#endif
     for (i = 0; i < span; i++) {
         float l;
         for (j = 0; j < 4; j++) {
@@ -137,11 +191,30 @@ static void br_stroke(float w, uint32_t id)      /* br_p, thick and thin, thin a
     }
 }
 
+#ifdef BR_LIST
+static void br_fill(int32_t v)           /* 2, how bright, how hot, how many points, and they: x y */
+{
+    float *o = br_note(4 + 2 * br_n);
+    int i;
+    if (!o)
+        return;
+    o[0] = 2.0f;
+    o[1] = v ? (float)(v & 255) * (1.0f / 255.0f) * br_shine(br_p[0].x) : -1.0f;
+    o[2] = (float)(v >> 8) * (1.0f / 255.0f);
+    o[3] = (float)br_n;
+    for (i = 0; i < br_n; i++) {
+        o[4 + 2 * i] = br_p[i].x;
+        o[5 + 2 * i] = br_p[i].y;
+    }
+}
+#else
 static int8_t br_xn[240];                /* how many times an outline crosses each row, and where */
 static int16_t br_xx[240][8];
-static void br_fill(int32_t v)           /* inside br_p: v (0 black, 255 ink) */
+static void br_fill(int32_t v)           /* inside br_p: v (0 black, 255 ink; how hot over that) */
 {
     int32_t i, j, k, y, y1, lo = 239, hi = 0;
+    if (!br_n)
+        return;
     for (i = 0; i < 240; i++)
         br_xn[i] = 0;
     for (i = 0; i < br_n; i++) {
@@ -176,6 +249,7 @@ static void br_fill(int32_t v)           /* inside br_p: v (0 black, 255 ink) */
                 *(volatile uint16_t *)&row[k] = (uint16_t)v;
     }
 }
+#endif
 
 #define N2(q) ((int)(sizeof(q) / 2))
 static void br_shape(const br_xf *f, const int8_t *q, int n, float w, uint32_t id)   /* black inside, ink around */
@@ -573,7 +647,7 @@ static void br_wall(void)                /* tiles, by hand: no line is quite str
     int i;
     br_pt a, b;
     br_pen = 100;
-    for (i = 0; i <= 9; i++) {
+    for (i = (int)(br_ceil * (1.0f / 17.0f)); i <= 9; i++) {
         float y = 6.0f + 17.0f * (float)i;
         a.x = 26.0f; a.y = y + br_rnd(1u, (uint32_t)i);
         b.x = 120.0f; b.y = y + 1.2f * br_rnd(2u, (uint32_t)i);
@@ -589,13 +663,13 @@ static void br_wall(void)                /* tiles, by hand: no line is quite str
         br_line(a, b, 1.0f, 0.8f);
     }
     for (i = 0; i <= 11; i++) {
-        a.x = 26.0f + 17.1f * (float)i; a.y = -2.0f;
+        a.x = 26.0f + 17.1f * (float)i; a.y = br_ceil - 2.0f;
         b.x = a.x + 1.3f * br_rnd(4u, (uint32_t)i); b.y = 160.0f;
         br_line(a, b, 0.9f, 0.9f);
     }
     for (i = 0; i < 2; i++) {
         a.x = b.x = i ? 14.0f : 3.0f;
-        a.y = -2.0f; b.y = 180.0f;
+        a.y = br_ceil - 2.0f; b.y = 180.0f;
         br_line(a, b, 0.9f, 0.9f);
         a.x = b.x = 240.0f - a.x;
         br_line(a, b, 0.9f, 0.9f);
@@ -612,7 +686,7 @@ static void br_wall(void)                /* tiles, by hand: no line is quite str
 }
 
 /* the sixteen things, over their keys. How low each one hangs: a longer pipe is a lower one */
-static const uint8_t BR_LOW[SB_KEYS] = { 66, 60, 62, 72, 56, 74, 68, 62, 57, 52, 58, 56, 64, 62, 52, 50 };
+static const uint8_t BR_LOW[BR_KEYS] = { 66, 60, 62, 72, 56, 74, 68, 62, 57, 52, 58, 56, 64, 62, 52, 50 };
 
 static void br_rect(float x0, float y0, float x1, float y1, float w)
 {
@@ -632,27 +706,27 @@ static void br_thing(int k, float g, uint32_t t)
     br_pt a, b;
     br_pen = 180 + (int32_t)(75.0f * g);
     br_hot = (int32_t)(255.0f * g);
-    if (sb_kind(k) == SB_PIPE) {         /* a string of a pipe: it stands still at its brackets */
+    if (BR_KIND[k] == BR_PIPE) {         /* a string of a pipe: it stands still at its brackets */
         float turn = p_sin(t * (900001u + 70000u * (uint32_t)k) * 97u);
         uint32_t per = (uint32_t)((float)(k & 1 ? 3 : 2) * 2147483648.0f / low);
         float l0 = 0.0f, l1;
-        br_rect(x - 3.5f, -4.0f, x + 3.5f, low, 0.1f);
-        for (y = 0.0f; y < low; y += 4.0f) {
+        br_rect(x - 3.5f, br_ceil - 4.0f, x + 3.5f, low, 0.1f);
+        for (y = br_ceil; y < low; y += 4.0f) {
             float y1 = y + 4.0f > low ? low : y + 4.0f;
-            l1 = sw * turn * p_sin((uint32_t)y1 * per);
+            l1 = sw * turn * p_sin((uint32_t)(int32_t)y1 * per);
             a.x = x - 3.2f + l0; a.y = y; b.x = x - 3.2f + l1; b.y = y1;
             br_line(a, b, w, w);
             a.x += 6.4f; b.x += 6.4f;
             br_line(a, b, w, w);
             l0 = l1;
         }
-        for (i = 1; i <= (k & 1 ? 3 : 2); i++) {
+        for (i = 1 + (int)(br_ceil * (k & 1 ? 3.0f : 2.0f) / low); i <= (k & 1 ? 3 : 2); i++) {
             y = low * (float)i / (float)(k & 1 ? 3 : 2);
             br_rect(x - 5.0f, y - 3.5f, x + 5.0f, y, 1.1f);
         }
-    } else if (sb_kind(k) == SB_DUCT) {
+    } else if (BR_KIND[k] == BR_DUCT) {
         x += dx;
-        for (y = -6.0f; y < low; y += 18.0f) {
+        for (y = -6.0f + 18.0f * (float)(int)(br_ceil * (1.0f / 18.0f)); y < low; y += 18.0f) {
             float y1 = y + 17.0f > low ? low : y + 17.0f;
             br_rect(x - 6.0f - 0.3f * br_abs(dx), y, x + 6.0f + 0.3f * br_abs(dx), y1, w);
             a.x = x - 4.0f; a.y = y + 3.5f; b.x = x - 3.4f; b.y = y + 3.5f;
@@ -661,7 +735,7 @@ static void br_thing(int k, float g, uint32_t t)
             br_line(a, b, 1.0f, 1.0f);
         }
     } else {                             /* a sheet on two screws, with its slats */
-        a.x = x - 4.0f; a.y = -2.0f; b.x = x - 4.0f + dx; b.y = 22.0f;
+        a.x = x - 4.0f; a.y = br_ceil - 2.0f; b.x = x - 4.0f + dx; b.y = 22.0f;
         br_line(a, b, 1.0f, 1.0f);
         a.x += 8.0f; b.x += 8.0f;
         br_line(a, b, 1.0f, 1.0f);
@@ -746,7 +820,7 @@ static void br_init(void)                /* where each one's hand would go first
 /* what the sounds did since the last frame */
 static void br_listen(const br_see *s, uint32_t t)
 {
-    static const uint8_t WHO[SB_KEYS] = { 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3 };
+    static const uint8_t WHO[BR_KEYS] = { 0, 0, 0, 0, 0, 1, 1, 1, 1, 1, 2, 2, 2, 3, 3, 3 };
     float dt = (float)(int32_t)(t - br.clock) * 0.001f, ring = 0.0f, fall;
     int k, i;
     dt = p_clamp(dt, 0.0f, 0.1f);
@@ -780,7 +854,7 @@ static void br_listen(const br_see *s, uint32_t t)
         br.reach[i] *= fall;
         br.wake[i] += ((s->cut && s->heat * 4.6f > (float)((i + 3) % 4) + 0.5f ? 1.0f : 0.0f) - br.wake[i]) * p_clamp(6.0f * dt, 0.0f, 1.0f);
     }
-    for (k = 0; k < SB_KEYS; k++) {
+    for (k = 0; k < BR_KEYS; k++) {
         i = WHO[k];
         if (s->g[k] > br.was[k] + 0.06f || (s->g[k] > 0.25f && br.key[i] == k))
             if (s->g[k] >= br.reach[i] || br.key[i] == k) {
@@ -858,11 +932,44 @@ static void br_near_row(const br_see *s, uint32_t t)
     br_nape(206.0f + 2.4f * sway, 138.0f - up + nod, 0.98f, 0.02f * sway, 4200u);
 }
 
+/* a door in the wall, on the right: what light there is outside, and they sit against it */
+static void br_door(float open)
+{
+    float x = 236.0f - 92.0f * open, y = 38.0f;
+    br_pt a, b;
+    if (open < 0.03f)
+        return;
+    br_p[0].x = x; br_p[0].y = y; br_p[1].x = 241.0f; br_p[1].y = y - 3.0f; br_p[2].x = 241.0f; br_p[2].y = 160.0f; br_p[3].x = x; br_p[3].y = 160.0f;
+    br_n = 4;
+    br_fill((int32_t)(70.0f + 60.0f * open) | (int32_t)(40.0f + 70.0f * open) << 8);
+    a.x = b.x = x; a.y = y; b.y = 160.0f;
+    br_line(a, b, 2.0f, 2.0f);
+    b.x = 241.0f; b.y = y - 3.0f;
+    br_line(a, b, 2.0f, 2.0f);
+}
+
+/* it runs down them and off them: slowly, then all at once */
+static void br_sweat(uint32_t t, float much)
+{
+    int i, n = (int)(40.0f * much + 0.5f);
+    br_hot = 110;
+    for (i = 0; i < n; i++) {
+        uint32_t per = 2600u + (br_hash(600u, (uint32_t)i) & 2047u), at = t + (br_hash(601u, (uint32_t)i) & 8191u), turn = at / per;
+        float u = (float)(at % per) / (float)per, l = 3.0f + 9.0f * u * much;
+        br_pt a, b;
+        a.x = b.x = 120.0f + 116.0f * br_rnd(602u + (uint32_t)i, turn);
+        b.y = 120.0f + 50.0f * br_rnd(603u + (uint32_t)i, turn) + 24.0f * u + 110.0f * u * u * u;
+        a.y = b.y - l;
+        br_line(a, b, 0.5f, 2.2f);
+    }
+    br_hot = 0;
+}
+
 /* a bucket and its ladle, on the near bench */
 static void br_bucket(void)
 {
     static const int8_t PAIL[] = { -13,-12, -11,10, 0,13, 11,10, 13,-12, 0,-9 };
-    static const int8_t RIM[] = { -13,-12, 0,-16, 13,-12, 0,-9 };
+    static const int8_t BRIM[] = { -13,-12, 0,-16, 13,-12, 0,-9 };
     static const int8_t LADLE[] = { 3,-12, 9,-24, 17,-35 };
     br_xf f = br_put(26.0f, 206.0f, 1.0f, 0.0f);
     int i;
@@ -870,22 +977,33 @@ static void br_bucket(void)
     for (i = -2; i <= 2; i++)
         br_seg(&f, 5.0f * (float)i, -10.0f + 0.5f * (float)(i * i), 4.3f * (float)i, 11.0f, 0.8f);
     br_seg(&f, -12.0f, 0.0f, 12.0f, 1.0f, 1.8f);
-    br_shape(&f, RIM, N2(RIM), 1.2f, 5001u);
+    br_shape(&f, BRIM, N2(BRIM), 1.2f, 5001u);
     br_open(&f, LADLE, N2(LADLE), 2.2f, 5002u);
 }
 
-static void br_draw(const br_see *s, uint32_t t, int32_t h)
+/* how lit each of the sixteen's columns is, 0..256, and one past either end: by the lamp, and by what rings over it */
+static void br_light(const br_see *s, float *col)
 {
-    float dark = s->cut ? 0.40f + 0.25f * s->heat : 0.74f + 0.26f * p_clamp(s->lamp, 0.0f, 1.0f), col[SB_KEYS + 2];
-    uint16_t lit[240];
-    int32_t x, y, k, r = s->ink >> 11, g = s->ink >> 5 & 63, b = s->ink & 31;
-    br_h = h;
-    br_y0 = h >= 200 ? (240 - h) / 2 : h >= 150 ? 22 : 40;
-    br_listen(s, t);
-    cv_begin(240, (uint32_t)h, 0);
+    float dark = s->cut ? 0.40f + 0.25f * s->heat : 0.74f + 0.26f * p_clamp(s->lamp, 0.0f, 1.0f);
+    int k, i;
+    for (k = 0; k < BR_KEYS; k++) {
+        float v = 0.0f;
+        for (i = 0; i < BR_KEYS; i++)
+            v += s->g[i] / (1.0f + 0.9f * (float)((i - k) * (i - k)));
+        col[k + 1] = 256.0f * p_clamp(dark + 0.6f * v, 0.0f, 1.0f);
+    }
+    col[0] = col[1];
+    col[BR_KEYS + 1] = col[BR_KEYS];
+}
+
+static void br_all(const br_see *s, uint32_t t)     /* the room and who is in it, back to front */
+{
+    int k;
     br_wall();
-    for (k = 0; k < SB_KEYS; k++)
-        br_thing(k, s->g[k], t);
+    br_door(s->door);
+    for (k = 0; k < BR_KEYS; k++)
+        if (s->things >> k & 1u)
+            br_thing(k, s->g[k], t);
     br_bench(158.0f, -4.0f, 244.0f, 12.0f, 3, 71u);
     br_far_row(s, t);
     br_bench(218.0f, -4.0f, 244.0f, 10.0f, 2, 72u);
@@ -896,17 +1014,30 @@ static void br_draw(const br_see *s, uint32_t t, int32_t h)
         a.x = c.x = (float)br.dx; a.y = br.dy - 6.0f; c.y = br.dy;
         br_line(a, c, 0.6f, 3.0f);
     }
+    br_sweat(t, s->sweat);
     br_steam(t, 0.12f + 0.75f * s->drone * (s->cut ? 0.0f : 1.0f) + 0.45f * (s->cut ? s->heat : 0.0f) + 1.2f * br.steam);
-    /* the ink, as it is lit: by the lamp, and by what rings over it */
-    for (k = 0; k < SB_KEYS; k++) {
-        float v = 0.0f;
-        int i;
-        for (i = 0; i < SB_KEYS; i++)
-            v += s->g[i] / (1.0f + 0.9f * (float)((i - k) * (i - k)));
-        col[k + 1] = 256.0f * p_clamp(dark + 0.6f * v, 0.0f, 1.0f);
-    }
-    col[0] = col[1];
-    col[SB_KEYS + 1] = col[SB_KEYS];
+}
+
+#ifdef BR_LIST
+static int br_tell(const br_see *s, uint32_t t, float ceil)     /* into br_list; how many floats of it */
+{
+    br_listed = 0;
+    br_ceil = ceil;
+    br_light(s, br_lit);
+    br_all(s, t);
+    return br_listed;
+}
+#else
+/* the room's rows from y0 on, into the first h rows of a canvas 240 wide that is all 0 there. (br_listen first, once a frame) */
+static void br_draw(const br_see *s, uint32_t t, int32_t h, int32_t y0)
+{
+    float col[BR_KEYS + 2];
+    uint16_t lit[240];
+    int32_t x, y, k, r = s->ink >> 11, g = s->ink >> 5 & 63, b = s->ink & 31;
+    br_h = h;
+    br_y0 = y0;
+    br_all(s, t);
+    br_light(s, col);
     for (x = 0; x < 240; x++) {
         k = (x + 7) / 15;
         *(volatile uint16_t *)&lit[x] = (uint16_t)br_mix(col[k], col[k + 1], (float)((x + 7) % 15) * (1.0f / 15.0f));
@@ -928,3 +1059,4 @@ static void br_draw(const br_see *s, uint32_t t, int32_t h)
         }
     }
 }
+#endif

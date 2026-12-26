@@ -27,7 +27,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     LEVEL_("voice.level", "HOW LOUD THE VOICE IS"), LEVEL_("metal.level", "HOW LOUD THE METAL IS"), LEVEL_("air.level", "HOW LOUD THE LONG SOUND IS"),
 };
 
-const uint8_t TN_RATE[TN_RATES] = { 1, 2, 3, 4, 6, 8, 16, 32, 64, 128 };
+const uint16_t TN_RATE[TN_RATES] = { 1, 2, 3, 4, 6, 8, 16, 32, 64, 128, 416, 544, 640, 896 };   /* (the last four are SINE WALL's: 26, 34, 40 and 56 bars) */
 const tn_env_preset TN_ENV[TN_ENVS] = {
     { "AS MADE", "THE SOUND'S OWN SHAPE, NOTHING OVER IT", { 0, 0, 20, 100 } }, { "PLUCK", "THE FRONT OF IT, THEN GONE", { 0, 10, 180, 0 } },
     { "CHOP", "A SHORT PIECE, CUT OFF", { 0, 55, 30, 0 } }, { "GATED", "FULL, THEN A DOOR SHUTS", { 2, 120, 20, 0 } },
@@ -39,6 +39,7 @@ const tn_lfo_preset TN_LFO[TN_LFOS] = {
     { "BREATH", "IN AND OUT, TWO BARS LONG", 7, 40, SH_SINE }, { "SHIVER", "QUICK, TWICE A STEP PAIR", 1, 35, SH_SINE },
     { "STAIRS", "ANOTHER PLACE EVERY BEAT", 3, 50, SH_STEPS }, { "PUMP", "FULL ON THE BEAT, THEN IT SAGS", 3, 60, SH_FALLS },
     { "DRUNK", "IT WANDERS, AND NEVER TWICE THE SAME", 5, 45, SH_WANDERS }, { "LIMP", "ON FOR THREE, OFF FOR THREE", 4, 50, SH_SQUARE },
+    { "FLOOD", "GONE, THEN ALL OF IT, OVER FORTY BARS", 12, 100, SH_FLOODS },
 };
 const char *const TN_HOLD[TN_HOLDS] = { "NO KICK", "ONLY KICK", "LID DOWN", "WASH", "STUTTER", "STUTTER 4", "BONES", "THROW" };
 const char *const TN_HOLD_SAY[TN_HOLDS] = {
@@ -76,11 +77,11 @@ static int voice_of(const tn_sound *s) { return K_CUT[s->cut].voice; }
 
 /* ------------------------------------------------------ THUMP and SMEAR --- */
 /* the floor is THUMP's kick (parts/k_kick.h): the kit's to the bit, and SIMMER with all lf1m gave it, its own rumble too */
-static void simmer(const float *v, kx_vals *o, int is)
+static void simmer(const float *v, kx_vals *o, int is, float ms)
 {
     o->top = v[KK_TOP]; o->rest = 0.1f * v[KK_REST]; o->drop = v[KK_DROP]; o->hold = v[KK_HOLD]; o->length = v[KK_LENGTH];
     o->click = v[KK_CLICK]; o->click_at = v[KK_TONE]; o->drive = 0.1f * v[KK_DRIVE];
-    o->click_ms = 3.0f;
+    o->click_ms = ms;
     o->square = o->fold = o->growl = o->skin = o->shape = o->drift = 0.0f;
     o->bend = is ? 0.4f : 0.0f;
     o->glue = is ? 0.6f : 0.0f;
@@ -97,6 +98,7 @@ static void floor_is(sk_core *c)         /* another kick starts from nothing: be
         c->kick.last = c->kick.rest = c->kick.c = 0.0f;
     }
 }
+static float click_ms(const sk_core *c) { return c->hand.name / TN_TAKES == TN_WALL ? 5.0f : 3.0f; }   /* SINE WALL's kick has a longer one: "the clicky kick" */
 static void floor_strike(void *st, const float *v, const k_env *e, const k_hit *h)
 {
     static const float RUM[K_PROPS] = { [KU_LENGTH] = 100.0f };
@@ -104,7 +106,7 @@ static void floor_strike(void *st, const float *v, const k_env *e, const k_hit *
     k_hit far = *h;
     kx_vals x;
     floor_is(c);
-    simmer(v, &x, is_simmer(c->b.lane[0].cut));
+    simmer(v, &x, is_simmer(c->b.lane[0].cut), click_ms(c));
     kx_strike(&c->kick, &x, h->vel);
     far.len = 8.0f * P_SR;
     if (is_simmer(c->b.lane[0].cut))
@@ -118,7 +120,7 @@ static int floor_run(void *st, const float *v, const k_env *e, float *l, float *
     int heard;
     (void)e;
     floor_is(c);
-    simmer(v, &x, is_simmer(c->kick_is));
+    simmer(v, &x, is_simmer(c->kick_is), click_ms(c));
     heard = kx_run(&c->kick, &x, l, n, 0u);
     for (i = 0; i < n; i++)
         r[i] = l[i];
@@ -200,10 +202,16 @@ static void cut_in(tn_sound *s, int cut)
         s->v[i] = K_CUT[cut].v[i];
 }
 
-static void line_in(tn_sound *s, const tn_line *q)
+static void line_in(tn_sound *s, const tn_line *q)   /* (its sound is one of the kit's cuts, or one of TENEMENT's own) */
 {
     int i = k_cut_at(q->cut), j = k_phrase_at(q->phrase), r;
     cut_in(s, i < 0 ? 0 : i);
+    for (r = 0; i < 0 && r < TN_BENDS; r++)
+        if (k_same(TN_BEND[r].name, q->cut)) {
+            cut_in(s, TN_BEND[r].o.cut);
+            for (i = 0; i < K_PROPS; i++)
+                s->v[i] = TN_BEND[r].o.v[i];
+        }
     s->phrase = (int16_t)(j < 0 ? 0 : j);
     for (i = 0; i < 2; i++) {
         int by = i ? q->len : q->tone;
@@ -220,6 +228,30 @@ static void line_in(tn_sound *s, const tn_line *q)
     s->add = s->off = 0;
 }
 
+static const tn_flood *flood_of(int name, int lane)
+{
+    uint32_t i;
+    for (i = 0; i < sizeof FLOOD / sizeof FLOOD[0]; i++)
+        if (FLOOD[i].name == name && FLOOD[i].lane == lane)
+            return &FLOOD[i];
+    return 0;
+}
+static void flood_on(tn_sound *s, const tn_flood *f)
+{
+    const k_phrase *q = &K_PHRASE[s->phrase];
+    int i, n = k_length(q);
+    if (f->bars) {
+        for (i = 0; i < TN_RATES && TN_RATE[i] != 16 * f->bars; i++) { }
+        s->lfo.rate = (int16_t)i; s->lfo.depth = f->deep; s->lfo.shape = SH_FLOODS; s->lfo.to = TO_LEVEL;
+    }
+    s->loop = f->loop;
+    for (i = 0; f->cols && i < 16; i++) {
+        int has = i < n && k_is_hit(q->grid[i]), is = f->cols >> i & 1;
+        s->add |= is && !has ? 1u << i : 0u;
+        s->off |= has && !is ? 1u << i : 0u;
+    }
+}
+
 void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came)
 {
     const tn_room *r = &ROOM[lim(name / TN_TAKES, 0, TN_SCENES - 1)];
@@ -231,7 +263,12 @@ void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came)
         return;
     }
     for (l = 0; l < KL_N; l++)
+    {
+        const tn_flood *f = flood_of(name, l);
         line_in(&t->s[l], &q->s[l]);
+        if (f)
+            flood_on(&t->s[l], f);
+    }
     for (l = 0; l < 4; l++)
         t->big[l] = START[name][l];
     t->bpm = r->bpm; t->key = q->key; t->swing = q->swing; t->room = q->room; t->echo = q->echo; t->lid = q->lid; t->ring = q->ring;
@@ -344,6 +381,9 @@ const tn_bend TN_BEND[TN_BENDS] = {
     { "SWALLOW", { 36, { 12, 220, 55, 200, 340, 60, 20, 30 } } },   /* bends WET DOT */
     { "FAR SHEET", { 42, { 16, 500, 260, -5, 120, 110, 30, 80 } } },   /* bends BIG DUCT */
     { "COIN", { 43, { 3, 3400, 90, 12, 10, 30, 30, 90 } } },   /* bends SPRINKLER */
+    { "FIRST KICK", { 0, { 64, 460, 400, 0, 400, 45, 2000, 10 } } },   /* these three: SINE WALL's, as the toy has them */
+    { "BARE BUZZ", { 44, { 12, 271, 90, 1, 150, 9000, 0, 80 } } },
+    { "FULL WALL", { 46, { 2800, 11, 20, 100, 0, 0, 0, 30 } } },
     { "COLD ROOM", { 49, { 12, 5, 340, 22, 1800, 2600, 60, 140 } } },   /* bends BOWED */
 };
 
@@ -476,12 +516,20 @@ static void round_of(sk_core *c, int l)  /* a new round of leaning */
 }
 
 static const uint8_t PAIR[KL_N] = { 0, 0, KL_AIR, KL_METAL, KL_VOICE, KL_DUST };   /* who sits in the same part of the spectrum: 0 nobody */
+/* a sound that FLOODS comes and goes by itself, all the way: the weather leaves it alone */
+static int floods(const sk_core *c, int l) { const tn_sound *s = tn_heard(c, l); return s->lfo.shape == SH_FLOODS && s->lfo.depth >= 50 && prop_of(voice_of(s), s->lfo.to) < 0; }
+int tn_ebbs(const sk_core *c, int l) { return floods(c, l) && c->alone != l + 1 && c->sea[l] < 0.06f; }   /* and is out just now */
+static void flood_in(sk_core *c, int l, float under)   /* a hand wants it: it is on its way in, and nearly there */
+{
+    if (c->sea[l] < under)
+        c->flood[l] = c->b.step - (uint32_t)(0.35f * (float)TN_RATE[tn_heard(c, l)->lfo.rate]);
+}
 static int heard(const sk_core *c, int l) { return (c->d[l].on || c->d[l].wants) && !(c->mute >> l & 1); }
 static void hold_on(sk_core *c)          /* GENERATIVE: one sound that stays while the others move over it. The low one, if it plays */
 {
     static const uint8_t FIRST[5] = { KL_LOW, KL_VOICE, KL_AIR, KL_DUST, KL_METAL };
     int i;
-    for (i = 0; i < 4 && !c->d[FIRST[i]].on; i++) { }
+    for (i = 0; i < 4 && (!c->d[FIRST[i]].on || floods(c, FIRST[i])); i++) { }
     c->anchor = FIRST[i];
     c->less = c->rest = c->rounds = c->backs = 0;
 }
@@ -564,7 +612,13 @@ static void fetch(sk_core *c, int l)     /* another sound for that place, from w
     round_of(c, l);
 }
 
-static int playing(const sk_core *c) { int l, n = 0; for (l = 1; l < KL_N; l++) n += heard(c, l); return n; }
+static int playing(const sk_core *c)     /* (two that flood count as one: they are hardly ever both there) */
+{
+    int l, n = 0;
+    for (l = 1; l < KL_N; l++)
+        n += heard(c, l) ? floods(c, l) ? 1 : 2 : 0;
+    return (n + 1) / 2;
+}
 
 /* who goes: whoever has been here longest, sooner one that shares its place; not the one that holds still, unless it is the last. 0: nobody */
 static int goes(sk_core *c)
@@ -572,7 +626,7 @@ static int goes(sk_core *c)
     int l, who = 0, n = playing(c);
     float most = -9.0f, w;
     for (l = 1; l < KL_N; l++) {
-        if (!heard(c, l) || (l == c->anchor && n > 1))
+        if (!heard(c, l) || floods(c, l) || (l == c->anchor && n > 1))
             continue;
         w = 2.0f * (float)c->d[l].since + (PAIR[l] && heard(c, PAIR[l]) ? 5.0f : 0.0f) + 2.0f * p_rndf(&c->dice);
         if (w > most) { most = w; who = l; }
@@ -584,7 +638,7 @@ static int comes(sk_core *c)             /* who comes: whoever has been away lon
     int l, who = 0;
     float most = -99.0f, w;
     for (l = 1; l < KL_N; l++) {
-        if (c->d[l].on || c->d[l].wants || c->mute >> l & 1)
+        if (c->d[l].on || c->d[l].wants || c->mute >> l & 1 || floods(c, l))
             continue;
         w = 2.0f * (float)c->d[l].since - (PAIR[l] && heard(c, PAIR[l]) ? 7.0f : 0.0f) + 2.0f * p_rndf(&c->dice);
         if (w > most) { most = w; who = l; }
@@ -756,6 +810,8 @@ static void bring(sk_core *c, int l)     /* a hand wants it: now */
 {
     if (!c->d[l].on)                     /* (one that was still leaving, to come back as another, stays) */
         play(c, l, 1);
+    if (floods(c, l))
+        flood_in(c, l, 0.5f);
     c->d[l].dial = 0;
     c->d[l].kept = 1;
     c->d[l].in = 1.0f;
@@ -803,6 +859,11 @@ static void land(sk_core *c, int name)   /* a take, now */
     for (i = 0; i < 4; i++)              /* its dials are where it has them; one that goes round, or is under a finger that records, goes on */
         if (!((c->looped | (TN_STATE[c->state].moves & MV_TAPE ? c->touched : 0)) >> i & 1))
             c->p[i] = c->hand.big[i];
+    for (i = 0; i < KL_N; i++) {         /* each flood from its own start: out, and in after so many bars. (The hum: nearly in already) */
+        const tn_flood *f = flood_of(name & 63, i);
+        c->flood[i] = c->b.step + (f ? 16u * f->after : 0u) - (uint32_t)((i == KL_LOW ? 0.4f : 0.1125f) * (float)TN_RATE[c->hand.s[i].lfo.rate]);
+        c->sea[i] = 1.0f;
+    }
     calm(c, 1);
 }
 
@@ -884,6 +945,8 @@ void tn_do(sk_core *c, int what, int a, int b)
             b = i < 0 ? TO_LEVEL : to_of(voice_of(s), i);
         }
         *field(s, a) = (int16_t)b;
+        if (a >= F_RATE && a <= F_TO)
+            flood_in(c, c->picked, 2.0f);
         break;
     case O_CUT:
         enter(c, EV_TURN);
@@ -911,6 +974,7 @@ void tn_do(sk_core *c, int what, int a, int b)
             const tn_lfo_preset *w = &TN_LFO[lim(a, 0, TN_LFOS - 1)];
             s->lfo.rate = w->rate; s->lfo.depth = w->depth; s->lfo.shape = w->shape;
         }
+        flood_in(c, c->picked, 2.0f);
         break;
     case O_PHRASE:
         enter(c, EV_TURN);
@@ -939,7 +1003,7 @@ void tn_do(sk_core *c, int what, int a, int b)
     case O_MUTE:
         a = lim(a, 0, KL_N - 1);
         if (!c->alone) {
-            if (c->mute >> a & 1 || !tn_plays(c, a)) {   /* it was off, or it waits: here it is */
+            if (c->mute >> a & 1 || !tn_plays(c, a) || tn_ebbs(c, a)) {   /* it was off, or it waits: here it is */
                 c->mute &= (uint8_t)~(1u << a);
                 bring(c, a);
             } else
@@ -1031,6 +1095,7 @@ static float wave(int shape, float at, uint32_t lap, int l)   /* -1 .. 1; at: wh
         a = 2.0f * k_hash(lap, (uint32_t)l, 71u) - 1.0f;
         b = 2.0f * k_hash(lap + 1u, (uint32_t)l, 71u) - 1.0f;
         return a + (b - a) * at * at * (3.0f - 2.0f * at);
+    case SH_FLOODS: return 2.0f * p_clamp((0.38f - 0.5f * p_sin((uint32_t)(at * 4294900000.0f) + 0x40000000u)) * 1.25f, 0.0f, 1.0f) - 1.0f;   /* SINE WALL's: gone a fifth of the time, all there another fifth */
     default: return p_sin((uint32_t)(at * 4294900000.0f));
     }
 }
@@ -1040,11 +1105,19 @@ static float wave(int shape, float at, uint32_t lap, int l)   /* -1 .. 1; at: wh
  * to half a bar. So there it is where it will be for the next hit; and where a lap has fewer than three hits in it, it counts hits, not 16ths */
 static float lfo_now(sk_core *c, const tn_sound *s, int l)   /* as deep as its DEPTH */
 {
-    static const float LAP[TN_RATES] = { 2.2f, 2.6f, 3.1f, 3.6f, 4.3f, 5.2f, 6.4f, 8.3f, 11.4f, 15.7f };   /* hits; (none a whole number: no hit is twice in one place) */
+    static const float LAP[TN_RATES] = { 2.2f, 2.6f, 3.1f, 3.6f, 4.3f, 5.2f, 6.4f, 8.3f, 11.4f, 15.7f, 26.3f, 34.6f, 40.7f, 56.4f };   /* hits; (none a whole number: no hit is twice in one place) */
     const tn_lfo *w = &s->lfo;
     uint32_t n = TN_RATE[w->rate], step = c->b.step, hits = c->b.lane[l].hits, lap;
     float len = P_SR * 15.0f / c->b.bpm, deep = 0.01f * (float)w->depth, at;
     int i, many = 0;
+    if (w->shape == SH_FLOODS && prop_of(voice_of(s), w->to) < 0) {   /* a sound that comes and goes: from its own start: how far off that is says where it is */
+        uint32_t on = step - c->flood[l];
+        on = on >> 31 ? 0u : on;
+        c->lfo_at[l] = c->due_at[l] = at = (float)(on % n) / (float)n;
+        c->lfo_lap[l] = c->due_lap[l] = on / n;
+        c->lfo_hits[l] = hits;
+        return c->lfo[l] = c->due_lfo[l] = deep * wave(w->shape, at, on / n, l);
+    }
     if (!tn_by_hits(s)) {
         step = step ? step - 1u : 0u;
         at = c->stopped ? 0.0f : ((float)(step % n) + p_clamp(1.0f - c->b.due / len, 0.0f, 1.0f)) / (float)n;
@@ -1082,6 +1155,7 @@ static float lid_of(float v) { return 130.0f * p_exp2(0.066f * v); }   /* 130 Hz
 /* where CROWD puts hits that nobody wrote, the first ones first: off the beat, and not where the others get theirs */
 static const uint8_t MORE[3][6] = { { 7, 14, 3, 9, 1, 13 }, { 10, 5, 13, 2, 15, 7 }, { 6, 11, 15, 3, 9, 1 } };
 
+static float further(const sk_core *c, int a);
 static void hear(sk_core *c)             /* every TN_CTL samples: the layers, one on the other, into the band */
 {
     static const float UP[KL_N] = { 0.95f, 1.0f, 1.45f, 1.9f, 3.0f, 0.85f };
@@ -1089,7 +1163,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     static const uint8_t BUSY[4] = { KL_DUST, KL_VOICE, KL_METAL, KL_LOW };
     k_band *b = &c->b;
     float aim[A_N], crowd, melt, sink, far, heavy;
-    float *h = c->hold, room, lid, plain;
+    float *h = c->hold, room, lid, plain, sea, fall;
     int l, i, busy, mine = c->picked;
     for (l = 0; l < A_N; l++)            /* the four dials: each pulls its own way at what all six have */
         for (i = 0, aim[l] = 0.0f; i < 4; i++) {
@@ -1127,10 +1201,23 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         if (n->next != s->cut || n->next_phrase != s->phrase)
             k_band_put(b, l, s->cut, s->phrase);
         lfo = lfo_now(c, s, l);
+        sea = 1.0f;
+        if (floods(c, l)) {              /* how far in it is: a dial about it, and HOW MANY, bring it in before its time, or keep it out. Alone, it is all there */
+            const tn_flood *f = d->has ? 0 : flood_of(c->hand.name, l);
+            sea = 0.5f + 0.5f * lfo + (l >= KL_DUST ? 1.4f * further(c, A_DUST + l - KL_DUST) : 0.0f) + (tn_mode(c) == M_GEN && l > KL_LOW ? 0.2f * (float)(c->p[P_FULL] - SK_PAR[P_FULL].def) : 0.0f);
+            sea = c->alone == l + 1 ? 1.0f : p_clamp(sea, 0.0f, 1.0f);
+            fall = f && f->fall && b->step >> 6 & 1u ? -5.0f : 0.0f;   /* (the buzz: four bars here, four a fourth down) */
+            lfo = 2.0f * sea - 1.0f;
+        } else
+            fall = 0.0f;
+        c->sea[l] = sea;
         /* the four dials, on what every voice has: a tone, a push, a length. (The kick keeps most of its edge: under water its DROP was not heard) */
         oct[TO_TONE] = -1.5f * sink * (l ? 1.0f : 0.3f) - 0.4f * (far > 0.0f ? far : 0.0f) + (to == TO_TONE ? 2.2f * lfo : 0.0f);
         oct[TO_PUSH] = 0.5f * sink + 1.3f * aim[A_PUSH] + (to == TO_PUSH ? 1.8f * lfo : 0.0f);
         oct[TO_LENGTH] = (l ? 1.7f : 0.9f) * melt + (l == KL_VOICE || l == KL_METAL ? 1.3f * aim[A_RING] : 0.0f) + (to == TO_LENGTH ? 1.8f * lfo : 0.0f);
+        if (k->voice == KV_WALL)         /* noise that floods opens as it comes, 600 HZ and up */
+            oct[TO_TONE] -= 2.2f * (1.0f - sea);
+        st = fall;
         if (to == TO_PITCH)
             st = 12.0f * lfo;
         if (l && aim[A_WARP] > 0.0f)     /* each at its own pace, some two seconds round */
@@ -1183,6 +1270,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         /* its pattern */
         less = crowd < 0.0f ? -crowd * (l == KL_LOW ? 0.55f : l && l < KL_AIR ? 0.8f : 0.0f) : l >= KL_DUST && l < KL_AIR && l != busy ? 0.6f * crowd : 0.0f;
         less = 1.0f - (1.0f - less) * (1.0f - 0.01f * (float)s->trim) * (1.0f - (l ? 0.72f : 0.5f) * (h[6] > 0.5f ? 1.0f : 0.0f));
+        if (sea < 1.0f && (l == KL_DUST || l == KL_METAL))   /* column by column: the ones that come first are the last to go */
+            less = 1.0f - (1.0f - less) * sea;
         n->how.trim = less;
         n->how.turn = s->turn;
         n->how.loop = s->loop;
@@ -1208,7 +1297,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         if (n->next == n->cut)
             n->gain = k_gain(0.1f * db) * (l ? 1.6f : 1.3f);
         lev = UP[l] * level_of((float)s->level) * (c->alone == l + 1 ? 1.0f : p_sqrt(d->in));   /* (alone, it is there even if the weather had it out) */
-        if (to == TO_LEVEL && tn_by_hits(s))
+        if (to == TO_LEVEL && tn_by_hits(s) && s->lfo.shape != SH_FLOODS)
             lfo = c->lfo[l];             /* (heard all through the hit: what this one got, not what is due the next) */
         if (to == TO_LEVEL)
             lev *= l ? p_clamp(1.0f + lfo, 0.0f, 2.0f) : p_clamp(1.0f + 0.8f * lfo, 0.0f, 1.4f);
@@ -1337,7 +1426,7 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
         }
         if (q->mode == M_GEN) {
             x = 0.5f - 0.5f * p_sin((uint32_t)(d->turn * 4294900000.0f) + 0x40000000u);   /* out, and back */
-            x *= 0.01f * (float)c->p[P_LEAN] * (l && l != c->anchor ? 1.0f : 0.0f);   /* (the floor and the one that holds still are as they were written) */
+            x *= 0.01f * (float)c->p[P_LEAN] * (l && l != c->anchor && !(floods(c, l) && l != KL_METAL && l != KL_VOICE) ? 1.0f : 0.0f);   /* (the floor and the one that holds still are as they were written) */
             d->lean += 0.02f * (x - d->lean);
         }
     }

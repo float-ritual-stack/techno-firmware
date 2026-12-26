@@ -1,10 +1,10 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* TENEMENT's app. The mode is always on top, in its own colour, with the state it is in; modes.h has the machine.
- *   HOLD SEL, TAP HOME   the next mode (or hold SEL and turn SELECT).  SEL alone: how loud
+ *   HOME, FROM HOME      the next mode (or hold SEL and turn SELECT).  SEL: how loud; again and again: where it has been, the keys
  *   PRESET, ALGO         the scene, and the take in it. On a page about one sound they are that page's: the kind, and the preset in it.
  *                        Hold SEL there and they are the scene's again
  *   SELECT               NOODLE: which sound.  The others: the next page
- *   HOME                 the mode's own screen; again: where it has been; again: the keys
+ *   HOME                 the mode's own screen; from there: the next mode
  *                        HOLD it: just the picture. Every knob and key still plays; HOME again, or a button with a page of its own, ends it
  *   EDIT ENV LFO SEQ     one sound's voice, envelope, LFO, pattern: NOODLE.  FX room and lid.  GLO time
  *   BLACK 1-6            a sound off and on; in NOODLE: that sound in hand.  7 all back.  8 off, 9 solo (the one in hand)
@@ -85,8 +85,8 @@ static const char *const FSAY[F_N - K_PROPS] = {
     "HOW LONG ONE ROUND IS, ON THE CLOCK", "HOW FAR IT MOVES.  0: NOT AT ALL", "THE WAY IT MOVES", "WHAT IT MOVES: ANY OF ITS OWN DIALS",
     "HOW LOUD THIS SOUND IS", "WHERE IN ITS PATTERN IT STARTS", "GO ROUND AFTER THIS MANY 16THS", "LEAVES THE WEAK HITS OUT" };
 static const char *const ROLE_LABEL[3] = { "TONE", "PUSH", "LENGTH" };
-static const char *const SHAPE[SH_N] = { "SINE", "FALLS", "RISES", "STEPS", "WANDERS", "SQUARE" };
-static const char *const RATE[TN_RATES] = { "1/16", "1/8", "3/16", "1 BEAT", "3/8", "HALF", "1 BAR", "2 BARS", "4 BARS", "8 BARS" };
+static const char *const SHAPE[SH_N] = { "SINE", "FALLS", "RISES", "STEPS", "WANDERS", "SQUARE", "FLOODS" };
+static const char *const RATE[TN_RATES] = { "1/16", "1/8", "3/16", "1 BEAT", "3/8", "HALF", "1 BAR", "2 BARS", "4 BARS", "8 BARS", "26 BARS", "34 BARS", "40 BARS", "56 BARS" };
 static const char *const FROM[3] = { "NOWHERE", "THIS SCENE", "ANYWHERE" };
 static const char *const SPEEDS[3] = { "1/4", "1/2", "1X" };
 static const tn_big *big(int i) { return &TN_BIG[core.hand.name / TN_TAKES][i]; }   /* a big dial, as the scene that plays has it */
@@ -324,7 +324,7 @@ static void note(const char *a, const char *b)
 static const tn_sound *mine(void) { return &core.hand.s[core.picked]; }
 static int engine_of(const tn_sound *s) { return K_CUT[s->cut].voice; }
 static int is_shut(int l) { return core.alone ? core.alone != l + 1 : core.mute >> l & 1; }   /* a hand put it out */
-static int is_away(int l) { return !core.alone && !tn_plays(&core, l); }   /* the take has it, and does not play it now */
+static int is_away(int l) { return !core.alone && (!tn_plays(&core, l) || tn_ebbs(&core, l)); }   /* the take has it, and does not play it now */
 static int is_off(int l) { return is_shut(l) || is_away(l); }
 static int one_sound(int page) { return page == PG_NOO || (page >= PG_VOICE && page <= PG_SEQ); }   /* a page about the one in hand */
 
@@ -750,7 +750,10 @@ static void home_key(int down)
         return;
     if (!down) {
         ui.home_at = 0;
-        go(ui.page == m ? PG_WAS : ui.page == PG_WAS ? PG_KEYS : m);
+        if (ui.page == m)                /* home already: the next mode */
+            event(EV_NEXT);
+        else
+            go(m);
     } else if (since(ui.home_at) > 400) {
         ui.home_at = 0;
         if (ui.page >= PG_WAS)           /* (pages of words: nothing on the knobs) */
@@ -879,8 +882,8 @@ static const char *const BTN_IS[14] = { "SEL", "HOME", "EDIT", "ENV", "LFO", "SE
 static const char *btn_says(int i)
 {
     static const char *const SAYS[14] = { "LEVELS", "SCREEN", "VOICE", "SHAPE", "MOVES", "STEPS", "ROOM", "TIME", "STOP", "LOOP", "UNDO", "FRESH", "THROW", "KEEP" };
-    if (BTN_AT[i] == B_HOME && plat_buttons() >> B_SEL & 1u)
-        return "MODE";
+    if (BTN_AT[i] == B_HOME && !ui.bare && (ui.page == tn_mode(&core) || plat_buttons() >> B_SEL & 1u))
+        return "MODE";                   /* (from home it goes to the next one) */
     return BTN_AT[i] == B_PLAY && core.stopped ? "START" : BTN_AT[i] == B_REC && TN_STATE[core.state].moves & MV_TAPE ? "ROUND" : SAYS[i];
 }
 
@@ -1014,7 +1017,7 @@ static void input(void)
     if ((hit | off) >> B_SEL & 1u)
         ui.redraw = 1;
     if (off >> B_SEL & 1u && !ui.used)
-        go(ui.page == PG_SEL ? PG_SEL2 : PG_SEL);
+        go(ui.page == PG_SEL ? PG_SEL2 : ui.page == PG_SEL2 ? PG_WAS : ui.page == PG_WAS ? PG_KEYS : ui.page == PG_KEYS ? m : PG_SEL);
     save_key((int)(btn >> B_SAVE & 1u));
     home_key((int)(btn >> B_HOME & 1u));
     for (k = 0; k < 16; k++)
@@ -1035,10 +1038,10 @@ static void input(void)
             pick((core.picked + by + KL_N) % KL_N);
             if (!one_sound(ui.page))
                 go(PG_NOO);
-        } else {                         /* this mode's screen, the levels, the room, the time */
-            static const uint8_t ROUND[5] = { 0, PG_SEL, PG_SEL2, PG_FX, PG_GLO };
-            for (k = 4; k > 0 && ROUND[k] != ui.page; k--) { }
-            k = (k + by + 5) % 5;
+        } else {                         /* this mode's screen, the levels, the room, the time, and the two to read */
+            static const uint8_t ROUND[7] = { 0, PG_SEL, PG_SEL2, PG_FX, PG_GLO, PG_WAS, PG_KEYS };
+            for (k = 6; k > 0 && ROUND[k] != ui.page; k--) { }
+            k = (k + by + 7) % 7;
             go(k ? ROUND[k] : m);
         }
     }
@@ -1120,7 +1123,7 @@ static void draw_head(void)
     for (i = 0; i < M_N; i++)            /* four squares: which of the modes it is */
         cv_rect(203 + 8 * i, 5, 6, 6, i == m ? hue(i, 100) : hue(i, 28));
     if (sel) {
-        s = "SEL +  HOME: NEXT MODE   PRESET: SCENE";
+        s = "SELECT: MODE   PRESET: SCENE";
         c = hue(m, 100);
     } else if (ui.note[0]) {
         s = ui.note;
@@ -1130,7 +1133,7 @@ static void draw_head(void)
     else if (ui.page == PG_GLO && plat_cpu_pct())
         put_s(put_n(put_s(t, "CHIP "), (int32_t)plat_cpu_pct(), 0), "% BUSY");
     else if (ui.page == PG_KEYS || ui.page == PG_WAS)
-        s = ui.page == PG_WAS ? "NEWEST FIRST.  HOME: THE KEYS" : "THEY WORK FROM HERE TOO";
+        s = ui.page == PG_WAS ? "NEWEST FIRST.  SEL: THE KEYS" : "THEY WORK FROM HERE TOO";
     else if (core.alone) {               /* it stays on the screen for as long as it is so */
         put_s(put_s(put_s(t, "SOLO: "), LANE[core.alone - 1]), m == M_NOO ? ".  ITS KEY AGAIN: ALL BACK" : ".  A SOUND'S KEY: ALL BACK");
         s = t;
@@ -1148,7 +1151,7 @@ static void draw_head(void)
 static void draw_line(void)              /* under the picture: what is being turned, or what to try */
 {
     static const char *const TRY[NPAGE][2] = {
-        { "KEYS: 1-8 SCENES  9-12 TAKES  13 CHANGE NOW", "HOLD HOME: JUST THE PICTURE" }, { "", "" },
+        { "KEYS: 1-8 SCENES  9-12 TAKES  13 CHANGE NOW", "HOME: NEXT MODE   HOLD IT: JUST THE PICTURE" }, { "", "" },
         { "SELECT: WHICH SOUND   BLACK KEY TWICE: SOLO", "EDIT VOICE  ENV SHAPE  LFO MOVES  SEQ STEPS" }, { "", "" },
         { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" },
         { "PRESET: SHORT OR LONG   ALGO: WHICH", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: WHAT IT MOVES   ALGO: HOW", "SAVE: MAKE THIS ONE OF YOURS" },
@@ -1339,7 +1342,7 @@ static void draw_tab(void)
     }
     cv_text(X0, 163, &FONT_T, ui.turned >= 0 && ui.turned < 4 ? says(ui.turned) : TN_STATE[core.state].say, hue(M_TAB, 100));
     cv_text(X0, 177, &FONT_T, "PRESET: ANOTHER SCENE   ALGO: ITS TAKES", SAND);
-    cv_text(X0, 191, &FONT_T, "HOLD HOME: JUST THE PICTURE", SAND);
+    cv_text(X0, 191, &FONT_T, "HOME: NEXT MODE   HOLD IT: JUST THE PICTURE", SAND);
     cv_blit(0, Y_PIC);
 }
 
@@ -1532,7 +1535,8 @@ static void draw_lfo(void)
         a = 2.0f * k_hash(q, core.picked, 71u) - 1.0f;
         b = 2.0f * k_hash(q + 1u, core.picked, 71u) - 1.0f;
         v = w->shape == SH_FALLS ? 1.0f - 2.0f * u : w->shape == SH_RISES ? 2.0f * u - 1.0f : w->shape == SH_STEPS ? a : w->shape == SH_SQUARE ? (u < 0.5f ? 1.0f : -1.0f) :
-            w->shape == SH_WANDERS ? a + (b - a) * u * u * (3.0f - 2.0f * u) : p_sin((uint32_t)(u * 4294900000.0f));
+            w->shape == SH_WANDERS ? a + (b - a) * u * u * (3.0f - 2.0f * u) : w->shape == SH_FLOODS ? 2.0f * p_clamp((0.38f - 0.5f * p_sin((uint32_t)(u * 4294900000.0f) + 0x40000000u)) * 1.25f, 0.0f, 1.0f) - 1.0f :
+            p_sin((uint32_t)(u * 4294900000.0f));
         y = 74 - (int32_t)(v * (float)amp);
         if (x)
             line(px, py, 6 + x, y, 2, hue(M_NOO, at < 1.0f ? 100 : 40));
@@ -1618,7 +1622,7 @@ static void draw_keys(void)
     for (i = 0; i < 4; i++)
         cv_text(X0, 15 * i, &FONT_XS, SAYS[m][i], PALE);
     cv_text(X0, 62, &FONT_XS, m == M_NOO ? "BLACK 7 ALL BACK   10, 11 MODES" : "BLACK 1-6 OFF, ON.  HOLD: SOLO   7 ALL", PALE);
-    cv_text(X0, 79, &FONT_XS, "HOLD SEL, TAP HOME: NEXT MODE", hue(m, 100));
+    cv_text(X0, 79, &FONT_XS, "HOME, AND HOME AGAIN: NEXT MODE", hue(m, 100));
     for (i = 0; i < 14; i++) {
         int32_t x = X0 + 77 * (i % 3), y = 102 + 15 * (i / 3);
         cv_text(x, y, &FONT_T, BTN_IS[i], SAND);
@@ -1688,6 +1692,7 @@ static void draw_bare(void)
 void app_ui_init(void)
 {
     lcd_fill(0, 0, 240, 240, GROUND);
+    br_init();
     ui.turned = -1;
     ui.mode = tn_mode(&core);
     ui.page = ui.mode;

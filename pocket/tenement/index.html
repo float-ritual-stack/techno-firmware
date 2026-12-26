@@ -586,7 +586,13 @@ const dials4 = new Float32Array(4).fill(.5);
 function place4(now, x, y, w, h, clear) {
   const s = st[S.NAME] >> 2, c = parseInt(kit.sceneHues[s].slice(1), 16);
   for (let k = 0; k < 4; k++) dials4[k] += .3 * (clamp(st[S.DIAL + k] / 100) - dials4[k]);
-  world(g, s, { v: dials4, lit: [0, 1, 2, 3, 4, 5].map((l) => (off(l) ? 0 : clamp(lane(l, L.LIT)) * clamp(2 * lane(l, L.IN)))), step: Math.max(0, st[S.STEP]), now, x, y, w, h, u: U, a: [c >> 16, c >> 8 & 255, c & 255], clear });
+  world(g, s, { v: dials4, lit: [0, 1, 2, 3, 4, 5].map((l) => (off(l) ? 0 : clamp(lane(l, L.LIT)) * clamp(2 * lane(l, L.IN)))), step: Math.max(0, st[S.STEP]), now, x, y, w, h, u: U, a: [c >> 16, c >> 8 & 255, c & 255], clear, fine: ratio, bears });
+}
+function bears(v, lit, now, ceil) {                         // the firmware's own drawing of them, from the silent copy: its lines, not its pixels
+  if (!own) return [[], 0, [0, 0, 0]];
+  const { ex } = own; new Float32Array(ex.memory.buffer, ex.ph_bears_in(), 10).set([...v, ...lit]);
+  const n = ex.ph_bears(off(0) ? 1 : 0, now, ceil), c = ex.ph_bears_ink();
+  return [new Float32Array(ex.memory.buffer, ex.ph_bears_list(), n), n, [c >> 16, c >> 8 & 255, c & 255]];
 }
 function drawTab(now) {
   const top = spots.bands[0].y, hue_ = kit.sceneHues[st[S.NAME] >> 2];

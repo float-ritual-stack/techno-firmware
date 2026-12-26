@@ -30,13 +30,28 @@ const uint8_t TN_HUE[TN_SCENES][3] = { { 255, 176, 84 }, { 236, 236, 230 }, { 25
 #define OA (1 << KL_AIR)
 static const uint8_t OPENS[TN_SCENES][TN_TAKES] = {
     { OL | OV, OD | OV, OL | OD, OV | OA },          /* LOW TIDE */
-    { OL | OV, OL | OD, OV | OA, OL | OM },          /* SINE WALL */
+    { OL | OD | OV | OM | OA, OL | OM | OA, OV | OM | OA, OL | OM | OA },   /* SINE WALL: what FLOODS is out when it opens, and comes by itself */
     { OL | OD, OL | OM, OD | OV, OL | OD | OV },     /* SWEATBOX */
     { OL | OV, OL | OA, OD | OV, OL | OM },          /* PLATTER */
     { OL, OL | OD, OL | OM, OV },                    /* BUNKER */
     { OL | OD, OL | OV, OL | OA, OL | OM },          /* WOE */
     { OD | OV, OV | OA, OA, OL | OD },               /* NOCTURNAL */
     { OD | OV, OD | OM, OD, OL | OV },               /* BASEMENT */
+};
+
+/* SINE WALL is the toy's own way to have less: its sounds are all there, and each is gone and then all there on a long round of its own (an LFO
+ * that FLOODS), over a kick, clicks and a hum that stay. lf1m, 2026-12-26: "get the one in tenant more alinged with what the older one was like".
+ * ONE HEARTBEAT is THE WALL, its columns and its bars (sketches/sinewall/core.c); the other three are pulled out of the same wall.
+ * { the take, whose, its round in bars (0: it stays), how deep, in after so many bars, its columns if not the pattern's own (bit 0: the first),
+ *   round after so many 16ths (0: the pattern's), 1: four bars here and four a fourth down } */
+#define TN_WALL 1
+typedef struct { uint8_t name, lane, bars, deep, after; uint16_t cols; uint8_t loop, fall; } tn_flood;
+static const tn_flood FLOOD[] = {
+    { 4, KL_LOW, 34, 60, 0, 0, 0, 0 }, { 4, KL_DUST, 0, 0, 0, 0x2449, 0, 0 }, { 4, KL_VOICE, 26, 100, 4, 0x000F, 32, 0 },
+    { 4, KL_METAL, 40, 100, 6, 0xA54A, 0, 1 }, { 4, KL_AIR, 56, 100, 14, 0, 0, 0 },
+    { 5, KL_METAL, 26, 100, 3, 0, 0, 0 }, { 5, KL_AIR, 40, 100, 8, 0, 0, 0 },
+    { 6, KL_METAL, 34, 100, 4, 0, 0, 1 }, { 6, KL_AIR, 56, 100, 8, 0, 0, 0 },
+    { 7, KL_METAL, 26, 100, 4, 0, 0, 0 }, { 7, KL_AIR, 34, 100, 8, 0, 0, 0 },
 };
 
 static const tn_room ROOM[TN_SCENES] = {
@@ -57,23 +72,23 @@ static const tn_room ROOM[TN_SCENES] = {
             { "RED LINE", "HALF TIME", 74, 0, 0, 0, 0, 0 }, { "UNDERTOW", "HELD", 64, 0, W_TIDE, TO_TONE, 0, 0 },
             { "BREATH", "FIVE", 34, 0, W_BREATH, TO_LEVEL, 0, 20 }, { "FAR SONG", "ONE, FAR OFF", 56, 0, 0, 0, 0, 20 },
             { "SPRINKLER", "THIRTEEN", 44, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "REACH", "SLOW TURN", 66, E_BREATH, 0, 0, 0, 0 } } } } },
-    { 124, {
-        { "ONE HEARTBEAT", 0, 0, 22, 50, 90, 10, {
-            { "HEARTBEAT", "FOUR", 78, 0, 0, 0, 0, 0 }, { "HUM", "HELD, MOVING", 54, 0, W_TIDE, TO_PUSH, 0, 0 },
-            { "SHARP CLICK", "OFF BEATS", 88, 0, 0, 0, 0, 0 }, { "PIP", "FOUR IN A ROW", 72, 0, W_TIDE, TO_LEVEL, 0, 0 },
-            { "BUZZ", "SINE WALL 7", 34, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "WHITE WALL", "SLABS", 76, 0, W_TIDE, TO_TONE, 0, 0 } } },
-        { "TEST TONE", 0, 0, 16, 45, 84, 20, {
-            { "HEARTBEAT", "LEAN", 76, 0, 0, 0, 0, 0 }, { "HUM", "BY THE BEAT", 76, E_CHOP, W_BREATH, TO_TONE, 0, 0 },
+    { 120, {
+        { "ONE HEARTBEAT", 4, 0, 30, 6, 100, 0, {
+            { "FIRST KICK", "FOUR", 78, 0, 0, 0, 0, 0 }, { "HUM", "HELD", 52, 0, 0, 0, 0, 0 },
+            { "SHARP CLICK", "OFF BEATS", 45, 0, 0, 0, 0, 0 }, { "PIP", "FOUR IN A ROW", 24, 0, 0, 0, 0, 0 },
+            { "BARE BUZZ", "SINE WALL 7", 28, 0, 0, 0, 0, 0 }, { "FULL WALL", "SLABS", 85, 0, 0, 0, 0, 0 } } },
+        { "TEST TONE", 0, 0, 20, 30, 92, 10, {
+            { "FIRST KICK", "LEAN", 76, 0, 0, 0, 0, 0 }, { "HUM", "BY THE BEAT", 76, E_CHOP, W_BREATH, TO_TONE, 0, 0 },
             { "SURFACE", "EVERY 16TH", 64, 0, W_LIMP, TO_LEVEL, 0, -10 }, { "PIP", "THREE NOTES", 74, 0, 0, 0, 0, 20 },
-            { "CRUSHED", "THIRTEEN", 40, 0, W_STAIRS, TO_TONE, 0, 0 }, { "SPECKS", "ALL OF IT", 90, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
-        { "CARRIER", -5, 4, 44, 68, 60, 30, {
+            { "CRUSHED", "THIRTEEN", 36, 0, 0, 0, 0, 0 }, { "FULL WALL", "REACHING", 72, 0, 0, 0, 0, 0 } } },
+        { "CARRIER", -5, 4, 44, 60, 70, 20, {
             { "BUNKER", "FOUR", 68, 0, 0, 0, 0, 0 }, { "HUM", "SEVEN", 62, 0, W_TIDE, TO_PUSH, 20, 0 },
             { "GRIT", "SEVEN OF 16", 44, 0, 0, 0, 0, 0 }, { "PIP", "SEVEN ROUND", 66, 0, W_TIDE, TO_PITCH, 0, 40 },
-            { "BUZZ", "ONCE", 46, E_TAIL, 0, 0, -20, 40 }, { "LONG NOTES", "SLOW TURN", 52, 0, W_BREATH, TO_LEVEL, 0, 0 } } },
-        { "LINE OUT", 0, 8, 30, 74, 74, 20, {
-            { "HEARTBEAT", "HALF TIME", 84, 0, 0, 0, 0, 0 }, { "ONE LINE", "OFF BEAT", 62, 0, W_TIDE, TO_TONE, -10, 0 },
+            { "BARE BUZZ", "ONCE", 40, E_TAIL, 0, 0, -20, 40 }, { "LONG NOTES", "SLOW TURN", 56, 0, 0, 0, 0, 0 } } },
+        { "LINE OUT", 0, 8, 30, 60, 84, 10, {
+            { "FIRST KICK", "HALF TIME", 84, 0, 0, 0, 0, 0 }, { "ONE LINE", "OFF BEAT", 62, 0, W_TIDE, TO_TONE, -10, 0 },
             { "SHARP CLICK", "ELEVEN", 86, 0, 0, 0, -20, 20 }, { "WET DOT", "CALLING", 74, 0, W_DRUNK, TO_TONE, 0, 0 },
-            { "BUZZ", "SIX", 36, 0, W_BREATH, TO_LEVEL, 10, -20 }, { "WHITE WALL", "UNDER THE KICK", 80, 0, W_TIDE, TO_TONE, -10, 0 } } } } },
+            { "BARE BUZZ", "SIX", 34, 0, 0, 0, 0, -20 }, { "FULL WALL", "UNDER THE KICK", 64, 0, 0, 0, 0, 0 } } } } },
     { 122, {
         { "FIRST FLOOR", 0, 5, 40, 58, 74, 22, {
             { "WAREHOUSE", "FOUR", 72, 0, 0, 0, 0, 0 }, { "ONE LINE", "SWEATBOX 2", 60, 0, W_TIDE, TO_TONE, 0, 0 },
