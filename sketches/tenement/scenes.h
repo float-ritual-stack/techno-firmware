@@ -1,0 +1,180 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* TENEMENT's scenes: eight rooms, four takes in each, every take one line a sound. The first take is the toy as it was; the next three
+ * go somewhere from there. A line: the cut, its pattern, how loud (70 as measured), its envelope, its LFO and what that moves, and how
+ * far its tone and its length are from the cut's own (hundredths of two octaves). All the takes of a scene share its tempo. */
+#ifndef TN_SCENES_H
+#define TN_SCENES_H
+#include "core.h"
+
+enum { E_MADE, E_PLUCK, E_CHOP, E_GATED, E_SWELL, E_BREATH, E_REVERSE, E_TAIL };
+enum { W_OFF, W_TIDE, W_BREATH, W_SHIVER, W_STAIRS, W_PUMP, W_DRUNK, W_LIMP };
+
+typedef struct { const char *cut, *phrase; uint8_t level, env, lfo, to; int8_t tone, len; } tn_line;
+typedef struct { const char *name; int8_t key; uint8_t swing, room, echo, lid, ring; tn_line s[KL_N]; } tn_rom;
+typedef struct { uint8_t bpm; tn_rom take[TN_TAKES]; } tn_room;
+
+const char *const TN_SCENE[TN_SCENES] = { "LOW TIDE", "SINE WALL", "SWEATBOX", "PLATTER", "BUNKER", "WOE", "NOCTURNAL", "BASEMENT" };
+const char *const TN_ABOUT[TN_SCENES] = {
+    "A DROWNED FLOOR, AND THINGS THAT DRIP IN IT", "BARE SINES, CLICKS AND ONE BUZZ", "A WAREHOUSE WITH PIPES IN IT",
+    "A RECORD HELD DOWN UNTIL IT GROANS", "A LOW ROOM WITH A HEAVY DOOR", "BLOCKS, RUBBER, A LIMP",
+    "SKINS AND INSECTS, FAR AWAY", "TILES, STEAM AND LONG DROPS" };
+const uint8_t TN_HUE[TN_SCENES][3] = { { 255, 176, 84 }, { 236, 236, 230 }, { 255, 128, 64 }, { 246, 84, 80 }, { 255, 184, 64 }, { 206, 222, 110 }, { 188, 176, 255 }, { 170, 232, 190 } };
+
+/* what plays when a take opens, over its kick. The rest of its line-up waits for a tap, or for GENERATIVE. After lf1m, 2026-12-25: "don't start
+ * every new scene with like all voices and audio spectrum occupied". Never both of a pair that sits in one place (dust and air, voice and metal);
+ * SIMMER brings its own rumble, so its takes leave the low to it; two takes of a scene never open the same way */
+#define OL (1 << KL_LOW)
+#define OD (1 << KL_DUST)
+#define OV (1 << KL_VOICE)
+#define OM (1 << KL_METAL)
+#define OA (1 << KL_AIR)
+static const uint8_t OPENS[TN_SCENES][TN_TAKES] = {
+    { OL | OV, OD | OV, OL | OD, OV | OA },          /* LOW TIDE */
+    { OL | OV, OL | OD, OV | OA, OL | OM },          /* SINE WALL */
+    { OL | OD, OL | OM, OD | OV, OL | OD | OV },     /* SWEATBOX */
+    { OL | OV, OL | OA, OD | OV, OL | OM },          /* PLATTER */
+    { OL, OL | OD, OL | OM, OV },                    /* BUNKER */
+    { OL | OD, OL | OV, OL | OA, OL | OM },          /* WOE */
+    { OD | OV, OV | OA, OA, OL | OD },               /* NOCTURNAL */
+    { OD | OV, OD | OM, OD, OL | OV },               /* BASEMENT */
+};
+
+static const tn_room ROOM[TN_SCENES] = {
+    { 116, {
+        { "HIGH WATER", 0, 6, 42, 60, 72, 20, {
+            { "RED LINE", "FOUR", 70, 0, 0, 0, 0, 0 }, { "DROWNED", "BY THE BEAT", 60, 0, W_TIDE, TO_TONE, 0, 0 },
+            { "BRUSH", "GHOSTS", 72, 0, 0, 0, 0, 0 }, { "DRIP", "DRIPPING 11", 64, 0, W_BREATH, TO_TONE, 0, 0 },
+            { "MAIN PIPE", "KNOCK 14", 60, 0, 0, 0, 0, 0 }, { "GARBAGE BAGS", "SLOW TURN", 54, 0, W_TIDE, TO_TONE, 0, 0 } } },
+        { "SLACK", 0, 10, 56, 66, 58, 25, {
+            { "SIMMER", "LEAN", 70, 0, 0, 0, 0, 0 }, { "DROWNED", "BY THE BEAT", 64, 0, W_BREATH, TO_TONE, -10, 0 },
+            { "WET CLOTH", "HARDLY", 44, 0, 0, 0, 0, 20 }, { "TABLA", "SEVEN ROUND", 62, 0, W_DRUNK, TO_LEVEL, 0, 25 },
+            { "BIG DUCT", "ONCE", 54, 0, 0, 0, 0, 30 }, { "LONG NOTES", "SLOW TURN", 52, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
+        { "MUD", -2, 14, 36, 55, 50, 34, {
+            { "NIGHT WALK", "LIMP", 70, 0, 0, 0, 0, 0 }, { "SILT", "SHADOW", 90, 0, W_TIDE, TO_TONE, 10, 10 },
+            { "LONG DROP", "ELEVEN", 62, 0, 0, 0, 0, 0 }, { "DRIP", "CALLING", 64, 0, W_STAIRS, TO_TONE, -20, 20 },
+            { "LOCKER", "SIX", 66, E_PLUCK, 0, 0, -10, 0 }, { "GARBAGE BAGS", "ANSWER", 64, 0, 0, 0, -10, 0 } } },
+        { "GULLS", 3, 4, 62, 72, 80, 15, {
+            { "RED LINE", "HALF TIME", 74, 0, 0, 0, 0, 0 }, { "UNDERTOW", "HELD", 64, 0, W_TIDE, TO_TONE, 0, 0 },
+            { "BREATH", "FIVE", 34, 0, W_BREATH, TO_LEVEL, 0, 20 }, { "FAR SONG", "ONE, FAR OFF", 56, 0, 0, 0, 0, 20 },
+            { "SPRINKLER", "THIRTEEN", 44, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "REACH", "SLOW TURN", 66, E_BREATH, 0, 0, 0, 0 } } } } },
+    { 124, {
+        { "ONE HEARTBEAT", 0, 0, 22, 50, 90, 10, {
+            { "HEARTBEAT", "FOUR", 78, 0, 0, 0, 0, 0 }, { "HUM", "HELD, MOVING", 54, 0, W_TIDE, TO_PUSH, 0, 0 },
+            { "SHARP CLICK", "OFF BEATS", 88, 0, 0, 0, 0, 0 }, { "PIP", "FOUR IN A ROW", 72, 0, W_TIDE, TO_LEVEL, 0, 0 },
+            { "BUZZ", "SINE WALL 7", 34, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "WHITE WALL", "SLABS", 76, 0, W_TIDE, TO_TONE, 0, 0 } } },
+        { "TEST TONE", 0, 0, 16, 45, 84, 20, {
+            { "HEARTBEAT", "LEAN", 76, 0, 0, 0, 0, 0 }, { "HUM", "BY THE BEAT", 76, E_CHOP, W_BREATH, TO_TONE, 0, 0 },
+            { "SURFACE", "EVERY 16TH", 64, 0, W_LIMP, TO_LEVEL, 0, -10 }, { "PIP", "THREE NOTES", 74, 0, 0, 0, 0, 20 },
+            { "CRUSHED", "THIRTEEN", 40, 0, W_STAIRS, TO_TONE, 0, 0 }, { "SPECKS", "ALL OF IT", 90, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
+        { "CARRIER", -5, 4, 44, 68, 60, 30, {
+            { "BUNKER", "FOUR", 68, 0, 0, 0, 0, 0 }, { "HUM", "SEVEN", 62, 0, W_TIDE, TO_PUSH, 20, 0 },
+            { "GRIT", "SEVEN OF 16", 44, 0, 0, 0, 0, 0 }, { "PIP", "SEVEN ROUND", 66, 0, W_TIDE, TO_PITCH, 0, 40 },
+            { "BUZZ", "ONCE", 46, E_TAIL, 0, 0, -20, 40 }, { "LONG NOTES", "SLOW TURN", 52, 0, W_BREATH, TO_LEVEL, 0, 0 } } },
+        { "LINE OUT", 0, 8, 30, 74, 74, 20, {
+            { "HEARTBEAT", "HALF TIME", 84, 0, 0, 0, 0, 0 }, { "ONE LINE", "OFF BEAT", 62, 0, W_TIDE, TO_TONE, -10, 0 },
+            { "SHARP CLICK", "ELEVEN", 86, 0, 0, 0, -20, 20 }, { "WET DOT", "CALLING", 74, 0, W_DRUNK, TO_TONE, 0, 0 },
+            { "BUZZ", "SIX", 36, 0, W_BREATH, TO_LEVEL, 10, -20 }, { "WHITE WALL", "UNDER THE KICK", 80, 0, W_TIDE, TO_TONE, -10, 0 } } } } },
+    { 122, {
+        { "FIRST FLOOR", 0, 5, 40, 58, 74, 22, {
+            { "WAREHOUSE", "FOUR", 72, 0, 0, 0, 0, 0 }, { "ONE LINE", "SWEATBOX 2", 60, 0, W_TIDE, TO_TONE, 0, 0 },
+            { "SHAKER", "OFF BEATS", 76, 0, 0, 0, 0, 0 }, { "WET DOT", "THREE NOTES", 70, 0, W_DRUNK, TO_TONE, 0, 0 },
+            { "LOCKER", "THIRTEEN", 56, 0, 0, 0, 0, 0 }, { "THE AC", "ALL OF IT", 52, 0, W_TIDE, TO_TONE, 0, 0 } } },
+        { "BOILER", 0, 7, 48, 64, 56, 30, {
+            { "WAREHOUSE", "LEAN", 72, 0, 0, 0, 0, 0 }, { "ONE LINE", "SWEATBOX 1", 64, 0, W_BREATH, TO_PUSH, -12, 10 },
+            { "STEAM", "FIVE", 54, 0, W_BREATH, TO_LEVEL, 0, 0 }, { "DRIP", "DRIPPING 11", 48, 0, 0, 0, 0, 10 },
+            { "MAIN PIPE", "BACK OF IT", 42, 0, 0, 0, 0, 20 }, { "GARBAGE BAGS", "HALF A BAR", 60, 0, W_TIDE, TO_TONE, 0, 0 } } },
+        { "LOADING DOCK", -3, 10, 54, 70, 66, 25, {
+            { "SHYPHT", "DEMBOW", 70, 0, 0, 0, 0, 0 }, { "DROWNED", "BY THE BEAT", 60, 0, 0, 0, 0, 0 },
+            { "RIM", "SEVEN OF 16", 70, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "LOCKED BELL", "ONE, FAR OFF", 62, 0, 0, 0, 0, 40 },
+            { "BIG DUCT", "FACTORY", 33, 0, W_STAIRS, TO_TONE, 0, 0 }, { "THE AC", "UNDER THE KICK", 62, 0, 0, 0, 10, 0 } } },
+        { "LIGHTS UP", 5, 3, 34, 55, 86, 12, {
+            { "WAREHOUSE", "FOUR", 72, 0, 0, 0, 0, 0 }, { "LATEX", "SHADOW", 92, 0, W_TIDE, TO_TONE, 0, -10 },
+            { "HATS", "EVERY 16TH", 64, E_PLUCK, W_LIMP, TO_LEVEL, -10, 0 }, { "TABLA", "SKIN", 62, 0, 0, 0, 0, 0 },
+            { "SPRINKLER", "SIX", 42, 0, W_TIDE, TO_LEVEL, 0, 0 }, { "SPECKS", "ALL OF IT", 92, 0, W_BREATH, TO_LEVEL, 0, 0 } } } } },
+    { 118, {
+        { "SIDE A", 0, 4, 34, 56, 66, 30, {
+            { "RED LINE", "FOUR", 70, 0, 0, 0, 0, 0 }, { "RUN-OUT", "HELD", 62, 0, W_TIDE, TO_TONE, 0, 0 },
+            { "SURFACE", "GHOSTS", 72, 0, 0, 0, 0, 0 }, { "LOCKED BELL", "SEVEN ROUND", 70, 0, W_DRUNK, TO_LEVEL, 0, 0 },
+            { "MAIN PIPE", "ONCE", 56, 0, 0, 0, 0, 0 }, { "SPECKS", "ALL OF IT", 92, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
+        { "THUMB ON IT", -4, 12, 28, 60, 44, 45, {
+            { "RED LINE", "LIMP", 68, 0, 0, 0, 0, 20 }, { "SILT", "STRETCHED", 74, 0, W_DRUNK, TO_PITCH, 0, 0 },
+            { "DOT", "ELEVEN", 86, 0, 0, 0, 0, 0 }, { "LOCKED BELL", "DRIPPING 11", 92, E_REVERSE, 0, 0, 0, 0 },
+            { "CRUSHED", "KNOCK 14", 42, 0, 0, 0, -20, 0 }, { "SPECKS", "ALL OF IT", 92, 0, 0, 0, -10, 0 } } },
+        { "RUN-OUT GROOVE", 0, 6, 58, 76, 56, 25, {
+            { "SIMMER", "HALF TIME", 74, 0, 0, 0, 0, 0 }, { "RUN-OUT", "BY THE BEAT", 64, 0, W_BREATH, TO_TONE, 10, 0 },
+            { "TILE MIST", "HARDLY", 64, 0, 0, 0, 0, 0 }, { "FAR SONG", "CALLING", 62, 0, W_TIDE, TO_LEVEL, 0, 0 },
+            { "BIG DUCT", "SIX", 46, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "BOWED", "SLOW TURN", 58, 0, W_TIDE, TO_TONE, -10, 0 } } },
+        { "SIDE B", 3, 8, 38, 50, 72, 25, {
+            { "NIGHT WALK", "FOUR", 70, 0, 0, 0, 0, 0 }, { "THE STONES", "SHADOW", 86, 0, W_TIDE, TO_PUSH, 0, 0 },
+            { "SURFACE", "OFF BEATS", 74, 0, W_BREATH, TO_TONE, 0, 15 }, { "REED", "THREE NOTES", 62, 0, W_DRUNK, TO_LEVEL, 0, -10 },
+            { "LOCKER", "BACK OF IT", 56, 0, 0, 0, 0, 0 }, { "THE AC", "SLABS", 56, 0, 0, 0, 0, 0 } } } } },
+    { 126, {
+        { "DOOR SHUT", 0, 3, 38, 50, 58, 30, {
+            { "BUNKER", "FOUR", 70, 0, 0, 0, 0, 0 }, { "DROWNED", "BY THE BEAT", 58, 0, 0, 0, 0, 0 },
+            { "DOT", "OFF BEATS", 72, 0, 0, 0, 0, 0 }, { "DRIP", "SEVEN ROUND", 62, 0, W_TIDE, TO_TONE, -10, 0 },
+            { "LOCKER", "KNOCK 14", 56, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "THE AC", "ALL OF IT", 54, 0, W_TIDE, TO_TONE, -15, 0 } } },
+        { "THE STONES", 0, 6, 44, 58, 50, 35, {
+            { "BUNKER", "LEAN", 68, 0, 0, 0, 0, 0 }, { "THE STONES", "THREES", 84, E_CHOP, W_TIDE, TO_TONE, 0, 0 },
+            { "GRIT", "GHOSTS", 52, 0, 0, 0, -10, 0 }, { "TABLA", "DRIPPING 11", 58, 0, 0, 0, 0, 10 },
+            { "BIG DUCT", "BACK OF IT", 33, 0, 0, 0, 0, 0 }, { "GARBAGE BAGS", "UNDER THE KICK", 62, 0, 0, 0, 0, 0 } } },
+        { "GENERATOR", -2, 2, 26, 62, 66, 40, {
+            { "WAREHOUSE", "FOUR", 74, 0, 0, 0, 0, 0 }, { "LATEX", "THREES", 82, 0, W_TIDE, TO_TONE, -10, -10 },
+            { "THIN METAL", "SEVEN OF 16", 31, 0, W_STAIRS, TO_LEVEL, 0, 0 }, { "PIP", "SKIN", 64, 0, W_TIDE, TO_LEVEL, 0, 0 },
+            { "CRUSHED", "SINE WALL 7", 34, 0, W_TIDE, TO_TONE, 0, 0 }, { "WHITE WALL", "SLABS", 70, 0, W_DRUNK, TO_TONE, 0, 0 } } },
+        { "LAST ONE OUT", 0, 9, 66, 74, 46, 25, {
+            { "SIMMER", "FOUR", 68, 0, 0, 0, 0, 0 }, { "DROWNED", "HELD", 62, 0, W_BREATH, TO_TONE, -10, 0 },
+            { "DRIPS", "FIVE", 38, 0, 0, 0, 0, 0 }, { "FAR SONG", "ONE, FAR OFF", 68, 0, 0, 0, 0, 0 },
+            { "MAIN PIPE", "THIRTEEN", 64, E_TAIL, 0, 0, 0, 30 }, { "BOWED", "ANSWER", 68, 0, W_TIDE, TO_TONE, -20, 0 } } } } },
+    { 98, {
+        { "BLOCKS", 0, 12, 30, 55, 74, 25, {
+            { "SHYPHT", "DEMBOW", 72, 0, 0, 0, 0, 0 }, { "LATEX", "STRETCHED", 76, 0, W_BREATH, TO_TONE, 0, 0 },
+            { "RIM", "ELEVEN", 78, 0, 0, 0, 0, 0 }, { "WET DOT", "SKIN", 68, 0, W_DRUNK, TO_TONE, 0, 0 },
+            { "SPRINKLER", "SIX", 46, 0, 0, 0, 0, 0 }, { "SPECKS", "ALL OF IT", 90, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
+        { "SCRAP", -1, 16, 40, 66, 60, 35, {
+            { "SHYPHT", "LIMP", 76, 0, 0, 0, 0, 0 }, { "LATEX", "TWELVE", 92, 0, W_STAIRS, TO_TONE, -8, 0 },
+            { "DOT", "SEVEN OF 16", 74, 0, W_LIMP, TO_TONE, 0, 0 }, { "TABLA", "CALLING", 72, 0, 0, 0, 0, 0 },
+            { "CRUSHED", "FACTORY", 44, E_PLUCK, W_DRUNK, TO_TONE, 0, 0 }, { "GARBAGE BAGS", "HALF A BAR", 62, 0, 0, 0, 0, 0 } } },
+        { "SLOW WEEK", 0, 18, 56, 74, 54, 25, {
+            { "NIGHT WALK", "HALF TIME", 76, 0, 0, 0, 0, 0 }, { "THE STONES", "SEVEN", 78, 0, W_TIDE, TO_PUSH, 0, 20 },
+            { "CONDENSE", "HARDLY", 62, 0, 0, 0, 0, 0 }, { "REED", "THREE NOTES", 60, 0, W_TIDE, TO_LEVEL, 0, 0 },
+            { "MAIN PIPE", "ONCE", 72, 0, 0, 0, 0, 0 }, { "BOWED", "SLOW TURN", 58, 0, W_TIDE, TO_TONE, 0, 0 } } },
+        { "BAD KNEE", -5, 14, 26, 48, 68, 30, {
+            { "BUNKER", "LIMP", 70, 0, 0, 0, 0, 0 }, { "SILT", "SHADOW", 92, 0, W_LIMP, TO_TONE, 0, 0 },
+            { "RIM", "FIVE", 70, 0, 0, 0, -15, 15 }, { "WET DOT", "SEVEN ROUND", 74, E_GATED, 0, 0, 0, 0 },
+            { "LOCKER", "FACTORY", 54, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "THE AC", "UNDER THE KICK", 64, 0, 0, 0, 0, 0 } } } } },
+    { 104, {
+        { "INSECTS", 0, 8, 54, 64, 70, 18, {
+            { "NIGHT WALK", "LEAN", 70, 0, 0, 0, 0, 0 }, { "UNDERTOW", "HELD, MOVING", 64, 0, W_TIDE, TO_TONE, 0, 0 },
+            { "INSECTS", "SEVEN OF 16", 68, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "TABLA", "SKIN", 64, 0, 0, 0, 0, 0 },
+            { "SPRINKLER", "ONCE", 50, 0, 0, 0, 0, 0 }, { "REACH", "ANSWER", 72, 0, W_TIDE, TO_TONE, 0, 0 } } },
+        { "PORCH", -2, 14, 60, 70, 60, 20, {
+            { "NIGHT WALK", "HALF TIME", 76, 0, 0, 0, 0, 0 }, { "UNDERTOW", "SHADOW", 92, E_SWELL, 0, 0, 0, 0 },
+            { "BRUSH", "ELEVEN", 74, 0, W_BREATH, TO_LEVEL, 0, 0 }, { "REED", "CALLING", 62, 0, W_TIDE, TO_LEVEL, 0, 0 },
+            { "MAIN PIPE", "THIRTEEN", 56, 0, 0, 0, 0, 20 }, { "LONG NOTES", "SLOW TURN", 50, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
+        { "FAR FIELD", 3, 6, 74, 78, 66, 15, {
+            { "SIMMER", "HALF TIME", 74, 0, 0, 0, 0, 0 }, { "HUM", "HELD, MOVING", 52, 0, W_TIDE, TO_PUSH, 0, 0 },
+            { "BREATH", "HARDLY", 56, 0, 0, 0, 0, 25 }, { "FAR SONG", "THREE NOTES", 48, 0, W_TIDE, TO_LEVEL, 0, 0 },
+            { "BIG DUCT", "ONCE", 80, E_TAIL, 0, 0, 0, 40 }, { "REACH", "SLOW TURN", 68, E_BREATH, 0, 0, -10, 0 } } },
+        { "BAT HOUSE", 0, 12, 46, 72, 72, 28, {
+            { "NIGHT WALK", "DEMBOW", 66, 0, 0, 0, 0, 0 }, { "THE STONES", "TWELVE", 82, 0, W_TIDE, TO_PUSH, 0, 0 },
+            { "INSECTS", "FIVE", 72, 0, W_STAIRS, TO_PITCH, 0, -20 }, { "TABLA", "DRIPPING 11", 64, 0, W_DRUNK, TO_PITCH, 0, 0 },
+            { "BUZZ", "SIX", 34, 0, W_TIDE, TO_LEVEL, 0, -20 }, { "BOWED", "REACHING", 62, 0, 0, 0, 0, 0 } } } } },
+    { 112, {
+        { "WET TILES", 0, 10, 40, 58, 72, 18, {
+            { "SIMMER", "FOUR", 72, 0, 0, 0, 0, 0 }, { "DROWNED", "BY THE BEAT", 62, 0, W_TIDE, TO_TONE, 0, 0 },
+            { "IN THE TILES", "GHOSTS", 54, 0, 0, 0, 0, 0 }, { "DRIP", "ONE, FAR OFF", 74, 0, 0, 0, 0, 20 },
+            { "MAIN PIPE", "ONCE", 58, 0, 0, 0, 0, 0 }, { "THE AC", "ALL OF IT", 52, 0, W_TIDE, TO_TONE, -20, 0 } } },
+        { "LONG DROP", 0, 14, 50, 66, 64, 24, {
+            { "SIMMER", "LEAN", 70, 0, 0, 0, 0, 0 }, { "HUM", "BY THE BEAT", 62, E_SWELL, 0, 0, 0, 0 },
+            { "LONG DROP", "SEVEN OF 16", 48, 0, W_DRUNK, TO_TONE, 0, 0 }, { "TABLA", "SEVEN ROUND", 64, 0, W_DRUNK, TO_LEVEL, 0, 0 },
+            { "LOCKER", "THIRTEEN", 52, 0, 0, 0, 0, 0 }, { "GARBAGE BAGS", "SLOW TURN", 54, 0, W_TIDE, TO_TONE, -10, 0 } } },
+        { "HAT GREMLIN", 0, 8, 30, 72, 78, 20, {
+            { "SIMMER", "FOUR", 72, 0, 0, 0, 0, 0 }, { "ONE LINE", "SHADOW", 68, 0, W_TIDE, TO_TONE, -10, 0 },
+            { "LONG DROP", "EVERY 16TH", 46, 0, 0, 0, 0, 0 }, { "WET DOT", "SKIN", 64, 0, W_STAIRS, TO_TONE, 0, 0 },
+            { "SPRINKLER", "SIX", 42, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "SPECKS", "ALL OF IT", 92, 0, 0, 0, 0, 0 } } },
+        { "STEAM ROOM", -3, 6, 62, 70, 52, 22, {
+            { "RED LINE", "LEAN", 70, 0, 0, 0, 0, 0 }, { "RUN-OUT", "HELD", 64, 0, W_BREATH, TO_TONE, 0, 0 },
+            { "STEAM", "OFF BEATS", 64, 0, W_BREATH, TO_LEVEL, 0, 20 }, { "FAR SONG", "CALLING", 52, 0, 0, 0, 0, 0 },
+            { "BIG DUCT", "KNOCK 14", 30, 0, 0, 0, 0, 0 }, { "WHITE WALL", "HALF A BAR", 84, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
+};
+#endif

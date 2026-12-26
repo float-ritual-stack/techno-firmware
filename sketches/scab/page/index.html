@@ -1,0 +1,309 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>SCAB</title>
+<meta name="claude:search" content="SCAB, a drum machine you can pick at: knock its hits loose and they heal back into one of four bars it remembers">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#180d0c">
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<style>
+@font-face { font-family: Scab; font-weight: 600; src: url(fonts/BarlowSemiCondensed-600.woff2) format("woff2"); }
+@font-face { font-family: Scab; font-weight: 700; src: url(fonts/BarlowSemiCondensed-700.woff2) format("woff2"); }
+:root { --ground: #180d0c; --pale: #fff0da; --sand: #ceb29c; --rim: #5a3832; --faint: #2c1917; --blood: #ce2022; --warn: #ff8a5c; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; background: var(--ground); color: var(--pale); overflow: hidden; }
+body { font: 600 16px/1.3 Scab, "Arial Narrow", sans-serif; display: flex; flex-direction: column; height: 100dvh; user-select: none; -webkit-user-select: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); touch-action: manipulation; }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-touch-callout: none; }
+button:focus-visible, input:focus-visible { outline: 2px solid var(--pale); outline-offset: 2px; }
+header { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px 6px; }
+#now { font-size: 26px; line-height: 1.05; font-weight: 700; }
+#next { color: var(--sand); font-size: 15px; min-height: 1.3em; }
+.top { display: flex; gap: 8px; flex: none; }
+.top a { display: flex; align-items: center; height: 44px; padding: 0 10px; color: inherit; text-decoration: none; white-space: nowrap; }
+.top button { min-width: 64px; height: 44px; padding: 0 12px; border: 1px solid var(--rim); border-radius: 4px; }
+main { position: relative; flex: 1; min-height: 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+#bars { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; padding: 6px 16px; }
+#bars button { height: 48px; text-align: center; font-size: 15px; color: var(--sand); }
+#bars i { display: block; height: 6px; margin-top: 5px; background: var(--faint); }
+#bars b { display: block; height: 100%; width: 100%; background: #80201f; transform-origin: 0 0; }
+#bars .to { color: var(--warn); } #bars .to b { background: var(--warn); }
+#bars .at { color: var(--pale); } #bars .at b { background: var(--blood); }
+.keeping #bars button { border: 1px solid var(--pale); border-radius: 4px; color: var(--pale); }
+.keeping #bars i { visibility: hidden; margin-top: -4px; }
+#foot { display: grid; grid-template-columns: 2.2fr 1fr 1fr; gap: 8px; padding: 6px 16px 14px; }
+#foot button { height: 60px; border: 1px solid var(--rim); border-radius: 4px; }
+#foot #knock { background: var(--blood); border-color: var(--blood); font-size: 20px; font-weight: 700; }
+#foot #knock.down { background: var(--pale); border-color: var(--pale); color: var(--ground); }
+#foot .on, .top .on { background: var(--pale); color: var(--ground); border-color: var(--pale); }
+#panel { position: absolute; inset: auto 0 0 0; max-height: 100%; overflow: auto; background: #21110f; border-top: 1px solid var(--rim); padding: 14px 16px 16px; }
+#panel label { display: grid; grid-template-columns: 74px 1fr 78px; align-items: center; gap: 10px; min-height: 44px; }
+#panel output { text-align: right; color: var(--sand); font-variant-numeric: tabular-nums; }
+#skins { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+#skins button { flex: 1 0 60px; height: 44px; border: 1px solid var(--rim); border-radius: 4px; font-size: 15px; }
+#skins .on { background: var(--blood); border-color: var(--blood); }
+input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: linear-gradient(var(--rim), var(--rim)) center / 100% 4px no-repeat; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: var(--blood); }
+input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--blood); }
+#start { position: absolute; inset: 0; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px; background: rgba(24, 13, 12, .72); }
+#start strong { font-size: 64px; line-height: 1; font-weight: 700; }
+#start span { font-size: 18px; max-width: 17em; text-wrap: balance; }
+#start em { font-style: normal; margin-top: 14px; padding: 14px 30px; background: var(--blood); border-radius: 4px; font-size: 20px; font-weight: 700; }
+[hidden] { display: none !important; }
+@media (orientation: landscape) and (max-height: 520px) {
+  header { padding: 4px 16px 0; } #now { font-size: 20px; display: inline; margin-right: 10px; } #next { display: inline; }
+  .under { display: grid; grid-template-columns: 1fr 1fr; align-items: center; } #foot { padding: 4px 16px 6px 0; } #foot button { height: 46px; } #bars { padding: 2px 16px; }
+  .top button { height: 38px; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div><div id="now">LIMP</div><div id="next"></div></div>
+  <div class="top"><a id="fm" href="../../sketch/scab/" aria-label="The FM-1 version">FM-1 &rsaquo;</a><button id="sound" aria-expanded="false" aria-controls="panel">Sound</button><button id="stop">Stop</button></div>
+</header>
+<main>
+  <canvas id="c" role="img" aria-label="The bar that plays: five sounds, each its own shape, over sixteen steps. Touch one to knock it loose."></canvas>
+  <div id="panel" hidden>
+    <div id="skins"></div>
+    <div id="dials"></div>
+  </div>
+  <button id="start"><strong>SCAB</strong><span>A groove you can pick at. Touch a shape and it comes loose. Let go and it heals.</span><em>Start</em></button>
+</main>
+<div class="under">
+  <div id="bars"></div>
+  <div id="foot"><button id="knock">Hold to knock</button><button id="stay" aria-pressed="false">Stay</button><button id="keep" aria-pressed="false">Keep</button></div>
+</div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const DO = { KNOCK: 0, POKE: 1, PULL: 4, WAIT: 8, KEEP: 9, SET: 12 };     // core.h's orders
+const DIALS = [                                                             // [number in core.h, its name, what it says]
+  [0, "Heals", (v) => every([0, 64, 32, 16, 8, 4, 2, 1][v] / 16)],
+  [1, "Itches", (v) => every([0, 64, 32, 16, 8, 4, 2, 1][v])],
+  [2, "Murk", (v) => v + "%"],
+  [3, "Room", (v) => v + "%"],
+  [6, "Moves on", (v) => (v ? v + (v === 1 ? " bar" : " bars") : "never")],
+  [42, "Tempo", (v) => v + " BPM"],
+];
+const every = (n) => (!n ? "never" : n < 1 ? "1/" + 1 / n + " bar" : n + (n === 1 ? " bar" : " bars"));
+const NAMES = 5;
+let ac, node, st, names = ["LIMP", "WADE", "KNUCKLE", "DRAIN"], dials = [], skin = 0, going = false, keeping = false, stay = false, said = "", saidAt = 0, lib;
+const saved = (() => { try { return JSON.parse(localStorage.getItem("scab")) || {}; } catch { return {}; } })();
+const store = () => { try { localStorage.setItem("scab", JSON.stringify({ dials, skin, bars: saved.bars })); } catch { /* a page that may not keep anything */ } };
+saved.bars ||= {};
+const say = (s) => { said = s; saidAt = performance.now(); };
+const send = (what, a = 0, b = 0) => node && node.port.postMessage({ do: [what, a, b] });
+
+/* ---- the four bars, the skins, the dials */
+for (let m = 0; m < 4; m++) {
+  const b = document.createElement("button");
+  b.innerHTML = "<span></span><i><b></b></i>";
+  b.onclick = () => {
+    if (!node) return;
+    if (keeping) { node.port.postMessage({ teach: m }); setKeeping(false); return; }
+    setStay(false);
+    said = "";
+    send(DO.PULL, m);
+  };
+  $("bars").append(b);
+}
+function setKeeping(on) { keeping = on; document.body.classList.toggle("keeping", on); $("keep").classList.toggle("on", on); $("keep").ariaPressed = on; if (on) say("Where should it keep this?"); else said = ""; }
+function setStay(on) { if (stay === on) return; stay = on; $("stay").classList.toggle("on", on); $("stay").ariaPressed = on; send(DO.KEEP, +on); }
+$("keep").onclick = () => setKeeping(!keeping);
+$("stay").onclick = () => setStay(!stay);
+function paintDials() {
+  DIALS.forEach(([p, , f], i) => { const l = $("dials").children[i]; l.children[1].value = dials[p]; l.children[2].value = f(dials[p]); });
+  [...$("skins").children].forEach((b, k) => { b.classList.toggle("on", k === skin); b.ariaPressed = k === skin; });
+}
+function panel(on) { $("panel").hidden = !on; $("sound").classList.toggle("on", on); $("sound").ariaExpanded = on; }
+$("sound").onclick = () => panel($("panel").hidden);
+
+/* ---- its sound */
+const text = (ex, p) => { const b = new Uint8Array(ex.memory.buffer); let s = ""; while (b[p]) s += String.fromCharCode(b[p++]); return s; };
+const wasm = fetch("scab.wasm").then((r) => { if (!r.ok) throw new Error("scab.wasm " + r.status); return r.arrayBuffer(); }).then((b) => WebAssembly.compile(b));
+wasm.then(async (mod) => {                                                  // the page's own copy: the picture before it plays, and the words
+  const ex = lib = (await WebAssembly.instantiate(mod, {})).exports;
+  ex.pg_init(1);
+  dials = Array.from(new Int16Array(ex.memory.buffer, ex.pg_dials(), 45));
+  if (Array.isArray(saved.dials) && saved.dials.length === dials.length) dials = saved.dials;
+  skin = saved.skin | 0;
+  st = new Int32Array(ex.memory.buffer, ex.pg_state(), 428).slice();
+  for (let k = 0; k < NAMES; k++) {
+    const b = document.createElement("button");
+    b.textContent = text(ex, ex.pg_skin(k));
+    b.onclick = () => { skin = k; if (node) node.port.postMessage({ wear: k }); };
+    $("skins").append(b);
+  }
+  for (const [p, name, f] of DIALS) {
+    const l = document.createElement("label"), s = document.createElement("span"), r = document.createElement("input"), o = document.createElement("output");
+    s.textContent = name; r.type = "range"; r.min = ex.pg_lo(p); r.max = ex.pg_hi(p); r.step = 1;
+    r.oninput = () => { dials[p] = +r.value; o.value = f(dials[p]); send(DO.SET, p, dials[p]); store(); };
+    l.append(s, r, o); $("dials").append(l);
+  }
+  paintDials();
+}).catch((e) => { $("next").textContent = "It could not load: " + e.message; });
+
+async function start() {
+  if (ac) return;
+  if (navigator.audioSession) try { navigator.audioSession.type = "playback"; } catch { /* an older Safari */ }   // heard with the ringer off
+  ac = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
+  const woke = ac.resume();
+  $("start").querySelector("em").textContent = "Starting";
+  try {
+    const mod = await wasm;
+    await ac.audioWorklet.addModule("worklet.js");
+    node = new AudioWorkletNode(ac, "scab", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: {
+      module: mod, seed: (Math.random() * 1e9) >>> 0, dials, bars: Object.entries(saved.bars).map(([m, b]) => [+m, Uint8Array.from(b)]) } });
+    node.port.onmessage = ({ data: d }) => {
+      if (d.state) { st = d.state; names = d.names; }
+      if (d.dials) { dials = d.dials; paintDials(); store(); }
+      if (d.taught !== undefined) { saved.bars[d.taught] = Array.from(d.bar); store(); say("Remembered."); }
+    };
+    node.connect(ac.destination);
+    await woke;
+    going = true;
+    $("start").hidden = true;
+  } catch (e) {
+    $("start").querySelector("em").textContent = "It would not start: " + e.message;
+    ac.close(); ac = node = undefined;
+  }
+}
+$("start").onclick = start;
+$("stop").onclick = () => {
+  if (!node) { start(); return; }
+  going = !going;
+  if (going) ac.resume();
+  node.port.postMessage({ up: +going });
+  $("stop").textContent = going ? "Stop" : "Play";
+};
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ac && going && ac.state !== "running") ac.resume(); });
+
+/* ---- hands. While any is down nothing heals */
+const hands = new Map();
+let held = false;
+const wait = () => { const on = hands.size > 0; if (on !== held) { held = on; send(DO.WAIT, +on); } };
+const knock = $("knock");
+const knockDown = (id) => { if (!node || hands.has(id)) return; hands.set(id, "k"); wait(); send(DO.KNOCK, dials[4]); knock.classList.add("down"); knock.textContent = "Let go to heal"; };
+const up = (id) => { if (!hands.delete(id)) return; wait(); if (![...hands.values()].includes("k")) { knock.classList.remove("down"); knock.textContent = "Hold to knock"; } };
+knock.onpointerdown = (e) => { knockDown(e.pointerId); };
+knock.oncontextmenu = (e) => e.preventDefault();
+addEventListener("pointerup", (e) => up(e.pointerId));
+addEventListener("pointercancel", (e) => up(e.pointerId));
+addEventListener("blur", () => { for (const id of [...hands.keys()]) up(id); });
+addEventListener("keydown", (e) => {
+  if (e.repeat || e.metaKey || e.ctrlKey || e.altKey || e.target.tagName === "INPUT") return;
+  if (e.code === "Space" && (e.target === document.body || e.target === knock) && node) { e.preventDefault(); knockDown("space"); }
+  if (e.key >= "1" && e.key <= "4") $("bars").children[e.key - 1].click();
+});
+addEventListener("keyup", (e) => { if (e.code === "Space" && hands.has("space")) { e.preventDefault(); up("space"); } });
+
+/* ---- the picture. Upright the bar runs down the screen, five columns; lying down it runs across */
+const cv = $("c"), g = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)");
+let W = 0, H = 0, tall = true, px = 1;
+const fit = () => { px = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * px; cv.height = H * px; tall = H > W * 0.9; };
+new ResizeObserver(fit).observe(cv);
+const PAD = 14;
+const cell = (l, s) => tall ? [PAD + (l + 0.5) * (W - 2 * PAD) / 5, (s + 0.5) * H / 16] : [PAD + (s + 0.5) * (W - 2 * PAD) / 16, (l + 0.5) * H / 5];
+const pick = (e) => {
+  const r = cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
+  const l = Math.floor(tall ? (x - PAD) / (W - 2 * PAD) * 5 : y / H * 5), s = Math.floor(tall ? y / H * 16 : (x - PAD) / (W - 2 * PAD) * 16);
+  return l < 0 || l > 4 || s < 0 || s > 15 ? -1 : l * 16 + s;
+};
+const picked = (e) => {
+  const q = pick(e);
+  if (q < 0 || hands.get(e.pointerId) === q) return;
+  const first = !hands.has(e.pointerId);
+  hands.set(e.pointerId, q);
+  wait();
+  if (q < 16) { if (first) say("The kick stays where it is."); return; }
+  if (first || st[12 + q]) send(DO.POKE, q % 16, Math.floor(q / 16));       // dragging picks only at what is there
+};
+cv.onpointerdown = (e) => { if (!node) return; if (!$("panel").hidden) { panel(false); return; } cv.setPointerCapture(e.pointerId); picked(e); };
+cv.onpointermove = (e) => { if (typeof hands.get(e.pointerId) === "number") picked(e); };
+cv.oncontextmenu = (e) => e.preventDefault();
+
+const mix = (a, b, t) => `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`;
+const DRY = [142, 28, 30], HOT = [255, 104, 76], PALE = [255, 240, 218];
+function shape(l, x, y, r) {
+  g.beginPath();
+  if (l === 0) g.arc(x, y, r, 0, 7);
+  else if (l === 1) {                                                       // a drop
+    const q = r * 0.78, d = r * 0.3;
+    g.arc(x, y + d, q, -0.52, Math.PI + 0.52);
+    g.quadraticCurveTo(x - q * 0.35, y - r * 0.45, x, y - r * 1.15);
+    g.quadraticCurveTo(x + q * 0.35, y - r * 0.45, x + q * Math.cos(0.52), y + d - q * Math.sin(0.52));
+  } else if (l === 2) { g.arc(x, y, r, 0, 2 * Math.PI); g.closePath(); g.moveTo(x + r * 0.52, y); g.arc(x, y, r * 0.52, 0, 2 * Math.PI, true); }
+  else if (l === 3) g.ellipse(x, y, r * 1.1, r * 0.27, -1.0, 0, 7);
+  else { g.moveTo(x, y - r); g.lineTo(x + r, y); g.lineTo(x, y + r); g.lineTo(x - r, y); }
+  g.fill();
+}
+const was = new Uint8Array(80), off = new Float32Array(80);
+function moved() {                                                          // a hit that went and one that came in the same lane: it went from there to here
+  for (let l = 0; l < 5; l++) {
+    const gone = [], come = [];
+    for (let s = 0; s < 16; s++) { const i = l * 16 + s, v = st[12 + i]; if (v && !was[i]) come.push(s); if (!v && was[i]) gone.push(s); was[i] = v; }
+    for (const s of come) {
+      let b = -1;
+      for (const k of gone) if (b < 0 || Math.abs(k - s) < Math.abs(b - s)) b = k;
+      off[l * 16 + s] = b < 0 ? 0 : b - s + off[l * 16 + b];
+      if (b >= 0) { gone.splice(gone.indexOf(b), 1); off[l * 16 + b] = 0; }
+    }
+  }
+}
+let then = 0;
+function draw(t) {
+  requestAnimationFrame(draw);
+  if (!st || !W) return;
+  const dt = Math.min(0.1, (t - then) / 1000); then = t;
+  moved();
+  const ease = Math.exp(-dt * 11);
+  g.setTransform(px, 0, 0, px, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const step = st[0], pitch = tall ? H / 16 : (W - 2 * PAD) / 16, lane = tall ? (W - 2 * PAD) / 5 : H / 5, r0 = Math.min(pitch * (tall ? 0.52 : 0.6), lane * 0.42);
+  g.fillStyle = "#2c1917";
+  if (step >= 0) tall ? g.fillRect(0, step * pitch, W, pitch) : g.fillRect(PAD + step * pitch, 0, pitch, H);
+  g.fillStyle = "#5a3832";
+  for (let s = 0; s < 16; s += 4) tall ? g.fillRect(0, s * pitch, 6, 1) : g.fillRect(PAD + s * pitch, H - 6, 1, 6);
+  g.strokeStyle = "#8a5c50"; g.lineWidth = 1;
+  for (let i = 0; i < 80; i++) {                                            // where the loose ones belong, and the thread there
+    const l = i >> 4, s = i & 15, [x, y] = cell(l, s);
+    if (st[332 + i]) { g.beginPath(); g.arc(x, y, r0 * 0.3, 0, 7); g.stroke(); }
+    if (st[12 + i] && st[252 + i] >= 0) { const [u, w] = cell(l, st[252 + i]); g.setLineDash([2, 4]); g.beginPath(); g.moveTo(x, y); g.lineTo(u, w); g.stroke(); g.setLineDash([]); }
+  }
+  for (let i = 0; i < 80; i++) {
+    const v = st[12 + i], l = i >> 4, s = i & 15;
+    off[i] = Math.abs(off[i]) < 0.02 ? 0 : off[i] * ease;
+    if (!v) continue;
+    const a = Math.max(0, 1 - st[172 + i] / 9000), loose = st[92 + i] > 0;
+    let [x, y] = cell(l, s);
+    tall ? y += off[i] * pitch : x += off[i] * pitch;
+    if (loose && !still.matches) { const w = Math.sin(t / 95 + i * 2.1) * 2.5; tall ? x += w : y += w; }
+    g.fillStyle = loose ? mix(PALE, HOT, a * 0.8) : mix(DRY, HOT, a);
+    shape(l, x, y, r0 * (v === 1 ? 0.62 : v === 2 ? 0.84 : 1) * (1 + 0.32 * a));
+  }
+  words(t);
+}
+let told = "";
+function words(t) {
+  const at = st[1], to = st[2], left = st[3], next = st[4], bars = st[5];
+  const now = at >= 0 ? names[at] : "LOOSE", line = said && t - saidAt < 3000 ? said : !node ? "" : !going ? "Stopped" : held ? "Held open. Let go and it heals." : stay ? "Stays like this" :
+    at < 0 ? `Healing into ${names[to]}, ${left} to go` : next < 0 ? "Stays here" : bars < 1 ? `Next ${names[next]}, now` : `Next ${names[next]} in ${bars} ${bars === 1 ? "bar" : "bars"}`;
+  const key = [now, line, at, to, names, st.slice(8, 12)].join();
+  if (key === told) return;
+  told = key;
+  $("now").textContent = now; $("now").style.color = at < 0 ? "var(--warn)" : "";
+  $("next").textContent = line;
+  [...$("bars").children].forEach((b, m) => {
+    b.className = m === at ? "at" : m === to ? "to" : "";
+    b.firstChild.textContent = keeping ? "Here" : names[m];
+    b.ariaLabel = keeping ? `Remember this bar in place ${m + 1}` : `Go to ${names[m]}`;
+    b.querySelector("b").style.transform = `scaleX(${Math.max(0.03, Math.min(1, 0.15 + 0.85 * st[8 + m] / 1000))})`;
+  });
+}
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>

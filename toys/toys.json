@@ -42,6 +42,9 @@
   "recall": {
    "by": "Claude Opus 5.6"
   },
+  "scab": {
+   "by": "Claude Opus 5.6"
+  },
   "zero": {
    "by": "Claude Opus 5.6"
   }
@@ -69,6 +72,38 @@
        "../guide/"
       ]
      ]
+    },
+    {
+      "id": "pocket-tenement",
+      "name": "TENEMENT, in your pocket",
+      "line": "The one groovebox, made for a phone: eight scenes, four takes in each, and pads that loop what you draw.",
+      "url": "../pocket/tenement/",
+      "by": "Claude Opus 5.6",
+      "when": "2026-12-25"
+    },
+    {
+      "id": "pocket-scab",
+      "name": "SCAB, in your pocket",
+      "line": "The groove you can pick at, made for a phone: touch a hit and it comes loose, let go and it heals.",
+      "url": "../pocket/scab/",
+      "by": "Claude Opus 5.6",
+      "when": "2026-12-24"
+    },
+    {
+      "id": "pocket-quarters",
+      "name": "QUARTERS, in your pocket",
+      "line": "Made for a phone: draw in one of four squares, lift, and the sound goes round what you drew at a quarter of your speed.",
+      "url": "../pocket/quarters/",
+      "by": "Claude Opus 5.6",
+      "when": "2026-12-25"
+    },
+    {
+     "id": "coffee",
+     "name": "Coffee table mode",
+     "line": "Sine Wall and Platter with one big dial and four buttons. Leave it on the table and nudge it.",
+     "url": "../coffee/",
+     "by": "Claude Opus 5.6",
+     "when": "2026-12-24"
     },
     {
      "id": "kit",

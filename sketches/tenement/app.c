@@ -1,0 +1,1863 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* TENEMENT's app. The mode is always on top, in its own colour, with the state it is in; modes.h has the machine.
+ *   HOLD SEL, TAP HOME   the next mode (or hold SEL and turn SELECT).  SEL alone: how loud
+ *   PRESET, ALGO         the scene, and the take in it. On a page about one sound they are that page's: the kind, and the preset in it.
+ *                        Hold SEL there and they are the scene's again
+ *   SELECT               NOODLE: which sound.  The others: the next page
+ *   HOME                 the mode's own screen; again: where it has been; again: the keys
+ *                        HOLD it: just the picture. Every knob and key still plays; HOME again, or a button with a page of its own, ends it
+ *   EDIT ENV LFO SEQ     one sound's voice, envelope, LFO, pattern: NOODLE.  FX room and lid.  GLO time
+ *   BLACK 1-6            a sound off and on; in NOODLE: that sound in hand.  7 all back.  8 off, 9 solo (the one in hand)
+ *                        HOLD one, in any mode: SOLO, and again: all back. In NOODLE a tap on the one in hand does it too, and then
+ *                        the solo goes along with whichever sound is taken in hand
+ *   WHITE KEYS           what the mode says: lights() and white()
+ *   REC                  PERFORMANCE: the dials you turn go round.  OCT- takes back.  OCT+ the take as it came.  ARP throws.  SAVE keeps
+ * Two contexts, as in sketches/common/sk_app.c: app_frame writes orders, app_render does them at its block's start.
+ * The words, the dials' drawing and the order ring are sketches/quarters/app.c's. */
+#include "app.h"
+#include "fastmath.h"
+#include "k_look.h"
+
+#define SET_MAGIC 0x334E4554u            /* "TEN3" */
+
+static sk_core core;                     /* the audio interrupt's; the main loop only reads it */
+static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
+static float sk_buf[2u * APP_BLOCK];
+#define ORDERS 128u
+static volatile struct { uint8_t what; int16_t a, b; } order[ORDERS];
+static volatile uint32_t order_in, order_out;
+static volatile int32_t shown_step = -1;
+static volatile uint32_t out_sound, out_clips, out_bad, hush;
+static float gain_now;
+static uint32_t asked_at;
+static uint8_t asked;                    /* the audio side has not answered yet: draw once more when it has */
+
+/* the store: a take in as few bytes as it needs */
+#define KEEPS 8
+typedef struct {
+    uint32_t add, off;
+    int16_t v[K_PROPS], attack, hold, fade;
+    uint8_t cut, phrase, floor, rate, depth, shape, to, level, turn, loop, trim, spare[3];
+} small_sound;
+typedef struct { small_sound s[KL_N]; int16_t bpm; int8_t key, swing, room, echo, lid, ring, name, waits, big[4]; } small_take;
+static struct {
+    uint32_t magic;
+    small_take hand, kept[KEEPS];
+    int8_t p[P_TEMPO];
+    uint8_t mode, keeps, next, owns, owns_env, owns_lfo, spare[2];
+    struct { int16_t v[K_PROPS]; uint8_t cut, spare; } own[TN_OWN];
+    tn_env env[TN_OWN];
+    struct { uint8_t rate, depth, shape, spare; } lfo[TN_OWN];
+} set;
+typedef char set_fits[sizeof set <= PLAT_STORE_MAX ? 1 : -1];
+static tn_take kept[KEEPS];              /* and as the core reads them */
+
+/* ------------------------------------------------------------------- pages --- */
+enum { D_FIELD = 100, D_ROLE = 200 };    /* the picked sound's fields; its tone, push and length, whichever props they are */
+enum { S_HOME, S_EDIT, S_ENV, S_LFO, S_SEQ, S_SEL, S_FX, S_GLO, NSECT };
+static const char *const SECT[NSECT] = { "HOME", "EDIT", "ENV", "LFO", "SEQ", "SEL", "FX", "GLO" };
+static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_EDIT, B_ENV, B_LFO, B_SEQ, B_SEL, B_FX, B_GLO };
+typedef struct { uint8_t sect; const char *name; int16_t k[4]; } page_t;   /* -1: no dial */
+enum { PG_GEN, PG_TAB, PG_NOO, PG_PER, PG_VOICE, PG_VOICE2, PG_ENV, PG_LFO, PG_SEQ, PG_SEL, PG_SEL2, PG_FX, PG_GLO, PG_WAS, PG_KEYS, NPAGE };
+static const page_t PAGE[NPAGE] = {
+    { S_HOME, "GENERATIVE", { P_LEAN, P_OFTEN, P_FULL, P_ROAM } },
+    { S_HOME, "COFFEE TABLE", { P_BIG, P_BIG2, P_BIG3, P_BIG4 } },
+    { S_HOME, "NOODLE", { D_ROLE + TO_TONE, D_ROLE + TO_PUSH, D_ROLE + TO_LENGTH, D_FIELD + F_LEVEL } },
+    { S_HOME, "PERFORMANCE", { P_BIG, P_BIG2, P_BIG3, P_BIG4 } },
+    { S_EDIT, "ITS VOICE", { D_FIELD, D_FIELD + 1, D_FIELD + 2, D_FIELD + 3 } },
+    { S_EDIT, "ITS VOICE", { D_FIELD + 4, D_FIELD + 5, D_FIELD + 6, D_FIELD + 7 } },
+    { S_ENV, "ITS ENVELOPE", { D_FIELD + F_ATTACK, D_FIELD + F_HOLD, D_FIELD + F_FADE, D_FIELD + F_FLOOR } },
+    { S_LFO, "ITS LFO", { D_FIELD + F_RATE, D_FIELD + F_DEPTH, D_FIELD + F_SHAPE, D_FIELD + F_TO } },
+    { S_SEQ, "ITS PATTERN", { D_FIELD + F_TURN, D_FIELD + F_LOOP, D_FIELD + F_TRIM, D_FIELD + F_LEVEL } },
+    { S_SEL, "HOW LOUD", { P_LEVEL, P_LEVEL + 1, P_LEVEL + 2, P_LEVEL + 3 } },
+    { S_SEL, "HOW LOUD", { P_LEVEL + 4, P_LEVEL + 5, -1, -1 } },
+    { S_FX, "ROOM AND LID", { P_ROOM, P_ECHO, P_LID, P_RING } },
+    { S_GLO, "TIME", { P_TEMPO, P_KEY, P_SWING, -1 } },
+    { S_HOME, "WHERE IT HAS BEEN", { -1, -1, -1, -1 } },
+    { S_HOME, "THE KEYS", { -1, -1, -1, -1 } },
+};
+static const char *const LANE[KL_N] = { "KICK", "LOW", "DUST", "VOICE", "METAL", "AIR" };
+static const char *const LABEL[P_ALL] = { 0, 0, 0, 0, "LEAN", "OFTEN", "HOW MANY", "FROM", "TEMPO", "KEY", "SWING", "ROOM", "ECHO", "LID", "RING",
+                                          "KICK", "LOW", "DUST", "VOICE", "METAL", "AIR" };
+static const char *const FLABEL[F_N - K_PROPS] = { "ATTACK", "HOLD", "FADE", "LEFT", "RATE", "DEPTH", "SHAPE", "MOVES", "LEVEL", "START", "LOOP", "THIN" };
+static const char *const FSAY[F_N - K_PROPS] = {
+    "HOW SLOWLY EACH HIT COMES IN", "HOW LONG IT STAYS FULL", "HOW LONG IT TAKES TO GO", "WHAT IS LEFT AFTER.  100: NO ENVELOPE AT ALL",
+    "HOW LONG ONE ROUND IS, ON THE CLOCK", "HOW FAR IT MOVES.  0: NOT AT ALL", "THE WAY IT MOVES", "WHAT IT MOVES: ANY OF ITS OWN DIALS",
+    "HOW LOUD THIS SOUND IS", "WHERE IN ITS PATTERN IT STARTS", "GO ROUND AFTER THIS MANY 16THS", "LEAVES THE WEAK HITS OUT" };
+static const char *const ROLE_LABEL[3] = { "TONE", "PUSH", "LENGTH" };
+static const char *const SHAPE[SH_N] = { "SINE", "FALLS", "RISES", "STEPS", "WANDERS", "SQUARE" };
+static const char *const RATE[TN_RATES] = { "1/16", "1/8", "3/16", "1 BEAT", "3/8", "HALF", "1 BAR", "2 BARS", "4 BARS", "8 BARS" };
+static const char *const FROM[3] = { "NOWHERE", "THIS SCENE", "ANYWHERE" };
+static const char *const SPEEDS[3] = { "1/4", "1/2", "1X" };
+static const tn_big *big(int i) { return &TN_BIG[core.hand.name / TN_TAKES][i]; }   /* a big dial, as the scene that plays has it */
+
+#define X0 8
+#define Y_NOTE 17
+#define Y_PIC 34
+#define H_PIC 114
+#define Y_LINE (Y_PIC + H_PIC)
+#define Y_DIAL 180
+#define GROUND RGB(16, 15, 19)
+#define PALE RGB(248, 242, 228)
+#define SAND RGB(188, 180, 172)
+#define RIM RGB(74, 68, 78)
+#define FAINT RGB(32, 29, 36)
+#define RED RGB(255, 74, 58)
+#define WARN RGB(255, 168, 96)
+static const uint8_t HUE[M_N][3] = { { 196, 214, 112 }, { 255, 176, 84 }, { 204, 178, 255 }, { 255, 118, 96 } };   /* moss, amber, lilac, coral */
+
+static struct {
+    int32_t page, turned, mode, state;
+    uint32_t turned_at, note_at, drawn_at, spun_at, btn, keys, save_at;
+    int save_page;                       /* the page SAVE was let go on, and the last order given before that */
+    uint32_t save_order;
+    uint8_t redraw, edge, saving, used, stay;   /* used: SEL was held for something, so its letting go is not a tap */
+    uint8_t bare;                        /* just the picture; the page it lies over is still ui.page, and the knobs are that one's */
+    uint32_t home_at;                    /* when HOME went down; 0: up, or done */
+    uint32_t black_at[6];                /* when each of the sounds' keys went down; 0: up, or done */
+    uint8_t black_was[6];                /* what it was then: 1 in hand already, 2 alone already */
+    int8_t held[16];                     /* what each white key has down in PERFORMANCE */
+    char note[56];
+    struct { int id, who, set, at, a, b; float lo, hi; } way[4];   /* the dials on this page: where each is now and how far it has been moved, 0..135 */
+    uint32_t way_at, ways_at;
+    int ways;
+} ui;
+
+static int32_t since(uint32_t t) { return (int32_t)(plat_ms() - t); }
+static int within(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+
+/* ------------------------------------------------------------------- audio --- */
+static void ask(int what, int a, int b)  /* from the main loop */
+{
+    uint32_t i = order_in;
+    if (i - order_out >= ORDERS)
+        return;
+    order[i % ORDERS].what = (uint8_t)what;
+    order[i % ORDERS].a = (int16_t)a;
+    order[i % ORDERS].b = (int16_t)b;
+    order_in = i + 1u;
+    asked_at = plat_ms();
+    asked = 1;
+}
+
+static void pack(small_take *t, const tn_take *f)
+{
+    int i, l;
+    for (l = 0; l < KL_N; l++) {
+        small_sound *o = &t->s[l];
+        const tn_sound *s = &f->s[l];
+        for (i = 0; i < K_PROPS; i++)
+            o->v[i] = s->v[i];
+        o->add = s->add; o->off = s->off;
+        o->attack = s->env.attack; o->hold = s->env.hold; o->fade = s->env.fade; o->floor = (uint8_t)s->env.floor;
+        o->cut = (uint8_t)s->cut; o->phrase = (uint8_t)s->phrase;
+        o->rate = (uint8_t)s->lfo.rate; o->depth = (uint8_t)s->lfo.depth; o->shape = (uint8_t)s->lfo.shape; o->to = (uint8_t)s->lfo.to;
+        o->level = (uint8_t)s->level; o->turn = (uint8_t)s->turn; o->loop = (uint8_t)s->loop; o->trim = (uint8_t)s->trim;
+    }
+    t->bpm = f->bpm; t->key = (int8_t)f->key; t->swing = (int8_t)f->swing; t->room = (int8_t)f->room; t->echo = (int8_t)f->echo;
+    t->lid = (int8_t)f->lid; t->ring = (int8_t)f->ring; t->name = (int8_t)f->name; t->waits = (int8_t)f->waits;
+    for (i = 0; i < 4; i++)
+        t->big[i] = (int8_t)f->big[i];
+}
+
+static void unpack(tn_take *f, const small_take *t)
+{
+    int i, l;
+    for (l = 0; l < KL_N; l++) {
+        const small_sound *o = &t->s[l];
+        tn_sound *s = &f->s[l];
+        for (i = 0; i < K_PROPS; i++)
+            s->v[i] = o->v[i];
+        s->add = o->add; s->off = o->off;
+        s->env.attack = o->attack; s->env.hold = o->hold; s->env.fade = o->fade; s->env.floor = o->floor;
+        s->cut = (int16_t)within(o->cut, 0, K_CUTS - 1); s->phrase = (int16_t)within(o->phrase, 0, K_PHRASES - 1);
+        s->lfo.rate = (int16_t)within(o->rate, 0, TN_RATES - 1); s->lfo.depth = o->depth;
+        s->lfo.shape = (int16_t)within(o->shape, 0, SH_N - 1); s->lfo.to = (int16_t)within(o->to, 0, TO_N + K_PROPS - 1);
+        s->level = o->level; s->turn = o->turn; s->loop = o->loop; s->trim = o->trim;
+    }
+    f->bpm = (int16_t)within(t->bpm, 70, 150); f->key = t->key; f->swing = t->swing; f->room = t->room; f->echo = t->echo;
+    f->lid = t->lid; f->ring = t->ring; f->name = (int16_t)within(t->name, 0, TN_SCENES * TN_TAKES - 1); f->waits = t->waits & 62;
+    for (i = 0; i < 4; i++)
+        f->big[i] = (int16_t)within(t->big[i], 0, 100);
+}
+
+static void owns_in(void)                /* a person's presets, from the store's form to the core's */
+{
+    int i, k;
+    for (i = 0; i < TN_OWN; i++) {
+        core.own[i].cut = (int16_t)within(set.own[i].cut, 0, K_CUTS - 1);
+        for (k = 0; k < K_PROPS; k++)
+            core.own[i].v[k] = set.own[i].v[k];
+        core.own_env[i].attack = set.env[i].attack; core.own_env[i].hold = set.env[i].hold;
+        core.own_env[i].fade = set.env[i].fade; core.own_env[i].floor = set.env[i].floor;
+        core.own_lfo[i].rate = (int16_t)within(set.lfo[i].rate, 0, TN_RATES - 1); core.own_lfo[i].depth = set.lfo[i].depth;
+        core.own_lfo[i].shape = (int16_t)within(set.lfo[i].shape, 0, SH_N - 1);
+    }
+    core.owns = (uint8_t)within(set.owns, 0, TN_OWN); core.owns_env = (uint8_t)within(set.owns_env, 0, TN_OWN); core.owns_lfo = (uint8_t)within(set.owns_lfo, 0, TN_OWN);
+}
+
+void app_init(void)
+{
+    int i, ok = plat_store_size(OBJ_SETTINGS) == (int)sizeof set && plat_store_load(OBJ_SETTINGS, &set, sizeof set) == (int)sizeof set && set.magic == SET_MAGIC;
+    sk_init(&core, 1u, sk_mem);
+    if (!ok) {
+        sk_zero(&set, sizeof set);
+        return;
+    }
+    owns_in();
+    set.keeps = (uint8_t)within(set.keeps, 0, KEEPS);
+    for (i = 0; i < set.keeps; i++) {
+        unpack(&kept[i], &set.kept[i]);
+        core.kept[kept[i].name] = &kept[i];
+    }
+    for (i = 0; i < P_TEMPO; i++)
+        core.p[i] = (int16_t)within(set.p[i], SK_PAR[i].lo, SK_PAR[i].hi);
+    for (i = 0; i < 4; i++)
+        core.dial[i] = (float)core.p[i];
+    unpack(&core.hand, &set.hand);
+    tn_do(&core, O_CALM, 0, 0);         /* who plays and who waits, as it was kept */
+    core.b.bpm = (float)core.hand.bpm;
+    core.snap = 63u;
+    core.state = (uint8_t)tn_next(core.state, EV_GEN + within(set.mode, 0, M_N - 1));   /* (there from the start: nothing was heard that leaving GENERATIVE could keep) */
+}
+
+static int save(void)
+{
+    int i;
+    set.magic = SET_MAGIC;
+    pack(&set.hand, &core.hand);
+    for (i = 0; i < P_TEMPO; i++)
+        set.p[i] = (int8_t)core.p[i];
+    set.mode = tn_mode(&core);
+    return plat_store_save(OBJ_SETTINGS, &set, sizeof set) >= 0;
+}
+
+void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
+{
+    uint32_t i, done = 0;
+    float gain = (float)master_q12 * (1.0f / 4096.0f) * 8300000.0f;   /* MASTER: full scale is 2^23 */
+    while (order_out != order_in) {
+        i = order_out % ORDERS;
+        tn_do(&core, order[i].what, order[i].a, order[i].b);
+        order_out++;
+    }
+    while (done < n) {
+        uint32_t m = n - done > APP_BLOCK ? APP_BLOCK : n - done;
+        sk_render(&core, sk_buf, m);
+        for (i = 0; i < 2u * m; i++) {
+            float x = sk_buf[i];
+            if (!(i & 1u))
+                gain_now += (gain - gain_now) * 0.004f;
+            if (!(x - x == 0.0f)) {      /* NaN or infinity: silence, never an undefined cast */
+                out_bad++;
+                x = 0.0f;
+            }
+            if (hush)
+                x = 0.0f;
+            if (x > 0.001f || x < -0.001f)
+                out_sound = 1;
+            if (x >= 1.0f || x <= -1.0f)
+                out_clips++;
+            x = x > 1.0f ? 1.0f : x < -1.0f ? -1.0f : x;
+            lr[2u * done + i] = (int32_t)(x * gain_now);
+        }
+        done += m;
+    }
+    shown_step = sk_step(&core);
+}
+
+void app_panic(void) { hush = 1; }
+
+/* ------------------------------------------------------------------- words --- */
+static char *put_s(char *b, const char *s)
+{
+    while (*s)
+        *b++ = *s++;
+    *b = 0;
+    return b;
+}
+
+static char *put_n(char *b, int32_t v, int dec)
+{
+    char t[12];
+    int n = 0;
+    uint32_t u = (uint32_t)(v < 0 ? -v : v);
+    do {
+        t[n++] = (char)('0' + u % 10u);
+        u /= 10u;
+        if (n == dec)
+            t[n++] = '.';
+    } while ((u || (dec && n < dec + 2)) && n < 11);
+    if (v < 0)
+        *b++ = '-';
+    while (n)
+        *b++ = t[--n];
+    *b = 0;
+    return b;
+}
+
+void app_say(const char *a, const char *b)   /* to a screen reader only */
+{
+    char t[80];
+    uint32_t i = 0, j;
+    if (!ann_on())
+        return;
+    for (j = 0; a && a[j] && i < 78u; j++)
+        t[i++] = a[j];
+    if (b && b[0] && i < 78u)
+        t[i++] = ' ';
+    for (j = 0; b && b[j] && i < 78u; j++)
+        t[i++] = b[j];
+    t[i] = 0;
+    ann_say(t, 0, ANN_NOW);
+}
+
+static void note(const char *a, const char *b)
+{
+    put_s(put_s(ui.note, a), b);         /* (55 letters at most) */
+    ui.note_at = plat_ms();
+    ui.redraw = 1;
+    app_say(ui.note, "");
+}
+
+/* ----------------------------------------------------------------- what is --- */
+static const tn_sound *mine(void) { return &core.hand.s[core.picked]; }
+static int engine_of(const tn_sound *s) { return K_CUT[s->cut].voice; }
+static int is_shut(int l) { return core.alone ? core.alone != l + 1 : core.mute >> l & 1; }   /* a hand put it out */
+static int is_away(int l) { return !core.alone && !tn_plays(&core, l); }   /* the take has it, and does not play it now */
+static int is_off(int l) { return is_shut(l) || is_away(l); }
+static int one_sound(int page) { return page == PG_NOO || (page >= PG_VOICE && page <= PG_SEQ); }   /* a page about the one in hand */
+
+static int id_of(int page, int k)        /* the dial under knob k there; a role is one of the voice's props */
+{
+    int id = PAGE[page].k[k], r;
+    if (id < D_ROLE)
+        return id;
+    r = tn_role(engine_of(mine()), id - D_ROLE);
+    return D_FIELD + (r < 0 ? -1 - r : r);
+}
+
+static int dial(int id) { return id >= D_FIELD ? tn_field(mine(), id - D_FIELD) : tn_dial(&core, id); }
+
+static void ends(int id, int *lo, int *hi)
+{
+    if (id >= D_FIELD) {
+        tn_ends(mine(), id - D_FIELD, lo, hi);
+        return;
+    }
+    *lo = SK_PAR[id].lo;
+    *hi = SK_PAR[id].hi;
+}
+static const char *label(int id) { return id <= P_BIG4 ? big(id)->name : id < D_FIELD ? LABEL[id] : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->label : FLABEL[id - D_FIELD - K_PROPS]; }
+static const char *says(int id) { return id <= P_BIG4 ? big(id)->say : id < D_FIELD ? SK_PAR[id].say : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->say : FSAY[id - D_FIELD - K_PROPS]; }
+
+static char *put_unit(char *b, int v, int dec, const char *unit)
+{
+    if (unit[0] == 'H' && v >= 1000 && !dec)
+        return put_s(put_n(b, v / 100, 1), " KHZ");
+    if (unit[0] == 'M' && unit[1] == 'S' && v >= 1000)
+        return put_s(put_n(b, v / 100, 1), " S");
+    if (unit[0] == 'S' && v > 0)
+        *b++ = '+';
+    b = put_n(b, v, dec);
+    return unit[0] ? put_s(put_s(b, unit[0] == '%' ? "" : " "), unit) : b;
+}
+
+static char *put_value(char *b, int id, int v)
+{
+    int f = id - D_FIELD;
+    if (id < D_FIELD) {
+        if (id == P_ROAM)
+            return put_s(b, FROM[within(v, 0, 2)]);
+        if (id == P_OFTEN && !v)
+            return put_s(b, "NEVER");
+        if (id >= P_LEVEL && !v)
+            return put_s(b, "OFF");
+        return put_unit(b, v, 0, SK_PAR[id].unit);
+    }
+    if (f < K_PROPS)
+        return put_unit(b, v, tn_prop(mine(), f)->dec, tn_prop(mine(), f)->unit);
+    switch (f) {
+    case F_ATTACK: case F_HOLD: case F_FADE: return put_unit(b, v, 0, "MS");
+    case F_RATE: return put_s(b, RATE[within(v, 0, TN_RATES - 1)]);
+    case F_SHAPE: return put_s(b, SHAPE[within(v, 0, SH_N - 1)]);
+    case F_TO: return put_s(b, tn_to_name(K_CUT[mine()->cut].voice, v));
+    case F_TURN: return put_s(put_n(b, v, 0), "/16");
+    case F_LOOP: return v ? put_s(put_n(b, v, 0), "/16") : put_s(b, "ITS OWN");
+    default: return put_s(put_n(b, v, 0), "%");
+    }
+}
+
+/* where the preset wheels stand on a page about one sound: a kind, and a preset in it */
+static int engine_ok(int engine)         /* the kick's place is for kicks, and only for them */
+{
+    return (core.picked == KL_FLOOR) == (engine == KV_KICK);
+}
+
+static const char *voice_name(char *t, int i)
+{
+    if (i >= 200)
+        return TN_BEND[i - 200].name;
+    if (i < 100)
+        return i < 0 ? "BENT BY HAND" : K_CUT[i].name;
+    put_n(put_s(t, "YOURS "), i - 99, 0);
+    return t;
+}
+
+static const char *preset_name(char *t, int page)   /* what the page's preset is called now; "BENT" when a hand has been at it */
+{
+    const tn_sound *s = mine();
+    int i;
+    if (page == PG_ENV) {
+        i = tn_env_is(s);
+        if (i >= 0)
+            return TN_ENV[i].name;
+        for (i = 0; i < core.owns_env; i++)
+            if (core.own_env[i].attack == s->env.attack && core.own_env[i].hold == s->env.hold && core.own_env[i].fade == s->env.fade && core.own_env[i].floor == s->env.floor) {
+                put_n(put_s(t, "YOURS "), i + 1, 0);
+                return t;
+            }
+        return "BENT BY HAND";
+    }
+    if (page == PG_LFO) {
+        i = tn_lfo_is(s);
+        if (i >= 0)
+            return TN_LFO[i].name;
+        for (i = 0; i < core.owns_lfo; i++)
+            if (core.own_lfo[i].rate == s->lfo.rate && core.own_lfo[i].depth == s->lfo.depth && core.own_lfo[i].shape == s->lfo.shape) {
+                put_n(put_s(t, "YOURS "), i + 1, 0);
+                return t;
+            }
+        return "BENT BY HAND";
+    }
+    if (page == PG_SEQ)
+        return K_PHRASE[s->phrase].name;
+    return voice_name(t, tn_preset_is(&core, s));
+}
+
+/* ------------------------------------------------------------------- hands --- */
+static void go(int page)
+{
+    ui.page = page;
+    ui.bare = 0;
+    ui.home_at = 0;                      /* (another button while HOME was down: HOME is done) */
+    ui.turned = -1;
+    ui.note[0] = 0;
+    ui.redraw = 1;
+    app_say(SECT[PAGE[page].sect], PAGE[page].name);
+}
+
+static void event(int e) { ask(O_EVENT, e, 0); }
+
+static void mode_by(int by)              /* the next mode, or the one before */
+{
+    int m = (tn_mode(&core) + by + M_N) % M_N;
+    event(EV_GEN + m);
+}
+
+static int steps(int32_t e, int lo, int hi)   /* a detent is one; spun, it covers the dial in some fifty */
+{
+    int32_t dt = since(ui.spun_at), r = (hi - lo) / 90 + 1;
+    ui.spun_at = plat_ms();
+    if (hi - lo < 34)
+        return (int)e;
+    return (int)(e * (dt < 28 ? 2 * r + 2 : dt < 60 ? r + 1 : dt < 110 ? (r + 1) / 2 : r > 7 ? 2 : 1));
+}
+
+static void turned(int id)
+{
+    ui.turned = id;
+    ui.turned_at = plat_ms();
+    ui.redraw = 1;
+}
+
+static void turn(int id, int32_t e)
+{
+    int lo, hi, v, was;
+    if (id < 0) {
+        note("NO DIAL ON THIS KNOB", "");
+        return;
+    }
+    ends(id, &lo, &hi);
+    was = dial(id);
+    v = was + steps(e, lo, hi);
+    if (hi - lo > 700 && was > 100)      /* a wide one goes by its own size: a step is as much to hear low down as high up */
+        v = was + (v - was) * (was / 24 + 4) / ((hi - lo) / 90 + 4);
+    v = v == was ? was + (e > 0 ? 1 : -1) : v;
+    ui.edge = v < lo || v > hi;
+    v = within(v, lo, hi);
+    if (id < D_FIELD) {
+        if (id <= P_BIG4 && core.looped >> id & 1 && tn_mode(&core) == M_PER)
+            v = core.p[id] + (int)e * 2;   /* (its loop moves; p stands: the core takes the difference) */
+        ask(O_DIAL, id, v);
+    } else
+        ask(O_FIELD, id - D_FIELD, v);
+    turned(id);
+}
+
+static void take(int name)
+{
+    ask(O_TAKE, name, 0);
+    ui.turned = -1;
+    put_s(put_s(put_s(ui.note, TN_SCENE[name / TN_TAKES]), ": "), tn_take_name(name));
+    ui.note_at = plat_ms();
+    ui.redraw = 1;
+    app_say(ui.note, "");
+}
+
+static int coming(void) { return core.land >= 0 ? core.land & 63 : core.hand.name; }   /* the take on its way, or the one here */
+
+static void pick(int l)
+{
+    ask(O_PICK, l, 0);
+    ui.turned = -1;
+    note(LANE[l], "");
+}
+
+static void wheel(int preset, int e)     /* PRESET (1) or ALGO (0), a detent */
+{
+    const tn_sound *s = mine();
+    int sel = (int)(plat_buttons() >> B_SEL & 1u), i, n, now = coming();
+    if (sel || !one_sound(ui.page) || ui.page == PG_NOO) {
+        ui.used |= (uint8_t)sel;
+        if (preset)
+            take(((now / TN_TAKES + e + TN_SCENES) % TN_SCENES) * TN_TAKES);
+        else
+            take((now & ~3) + ((now + e) & 3));
+        return;
+    }
+    ui.turned = -1;
+    ui.redraw = 1;
+    switch (ui.page) {
+    case PG_ENV: {
+        static const char *const KIND[2] = { "SHORT ONES", "LONG ONES" };
+        i = tn_env_is(s);
+        n = TN_ENVS + core.owns_env;
+        if (preset) {
+            i = i >= 4 ? 1 : 4;          /* (the first short one that is one: AS MADE is none at all) */
+            note(KIND[i >> 2], "");
+        } else {
+            i = i < 0 ? 0 : (i + e + n) % n;
+            for (int k = 0; k < core.owns_env && tn_env_is(s) < 0; k++)   /* standing on one of a person's own */
+                if (core.own_env[k].attack == s->env.attack && core.own_env[k].fade == s->env.fade && core.own_env[k].hold == s->env.hold && core.own_env[k].floor == s->env.floor)
+                    i = (TN_ENVS + k + e + n) % n;
+        }
+        ask(O_ENV, i < TN_ENVS ? i : 100 + i - TN_ENVS, 0);
+        break;
+    }
+    case PG_LFO:
+        if (preset) {
+            n = tn_tos(K_CUT[s->cut].voice);
+            i = (tn_field(s, F_TO) + e % n + n) % n;
+            ask(O_FIELD, F_TO, i);
+            note("IT MOVES ITS ", tn_to_name(K_CUT[s->cut].voice, i));
+            break;
+        }
+        n = TN_LFOS + core.owns_lfo;
+        i = tn_lfo_is(s);
+        i = i < 0 ? 0 : (i + e + n) % n;
+        for (int k = 0; k < core.owns_lfo && tn_lfo_is(s) < 0; k++)
+            if (core.own_lfo[k].rate == s->lfo.rate && core.own_lfo[k].depth == s->lfo.depth && core.own_lfo[k].shape == s->lfo.shape)
+                i = (TN_LFOS + k + e + n) % n;
+        ask(O_LFO, i < TN_LFOS ? i : 100 + i - TN_LFOS, 0);
+        break;
+    case PG_SEQ:
+        i = s->phrase;
+        if (preset) {                    /* another sound's patterns: the first of them */
+            int l = (K_PHRASE[i].lane + e + KL_N) % KL_N;
+            for (i = 0; K_PHRASE[i].lane != l; i++) { }
+            note("PATTERNS MADE FOR ", LANE[l]);
+        } else
+            do
+                i = (i + e + K_PHRASES) % K_PHRASES;
+            while (K_PHRASE[i].lane != K_PHRASE[s->phrase].lane);
+        ask(O_PHRASE, i, 0);
+        break;
+    default:                             /* the voice: which generator; which of its cuts, and then one's own */
+        if (preset && core.picked != KL_FLOOR) {   /* (the floor has one generator: there both knobs go through the kicks) */
+            n = engine_of(s);
+            do
+                n = (n + e + KV_N) % KV_N;
+            while (!engine_ok(n));
+            for (i = 0; K_CUT[i].voice != n; i++) { }
+            ask(O_CUT, i, 0);
+            note(K_VOICE[n].name, "");
+        } else {
+            uint8_t all[TN_MANY];
+            int at, is = tn_preset_is(&core, s);
+            n = tn_presets(&core, engine_of(s), all);
+            is = is < 0 ? s->cut : is;
+            for (at = 0; at < n - 1 && all[at] != is; at++) { }
+            ask(O_CUT, all[(at + e + n) % n], 0);
+        }
+        break;
+    }
+}
+
+static void keep(void)                   /* SAVE, let go soon: on a sound's own page a preset of yours; anywhere else the take */
+{
+    const tn_sound *s = mine();
+    int i, k, saved;
+    char t[16];
+    if (ui.page == PG_VOICE || ui.page == PG_VOICE2) {
+        k = core.owns < TN_OWN ? core.owns : TN_OWN - 1;
+        set.own[k].cut = (uint8_t)s->cut;
+        for (i = 0; i < K_PROPS; i++)
+            set.own[k].v[i] = s->v[i];
+        set.owns = (uint8_t)(k + 1);
+    } else if (ui.page == PG_ENV) {
+        k = core.owns_env < TN_OWN ? core.owns_env : TN_OWN - 1;
+        set.env[k].attack = s->env.attack; set.env[k].hold = s->env.hold; set.env[k].fade = s->env.fade; set.env[k].floor = s->env.floor;
+        set.owns_env = (uint8_t)(k + 1);
+    } else if (ui.page == PG_LFO) {
+        k = core.owns_lfo < TN_OWN ? core.owns_lfo : TN_OWN - 1;
+        set.lfo[k].rate = (uint8_t)s->lfo.rate; set.lfo[k].depth = (uint8_t)s->lfo.depth; set.lfo[k].shape = (uint8_t)s->lfo.shape;
+        set.owns_lfo = (uint8_t)(k + 1);
+    } else {
+        int name = core.hand.name;
+        for (k = 0; k < set.keeps && kept[k].name != name; k++) { }
+        if (k >= KEEPS) {                /* the one kept longest ago makes room */
+            k = set.next;
+            set.next = (uint8_t)((set.next + 1) % KEEPS);
+            core.kept[kept[k].name] = 0;
+        }
+        core.kept[name] = 0;
+        pack(&set.kept[k], &core.hand);
+        for (i = 0; i < 4; i++)          /* and it starts from where the dials are now */
+            set.kept[k].big[i] = (int8_t)core.p[i];
+        unpack(&kept[k], &set.kept[k]);
+        core.kept[name] = &kept[k];
+        if (k >= set.keeps)
+            set.keeps = (uint8_t)(k + 1);
+        saved = save();
+        note(saved ? "KEPT, IN THE PLACE OF " : "IT COULD NOT BE SAVED", saved ? tn_take_name(name) : "");
+        return;
+    }
+    owns_in();
+    saved = save();
+    put_n(t, k + 1, 0);
+    note(saved ? "KEPT.  ALGO HAS IT, AS YOURS " : "IT COULD NOT BE SAVED ", t);
+}
+
+enum { SAVE_HELD = 1, SAVE_TOLD, SAVE_SOON };
+static void save_key(int down)
+{
+    if (ui.saving == SAVE_SOON) {        /* let go: once the core has taken what was turned in the same look */
+        if ((int32_t)(order_out - ui.save_order) >= 0) {
+            int page = ui.page;          /* (a page button may have been faster) */
+            ui.saving = 0;
+            ui.page = ui.save_page;
+            keep();
+            ui.page = page;
+        }
+        return;
+    }
+    if (!ui.saving)
+        return;
+    if (down) {
+        if (since(ui.save_at) > 2000) {
+            int i;
+            ui.saving = 0;
+            for (i = 0; i < TN_SCENES * TN_TAKES; i++)
+                core.kept[i] = 0;
+            sk_zero(&set, sizeof set);
+            owns_in();
+            note(plat_store_save(OBJ_SETTINGS, &set, sizeof set) < 0 ? "IT COULD NOT BE SAVED" : "FORGOTTEN: EVERYTHING YOU KEPT", "");
+        } else if (since(ui.save_at) > 600 && ui.saving != SAVE_TOLD) {   /* (whatever else is being said) */
+            ui.saving = SAVE_TOLD;
+            note("KEEP HOLDING TO FORGET ALL YOU KEPT", "");
+        }
+        return;
+    }
+    ui.saving = 0;
+    if (since(ui.save_at) > 600)
+        note("NOTHING CHANGED", "");
+    else {
+        ui.saving = SAVE_SOON;
+        ui.save_page = ui.page;
+        ui.save_order = order_in;
+    }
+}
+
+static void button(int b)
+{
+    int m = tn_mode(&core);
+    ui.redraw = 1;
+    if (b != B_SEL && plat_buttons() >> B_SEL & 1u && b != B_HOME)
+        ui.used = 1;
+    switch (b) {
+    case B_SEL: ui.used = 0; break;      /* (what it does, it does when it is let go: input) */
+    case B_HOME:
+        if (plat_buttons() >> B_SEL & 1u) {
+            ui.used = 1;
+            event(EV_NEXT);
+        } else if (ui.bare)
+            go(ui.page);
+        else
+            ui.home_at = plat_ms() | 1u; /* (a tap or a hold: home_key) */
+        break;
+    case B_EDIT: case B_ENV: case B_LFO: case B_SEQ:
+        if (m != M_NOO) {
+            event(EV_NOO);
+            ui.stay = 1;
+        }
+        go(b == B_ENV ? PG_ENV : b == B_LFO ? PG_LFO : b == B_SEQ ? PG_SEQ : ui.page == PG_VOICE ? PG_VOICE2 : PG_VOICE);
+        break;
+    case B_FX: go(PG_FX); break;
+    case B_GLO: go(PG_GLO); break;
+    case B_PLAY:
+        ask(O_STOP, 0, !core.stopped);
+        note(core.stopped ? "PLAYING" : "STOPPED", "");
+        break;
+    case B_REC:
+        event(EV_REC);
+        if (m != M_PER)
+            note("PERFORMANCE: TURN A DIAL, THEN REC", "");
+        break;
+    case B_OCTDN:
+        if (!core.had)
+            note("NOTHING TO UNDO", "");
+        else {
+            ask(O_UNDO, 0, 0);
+            note("AS IT WAS BEFORE.  AGAIN: PUT IT BACK", "");
+        }
+        break;
+    case B_OCTUP:
+        ask(O_TAKE, core.hand.name, 1);
+        note("THE TAKE AS IT CAME.  OCT-: UNDO", "");
+        break;
+    case B_ARP:
+        if (m == M_NOO) {
+            ask(O_THROW, 0, 0);
+            note(LANE[core.picked], ": THROWN.  OCT- TAKES IT BACK");
+        } else {
+            uint32_t r = plat_ms() * 2654435761u >> 27;
+            take((int)(r == (uint32_t)core.hand.name ? (r + 5u) & 31u : r));
+        }
+        break;
+    case B_SAVE:
+        ui.save_at = plat_ms();
+        ui.saving = SAVE_HELD;
+        break;
+    default: note("NOTHING ON THIS BUTTON", ""); break;
+    }
+}
+
+static void home_key(int down)
+{
+    int m = tn_mode(&core);
+    if (!ui.home_at)
+        return;
+    if (!down) {
+        ui.home_at = 0;
+        go(ui.page == m ? PG_WAS : ui.page == PG_WAS ? PG_KEYS : m);
+    } else if (since(ui.home_at) > 400) {
+        ui.home_at = 0;
+        if (ui.page >= PG_WAS)           /* (pages of words: nothing on the knobs) */
+            go(m);
+        ui.bare = 1;
+        app_say("JUST THE PICTURE.", "HOME ENDS IT");
+    }
+}
+
+static const int8_t PENTA[16] = { -12, -9, -7, -5, -2, 0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24 };
+
+static void white(int k, int down)
+{
+    int m = tn_mode(&core), scene = coming() / TN_TAKES;
+    if (!down) {
+        if (ui.held[k])
+            ask(O_HOLD, ui.held[k] - 1, 0);
+        ui.held[k] = 0;
+        return;
+    }
+    if (m == M_NOO) {
+        if (ui.page == PG_SEQ)
+            ask(O_STEP, k, 0);
+        else
+            ask(O_NOTE, PENTA[k], 0);
+        ui.redraw = 1;
+        return;
+    }
+    if (k >= 8 && k < 12) {
+        take(scene * TN_TAKES + k - 8);
+        return;
+    }
+    if (m == M_PER) {
+        if (k < 8) {
+            ask(O_HOLD, k, 1);
+            ui.held[k] = (int8_t)(k + 1);
+            if (ui.page != PG_PER)
+                note(TN_HOLD[k], "");
+        } else if (k < 15) {
+            ask(O_SPEED, k - 12, 0);
+            note("THE LOOPS GO AT ", SPEEDS[k - 12]);
+        } else {
+            ask(O_LOOSE, 0, 0);
+            note("LOOPS GONE, THE DIALS STAY", "");
+        }
+        return;
+    }
+    if (k < 8)
+        take(k * TN_TAKES + (k == scene ? coming() & 3 : 0));
+    else if (m == M_TAB) {
+        ask(O_MIDDLE, k - 12, 0);
+        note(label(k - 12), ": BACK WHERE IT STARTS");
+    } else if (k == 12) {
+        ask(O_NOW, 0, 0);
+        note("SOMETHING CHANGES ON THE NEXT BAR", "");
+    } else if (k == 13) {
+        event(EV_TAB);
+        note("STAY LIKE THIS.  COFFEE TABLE", "");
+    } else if (k == 14) {
+        ask(O_CALM, 0, 0);
+        note("BACK TO THE TAKE, AND OFF AGAIN", "");
+    } else
+        take((scene * TN_TAKES + 4 * (1 + (int)(plat_ms() % 7u)) + (int)(plat_ms() / 7u % 4u)) % (TN_SCENES * TN_TAKES));
+}
+
+static void solo(int l, int on)
+{
+    ask(O_ALONE, l, on ? 1 : 2);
+    note(on ? "SOLO: " : "THE REST AGAIN", on ? LANE[l] : "");
+}
+
+static void black_up(int k)              /* a sound's key let go before it was a hold */
+{
+    int was = ui.black_was[k];
+    if (!ui.black_at[k])
+        return;
+    ui.black_at[k] = 0;
+    if (tn_mode(&core) == M_NOO) {
+        if (was & 1)
+            solo(k, !(was & 2));
+    } else if (core.alone) {
+        ask(O_ALONE, k, 2);
+        note("THE REST AGAIN", "");
+    } else {
+        ask(O_MUTE, k, 0);
+        note(LANE[k], core.mute >> k & 1 ? ": BACK" : is_away(k) ? ": IN" : ": OFF");
+    }
+}
+
+static void black_held(void)
+{
+    int k;
+    for (k = 0; k < 6; k++)
+        if (ui.black_at[k] && since(ui.black_at[k]) > 350) {
+            ui.black_at[k] = 0;
+            solo(k, !(ui.black_was[k] & 2));
+        }
+}
+
+static void black(int k)
+{
+    int m = tn_mode(&core), l = core.picked;
+    if (k < 6) {
+        ui.black_at[k] = plat_ms() | 1u;
+        ui.black_was[k] = (uint8_t)((l == k ? 1 : 0) | (core.alone == k + 1 ? 2 : 0));
+        if (m == M_NOO && l != k) {
+            pick(k);
+            if (core.alone)
+                note("SOLO: ", LANE[k]);
+        }
+    } else if (k == 6) {
+        note(core.mute || core.alone ? "WHAT YOU PUT OUT IS BACK" : "ALL SIX ARE IN", "");
+        ask(O_ALL, 0, 0);
+    } else if (k == 7) {
+        note(core.alone ? "THE REST AGAIN" : LANE[l], core.alone ? "" : core.mute >> l & 1 ? ": BACK" : is_away(l) ? ": IN" : ": OFF");
+        ask(O_MUTE, l, 0);
+    } else if (k == 8)
+        solo(l, core.alone != l + 1);
+    else
+        mode_by(k == 9 ? -1 : 1);
+}
+
+/* --------------------------------------------------- what each key does now --- */
+static const uint8_t BTN_AT[14] = { B_SEL, B_HOME, B_EDIT, B_ENV, B_LFO, B_SEQ, B_FX, B_GLO, B_PLAY, B_REC, B_OCTDN, B_OCTUP, B_ARP, B_SAVE };
+static const char *const BTN_IS[14] = { "SEL", "HOME", "EDIT", "ENV", "LFO", "SEQ", "FX", "GLO", "PLAY", "REC", "OCT-", "OCT+", "ARP", "SAVE" };
+static const char *btn_says(int i)
+{
+    static const char *const SAYS[14] = { "LEVELS", "SCREEN", "VOICE", "SHAPE", "MOVES", "STEPS", "ROOM", "TIME", "STOP", "LOOP", "UNDO", "FRESH", "THROW", "KEEP" };
+    if (BTN_AT[i] == B_HOME && plat_buttons() >> B_SEL & 1u)
+        return "MODE";
+    return BTN_AT[i] == B_PLAY && core.stopped ? "START" : BTN_AT[i] == B_REC && TN_STATE[core.state].moves & MV_TAPE ? "ROUND" : SAYS[i];
+}
+
+#ifdef PLAT_WEB
+static char *put_who(char *b, char kind, int i, int state)
+{
+    *b++ = kind;
+    return put_s(put_n(put_s(put_n(b, i, 0), " "), state, 0), " ");
+}
+
+static char *put_white(char *b, int k)   /* two lines on a key: what it does now */
+{
+    static const char *const GEN[4] = { "CHANGE|NOW", "STAY|SO", "AS THE|TAKE", "GO|AWAY" };
+    static const char *const HOLD[8] = { "NO|KICK", "ONLY|KICK", "LID|DOWN", "WASH", "STUT|TER", "STUTTER|4", "BONES", "THROW" };
+    static const char *const LOOP[4] = { "LOOPS|1/4", "LOOPS|1/2", "LOOPS|1X", "LOOPS|GONE" };
+    int m = tn_mode(&core), scene = coming() / TN_TAKES;
+    if (m == M_NOO)
+        return ui.page == PG_SEQ ? put_n(put_s(b, "STEP|"), k + 1, 0) : put_s(b, "PLAY");
+    if (k >= 8 && k < 12)
+        return put_s(put_n(put_s(b, "TAKE "), k - 7, 0), "|");
+    if (k < 8) {
+        const char *s = m == M_PER ? HOLD[k] : TN_SCENE[k];
+        while (*s) {
+            *b++ = *s == ' ' ? '|' : *s;
+            s++;
+        }
+        *b = 0;
+        return b;
+    }
+    (void)scene;
+    return m == M_PER ? put_s(b, LOOP[k - 12]) : m == M_TAB ? put_s(put_s(b, label(k - 12)), "|START") : put_s(b, GEN[k - 12]);
+}
+
+[[clang::export_name("web_labels")]] const char *web_labels(void);   /* (the host build takes __attribute__ away: plat_host.c) */
+const char *web_labels(void)
+{
+    static const char *const REST[5] = { "ALL|BACK", "THIS|OFF", "SOLO", "MODE|BEFORE", "NEXT|MODE" };
+    static char all[2560];
+    char *b = all, t[48];
+    int i, m = tn_mode(&core), own = one_sound(ui.page) && ui.page != PG_NOO && !(plat_buttons() >> B_SEL & 1u);
+    for (i = 0; i < 16; i++)
+        b = put_s(put_white(put_who(b, 'w', i, (m == M_GEN || m == M_TAB) && i < 12 ? (i == coming() / 4 || i == 8 + (coming() & 3) ? 2 : 1) : 1), i), "\n");
+    for (i = 0; i < 11; i++) {
+        b = put_who(b, 'k', i, i < 6 ? (m == M_NOO ? (core.picked == i ? 2 : 1) : is_off(i) ? 1 : 2) : i == 8 && core.alone ? 2 : 1);
+        b = i < 6 ? put_s(put_s(b, LANE[i]), core.alone ? (core.alone == i + 1 ? "|SOLO" : "") : m == M_NOO ? (core.picked == i ? "|SOLO?" : "") : core.mute >> i & 1 ? "|BACK" : is_away(i) ? "|IN" : "|OFF") : put_s(b, REST[i - 6]);
+        *b++ = '\n';
+    }
+    for (i = 0; i < 14; i++)
+        if (BTN_AT[i] != B_PLAY)         /* (PLAY STOP says so itself) */
+            b = put_s(put_s(put_who(b, 'b', BTN_AT[i], 1), btn_says(i)), "\n");
+    b = put_s(put_who(b, 'e', EN_SELECT, 1), plat_buttons() >> B_SEL & 1u ? "MODE\n" : m == M_NOO ? "WHICH SOUND\n" : "PAGE\n");
+    b = put_who(b, 'e', EN_ALGO, 1);
+    b = own ? put_s(put_s(b, "PRESET: "), preset_name(t, ui.page)) : put_s(put_s(b, "TAKE: "), tn_take_name(coming()));
+    b = put_who(put_s(b, "\n"), 'e', EN_PRESET, 1);
+    b = own ? put_s(b, ui.page == PG_ENV ? "SHORT / LONG" : ui.page == PG_LFO ? "WHAT IT MOVES" : ui.page == PG_SEQ ? "WHOSE PATTERNS" : K_VOICE[engine_of(mine())].name)
+            : put_s(put_s(b, "SCENE: "), TN_SCENE[coming() / 4]);
+    *b++ = '\n';
+    for (i = 0; i < 4; i++) {
+        int id = id_of(ui.page, i);
+        b = put_who(b, 'e', EN_K1 + i, 1);
+        if (id >= 0)
+            b = put_value(put_s(put_s(b, label(id)), ": "), id, dial(id));
+        *b++ = '\n';
+    }
+    *b = 0;
+    return all;
+}
+#endif
+
+static void lights(void)
+{
+    static const uint8_t WHITE[16] = PLAT_WHITE_KEYS, BLACK[11] = PLAT_BLACK_KEYS;
+    uint32_t lit = 1u << SECT_BTN[PAGE[ui.page].sect], keys = 0, dim = 0, blink = plat_ms() / 250u & 1u;
+    int k, m = tn_mode(&core), s = shown_step, now = coming();
+    if (core.stopped ? blink : s >= 0 && s % 4 == 0)
+        lit |= 1u << B_PLAY;
+    if (TN_STATE[core.state].moves & MV_TAPE && (core.touched || blink))
+        lit |= 1u << B_REC;
+    for (k = 0; k < 16; k++) {
+        int on = 0;
+        if (m == M_NOO) {
+            if (ui.page == PG_SEQ) {
+                const tn_sound *q = mine();
+                k_how how = { 0, 0, 0.0f, q->off, q->add };
+                k_read_t o;
+                k_read(&K_PHRASE[q->phrase], &how, (uint32_t)k, &o);
+                on = (o.c != '.') != (s % 16 == k);
+            }
+        } else if (k >= 8 && k < 12)
+            on = (now & 3) == k - 8 && (core.land < 0 || blink);
+        else if (m == M_PER)
+            on = k < 8 ? core.held >> k & 1 : k < 15 ? core.tape_speed == k - 12 && core.looped : 0;
+        else
+            on = k < 8 && now / 4 == k;
+        if (on)
+            keys |= 1u << WHITE[k];
+        else
+            dim |= 1u << WHITE[k];
+    }
+    for (k = 0; k < 11; k++)
+        if (k < 6 ? (m == M_NOO ? core.picked == k : !is_off(k)) : k == 8 && core.alone)
+            keys |= 1u << BLACK[k];
+        else
+            dim |= 1u << BLACK[k];
+    plat_lights(lit, keys, (1u << NB) - 1u, dim, 1);
+}
+
+static void input(void)
+{
+    static const uint8_t WHITE[16] = PLAT_WHITE_KEYS, BLACK[11] = PLAT_BLACK_KEYS;
+    uint32_t btn = plat_buttons(), keys = plat_keys(), hit = btn & ~ui.btn, off = ui.btn & ~btn, down = keys & ~ui.keys, up = ui.keys & ~keys;
+    int32_t e;
+    int k, m = tn_mode(&core);
+    ui.btn = btn;
+    ui.keys = keys;
+    if (m != ui.mode) {                  /* the machine has moved: its own screen, unless a button asked for another of its pages */
+        ui.mode = m;
+        if (!ui.stay)
+            go(m);
+        ui.stay = 0;
+        app_say(TN_MODE[m], "");
+    }
+    for (k = 0; k < 4; k++)
+        if ((e = plat_enc(EN_K1 + k)) != 0)
+            turn(id_of(ui.page, k), e);
+    if (hit >> B_SEL & 1u)               /* (first: another button in the same look counts it as held) */
+        button(B_SEL);
+    for (k = 0; k < NB; k++)
+        if (k != B_SEL && hit >> k & 1u)
+            button(k);
+    if ((hit | off) >> B_SEL & 1u)
+        ui.redraw = 1;
+    if (off >> B_SEL & 1u && !ui.used)
+        go(ui.page == PG_SEL ? PG_SEL2 : PG_SEL);
+    save_key((int)(btn >> B_SAVE & 1u));
+    home_key((int)(btn >> B_HOME & 1u));
+    for (k = 0; k < 16; k++)
+        if ((down | up) >> WHITE[k] & 1u)
+            white(k, (int)(down >> WHITE[k] & 1u));
+    for (k = 0; k < 11; k++)
+        if (down >> BLACK[k] & 1u)
+            black(k);
+        else if (k < 6 && up >> BLACK[k] & 1u)
+            black_up(k);
+    black_held();
+    if ((e = plat_enc(EN_SELECT)) != 0) {
+        int by = e > 0 ? 1 : -1;
+        if (btn >> B_SEL & 1u) {
+            ui.used = 1;
+            mode_by(by);
+        } else if (m == M_NOO) {
+            pick((core.picked + by + KL_N) % KL_N);
+            if (!one_sound(ui.page))
+                go(PG_NOO);
+        } else {                         /* this mode's screen, the levels, the room, the time */
+            static const uint8_t ROUND[5] = { 0, PG_SEL, PG_SEL2, PG_FX, PG_GLO };
+            for (k = 4; k > 0 && ROUND[k] != ui.page; k--) { }
+            k = (k + by + 5) % 5;
+            go(k ? ROUND[k] : m);
+        }
+    }
+    if ((e = plat_enc(EN_ALGO)) != 0)
+        wheel(0, e > 0 ? 1 : -1);
+    if ((e = plat_enc(EN_PRESET)) != 0)
+        wheel(1, e > 0 ? 1 : -1);
+    lights();
+}
+
+void app_input_only(void) { input(); }
+
+/* ----------------------------------------------------------------- picture --- */
+static uint16_t hue(int m, int pct)      /* a mode's colour, so much of it over the ground */
+{
+    const uint8_t *h = HUE[m & 3];
+    return RGB(16 + (h[0] - 16) * pct / 100, 15 + (h[1] - 15) * pct / 100, 19 + (h[2] - 19) * pct / 100);
+}
+static uint16_t ink(const k_cut *k, int pct)
+{
+    return RGB(16 + (k->r - 16) * pct / 100, 15 + (k->g - 15) * pct / 100, 19 + (k->b - 19) * pct / 100);
+}
+
+static void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t w, uint16_t c)
+{
+    int32_t dx = x1 - x0, dy = y1 - y0, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, n = ax > ay ? ax : ay, i;
+    if (!n)
+        cv_rect(x0, y0, w, w, c);
+    for (i = 0; i < n; i++)
+        cv_rect(x0 + (dx * i * 2 + (dx < 0 ? -n : n)) / (2 * n), y0 + (dy * i * 2 + (dy < 0 ? -n : n)) / (2 * n), w, w, c);
+}
+
+static void ball(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+{
+    int32_t y;
+    for (y = -r; y <= r; y++) {
+        int32_t w = (int32_t)p_sqrt((float)(r * r + r - y * y));
+        cv_rect(cx - w, cy + y, 2 * w + 1, 1, c);
+    }
+}
+
+static void fit(int32_t x, int32_t y, int32_t w, const char *s, uint16_t c)   /* a name in FONT_T, its end left off where it does not fit */
+{
+    char t[24];
+    int n = 0;
+    while (s[n] && n < 22) {
+        t[n] = s[n];
+        n++;
+    }
+    t[n] = 0;
+    while (n > 1 && text_w(&FONT_T, t) > w)
+        t[--n] = 0;
+    cv_text(x, y, &FONT_T, t, c);
+}
+
+static void draw_head(void)
+{
+    char t[64];
+    const page_t *g = &PAGE[ui.page];
+    const tn_state *q = &TN_STATE[core.state];
+    int m = q->mode, i, main = ui.page <= PG_PER, sel = (int)(plat_buttons() >> B_SEL & 1u), now = coming();
+    int32_t x;
+    const char *s = t;
+    uint16_t c = SAND;
+    cv_begin(240, Y_PIC, GROUND);
+    if (main) {                          /* the mode, and the state it is in */
+        x = text_w(&FONT_B, TN_MODE[m]) + 9;
+        cv_rect(X0, 0, x, 16, hue(m, 100));
+        cv_text(X0 + 5, 0, &FONT_B, TN_MODE[m], GROUND);
+        cv_text(X0 + x + 7, 3, &FONT_T, q->name, q->moves & MV_TAPE ? RED : hue(m, 100));
+    } else {
+        x = text_w(&FONT_XS, SECT[g->sect]) + 8;
+        cv_rect(X0, 1, x, 15, hue(m, 100));
+        cv_text(X0 + 4, 1, &FONT_XS, SECT[g->sect], GROUND);
+        cv_text(X0 + x + 7, 1, &FONT_XS, g->name, PALE);
+        if (ui.page == PG_VOICE || ui.page == PG_VOICE2 || ui.page == PG_SEL || ui.page == PG_SEL2)
+            cv_text(X0 + x + 13 + text_w(&FONT_XS, g->name), 2, &FONT_T, ui.page == PG_VOICE || ui.page == PG_SEL ? "1/2" : "2/2", SAND);
+    }
+    for (i = 0; i < M_N; i++)            /* four squares: which of the modes it is */
+        cv_rect(203 + 8 * i, 5, 6, 6, i == m ? hue(i, 100) : hue(i, 28));
+    if (sel) {
+        s = "SEL +  HOME: NEXT MODE   PRESET: SCENE";
+        c = hue(m, 100);
+    } else if (ui.note[0]) {
+        s = ui.note;
+        c = PALE;
+    } else if (core.stopped)
+        s = "STOPPED.  PLAY STARTS IT";
+    else if (ui.page == PG_GLO && plat_cpu_pct())
+        put_s(put_n(put_s(t, "CHIP "), (int32_t)plat_cpu_pct(), 0), "% BUSY");
+    else if (ui.page == PG_KEYS || ui.page == PG_WAS)
+        s = ui.page == PG_WAS ? "NEWEST FIRST.  HOME: THE KEYS" : "THEY WORK FROM HERE TOO";
+    else if (core.alone) {               /* it stays on the screen for as long as it is so */
+        put_s(put_s(put_s(t, "SOLO: "), LANE[core.alone - 1]), m == M_NOO ? ".  ITS KEY AGAIN: ALL BACK" : ".  A SOUND'S KEY: ALL BACK");
+        s = t;
+        c = PALE;
+    } else {
+        put_s(put_s(put_s(t, TN_SCENE[now / 4]), " / "), tn_take_name(now));
+        put_s(put_n(put_s(t + 60, ""), (now & 3) + 1, 0), "/4");
+        cv_text(232 - text_w(&FONT_T, t + 60), Y_NOTE + 2, &FONT_T, t + 60, SAND);
+        c = RGB(TN_HUE[now / 4][0], TN_HUE[now / 4][1], TN_HUE[now / 4][2]);
+    }
+    cv_text(X0, Y_NOTE + 1, &FONT_T, s, c);
+    cv_blit(0, 0);
+}
+
+static void draw_line(void)              /* under the picture: what is being turned, or what to try */
+{
+    static const char *const TRY[NPAGE][2] = {
+        { "KEYS: 1-8 SCENES  9-12 TAKES  13 CHANGE NOW", "HOLD HOME: JUST THE PICTURE" }, { "", "" },
+        { "SELECT: WHICH SOUND   BLACK KEY TWICE: SOLO", "EDIT VOICE  ENV SHAPE  LFO MOVES  SEQ STEPS" }, { "", "" },
+        { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" },
+        { "PRESET: SHORT OR LONG   ALGO: WHICH", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: WHAT IT MOVES   ALGO: HOW", "SAVE: MAKE THIS ONE OF YOURS" },
+        { "KEYS: STEPS ON AND OFF", "PRESET: WHOSE PATTERNS   ALGO: WHICH" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: THE OTHER TWO" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: THE FIRST FOUR" },
+        { "THE KICK STAYS OUTSIDE THE LID", "" }, { "", "" }, { "", "" }, { "", "" } };
+    char t[72];
+    int id = ui.turned;
+    cv_begin(240, Y_DIAL - Y_LINE, GROUND);
+    if (id >= 0) {
+        const char *s = 0;
+        put_value(put_s(put_s(t, label(id)), "  "), id, dial(id));
+        if (core.stopped)
+            s = "STOPPED.  PLAY STARTS IT";
+        else if (id >= D_FIELD ? core.mute >> core.picked & 1 || (core.alone && core.alone != core.picked + 1) : id >= P_LEVEL && core.mute >> (id - P_LEVEL) & 1)
+            s = "NOT HEARD: IT IS OFF (BLACK KEYS)";
+        else if (id >= D_FIELD && id < D_FIELD + F_LEVEL && !mine()->level)
+            s = "NOT HEARD: ITS LEVEL IS AT NOTHING";
+        else if (ui.edge)
+            s = "THAT IS AS FAR AS IT GOES";
+        else if (id == P_ROAM && !core.p[P_OFTEN])
+            s = "NOT HEARD WHILE OFTEN IS NEVER";
+        cv_text(X0, 0, &FONT_XS, t, PALE);
+        cv_text(X0, 15, &FONT_T, s ? s : says(id), s ? WARN : SAND);
+    } else {
+        cv_text(X0, 2, &FONT_T, one_sound(ui.page) && is_away(core.picked) ? "THIS SOUND WAITS.  TURN A DIAL: IT COMES IN" : TRY[ui.page][0], SAND);
+        cv_text(X0, 15, &FONT_T, TRY[ui.page][1], SAND);
+    }
+    cv_blit(0, Y_LINE);
+}
+
+static void dial_dot(int32_t cx, int32_t cy, int i, int r, int32_t w, uint16_t c)
+{
+    uint32_t ph = (uint32_t)(225 + 2 * i) * 11930465u;   /* 270 degrees from the lower left, 2 a step; r in half pixels */
+    float sn = p_sin(ph), cs = p_sin(ph + 0x40000000u);
+    cv_rect(cx + (int32_t)(sn * 0.5f * (float)r + 64.5f) - 64 - w / 2, cy - (int32_t)(cs * 0.5f * (float)r + 64.5f) + 64 - w / 2, w, w, c);
+}
+
+/* what something else moves (an LFO, a loop, the wandering, the four big dials) shows where it is as well as where it was set, as in GNOMON:
+ * a thin ring for how far it has been lately, and a dot for now. a < 0: nothing moves it */
+static int look_ways(void)               /* 1: it is time to draw them again */
+{
+    float w = p_clamp((float)since(ui.way_at) * (1.0f / 3000.0f), 0.0f, 1.0f);
+    int k, sum = 0;
+    ui.way_at = plat_ms();
+    for (k = 0; k < 4; k++) {
+        int id = id_of(ui.page, k), lo, hi;
+        float at, set;
+        if (id < 0) {
+            ui.way[k].id = id;
+            continue;
+        }
+        ends(id, &lo, &hi);
+        at = id >= D_FIELD ? tn_field_live(&core, id - D_FIELD) : tn_live(&core, id);
+        at = 135.0f * p_clamp((at - (float)lo) / (float)(hi - lo), 0.0f, 1.0f);
+        set = 135.0f * p_clamp((float)(dial(id) - lo) / (float)(hi - lo), 0.0f, 1.0f);
+        if (ui.way[k].id != id || ui.way[k].who != core.picked) {
+            ui.way[k].id = id;           /* (from the next look on: the core may not have come to this sound yet) */
+            ui.way[k].who = core.picked;
+            at = ui.way[k].lo = ui.way[k].hi = set;
+        } else if (ui.way[k].set != dial(id))
+            ui.way[k].lo = ui.way[k].hi = at;   /* the hand turned it: how far it went before was round another place */
+        ui.way[k].set = dial(id);
+        ui.way[k].lo += w * (at - ui.way[k].lo);
+        ui.way[k].hi += w * (at - ui.way[k].hi);
+        ui.way[k].lo = at < ui.way[k].lo ? at : ui.way[k].lo;
+        ui.way[k].hi = at > ui.way[k].hi ? at : ui.way[k].hi;
+        ui.way[k].at = (int)(at + 0.5f);
+        /* (a scene's dials lean on a sound a little all the time: standing still and near by, that is not worth a ring) */
+        ui.way[k].a = ui.way[k].hi - ui.way[k].lo > 2.0f || set - ui.way[k].lo > 13.0f || ui.way[k].hi - set > 13.0f ? (int)(ui.way[k].lo + 0.5f) : -1;
+        ui.way[k].b = (int)(ui.way[k].hi + 0.5f);
+        sum = sum * 137 + (ui.way[k].a < 0 ? 0 : 1 + ui.way[k].at + 7 * ui.way[k].a + 11 * ui.way[k].b);
+    }
+    if (sum == ui.ways || since(ui.ways_at) < 70)
+        return 0;
+    ui.ways = sum;
+    ui.ways_at = plat_ms();
+    return 1;
+}
+
+static void draw_dials(void)
+{
+    char t[48];
+    int k, i, r, m = tn_mode(&core);
+    cv_begin(240, 240 - Y_DIAL, GROUND);
+    for (k = 0; k < 4; k++) {
+        int id = id_of(ui.page, k), hot, at, v, lo, hi;
+        const char *s;
+        int32_t cx = 30 + 60 * k;
+        if (id < 0)
+            continue;
+        hot = ui.turned == id;
+        v = dial(id);
+        ends(id, &lo, &hi);
+        at = (int)(135.0f * p_clamp((float)(v - lo) / (float)(hi - lo), 0.0f, 1.0f) + 0.5f);
+        s = PAGE[ui.page].k[k] >= D_ROLE ? ROLE_LABEL[PAGE[ui.page].k[k] - D_ROLE] : label(id);
+        cv_text(cx - text_w(&FONT_T, s) / 2, 0, &FONT_T, s, hot ? PALE : SAND);
+        for (i = 0; i <= 135; i++)
+            for (r = 20; r <= 26; r++)
+                dial_dot(cx, 28, i, r, 1, i <= at ? (hot ? PALE : hue(m, 100)) : RIM);
+        for (r = 6; r <= 21; r++)
+            dial_dot(cx, 28, at, r, 2, PALE);
+        if (ui.way[k].id == id && ui.way[k].a >= 0) {
+            for (i = ui.way[k].a; i <= ui.way[k].b; i++)
+                dial_dot(cx, 28, i, 31, 1, WARN);
+            dial_dot(cx, 28, ui.way[k].at, 24, 5, WARN);
+        }
+        put_value(t, id, v);
+        cv_text(within(cx - text_w(&FONT_T, t) / 2, 1, 239 - text_w(&FONT_T, t)), 48, &FONT_T, t, PALE);
+    }
+    cv_blit(0, Y_DIAL);
+}
+
+static float lit_of(int l) { return p_clamp(core.b.lane[l].lit, 0.0f, 1.0f); }
+
+static void draw_cut(const k_cut *k, int l, int32_t x, int32_t y, int32_t w, int32_t h, float dim)
+{
+    k_cell q;
+    q.x = x; q.y = y; q.w = w; q.h = h;
+    q.lit = lit_of(l);
+    q.weight = 0.5f;
+    q.dim = dim;
+    q.r = k->r; q.g = k->g; q.b = k->b;
+    q.seed = (uint32_t)(l * 16 + 3);
+    q.ms = plat_ms();
+    k_look(k->look, &q);
+}
+
+/* GENERATIVE: the six of them, each on its way from one sound to another */
+static void draw_gen(void)
+{
+    int l;
+    cv_begin(240, H_PIC, GROUND);
+    for (l = 0; l < KL_N; l++) {
+        const tn_drift *d = &core.d[l];
+        const k_cut *k = &K_CUT[tn_heard(&core, l)->cut];
+        int32_t x = 2 + 79 * (l % 3), y = 57 * (l / 3), w;
+        float in = is_shut(l) ? 0.0f : d->in;
+        cv_rect(x, y, 78, 55, FAINT);
+        draw_cut(k, l, x + 3, y + 3, 72, 27, 0.25f + 0.75f * in);
+        fit(x + 4, y + 30, 72, k->name, in > 0.5f ? PALE : RIM);
+        if (is_shut(l))
+            fit(x + 4, y + 41, 72, "OFF", WARN);
+        else if (!d->on || in < 1.0f)
+            fit(x + 4, y + 41, 72, d->on ? "COMING IN" : d->wants ? "CHANGING" : in > 0.0f ? "GOING" : "AWAY", hue(M_GEN, 80));
+        else if (d->kin >= 0 && d->lean > 0.04f)
+            fit(x + 4, y + 41, 72, K_CUT[d->kin].name, ink(&K_CUT[d->kin], 30 + (int)(110.0f * d->lean) > 100 ? 100 : 30 + (int)(110.0f * d->lean)));
+        w = (int32_t)(78.0f * d->lean);  /* how far it has come toward that one */
+        cv_rect(x, y + 53, 78, 2, RIM);
+        cv_rect(x, y + 53, w, 2, d->kin >= 0 ? ink(&K_CUT[d->kin], 100) : hue(M_GEN, 100));
+    }
+    cv_blit(0, Y_PIC);
+}
+
+/* COFFEE TABLE: the place, with its four dials in it (world.h). The middle is the take as it was written */
+#include "world.h"
+
+static void dials_now(float *v)          /* the four, 0..1, as they are heard */
+{
+    int i;
+    for (i = 0; i < 4; i++)
+        v[i] = 0.01f * p_clamp(core.dial[i], 0.0f, 100.0f);
+}
+
+static void draw_tab(void)
+{
+    const uint8_t *hues = TN_HUE[core.hand.name / TN_TAKES];
+    float v[4];
+    int i;
+    cv_begin(240, 240 - Y_PIC, GROUND);
+    dials_now(v);
+    world(core.hand.name / TN_TAKES, v, 0, 240, 110);
+    cv_rect(0, 110, 240, 240 - Y_PIC - 110, GROUND);   /* (what is in it may hang out of it) */
+    for (i = 0; i < 4; i++) {
+        const tn_big *q = big(i);
+        int32_t x = 4 + 59 * i, now = x + (int32_t)(54.0f * v[i]), set = x + 54 * core.p[i] / 100, hot = ui.turned == i;
+        cv_text(x + 28 - text_w(&FONT_B, q->name) / 2, 113, &FONT_B, q->name, hot ? PALE : SAND);
+        cv_rect(x, 134, 55, 5, FAINT);
+        cv_rect(x, 134, now - x + 1, 5, of_scene(hues, hot ? 1.0f : 0.6f));
+        cv_rect(x + 54 * core.hand.big[i] / 100, 140, 1, 3, RIM);   /* where it starts */
+        cv_rect(set - 1, 131, 3, 11, PALE);
+        if (now - set > 2 || set - now > 2) {   /* moved by something else: it was set there, and it is here */
+            cv_rect(now - 3, 131, 7, 1, WARN);
+            cv_rect(now - 3, 141, 7, 1, WARN);
+            cv_rect(now - 3, 131, 1, 11, WARN);
+            cv_rect(now + 3, 131, 1, 11, WARN);
+        }
+        cv_text(x + 28 - text_w(&FONT_T, v[i] < 0.5f ? q->lo : q->hi) / 2, 145, &FONT_T, v[i] < 0.5f ? q->lo : q->hi, v[i] < 0.4f || v[i] > 0.6f ? of_scene(hues, 0.95f) : RIM);
+    }
+    cv_text(X0, 163, &FONT_T, ui.turned >= 0 && ui.turned < 4 ? says(ui.turned) : TN_STATE[core.state].say, hue(M_TAB, 100));
+    cv_text(X0, 177, &FONT_T, "PRESET: ANOTHER SCENE   ALGO: ITS TAKES", SAND);
+    cv_text(X0, 191, &FONT_T, "HOLD HOME: JUST THE PICTURE", SAND);
+    cv_blit(0, Y_PIC);
+}
+
+static void draw_strip(int l, int32_t x, int32_t y, int32_t cw, int32_t h, int from, int n)   /* a pattern, as it plays */
+{
+    const tn_sound *s = tn_heard(&core, l);
+    const k_cut *k = &K_CUT[s->cut];
+    k_how how = core.b.lane[l].how;
+    k_read_t o;
+    uint32_t base = core.b.step ? (core.b.step - 1u) & ~15u : 0u;
+    int i, at = shown_step;
+    float lit = lit_of(l);
+    for (i = 0; i < n; i++) {
+        int here = at >= 0 && at == i;
+        k_read(&K_PHRASE[s->phrase], &how, base + (uint32_t)(from + i), &o);
+        if (o.c == '.')
+            cv_rect(x + i * cw, y + h - 3, cw - 1, 2, here ? SAND : i % 4 ? RGB(44, 40, 48) : RIM);
+        else {
+            int32_t bh = o.c == 'X' ? h - 1 : o.c == 'o' ? h / 2 : h * 3 / 4;
+            cv_rect(x + i * cw, y + h - 1 - bh, cw - 1, bh, here ? PALE : ink(k, is_off(l) ? 22 : 55 + (int)(30.0f * lit)));
+        }
+    }
+}
+
+/* NOODLE: the six patterns, and the one in hand */
+static void draw_noo(void)
+{
+    int l;
+    cv_begin(240, H_PIC, GROUND);
+    for (l = 0; l < KL_N; l++) {
+        int32_t y = 19 * l, on = core.picked == l;
+        const k_cut *k = &K_CUT[core.hand.s[l].cut];
+        if (on) {
+            cv_rect(0, y, 240, 18, RGB(46, 42, 56));
+            cv_rect(0, y, 3, 18, hue(M_NOO, 100));
+        }
+        fit(X0, y + 3, 70, k->name, on ? PALE : is_off(l) ? RIM : SAND);
+        draw_strip(l, 80, y + 2, 9, 15, 0, 16);
+        cv_rect(228, y + 16 - (int32_t)(14.0f * lit_of(l)), 7, (int32_t)(14.0f * lit_of(l)) + 1, ink(k, 90));
+    }
+    cv_blit(0, Y_PIC);
+}
+
+/* PERFORMANCE: two pads (knobs 1 2 and 3 4), and what the first eight keys do while they are down */
+static void draw_per(void)
+{
+    int p, i;
+    char t[40];
+    cv_begin(240, 240 - Y_PIC, GROUND);
+    for (p = 0; p < 2; p++) {
+        int32_t x = 2 + 120 * p, y = 0, w = 116, h = 104, ix = x + 6, iy = y + 16, iw = w - 13, ih = h - 34, cx, cy, px = 0, py = 0;
+        int a = 2 * p, b = a + 1, n = core.tape_n[a] > core.tape_n[b] ? core.tape_n[a] : core.tape_n[b], round = core.looped >> a & 3;
+        int live = TN_STATE[core.state].moves & MV_TAPE && core.touched >> a & 3;
+        cv_rect(x, y, w, h, FAINT);
+        cv_rect(x, y, w, 1, live ? RED : round ? hue(M_PER, 100) : RIM);
+        cv_rect(ix + iw / 2, iy, 1, ih + 1, RGB(60, 54, 64));
+        cv_rect(ix, iy + ih / 2, iw, 1, RGB(60, 54, 64));
+        if (round && n > 1)
+            for (i = 0; i < 80; i++) {   /* the way it goes round: a loop on one of the two is a line across the other */
+                float at = (float)i / 79.0f, xv = core.dial[a], yv = core.dial[b];
+                if (core.looped >> a & 1)
+                    xv = p_clamp((float)core.tape[a][(int)(at * (float)(core.tape_n[a] - 1))] + core.tape_off[a], 0.0f, 100.0f);
+                if (core.looped >> b & 1)
+                    yv = p_clamp((float)core.tape[b][(int)(at * (float)(core.tape_n[b] - 1))] + core.tape_off[b], 0.0f, 100.0f);
+                cx = ix + (int32_t)(0.01f * xv * (float)iw);
+                cy = iy + ih - (int32_t)(0.01f * yv * (float)ih);
+                if (i)
+                    line(px, py, cx, cy, 1, hue(M_PER, 30 + 65 * i / 80));
+                px = cx;
+                py = cy;
+            }
+        cx = ix + (int32_t)(0.01f * core.dial[a] * (float)iw);
+        cy = iy + ih - (int32_t)(0.01f * core.dial[b] * (float)ih);
+        ball(cx, cy, 3 + (int32_t)(4.0f * lit_of(p ? KL_LOW : KL_DUST)), live ? RED : hue(M_PER, 100));
+        ball(cx, cy, 1, PALE);
+        put_s(put_s(put_s(t, label(a)), " X "), label(b));
+        cv_text(x + 6, y + 2, &FONT_T, t, SAND);
+        put_n(put_s(put_n(t, (int32_t)(core.dial[a] + 0.5f), 0), "  "), (int32_t)(core.dial[b] + 0.5f), 0);
+        cv_text(x + 6, y + h - 15, &FONT_T, t, PALE);
+        if (live)
+            put_s(put_n(put_s(t, "REC "), (int32_t)core.reel_n * (int32_t)(TN_CTL * TN_POINT) / 4410, 1), " S");
+        else if (round)
+            put_s(put_n(t, (int32_t)core.tape_bars[core.looped >> a & 1 ? a : b], 0), " BARS");
+        else
+            t[0] = 0;
+        cv_text(x + w - 6 - text_w(&FONT_T, t), y + h - 15, &FONT_T, t, live ? RED : hue(M_PER, 100));
+    }
+    for (i = 0; i < TN_HOLDS; i++) {
+        int32_t x = 2 + 59 * (i & 3), y = 110 + 27 * (i >> 2);
+        int on = core.held >> i & 1;
+        cv_rect(x, y, 57, 24, on ? hue(M_PER, 100) : FAINT);
+        cv_text(x + 3, y + 1, &FONT_T, (const char *const[]){ "1", "2", "3", "4", "5", "6", "7", "8" }[i], on ? GROUND : hue(M_PER, 100));
+        cv_text(x + 3, y + 11, &FONT_T, TN_HOLD[i], on ? GROUND : PALE);
+    }
+    for (i = 0; i < TN_HOLDS && !(core.held >> i & 1); i++) { }
+    if (i < TN_HOLDS)
+        cv_text(X0, 168, &FONT_T, TN_HOLD_SAY[i], PALE);
+    else if (ui.turned >= 0 && ui.turned < 4)
+        cv_text(X0, 168, &FONT_T, says(ui.turned), PALE);
+    else
+        cv_text(X0, 168, &FONT_T, TN_STATE[core.state].say, hue(M_PER, 100));
+    cv_text(X0, 184, &FONT_T, "9-12 TAKES   13-15 LOOP SPEED   16 NO LOOPS", SAND);
+    cv_blit(0, Y_PIC);
+}
+
+static void draw_which(void)             /* which sound the page is about: all six, that one lit */
+{
+    int l;
+    for (l = 0; l < KL_N; l++) {
+        int on = core.picked == l;
+        cv_rect(2 + 40 * l, 0, 37, 13, on ? hue(M_NOO, 100) : FAINT);
+        cv_text(2 + 40 * l + 18 - text_w(&FONT_T, LANE[l]) / 2, 0, &FONT_T, LANE[l], on ? GROUND : SAND);
+    }
+}
+
+static void draw_voice(void)
+{
+    const tn_sound *s = mine();
+    const k_cut *k = &K_CUT[s->cut];
+    char t[24];
+    uint8_t all[TN_MANY];
+    int i, is = tn_preset_is(&core, s), n = tn_presets(&core, k->voice, all), at, x = 104, y = 34;
+    cv_begin(240, H_PIC, GROUND);
+    draw_which();
+    cv_rect(2, 17, 94, 94, FAINT);
+    draw_cut(k, core.picked, 8, 23, 82, 82, 1.0f);
+    cv_text(104, 16, &FONT_B, K_VOICE[k->voice].name, hue(M_NOO, 100));
+    for (at = 0; at < n - 1 && all[at] != (is < 0 ? s->cut : is); at++) { }
+    put_n(put_s(put_n(t, at + 1, 0), "/"), n, 0);
+    cv_text(236 - text_w(&FONT_T, t), 18, &FONT_T, t, SAND);
+    for (i = within(at - 3, 0, n > 6 ? n - 6 : 0); i < n && y < 108; i++, y += 13) {   /* its presets, one under the other */
+        if (i == at)
+            cv_rect(x - 3, y, 137, 13, RGB(46, 42, 56));
+        cv_text(x, y, &FONT_T, voice_name(t, all[i]), i == at ? PALE : all[i] >= 100 && all[i] < 200 ? hue(M_NOO, 100) : SAND);
+        if (i == at && is < 0)
+            cv_text(236 - text_w(&FONT_T, "BENT"), y, &FONT_T, "BENT", WARN);
+    }
+    cv_blit(0, Y_PIC);
+}
+
+static void draw_env(void)               /* a hit, over time: the width is as long as it takes */
+{
+    const tn_env *e = &mine()->env;
+    const k_shape *w = &core.b.lane[core.picked].env;
+    char t[24];
+    float all, a = (float)e->attack, h = (float)e->hold, f = (float)e->fade, fl = 0.01f * (float)e->floor;
+    int32_t x, px = 6, py = 106, y;
+    cv_begin(240, H_PIC, GROUND);
+    draw_which();
+    cv_rect(2, 17, 236, 94, FAINT);
+    all = a + h + f * 1.15f;
+    all = all < 60.0f ? 60.0f : all;
+    if (e->floor >= 100)
+        cv_rect(6, 40, 228, 2, hue(M_NOO, 55));
+    else
+        for (x = 0; x < 228; x += 3) {
+            float at = all * (float)x / 228.0f, v = at < a ? at / a : at < a + h ? 1.0f : fl + (1.0f - fl) * p_exp2(-10.0f * (at - a - h) / (f > 1.0f ? f : 1.0f));
+            y = 106 - (int32_t)(66.0f * v);
+            cv_rect(6 + x, y, 3, 107 - y, hue(M_NOO, 24));
+            line(px, py, 6 + x, y, 2, hue(M_NOO, 100));
+            px = 6 + x;
+            py = y;
+        }
+    y = 106 - (int32_t)(66.0f * p_clamp(w->now, 0.0f, 1.0f));   /* where it is, now */
+    cv_rect(2, y, 236, 1, e->floor >= 100 ? RIM : PALE);
+    cv_text(X0, 19, &FONT_B, preset_name(t, PG_ENV), PALE);
+    if (e->floor < 100) {
+        char u[16];
+        put_unit(u, (int)all, 0, "MS");
+        cv_text(232 - text_w(&FONT_T, u), 21, &FONT_T, u, SAND);
+    }
+    cv_blit(0, Y_PIC);
+}
+
+static void draw_lfo(void)
+{
+    const char *to;
+    const tn_lfo *w = &mine()->lfo;
+    char t[24];
+    uint32_t lap = core.lfo_lap[core.picked];
+    int32_t x, px = 0, py = 0, y, amp = 34 * w->depth / 100;
+    cv_begin(240, H_PIC, GROUND);
+    draw_which();
+    cv_rect(2, 17, 236, 94, FAINT);
+    cv_rect(6, 74, 228, 1, RIM);
+    for (x = 0; x < 228; x += 2) {       /* two rounds, the one it is in and the next */
+        float at = (float)x / 114.0f, u, v, a, b;
+        uint32_t q = lap + (at >= 1.0f);
+        u = at >= 1.0f ? at - 1.0f : at;
+        a = 2.0f * k_hash(q, core.picked, 71u) - 1.0f;
+        b = 2.0f * k_hash(q + 1u, core.picked, 71u) - 1.0f;
+        v = w->shape == SH_FALLS ? 1.0f - 2.0f * u : w->shape == SH_RISES ? 2.0f * u - 1.0f : w->shape == SH_STEPS ? a : w->shape == SH_SQUARE ? (u < 0.5f ? 1.0f : -1.0f) :
+            w->shape == SH_WANDERS ? a + (b - a) * u * u * (3.0f - 2.0f * u) : p_sin((uint32_t)(u * 4294900000.0f));
+        y = 74 - (int32_t)(v * (float)amp);
+        if (x)
+            line(px, py, 6 + x, y, 2, hue(M_NOO, at < 1.0f ? 100 : 40));
+        px = 6 + x;
+        py = y;
+    }
+    if (w->depth)
+        ball(6 + (int32_t)(114.0f * core.lfo_at[core.picked]), 74 - (int32_t)(34.0f * core.lfo[core.picked]), 4, PALE);
+    cv_text(X0, 19, &FONT_B, preset_name(t, PG_LFO), PALE);
+    to = tn_to_name(K_CUT[mine()->cut].voice, tn_field(mine(), F_TO));
+    cv_text(232 - text_w(&FONT_T, to), 21, &FONT_T, to, hue(M_NOO, 100));
+    if (w->depth && tn_by_hits(mine()))   /* (the ball jumps: this dial is read as a hit begins, so each hit has a place of its own) */
+        cv_text(X0, 97, &FONT_T, "A NEW PLACE WITH EVERY HIT", SAND);
+    cv_blit(0, Y_PIC);
+}
+
+static void draw_seq(void)
+{
+    const tn_sound *s = mine();
+    char t[40];
+    cv_begin(240, H_PIC, GROUND);
+    draw_which();
+    cv_text(X0, 17, &FONT_B, K_PHRASE[s->phrase].name, PALE);
+    put_s(put_s(t, "MADE FOR "), LANE[K_PHRASE[s->phrase].lane]);
+    cv_text(232 - text_w(&FONT_T, t), 19, &FONT_T, t, SAND);
+    draw_strip(core.picked, 8, 38, 14, 40, 0, 16);
+    cv_text(X0, 80, &FONT_T, "NEXT BAR", RIM);
+    draw_strip(core.picked, 78, 82, 9, 13, 16, 16);
+    if (s->add | s->off)
+        cv_text(X0, 98, &FONT_T, "STEPS CHANGED BY HAND", hue(M_NOO, 100));
+    cv_blit(0, Y_PIC);
+}
+
+static void draw_loud(void)
+{
+    int l;
+    cv_begin(240, H_PIC, GROUND);
+    for (l = 0; l < KL_N; l++) {
+        const tn_sound *s = tn_heard(&core, l);
+        const k_cut *k = &K_CUT[s->cut];
+        int32_t y = 19 * l, w = 130 * s->level / 100;
+        fit(X0, y + 2, 80, k->name, is_off(l) ? RIM : PALE);
+        cv_rect(94, y + 3, 130, 11, FAINT);
+        cv_rect(94, y + 3, (int32_t)((float)w * lit_of(l)), 11, ink(k, 90));
+        cv_rect(94 + w, y + 1, 2, 15, is_off(l) ? RIM : PALE);
+    }
+    cv_blit(0, Y_PIC);
+}
+
+static void draw_was(void)               /* the machine's own diary: every state it has been in, and what moved it */
+{
+    int i, n = core.was_n < TN_WAS ? (int)core.was_n : TN_WAS;
+    char t[24];
+    uint32_t now = core.b.step;
+    cv_begin(240, 240 - Y_PIC, GROUND);
+    cv_rect(X0, 1, 6, 11, hue(tn_mode(&core), 100));
+    cv_text(X0 + 11, 0, &FONT_T, TN_MODE[tn_mode(&core)], PALE);
+    cv_text(110, 0, &FONT_T, TN_STATE[core.state].name, hue(tn_mode(&core), 100));
+    cv_text(X0, 14, &FONT_T, TN_STATE[core.state].say, SAND);
+    for (i = 0; i < n && i < 12; i++) {
+        const tn_was *w = &core.was[(core.was_n - 1u - (uint32_t)i) % TN_WAS];
+        int32_t y = 34 + 14 * i;
+        cv_rect(X0, y + 3, 6, 6, hue(TN_STATE[w->to].mode, 100));
+        cv_text(X0 + 11, y, &FONT_T, TN_STATE[w->to].name, i ? SAND : PALE);
+        cv_text(84, y, &FONT_T, TN_EVENT[w->event], hue(TN_STATE[w->to].mode, 75));
+        put_s(put_n(t, (int32_t)((now - w->step) / 16u), 0), " BARS AGO");
+        cv_text(232 - text_w(&FONT_T, t), y, &FONT_T, t, RIM);
+    }
+    if (!n)
+        cv_text(X0, 34, &FONT_T, "NOWHERE ELSE YET", SAND);
+    cv_blit(0, Y_PIC);
+}
+
+static void draw_keys(void)
+{
+    static const char *const SAYS[M_N][4] = {
+        { "WHITE 1-8  THE SCENES", "9-12  THE TAKES", "13 CHANGE NOW   14 STAY SO", "15 AS THE TAKE   16 FAR AWAY" },
+        { "WHITE 1-8  THE SCENES", "9-12  THE TAKES", "13-16  A DIAL BACK TO THE MIDDLE", "" },
+        { "WHITE  PLAY THE SOUND IN HAND", "ON SEQ: ITS STEPS, ON AND OFF", "BLACK 1-6  THAT SOUND IN HAND", "AGAIN: SOLO   8 OFF" },
+        { "WHITE 1-8  HOLD: SEE THE SCREEN", "9-12  THE TAKES", "13-15 LOOP SPEED   16 NO LOOPS", "REC, TURN, REC: A LOOP" } };
+    int i, m = tn_mode(&core);
+    cv_begin(240, 240 - Y_PIC, GROUND);
+    for (i = 0; i < 4; i++)
+        cv_text(X0, 15 * i, &FONT_XS, SAYS[m][i], PALE);
+    cv_text(X0, 62, &FONT_XS, m == M_NOO ? "BLACK 7 ALL BACK   10, 11 MODES" : "BLACK 1-6 OFF, ON.  HOLD: SOLO   7 ALL", PALE);
+    cv_text(X0, 79, &FONT_XS, "HOLD SEL, TAP HOME: NEXT MODE", hue(m, 100));
+    for (i = 0; i < 14; i++) {
+        int32_t x = X0 + 77 * (i % 3), y = 102 + 15 * (i / 3);
+        cv_text(x, y, &FONT_T, BTN_IS[i], SAND);
+        cv_text(x + text_w(&FONT_T, BTN_IS[i]) + 5, y, &FONT_T, btn_says(i), PALE);
+    }
+    cv_text(X0, 178, &FONT_T, "HOLD HOME: JUST THE PICTURE", PALE);
+    cv_text(X0, 191, &FONT_T, "HOLD SAVE: FORGET ALL YOU KEPT", SAND);
+    cv_blit(0, Y_PIC);
+}
+
+/* JUST THE PICTURE: the house from the street. Six windows, each with its sound's own look in it, filling the screen; a sound that is alone
+ * has all of it. The colour goes where the sound does, toward its relative; one that is off is a dark window */
+static void look_big(int l, int32_t x, int32_t y, int32_t w, int32_t h)
+{
+    const tn_drift *d = &core.d[l];
+    const k_cut *k = &K_CUT[tn_heard(&core, l)->cut], *to = d->kin >= 0 ? &K_CUT[d->kin] : k;
+    float on = lit_of(l), in = is_shut(l) ? 0.0f : core.alone ? 1.0f : d->in, lean = p_clamp(d->lean, 0.0f, 1.0f);
+    int32_t r = (w < h ? w : h) / 2 - 2, cx = x + w / 2, cy = y + h / 2, n, i;
+    k_cell q;
+    q.x = x + 3; q.y = y + 5; q.w = w - 6; q.h = h - 10;
+    q.lit = w > 120 ? 0.75f * on : on;   /* (a whole screen of it need not go white) */
+    q.weight = 0.5f;
+    q.dim = 0.12f + 0.88f * in;
+    q.r = (uint8_t)(k->r + (int)(lean * (float)(to->r - k->r)));
+    q.g = (uint8_t)(k->g + (int)(lean * (float)(to->g - k->g)));
+    q.b = (uint8_t)(k->b + (int)(lean * (float)(to->b - k->b)));
+    q.seed = (uint32_t)(l * 16 + 3);
+    q.ms = plat_ms();
+    if (k->look != LK_DISC && k->look != LK_RING) {
+        k_look(k->look, &q);
+        return;
+    }
+    if (k->look == LK_DISC) {            /* the kit's own stops at 44 pixels: here it has as much room as there is, and rings that the hit pushes out */
+        n = (int32_t)((float)r * (0.34f + 0.42f * on));
+        for (i = 4; i > 0; i--)
+            k_disc(cx, cy, n + (r - n) * i / 4, n + (r - n) * i / 4 - 1 - (int32_t)(2.0f * on), k_ink(&q, q.dim * (0.1f + 0.75f * on) * (1.0f - 0.18f * (float)i)));
+        k_disc(cx, cy, n, 0, k_ink(&q, q.dim * (0.5f + 0.75f * q.lit)));
+        k_disc(cx, cy, n * 3 / 4, n * 3 / 4 - 2, k_ink(&q, q.dim * 0.3f));
+        return;
+    }
+    k_disc(cx, cy, 3 + r / 14, 0, k_ink(&q, q.dim * (0.6f + q.lit)));
+    for (i = 0; i < 4; i++) {            /* rings that run out as it fades */
+        n = 4 + r / 14 + (int32_t)((float)r * (1.0f - on * on)) - i * r / 5;
+        if (n > 4 + r / 14 && on > 0.02f)
+            k_disc(cx, cy, n < r ? n : r, (n < r ? n : r) - 2, k_ink(&q, q.dim * (1.1f - 0.24f * (float)i) * (0.35f + 0.65f * on)));
+    }
+}
+
+static void draw_bare(void)
+{
+    int l, half;
+    for (half = 0; half < 2; half++) {   /* (the canvas holds little more than half a screen) */
+        cv_begin(240, 120, RGB(8, 7, 10));
+        if (tn_mode(&core) == M_TAB) {   /* the place itself */
+            float v[4];
+            dials_now(v);
+            world(core.hand.name / TN_TAKES, v, -120 * half, 240, 240);
+        } else if (core.alone)
+            look_big(core.alone - 1, 0, -120 * half, 240, 240);
+        else
+            for (l = 3 * half; l < 3 * half + 3; l++)
+                look_big(l, 80 * (l % 3), 0, 80, 120);
+        cv_blit(0, 120u * (uint32_t)half);
+    }
+}
+
+void app_ui_init(void)
+{
+    lcd_fill(0, 0, 240, 240, GROUND);
+    ui.turned = -1;
+    ui.mode = tn_mode(&core);
+    ui.page = ui.mode;
+    ui.redraw = 1;
+}
+
+void app_frame(void)
+{
+    input();
+    ann_tick(plat_ms());
+    if (core.state != ui.state) {
+        ui.state = core.state;
+        ui.redraw = 1;
+    }
+    if (asked && since(asked_at) > 40) {
+        asked = 0;
+        ui.redraw = 1;
+    }
+    if (ui.turned >= 0 && since(ui.turned_at) > 4000) {
+        ui.turned = -1;
+        ui.redraw = 1;
+    }
+    if (ui.note[0] && since(ui.note_at) > 2500) {
+        ui.note[0] = 0;
+        ui.redraw = 1;
+    }
+    if (!ui.redraw && since(ui.drawn_at) < 40)
+        return;
+    if (ui.redraw && since(ui.drawn_at) < 16)
+        return;                          /* (a spun knob asks more often than a screen can show) */
+    if (ui.bare) {
+        draw_bare();
+        ui.redraw = 0;
+        ui.drawn_at = plat_ms();
+        return;
+    }
+    if (ui.redraw)
+        draw_head();
+    switch (ui.page) {
+    case PG_GEN: draw_gen(); break;
+    case PG_TAB: draw_tab(); break;
+    case PG_NOO: draw_noo(); break;
+    case PG_PER: draw_per(); break;
+    case PG_VOICE: case PG_VOICE2: draw_voice(); break;
+    case PG_ENV: draw_env(); break;
+    case PG_LFO: draw_lfo(); break;
+    case PG_SEQ: draw_seq(); break;
+    case PG_WAS: if (ui.redraw) draw_was(); break;
+    case PG_KEYS: if (ui.redraw) draw_keys(); break;
+    default: draw_loud(); break;
+    }
+    if (ui.page != PG_TAB && ui.page != PG_PER && ui.page < PG_WAS) {
+        int moved = look_ways();
+        if (ui.redraw)
+            draw_line();
+        if (ui.redraw || moved)
+            draw_dials();
+    }
+    ui.redraw = 0;
+    ui.drawn_at = plat_ms();
+}
+
+#ifdef PLAT_HOST
+/* the host's expect: any value by its name; mode, state (from 0, as modes.h has them); page (from 1); scene, take (from 1); picked; cut, phrase,
+ * env, lfo (-1: bent) of the one in hand; f0..f19 its fields; held, mute, alone, looped, stopped, had, owns, keeps; wide (words too wide for
+ * their place); bare; ways (bits: which dials here show that something else moves them); sound, clips, bad */
+static int too_wide(void)
+{
+    int i, k, m, n = 0, lo, hi, was = core.hand.s[core.picked].cut;
+    char t[96];
+#define WIDE(f, s, w) do { if (text_w(f, s) > (w)) { n++; printf("too wide by %d: %s\n", (int)(text_w(f, s) - (w)), s); } } while (0)
+    for (i = 0; i < NPAGE; i++)
+        for (k = 0; k < 4; k++) {
+            int id = PAGE[i].k[k];
+            if (id < 0 || id >= D_ROLE || (id >= D_FIELD && id < D_FIELD + K_PROPS))
+                continue;
+            WIDE(&FONT_T, label(id), 59);
+            WIDE(&FONT_T, says(id), 230);
+            ends(id, &lo, &hi);
+            for (m = lo; m <= hi; m++) {
+                put_value(t, id, m);
+                if (text_w(&FONT_T, t) > 60) {
+                    WIDE(&FONT_T, t, 60);
+                    break;
+                }
+            }
+        }
+    for (i = 0; i < K_CUTS; i++) {       /* every voice's props, through its first cut */
+        if (i && K_CUT[i].voice == K_CUT[i - 1].voice)
+            continue;
+        core.hand.s[core.picked].cut = (int16_t)i;
+        for (k = 0; k < K_PROPS; k++) {
+            ends(D_FIELD + k, &lo, &hi);
+            WIDE(&FONT_T, label(D_FIELD + k), 59);
+            WIDE(&FONT_T, says(D_FIELD + k), 230);
+            put_value(t, D_FIELD + k, hi);
+            WIDE(&FONT_T, t, 59);
+        }
+    }
+    core.hand.s[core.picked].cut = (int16_t)was;
+    for (i = 0; i < ST_N; i++) {
+        WIDE(&FONT_T, TN_STATE[i].say, 230);
+        WIDE(&FONT_T, TN_STATE[i].name, 186 - text_w(&FONT_B, TN_MODE[TN_STATE[i].mode]));
+    }
+    for (i = 0; i < TN_SCENES * TN_TAKES; i++) {
+        put_s(put_s(put_s(t, TN_SCENE[i / 4]), " / "), tn_take_name(i));
+        WIDE(&FONT_T, t, 196);
+    }
+    for (i = 0; i < TN_HOLDS; i++) {
+        WIDE(&FONT_T, TN_HOLD[i], 53);
+        WIDE(&FONT_T, TN_HOLD_SAY[i], 230);
+    }
+    for (i = 0; i < TN_SCENES * 4; i++) {
+        const tn_big *q = &TN_BIG[i / 4][i & 3];
+        WIDE(&FONT_T, q->lo, 56);
+        WIDE(&FONT_T, q->hi, 56);
+        WIDE(&FONT_B, q->name, 57);
+        WIDE(&FONT_T, q->say, 230);
+    }
+    for (i = 0; i < 14; i++) {
+        put_s(put_s(put_s(t, BTN_IS[i]), "  "), btn_says(i));
+        WIDE(&FONT_T, t, 76);
+    }
+    for (i = 0; i < KL_N; i++)
+        WIDE(&FONT_T, LANE[i], 36);
+    return n;
+}
+
+int app_expect(const char *what, int *got)
+{
+    int p;
+    for (p = 0; p < SK_DEEP; p++)
+        if (!strcmp(what, SK_PAR[p].name)) {
+            *got = tn_dial(&core, p);
+            return 1;
+        }
+    if (what[0] == 'f' && what[1] >= '0' && what[1] <= '9') {
+        p = what[1] - '0';
+        if (what[2])
+            p = 10 * p + what[2] - '0';
+        *got = tn_field(mine(), within(p, 0, F_N - 1));
+    }
+    else if (!strcmp(what, "mode")) *got = tn_mode(&core);
+    else if (!strcmp(what, "state")) *got = core.state;
+    else if (!strcmp(what, "page")) *got = ui.page + 1;
+    else if (!strcmp(what, "bare")) *got = ui.bare;
+    else if (!strcmp(what, "ways")) *got = (ui.way[0].id >= 0 && ui.way[0].a >= 0) | (ui.way[1].id >= 0 && ui.way[1].a >= 0) << 1 | (ui.way[2].id >= 0 && ui.way[2].a >= 0) << 2 | (ui.way[3].id >= 0 && ui.way[3].a >= 0) << 3;
+    else if (!strcmp(what, "scene")) *got = core.hand.name / 4 + 1;
+    else if (!strcmp(what, "take")) *got = (core.hand.name & 3) + 1;
+    else if (!strcmp(what, "picked")) *got = core.picked + 1;
+    else if (!strcmp(what, "cut")) *got = mine()->cut;
+    else if (!strcmp(what, "phrase")) *got = mine()->phrase;
+    else if (!strcmp(what, "env")) *got = tn_env_is(mine());
+    else if (!strcmp(what, "lfo")) *got = tn_lfo_is(mine());
+    else if (!strcmp(what, "held")) *got = core.held;
+    else if (!strcmp(what, "mute")) *got = core.mute;
+    else if (!strcmp(what, "alone")) *got = core.alone;
+    else if (!strcmp(what, "waits")) *got = core.hand.waits;
+    else if (!strcmp(what, "plays")) for (*got = p = 0; p < KL_N; p++) *got |= tn_plays(&core, p) ? 1 << p : 0;
+    else if (!strcmp(what, "looped")) *got = core.looped;
+    else if (!strcmp(what, "stopped")) *got = core.stopped;
+    else if (!strcmp(what, "had")) *got = core.had;
+    else if (!strcmp(what, "owns")) *got = core.owns;
+    else if (!strcmp(what, "keeps")) *got = set.keeps;
+    else if (!strcmp(what, "wide")) *got = too_wide();
+    else if (!strcmp(what, "sound")) *got = (int)out_sound;
+    else if (!strcmp(what, "clips")) *got = (int)out_clips;
+    else if (!strcmp(what, "bad")) *got = (int)out_bad;
+    else
+        return 0;
+    return 1;
+}
+#endif

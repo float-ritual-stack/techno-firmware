@@ -1,0 +1,459 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* TENEMENT's machine, tested (make sketch S=tenement builds and runs a file of this name): every state with every event; the diary; that a
+ * mode is left with the sound as it was heard; that undo is undo; that every preset of every voice makes a sound; the loops of the dials. */
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+#include "core.h"
+
+static sk_core c;
+static float mem[SK_MEM_FLOATS], out[2 * TN_CTL];
+static int bad, broken;
+static void check(int ok, const char *what) { printf("  %s %s\n", ok ? "ok" : "FAIL", what); bad += !ok; }
+static float go(int looks)               /* and how loud the loudest of it was */
+{
+    float most = 0.0f;
+    uint32_t i;
+    while (looks-- > 0) {
+        sk_render(&c, out, TN_CTL);
+        for (i = 0; i < 2u * TN_CTL; i++)
+{
+            if (!(out[i] - out[i] == 0.0f)) broken = 1;   /* NaN or infinity */
+            most = out[i] > most ? out[i] : -out[i] > most ? -out[i] : most;
+        }
+    }
+    return most;
+}
+static void fresh(void) { sk_init(&c, 1u, mem); go(400); }
+
+/* the kick alone, as a small speaker has it: how loud each octave from 125 Hz up is, in the hit's front, its body and its tail */
+#define OCTS 7
+#define PARTS 4
+static void hear_kick(int cut, int f, int v, float g[OCTS][PARTS])
+{
+    static const int END[PARTS] = { 500, 2200, 7000, 20000 };
+    float x1[OCTS] = { 0 }, x2[OCTS] = { 0 }, y1[OCTS] = { 0 }, y2[OCTS] = { 0 };
+    int i, q, p, n, at = 1 << 28;
+    uint32_t hits;
+    fresh();
+    tn_do(&c, O_EVENT, EV_NOO, 0);
+    tn_do(&c, O_PICK, KL_FLOOR, 0);
+    tn_do(&c, O_CUT, cut, 0);
+    tn_do(&c, O_ALONE, KL_FLOOR, 0);
+    if (f >= 0)
+        tn_do(&c, O_FIELD, f, v);
+    go(400);
+    memset(g, 0, sizeof(float) * OCTS * PARTS);
+    hits = c.b.lane[KL_FLOOR].hits;
+    for (n = 0; n < 500; n++) {          /* two kicks or three */
+        go(1);
+        if (c.b.lane[KL_FLOOR].hits != hits) {
+            hits = c.b.lane[KL_FLOOR].hits;
+            at = 0;
+        }
+        for (i = 0; i < (int)TN_CTL; i++, at++) {
+            for (p = 0; p < PARTS && at >= END[p]; p++) { }
+            for (q = 0; q < OCTS; q++) {
+                float w = 6.2831853f * 125.0f * (float)(1 << q) / 44100.0f, a = 0.35f * sinf(w), x = out[2 * i];
+                float y = (a * (x - x2[q]) + 2.0f * cosf(w) * y1[q] - (1.0f - a) * y2[q]) / (1.0f + a);
+                x2[q] = x1[q]; x1[q] = x; y2[q] = y1[q]; y1[q] = y;
+                if (p < PARTS)
+                    g[q][p] += y * y;
+            }
+        }
+    }
+}
+static float apart(float a[OCTS][PARTS], float b[OCTS][PARTS])   /* dB, where they are furthest apart: 3 is plain to hear */
+{
+    static const float EAR[OCTS] = { -16.0f, -9.0f, -3.0f, 0.0f, 1.0f, 1.0f, -1.0f };
+    float top = -200.0f, most = 0.0f, x[2];
+    int q, p, k, go_;
+    for (go_ = 0; go_ < 2; go_++)
+        for (q = 0; q < OCTS; q++)
+            for (p = 0; p < PARTS; p++) {
+                for (k = 0; k < 2; k++) {
+                    x[k] = 10.0f * log10f((k ? b : a)[q][p] + 1e-9f) + EAR[q];
+                    if (!go_) top = x[k] > top ? x[k] : top;
+                    else x[k] = x[k] > top - 35.0f ? x[k] : top - 35.0f;
+                }
+                if (go_) most = fabsf(x[0] - x[1]) > most ? fabsf(x[0] - x[1]) : most;
+            }
+    return most;
+}
+
+/* does this voice read prop p while it rings, or only as it is struck? One and the same hit, run on with p where it was and with p turned */
+static int only_struck(int voice, int p)
+{
+    static float line_[2][K_TICK], out_[4][K_TICK];
+    const k_voice *w = &K_VOICE[voice];
+    const k_prop *q = tn_prop_of(voice, p);
+    int k, i, t;
+    for (k = 0; k < K_CUTS; k++) {
+        k_state a, b;
+        k_env e;
+        k_hit h = { 1.0f, 87.3f, 8000.0f, 0, 0, 0, 1 };
+        float va[K_PROPS], vb[K_PROPS], far = 0.35f * (float)(q->hi - q->lo);
+        if (K_CUT[k].voice != voice)
+            continue;
+        memset(&a, 0, sizeof a);
+        memset(&e, 0, sizeof e);
+        e.floor = line_[0]; e.wet = line_[1]; e.open = 1.0f;
+        for (i = 0; i < K_PROPS; i++)
+            va[i] = vb[i] = (float)K_CUT[k].v[i];
+        vb[p] += va[p] + far > (float)q->hi ? -far : far;
+        w->strike(&a, va, &e, &h);
+        b = a;
+        for (t = 0; t < 900; t++) {
+            memset(out_, 0, sizeof out_);
+            w->run(&a, va, &e, out_[0], out_[1], K_TICK);
+            w->run(&b, vb, &e, out_[2], out_[3], K_TICK);
+            for (i = 0; i < (int)K_TICK; i++)
+                if (fabsf(out_[0][i] - out_[2][i]) > 1e-5f)
+                    return 0;
+        }
+    }
+    return 1;
+}
+
+int main(void)
+{
+    int s, e, i, n, ok = 1, modes = 1, seen = 0;
+    float least = 9.0f, most;
+    char what[96];
+    uint8_t list[TN_MANY];
+    tn_take was;
+
+    for (s = 0; s < ST_N; s++) {         /* the table: every way out leads somewhere, a mode's event leads to that mode, all can be reached */
+        for (e = 0; e < EV_N; e++)
+            ok &= tn_next(s, e) < ST_N;
+        for (e = 0; e < M_N; e++)
+            modes &= TN_STATE[tn_next(s, EV_GEN + e)].mode == e;
+        modes &= TN_STATE[tn_next(s, EV_NEXT)].mode == (TN_STATE[s].mode + 1) % M_N;
+        modes &= TN_STATE[tn_next(s, EV_TURN)].mode == TN_STATE[s].mode;
+    }
+    check(ok && modes, "eleven states, ten events: each leads somewhere, and to the mode it is named for");
+    for (n = 1; n != seen;)              /* from ROAMS */
+        for (seen = n, s = 0; s < ST_N; s++)
+            for (e = 0; e < EV_N && seen >> s & 1; e++)
+                n |= 1 << tn_next(s, e);
+    check(seen == (1 << ST_N) - 1, "every state can be got to");
+
+    fresh();
+    for (ok = 1, s = 0; s < 4000; s++) { /* four thousand events, thrown at the running thing */
+        int from = c.state, w;
+        e = (int)((uint32_t)s * 2654435761u >> 24) % (EV_TURN);
+        w = tn_next(from, e);
+        tn_do(&c, O_EVENT, e, 0);
+        ok &= c.state == w || TN_STATE[c.state].mode == TN_STATE[w].mode;
+        go(1);
+    }
+    check(ok && c.was_n > 1000u, "the core goes where the table says, four thousand times, and writes it down");
+
+    fresh();
+    tn_do(&c, O_EVENT, EV_TAB, 0);
+    was = c.hand;
+    tn_do(&c, O_EVENT, EV_NOO, 0);
+    tn_do(&c, O_PICK, KL_VOICE, 0);
+    tn_do(&c, O_FIELD, F_LEVEL, 11);
+    tn_do(&c, O_CUT, 40, 0);
+    go(50);
+    check(c.had && memcmp(&was, &c.hand, sizeof was), "NOODLE changes the take");
+    tn_do(&c, O_UNDO, 0, 0);
+    check(!memcmp(&was, &c.hand, sizeof was), "OCT- and it is as it was, to the byte");
+
+    for (ok = 1, i = 0; i < KV_N; i++) { /* every preset of every voice, alone, two bars of it */
+        n = tn_presets(&c, i, list);
+        ok &= n >= 4;
+        for (s = 0; s < n; s++) {
+            int lane = K_CUT[list[s] >= 200 ? TN_BEND[list[s] - 200].o.cut : list[s]].lane;
+            fresh();
+            tn_do(&c, O_EVENT, EV_NOO, 0);
+            tn_do(&c, O_PICK, lane, 0);
+            tn_do(&c, O_CUT, list[s], 0);
+            tn_do(&c, O_ALONE, lane, 0);
+            c.hand.s[lane].level = 80;
+            go(300);
+            most = go(1400);
+            if (tn_preset_is(&c, &c.hand.s[lane]) != list[s] || most > 1.0f || most < 0.004f) {
+                snprintf(what, sizeof what, "%s: preset %d of it (peak %.3f)", K_VOICE[i].name, s + 1, (double)most);
+                check(0, what);
+            }
+            least = most < least ? most : least;
+        }
+    }
+    snprintf(what, sizeof what, "every voice has four presets or more, and all of them sound (the quietest peaks at %.3f)", (double)least);
+    check(ok, what);
+
+    fresh();
+    tn_do(&c, O_EVENT, EV_REC, 0);
+    go(200);
+    for (i = 0; i < 40; i++) {
+        tn_do(&c, O_DIAL, P_BIG2, 50 + i);
+        go(12);
+    }
+    tn_do(&c, O_EVENT, EV_REC, 0);
+    check(c.looped == 1 << P_BIG2, "a loop is only of the dial the hand was on");
+    for (most = 0.0f, least = 100.0f, i = 0; i < 6000; i++) {
+        go(1);
+        most = c.dial[P_BIG2] > most ? c.dial[P_BIG2] : most;
+        least = c.dial[P_BIG2] < least ? c.dial[P_BIG2] : least;
+    }
+    check(most > 80.0f && least < 60.0f, "and it goes round");
+    tn_do(&c, O_EVENT, EV_TAB, 0);
+    go(400);
+    for (most = 0.0f, i = 0; i < 2000; i++) {
+        float a = c.dial[P_BIG2];
+        go(1);
+        a = c.dial[P_BIG2] - a;
+        a = a < 0.0f ? -a : a;
+        most = a > most ? a : most;
+    }
+    check(most < 0.2f, "on the COFFEE TABLE nothing goes round");
+
+    fresh();                             /* every sound called for and sent away again before it came: the kick stays */
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    for (n = 1, i = 0; i < 40; i++) {
+        tn_do(&c, O_DIAL, P_FULL, i & 1 ? 5 : 1);
+        for (s = 0; s < 4000 && c.count; s++) {
+            go(1);
+            n &= c.d[0].on;
+        }
+    }
+    check(n, "HOW MANY, up and down, never takes the kick");
+    fresh();
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    c.d[KL_LOW].in = 0.25f;
+    i = c.hand.s[KL_LOW].level;
+    tn_do(&c, O_EVENT, EV_NOO, 0);
+    check(c.d[KL_LOW].in == 0.25f && c.hand.s[KL_LOW].level == i, "caught half faded in, a sound stays as loud as it was");
+    go(2000);
+    check(c.d[KL_LOW].in == 1.0f, "and gets to where it was going");
+
+    for (ok = n = 1, i = 0; i < TN_SCENES * TN_TAKES; i++) {   /* no take opens with everything in it, and its floor is always there */
+        int on = 0, at[KL_N];
+        fresh();
+        tn_do(&c, O_EVENT, EV_TAB, 0);
+        tn_do(&c, O_TAKE, i, 0);
+        go(900);
+        for (s = 0; s < KL_N; s++)
+            on += at[s] = c.d[s].on && c.d[s].in == 1.0f;
+        ok &= at[0] && on >= 2 && on <= 4;
+        ok &= !(at[KL_DUST] && at[KL_AIR]) && !(at[KL_VOICE] && at[KL_METAL]);
+        tn_do(&c, O_ALL, 0, 0);
+        for (s = 0; s < KL_N; s++)
+            n &= c.d[s].on && !(c.hand.waits >> s & 1);
+    }
+    check(ok, "a take opens with one to three sounds over its kick, never two in one place");
+    check(n, "ALL brings in what waits");
+    fresh();
+    for (s = 1; s < KL_N - 1 && c.d[s].on; s++) { }
+    n = c.d[s].on;
+    tn_do(&c, O_MUTE, s, 0);
+    check(!n && c.d[s].on && !(c.mute >> s & 1), "its key brings in a sound that waits");
+    tn_do(&c, O_MUTE, s, 0);
+    check(c.mute >> s & 1, "and puts it out again");
+    fresh();
+    for (s = 1; s < KL_N - 1 && c.d[s].on; s++) { }
+    tn_do(&c, O_PICK, s, 0);
+    n = c.d[s].on;
+    tn_do(&c, O_FIELD, F_LEVEL, 60);
+    check(!n && c.d[s].on, "so does a dial of its own, and picking it does not");
+
+    fresh();                             /* SWEATBOX, LOADING DOCK: PIPES brings METAL in, and VOICE steps out for it; turned back, all is as it was */
+    tn_do(&c, O_EVENT, EV_PER, 0);
+    tn_do(&c, O_TAKE, 2 * TN_TAKES + 2, 0);
+    go(1500);
+    i = c.p[P_BIG3];
+    n = c.d[KL_METAL].in == 0.0f && c.d[KL_VOICE].in == 1.0f;
+    tn_do(&c, O_DIAL, P_BIG3, i + 12);
+    go(3000);
+    n &= c.d[KL_METAL].in == 0.0f && c.d[KL_VOICE].in == 1.0f;
+    check(n, "a small turn of a dial brings nothing in");
+    tn_do(&c, O_DIAL, P_BIG3, 100);
+    go(3000);
+    check(c.d[KL_METAL].in == 1.0f && c.d[KL_VOICE].in == 0.0f, "a long one brings its sound in, and the one in its place steps out");
+    tn_do(&c, O_DIAL, P_BIG3, i);
+    go(3000);
+    check(c.d[KL_METAL].in == 0.0f && c.d[KL_VOICE].in == 1.0f, "turned back, it is as it was");
+
+    fresh();                             /* leaving, to come back as another, and a hand wants it: it stays */
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    c.d[KL_VOICE].on = 0;
+    c.d[KL_VOICE].wants = 1;
+    c.d[KL_VOICE].in = 0.5f;
+    tn_do(&c, O_ALL, 0, 0);
+    go(400);
+    check(c.d[KL_VOICE].in == 1.0f && c.d[KL_VOICE].on, "a hand stops a sound that is on its way out");
+
+    fresh();                             /* GENERATIVE, five minutes: never more than HOW MANY, never nothing over the floor for long, one change at a time */
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    {
+        int before = 0, now, most_on = 0, fewest = 9, jump = 0, moves = 0;
+        for (s = 1; s < KL_N; s++)
+            before |= (c.d[s].on || c.d[s].wants) << s;
+        for (i = 0; i < 200000; i++) {
+            int many = 0, diff;
+            go(1);
+            for (now = 0, s = 1; s < KL_N; s++)
+                now |= (c.d[s].on || c.d[s].wants) << s;
+            for (s = 1; s < KL_N; s++)
+                many += now >> s & 1;
+            for (diff = 0, s = 1; s < KL_N; s++)
+                diff += (now ^ before) >> s & 1;
+            jump = diff > jump ? diff : jump;
+            moves += diff > 0;
+            most_on = many > most_on ? many : most_on;
+            fewest = many < fewest ? many : fewest;
+            ok &= c.d[0].on && c.d[0].in == 1.0f;
+            before = now;
+        }
+        printf("  %d changes, %d at once at most, %d to %d sounds over the floor\n", moves, jump, fewest, most_on);
+        check(ok && jump == 1 && moves > 4, "GENERATIVE changes one thing at a time, and never the floor");
+        check(most_on <= c.p[P_FULL] && fewest == 1, "it thins out to one sound over the kick, and never fills up past HOW MANY");
+    }
+    for (ok = 1, i = 0; i < KL_N; i++)   /* a dial of an envelope or an LFO that is off turns it on: none of them waits for another */
+        for (n = F_ATTACK; n <= F_TO; n++) {
+            int lo, hi;
+            if (n == F_FLOOR || n == F_DEPTH)
+                continue;
+            fresh();
+            tn_do(&c, O_EVENT, EV_NOO, 0);
+            tn_do(&c, O_PICK, i, 0);
+            tn_do(&c, O_ENV, 0, 0);
+            tn_do(&c, O_LFO, 0, 0);
+            tn_ends(&c.hand.s[i], n, &lo, &hi);
+            s = tn_field(&c.hand.s[i], n);
+            tn_do(&c, O_FIELD, n, s);
+            ok &= c.hand.s[i].env.floor == 100 && !c.hand.s[i].lfo.depth;
+            tn_do(&c, O_FIELD, n, s == lo ? lo + 1 : lo);
+            ok &= n <= F_FADE ? c.hand.s[i].env.floor < 100 : c.hand.s[i].lfo.depth > 0;
+        }
+    check(ok, "a dial of an envelope or an LFO that is off turns it on");
+    for (ok = 1, i = 0; i < K_CUTS; i++) {   /* "why can't i target top / tune / drop or hold?": every dial of every sound, and nothing else moves */
+        int l = K_VOICE[K_CUT[i].voice].strike == K_VOICE[KV_KICK].strike ? KL_FLOOR : KL_VOICE, at, k, n_ = tn_tos(K_CUT[i].voice);
+        for (at = 0; at < n_; at++) {
+            float lo_[K_PROPS + 1], hi_[K_PROPS + 1];
+            int moved = 0;
+            fresh();
+            tn_do(&c, O_EVENT, EV_NOO, 0);
+            tn_do(&c, O_PICK, l, 0);
+            tn_do(&c, O_CUT, i, 0);
+            tn_do(&c, O_ENV, 0, 0);
+            tn_do(&c, O_FIELD, F_RATE, 2);
+            tn_do(&c, O_FIELD, F_SHAPE, SH_SINE);
+            tn_do(&c, O_FIELD, F_TO, at);
+            tn_do(&c, O_FIELD, F_DEPTH, 100);
+            for (n = 0; n < 4; n++)      /* (the scene's dials out of it, and the kick: they move sounds too) */
+                tn_do(&c, O_DIAL, P_BIG + n, 50);
+            tn_do(&c, O_ALONE, l, 0);
+            ok &= tn_field(&c.hand.s[l], F_TO) == at;
+            go(60);
+            for (n = 0; n < 1200; n++) {   /* (some bars: what is read as a hit begins has a new place with each) */
+                go(1);
+                for (k = 0; k <= K_PROPS; k++) {
+                    float v = k < K_PROPS ? c.b.lane[l].v[k] : c.b.lane[l].level;
+                    if (!n || v < lo_[k]) lo_[k] = v;
+                    if (!n || v > hi_[k]) hi_[k] = v;
+                }
+            }
+            for (k = 0; k <= K_PROPS; k++)
+                moved += hi_[k] - lo_[k] > (k < K_PROPS ? 0.02f * (float)(tn_prop_of(K_CUT[i].voice, k)->hi - tn_prop_of(K_CUT[i].voice, k)->lo) : 0.05f * hi_[k]);
+            if (moved != 1 && !(moved > 1 && !strcmp(tn_to_name(K_CUT[i].voice, at), "TONE") && (K_CUT[i].voice == KV_BASS || K_CUT[i].voice == KV_DRIP))) {   /* (a sine's TONE brings in something for it to open on) */
+                printf("    %s: %s moves %d\n", K_CUT[i].name, tn_to_name(K_CUT[i].voice, at), moved);
+                ok = 0;
+            }
+        }
+    }
+    check(ok, "an LFO moves any dial of any sound, and that one alone");
+    for (ok = 1, i = 0; i < K_CUTS; i++) {
+        if (i && K_CUT[i].voice == K_CUT[i - 1].voice)
+            continue;
+        for (n = 0; n < K_PROPS; n++) {
+            const k_prop *q = tn_prop_of(K_CUT[i].voice, n);
+            tn_sound one = c.hand.s[KL_VOICE], loud;
+            one.cut = (int16_t)i;
+            one.lfo.to = TO_LEVEL;
+            loud = one;                  /* (a voice whose LEVEL goes by hits: all of it does) */
+            one.lfo.to = (int16_t)(TO_N + n);
+            if (q->hi > q->lo && tn_by_hits(&one) != only_struck(K_CUT[i].voice, n) && !(tn_by_hits(&one) && tn_by_hits(&loud))) {
+                printf("    %s: %s is read %s\n", K_VOICE[K_CUT[i].voice].name, q->label, tn_by_hits(&one) ? "while it rings too" : "only as it is struck");
+                ok = 0;
+            }
+        }
+    }
+    check(ok, "which dials are read only as a hit begins (STRUCK in core.c) is as the voices have it");
+    for (ok = 1, i = 0; i < TN_RATES; i++)   /* lf1m, 2026-12-25: TOP, DROP and HOLD stood still. A kick on every beat, and an LFO of a beat, found the same place each time */
+        for (n = 0; n < SH_N; n++) {
+            static const uint8_t TO[3] = { 0, 2, 3 };   /* the kick's TOP, DROP, HOLD */
+            for (s = 0; s < 3; s++) {
+                const k_prop *q = tn_prop_of(KV_KICK, TO[s]);
+                float lo_ = 1e9f, hi_ = -1e9f, v = 0.0f;
+                uint32_t hits;
+                int got = 0, t, to = 0, most_ = i > 6 && (n == SH_STEPS || n == SH_WANDERS) ? 200 : 20;   /* (chance, one throw in eight bars, needs some of them) */
+                fresh();
+                tn_do(&c, O_EVENT, EV_NOO, 0);
+                tn_do(&c, O_PICK, KL_FLOOR, 0);
+                tn_do(&c, O_CUT, k_cut_at("HEARTBEAT"), 0);
+                tn_do(&c, O_FIELD, F_SHAPE, n);
+                tn_do(&c, O_FIELD, F_RATE, i);
+                while (to < tn_tos(KV_KICK) && strcmp(tn_to_name(KV_KICK, to), q->label))
+                    to++;
+                tn_do(&c, O_FIELD, F_TO, to);
+                tn_do(&c, O_FIELD, F_DEPTH, 70);
+                go(400);
+                hits = c.b.lane[KL_FLOOR].hits;
+                for (t = 0; t < 60000 && got < most_; t++) {
+                    v = c.b.lane[KL_FLOOR].v[TO[s]];
+                    go(1);
+                    if (c.b.lane[KL_FLOOR].hits == hits)
+                        continue;
+                    hits = c.b.lane[KL_FLOOR].hits;
+                    lo_ = v < lo_ ? v : lo_;
+                    hi_ = v > hi_ ? v : hi_;
+                    got++;
+                }
+                if (got < most_ || hi_ <= lo_ || (hi_ < 1.6f * lo_ && hi_ - lo_ < 0.15f * (float)(q->hi - q->lo))) {
+                    printf("    %s, rate %d, shape %d: %d hits, from %.0f to %.0f\n", q->label, i, n, got, (double)lo_, (double)hi_);
+                    ok = 0;
+                }
+            }
+        }
+    check(ok, "at every RATE and in every SHAPE, the kick's hits get TOP, DROP and HOLD in different places");
+    for (i = 0; i < 2; i++)              /* lf1m, 2026-12-25: "trying to tune the kick but i can't hear any changes" */
+        for (ok = 1, n = 0; n <= F_LEVEL; n = n == F_FLOOR ? F_LEVEL : n + 1) {
+            static float was_[OCTS][PARTS], low[OCTS][PARTS], high[OCTS][PARTS];
+            int cut = k_cut_at(i ? "NIGHT WALK" : "HEARTBEAT"), lo, hi;
+            float a, b;
+            if (!n) hear_kick(cut, -1, 0, was_);
+            tn_ends(&c.hand.s[KL_FLOOR], n, &lo, &hi);
+            hear_kick(cut, n, lo, low);
+            hear_kick(cut, n, n >= F_ATTACK && n <= F_FADE ? hi / 4 : hi, high);   /* (at its longest an envelope is as long as the kick) */
+            a = apart(was_, low);
+            b = apart(was_, high);
+            if (a < 2.5f && b < 2.5f) {
+                printf("    %s field %d: %.1f dB at its lowest, %.1f at its highest\n", K_CUT[cut].name, n, (double)a, (double)b);
+                ok = 0;
+            }
+            if (n == F_LEVEL)
+                check(ok, i ? "every dial of the kick is heard on a small speaker: NIGHT WALK" : "every dial of the kick is heard on a small speaker: HEARTBEAT");
+        }
+    for (ok = 1, i = 0; i < TN_SCENES * TN_TAKES; i++) {   /* every take puts the scene's own four dials where it wants them; two taps and undo go back there */
+        fresh();
+        tn_do(&c, O_EVENT, EV_TAB, 0);
+        tn_do(&c, O_TAKE, i, 0);
+        go(4000);
+        ok &= c.hand.name == i;
+        for (n = 0; n < 4; n++) {
+            int at = c.hand.big[n];
+            ok &= c.p[P_BIG + n] == at && TN_BIG[i / TN_TAKES][n].name && at > 0 && at < 100;
+            tn_do(&c, O_DIAL, P_BIG + n, 100 - at / 2);
+            ok &= c.p[P_BIG + n] != at;
+            tn_do(&c, O_MIDDLE, P_BIG + n, 0);
+            ok &= c.p[P_BIG + n] == at;
+        }
+    }
+    check(ok, "every take starts its scene's four dials where it wants them, and they find their way back");
+    check(!broken, "and no sample anywhere was broken");
+    printf(bad ? "the machine: %d FAILED\n" : "the machine: ok\n", bad);
+    return bad != 0;
+}

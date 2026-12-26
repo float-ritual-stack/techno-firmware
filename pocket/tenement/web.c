@@ -1,0 +1,250 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* TENEMENT under fingers (pocket/README.md): what the page can ask, and what it draws from. Compiled into a browser build of its own
+ * (fm1-base's APP_WEB: this file sees all of the app's app.c), so neither the sketch's sources nor its firmware change.
+ * The page calls between two quanta, on the thread the app runs on: it may go to the core directly. Which mode it is in, and what every
+ * press does to that, is the firmware's own table (modes.h): the page asks for an event and draws the state that comes of it. */
+#define PH_EXPORT __attribute__((used, visibility("default")))
+
+#define ABOUT 80                         /* numbers about all of it, */
+#define EACH 48                          /* then these many a sound (the page's L names them), */
+#define FIELDS (3 * F_N)                 /* then the picked sound's fields: where each is, its lowest and its highest, */
+#define PH_N (ABOUT + KL_N * EACH + FIELDS + 3 * TN_WAS)   /* and the diary, newest first: from, event, to */
+#define TAPE_POINTS 160
+static struct { float st[PH_N], tape[2 * TAPE_POINTS]; char text[96]; } ph;
+static const uint8_t SECTION[5] = { PG_VOICE, PG_ENV, PG_LFO, PG_SEQ, PG_GEN };   /* the page's sections, as the app's pages */
+
+PH_EXPORT void ph_do(int what, int a, int b)          /* core.h's orders */
+{
+    core.reel_in = 10;                   /* a pad's dot takes a third of a second to come to the finger: 10 points, which are no part of the loop */
+    if (what >= 0 && what < O_N)
+        tn_do(&core, what, a, b);
+}
+
+/* PRESET (kind 1) and ALGO (0) on a page about one sound, a detent on or back: the app's own wheels */
+PH_EXPORT void ph_wheel(int section, int kind, int by)
+{
+    ui.page = SECTION[within(section, 0, 3)];
+    wheel(kind != 0, by < 0 ? -1 : 1);
+}
+
+/* SAVE: on a section, what the sound in hand has there becomes a preset of yours; section 4: the take, in the place of the one it came from */
+PH_EXPORT void ph_mine(int section)
+{
+    ui.page = SECTION[within(section, 0, 4)];
+    keep();
+}
+PH_EXPORT int ph_keep(void) { return save(); }
+
+/* all of it again from what the store holds, or as it came when that is nothing. The page has stopped it first: nothing clicks */
+PH_EXPORT void ph_again(void)
+{
+    uint32_t i;
+    for (i = 0; i < SK_MEM_FLOATS; i++)
+        sk_mem[i] = 0.0f;                /* (the echo of what was) */
+    order_out = order_in;
+    app_init();
+    gain_now = 0.0f;
+}
+
+/* a clean start, as the FM-1 has at every switching on: what is kept (a person's presets, their takes) stays, what a hand left bent does not */
+PH_EXPORT void ph_fresh(void)
+{
+    int i;
+    ph_again();
+    sk_init(&core, 1u, sk_mem);
+    owns_in();
+    for (i = 0; i < set.keeps; i++)
+        core.kept[kept[i].name] = &kept[i];
+}
+
+/* what never changes, for the page to ask once */
+PH_EXPORT int ph_count(int what)
+{
+    static const int16_t N[] = { K_CUTS, KV_N, K_PHRASES, TN_SCENES, TN_TAKES, ST_N, EV_N, M_N, TN_HOLDS, F_N, P_ALL, KL_N, TN_WAS, ABOUT, EACH, TAPE_POINTS };
+    return what >= 0 && what < (int)(sizeof N / sizeof N[0]) ? N[what] : 0;
+}
+PH_EXPORT int ph_engine(int cut) { return K_CUT[cut].voice; }
+PH_EXPORT int ph_rgb(int cut) { return K_CUT[cut].r << 16 | K_CUT[cut].g << 8 | K_CUT[cut].b; }
+PH_EXPORT int ph_hue(int mode) { return HUE[mode][0] << 16 | HUE[mode][1] << 8 | HUE[mode][2]; }
+PH_EXPORT int ph_scene_rgb(int s) { return TN_HUE[s][0] << 16 | TN_HUE[s][1] << 8 | TN_HUE[s][2]; }
+PH_EXPORT int ph_state_of(int state, int what) { return what ? TN_STATE[state].moves : TN_STATE[state].mode; }
+PH_EXPORT int ph_next(int state, int event) { return tn_next(state, event); }
+PH_EXPORT int ph_prop(int engine, int i, int hi) { return hi ? tn_prop_of(engine, i)->hi : tn_prop_of(engine, i)->lo; }
+PH_EXPORT int ph_cut_v(int cut, int i) { return K_CUT[cut].v[i & 7]; }
+PH_EXPORT int ph_role(int engine, int to) { return tn_role(engine, to); }   /* the prop that is a voice's tone, push, length */
+PH_EXPORT int ph_dial_end(int p, int hi) { return hi ? SK_PAR[p].hi : SK_PAR[p].lo; }
+
+/* words, the firmware's own. The first dozen never change; from 12 on they are about the sound in hand */
+PH_EXPORT const char *ph_text(int kind, int a, int b)
+{
+    char *t = ph.text;
+    const char *s = 0;
+    t[0] = 0;
+    switch (kind) {
+    case 0: s = LANE[a]; break;
+    case 1: s = K_CUT[a].name; break;
+    case 2: s = K_VOICE[a].name; break;
+    case 3: s = TN_SCENE[a]; break;
+    case 4: s = TN_ABOUT[a]; break;
+    case 5: s = tn_take_name(a); break;
+    case 6: s = b ? TN_STATE[a].say : TN_STATE[a].name; break;
+    case 7: s = TN_EVENT[a]; break;
+    case 8: s = TN_MODE[a]; break;
+    case 9: s = b ? TN_HOLD_SAY[a] : TN_HOLD[a]; break;
+    case 10: s = b ? says(a) : label(a); break;   /* (the first four are the scene's that plays) */
+    case 11: s = a > P_BIG4 ? "" : b ? big(a)->hi : big(a)->lo; break;
+    case 18: { const tn_big *q = &TN_BIG[(a >> 2) & 7][a & 3]; s = b == 0 ? q->name : b == 1 ? q->lo : b == 2 ? q->hi : q->say; break; }   /* (a: scene * 4 + dial) */
+    case 12: s = label(D_FIELD + a); break;
+    case 13: put_value(t, D_FIELD + a, dial(D_FIELD + a)); break;
+    case 14: s = says(D_FIELD + a); break;
+    case 15: s = preset_name(t, SECTION[a]); break;
+    case 17: s = voice_name(t, a); break;
+    case 16: put_value(t, a, b); break;  /* a dial of all of it, at b */
+    default: break;
+    }
+    if (s && s != t)
+        *put_s(t, s) = 0;
+    return t;
+}
+
+/* what a dial of the four goes round, as it stands: 0..1, and how many bars it lasts at the speed it goes. 0: it doesn't */
+PH_EXPORT const float *ph_tape(int pad)
+{
+    int k, i;
+    for (i = 0; i < 2; i++) {
+        int d = 2 * (pad & 1) + i, n = core.tape_n[d], on = core.looped >> d & 1;
+        for (k = 0; k < TAPE_POINTS; k++) {
+            float at = n > 1 ? (float)(k * (n - 1)) / (float)(TAPE_POINTS - 1) : 0.0f, v;
+            int j = (int)at;
+            v = on ? k_mix((float)core.tape[d][j], (float)core.tape[d][j + 1 < n ? j + 1 : j], at - (float)j) + core.tape_off[d] : (float)core.p[d];
+            ph.tape[2 * k + i] = 0.01f * p_clamp(v, 0.0f, 100.0f);
+        }
+    }
+    return ph.tape;
+}
+
+/* the bar that plays now, as it is played and not as it is written: 16 places, 0 nothing, 1 soft, 2 a hit, 3 loud */
+static void bar_of(int lane, float *s)
+{
+    const k_lane *l = &core.b.lane[lane];
+    uint32_t from = (core.b.step ? core.b.step - 1u : 0u) & ~15u;
+    k_read_t r;
+    int k;
+    for (k = 0; k < 16; k++) {
+        s[k] = 0.0f;
+        if (l->cut < 0)
+            continue;
+        k_read(&K_PHRASE[l->phrase], &l->how, from + (uint32_t)k, &r);
+        s[k] = r.c == '.' ? 0.0f : r.c == 'o' ? 1.0f : r.c == 'X' ? 3.0f : 2.0f;
+    }
+}
+
+/* the picked sound's own 32 steps, as its grid has them */
+static uint32_t steps_of(const tn_sound *s)
+{
+    const k_phrase *q = &K_PHRASE[s->phrase];
+    uint32_t bits = 0;
+    int k, len = k_length(q);
+    for (k = 0; k < 32; k++)
+        bits |= (uint32_t)(((k < len && k_is_hit(q->grid[k])) || s->add >> k & 1u) && !(s->off >> k & 1u)) << k;
+    return bits;
+}
+
+PH_EXPORT int ph_state_n(void) { return PH_N; }
+PH_EXPORT const float *ph_state(void)
+{
+    float *s = ph.st;
+    const tn_sound *m = mine();
+    uint8_t all[TN_MANY];
+    uint32_t bits = steps_of(m);
+    int i, k, n;
+    s[0] = core.state;
+    s[1] = core.stopped;
+    s[2] = core.picked;
+    s[3] = core.held;
+    s[4] = core.mute;
+    s[5] = core.alone;
+    s[6] = (float)shown_step;
+    s[7] = core.land < 0 ? -1.0f : (float)(core.land & 63);
+    s[8] = core.hand.name;
+    s[9] = core.had;
+    s[10] = (float)core.was_n;
+    s[11] = core.looped;
+    s[12] = core.tape_speed;
+    s[13] = core.b.bpm;
+    s[14] = (float)(bits & 0xFFFFu);
+    s[15] = (float)(bits >> 16);
+    s[16] = (float)out_bad;
+    s[17] = (float)k_length(&K_PHRASE[m->phrase]);
+    for (i = 0; i < 4; i++) {
+        s[18 + i] = core.dial[i];
+        s[22 + i] = core.tape_at[i];
+        s[26 + i] = core.p[P_LEAN + i];
+    }
+    for (i = 0; i < 7; i++)
+        s[30 + i] = (float)tn_dial(&core, P_TEMPO + i);
+    n = tn_presets(&core, engine_of(m), all);
+    k = tn_preset_is(&core, m);
+    for (i = 0; i < n - 1 && all[i] != k; i++) { }
+    s[37] = k < 0 ? 0.0f : (float)(i + 1);
+    s[38] = (float)n;
+    s[39] = (float)(tn_env_is(m) + 1);
+    s[40] = (float)(TN_ENVS + core.owns_env);
+    s[41] = (float)(tn_lfo_is(m) + 1);
+    s[42] = (float)(TN_LFOS + core.owns_lfo);
+    for (i = k = n = 0; i < K_PHRASES; i++)
+        if (K_PHRASE[i].lane == K_PHRASE[m->phrase].lane) {
+            n++;
+            k += i <= m->phrase;
+        }
+    s[43] = (float)k;
+    s[44] = (float)n;
+    s[45] = K_PHRASE[m->phrase].lane;
+    s[46] = core.soon;
+    for (i = 0; i < 4; i++)              /* where the four big dials were set, and where the rest of them are now with what moves them */
+        s[48 + i] = core.p[i];
+    for (i = 0; i < 7; i++)
+        s[52 + i] = tn_live(&core, P_TEMPO + i);
+    for (i = 0; i < F_N; i++)
+        s[60 + i] = tn_field_live(&core, i);
+    s[47] = (float)(core.tape_n[0] + 3 * core.tape_n[1] + 7 * core.tape_n[2] + 11 * core.tape_n[3]);
+    for (i = 0; i < KL_N; i++) {
+        const tn_sound *h = tn_heard(&core, i);
+        const tn_drift *d = &core.d[i];
+        float *o = s + ABOUT + EACH * i;
+        o[0] = core.hand.s[i].cut;
+        o[1] = h->cut;
+        o[2] = d->kin;
+        o[3] = d->lean;
+        o[4] = core.alone == i + 1 ? 1.0f : d->in;
+        o[5] = core.b.lane[i].lit;
+        o[6] = core.lfo[i];
+        o[7] = (float)tn_preset_is(&core, h);
+        for (k = 0; k < K_PROPS; k++)
+            o[8 + k] = core.b.lane[i].v[k];
+        bar_of(i, o + 16);
+        o[32] = h->level;
+        o[33] = core.b.lane[i].level;
+        o[34] = d->has ? (float)d->from : -1.0f;
+        o[35] = is_away(i);
+        o[36] = h->lfo.to;
+        o[37] = tn_live(&core, P_LEVEL + i);
+    }
+    s += ABOUT + KL_N * EACH;
+    for (i = 0; i < F_N; i++) {
+        int lo, hi;
+        ends(D_FIELD + i, &lo, &hi);
+        s[3 * i] = (float)dial(D_FIELD + i);
+        s[3 * i + 1] = (float)lo;
+        s[3 * i + 2] = (float)hi;
+    }
+    s += FIELDS;
+    for (i = 0; i < TN_WAS; i++) {
+        const tn_was *w = &core.was[(core.was_n - 1u - (uint32_t)i) % TN_WAS];
+        int there = (uint32_t)i < core.was_n;
+        s[3 * i] = there ? (float)w->from : -1.0f;
+        s[3 * i + 1] = there ? (float)w->event : 0.0f;
+        s[3 * i + 2] = there ? (float)w->to : 0.0f;
+    }
+    return ph.st;
+}

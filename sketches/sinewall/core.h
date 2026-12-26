@@ -4,6 +4,12 @@
  *   TIDE    all the rest comes and goes over it, each sound at its own slow rate, column by column and louder: the buzz every 40
  *           bars, the wall every 56, the hum every 34 and never quite gone. They meet differently every time. While the buzz is
  *           out it changes, so it is something else that comes back. Slower still, it all comes a little apart, and mends.
+ *   MOOD    slower than all of that, the whole moves from one mood to another: eight of them, some two minutes each, in another
+ *           order every time round, and never twice quite the same. That is the sound EIGHT MOODS; all the others stay in THE WALL. A mood bends the values of every sound but the kick's place
+ *           (it stays where it is), changes the hum's chord, and leaves some sounds out. THE WALL is the values as they are.
+ *           And each sound that has been away comes back a little other than it left; in THE WALL only after its first eight
+ *           minutes, and from then on some of the buzzes loop in 12 to 15 columns, so that the bars walk over the kick, and
+ *           the wall and the pips sit a turn out now and then.
  *   COLUMN  a 16th. Sixteen columns are the bar, the screen and the white keys, all three.
  *   HUM     three sines: the root, 1.5 and 2.003 times it. BREATH adds a second root a part of a Hz off, and they swell together.
  *   KICK    a sine from 64 to 46 Hz and half a hundredth of a second of noise.
@@ -19,7 +25,7 @@
  * the numbers, the patterns' formula and its random generator, so that the rounds fall as they do there. */
 #ifndef CORE_H
 #define CORE_H
-#define SK_DEEP 103                      /* before sk.h: every value */
+#define SK_DEEP 107                      /* before sk.h: every value */
 #include "sk.h"
 #include "p_math.h"
 #include "p_rng.h"
@@ -49,6 +55,7 @@ enum {
     W_TONE, W_OPENS, W_RES, W_LENGTH, W_ACCENT, W_WIDTH, W_ROOM, W_HITS, W_TURN, W_OWN, W_IN, W_AT, W_BY, W_TIDE, W_EBB,
     I_LEVEL, I_TUNE, I_LENGTH, I_RUN, I_EVERY, I_ROOM, I_OWN, I_IN, I_AT, I_BY, I_TIDE, I_EBB,
     R_MUTATE, R_CRUMBLE, R_CTIDE, R_SLIP, R_FILL, R_FADE, R_MTIME, R_MTONE, R_SQUEEZE,
+    M_WHICH, M_FAR, M_EVERY, M_CROSS,                                      /* (at the end: saved sounds keep their places) */
     SW_NVAL
 };
 enum { LS_SINE, LS_TRI, LS_RAMP, LS_STEP, LS_JAG, LS_SHAPES };
@@ -63,7 +70,11 @@ int sw_target(int voice, int i);         /* the i-th: its place in SK_PAR */
 float sw_moved(int p, float v, float by);   /* v pushed by the line, by -1..1 */
 int sw_step(int p, int v, int e);        /* e detents from v */
 
-#define SW_SOUNDS 5
+#define SW_MOODS 8
+#define SW_BENT 44                       /* how many values a mood bends */
+extern const char *const SW_MOOD[SW_MOODS];
+
+#define SW_SOUNDS 6
 extern const char *const SW_SOUND[SW_SOUNDS];
 int sw_sound(int k, int p);              /* value p of factory sound k */
 
@@ -74,7 +85,14 @@ typedef struct {
 } sw_hit;
 
 struct sk_core {
-    float val[SK_DEEP];
+    float val[SK_DEEP];                  /* the dials */
+    float eff[SK_DEEP];                  /* what is heard: the dials, bent by the mood */
+    float bend[SW_BENT];                 /* by how much, now */
+    uint8_t hand[SK_DEEP], hand0[SK_DEEP];   /* a hand has turned it: the mood leaves it alone until the next one */
+    int32_t mood_n, back[SW_VOICES];     /* the how-manieth mood; how many times each sound has come back */
+    int32_t ask, ask_n, ask_to;          /* the mood a hand asked for, from 1, and the how-manieths it stands in for */
+    float key, chord;                    /* the mood's key, st, and the hum's second note, times the root: they slide */
+    float h5, h8, hd;                    /* the hum's values, a step a tick */
     /* the clock */
     uint32_t ph, inc, ct, step_n;        /* a 32-bit phase a 16th; samples in one */
     uint32_t s, bars;                    /* the column; bars since the start, for what alternates */
@@ -85,7 +103,7 @@ struct sk_core {
     int32_t touch[SW_VOICES];            /* 16ths */
     uint32_t seed, line_ph, line_inc;
     /* the round's own changes */
-    int32_t m_key, m_turn, m_hits;
+    int32_t m_key, m_turn, m_hits, m_loop;
     float m_ring, m_grip;
     /* what waits to be struck: one a voice, and its repeats */
     struct { uint32_t wait, gap; uint8_t n, col; } due[SW_VOICES];
@@ -133,6 +151,12 @@ float sw_line(const sk_core *c, float x);     /* the line over the bar, x 0..1: 
 int sw_on(const sk_core *c, int voice, int col);   /* this column is in the voice's pattern, as the round has it */
 uint32_t sw_mask(const sk_core *c, int voice);     /* all sixteen */
 float sw_tide(const sk_core *c, int voice, float at);   /* how far in a voice is at bar `at` by itself, 0..1 */
+int sw_mood(const sk_core *c);           /* the mood it is in, or on its way to */
+int sw_mood_next(const sk_core *c, int *bar);   /* the one after, and the bar it starts at; -1: it stays */
+void sw_mood_go(sk_core *c, int mood);  /* to this mood now, in a bar or two; some time later the rest go on */
+void sw_loose(sk_core *c);               /* what was set just now was no hand: the moods may bend all of it */
+void sw_grab(sk_core *c, int p);        /* a hand is on this value: heard as its dial has it, also where the dial has not moved */
+int sw_bends(int p);                     /* a mood moves this value */
 void sw_touch(sk_core *c, int voice);         /* a hand is on it: it comes in, and stays for eight bars */
 void sw_jump(sk_core *c, int bar);            /* to this bar, now */
 void sw_round(sk_core *c, int round);         /* the buzz as it is the round-th time, now */

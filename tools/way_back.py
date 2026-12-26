@@ -15,25 +15,52 @@ import sys
 from pathlib import Path
 
 MARK = 'id="way-back"'
+TABLE = 'id="coffee-table"'
+POCKET = 'id="pocket"'
+
+
+LINK = re.compile(r' (?:&middot; )?<a id="(?:pocket|coffee-table)"[^>]*>[^<]*</a>')
+BUTTON = "display:inline-block;margin:0 0 0 12px;padding:7px 14px;border:1px solid currentColor;border-radius:18px;color:inherit;text-decoration:none"
+
+
+def table(page, site, s):
+    """a toy with another version, for a phone (pocket/README.md) or for a coffee table (coffee/README.md), has a button to it beside the way back"""
+    toy, a = page.parent, '&larr; All the toys</a>'
+    if toy.parent != site / "sketch":
+        return s
+    more = ""
+    if (site / "pocket" / toy.name / "index.html").is_file():
+        more += f' <a {POCKET} href="../../pocket/{toy.name}/" style="{BUTTON}">Phone version &rsaquo;</a>'
+    if (site / "coffee" / "toys" / f"{toy.name}.wasm").is_file():
+        more += f' <a {TABLE} href="../../coffee/?toy={toy.name}" style="{BUTTON}">Coffee table version &rsaquo;</a>'
+    return LINK.sub("", s).replace(a, a + more, 1)
 
 
 def add(page, site):
     with open(page, encoding="utf-8", newline="") as f:       # keep the page's own line endings
         s = f.read()
     if MARK in s:
-        return "has it"
+        t = table(page, site, s)
+        if t == s:
+            return "has it"
+        put(page, t)
+        return "its other versions"
     href = os.path.relpath(site / "toys", page.parent) + "/"
     line = f'<p {MARK} style="flex:0 0 100%;margin:0 0 10px;font-size:15px"><a href="{href}" style="color:inherit">&larr; All the toys</a></p>\n'
     at = re.search(r"<body[^>]*>\s*(<(header|main)[^>]*>\s*)?", s)   # inside the page's own column
     i = at.end() if at else s.find("<h1")       # the plain lists are written without a body tag
     if i < 0:
         return "NO PLACE for it"
+    put(page, table(page, site, s[:i] + line + s[i:]))
+    return "added"
+
+
+def put(page, s):
     new = page.with_name(page.name + ".way-back")
     with open(new, "w", encoding="utf-8", newline="") as f:
-        f.write(s[:i] + line + s[i:])
+        f.write(s)
     shutil.copymode(page, new)
     os.replace(new, page)
-    return "added"
 
 
 def main(site, paths):
