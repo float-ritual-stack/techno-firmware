@@ -65,7 +65,7 @@ wait 500
 release HOME
 wait 100
 expect bare 0
-expect page 12
+expect page 13
 tap HOME
 wait 200
 expect page 2
@@ -264,11 +264,11 @@ wait 100
 expect page 11
 tap SEL
 wait 200
-expect page 14
+expect page 15
 shot was.png
 tap SEL
 wait 200
-expect page 15
+expect page 16
 shot keys.png
 tap SEL
 wait 100
@@ -322,4 +322,60 @@ wait 200
 tap EDIT
 wait 2500
 expect ways 1
-shot ways.png
+# the mixer: BUNKER has one, with a page of its own after SEL and SEL again; no other scene shows it
+expect mode 2
+tap HOME
+wait 100
+tap SEL
+wait 100
+tap SEL
+wait 100
+tap SEL
+wait 100
+expect page 15
+tap HOME
+wait 100
+turn PRESET 4
+wait 9000
+expect scene 5
+expect front 0
+tap SEL
+wait 100
+tap SEL
+wait 100
+tap SEL
+wait 100
+expect page 12
+expect wide 0
+turn K1 20
+wait 200
+expect space 70
+turn K1 -20
+turn K3 10
+wait 200
+expect depth 60
+turn K3 -10
+wait 4300
+# a sound taken in hand and turned comes to the front, and one alone is still there when the rest is back
+tap HOME
+wait 100
+tapkey 8
+wait 100
+turn K1 6
+wait 700
+expect front 4
+shot mix_noodle.png
+tap SEL
+wait 100
+shot mix.png
+tapkey 10
+wait 100
+tapkey 10
+wait 500
+expect alone 5
+expect front 5
+tapkey 10
+wait 1500
+expect alone 0
+expect front 5
+expect clips 0

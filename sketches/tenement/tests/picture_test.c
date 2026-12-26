@@ -454,6 +454,30 @@ int main(void)
         }
     }
     check(ok, "every take starts its scene's four dials where it wants them, and they find their way back");
+    for (ok = 1, i = 0; i < 2; i++) {    /* by itself for ten minutes: tones are never left for long with no low under them; only BUNKER is mixed */
+        const int take = i ? 17 : 0;
+        uint32_t was_bar = 0;
+        int run = 0, most_run = 0, l, up;
+        fresh();
+        tn_do(&c, O_EVENT, EV_GEN, 0);
+        tn_do(&c, O_TAKE, take, 1);
+        go(6000);
+        for (n = 0; n < 600 * (int)(P_SR / (float)TN_CTL); n++) {
+            go(1);
+            for (l = 0; l < KL_N; l++)
+                ok &= i || (c.mix[l] == 0.0f && c.far[l] == 0.0f);
+            if (c.b.step / 16u == was_bar)
+                continue;
+            was_bar = c.b.step / 16u;
+            for (up = 0, l = KL_VOICE; l < KL_N; l++)
+                up |= c.d[l].in > 0.4f;
+            run = up && c.d[KL_LOW].in < 0.3f ? run + 1 : 0;
+            most_run = run > most_run ? run : most_run;
+        }
+        ok &= most_run <= 56;
+        printf("    %s: at most %d bars with no low\n", tn_take_name(take), most_run);
+    }
+    check(ok, "tones never go on for long with no low under them, and only BUNKER is mixed");
     check(!broken, "and no sample anywhere was broken");
     printf(bad ? "the machine: %d FAILED\n" : "the machine: ok\n", bad);
     return bad != 0;
