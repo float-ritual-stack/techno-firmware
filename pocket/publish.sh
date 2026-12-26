@@ -20,7 +20,7 @@ cp -r "$NEW" "$LIVE.new"
 mv "$LIVE.new" "$LIVE"
 [ ! -d "$SITE/sketch/$N" ] || python3 tools/way_back.py "$SITE" "$SITE/sketch/$N/index.html"
 python3 tools/toys.py "$SITE/toys"
-for f in index.html build.json worklet.js app.wasm; do
-    curl -fsS --retry 3 --max-time 60 "$PUBLIC$f" | cmp - "$LIVE/$f" || { echo "in place, but $PUBLIC$f is not what is served"; exit 1; }
+for f in index.html build.json worklet.js $(cd "$LIVE" && ls ./*.wasm); do
+    curl -fsS --retry 3 --max-time 60 "$PUBLIC${f#./}" | cmp - "$LIVE/$f" || { echo "in place, but $PUBLIC$f is not what is served"; exit 1; }
 done
 echo "live, and seen at $PUBLIC: $(cat "$LIVE/build.json")"

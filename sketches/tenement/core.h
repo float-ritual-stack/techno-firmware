@@ -5,7 +5,7 @@
  * What a value is, in layers, each on top of the last:
  *   the take in hand   what a scene, a preset or a hand has put there. Only a person writes it
  *   weather            GENERATIVE: a sound leans toward a relative (another cut of its voice) and back; now and then one takes another's place
- *   the four dials     CROWD MELT SINK FAR, 50: as the take is. They sway by themselves, or go round what a hand recorded
+ *   the four dials     the scene's own (dials.h), 50: as the take is. They sway by themselves, or go round what a hand recorded
  *   its LFO            on the clock
  *   a held key         PERFORMANCE: gone when it is let go
  * Leaving GENERATIVE keeps what is heard: the weather is written into the take in hand, and OCT- goes back to the one before.
@@ -24,7 +24,7 @@
 #define SK_MEM_FLOATS (K_BAND_FLOATS + KB_TILE_FLOATS)
 
 enum {
-    P_CROWD, P_MELT, P_SINK, P_FAR,
+    P_BIG, P_BIG2, P_BIG3, P_BIG4,
     P_LEAN, P_OFTEN, P_FULL, P_ROAM,     /* the generative ones */
     P_TEMPO, P_KEY, P_SWING,             /* from here on they are the take's */
     P_ROOM, P_ECHO, P_LID, P_RING,
@@ -43,7 +43,7 @@ typedef struct {
     int16_t level, turn, loop, trim;     /* 70 is as it was made; 16ths; 16ths, 0 its own; % */
     uint32_t add, off;                   /* steps put in and taken out by hand */
 } tn_sound;
-typedef struct { tn_sound s[KL_N]; int16_t bpm, key, swing, room, echo, lid, ring, name; } tn_take;   /* name: scene * 4 + take */
+typedef struct { tn_sound s[KL_N]; int16_t bpm, key, swing, room, echo, lid, ring, name, big[4]; } tn_take;   /* name: scene * 4 + take; big: where its four dials start */
 
 /* the fields of a sound, for tn_do(O_FIELD) and the dials */
 enum { F_V0, F_ATTACK = K_PROPS, F_HOLD, F_FADE, F_FLOOR, F_RATE, F_DEPTH, F_SHAPE, F_TO, F_LEVEL, F_TURN, F_LOOP, F_TRIM, F_N };
@@ -60,6 +60,12 @@ extern const uint8_t TN_RATE[TN_RATES];  /* 16ths */
 
 extern const char *const TN_SCENE[TN_SCENES], *const TN_ABOUT[TN_SCENES];
 extern const uint8_t TN_HUE[TN_SCENES][3];
+
+/* what a big dial can pull at, -100..100 (more is further): the hits, the lengths, a lid, the distance; the drive, how the kick ducks the rest,
+ * the swing, how long the struck things ring; the echo, everything going out of tune, semitones, the kick and the low; and four levels */
+enum { A_CROWD, A_MELT, A_SINK, A_FAR, A_PUSH, A_PUMP, A_SWING, A_RING, A_ECHO, A_WARP, A_KEY, A_HEAVY, A_DUST, A_VOICE, A_METAL, A_AIR, A_N };
+typedef struct { const char *name, *lo, *hi, *say; int16_t to[2][A_N]; } tn_big;
+extern const tn_big TN_BIG[TN_SCENES][4];
 const char *tn_take_name(int name);
 int tn_scene_bpm(int scene);
 
@@ -106,7 +112,7 @@ struct sk_core {
     tn_env own_env[TN_OWN];
     tn_lfo own_lfo[TN_OWN];
     uint8_t owns, owns_env, owns_lfo;
-    int16_t p[SK_DEEP];                  /* the dials that are not the take's (the first eight) */
+    int16_t p[SK_DEEP], p_before[4];     /* the dials that are not the take's (the first eight); where the big four were before */
     volatile uint8_t state, stopped, had, picked;
     uint8_t held, mute, alone, soon;     /* bits: keys held; sounds off; the one that is alone + 1 (SOLO: it goes along with what NOODLE has in hand); something changes at the next line */
     int16_t land;                        /* a take on its way, or -1 */
@@ -114,10 +120,13 @@ struct sk_core {
     float hold[TN_HOLDS], push[4], sway[4], dial[4], shown[KL_N][K_PROPS], lfo[KL_N];   /* how far each has come; the dials as heard */
     float lfo_at[KL_N], due_lfo[KL_N], due_at[KL_N];   /* where in its lap that is, 0..1; the same two for the next hit, where a dial is read only as a hit begins */
     uint32_t lfo_lap[KL_N], due_lap[KL_N], lfo_hits[KL_N], was_hits[KL_N], lfo_step;
+    float live[F_N], due_live, loud[KL_N], walls[4];   /* where a dial is now that something else moves, in the dial's own numbers (tn_live, tn_field_live) */
+    uint32_t live_hits;
+    uint8_t live_of;                     /* whose hits due_live waits for: the sound and its dial (0: nobody's yet) */
     uint16_t struck[KL_N];               /* the last sixteen 16ths, the newest lowest: was it hit */
     tn_drift d[KL_N];
     int8_t tape[4][TN_TAPE], reel[4][TN_TAPE];
-    uint16_t reel_n, tape_n[4];
+    uint16_t reel_n, tape_n[4], reel_in; /* reel_in: points at a reel's start in which a dial only came to the finger (the phone page's pads); not a part of the loop */
     uint8_t touched, looped, tape_speed;
     float tape_at[4], tape_off[4], tape_bars[4];
     uint32_t ctl, quiet, last_line, was_n, look;
@@ -141,7 +150,7 @@ enum {
     O_MUTE, O_ALONE, O_ALL,              /* sound a off or on (while one is alone: all are back); alone, b 1, or not, 2, or the other, 0; all back */
     O_HOLD,                              /* key a: b down */
     O_UNDO, O_STOP,                      /* ; b 1 stop, 0 start */
-    O_MIDDLE,                            /* dial a back to 50 */
+    O_MIDDLE,                            /* dial a back to where the take has it */
     O_CALM, O_NOW,                       /* the weather gone, the take as it is; the next change at the next line */
     O_SPEED, O_LOOSE,                    /* the tapes' speed: 0 1/4, 1 1/2, 2 1; the tapes gone, the dials stay */
     O_THROW,                             /* the picked sound: another relative, bent a little */
@@ -162,6 +171,8 @@ int tn_cut_is(const tn_sound *s);        /* its cut, if nobody has bent it, or -
 const tn_sound *tn_heard(const sk_core *c, int lane);   /* the one that plays there now */
 int tn_by_hits(const tn_sound *s);       /* its LFO has a place for each hit, not one for each moment: what it moves is read only as a hit begins, or each hit is short */
 int tn_dial(const sk_core *c, int p);
+float tn_live(const sk_core *c, int p);        /* where it is now, whatever moves it */
+float tn_field_live(const sk_core *c, int f);   /* the same, for the sound in hand */
 void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came);
 void tn_copy(void *to, const void *from, uint32_t bytes);
 #define tn_mode(c) (TN_STATE[(c)->state].mode)

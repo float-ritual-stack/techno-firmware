@@ -21,6 +21,7 @@ header { display: flex; align-items: center; justify-content: space-between; gap
 #now { font-size: 26px; line-height: 1.05; font-weight: 700; }
 #next { color: var(--sand); font-size: 15px; min-height: 1.3em; }
 .top { display: flex; gap: 8px; flex: none; }
+.top a { display: flex; align-items: center; height: 44px; padding: 0 10px; color: inherit; text-decoration: none; white-space: nowrap; }
 .top button { min-width: 64px; height: 44px; padding: 0 12px; border: 1px solid var(--rim); border-radius: 4px; }
 main { position: relative; flex: 1; min-height: 0; }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
@@ -61,7 +62,7 @@ input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; bord
 <body>
 <header>
   <div><div id="now">LIMP</div><div id="next"></div></div>
-  <div class="top"><button id="sound" aria-expanded="false" aria-controls="panel">Sound</button><button id="stop">Stop</button></div>
+  <div class="top"><a id="fm" href="../../sketch/scab/" aria-label="The FM-1 version">FM-1 &rsaquo;</a><button id="sound" aria-expanded="false" aria-controls="panel">Sound</button><button id="stop">Stop</button></div>
 </header>
 <main>
   <canvas id="c" role="img" aria-label="The bar that plays: five sounds, each its own shape, over sixteen steps. Touch one to knock it loose."></canvas>
