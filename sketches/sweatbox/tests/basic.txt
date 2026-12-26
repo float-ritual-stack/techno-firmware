@@ -9,6 +9,15 @@ expect tempo 122
 expect reach 63
 expect wide 0
 shot room.png
+# EDIT swaps the bears for the black plastic, and back
+expect bags 0
+tap EDIT
+wait 300
+expect bags 1
+shot plastic.png
+tap EDIT
+wait 2200
+expect bags 0
 # the cut, and nobody bangs: back by itself, in four bars and what is left of this one
 tap PLAY
 wait 60
