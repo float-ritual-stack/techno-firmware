@@ -457,11 +457,10 @@ function openSheet(what) {
     r.append(el("button", "Start fresh", { className: "key", onclick: anew }));
     if (kept.before) r.append(el("button", "Bring back the one before", { className: "key", onclick: back }));
     const six = el("div", "", { className: "six" }), its = kit.lanes.map((n, l) => el("button", soft(n), { onclick: () => solo(l, st[S.ALONE] !== l + 1) })); six.append(...its);
-    const m = el("div"), md = el("div", "", { className: "dials" }), front = el("p", "", { className: "cap" });   /* the mixer: only where the scene has one */
+    const m = el("div"), md = el("div", "", { className: "dials" }), front = el("p", "", { className: "cap" });   /* the mixer */
     md.append(...[0, 1, 2].map((k) => all(8 + k, () => lane(k, L.MIX)))); m.append(el("h3", "Mixer"), md, front);
     sheet.sync = () => {
       its.forEach((b, l) => pressed(b, st[S.ALONE] === l + 1));
-      m.hidden = !lane(0, L.FRONT);
       const l = [0, 1, 2, 3, 4, 5].find((k) => lane(k, L.FRONT) === 2);
       const thin = [2, 3, 4, 5].every((k) => off(k) || lane(k, L.OUT) < .1);
       put(front, thin ? "Only the kick and the low play. Space and depth are heard once more comes in." : l === undefined ? "Nobody is in front. The one you turn, or solo, comes to the front." : `In front: ${soft(kit.lanes[l])}. The one you turn, or solo, comes to the front.`);

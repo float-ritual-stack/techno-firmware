@@ -54,8 +54,6 @@ static const tn_flood FLOOD[] = {
     { 7, KL_METAL, 26, 100, 4, 0, 0, 0 }, { 7, KL_AIR, 34, 100, 8, 0, 0, 0 },
 };
 
-#define TN_MIXES 4                       /* BUNKER: the mixer (core.c) is here first, to be heard before it goes everywhere */
-
 static const tn_room ROOM[TN_SCENES] = {
     { 116, {
         { "HIGH WATER", 0, 6, 42, 60, 72, 20, {

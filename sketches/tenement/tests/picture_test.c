@@ -345,6 +345,7 @@ int main(void)
             tn_do(&c, O_FIELD, F_DEPTH, 100);
             for (n = 0; n < 4; n++)      /* (the scene's dials out of it, and the kick: they move sounds too) */
                 tn_do(&c, O_DIAL, P_BIG + n, 50);
+            tn_do(&c, O_DIAL, P_SPACE, 0);   /* (nor the mixer, bringing the sound in hand forward) */
             tn_do(&c, O_ALONE, l, 0);
             ok &= tn_field(&c.hand.s[l], F_TO) == at;
             go(60);
@@ -454,7 +455,7 @@ int main(void)
         }
     }
     check(ok, "every take starts its scene's four dials where it wants them, and they find their way back");
-    for (ok = 1, i = 0; i < 2; i++) {    /* by itself for ten minutes: tones are never left for long with no low under them; only BUNKER is mixed */
+    for (ok = 1, i = 0; i < 2; i++) {    /* by itself for ten minutes: tones are never left for long with no low under them; and SINE WALL is left as it was mixed until a hand is on it */
         const int take = i ? 17 : 0;
         uint32_t was_bar = 0;
         int run = 0, most_run = 0, l, up;
@@ -464,8 +465,6 @@ int main(void)
         go(6000);
         for (n = 0; n < 600 * (int)(P_SR / (float)TN_CTL); n++) {
             go(1);
-            for (l = 0; l < KL_N; l++)
-                ok &= i || (c.mix[l] == 0.0f && c.far[l] == 0.0f);
             if (c.b.step / 16u == was_bar)
                 continue;
             was_bar = c.b.step / 16u;
@@ -477,7 +476,19 @@ int main(void)
         ok &= most_run <= 56;
         printf("    %s: at most %d bars with no low\n", tn_take_name(take), most_run);
     }
-    check(ok, "tones never go on for long with no low under them, and only BUNKER is mixed");
+    check(ok, "tones never go on for long with no low under them");
+    fresh();
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    tn_do(&c, O_TAKE, 4, 1);
+    for (ok = 1, n = 0; n < 180 * (int)(P_SR / (float)TN_CTL); n++) {
+        int l;
+        go(1);
+        for (l = 0; l < KL_N && n > 3000; l++)
+            ok &= fabsf(c.mix[l]) < 0.01f && fabsf(c.far[l]) < 0.01f && !c.lead;
+    }
+    tn_do(&c, O_DIAL, P_LEVEL + KL_AIR, 60);
+    ok &= c.lead == KL_AIR + 1;
+    check(ok, "SINE WALL is mixed as it was written, until a hand puts one in front");
     check(!broken, "and no sample anywhere was broken");
     printf(bad ? "the machine: %d FAILED\n" : "the machine: ok\n", bad);
     return bad != 0;

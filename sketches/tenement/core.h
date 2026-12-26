@@ -176,7 +176,6 @@ enum {
 void tn_do(sk_core *c, int what, int a, int b);
 void tn_try(sk_core *c, int p);
 int tn_ebbs(const sk_core *c, int l);    /* it FLOODS, and is out just now */
-int tn_mixes(const sk_core *c);          /* this scene has the mixer: one sound in front at a time */
 int tn_plays(const sk_core *c, int l);   /* it is in, or on its way in; what a hand put out counts as in */
 
 int tn_presets(const sk_core *c, int engine, uint8_t *list);   /* all of a voice's, in their order; list holds TN_MANY */

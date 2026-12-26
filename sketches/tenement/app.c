@@ -1018,7 +1018,7 @@ static void input(void)
     if ((hit | off) >> B_SEL & 1u)
         ui.redraw = 1;
     if (off >> B_SEL & 1u && !ui.used)
-        go(ui.page == PG_SEL ? PG_SEL2 : ui.page == PG_SEL2 && tn_mixes(&core) ? PG_MIX : ui.page == PG_SEL2 || ui.page == PG_MIX ? PG_WAS : ui.page == PG_WAS ? PG_KEYS : ui.page == PG_KEYS ? m : PG_SEL);
+        go(ui.page == PG_SEL ? PG_SEL2 : ui.page == PG_SEL2 ? PG_MIX : ui.page == PG_SEL2 || ui.page == PG_MIX ? PG_WAS : ui.page == PG_WAS ? PG_KEYS : ui.page == PG_KEYS ? m : PG_SEL);
     save_key((int)(btn >> B_SAVE & 1u));
     home_key((int)(btn >> B_HOME & 1u));
     for (k = 0; k < 16; k++)
@@ -1043,8 +1043,6 @@ static void input(void)
             static const uint8_t ROUND[8] = { 0, PG_SEL, PG_SEL2, PG_MIX, PG_FX, PG_GLO, PG_WAS, PG_KEYS };
             for (k = 7; k > 0 && ROUND[k] != ui.page; k--) { }
             k = (k + by + 8) % 8;
-            if (ROUND[k] == PG_MIX && !tn_mixes(&core))
-                k += by;
             go(k ? ROUND[k] : m);
         }
     }
@@ -1122,7 +1120,7 @@ static void draw_head(void)
         cv_text(X0 + x + 7, 1, &FONT_XS, g->name, PALE);
         s = ui.page == PG_VOICE ? "1/2" : ui.page == PG_VOICE2 ? "2/2" : ui.page < PG_SEL || ui.page > PG_MIX ? "" : 0;
         if (!s) {                        /* (the mixer is a third page where there is one) */
-            put_s(put_n(put_s(put_n(t, ui.page - PG_SEL + 1, 0), "/"), tn_mixes(&core) || ui.page == PG_MIX ? 3 : 2, 0), "");
+            put_s(put_n(put_s(put_n(t, ui.page - PG_SEL + 1, 0), "/"), 3, 0), "");
             s = t;
         }
         cv_text(X0 + x + 13 + text_w(&FONT_XS, g->name), 2, &FONT_T, s, SAND);
@@ -1187,8 +1185,6 @@ static void draw_line(void)              /* under the picture: what is being tur
             s = "NOT HEARD: ITS LEVEL IS AT NOTHING";
         else if (ui.edge)
             s = "THAT IS AS FAR AS IT GOES";
-        else if (id >= P_SPACE && id <= P_DEPTH && !tn_mixes(&core))
-            s = "NOT HEARD: ONLY BUNKER HAS IT SO FAR";
         else if ((id == P_SPACE || id == P_DEPTH) && !small_ones())
             s = "HEARD ONCE MORE THAN KICK AND LOW PLAYS";
         else if (id == P_ROAM && !core.p[P_OFTEN])
@@ -1602,7 +1598,7 @@ static void draw_loud(void)
         cv_rect(94, y + 3, 130, 11, FAINT);
         cv_rect(94, y + 3, (int32_t)((float)w * lit_of(l)), 11, ink(k, 90));
         cv_rect(94 + w, y + 1, 2, 15, is_off(l) ? RIM : PALE);
-        if (tn_mixes(&core) && !is_off(l)) {   /* where the mixer has it now, and who is in front */
+        if (!is_off(l)) {   /* where the mixer has it now, and who is in front */
             cv_rect(94, y + 14, (int32_t)(1.3f * core.loud[l]), 2, l + 1 == core.lead ? PALE : SAND);
             if (l + 1 == core.lead)
                 cv_rect(228, y + 4, 6, 9, hue(tn_mode(&core), 100));
