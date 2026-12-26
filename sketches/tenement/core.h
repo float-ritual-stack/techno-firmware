@@ -53,9 +53,9 @@ enum { TO_TONE, TO_PUSH, TO_LENGTH, TO_LEVEL, TO_PITCH, TO_N };   /* what an LFO
 /* F_TO as a dial: the voice's own props in their order, then LEVEL. How many there are, and the name of one */
 int tn_tos(int voice);
 const char *tn_to_name(int voice, int at);
-enum { SH_SINE, SH_FALLS, SH_RISES, SH_STEPS, SH_WANDERS, SH_SQUARE, SH_N };
-#define TN_RATES 10
-extern const uint8_t TN_RATE[TN_RATES];  /* 16ths */
+enum { SH_SINE, SH_FALLS, SH_RISES, SH_STEPS, SH_WANDERS, SH_SQUARE, SH_FLOODS, SH_N };
+#define TN_RATES 14
+extern const uint16_t TN_RATE[TN_RATES];  /* 16ths */
 
 #define TN_SCENES 8
 #define TN_TAKES 4
@@ -74,7 +74,7 @@ int tn_scene_bpm(int scene);
 typedef struct { const char *name, *say; tn_env e; } tn_env_preset;
 typedef struct { const char *name, *say; int16_t rate, depth, shape; } tn_lfo_preset;
 #define TN_ENVS 8
-#define TN_LFOS 8
+#define TN_LFOS 9
 extern const tn_env_preset TN_ENV[TN_ENVS];   /* 0..3 are short, 4..7 are long */
 extern const tn_lfo_preset TN_LFO[TN_LFOS];
 
@@ -83,7 +83,7 @@ typedef struct { int16_t cut, v[K_PROPS]; } tn_voice;
 
 /* a voice's presets are the kit's cuts of it, then these, then a person's own. A preset's number: a cut's, 100 + own, 200 + bend */
 typedef struct { const char *name; tn_voice o; } tn_bend;
-#define TN_BENDS 21
+#define TN_BENDS 24
 extern const tn_bend TN_BEND[TN_BENDS];
 #define TN_MANY (K_CUTS + TN_BENDS + TN_OWN)
 
@@ -124,7 +124,8 @@ struct sk_core {
     float bpm_to;                        /* a tempo on its way, or 0 */
     float hold[TN_HOLDS], push[4], sway[4], dial[4], shown[KL_N][K_PROPS], lfo[KL_N];   /* how far each has come; the dials as heard */
     float lfo_at[KL_N], due_lfo[KL_N], due_at[KL_N];   /* where in its lap that is, 0..1; the same two for the next hit, where a dial is read only as a hit begins */
-    uint32_t lfo_lap[KL_N], due_lap[KL_N], lfo_hits[KL_N], was_hits[KL_N], lfo_step;
+    uint32_t lfo_lap[KL_N], due_lap[KL_N], lfo_hits[KL_N], was_hits[KL_N], lfo_step, flood[KL_N];   /* flood: the 16th a sound that FLOODS began its round at */
+    float sea[KL_N];                     /* how far in it is, 0..1. 1: all there, or it does not flood */
     float live[F_N], due_live, loud[KL_N], walls[4];   /* where a dial is now that something else moves, in the dial's own numbers (tn_live, tn_field_live) */
     uint32_t live_hits;
     uint8_t live_of;                     /* whose hits due_live waits for: the sound and its dial (0: nobody's yet) */
@@ -169,6 +170,7 @@ enum {
 };
 void tn_do(sk_core *c, int what, int a, int b);
 void tn_try(sk_core *c, int p);
+int tn_ebbs(const sk_core *c, int l);    /* it FLOODS, and is out just now */
 int tn_plays(const sk_core *c, int l);   /* it is in, or on its way in; what a hand put out counts as in */
 
 int tn_presets(const sk_core *c, int engine, uint8_t *list);   /* all of a voice's, in their order; list holds TN_MANY */

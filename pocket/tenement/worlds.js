@@ -13,6 +13,8 @@ const chance = (a, b) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265
 const hue = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${clamp(a).toFixed(3)})`;
 
 const sheet = typeof document === "undefined" ? null : document.createElement("canvas");
+const FALL = [6, 3, 7, 6, 4, 4], lamps = Array.from({ length: 6 }, () => new Float32Array(16));   // SINE WALL's sixteen columns, a light for each sound in each
+lamps.at = 0;
 let inked = 0, inkedFor = 0;                                // the bears as they were drawn last, and when, and for how much room
 
 export function world(g, scene, p) {
@@ -45,13 +47,32 @@ export function world(g, scene, p) {
     }
     for (let k = 0; k < 12 * v[3]; k++) { const y = h * clear * (.06 + .075 * k) + 6 * u * sin(t * .04 + k * .3); g.fillStyle = fall(A, 0, A, .1 + .07 * v[3], y, y + 20 * u); g.fillRect(0, y, w, 20 * u); line(A, .13 + .17 * v[3], 1.2, () => { for (let i = 0; i <= 12; i++) g[i ? "lineTo" : "moveTo"](w * i / 12, y + 20 * u + 5 * u * sin(.11 * i + .21 * k + t * .05)); }); }
   }
-  function wall() {                                         // LINES, BEND, EDGE, GAP
-    const n = 1 + Math.round(23 * v[0]), each = h / n, sharp = 1 + 9 * v[2] * v[2];
-    for (let k = 0; k < n; k++) {
-      const s = [0, 1, 3, 4, 5][k % 5], on = lit[s], tall = Math.min(each, 80 * u) * (.14 + .34 * v[1] + .7 * on), gap = .3 * v[3] * (1 - .3 * kick);
-      const at = (q) => each * (k + .5) + tall * clamp(sin(q * (1 + 5 * v[1] + .22 * k * v[1]) + t * (.12 + .02 * k) + .09 * k) * sharp, -1, 1);
-      for (const wide of on > .3 ? [7, 1.6] : [1.4]) line(k % 3 === 2 ? B : A, wide > 5 ? .16 * on : .3 + .7 * on, wide, () => { let pen = false; for (let i = 0; i <= 110; i++) { const q = i / 110; if (Math.abs(q - .5) < gap) { pen = false; continue; } g[pen ? "lineTo" : "moveTo"](q * w, at(q)); pen = true; } });
+  function wall() {                                         // BARS, BEND, EDGE, GAP: SINE WALL's own screen, as in world.h (bars_of)
+    const dt = clamp((p.now - lamps.at) / 1000, 0, .2), each = w / 16, mid = h / 2, col = step & 15; lamps.at = p.now;
+    lamps.forEach((row, l) => { for (let i = 0; i < 16; i++) row[i] *= Math.exp(-FALL[l] * dt); row[col] = Math.max(row[col], lit[l]); });
+    const hole = .46 * h * v[3] * v[3] * (.12 + .88 * kick), hard = .6 + 5 * v[2] * v[2], bent = clamp(2 * v[1] - 1), wide = each * (.92 - .42 * v[2]), row = Math.max(2, Math.round(3 * u));
+    fill(A, .13 * kick, 0, 0, w, h);
+    for (let i = 0; i < 16; i++) {
+      const x = each * i, noise = lamps[5][i]; fill(A, .07 + .13 * kick, x, 0, Math.max(1, .8 * u), h);
+      if (noise > .03) {                                    // the noise: grains, a band a column
+        g.fillStyle = hue(A, .35 + .65 * noise); g.beginPath(); const s = 2.2 * u;
+        for (let k = Math.round(330 * clamp(noise)); k > 0; k--) { const y = h * (i + Math.random()) / 16; if (Math.abs(y - mid) > hole) g.rect(Math.random() * w, y, 2.4 * s, .8 * s); }
+        g.fill();
+      }
+      const on = clamp(Math.max(lamps[4][i], 1.2 * v[0] * Math.max(lamps[0][i], lamps[2][i], lamps[3][i])));
+      if (on > .03) {
+        if (on > .4) { const q = g.createLinearGradient(x - each, 0, x + 2 * each, 0); q.addColorStop(0, hue(A, 0)); q.addColorStop(.5, hue(A, .22 * on * (1 - .6 * v[2]))); q.addColorStop(1, hue(A, 0)); g.fillStyle = q; g.fillRect(x - each, 0, 3 * each, h); }
+        for (let y = 0, k; y < h; y += row) {
+          if (Math.abs(y - mid) < hole) continue;
+          k = y / h * 200; const s = clamp(.5 + hard * .5 * sin(.043 * k) * sin(.0159 * k));
+          fill(A, on * (s + (1 - s) * on * on), x + 1 + .9 * each * bent * sin(.011 * k + .4 * t), y, wide, row);
+        }
+      }
+      if (lamps[2][i] > .05) fill(A, .3 + lamps[2][i], x + .25 * each, .05 * h, .5 * each, 8 * u);
+      if (lamps[3][i] > .05) fill(B, .2 + lamps[3][i], 0, h * (.14 + .011 * i), w, 1.6 * u);
+      if (lamps[0][i] > .2) fill(A, lamps[0][i], x, h - 18 * u, each - 1, 10 * u);
     }
+    for (const thick of [8, 1.8 + low]) line(B, thick > 5 ? .2 * low : .45 + .5 * low, thick, () => { for (let i = 0; i <= 90; i++) { const q = i / 90; g[i ? "lineTo" : "moveTo"](q * w, mid + h * (.05 + .3 * v[1]) * sin(q * (1 + bent + v[1]) + .05 * t)); } });
   }
   function sauna(clear) {                                   // HEAT, SWEAT, PIPES, DOOR: SWEATBOX's bears (parts/k_bears.h by way of web.c)
     if (!p.bears) return;

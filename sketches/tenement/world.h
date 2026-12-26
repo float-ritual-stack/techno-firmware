@@ -115,13 +115,84 @@ static void bears(const float *v, int32_t top, int32_t high)   /* high 240: the 
 static void bears(const float *v, int32_t top, int32_t high) { (void)v; (void)top; (void)high; }
 #endif
 
+#define BAR(X, Y, W, H, C) cv_rect((int32_t)(X), (int32_t)(Y), (int32_t)(W) < 1 ? 1 : (int32_t)(W), (int32_t)(H) < 1 ? 1 : (int32_t)(H), C)
+/* SINE WALL: the toy's own screen. Sixteen columns, a 16th each; what is struck in one lights it, as bright as it is heard and for as long.
+ * The buzz is the white bars, striped with its wave; the noise is grains, a band a column; the clicks are squares at the top, the pips lines
+ * across, the kick blocks at the foot, and it lifts the dark. The line over it all is the hum. BARS: how much of a column the kick, the clicks and
+ * the pips light too. BEND: the line, and the stripes with it. EDGE: from soft bars to razors. GAP: what the kick eats out of the middle */
+static void bars_of(const float *v, float y0, float w, float h, float kick, float t)
+{
+    static float glow[KL_N][16];
+    static uint32_t was_ms, nz = 1;
+    const uint8_t *A = TN_HUE[1], *B = ALSO[1];
+    static const float FALL[KL_N] = { 6.0f, 3.0f, 7.0f, 6.0f, 4.0f, 4.0f };   /* a second */
+    uint32_t now = plat_ms(), z;
+    float dt = p_clamp((float)(int32_t)(now - was_ms) * 0.001f, 0.0f, 0.2f), each = w * (1.0f / 16.0f), mid = y0 + 0.5f * h, hole, g, x, y, wide, bent = p_clamp(2.0f * v[1] - 1.0f, 0.0f, 1.0f), was[2];
+    int at = k_band_step(&core.b), i, k, l, n;
+    if (dt > 0.0f) {                     /* (the lower half of a full screen is the same moment) */
+        was_ms = now;
+        for (l = 0; l < KL_N; l++) {
+            for (i = 0; i < 16; i++)
+                glow[l][i] = p_tidy(glow[l][i] * (1.0f - p_clamp(FALL[l] * dt, 0.0f, 1.0f)));
+            g = is_off(l) ? 0.0f : lit_of(l);
+            glow[l][at] = g > glow[l][at] ? g : glow[l][at];
+        }
+    }
+    hole = 0.46f * h * v[3] * v[3] * (0.12f + 0.88f * kick);
+    BAR(0, y0, w, h, of_scene(A, 0.13f * kick));
+    for (i = 0; i < 16; i++) {
+        x = each * (float)i;
+        BAR(x, y0, 1, h, of_scene(A, 0.09f + 0.13f * kick));
+        if ((g = glow[KL_AIR][i]) > 0.03f) {   /* the noise */
+            y = y0 + h * (float)i * (1.0f / 16.0f);
+            n = (int)(w * h * (1.0f / 16.0f) * 0.14f * p_clamp(g, 0.0f, 1.0f));
+            for (k = 0; k < n; k++) {
+                float down;
+                z = nz = nz * 1664525u + 1013904223u;
+                down = y + (float)(z & 0xFFFFu) * h * (1.0f / 1048576.0f);
+                if (down < mid - hole || down > mid + hole)
+                    BAR((float)(z >> 16) * w * (1.0f / 65536.0f), down, 2, 1, of_scene(A, 0.35f + 0.65f * g));
+            }
+        }
+        g = glow[KL_METAL][i];           /* the bars. The others lend them light */
+        for (l = 0; l < 3; l++) {
+            static const uint8_t LENDS[3] = { KL_FLOOR, KL_DUST, KL_VOICE };
+            float a = 1.2f * v[0] * glow[LENDS[l]][i];
+            g = a > g ? a : g;
+        }
+        if (g > 0.03f) {
+            float hard = 0.6f + 5.0f * v[2] * v[2];
+            g = p_clamp(g, 0.0f, 1.0f);
+            wide = each * (0.92f - 0.42f * v[2]);
+            for (k = 0; k < (int)h; k += 2) {
+                float s = p_clamp(0.5f + hard * 0.5f * wv(0.043f * (float)k) * wv(0.0159f * (float)k), 0.0f, 1.0f);
+                y = y0 + (float)k;
+                if (y > mid - hole && y < mid + hole)
+                    continue;
+                BAR(x + 1.0f + 0.9f * each * bent * wv(0.011f * (float)k + 0.4f * t), y, wide, 2, of_scene(A, g * (s + (1.0f - s) * g * g)));
+            }
+        }
+        if ((g = glow[KL_DUST][i]) > 0.05f)
+            BAR(x + 0.25f * each, y0 + 0.05f * h, 0.5f * each, 5, of_scene(A, 0.3f + g));
+        if ((g = glow[KL_VOICE][i]) > 0.05f)
+            BAR(0, y0 + h * (0.14f + 0.011f * (float)i), w, 1, of_scene(B, 0.2f + g));
+        if ((g = glow[KL_FLOOR][i]) > 0.25f)
+            BAR(x, y0 + h - 14.0f, each - 1.0f, 8, of_scene(A, g));
+    }
+    g = lit_of(KL_LOW);                  /* the hum */
+    for (i = 0; i <= 60; i++) {
+        float u = (float)i * (1.0f / 60.0f);
+        y = mid + h * (0.05f + 0.3f * v[1]) * wv(u * (1.0f + bent + v[1]) + 0.05f * t);
+        curve(was, i == 0, u * w, y, g > 0.8f ? 2 : 1, of_scene(B, 0.45f + 0.5f * g));
+    }
+}
+
 static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t high)
 {
     const uint8_t *A = TN_HUE[scene], *B = ALSO[scene];
     float w = (float)wide, h = (float)high, y0 = (float)top, t = (float)(plat_ms() & 0x3FFFFFu) * 0.001f, kick = lit_of(KL_FLOOR), low = lit_of(KL_LOW),
           dust = lit_of(KL_DUST), voice = lit_of(KL_VOICE), metal = lit_of(KL_METAL), air = lit_of(KL_AIR), x, y, r, a, was[2] = { 0.0f, 0.0f };
     int i, k, n;
-#define BAR(X, Y, W, H, C) cv_rect((int32_t)(X), (int32_t)(Y), (int32_t)(W) < 1 ? 1 : (int32_t)(W), (int32_t)(H) < 1 ? 1 : (int32_t)(H), C)
     if (scene == TN_BEARS) {             /* SWEATBOX: a sauna, and who is in it */
         bears(v, top, high);
         return;
@@ -160,26 +231,9 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
         }
         break;
     }
-    case 1: {                            /* LINES: how many. BEND, EDGE: from a sine to a razor. GAP: what is missing in the middle */
-        float each;
-        n = 2 + (int)(13.0f * v[0] + 0.5f);
-        each = h / (float)n;
-        for (k = 0; k < n; k++) {
-            float lit = k % 5 == 0 ? kick : k % 5 == 1 ? low : k % 5 == 2 ? voice : k % 5 == 3 ? metal : air, high_ = each * (0.12f + 0.3f * v[1] + 0.6f * lit);
-            for (i = 0; i <= 48; i++) {
-                float u = (float)i / 48.0f, off = u < 0.5f ? 0.5f - u : u - 0.5f;
-                a = wv(u * (1.0f + 5.0f * v[1] + 0.22f * (float)k * v[1]) + t * (0.12f + 0.03f * (float)k) + 0.09f * (float)k);
-                a = p_clamp(a * (1.0f + 9.0f * v[2] * v[2]), -1.0f, 1.0f);
-                y = y0 + each * ((float)k + 0.5f) + high_ * a;
-                if (off < 0.3f * v[3] * (1.0f - 0.35f * kick)) {
-                    was[0] = u * w;
-                    was[1] = y;
-                } else
-                    curve(was, i == 0, u * w, y, 1 + (lit > 0.5f), of_scene(k % 3 == 2 ? B : A, 0.35f + 0.65f * lit));
-            }
-        }
+    case 1:                              /* sixteen columns, a 16th each */
+        bars_of(v, y0, w, h, kick, t);
         break;
-    }
     case 3: {                            /* a record: the THUMB on it, FLUFF, how WARPed it is, and a GROOVE that slips */
         float cx = w * 0.5f, cy = y0 + h * 0.52f, big_ = h * (w > 1.6f * h ? 0.9f : 0.5f), turn = t * (0.55f - 0.42f * v[0]);
         for (k = 0; k < 8; k++) {

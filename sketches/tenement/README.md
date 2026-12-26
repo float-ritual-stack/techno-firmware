@@ -10,7 +10,7 @@ Which of the four you are in is one variable in one table, and it is always on t
 | NOODLE | one sound at a time: its voice, envelope, LFO, pattern | only its own LFO |
 | PERFORMANCE | keys that do something while they are held, and dials that go round | the loops you recorded |
 
-Hold SEL and tap HOME for the next one. Leaving GENERATIVE keeps what you were hearing: it becomes the take in your hands (OCT- goes back).
+HOME goes home, and from home to the next one (or hold SEL and turn SELECT). Leaving GENERATIVE keeps what you were hearing: it becomes the take in your hands (OCT- goes back).
 
 **Presets have presets.** PRESET is the scene and ALGO the take in it. On a page about one sound the same two knobs are that page's: EDIT, the
 generator and its presets; ENV, short or long and which; LFO, what it moves and how; SEQ, whose patterns and which. Hold SEL there and they are
@@ -24,8 +24,13 @@ Noodle, and `Solo: KICK` in the corner ends it.
 **A take opens with one to three sounds over its kick** (`OPENS` in `scenes.h`), after lf1m on 2026-12-25: "don't start every new scene with like all
 voices and audio spectrum occupied". The rest of its six wait. A tap on a sound's key brings it in, and so does a dial of its own; ALL brings in the lot,
 once nothing is put out. A scene's dial that is about a sound that waits (PIPES, SLABS) brings it in when it is turned far enough, and who sits in
-the same place steps out for as long; one about how much there is (LINES, DRIPS) brings one more in, or sends one out. Never dust and air, or voice and metal, from the start: each pair sits in one place. A dial that fills a scene up gives the
+the same place steps out for as long; one about how much there is (BARS, DRIPS) brings one more in, or sends one out. Never dust and air, or voice and metal, from the start: each pair sits in one place. A dial that fills a scene up gives the
 extra hits to one sound and turns the other two down.
+
+**SINE WALL floods.** Its sounds are not sent away by the weather. As in the toy (`sketches/sinewall`, THE WALL), kick, clicks and hum stay, and buzz,
+wall and pips are each gone and then all there on a round of their own, 26 to 56 bars long: an LFO of the shape FLOODS on LEVEL (`FLOOD` in `scenes.h`),
+which any sound can have. Such a sound opens out, whatever `OPENS` says, and a hand on it brings it in. After lf1m on 2026-12-26: "get the one in tenant
+more alinged with what the older one was like".
 
 **From THUMP and SMEAR.** The kicks run on `k_kick.h`; SIMMER is THUMP's, with its bend, glue, dark top and its own rumble under it, so its takes leave
 the low to it, and the rumble steps back when LOW comes in. The hats play the bar lf1m kept in SMEAR (`BAR` in `core.c`): each of the sixteen a little
@@ -51,7 +56,7 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | `tests/picture_test.c` | every state with every event; the diary; undo to the byte; every preset of every voice sounds; loops; what an LFO does to each hit |
 | `tests/basic.txt` | the host simulator's script, with the screens |
 
-HOME twice is WHERE IT HAS BEEN: every state the machine was in and what moved it, newest first.
+SEL walks two pages of levels, then WHERE IT HAS BEEN (every state the machine was in and what moved it, newest first), then the keys, then home.
 
 What came from where: QUARTERS, the dials that loop what a hand did; SMEAR, the hats from the tiled room; SINE WALL, PLATTER, SWEATBOX, WOE,
 NOCTURNAL and GNOMON, the cuts and phrases (through `parts/`); THUMP, the kick's own page; COFFEE TABLE MODE, the four dials and the wandering;
@@ -65,3 +70,4 @@ It saves at flash 0xC0000. Its phone version is `pocket/tenement/`, the same cor
 their two ends, and what each end does to the sixteen things a big dial can move (`A_CROWD` to `A_AIR` in `core.h`). Every take starts them where it
 wants them (`START`), and undo, KEEP and two taps on the phone go back there. `world.h` draws the eight places; the phone's are in
 `pocket/tenement/worlds.js`. A dial there is something in the picture: the water, the thumb, the door.
+SINE WALL has the toy's sixteen columns, each as bright as what is heard in it. SWEATBOX has SWEATBOX's bears (`parts/k_bears.h`, the same drawing).

@@ -6,17 +6,23 @@ expect wide 0
 expect mode 0
 expect state 0
 shot gen.png
-# hold SEL, tap HOME: the next mode
+# HOME, from home: the next mode. SEL held, it is the same from anywhere
 press SEL
 wait 100
 shot sel.png
+turn SELECT 1
+wait 100
+expect mode 1
+turn SELECT -1
+wait 100
+expect mode 0
+release SEL
+wait 100
 tap HOME
 wait 200
 expect mode 1
 expect state 2
 expect page 2
-release SEL
-wait 100
 expect page 2
 shot table.png
 turn K1 25
@@ -124,11 +130,11 @@ tapkey 5
 wait 100
 expect alone 0
 expect mute 0
-# LOW, DUST and METAL wait in this one: DUST's key brings it in, then puts it out, then has it back
-expect waits 22
+# LOW and DUST wait in this one: DUST's key brings it in, then puts it out, then has it back
+expect waits 6
 tapkey 5
 wait 100
-expect waits 18
+expect waits 2
 expect mute 0
 shot came_in.png
 tapkey 5
@@ -137,7 +143,7 @@ expect mute 4
 tapkey 5
 wait 100
 expect mute 0
-expect waits 18
+expect waits 2
 tap EDIT
 wait 200
 expect mode 2
@@ -250,18 +256,29 @@ shot per_take.png
 tap SAVE
 wait 200
 expect keeps 1
-expect plays 19
-tap HOME
+expect plays 7
+tap SEL
+wait 100
+tap SEL
+wait 100
+expect page 11
+tap SEL
 wait 200
 expect page 14
 shot was.png
-tap HOME
+tap SEL
 wait 200
 expect page 15
 shot keys.png
+tap SEL
+wait 100
+expect page 4
+tap SEL
+wait 100
 tap HOME
 wait 100
 expect page 4
+expect mode 3
 press SEL
 tap HOME
 wait 200
@@ -279,15 +296,13 @@ wait 300
 # what was in and what waited comes back as it was kept, not as the first take opens
 reboot
 wait 1500
-expect plays 19
+expect plays 7
 expect owns 1
 expect keeps 1
 expect sound 1
 expect clips 0
 expect bad 0
 # the thin ring: a dial that something else moves says so, and only that one
-tap HOME
-wait 200
 press SEL
 tap HOME
 wait 50
@@ -298,7 +313,7 @@ release SEL
 wait 200
 expect mode 2
 tap EDIT
-wait 1500
+wait 4500
 expect ways 0
 tap LFO
 wait 200
