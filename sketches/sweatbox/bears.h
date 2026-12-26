@@ -236,6 +236,7 @@ static br_pt br_bend(br_pt s, br_pt *h, float l1, float l2, float side)
         h->y = s.y + d.y * l;
     }
     a = (l1 * l1 - l2 * l2 + l * l) / (2.0f * l);
+    a = p_clamp(a, -l1, l1);             /* a hand on its own shoulder: folded, not a spike */
     b = l1 * l1 - a * a;
     b = b > 0.0f ? side * p_sqrt(b) : 0.0f;
     e.x = s.x + d.x * a - d.y * b;
