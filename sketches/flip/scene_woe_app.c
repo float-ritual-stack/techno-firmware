@@ -5,14 +5,21 @@
 #include "names.h"
 #include "woe/app.h"
 #include "shim.h"
-/* its map of the buttons names one that is FLIP's here */
+/* what it says of OCT, which is FLIP's here: the pieces and the SCRAP are on GLO's fourth knob */
 static int32_t woe_text(int32_t x, int32_t y, const felucca_font_t *f, const char *s, uint16_t c)
 {
-    static const char WAS[] = "THROUGH ALL THE PAGES";
-    uint32_t i = 0;
-    while (WAS[i] && s[i] == WAS[i])
-        i++;
-    return fs_text(x, y, f, WAS[i] || s[i] ? s : "THE SCENE BEFORE, AFTER", c);
+    static const char *const SAY[][2] = {
+        { "THE PIECE. LAST: YOUR SCRAP", "THE SCENE BEFORE, AFTER" }, { "SELECT: PAGES. OCT: THE PIECE", "SELECT: PAGES. GLO: THE PIECE" },
+        { "ALGO: TAKE LINES. OCT: SCRAP", "ALGO: TAKE LINES FOR SCRAP" }, { "ALGO: CARRY IT. OCT: BACK", "ALGO: CARRY THIS LINE" },
+    };
+    uint32_t k, i;
+    for (k = 0; k < sizeof SAY / sizeof SAY[0]; k++) {
+        for (i = 0; SAY[k][0][i] && s[i] == SAY[k][0][i]; i++)
+            ;
+        if (SAY[k][0][i] == s[i])
+            return fs_text(x, y, f, SAY[k][1], c);
+    }
+    return fs_text(x, y, f, s, c);
 }
 #undef cv_text
 #define cv_text woe_text
@@ -37,6 +44,8 @@ static void leave(void)
                 want[k] = ui.was[k];
         ui.temp = 0;
     }
+    ui.sel_at = 0;                       /* SEL still down: what it was taking stays where it was */
+    ui.sel_n = 0;
     ui.turned = -1;
     ui.note[0] = 0;
 }

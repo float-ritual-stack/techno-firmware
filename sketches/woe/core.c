@@ -17,7 +17,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "tide", "Hz", "HOW FAR THE SLOW TIDE OPENS THE RUBBER", 0, 2000, 700, 0, FREE },
     { "room", "%", "HOW MUCH OF THE ROOM YOU HEAR", 0, 300, 100, 0, FREE },
 
-    { "piece", "", "WHICH PIECE IS THE SCORE", 0, WOE_PIECES - 1, 0, 0, FREE },
+    { "piece", "", "WHICH PIECE IS THE SCORE", 0, WOE_PIECES, 0, 0, FREE },
     { "genre", "", "WHO PLAYS WHICH CHARACTER", 0, WOE_GENRES - 1, 0, 0, FREE },
     { "tempo", "BPM", "HOW FAST. EACH PIECE BRINGS ITS OWN", 70, 150, 126, 0, FREE },
     { "key", "", "THE NOTE IT SITS ON. ITS MAIN COLOUR PICKS IT", 0, 11, 2, 0, FREE },
@@ -71,6 +71,11 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "room.length", "s", "HOW LONG THE ROOM TAKES TO DIE", 3, 120, 26, 1, FREE },
     { "room.tone", "Hz", "HOW BRIGHT THE ROOM IS", 300, 6000, 2600, 0, FREE },
     { "room.low-cut", "Hz", "WHAT THE ROOM LETS GO UNDER", 30, 800, 180, 0, FREE },
+
+    { "head", "", "WHERE THE PARTS READ THE ROW FROM", 0, WOE_SHAPES - 1, 0, 0, FREE },
+    { "head.bend", "", "HOW FAR IT BENDS, IN STEPS", 0, 8, 3, 0, NEEDS(H_SHAPE, 0, H_SLANT) },
+    { "stutter", "%", "HOW MANY BARS TRIP OVER THEIR OWN END", 0, 100, 0, 0, FREE },
+    { "stutter.size", "", "HOW LONG THE BIT IS THAT REPEATS", 0, 4, 0, 0, NEEDS(H_STUT, 0, 100) },
 };
 
 /* the genres, where they are not latex (SK_PAR's defaults): minimal, house, electro, acid */
@@ -86,6 +91,32 @@ static const struct { uint8_t p; int16_t v[4]; } STOCK[] = {
 };
 
 int woe_pieces(void) { return WOE_PIECES; }
+
+int woe_index(const woe_scrap *s, int id)
+{
+    int i;
+    for (i = 0; i < s->n; i++)
+        if (s->l[i].id == id)
+            return i;
+    return -1;
+}
+
+int woe_lead(const woe_scrap *s, int piece) { return piece < WOE_PIECES ? piece : s->n ? s->l[0].piece : 0; }
+
+const woe_piece *woe_from(const sk_core *c, uint32_t row, uint32_t *at)
+{
+    static const uint8_t NOTHING[2 * WOE_W], NONE[1];
+    static const woe_piece EMPTY = { "SCRAP", NOTHING, NONE, 1, 0, 0, 0, 0 };
+    *at = row;
+    if (c->piece < WOE_PIECES)
+        return c->pc;
+    if (row < c->sc.n) {
+        *at = c->sc.l[row].row;
+        return &WOE_PIECE[c->sc.l[row].piece];
+    }
+    *at = 0;
+    return &EMPTY;
+}
 
 int woe_stock(int genre, int p)
 {
@@ -142,20 +173,23 @@ int woe_step(int p, int v, int e)
 static const uint8_t MINOR[5] = { 0, 3, 5, 7, 10 }, DORIAN[5] = { 0, 2, 3, 7, 9 };
 static const uint8_t *scale(const woe_piece *p) { return h01(p->seed, 2u, 0u) < 0.5f ? MINOR : DORIAN; }
 
-/* whether a place has slipped, this time round. The first time through never does */
-static int slipped(const sk_core *c, uint32_t row, uint32_t pass, uint32_t step)
+/* whether a place has slipped, this time round. The first time through never does. p, at: where the row is from (woe_from) */
+static int slipped(const sk_core *c, const woe_piece *p, uint32_t at, uint32_t pass, uint32_t step)
 {
-    return pass && h01(c->pc->seed ^ 0xD21F7u, pass, row * 16u + step) < 0.01f * c->val[A_SLIP];
+    return pass && h01(p->seed ^ 0xD21F7u, pass, at * 16u + step) < 0.01f * c->val[A_SLIP];
 }
 
 /* a place is five characters wide and the first is the one that is read; one that has slipped reads any of the five */
 static uint32_t read_at(const sk_core *c, uint32_t row, uint32_t pass, uint32_t step, uint32_t *col)
 {
-    uint32_t x = step * 5u, v = c->drawn[row][step];
-    if (!v && slipped(c, row, pass, step))
-        x += (uint32_t)(4.99f * h01(c->pc->seed ^ 0xD21F8u, pass, row * 16u + step));
+    uint32_t at, x = step * 5u, v = c->drawn[row][step];
+    const woe_piece *p = woe_from(c, row, &at);
+    const uint8_t *a;
+    if (!v && slipped(c, p, at, pass, step))
+        x += (uint32_t)(4.99f * h01(p->seed ^ 0xD21F8u, pass, at * 16u + step));
     *col = x;
-    return v ? v : (uint32_t)c->pc->cell[2u * (row * WOE_W + x)] | (uint32_t)c->pc->cell[2u * (row * WOE_W + x) + 1u] << 8;
+    a = &p->cell[2u * (at * WOE_W + x)];
+    return v ? v : (uint32_t)a[0] | (uint32_t)a[1] << 8;
 }
 
 /* the note of a place that slipped. Every semitone has a price (the root nothing, its octave little, a chord's notes more, the scale's
@@ -186,7 +220,9 @@ static int blank(uint32_t ch) { return ch == 32u || ch == 0u || ch == 255u; }
 
 static float fullness(const sk_core *c, uint32_t row)
 {
-    int32_t s, n = c->pc->full[row];
+    uint32_t at;
+    const woe_piece *p = woe_from(c, row, &at);
+    int32_t s, n = p->full[at];
     for (s = 0; s < 16; s++)
         if (c->drawn[row][s])
             n += blank(c->drawn[row][s] & 255u) ? -5 : 5;
@@ -197,12 +233,15 @@ static float fullness(const sk_core *c, uint32_t row)
 int woe_away(const sk_core *c) { return (int)c->gone; }
 int woe_waits(const sk_core *c) { return c->gone_due; }
 
-woe_cell woe_at(const sk_core *c, uint32_t row, uint32_t pass, uint32_t bar, uint32_t s)
+/* what place s of a row plays at step t: the character is the place's, what a genre does by the clock is the step's */
+static woe_cell cell_at(const sk_core *c, uint32_t row, uint32_t pass, uint32_t bar, uint32_t s, uint32_t t16)
 {
-    const woe_piece *p = c->pc;
+    uint32_t at;
+    const woe_piece *p = woe_from(c, row, &at);
     uint32_t col, next = 32u, v = read_at(c, row, pass, s, &col), ch = v & 255u, fg = v >> 8 & 15u, o = 0, x;
     int g = (int)c->val[A_GENRE], gone = c->gone > 0u;
-    uint32_t dice = slipped(c, row, pass, s) ? bar : row;   /* the first time through a row is a bar: from then on, the same throw unless it slipped */
+    int off = slipped(c, p, at, pass, s);
+    uint32_t dice = off ? bar : at;   /* the first time through a row is a bar: from then on, the same throw unless it slipped */
     float h = h01(p->seed, dice, s), all = c->val[W_READS] / (float)woe_stock(g, W_READS), t = all > 1.0f ? all : 1.0f;
     int shade = ch >= 176u && ch <= 178u, block = ch >= 219u && ch <= 223u, letter = ch > 47u && ch < 123u;
     int some = all >= 1.0f || h01(p->seed ^ 0x5EEDu, dice, s) < all;   /* READS under where the genre has it thins every voice the art plays */
@@ -213,18 +252,18 @@ woe_cell woe_at(const sk_core *c, uint32_t row, uint32_t pass, uint32_t bar, uin
     r.fg = (uint8_t)fg;
     r.col = (uint8_t)col;
     r.degree = (uint8_t)((fg * 2u + s / 4u) % 5u);
-    r.semi = slipped(c, row, pass, s) ? strayed(c, h01(p->seed ^ 0x7E3Fu, bar, s)) : -1;
+    r.semi = off ? strayed(c, h01(p->seed ^ 0x7E3Fu, bar, s)) : -1;
     switch (g) {
     case G_LATEX: {
         int stroke = is_stroke(ch);
         int word = (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9');
-        if (s % 4u == 0u && !gone)
+        if (t16 % 4u == 0u && !gone)
             o |= DO_KICK;
-        if (gone && s == 0u && c->gone_new)
+        if (gone && t16 == 0u && c->gone_new)
             o |= DO_SUB;
         if (shade && h < 0.55f * t && some)
             o |= DO_RIM;
-        if (s % 8u == 6u && h < 0.5f)
+        if (t16 % 8u == 6u && h < 0.5f)
             o |= DO_PING;
         if ((shade || block) && h < 0.6f * t && some)
             o |= DO_LINE | (ch == 219u ? DO_ACCENT : 0u) | (blank(next & 255u) ? 0u : DO_SLIDE);
@@ -238,31 +277,31 @@ woe_cell woe_at(const sk_core *c, uint32_t row, uint32_t pass, uint32_t bar, uin
         }
         break; }
     case G_MINIMAL:
-        if (s % 4u == 0u && !gone)
+        if (t16 % 4u == 0u && !gone)
             o |= DO_KICK;
-        if (s % 4u == 2u)
+        if (t16 % 4u == 2u)
             o |= DO_HAT;
-        if (((shade && s % 2u) || (letter && h < 0.55f * t)) && some)
+        if (((shade && t16 % 2u) || (letter && h < 0.55f * t)) && some)
             o |= DO_RIM;
-        if (s == 14u && bar % 4u == 3u)
+        if (t16 == 14u && bar % 4u == 3u)
             o |= DO_CLAP;
-        if (block && s % 4u == 3u && some)
+        if (block && t16 % 4u == 3u && some)
             o |= DO_LINE;
-        if (s == (uint32_t)(3 + 3 * (int)(h01(p->seed, 3u, 0u) * 4.0f)) + (h01(p->seed, 3u, 0u) >= 0.5f ? 2u : 0u) && bar % 8u == 0u)
+        if (t16 == (uint32_t)(3 + 3 * (int)(h01(p->seed, 3u, 0u) * 4.0f)) + (h01(p->seed, 3u, 0u) >= 0.5f ? 2u : 0u) && bar % 8u == 0u)
             o |= DO_STAB;
         break;
     case G_HOUSE:
-        if (s % 4u == 0u && !gone)
+        if (t16 % 4u == 0u && !gone)
             o |= DO_KICK;
-        if (s % 4u == 2u)
+        if (t16 % 4u == 2u)
             o |= DO_OPEN;
-        else if (shade || (p->shade > 20u && s % 2u))
+        else if (shade || (p->shade > 20u && t16 % 2u))
             o |= DO_HAT;
-        if ((p->block > 15u || h01(p->seed, 5u, 0u) < 0.5f) && s % 8u == 4u && !gone)
+        if ((p->block > 15u || h01(p->seed, 5u, 0u) < 0.5f) && t16 % 8u == 4u && !gone)
             o |= DO_CLAP;
-        if ((block || shade) && s % 4u != 0u && h < 0.8f * t && some)
+        if ((block || shade) && t16 % 4u != 0u && h < 0.8f * t && some)
             o |= DO_LINE;
-        if (s == (uint32_t)(3 + 3 * (int)(h01(p->seed, 3u, 0u) * 4.0f)) + (h01(p->seed, 3u, 0u) >= 0.5f ? 2u : 0u) && bar % 2u == 0u)
+        if (t16 == (uint32_t)(3 + 3 * (int)(h01(p->seed, 3u, 0u) * 4.0f)) + (h01(p->seed, 3u, 0u) >= 0.5f ? 2u : 0u) && bar % 2u == 0u)
             o |= DO_STAB;
         if (letter && some)
             o |= DO_DRIP;
@@ -271,30 +310,72 @@ woe_cell woe_at(const sk_core *c, uint32_t row, uint32_t pass, uint32_t bar, uin
     case G_ELECTRO: {
         static const uint8_t AT[6] = { 0, 3, 6, 10, 11, 14 };
         for (x = 0; x < 6u; x++)
-            if (s == AT[x] && !gone && (s == 0u || h01(p->seed, 6u, x) < 0.7f))
+            if (t16 == AT[x] && !gone && (t16 == 0u || h01(p->seed, 6u, x) < 0.7f))
                 o |= DO_KICK;
-        if (s % 8u == 4u)
+        if (t16 % 8u == 4u)
             o |= DO_SNARE;
-        if (s % 2u == 0u)
+        if (t16 % 2u == 0u)
             o |= DO_HAT;
-        if ((block || shade) && s % 2u == 0u && some)
+        if ((block || shade) && t16 % 2u == 0u && some)
             o |= DO_LINE;
         if (letter && some)
             o |= DO_DRIP;
-        if (s == 10u && bar % 2u)
+        if (t16 == 10u && bar % 2u)
             o |= DO_COW;
         r.degree = (uint8_t)(fg % 5u);
         break; }
     default:
-        if (s % 4u == 0u && !gone)
+        if (t16 % 4u == 0u && !gone)
             o |= DO_KICK;
-        o |= s % 4u == 2u ? DO_OPEN : DO_HAT;
-        if ((p->block > 15u || h01(p->seed, 5u, 0u) < 0.5f) && s % 8u == 4u)
+        o |= t16 % 4u == 2u ? DO_OPEN : DO_HAT;
+        if ((p->block > 15u || h01(p->seed, 5u, 0u) < 0.5f) && t16 % 8u == 4u)
             o |= DO_CLAP;
         if (!blank(ch) && !(s % 4u == 0u && h < 0.3f) && some)
             o |= DO_LINE | (ch == 219u || ch == 178u ? DO_ACCENT : 0u) | ((next >> 8 & 15u) == fg && !blank(next & 255u) ? DO_SLIDE : 0u);
-        r.degree = (uint8_t)((fg + row % 16u) % 5u);
+        r.degree = (uint8_t)((fg + at % 16u) % 5u);
         break;
+    }
+    r.plays = o;
+    return r;
+}
+
+/* the head. A stutter takes the end of a bar and goes over its first bit again; then the shape puts the parts apart:
+ * SLANT each part later than the last, SINE all three to and fro over three bars, a third of a turn apart, TEAR anywhere, anew each bar */
+int woe_place(const sk_core *c, int part, uint32_t bar, uint32_t step)
+{
+    uint32_t seed = c->pc->seed, at = step;
+    int bend = (int)c->val[H_BEND], off = 0;
+    float x;
+    if (c->val[H_STUT] > 0.0f && h01(seed ^ 0x57077u, bar, 1u) < 0.01f * c->val[H_STUT]) {
+        uint32_t size = (uint32_t)c->val[H_SIZE], n = size ? 16u >> size : 8u >> (uint32_t)(2.99f * h01(seed ^ 0x57077u, bar, 2u));
+        uint32_t from = n == 8u ? 0u : n == 1u ? 12u : 8u;
+        at = step < from ? step : from + (step - from) % n;
+    }
+    switch ((int)c->val[H_SHAPE]) {
+    case H_SLANT: off = (bend * (part + 1) + 1) / 3; break;   /* (the kick is its first) */
+    case H_SINE:
+        x = (float)bend * p_sin((bar % 3u * 16u + step) * 89478485u + (uint32_t)part * 1431655765u);
+        off = (int)(x + (x < 0.0f ? -0.5f : 0.5f));
+        break;
+    case H_TEAR: off = (int)(h01(seed ^ 0x7EA4u, bar, (uint32_t)part) * (float)(2 * bend + 1)) - bend; break;
+    default: break;
+    }
+    return (int)((at - (uint32_t)off) & 15u);
+}
+
+static const uint32_t OF_PART[3] = { DO_RUBBER, DO_CLICKS, DO_DRIPS };   /* as WOE_RUBBER, WOE_CLICKS, WOE_DRIPS */
+static int bent(const sk_core *c) { return c->val[H_SHAPE] > 0.0f || c->val[H_STUT] > 0.0f; }
+
+woe_cell woe_at(const sk_core *c, uint32_t row, uint32_t pass, uint32_t bar, uint32_t s)
+{
+    woe_cell r = cell_at(c, row, pass, bar, s, s);
+    uint32_t o = r.plays & DO_LOW;
+    int k;
+    if (!bent(c))
+        return r;
+    for (k = 0; k < 3; k++) {
+        uint32_t at = (uint32_t)woe_place(c, k, bar, s);
+        o |= (at == s ? r.plays : cell_at(c, row, pass, bar, at, s).plays) & OF_PART[k];
     }
     r.plays = o;
     return r;
@@ -501,7 +582,8 @@ static void strike(sk_core *c, const woe_cell *w, uint32_t s, float full)
     static const float SPREAD[WOE_GENRES] = { 0.8f, 0.7f, 0.4f, 0.6f, 0.4f };   /* how far the clicks go left and right */
     static const float BASE[WOE_GENRES] = { 0.18f, 0.4f, 0.32f, 0.22f, 0.16f };
     const float *x = c->val;
-    const uint8_t *sc = scale(c->pc);
+    uint32_t home;
+    const uint8_t *sc = scale(woe_from(c, c->row, &home));
     int g = (int)x[A_GENRE], root = (int)x[A_KEY], i, ch = w->ch;
     uint32_t o = w->plays;
     float s16 = P_TURN / (float)c->inc * (1.0f / P_SR), wander = SPREAD[g], side = (float)w->col * (1.0f / 80.0f), e = 0.01f * x[C_ECHO];
@@ -641,14 +723,14 @@ static void put(sk_core *c, int p, float v)
     case W_ROOM: c->r_out_t = 0.01f * v; break;
     case A_PIECE:
         c->piece_to = (int32_t)v;
-        put(c, A_TEMPO, (float)woe_tempo((int)v, (int)c->val[A_GENRE]));
-        put(c, A_KEY, (float)woe_key((int)v));
+        put(c, A_TEMPO, (float)woe_tempo(woe_lead(&c->sc, (int)v), (int)c->val[A_GENRE]));
+        put(c, A_KEY, (float)woe_key(woe_lead(&c->sc, (int)v)));
         break;
     case A_GENRE:
         for (i = 0; i < SK_DEEP; i++)
             if (i != A_PIECE && i != A_GENRE && i != A_TEMPO && i != A_KEY)
                 put(c, i, (float)woe_stock((int)v, i));
-        put(c, A_TEMPO, (float)woe_tempo(c->piece_to, (int)v));
+        put(c, A_TEMPO, (float)woe_tempo(woe_lead(&c->sc, c->piece_to), (int)v));
         break;
     case A_LOOP: c->loop_at = c->row; break;
     case D_BARS: case D_EVERY: c->gone = c->ahead = 0; c->gone_due = 0; break;   /* (and the kick is in) */
@@ -663,14 +745,19 @@ static void put(sk_core *c, int p, float v)
     }
 }
 
-static void land(sk_core *c, int32_t piece)
+static void undrawn(sk_core *c)
 {
     uint32_t i, s;
-    c->piece = piece;
-    c->pc = &WOE_PIECE[piece];
     for (i = 0; i < WOE_ROWS; i++)
         for (s = 0; s < 16u; s++)
             c->drawn[i][s] = 0;
+}
+
+static void land(sk_core *c, int32_t piece)
+{
+    c->piece = piece;
+    c->pc = piece < WOE_PIECES ? &WOE_PIECE[piece] : &c->mine;
+    undrawn(c);
     c->bar = c->row = c->pass = c->times = c->loop_at = 0;
     c->gone = c->ahead = 0;
     c->gone_due = 0;
@@ -679,8 +766,30 @@ static void land(sk_core *c, int32_t piece)
         c->landed(c);
 }
 
+void woe_scene(sk_core *c, const woe_scrap *s)
+{
+    int row = c->row < c->sc.n ? c->sc.l[c->row].id : -1, loop = c->loop_at < c->sc.n ? c->sc.l[c->loop_at].id : -1;
+    uint32_t last;
+    c->sc = *s;
+    c->mine.name = "SCRAP";
+    c->mine.rows = s->n ? s->n : 1u;     /* (empty: a row of nothing, so the clock has something to go round) */
+    if (c->piece < WOE_PIECES)
+        return;
+    last = c->mine.rows - 1u;
+    row = row < 0 ? -1 : woe_index(s, row);
+    loop = loop < 0 ? -1 : woe_index(s, loop);
+    c->row = row >= 0 ? (uint32_t)row : c->row > last ? last : c->row;   /* its line is gone: the one that took its place */
+    c->loop_at = loop >= 0 ? (uint32_t)loop : c->loop_at > last ? last : c->loop_at;
+    c->ahead = 0;
+    c->a_on = 0;
+    undrawn(c);
+    if (c->landed)
+        c->landed(c);
+}
+
 void sk_init(sk_core *c, uint32_t seed, float *mem)
 {
+    static const woe_scrap NO_LINES;
     int p;
     sk_zero(c, sizeof *c);
     c->echo = mem;
@@ -688,6 +797,7 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
     c->nz = seed * 2654435761u + 1u;     /* (only the noise's: the art is the seed) */
     c->gain = c->gain_t = 1.0f;
     c->up[0] = c->up[1] = c->up[2] = 1.0f;
+    woe_scene(c, &NO_LINES);
     land(c, 0);
     for (p = 0; p < SK_DEEP; p++)
         c->val[p] = (float)SK_PAR[p].def;
@@ -754,7 +864,7 @@ void woe_stop(sk_core *c, int stopped)
 int sk_step(const sk_core *c) { return (int)(c->step & 15u); }
 
 /* ------------------------------------------------------------------ playing --- */
-/* the next bar: the row under this one, round the loop, and over again; the next piece when it is time */
+/* the next bar: the row under this one, round the loop, and over again; the next piece when it is time (the SCRAP stays till a hand leaves it) */
 /* FADE: over the kick, which stays, the rubber, the clicks and the drips each sink and come back in their own time. Their three
  * lengths have nothing in common, so what is up together is not the same twice in hours (1 : 1.62 : 2.24 of FADE BARS) */
 static void fades(sk_core *c)
@@ -855,7 +965,7 @@ static void next_bar(sk_core *c)
     if (over) {
         uint32_t n = (uint32_t)woe_next((int)c->val[A_NEXT]);
         c->times++;
-        if (n && c->times >= n && c->piece_to == c->piece) {
+        if (n && c->times >= n && c->piece_to == c->piece && c->piece < WOE_PIECES) {
             put(c, A_PIECE, (float)((c->piece + 1) % WOE_PIECES));
             c->moved++;
         }
@@ -874,7 +984,20 @@ static void sixteenth(sk_core *c)
     c->tide = 0.5f - 0.5f * p_sin((uint32_t)(int32_t)((x - 0.5f) * 4294967040.0f) + 0xC0000000u);
     fades(c);
     c->now = woe_at(c, c->row, c->pass, c->bar, c->step);
-    strike(c, &c->now, c->step, fullness(c, c->row));
+    if (!bent(c))
+        strike(c, &c->now, c->step, fullness(c, c->row));
+    else {                               /* each part what it reads where it is */
+        float full = fullness(c, c->row);
+        woe_cell w = c->now;
+        int k;
+        w.plays &= DO_LOW;
+        strike(c, &w, c->step, full);
+        for (k = 0; k < 3; k++) {
+            w = cell_at(c, c->row, c->pass, c->bar, (uint32_t)woe_place(c, k, c->bar, c->step), c->step);
+            w.plays &= OF_PART[k];
+            strike(c, &w, c->step, full);
+        }
+    }
     look_ahead(c);
 }
 
@@ -951,6 +1074,8 @@ static void tick(sk_core *c)             /* every 16 samples */
 void sk_render(sk_core *c, float *lr, uint32_t n)
 {
     uint32_t i, k;
+    if (c->stopped && c->piece_to != c->piece)
+        land(c, c->piece_to);            /* (no beat to wait for: the screen shows it, and its lines can be taken) */
     for (i = 0; i < n; i++) {
         float l, r, kk, el = 0.0f, er = 0.0f, rm, h;
         if (!c->stopped) {

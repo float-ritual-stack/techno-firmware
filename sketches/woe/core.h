@@ -12,10 +12,15 @@
  *             the first time through is the page's. After that the art is a locked loop, and SLIP is how many places come off
  *             it each time round: they throw again, and read any of the five characters a place is wide (the page only reads
  *             the first), and their notes stray, the further the more. At 0 it is back on the art.
- *             FADE: the kick stays, and the parts over it sink and come back over many bars, each in its own time. LOOP, NEXT, and drawing on it (woe_draw) */
+ *             FADE: the kick stays, and the parts over it sink and come back over many bars, each in its own time. LOOP, NEXT, and drawing on it (woe_draw)
+ *   SCRAP     one more piece after the art's, empty at first: lines taken from the others, in the order a hand puts them (woe_scene).
+ *             A line keeps its home's seed and row, so it plays the notes it plays at home; tempo, key and genre are the scene's
+ *   HEAD      the rubber, the clicks and the drips can each read the row from a place of their own: SLANT, SINE, TEAR; and a bar can
+ *             STUTTER, its end going over a bit of itself. The kick, and what a genre plays by the clock, stay where they are.
+ *             (from lf1m's ep0ch 1997, whose head is a column of 25 rows, bent) */
 #ifndef CORE_H
 #define CORE_H
-#define SK_DEEP 52                       /* before sk.h: the knobs and the values under them */
+#define SK_DEEP 56                       /* before sk.h: the knobs and the values under them */
 #include "sk.h"
 #include "p_math.h"
 #include "p_rng.h"
@@ -38,8 +43,10 @@ enum {
     C_TONE, C_LENGTH, C_ROOM, C_ECHO, C_LEVEL,
     V_TUNE, V_LENGTH, V_ECHO, V_LEVEL,
     E_TIME, E_FEED, E_TONE, E_LEVEL,
-    R_LENGTH, R_TONE, R_LOW
+    R_LENGTH, R_TONE, R_LOW,
+    H_SHAPE, H_BEND, H_STUT, H_SIZE
 };
+enum { H_STRAIGHT, H_SLANT, H_SINE, H_TEAR, WOE_SHAPES };
 enum { G_LATEX, G_MINIMAL, G_HOUSE, G_ELECTRO, G_ACID, WOE_GENRES };
 
 typedef struct {
@@ -51,7 +58,15 @@ typedef struct {
     uint8_t root, shade, block;          /* the colour that is most of it, as a key; its shades and blocks, percent */
 } woe_piece;
 extern const woe_piece WOE_PIECE[];
-int woe_pieces(void);
+int woe_pieces(void);                    /* the art's; the piece of that number is the SCRAP */
+
+#define WOE_SCRAP 64                     /* lines it holds */
+typedef struct {
+    uint8_t n;
+    struct { uint8_t id, piece, row; } l[WOE_SCRAP];   /* id: the line's own while it is there, wherever it is carried */
+} woe_scrap;
+int woe_index(const woe_scrap *s, int id);   /* where it is; -1 it is not */
+int woe_lead(const woe_scrap *s, int piece);  /* the piece whose tempo and key it comes with: the SCRAP's is its first line's */
 
 /* what a genre and a piece come with */
 int woe_stock(int genre, int p);         /* value p in this genre (not PIECE, TEMPO or KEY) */
@@ -97,7 +112,9 @@ struct sk_core {
     void (*landed)(sk_core *);           /* set by the app: a piece just landed, from its top; draw on it now */
     float val[SK_DEEP];
     /* the score */
-    const woe_piece *pc;
+    const woe_piece *pc;                 /* (its cells: ask woe_from) */
+    woe_scrap sc;
+    woe_piece mine;                      /* the SCRAP as a piece: its rows */
     int32_t piece, piece_to;             /* where it is; what lands on the next beat */
     uint16_t drawn[WOE_ROWS][16];        /* what a hand put over a place: character, colour << 8; 0 nothing */
     uint32_t bar, row, pass, times;      /* bars since the piece began; the row being read; times round; whole times through */
@@ -144,6 +161,9 @@ struct sk_core {
 };
 
 woe_cell woe_at(const sk_core *c, uint32_t row, uint32_t pass, uint32_t bar, uint32_t step);   /* what a place is, and plays in that bar */
+const woe_piece *woe_from(const sk_core *c, uint32_t row, uint32_t *at);   /* the piece a row is from, and its row there */
+void woe_scene(sk_core *c, const woe_scrap *s);   /* the SCRAP's lines from now on: the reader and the loop stay with theirs */
+int woe_place(const sk_core *c, int part, uint32_t bar, uint32_t step);   /* which of the 16 a part (WOE_RUBBER, CLICKS, DRIPS) reads then */
 void woe_row(sk_core *c, int by);        /* the reader, moved by hand */
 void woe_draw(sk_core *c, uint32_t row, uint32_t step, uint32_t v);   /* v: character, colour << 8; 0: as it was */
 void woe_strike(sk_core *c, uint32_t step, uint32_t v);   /* that character, now */
