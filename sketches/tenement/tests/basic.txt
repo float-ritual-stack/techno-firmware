@@ -250,6 +250,7 @@ shot per_take.png
 tap SAVE
 wait 200
 expect keeps 1
+expect plays 19
 tap HOME
 wait 200
 expect page 14
@@ -275,8 +276,10 @@ expect stopped 1
 shot stopped.png
 tap PLAY
 wait 300
+# what was in and what waited comes back as it was kept, not as the first take opens
 reboot
 wait 1500
+expect plays 19
 expect owns 1
 expect keeps 1
 expect sound 1

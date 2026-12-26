@@ -5,7 +5,7 @@ Which of the four you are in is one variable in one table, and it is always on t
 
 | Mode | What it is for | What moves by itself |
 | --- | --- | --- |
-| GENERATIVE | leave it on | at a line of eight bars, one sound leaves or one comes back, and nothing else: it thins out to one over the kick, holds, fills up to HOW MANY (3), holds. What comes back is what went; every other time something in its place, if FROM lets it. The sounds lean toward a relative and come back; the kick and one more hold still |
+| GENERATIVE | leave it on | at a line of eight bars, one sound leaves or one comes back, and nothing else: it thins out to one over the kick, holds, fills up to HOW MANY (3), holds (at 1 that is one sound, then the kick alone, then another). What comes back is what went; every other time something in its place, if FROM lets it. The sounds lean toward a relative and come back; the kick and one more hold still |
 | COFFEE TABLE | the place the scene is, with four dials in it, other ones in every scene | nothing; left alone for 45 seconds, the dials wander a little |
 | NOODLE | one sound at a time: its voice, envelope, LFO, pattern | only its own LFO |
 | PERFORMANCE | keys that do something while they are held, and dials that go round | the loops you recorded |

@@ -89,12 +89,21 @@ static void simmer(const float *v, kx_vals *o, int is)
     o->noise = is ? 0.1f : 0.0f;
 }
 static int is_simmer(int cut) { return cut >= 0 && k_same(K_CUT[cut].name, "SIMMER"); }
+static void floor_is(sk_core *c)         /* another kick starts from nothing: before its first hit, not after */
+{
+    if (c->kick_is != c->b.lane[0].cut) {
+        c->kick_is = c->b.lane[0].cut;
+        c->kick.on = 0;
+        c->kick.last = c->kick.rest = c->kick.c = 0.0f;
+    }
+}
 static void floor_strike(void *st, const float *v, const k_env *e, const k_hit *h)
 {
     static const float RUM[K_PROPS] = { [KU_LENGTH] = 100.0f };
     sk_core *c = st;
     k_hit far = *h;
     kx_vals x;
+    floor_is(c);
     simmer(v, &x, is_simmer(c->b.lane[0].cut));
     kx_strike(&c->kick, &x, h->vel);
     far.len = 8.0f * P_SR;
@@ -108,11 +117,7 @@ static int floor_run(void *st, const float *v, const k_env *e, float *l, float *
     uint32_t i;
     int heard;
     (void)e;
-    if (c->kick_is != c->b.lane[0].cut) {   /* (another one, from nothing) */
-        c->kick_is = c->b.lane[0].cut;
-        c->kick.on = 0;
-        c->kick.last = c->kick.rest = c->kick.c = 0.0f;
-    }
+    floor_is(c);
     simmer(v, &x, is_simmer(c->kick_is));
     heard = kx_run(&c->kick, &x, l, n, 0u);
     for (i = 0; i < n; i++)
@@ -749,7 +754,7 @@ int tn_dial(const sk_core *c, int p)
 
 static void bring(sk_core *c, int l)     /* a hand wants it: now */
 {
-    if (!(c->d[l].on || c->d[l].wants))
+    if (!c->d[l].on)                     /* (one that was still leaving, to come back as another, stays) */
         play(c, l, 1);
     c->d[l].dial = 0;
     c->d[l].kept = 1;

@@ -276,6 +276,15 @@ int main(void)
     go(3000);
     check(c.d[KL_METAL].in == 0.0f && c.d[KL_VOICE].in == 1.0f, "turned back, it is as it was");
 
+    fresh();                             /* leaving, to come back as another, and a hand wants it: it stays */
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    c.d[KL_VOICE].on = 0;
+    c.d[KL_VOICE].wants = 1;
+    c.d[KL_VOICE].in = 0.5f;
+    tn_do(&c, O_ALL, 0, 0);
+    go(400);
+    check(c.d[KL_VOICE].in == 1.0f && c.d[KL_VOICE].on, "a hand stops a sound that is on its way out");
+
     fresh();                             /* GENERATIVE, five minutes: never more than HOW MANY, never nothing over the floor for long, one change at a time */
     tn_do(&c, O_EVENT, EV_GEN, 0);
     {

@@ -215,6 +215,7 @@ void app_init(void)
     for (i = 0; i < 4; i++)
         core.dial[i] = (float)core.p[i];
     unpack(&core.hand, &set.hand);
+    tn_do(&core, O_CALM, 0, 0);         /* who plays and who waits, as it was kept */
     core.b.bpm = (float)core.hand.bpm;
     core.snap = 63u;
     core.state = (uint8_t)tn_next(core.state, EV_GEN + within(set.mode, 0, M_N - 1));   /* (there from the start: nothing was heard that leaving GENERATIVE could keep) */
@@ -1845,6 +1846,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "mute")) *got = core.mute;
     else if (!strcmp(what, "alone")) *got = core.alone;
     else if (!strcmp(what, "waits")) *got = core.hand.waits;
+    else if (!strcmp(what, "plays")) for (*got = p = 0; p < KL_N; p++) *got |= tn_plays(&core, p) ? 1 << p : 0;
     else if (!strcmp(what, "looped")) *got = core.looped;
     else if (!strcmp(what, "stopped")) *got = core.stopped;
     else if (!strcmp(what, "had")) *got = core.had;
