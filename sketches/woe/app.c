@@ -1628,7 +1628,9 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "taking"))
         *got = ui.sel_at ? ui.sel_n : 0;
     else if (!strncmp(what, "line.", 5)) {   /* line.N: where the SCRAP's Nth is from, its piece * 1000 + its row, both from 1 */
-        i = atoi(what + 5) - 1;
+        for (i = 0, what += 5; *what >= '0' && *what <= '9'; what++)
+            i = 10 * i + *what - '0';
+        i--;
         *got = i >= 0 && i < core.sc.n ? 1000 * (core.sc.l[i].piece + 1) + core.sc.l[i].row + 1 : 0;
     } else if (!strcmp(what, "inked"))   /* places drawn on in the piece being played, as the core has them */
         for (*got = 0, p = 0; p < WOE_ROWS * 16; p++)
