@@ -1,0 +1,186 @@
+# THUMP in the host simulator (make sketch S=thump): it plays; every dial has a place and its words fit; the tune by knob and by key; the
+# fat dials and back; a fine dial under a fat one; BEFORE, the parts alone, undo; the kicks; saving one; the pattern; nothing clips.
+wait 1200
+expect sound 1
+expect reach 34
+expect wide 0
+expect at 3
+expect tune 460
+shot home.png
+turn ALGO 5
+wait 200
+expect tune 470
+shot tune.png
+key b10 down
+wait 60
+key b10 up
+wait 100
+expect tune 490
+tap OCT-
+wait 100
+tap OCT-
+wait 100
+expect tune 460
+tap OCT+
+wait 100
+expect tune 470
+tap ARP
+wait 100
+expect tune 460
+expect changed 0
+# the big four, and back
+spin K3 40 1200
+wait 300
+shot dirt.png
+turn K3 -99
+wait 200
+turn K3 99
+wait 100
+tap ARP
+wait 200
+expect drive 14
+turn K1 30
+wait 200
+shot knock.png
+expect undo 5
+tap ENV
+wait 200
+shot fall.png
+turn K3 -30
+wait 300
+shot bend.png
+key b1 down
+wait 200
+expect before 1
+expect bend 0
+shot before.png
+key b1 up
+wait 100
+expect before 0
+tap ENV
+wait 200
+shot click.png
+tap SEL
+turn K1 60
+wait 300
+shot body.png
+tap FX
+turn K3 20
+wait 300
+shot shut.png
+tap GLO
+turn K2 5
+wait 400
+expect rumble 60
+shot rumble.png
+key b4 down
+wait 300
+expect only 3
+key b4 up
+tap LFO
+wait 300
+shot tail.png
+# the kicks
+tapkey w8
+wait 900
+expect at 9
+shot rumble-kick.png
+tapkey w13
+wait 900
+expect at 14
+shot mud.png
+tapkey w10
+wait 900
+shot wood.png
+tapkey w11
+wait 900
+shot long-drop.png
+tap HOME
+tap HOME
+wait 100
+expect page 2
+turn K1 50
+wait 300
+shot towards.png
+turn K3 4
+wait 3000
+shot by-itself.png
+# the one after the white keys
+tapkey w15
+wait 200
+turn PRESET 1
+wait 700
+expect at 17
+expect tune 375
+shot simmer.png
+tapkey w11
+wait 200
+# yours: SAVE and a white key keeps, and never loads; SAVE twice loads
+turn ALGO 3
+wait 200
+expect changed 1
+tap SAVE
+wait 100
+shot save.png
+tapkey w2
+wait 300
+expect at 20
+expect changed 0
+tapkey w0
+wait 300
+expect at 1
+tap SAVE
+wait 100
+tap SAVE
+wait 100
+shot load.png
+tapkey w5
+wait 200
+expect at 1
+tapkey w2
+wait 300
+expect at 20
+tap SEQ
+wait 100
+tapkey w14
+wait 200
+expect steps 20753
+expect soft 0
+tapkey w14
+wait 100
+expect hard 16384
+tapkey w14
+wait 100
+expect soft 16384
+expect hard 0
+shot pattern.png
+key b5 down
+wait 50
+key b5 up
+key b6 down
+wait 50
+key b6 up
+wait 1500
+tap EDIT
+wait 200
+shot keys.png
+tap PLAY
+wait 200
+expect stopped 1
+tap HOME
+wait 100
+key b7 down
+wait 60
+key b7 up
+wait 200
+key b8 down
+wait 60
+key b8 up
+wait 400
+shot stranger.png
+key b0 down
+wait 100
+key b0 up
+wait 500
+expect clips 0
+expect bad 0

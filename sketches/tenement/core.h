@@ -1,0 +1,192 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* TENEMENT: one building, and every toy has a room in it. Eight SCENES, four TAKES in each, six sounds in a take; every sound has presets
+ * of its own for its voice, its envelope, its LFO and its pattern. Four modes, which are states of one machine (modes.h).
+ *
+ * What a value is, in layers, each on top of the last:
+ *   the take in hand   what a scene, a preset or a hand has put there. Only a person writes it
+ *   weather            GENERATIVE: a sound leans toward a relative (another cut of its voice) and back; now and then one takes another's place
+ *   the four dials     the scene's own (dials.h), 50: as the take is. They sway by themselves, or go round what a hand recorded
+ *   its LFO            on the clock
+ *   a held key         PERFORMANCE: gone when it is let go
+ * Leaving GENERATIVE keeps what is heard: the weather is written into the take in hand, and OCT- goes back to the one before.
+ * The six sounds, the clock, the echo and the room are the kit's band (parts/k_play.h). */
+#ifndef CORE_H
+#define CORE_H
+#define SK_DEEP 21
+#define KB_LINE 1150u   /* the basement (k_tile.h) stays at its own size here: shorter lines, 30 KB of the pool left over */
+#include "sk.h"
+#include "k_play.h"
+#include "k_kick.h"
+#include "modes.h"
+
+#define SK_AUD_ALONE(c, p) tn_try((c), (p))   /* the renderer's audibility check: FROM is heard at the second return, so there it is next */
+#define SK_TITLE "TENEMENT"
+#define SK_ABOUT "Every toy under one roof: eight scenes, four takes each, presets on every sound, and four modes to live in them."
+#define SK_NK 4
+#define SK_MEM_FLOATS (K_BAND_FLOATS + KB_TILE_FLOATS)
+
+enum {
+    P_BIG, P_BIG2, P_BIG3, P_BIG4,
+    P_LEAN, P_OFTEN, P_FULL, P_ROAM,     /* the generative ones */
+    P_TEMPO, P_KEY, P_SWING,             /* from here on they are the take's */
+    P_ROOM, P_ECHO, P_LID, P_RING,
+    P_LEVEL,                             /* six of them */
+    P_ALL = P_LEVEL + KL_N
+};
+typedef char tn_all_there[P_ALL == SK_DEEP ? 1 : -1];
+
+typedef struct { int16_t attack, hold, fade, floor; } tn_env;        /* ms, ms, ms, %: 100 is none at all */
+typedef struct { int16_t rate, depth, shape, to; } tn_lfo;
+typedef struct {
+    int16_t cut, phrase;
+    int16_t v[K_PROPS];
+    tn_env env;
+    tn_lfo lfo;
+    int16_t level, turn, loop, trim;     /* 70 is as it was made; 16ths; 16ths, 0 its own; % */
+    uint32_t add, off;                   /* steps put in and taken out by hand */
+} tn_sound;
+typedef struct { tn_sound s[KL_N]; int16_t bpm, key, swing, room, echo, lid, ring, name, big[4], waits; } tn_take;   /* name: scene * 4 + take; big: where its four dials start; waits: bits, the sounds it has and doesn't play yet */
+
+/* the fields of a sound, for tn_do(O_FIELD) and the dials */
+enum { F_V0, F_ATTACK = K_PROPS, F_HOLD, F_FADE, F_FLOOR, F_RATE, F_DEPTH, F_SHAPE, F_TO, F_LEVEL, F_TURN, F_LOOP, F_TRIM, F_N };
+enum { TO_TONE, TO_PUSH, TO_LENGTH, TO_LEVEL, TO_PITCH, TO_N };   /* what an LFO moves, as the takes have it; TO_N + a prop: that one of the voice's */
+/* F_TO as a dial: the voice's own props in their order, then LEVEL. How many there are, and the name of one */
+int tn_tos(int voice);
+const char *tn_to_name(int voice, int at);
+enum { SH_SINE, SH_FALLS, SH_RISES, SH_STEPS, SH_WANDERS, SH_SQUARE, SH_N };
+#define TN_RATES 10
+extern const uint8_t TN_RATE[TN_RATES];  /* 16ths */
+
+#define TN_SCENES 8
+#define TN_TAKES 4
+
+extern const char *const TN_SCENE[TN_SCENES], *const TN_ABOUT[TN_SCENES];
+extern const uint8_t TN_HUE[TN_SCENES][3];
+
+/* what a big dial can pull at, -100..100 (more is further): the hits, the lengths, a lid, the distance; the drive, how the kick ducks the rest,
+ * the swing, how long the struck things ring; the echo, everything going out of tune, semitones, the kick and the low; and four levels */
+enum { A_CROWD, A_MELT, A_SINK, A_FAR, A_PUSH, A_PUMP, A_SWING, A_RING, A_ECHO, A_WARP, A_KEY, A_HEAVY, A_DUST, A_VOICE, A_METAL, A_AIR, A_N };
+typedef struct { const char *name, *lo, *hi, *say; int16_t to[2][A_N]; } tn_big;
+extern const tn_big TN_BIG[TN_SCENES][4];
+const char *tn_take_name(int name);
+int tn_scene_bpm(int scene);
+
+typedef struct { const char *name, *say; tn_env e; } tn_env_preset;
+typedef struct { const char *name, *say; int16_t rate, depth, shape; } tn_lfo_preset;
+#define TN_ENVS 8
+#define TN_LFOS 8
+extern const tn_env_preset TN_ENV[TN_ENVS];   /* 0..3 are short, 4..7 are long */
+extern const tn_lfo_preset TN_LFO[TN_LFOS];
+
+#define TN_OWN 12                        /* presets of a person's own: voices, and as many envelopes and LFOs */
+typedef struct { int16_t cut, v[K_PROPS]; } tn_voice;
+
+/* a voice's presets are the kit's cuts of it, then these, then a person's own. A preset's number: a cut's, 100 + own, 200 + bend */
+typedef struct { const char *name; tn_voice o; } tn_bend;
+#define TN_BENDS 21
+extern const tn_bend TN_BEND[TN_BENDS];
+#define TN_MANY (K_CUTS + TN_BENDS + TN_OWN)
+
+#define TN_HOLDS 8                       /* what a key does while it is down */
+extern const char *const TN_HOLD[TN_HOLDS], *const TN_HOLD_SAY[TN_HOLDS];
+
+#define TN_CTL 128u                      /* samples between two looks at the values */
+#define TN_POINT 12u                     /* looks to a point of a tape: 28.7 a second */
+#define TN_TAPE 1024                     /* 35 s */
+
+typedef struct { uint32_t step; uint8_t from, event, to; } tn_was;
+#define TN_WAS 16
+
+typedef struct {
+    tn_sound got;                        /* a sound that came from another take: in the place of the take's own */
+    uint8_t has, on, wants;              /* it has one; it plays; it goes out and comes back as something else */
+    uint8_t since;                       /* lines since it came or went */
+    int8_t dial;                         /* one of the scene's dials has it in, 1, or out, -1, for as long as it stands there */
+    uint8_t kept;                        /* a hand brought it in: no dial takes it out */
+    int16_t from;                        /* the take it came from */
+    int16_t kin;                         /* the cut it leans toward, or -1: it leans by itself */
+    float in, turn, lean, len;           /* how far in it is; its round of leaning, 0..1; how far it leans now, 0..1; that round, bars */
+} tn_drift;
+
+struct sk_core {
+    k_band b;
+    k_tile tile;
+    tn_take hand, before;                /* what a person has; what they had */
+    const tn_take *kept[TN_SCENES * TN_TAKES];   /* a take a person put in a built-in one's place */
+    tn_voice own[TN_OWN];
+    tn_env own_env[TN_OWN];
+    tn_lfo own_lfo[TN_OWN];
+    uint8_t owns, owns_env, owns_lfo;
+    int16_t p[SK_DEEP], p_before[4];     /* the dials that are not the take's (the first eight); where the big four were before */
+    volatile uint8_t state, stopped, had, picked;
+    uint8_t held, mute, alone, soon;     /* bits: keys held; sounds off; the one that is alone + 1 (SOLO: it goes along with what NOODLE has in hand); something changes at the next line */
+    int16_t land;                        /* a take on its way, or -1 */
+    float bpm_to;                        /* a tempo on its way, or 0 */
+    float hold[TN_HOLDS], push[4], sway[4], dial[4], shown[KL_N][K_PROPS], lfo[KL_N];   /* how far each has come; the dials as heard */
+    float lfo_at[KL_N], due_lfo[KL_N], due_at[KL_N];   /* where in its lap that is, 0..1; the same two for the next hit, where a dial is read only as a hit begins */
+    uint32_t lfo_lap[KL_N], due_lap[KL_N], lfo_hits[KL_N], was_hits[KL_N], lfo_step;
+    float live[F_N], due_live, loud[KL_N], walls[4];   /* where a dial is now that something else moves, in the dial's own numbers (tn_live, tn_field_live) */
+    uint32_t live_hits;
+    uint8_t live_of;                     /* whose hits due_live waits for: the sound and its dial (0: nobody's yet) */
+    uint16_t struck[KL_N];               /* the last sixteen 16ths, the newest lowest: was it hit */
+    tn_drift d[KL_N];
+    int8_t tape[4][TN_TAPE], reel[4][TN_TAPE];
+    uint16_t reel_n, tape_n[4], reel_in; /* reel_in: points at a reel's start in which a dial only came to the finger (the phone page's pads); not a part of the loop */
+    uint8_t touched, looped, tape_speed;
+    float tape_at[4], tape_off[4], tape_bars[4];
+    uint32_t ctl, quiet, last_line, was_n, look;
+    tn_was was[TN_WAS];
+    float gain, walls_was;
+    uint8_t snap;                        /* lanes whose values are to jump, not glide: a new cut */
+    uint8_t count;                       /* HOW MANY was turned, and it is not that many yet */
+    uint8_t less, rest, anchor, rounds, backs;   /* GENERATIVE: it is taking away; lines to leave it alone; the sound that holds still; turns and returns so far */
+    kx_kick kick;                        /* the floor, with what THUMP's SIMMER has and the kit's kick has not */
+    kv_rumble under;
+    int kick_is;
+    int8_t many;                         /* a dial that is about how much there is: 1 one more plays, -1 one fewer */
+    float drown;
+    p_rng dice;
+};
+
+/* what a hand asks. All of it is done in the audio interrupt, between two blocks */
+enum {
+    O_EVENT,                             /* a: EV_NEXT .. EV_PER, EV_REC */
+    O_DIAL,                              /* value a (P_) to b */
+    O_TAKE,                              /* scene * 4 + take, on the next beat; b 1: as it came, not as it was kept */
+    O_PICK,                              /* which sound NOODLE has in hand */
+    O_FIELD,                             /* a: F_ field of the picked one, b */
+    O_CUT, O_ENV, O_LFO, O_PHRASE,       /* a preset for the picked one: a. From 100 on: a person's own */
+    O_STEP,                              /* step a of its pattern, on or off */
+    O_NOTE,                              /* the picked one played by hand: a, semitones */
+    O_MUTE, O_ALONE, O_ALL,              /* sound a off or on (while one is alone: that is over); alone, b 1, or not, 2, or the other, 0; what a hand put out is back, or if nothing is, what waits comes in */
+    O_HOLD,                              /* key a: b down */
+    O_UNDO, O_STOP,                      /* ; b 1 stop, 0 start */
+    O_MIDDLE,                            /* dial a back to where the take has it */
+    O_CALM, O_NOW,                       /* the weather gone, the take as it is; the next change at the next line */
+    O_SPEED, O_LOOSE,                    /* the tapes' speed: 0 1/4, 1 1/2, 2 1; the tapes gone, the dials stay */
+    O_THROW,                             /* the picked sound: another relative, bent a little */
+    O_N
+};
+void tn_do(sk_core *c, int what, int a, int b);
+void tn_try(sk_core *c, int p);
+int tn_plays(const sk_core *c, int l);   /* it is in, or on its way in; what a hand put out counts as in */
+
+int tn_presets(const sk_core *c, int engine, uint8_t *list);   /* all of a voice's, in their order; list holds TN_MANY */
+int tn_preset_is(const sk_core *c, const tn_sound *s);         /* the one it is now, or -1: bent by hand */
+int tn_field(const tn_sound *s, int f);
+void tn_ends(const tn_sound *s, int f, int *lo, int *hi);   /* the least and the most it can be */
+const k_prop *tn_prop(const tn_sound *s, int i);
+const k_prop *tn_prop_of(int voice, int i);
+int tn_role(int voice, int to);          /* the prop that is a voice's TONE, PUSH or LENGTH; -1 - prop: by semitones */
+int tn_env_is(const tn_sound *s);        /* which preset it is, or -1 */
+int tn_lfo_is(const tn_sound *s);
+int tn_cut_is(const tn_sound *s);        /* its cut, if nobody has bent it, or -1 */
+const tn_sound *tn_heard(const sk_core *c, int lane);   /* the one that plays there now */
+int tn_by_hits(const tn_sound *s);       /* its LFO has a place for each hit, not one for each moment: what it moves is read only as a hit begins, or each hit is short */
+int tn_dial(const sk_core *c, int p);
+float tn_live(const sk_core *c, int p);        /* where it is now, whatever moves it */
+float tn_field_live(const sk_core *c, int f);   /* the same, for the sound in hand */
+void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came);
+void tn_copy(void *to, const void *from, uint32_t bytes);
+#define tn_mode(c) (TN_STATE[(c)->state].mode)
+#endif

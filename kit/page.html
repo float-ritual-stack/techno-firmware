@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The kit</title>
+<style>
+:root{--bg:#0c0c0e;--panel:#151519;--line:#2b2b31;--ink:#ecebe6;--soft:#a3a29d;--hot:#ff9632;color-scheme:dark}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{max-width:1320px;margin:0 auto;padding:22px 20px 60px}
+h1{font-size:34px;line-height:1.1;margin:0 0 8px;letter-spacing:-.01em}
+h2{font-size:18px;margin:0}
+p{margin:0 0 10px;max-width:66ch}
+.soft{color:var(--soft)}
+button,select,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--hot);outline-offset:2px}
+.top{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;margin:16px 0 20px}
+.top button,.hand button{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:9px 15px;min-height:44px}
+#go{background:var(--ink);color:#111;border-color:var(--ink);font-weight:650}
+.top input{accent-color:var(--hot)}
+.top label{display:flex;gap:8px;align-items:center}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 380px;gap:30px;align-items:start}
+.voice{border-top:1px solid var(--line);padding:14px 0 16px}
+.voice p{margin:2px 0 10px;color:var(--soft);font-size:15px}
+.cuts{display:grid;grid-template-columns:repeat(auto-fill,minmax(168px,1fr));gap:10px}
+.cut{padding:0;background:var(--panel);border:2px solid transparent;border-radius:6px;overflow:hidden;text-align:left;display:block}
+.cut:hover{border-color:var(--line)}
+.cut[aria-pressed=true]{border-color:var(--c)}
+.cut canvas{display:block;width:100%;height:auto;aspect-ratio:160/52;image-rendering:pixelated}
+.cut span{display:flex;justify-content:space-between;gap:8px;padding:5px 9px 7px;font-size:14px;font-weight:600}
+.cut i{font-style:normal;font-weight:400;color:var(--c);filter:brightness(1.25)}
+.hand{position:sticky;top:14px;background:var(--panel);border-radius:8px;padding:16px;max-height:calc(100vh - 28px);overflow:auto}
+.lanes{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}
+.lanes button{padding:4px 8px;text-align:left;font-size:13px;line-height:1.25;border-width:2px;background:none;min-width:0;overflow:hidden}
+.lanes b{display:block;font-weight:500;color:var(--soft)}
+.lanes button[aria-pressed=true]{border-color:var(--ink)}
+.row{display:grid;grid-template-columns:86px 1fr 74px;gap:10px;align-items:center;margin-top:9px;font-size:14px}
+.row input{width:100%;accent-color:var(--hot);min-height:26px}
+.row output{text-align:right;font-variant-numeric:tabular-nums}
+.row small{grid-column:1/-1;color:var(--soft);font-size:13.5px;margin-top:-7px;line-height:1.35}
+.hand select{width:100%;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:8px;min-height:44px}
+.grid{font:15px/1.3 ui-monospace,monospace;letter-spacing:.14em;margin:7px 0 0;overflow-wrap:anywhere}
+.grid .on{color:var(--hot)}
+pre{font:12.5px/1.45 ui-monospace,monospace;background:var(--bg);padding:10px;border-radius:6px;white-space:pre-wrap;overflow-wrap:anywhere;margin:14px 0 8px}
+.toys{display:flex;flex-wrap:wrap;gap:4px 14px;margin:0 0 6px;padding:0;list-style:none;font-size:15px}
+.toys li::before{content:"";display:inline-block;width:10px;height:10px;border-radius:2px;background:var(--c);margin-right:6px}
+@media(max-width:940px){.cols{grid-template-columns:1fr}.hand{position:fixed;left:0;right:0;bottom:0;top:auto;max-height:46vh;border-radius:12px 12px 0 0;border-top:1px solid var(--line);z-index:2}main{padding-bottom:52vh}.cuts{grid-template-columns:repeat(auto-fill,minmax(140px,1fr))}h1{font-size:28px}}
+</style>
+</head>
+<body>
+<main>
+<h1>The kit</h1>
+<p>The toys sound different, and most of it is the same few machines with other numbers. <b id="sum"></b> The heading is the machine, the cards under it are the toys' versions of it. They are redrawn from the toys' own numbers, so near them rather than identical. <a href="../sketch/offcuts/" style="color:var(--hot)">OFFCUTS</a> is built from nothing else.</p>
+<ul class="toys" id="toys"></ul>
+<div class="top">
+<button id="go">Start the sound</button>
+<label>Tempo <input id="bpm" type="range" min="70" max="150" value="122"><output id="bpmv">122</output></label>
+<label>Room <input id="room" type="range" min="0" max="100" value="35"></label>
+<button id="clear">All out</button>
+</div>
+<div class="cols">
+<section id="voices" aria-label="Voices"></section>
+<aside class="hand" aria-label="What plays">
+<div class="lanes" id="lanes"></div>
+<div id="hand"></div>
+</aside>
+</div>
+</main>
+<script>
+"use strict";
+const K = /*TABLES*/null, WASM = "WASM_BASE64";
+const bytes = Uint8Array.from(atob(WASM), c => c.charCodeAt(0)), $ = id => document.getElementById(id);
+const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
+const first = l => K.cuts.findIndex(c => c.lane === l), color = c => `rgb(${c.rgb})`;
+/* what a cut starts on: a pattern that suits it. What is held wants one that holds */
+const longs = new Set(["RUMBLE", "HUM", "STRINGS"]);
+const suits = c => K.phrases.findIndex(p => p.lane === c.lane && (c.name === "REACH" ? p.name === "REACHING" : (longs.has(K.voices[c.voice].name) || c.name === "THE AC") === p.grid.includes("-")));
+const lane = K.lanes.map((n, l) => ({ cut: -1, v: [], phrase: K.phrases.findIndex(p => p.lane === l), turn: 0, loop: 0, trim: 0 }));
+let hand = 0, node = null, ctx = null, lev = K.lanes.map(() => 0), at = 0, starting = null;
+const cards = [];
+
+const WORKLET = `
+registerProcessor("kit", class extends AudioWorkletProcessor {
+  constructor(o) { super(); this.n = 0;
+    WebAssembly.instantiate(o.processorOptions.bytes).then(m => { this.x = m.instance.exports; this.x.start(); this.port.postMessage("ready"); });
+    this.port.onmessage = e => { for (const [f, ...a] of e.data) this.x[f](...a); }; }
+  process(_, [out]) { if (!this.x) return true;
+    this.x.run(); const m = new Float32Array(this.x.memory.buffer, this.x.out_at(), 256);
+    out[0].set(m.subarray(0, 128)); if (out[1]) out[1].set(m.subarray(128));
+    if (!(this.n++ % 8)) this.port.postMessage([this.x.where(), 0,1,2,3,4,5].map((v, i) => i ? this.x.level(v) : v));
+    return true; } });`;
+
+const send = (...m) => node && node.port.postMessage(m);
+const sendLane = l => { const q = lane[l]; if (q.cut >= 0) send(["cut", l, q.cut], ...q.v.map((v, i) => ["prop", l, i, v]), ["phrase", l, q.phrase, q.turn, q.loop, q.trim / 100]); else send(["cut", l, -1]); };
+const sendSpace = () => send(["space", +$("bpm").value, $("room").value / 100]);
+
+function sound(on) {
+  if (ctx) { on ??= ctx.state !== "running"; $("go").textContent = on ? "Stop" : "Start the sound"; return on ? ctx.resume() : ctx.suspend(); }
+  return starting ??= (async () => {
+    ctx = new AudioContext({ sampleRate: 44100 });
+    await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([WORKLET], { type: "text/javascript" })));
+    const n = new AudioWorkletNode(ctx, "kit", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { bytes } });
+    await new Promise(r => n.port.onmessage = r);
+    n.port.onmessage = e => { at = e.data[0]; lev = e.data.slice(1); };
+    node = n; sendSpace(); lane.forEach((_, l) => sendLane(l)); n.connect(ctx.destination); await ctx.resume(); $("go").textContent = "Stop";
+  })();
+}
+
+function pick(i) {                       /* a cut goes into its lane; the one that is there goes out */
+  const c = K.cuts[i], q = lane[c.lane];
+  if (q.cut === i) q.cut = -1;
+  else { q.cut = i; q.v = [...c.v]; q.phrase = suits(c); q.turn = q.loop = q.trim = 0; }
+  hand = c.lane; sendLane(c.lane); show();
+}
+const text = (q, v) => {
+  const [label, unit, , , dec] = q;
+  if (label === "CHORD") return K.chords[v - 1]; if (label === "THING") return K.things[v - 1];
+  return (v / 10 ** dec).toFixed(dec) + (unit ? " " + unit : "");
+};
+function slider(label, lo, hi, v, say, fmt, set) {
+  const out = el("output", { textContent: fmt(v) }), id = "s" + label.replace(/\W/g, "");
+  const wide = lo >= 0 && hi / Math.max(lo, 1) > 20 && hi > 500, k = hi * .06;      /* wide ones go by their ratios */
+  const to = x => wide ? Math.round((x * k * (hi - lo) / ((hi - lo + k) * 1000 - x * (hi - lo))) + lo) : +x;
+  const from = y => wide ? 1000 * ((y - lo) / (y - lo + k)) * ((hi - lo + k) / (hi - lo)) : y;
+  const i = el("input", { type: "range", id, min: wide ? 0 : lo, max: wide ? 1000 : hi, value: from(v) });
+  i.oninput = () => { const y = Math.min(hi, Math.max(lo, to(+i.value))); out.textContent = fmt(y); set(y); code(); };
+  return el("div", { className: "row" }, el("label", { htmlFor: id, textContent: label }), i, out, el("small", { textContent: say[0] + say.slice(1).toLowerCase() }));
+}
+function code() {
+  const q = lane[hand], p = $("code"); if (!p || q.cut < 0) return;
+  const c = K.cuts[q.cut];
+  p.textContent = `{ "${c.name}", "${c.from}", KV_${K.voices[c.voice].name}, KL_${K.lanes[c.lane]}, …, { ${q.v.join(", ")} } }`;
+}
+function show() {
+  cards.forEach((b, i) => b.setAttribute("aria-pressed", lane[K.cuts[i].lane].cut === i));
+  $("lanes").replaceChildren(...K.lanes.map((n, l) => {
+    const q = lane[l], b = el("button", { onclick() { hand = l; show(); } }, el("b", { textContent: n }), q.cut < 0 ? "out" : K.cuts[q.cut].name);
+    b.setAttribute("aria-pressed", l === hand); return b;
+  }));
+  const q = lane[hand], h = $("hand");
+  if (q.cut < 0) return h.replaceChildren(el("p", { className: "soft", textContent: "Nothing in this lane. Press a card: it goes in on its next hit, and pressing it again takes it out." }));
+  const c = K.cuts[q.cut], v = K.voices[c.voice], sel = el("select", { ariaLabel: "Pattern", onchange() { q.phrase = +sel.value; sendLane(hand); show(); } });
+  K.phrases.forEach((p, i) => p.lane === hand && sel.append(el("option", { value: i, textContent: p.name, selected: i === q.phrase })));
+  const resend = () => send(["phrase", hand, q.phrase, q.turn, q.loop, q.trim / 100]);
+  h.replaceChildren(el("h2", { textContent: c.name }), el("p", { className: "soft", textContent: `${v.name}, as in ${c.from}` }),
+    ...v.prop.map((p, i) => slider(p[0], p[2], p[3], q.v[i], p[5], x => text(p, x), x => { q.v[i] = x; send(["prop", hand, i, x]); })),
+    el("p", { style: "margin:18px 0 6px", textContent: "When it is struck" }), sel, el("div", { className: "grid", id: "grid" }),
+    slider("TRIM", 0, 97, q.trim, "TAKES ITS HITS AWAY, THE LEAST OF THEM FIRST", x => x + " %", x => { q.trim = x; resend(); }),
+    slider("LOOP", 0, 16, q.loop, "SHORTER THAN THE BAR, IT SLIDES OVER THE FLOOR", x => x ? x + "/16" : "its own", x => { q.loop = x; resend(); }),
+    slider("TURN", 0, 15, q.turn, "THE SAME PATTERN, STARTED LATER", x => x + "/16", x => { q.turn = x; resend(); }),
+    el("pre", { id: "code" }), el("button", { textContent: "Copy that line", onclick() { navigator.clipboard?.writeText($("code").textContent).then(() => this.textContent = "Copied", () => {}); } }));
+  $("grid").replaceChildren(...[...K.phrases[q.phrase].grid].map(x => el("span", { textContent: x })));
+  code();
+}
+
+(async () => {
+  const x = (await WebAssembly.instantiate(bytes)).instance.exports, img = new ImageData(160, 64);
+  const toys = [...new Set(K.cuts.map(c => c.from))];
+  $("sum").textContent = `${K.cuts.length} sounds from ${toys.length} toys come down to ${K.voices.length} voices.`;
+  $("toys").append(...toys.map(t => { const l = el("li", { textContent: t }); l.style.setProperty("--c", color(K.cuts.find(c => c.from === t))); return l; }));
+  K.voices.forEach((v, vi) => {
+    const g = el("div", { className: "cuts" });
+    K.cuts.forEach((c, i) => {
+      if (c.voice !== vi) return;
+      const cv = el("canvas", { width: 160, height: 52, ariaHidden: true }), b = el("button", { className: "cut", onclick() { pick(i); sound(true); } }, cv, el("span", {}, c.name, el("i", { textContent: c.from })));
+      b.style.setProperty("--c", color(c)); cards[i] = b; b.cv = cv.getContext("2d"); g.append(b);
+    });
+    $("voices").append(el("div", { className: "voice" }, el("h2", { textContent: v.name }), el("p", { textContent: v.about }), g));
+  });
+  const paint = (i, ms) => {
+    const c = K.cuts[i], q = lane[c.lane], on = q.cut === i;
+    x.draw(i, on ? q.phrase : suits(c), on ? q.turn : 0, on ? q.loop : 0, on ? q.trim / 100 : 0, 160, 52, on ? at : -1, on ? lev[c.lane] : 0, ms);
+    img.data.set(new Uint8ClampedArray(x.memory.buffer, x.px_at(), 160 * 64 * 4)); cards[i].cv.putImageData(img, 0, 0);
+  };
+  const live = new Set();
+  cards.forEach((_, i) => paint(i, 0));
+  const frame = ms => {
+    K.cuts.forEach((c, i) => { const on = lane[c.lane].cut === i; if (on || live.has(i)) paint(i, ms | 0); on ? live.add(i) : live.delete(i); });
+    const q = lane[hand], g = $("grid");
+    if (g && q.cut >= 0) { const n = g.children.length; [...g.children].forEach((s, i) => s.classList.toggle("on", !!node && i === at % n)); }
+    requestAnimationFrame(frame);
+  };
+  /* it opens on a few that go together, silent until asked */
+  ["HEARTBEAT", "LATEX", "SURFACE", "TABLA"].forEach(n => pick(K.cuts.findIndex(c => c.name === n)));
+  hand = 1; show(); requestAnimationFrame(frame);
+  $("go").onclick = () => sound();
+  $("clear").onclick = () => { lane.forEach((q, l) => { q.cut = -1; sendLane(l); }); show(); };
+  $("bpm").oninput = () => { $("bpmv").textContent = $("bpm").value; sendSpace(); };
+  $("room").oninput = sendSpace;
+})();
+</script>
+</body>
+</html>

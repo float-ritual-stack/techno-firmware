@@ -1,0 +1,21 @@
+# KINDLING in the host simulator (make sketch S=kindling runs it): it boots, sounds, and K1 reaches the audio side
+wait 600
+shot boot.png
+expect sound 1
+expect k1 70
+expect clips 0
+turn K1 5
+wait 50
+expect k1 75
+turn K1 -80
+wait 50
+expect k1 0
+turn K1 -3
+wait 50
+expect k1 0
+spin K1 120
+wait 50
+expect k1 100
+shot turned.png
+wait 1000
+expect clips 0

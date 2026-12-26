@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* SWEATBOX's app. The screen is the room: black plastic, a lamp that comes on with the kick, and the sixteen things on the wall over the
- * sixteen white keys, each shaking as far as it really rings. While the beat is out it always says what brings it back.
+/* SWEATBOX's app. The screen is the room: a sauna and the bears in it, or black plastic; a lamp that comes on with the kick, and the
+ * sixteen things on the wall over the sixteen white keys, each shaking as far as it really rings. While the beat is out it always says what brings it back.
  *   PLAY          cuts everything. Again: the kick is back with the next beat
  *   WHITE KEYS    bang on it. In the dark each bang counts, and the crowd repeats it a bar later
  *   HOME          the metal; ENV the kick; ARP bass and drone; SEL drip, tick, knock; LFO what comes and goes; SEQ the way back and the
@@ -9,6 +9,7 @@
  *   REC           the crowd stays over the beat, and repeats what you bang there too
  *   PRESET, BLACK KEYS   the sounds: four of its own, seven to keep. The same key again: what was there before. SAVE, then a black key
  *   ALGO          a bar on or back, for what comes and goes
+ *   EDIT          who is in the room: the bears in the sauna (bears.h), or nobody, and black plastic on the walls
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants, app_render applies them at its block's start.
  * The words, the dials and the speed of a spun knob are sketches/sinewall/app.c's; HOME held is sketches/woe/app.c's. */
 #define NP SK_DEEP
@@ -32,7 +33,7 @@ static float gain_now;
 
 static struct {
     uint32_t magic;
-    uint16_t used;                       /* bit k: black key k holds a sound */
+    uint16_t used;                       /* bit k: black key k holds a sound. BAGS: it starts on the black plastic */
     int16_t at;                          /* the sound it starts on */
     int16_t slot[NSOUND][NP];
 } set;
@@ -66,6 +67,8 @@ static const page_t PAGE[] = {
 #define X0 8
 #define HOT RGB(255, 74, 40)
 
+#define BAGS 0x8000u
+
 static struct {
     int32_t page, save, bare;            /* bare: 1 the hand is gone, 2 HOME was held: the room has the screen */
     uint32_t drawn_at, touched_at, turned_at, note_at, told_at, btn, keys, spun_at, home_at;
@@ -75,7 +78,7 @@ static struct {
     int16_t was[NP];
     uint32_t bang_n, struck_at;
     int32_t seen;                        /* what the screen's words were made from */
-    uint8_t edited, was_edited, was_ok, redraw, full, dark;   /* dark: a knob was let go of in the cut, or PLAY just made it */
+    uint8_t bags, edited, was_edited, was_ok, redraw, full, dark;   /* dark: a knob was let go of in the cut, or PLAY just made it */
     char note[34];
     uint32_t nz;
 } ui;
@@ -264,6 +267,13 @@ static int pages(int s, int *first)      /* how many a button has */
     return n;
 }
 
+/* ms since a time kept as plat_ms() | 1u (0 is "none"). Signed: the | 1u can put it 1 ms ahead of the clock, and unsigned
+ * that reads as 49 days, so a tap on HOME counted as a hold on every even millisecond */
+static int32_t since(uint32_t t)
+{
+    return (int32_t)(plat_ms() - t);
+}
+
 static void go(int page)
 {
     ui.page = (page + NPAGE) % NPAGE;
@@ -293,12 +303,12 @@ static void send(uint32_t h)
 }
 
 /* HOME: on another page it goes home at once; on HOME it waits to see whether it is held */
-#define HOLD_MS 700u
+#define HOLD_MS 700
 static void home_held(int down)
 {
     if (!ui.home_at)
         return;
-    if (down && plat_ms() - ui.home_at >= HOLD_MS) {
+    if (down && since(ui.home_at) >= HOLD_MS) {
         ui.home_at = 0;
         ui.bare = ui.bare == 2 ? 0 : 2;
         ui.turned = -1;
@@ -342,7 +352,7 @@ static void keep_on(int k)
     int p;
     for (p = 0; p < NP; p++)
         set.slot[k][p] = want[p];
-    set.used |= (uint16_t)(1u << k);
+    set.used = (uint16_t)((set.used & ~BAGS) | 1u << k | (ui.bags ? BAGS : 0u));
     set.at = (int16_t)k;
     ui.at = k;
     ui.edited = 0;
@@ -384,7 +394,10 @@ static void button(int b)
         break;
     case B_OCTDN: go(ui.page - 1); break;
     case B_OCTUP: go(ui.page + 1); break;
-    case B_EDIT: note("NOTHING ON EDIT", ""); break;
+    case B_EDIT:
+        ui.bags = !ui.bags;
+        note(ui.bags ? "EDIT: BLACK PLASTIC" : "EDIT: THE BEARS", "");
+        break;
     default: break;
     }
 }
@@ -588,6 +601,8 @@ static uint16_t ink(float r, float g, float b)
     return RGB((int)(255.0f * p_clamp(r, 0.0f, 1.0f)), (int)(255.0f * p_clamp(g, 0.0f, 1.0f)), (int)(255.0f * p_clamp(b, 0.0f, 1.0f)));
 }
 
+#include "bears.h"
+
 /* one of the sixteen: g how far it swings now, lamp how much light is on it */
 static void thing(int k, int32_t hh, float g, float lamp, uint32_t t)
 {
@@ -631,7 +646,7 @@ static void thing(int k, int32_t hh, float g, float lamp, uint32_t t)
 
 static float light;                      /* the lamp, as it was left */
 
-static void draw_room(int32_t top, int32_t hh)
+static void draw_plastic(int32_t top, int32_t hh)
 {
     static uint8_t glow[TW], shift[TW];
     float g[SB_KEYS], lamp = p_clamp(core.see_kick, 0.0f, 1.2f), heat = p_clamp(core.heat, 0.0f, 1.0f), hot, foot = p_clamp(core.see_foot * 2.2f, 0.0f, 1.0f);
@@ -714,6 +729,43 @@ static void draw_room(int32_t top, int32_t hh)
     ui.drawn_at = plat_ms();
 }
 
+static void draw_bears(int32_t top, int32_t hh)
+{
+    static const uint16_t INK[NSOUND] = {    /* one color a sound */
+        RGB(255, 70, 190), RGB(238, 232, 220), RGB(255, 92, 44), RGB(120, 150, 255), RGB(255, 176, 40), RGB(80, 226, 170),
+        RGB(196, 110, 255), RGB(255, 70, 90), RGB(90, 210, 255), RGB(200, 232, 70), RGB(255, 140, 160)
+    };
+    br_see s;
+    int k;
+    s.kick = p_clamp(core.see_kick, 0.0f, 1.2f);
+    s.bass = p_clamp(core.see_v[SB_BASS], 0.0f, 1.0f);
+    s.tick = p_clamp(core.see_v[SB_TICK], 0.0f, 1.0f);
+    s.drip = p_clamp(core.see_v[SB_DRIP], 0.0f, 1.0f);
+    s.drone = p_clamp(core.see_v[SB_DRONE], 0.0f, 1.0f);
+    s.foot = p_clamp(core.see_foot * 2.2f, 0.0f, 1.0f);
+    s.cut = cut();
+    s.heat = p_clamp(s.cut ? core.heat : core.heat * core.crowd, 0.0f, 1.0f);
+    s.lamp = light = s.cut ? light * 0.8f : s.kick;
+    s.backs = core.back_n;
+    s.ink = INK[ui.at];
+    for (k = 0; k < SB_KEYS; k++) {
+        float g = p_clamp(2.4f * core.glow[k], 0.0f, 1.0f);
+        s.g[k] = g * (2.0f - g);
+    }
+    ui.bang_n = core.bang_n;             /* (the plastic's sweat: none of it is owed) */
+    br_draw(&s, plat_ms(), hh);
+    cv_blit(0, (uint32_t)top);
+    ui.drawn_at = plat_ms();
+}
+
+static void draw_room(int32_t top, int32_t hh)
+{
+    if (ui.bags)
+        draw_plastic(top, hh);
+    else
+        draw_bears(top, hh);
+}
+
 /* ------------------------------------------------------- what is going on --- */
 #define FOOT 48                          /* the words under the room while the beat is out */
 #define FOOT_ON 16
@@ -737,7 +789,7 @@ static void draw_cut(int32_t top, int32_t h)
         b = put_n(b, to_go, 0);
         put_s(b, core.bangs ? to_go == 1 ? " MORE BANG" : " MORE BANGS" : " TO GO");
         cv_text(X0, 1, &FONT_B, t, C_WHITE);
-        if (ui.struck_at && plat_ms() - ui.struck_at < 900u)
+        if (ui.struck_at && since(ui.struck_at) < 900)
             cv_text(232 - text_w(&FONT_XS, SB_THING[core.bang_key]), 3, &FONT_XS, SB_THING[core.bang_key], C_GRAY);
         w = 224 * core.bangs / (need ? need : 1);
         cv_rect(X0, 21, 224, 7, C_LINE);
@@ -800,7 +852,7 @@ static void draw_head(void)
     else if (n > 1)
         put_s(put_s(put_s(put_s(put_n(put_s(put_n(t, pg + 1, 0), " OF "), n, 0), ".  "), btn), " AGAIN: "), PAGE[first + (pg + 1) % n].name);
     else
-        put_s(t, "ONLY PAGE. SELECT: ALL PAGES");
+        put_s(t, "TURN SELECT FOR MORE PAGES");
     cv_text(X0, Y_WHERE + 1, &FONT_XS, t, C_GRAY);
     if (ui.note[0]) {
         cv_rect(0, Y_WHERE, 240, Y_PIC - Y_WHERE, C_BLACK);
@@ -942,6 +994,8 @@ void app_ui_init(void)
     lcd_fill(0, 0, 240, 240, C_BLACK);
     ui.turned = ui.spun = -1;
     ui.at = set.at;
+    ui.bags = (set.used & BAGS) != 0;
+    br_init();
     ui.nz = 7u;
     ui.bare = 1;                         /* the first thing is the room */
     ui.redraw = 1;
@@ -953,7 +1007,7 @@ static int32_t words(void)
 {
     int32_t n = core.st * 7 + core.bangs * 31 + sb_left(&core) / 4 * 10007 + want_keep;
     n += core.st == SB_ON && core.crowd > 0.01f ? core.since / 4 * 131 + 1 : 0;
-    return n + (ui.struck_at && plat_ms() - ui.struck_at < 900u ? 1000003 * (1 + core.bang_key) : 0);
+    return n + (ui.struck_at && since(ui.struck_at) < 900 ? 1000003 * (1 + core.bang_key) : 0);
 }
 
 void app_frame(void)
@@ -1030,6 +1084,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "at")) *got = ui.at + 1;
     else if (!strcmp(what, "edited")) *got = ui.edited;
     else if (!strcmp(what, "keep")) *got = core.keep;
+    else if (!strcmp(what, "bags")) *got = ui.bags;
     else if (!strcmp(what, "sound")) *got = (int)out_sound;
     else if (!strcmp(what, "clips")) *got = (int)out_clips;
     else if (!strcmp(what, "bad")) *got = (int)out_bad;

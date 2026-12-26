@@ -1,5 +1,7 @@
 from pathlib import Path
 from shutil import copytree, copyfile
+import subprocess
+import sys
 copytree('guide', '../site/underpass/guide', dirs_exist_ok=True)
 page = Path('build/emu/index.html').read_text()
 guide = '''<section style="max-width:780px;margin:auto;line-height:1.55">
@@ -26,3 +28,4 @@ page=page.replace('    readerOn();', '''    if (new URLSearchParams(location.sea
     readerOn();''',1)
 page=page.replace('</main>',Path('listening.html').read_text()+guide+'</main>')
 Path('../site/underpass/index.html').write_text(page)
+subprocess.run([sys.executable, '../tools/way_back.py', '../site', '../site/underpass'], check=True)

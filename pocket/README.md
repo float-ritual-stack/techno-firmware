@@ -1,0 +1,98 @@
+# Pocket
+
+A toy played with fingers on a phone: https://bbs.floatbbs.net/tm/pocket/quarters/ and https://bbs.floatbbs.net/tm/pocket/tenement/
+
+The firmware is the toy's own, all of it: its sources are staged and built for the browser as `make sketch-web` does, with
+`NAME/web.c` compiled in beside them (fm1-base's `APP_WEB`). Only the way in is new. Asked for by lf1m, 2026-12-25: "like a experience
+designed for mobile, not a fatter select wheel". So nothing here is a knob, a button or a page of the FM-1.
+
+## QUARTERS
+
+| Fingers | What |
+| --- | --- |
+| Draw in a square, lift | that is a take: no REC. It goes round at a quarter of your speed. Two thumbs in two squares are one take, which ends with the last. A flick, however quick, goes round too |
+| Tap a square | its loop waits, or goes on; in a square without a loop the dot goes there |
+| Fresh | everything as it came. Undo brings yours back, after a reload too. The first screen offers the same when something was kept |
+| Press and stay | the loop is caught there (the FM-1's white keys); drag it along its line |
+| Two fingers in a square | move the whole loop; stretch it or shrink it (SIZE) |
+| A square's speed | slide it; tap it for backward, to and fro, jumps |
+| A square's name | what it moves, on a sheet over the other half, so the square stays in reach |
+| The middle | tap: all four start over on the next one. Slide: all faster, all slower |
+
+A texture lies in every square (lf1m, 2026-12-25: "what about if we used some of the textures from textures.dev ... animated and moving in
+response"). It gathers where the square's dot is, heaves when that square's sound does (`LIT`), and lies flat when nothing sounds. The six
+are Swell, Ripple, Cells, Cubo, Rip and Lift, chosen in a square's sheet; `quarters/textures.js` has them on the page's canvas, not as the
+React and SVG components they come as: four of those at once is too much for a phone that makes the sound too. **Ripple, Rip and Cubo are
+Textures Pro**, licensed to lf1m's account: keep the notice at the top of that file, and leave them out if this folder ever goes public.
+
+The loop is a mask over it (lf1m, the same night: "after lifting the finger the drawn path fades out so just the pattern remains ... spots of
+the pattern touch change colours like a mask"; then "a colour gradient to represent time", "not even have the dot display after awhile"). Where
+the line ran, the texture has other colors, from the start of the take to its end (`TIME`), brightest where the loop is now. The line is
+there while a finger is, and fades in 1.3 s; a square on Plain keeps it. The dot goes when its square has had no finger for 8 s (`AWAY`). The texture is drawn again inside the line's
+shape (`wide`): a second canvas to cut on took seven times as long.
+
+### The looks
+
+The page wears one of four, changed with the name at the top right (or under the groove's name) and kept: INDEX, SURFACE, VECTOR and TEXTURE,
+the one described above. The first three are lf1m's own redesign, sent as a silent prototype on 2026-12-25 ("Three visual studies") and
+ported to the real firmware; reading it as "make the page look like this" was Claude's. `quarters/looks.js` has the drawings, moved by where
+a square's dot is, its loop and its sound's level. They are 400 units (`--u`) wide, as the prototype is; the words are the page's own elements.
+
+| In those three | What |
+| --- | --- |
+| FOCUS / 4 PADS, or a square's name | one square up close; its name again: the next one |
+| The line on top, up close | what the square moves (the sheet the name opens in TEXTURE) |
+| The two bars, up close | the whole loop along one value (`ph_move`), or the dot when there is no loop |
+| The 16 marks | the bar that plays now, read from the firmware (`bar_of` in web.c), so START and MANY show |
+| The clock | the middle's tap and slide; a ring round its center while the four wait to start over (`WAITS`) |
+
+What the prototype has and the firmware does not: an Undo many steps deep (here it is the last take, or Fresh), and one that also undoes
+speed, direction and the bars. The firmware has more in two places: thirteen speeds, and "in jumps" as a fourth way round.
+Two of the four squares are drawn anew on each picture, a wire ball in 24 flat colors (one gradient took three times as long), and VECTOR's
+glow is its own drawing made small and laid under itself: Safari has no blur on a canvas. The fonts, Inter and DM Mono, are under
+the OFL; their licenses are in `quarters/fonts/` and go out with the page.
+
+It saves by itself, as the firmware's SAVE does, in the browser; the FM-1's page keeps its own. A finger is finer than a knob's
+hundredths, so `web.c` puts its place straight into the pane's `hand`; the takes, loops and sound are the core's.
+
+## TENEMENT
+
+The same core and the same table of states (`sketches/tenement/modes.h`) as the FM-1's, with a page for each of its four modes. A wide window puts
+everything that chooses on the left, with the map of the states in sight, and the picture on the right.
+
+| Where | Fingers |
+| --- | --- |
+| Always there | The four modes. The scene: swipe or arrows, tap for all 32 takes. Its four takes. UNDO, FRESH, KEEP, the clock (everything that is off comes back), SOUND (levels, room, time) |
+| The word at the top right | Which state it is in; tap: the map of all of them, and where it has been |
+| The four corners beside it | Just the picture: the six sounds over the whole screen, or the one that is solo. A tap anywhere brings the rest back |
+| Generative | Tap a sound: off and back. Press and stay: solo, and it stays; a tap on any sound, or on `Solo` at the top, ends it. The dotted arc round it is how far it has come toward a relative, in that one's color |
+| Coffee table | The place the scene is (`tenement/worlds.js`), and its own four dials over its foot. Drag across a dial; two taps: back where it starts. Drag the place itself: two of the four |
+| Noodle | Pick a sound; drag its dot (two of the dials under it: tone and push, or fade and left, rate and depth, start and thin) or tap it to strike it. Its button again: solo. Voice, envelope, LFO, pattern: arrows or a swipe go through its presets, `>` to another kind, `+` keeps yours |
+| Performance | Draw in a pad and lift: it goes round. The dot comes to the finger in a third of a second, it doesn't jump. Tap: a loop stops and the dials stay where they are; two taps: both back in the middle. Eight keys, as many at once as there are fingers |
+| Keys on a computer | 1 to 4 modes, arrows scene and take, QWER ASDF the eight held keys, Z undo, V just the picture, space stop |
+
+It opens clean, as the FM-1 does when it is switched on (Start), with what was kept; the other button goes on where it was left. It plays as loud as the
+FM-1 page does (`web_master`), a good way under the limiter. A slider that something else moves (an LFO, a big dial, the wandering) keeps its handle
+where it was set and shows a thin outline: how far it has been lately, and where it is now.
+
+Every phone page has a link to the toy's FM-1 page at its top, and `tools/way_back.py` puts a button to the phone page and to the coffee table at the
+top of the FM-1 page. SCAB's phone page is its own (`sketches/scab/page/`); `pocket/build.sh scab` and `pocket/publish.sh scab` take it from there.
+
+Each of the six sounds has a kind of picture of its own (`tenement/figures.js`), drawn from its own eight values, so another preset is another shape. A key, a tape or a sound alone that no finger holds any more
+lets go by itself (`loose`). The page finds the core's orders by number (`DO`, `EV`, `S`): change `core.h`'s list and those follow by hand;
+`tests/tenement.mjs` fails when they don't.
+
+## Another toy
+
+`NAME/web.c` (what the page may ask, and what it draws from), `NAME/worklet.js`, `NAME/index.html`. The way in should come from what that toy
+is about: QUARTERS is a hand's movement, so here it is drawing.
+
+## Build, check, publish
+
+    pocket/build.sh quarters                                          # build/pocket/site/quarters
+    python3 -m http.server 8000 --directory build/pocket/site         # in another terminal, for the next one
+    node pocket/tests/fingers.mjs http://localhost:8000/quarters/     # real touches, several at once, in a phone-sized Chromium
+    LONG=1 node pocket/tests/fingers.mjs http://localhost:8000/quarters/   # only the take that fills the tape: 45 seconds
+    pocket/build.sh tenement                                          # build/pocket/site/tenement
+    node pocket/tests/tenement.mjs http://localhost:8000/tenement/    # the same for TENEMENT
+    pocket/publish.sh quarters ~/projects/techno-firmware/site        # on float-box, from a worktree of its own

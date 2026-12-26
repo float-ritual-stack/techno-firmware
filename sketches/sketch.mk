@@ -13,7 +13,9 @@ S ?= zero
 SK_SECS ?= 180
 SK_SEED ?= 1
 SK_SCRIPT ?=
+SK_AUD_tenement := 64                     # (the generative dials work over eight-bar lines)
 SK_AUD_woe := 32                         # (a row is a bar, and the sparse pieces play a few notes in each)
+SK_AUD_scab := 40                         # (it heals over some bars, and goes to another now and then)
 SK_AUD ?= $(or $(SK_AUD_$(S)),16)                             # seconds each audibility render lasts: longer for a knob on a slow process
 SKD := sketches/$(S)
 SK_SCENES := $(shell cat $(SKD)/SCENES 2>/dev/null)      # sketches this one holds whole (sketches/flip): staged as folders inside it
@@ -30,6 +32,7 @@ sketch-stage:
 	@case "$(S)" in common|fonts|words|index.html) echo "$(S) is a name the scaffold uses (sketches/common, site/sketch/fonts and words)"; exit 1;; esac
 	@mkdir -p $(SKB)
 	@find $(SKB) -maxdepth 1 -type f -delete; rm -rf $(SKB)/tests
+	@mkdir -p $(SKB)/web && cp -pr sketches/common/web/. $(SKB)/web/
 	@cp -p sketches/common/sk.h sketches/common/app.h sketches/common/sk_app.c sketches/common/words.tsv parts/*.h $(SKB)/
 	@for n in $(SK_SCENES); do rm -rf $(SKB)/$$n; cp -pr sketches/$$n $(SKB)/$$n; done
 	@cp -pr $(SKD)/. $(SKB)/
@@ -52,7 +55,7 @@ sketch: sketch-host sketch-web
 	@if [ -f $(SKD)/tests/basic.txt ]; then mkdir -p $(SKB)/build/host-test; $(SKB)/build/host/$(SKNAME)_host $(SKD)/tests/basic.txt $(SKB)/build/host-test \
 	   > $(SKB)/host-test.log 2>&1 || { tail -20 $(SKB)/host-test.log; echo "host test FAILED"; exit 1; }; \
 	   tail -1 $(SKB)/host-test.log; else echo "(no sketches/$(S)/tests/basic.txt: no host test)"; fi
-	@if [ -f $(SKD)/tests/picture_test.c ]; then $(CC) $(SK_CFLAGS) $(SKD)/core.c $(SKD)/tests/picture_test.c -o $(SKB)/picture_test && $(SKB)/picture_test; fi
+	@if [ -f $(SKD)/tests/picture_test.c ]; then $(CC) $(SK_CFLAGS) $(SKD)/core.c $(SKD)/tests/picture_test.c -o $(SKB)/picture_test -lm && $(SKB)/picture_test; fi
 	@$(NODE) tests/sketch_emu_test.mjs $(SKB)/build/emu
 
 # (a sketch that is more than its core.c brings its own renderer and its own check: sketches/flip/tests/render.sh, check.sh)

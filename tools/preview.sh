@@ -70,4 +70,6 @@ small{color:#8b96a1}'
     [ -f site/fw/timemachine.fwsc ] && echo "<a class=big href='fw/timemachine.fwsc'>Firmware package (.fwsc)<br><small>dev build, not yet run on a real FM-1</small></a>"
 } > site/index.html
 
+python3 tools/way_back.py site site/emu site/listen site/guide
+
 echo "published $NAME to site/"

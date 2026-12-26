@@ -1,0 +1,232 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* parts/k_play.h - the kit, playing: six lanes on one clock, a cut and a phrase in each, one echo, one room, out in stereo.
+ * What every small thing made from the kit needs and none should write again. sketches/kindling is a whole toy on it and
+ * kit/ is the page on it; OFFCUTS cuts between its lanes sample by sample and keeps a deck of its own.
+ *
+ *   static k_band b;                                       (all zero to begin with)
+ *   k_band_init(&b, mem);                                  mem: K_BAND_FLOATS floats, zeroed
+ *   k_band_put(&b, KL_LOW, k_cut_at("LUNG"), k_phrase_at("HELD"));     fades over from what was there. A cut of -1: silence
+ *   b.lane[KL_LOW].v[3] = 500.0f;                          any prop, at any time; .how turns, shortens and trims the phrase
+ *   b.bpm, b.room, b.key, b.again, b.lid, b.lid_q          the rest of it
+ *   k_band_run(&b, lr, n);                                 n stereo frames, any n: the same sound
+ * and what a bigger toy wants of it (sketches/tenement). Left alone, each is as if it were not there, to the bit:
+ *   b.lane[l].env          a second envelope over a sound, struck with it: attack, hold, fade, and what is left (floor 1: none)
+ *   b.lane[l].send         how much of it goes to the echo and the room, times what a lane sends anyway
+ *   b.lane[l].poke         a hit by hand, on the next tick: how hard; poke_note: semitones over the key
+ *   b.lane[l].hold_gain    1: gain is yours to set (the cut's own db is not read), so that one cut can become another
+ *   b.tile                 a k_tile of yours: HISS is heard in it, as SMEAR's hats are
+ *   b.loop_n, b.loop_at    the patterns go round these 16ths alone, and are where they would have been when loop_n is 0 again
+ *   b.swing                every other 16th this much of one late (0.1 leans, 0.33 is a triplet)
+ * Hits land on a tick of K_TICK samples, so up to 0.7 ms late, the same for every lane. */
+#ifndef K_PLAY_H
+#define K_PLAY_H
+#include "k_cuts.h"
+#include "k_phrase.h"
+#include "k_room.h"
+#include "k_tile.h"
+
+#define K_BAND_FLOATS (KR_SPACE_FLOATS + KR_LOW_FLOATS)
+
+typedef struct { float attack, hold, fade, floor, now, left; uint8_t up; } k_shape;   /* ms; floor 0..1; now: where it is; left: ms of the hold to go */
+
+typedef struct {
+    k_state s;
+    float v[K_PROPS];                    /* its props: k_band_put fills in the cut's */
+    float was[K_PROPS];                  /* the props of the one that is fading out */
+    float level;                         /* the hand's: 1 as measured, 0 gone */
+    float lit;                           /* how loud it is now, 0..1, for the screen */
+    float gain, amp, now;                /* the cut's own level; the fade; the level, smoothed */
+    k_how how;
+    int cut, next, phrase, next_phrase;
+    uint32_t hits;
+    k_shape env;
+    float send, poke, poke_note;
+    uint8_t hold_gain;
+    const k_voice *as;                   /* or 0: a toy's own voice in the place of the cut's, with the same props; its state is at `at` */
+    void *at;
+} k_lane;
+
+typedef struct k_band k_band;
+struct k_band {
+    k_lane lane[KL_N];
+    k_space space;
+    k_lowroom low;
+    float bpm, room, key;                /* key: semitones over the F everything is tuned to */
+    float lid, lid_q;                    /* a low-pass over all but the floor, Hz and Q. lid 0: there is none */
+    float again;                         /* how much of the echo comes round again; 0.5 */
+    p_svf_k lid_k;
+    p_svf lid_l, lid_r;
+    float due, duck, bpm_was, again_was;
+    float swing;
+    k_tile *tile;
+    uint32_t loop_at, loop_n;
+    uint32_t step, at;                   /* 16ths begun; where we are in the tick */
+    float floor[K_TICK], under[K_TICK], wet[K_TICK], out[2 * K_TICK];
+    uint8_t ghost;                       /* the low room hears the floor even when its fader is down: a rumble outlives a muted kick. 2: what is hung on the walls feels it too */
+    float tl[K_TICK], tr[K_TICK], ml[K_TICK], mr[K_TICK], ein[K_TICK], rin[K_TICK], hin[K_TICK];   /* one tick's work: here, not on the interrupt's stack */
+    void (*more)(k_band *b, const k_env *e);   /* or 0: what a toy hangs under the floor. It adds to ml and mr, and has the floor drowned in e->wet */
+    void *of;                            /* whose it is, for more() */
+    const float (*bar)[16];              /* or 0: k_env's */
+};
+
+/* by name, so that a toy reads like a list and survives a new line in the tables. -1: no such thing */
+static inline int k_same(const char *a, const char *b) { while (*a && *a == *b) { a++; b++; } return *a == *b; }
+static inline int k_cut_at(const char *name) { int i; for (i = 0; i < K_CUTS; i++) if (k_same(K_CUT[i].name, name)) return i; return -1; }
+static inline int k_phrase_at(const char *name) { int i; for (i = 0; i < K_PHRASES; i++) if (k_same(K_PHRASE[i].name, name)) return i; return -1; }
+
+static inline void k_band_put(k_band *b, int lane, int cut, int phrase)
+{
+    k_lane *l = &b->lane[lane];
+    int i, was = l->next == l->cut;      /* (put twice within the fade: the first one's props were never heard) */
+    l->next = cut;
+    l->next_phrase = phrase < 0 ? 0 : phrase;
+    if (cut == l->cut) {                 /* the same cut: only its pattern changes, on the next 16th */
+        l->phrase = l->next_phrase;
+        return;
+    }
+    for (i = 0; i < K_PROPS; i++) {
+        if (was) l->was[i] = l->v[i];
+        if (cut >= 0) l->v[i] = (float)K_CUT[cut].v[i];
+    }
+}
+
+static inline void k_band_init(k_band *b, float *mem)
+{
+    int l;
+    k_space_init(&b->space, mem);
+    k_lowroom_init(&b->low, mem + KR_SPACE_FLOATS);
+    b->bpm = 122.0f; b->room = 0.35f; b->key = 0.0f; b->again = 0.5f;
+    b->at = K_TICK;
+    for (l = 0; l < KL_N; l++) { b->lane[l].cut = b->lane[l].next = -1; b->lane[l].level = b->lane[l].now = b->lane[l].send = b->lane[l].env.floor = b->lane[l].env.now = 1.0f; }
+}
+
+static inline void k_lane_swap(k_lane *l, int floor)   /* the old one has faded out: the new one, from nothing */
+{
+    volatile uint8_t *m = (volatile uint8_t *)&l->s;   /* (volatile: no memset on the FM-1) */
+    uint32_t i;
+    for (i = 0; i < sizeof l->s; i++) m[i] = 0;
+    l->cut = l->next;
+    l->phrase = l->next_phrase;
+    l->amp = 1.0f;
+    if (l->cut < 0 || l->hold_gain) return;
+    l->gain = k_gain(0.1f * (float)K_CUT[l->cut].db) * (floor ? 1.3f : 1.6f);
+}
+
+static inline void k_shape_hit(k_shape *s) { s->up = 1; s->left = s->hold; if (s->attack < 1.0f) s->now = 1.0f; }
+static inline float k_shape_tick(k_shape *s)   /* a tick further: where it is at the end of it */
+{
+    const float ms = 1000.0f * (float)K_TICK / P_SR;
+    if (s->floor >= 1.0f) s->now += 0.1f * (1.0f - s->now);
+    else if (s->up && s->now < 1.0f) s->now = s->now + ms / (s->attack + ms) < 1.0f ? s->now + ms / (s->attack + ms) : 1.0f;
+    else if (s->left > 0.0f) { s->left -= ms; s->up = 0; }
+    else { s->up = 0; s->now += ms / (0.145f * s->fade + ms) * (s->floor - s->now); }
+    return s->now;
+}
+
+static __attribute__((noinline)) void k_lane_strike(k_band *b, k_lane *l, const k_voice *v, const k_env *e, const k_hit *h, int n)
+{
+    if (l->env.floor < 1.0f) k_shape_hit(&l->env);
+    else l->env.now = 1.0f;              /* switched off while it was down: it shapes nothing */
+    v->strike(l->as ? l->at : &l->s, l->v, e, h);
+    if (!n && l->level > 0.0f) b->duck = 1.0f;
+}
+
+static inline void k_band_tick(k_band *b)
+{
+    static const float SEE[KL_N] = { 1.3f, 1.6f, 6.0f, 4.0f, 4.0f, 4.0f };
+    const uint32_t read = b->loop_n ? b->loop_at + (b->step - b->loop_at) % b->loop_n : b->step;
+    float *const tl = b->tl, *const tr = b->tr, *const ml = b->ml, *const mr = b->mr, *const ein = b->ein, *const rin = b->rin;
+    float len = P_SR * 15.0f / b->bpm, top, x;
+    uint32_t i;
+    int n, hit = 0, hiss;
+    k_env e;
+    if (b->bpm != b->bpm_was || b->again != b->again_was) {
+        b->bpm_was = b->bpm;
+        b->again_was = b->again;
+        k_space_set(&b->space, 3.0f * len, b->again, 1700.0f, 2600.0f, 1700.0f);
+    }
+    if (b->due < 1.0f) { hit = 1; b->due += b->step & 1u ? len * (1.0f - b->swing) : len * (1.0f + b->swing); }
+    b->due -= (float)K_TICK;
+    for (i = 0; i < K_TICK; i++) b->floor[i] = ml[i] = mr[i] = ein[i] = rin[i] = b->hin[i] = b->under[i] = 0.0f;
+    e.floor = b->floor; e.wet = b->wet; e.open = 1.0f; e.bright = p_sin(b->step << 23); e.bar = b->bar;
+    for (n = 0; n < KL_N; n++) {
+        k_lane *l = &b->lane[n];
+        l->now += 0.03f * (l->level - l->now);
+        if (l->next != l->cut) {
+            l->amp -= 0.2f;
+            if (l->amp <= 0.0f || l->cut < 0) k_lane_swap(l, n == KL_FLOOR);
+        }
+        top = 0.0f;
+        if (l->cut >= 0) {
+            const k_voice *v = l->as ? l->as : &K_VOICE[K_CUT[l->cut].voice];
+            for (i = 0; i < K_TICK; i++) tl[i] = tr[i] = 0.0f;
+            if (hit && l->next == l->cut) {
+                k_read_t o;
+                k_read(&K_PHRASE[l->phrase], &l->how, read, &o);
+                if (o.c != '.') {
+                    k_hit h = { o.c == 'X' ? 1.15f : o.c == 'o' ? 0.5f : 1.0f, 43.6535f * k_semis(n ? (float)o.note + b->key : 0.0f),
+                                (float)o.hold * len + 300.0f, (uint8_t)(read & 15u), o.c == '~', o.c == 'X', l->hits++ };
+                    k_lane_strike(b, l, v, &e, &h, n);
+                }
+            }
+            if (l->poke > 0.0f && l->next == l->cut) {
+                k_hit h = { l->poke, 43.6535f * k_semis(n ? l->poke_note + b->key : 0.0f), 2.0f * len + 300.0f, (uint8_t)(read & 15u), 0, 0, l->hits++ };
+                k_lane_strike(b, l, v, &e, &h, n);
+            }
+            l->poke = 0.0f;
+            hiss = v->run == kv_hiss_run && b->tile;
+            if (hiss ? kv_hiss_in(&l->s, tl, tr, b->hin, K_TICK) : v->run(l->as ? l->at : &l->s, l->next == l->cut ? l->v : l->was, &e, tl, tr, K_TICK)) {
+                float g = l->gain * l->amp * l->now * (n ? 1.0f - 0.3f * b->duck : 1.0f), send = (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, w = l->env.now, dw;
+                if (l->env.floor < 1.0f || w < 0.999f) {   /* (joined by straight lines: a tick is 0.7 ms) */
+                    dw = (k_shape_tick(&l->env) - w) * (1.0f / (float)K_TICK);
+                    for (i = 0; i < K_TICK; i++) { w += dw; tl[i] *= w; tr[i] *= w; if (hiss) b->hin[i] *= w; }   /* (hin: only by the lane that put it there) */
+                }
+                if (hiss) for (i = 0; i < K_TICK; i++) b->hin[i] *= g;
+                if (!n && b->ghost) for (i = 0; i < K_TICK; i++) b->under[i] = 0.5f * (tl[i] + tr[i]) * l->gain * l->amp;
+                for (i = 0; i < K_TICK; i++) {
+                    tl[i] *= g; tr[i] *= g;
+                    x = k_abs(tl[i]) > k_abs(tr[i]) ? k_abs(tl[i]) : k_abs(tr[i]);
+                    top = x > top ? x : top;
+                    ml[i] += tl[i]; mr[i] += tr[i];
+                    x = 0.5f * (tl[i] + tr[i]);
+                    if (!n) b->floor[i] = x;
+                    ein[i] += 0.4f * send * x; rin[i] += 0.35f * send * x;
+                }
+            } else if (l->env.floor < 1.0f)
+                k_shape_tick(&l->env);   /* the sound is over, its envelope is not: or the next hit would find it still up */
+        }
+        top *= SEE[n];
+        l->lit = top > l->lit ? (top > 1.0f ? 1.0f : top) : l->lit * 0.985f;
+        if (!n && b->ghost == 2) e.floor = b->under;
+        if (!n) k_lowroom_run(&b->low, b->ghost ? b->under : b->floor, b->wet);
+        if (!n && b->more) b->more(b, &e);
+    }
+    if (b->tile) {                       /* (as wide as its walls are; it takes the kick's push as the hits do) */
+        k_tile_run(b->tile, b->hin, b->hin, tl, tr, K_TICK);
+        for (i = 0; i < K_TICK; i++) { ml[i] += tl[i]; mr[i] += tr[i]; }
+    }
+    b->duck *= 0.9949f;
+    b->step += (uint32_t)hit;
+    k_space_run(&b->space, ein, rin, ml, mr, 0.5f * b->room, 0.9f * b->room, K_TICK);
+    if (b->lid > 0.0f) {                 /* (the floor is in the middle, the same in both) */
+        p_svf_set(&b->lid_k, b->lid, b->lid_q);
+        for (i = 0; i < K_TICK; i++) {
+            ml[i] = b->floor[i] + p_svf_run(&b->lid_l, &b->lid_k, ml[i] - b->floor[i]).lp;
+            mr[i] = b->floor[i] + p_svf_run(&b->lid_r, &b->lid_k, mr[i] - b->floor[i]).lp;
+        }
+    }
+    for (i = 0; i < K_TICK; i++) { b->out[2 * i] = p_soft(1.1f * ml[i]); b->out[2 * i + 1] = p_soft(1.1f * mr[i]); }
+}
+
+static inline void k_band_run(k_band *b, float *lr, uint32_t n)
+{
+    uint32_t i;
+    for (i = 0; i < n; i++) {
+        if (b->at >= K_TICK) { k_band_tick(b); b->at = 0; }
+        lr[2 * i] = b->out[2 * b->at];
+        lr[2 * i + 1] = b->out[2 * b->at + 1];
+        b->at++;
+    }
+}
+static inline int k_band_step(const k_band *b) { return (int)((b->step - 1u) & 15u); }
+#endif
