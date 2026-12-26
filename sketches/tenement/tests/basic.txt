@@ -124,12 +124,20 @@ tapkey 5
 wait 100
 expect alone 0
 expect mute 0
+# LOW, DUST and METAL wait in this one: DUST's key brings it in, then puts it out, then has it back
+expect waits 22
+tapkey 5
+wait 100
+expect waits 18
+expect mute 0
+shot came_in.png
 tapkey 5
 wait 100
 expect mute 4
 tapkey 5
 wait 100
 expect mute 0
+expect waits 18
 tap EDIT
 wait 200
 expect mode 2
@@ -242,6 +250,7 @@ shot per_take.png
 tap SAVE
 wait 200
 expect keeps 1
+expect plays 19
 tap HOME
 wait 200
 expect page 14
@@ -267,8 +276,10 @@ expect stopped 1
 shot stopped.png
 tap PLAY
 wait 300
+# what was in and what waited comes back as it was kept, not as the first take opens
 reboot
 wait 1500
+expect plays 19
 expect owns 1
 expect keeps 1
 expect sound 1

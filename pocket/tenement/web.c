@@ -216,7 +216,7 @@ PH_EXPORT const float *ph_state(void)
         o[1] = h->cut;
         o[2] = d->kin;
         o[3] = d->lean;
-        o[4] = tn_mode(&core) == M_GEN ? d->in : 1.0f;
+        o[4] = core.alone == i + 1 ? 1.0f : d->in;
         o[5] = core.b.lane[i].lit;
         o[6] = core.lfo[i];
         o[7] = (float)tn_preset_is(&core, h);
@@ -226,7 +226,7 @@ PH_EXPORT const float *ph_state(void)
         o[32] = h->level;
         o[33] = core.b.lane[i].level;
         o[34] = d->has ? (float)d->from : -1.0f;
-        o[35] = d->wants;
+        o[35] = is_away(i);
         o[36] = h->lfo.to;
         o[37] = tn_live(&core, P_LEVEL + i);
     }

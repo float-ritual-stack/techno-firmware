@@ -1475,6 +1475,7 @@ static void make(sk_core *c)
     int l, k, need = 0, own_room;
     float at, x, a, w, lid, face, loud;
     k_env e;
+    e.bar = 0;
     if (!c->stopped) {
         if (c->fresh) {
             c->fresh = 0;

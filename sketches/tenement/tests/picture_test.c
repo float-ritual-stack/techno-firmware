@@ -225,8 +225,92 @@ int main(void)
     c.d[KL_LOW].in = 0.25f;
     i = c.hand.s[KL_LOW].level;
     tn_do(&c, O_EVENT, EV_NOO, 0);
-    n = c.hand.s[KL_LOW].level;
-    check(n * n * 10 > i * i * 4 && n * n * 10 < i * i * 6, "caught half faded in, a sound stays as loud as it was");
+    check(c.d[KL_LOW].in == 0.25f && c.hand.s[KL_LOW].level == i, "caught half faded in, a sound stays as loud as it was");
+    go(2000);
+    check(c.d[KL_LOW].in == 1.0f, "and gets to where it was going");
+
+    for (ok = n = 1, i = 0; i < TN_SCENES * TN_TAKES; i++) {   /* no take opens with everything in it, and its floor is always there */
+        int on = 0, at[KL_N];
+        fresh();
+        tn_do(&c, O_EVENT, EV_TAB, 0);
+        tn_do(&c, O_TAKE, i, 0);
+        go(900);
+        for (s = 0; s < KL_N; s++)
+            on += at[s] = c.d[s].on && c.d[s].in == 1.0f;
+        ok &= at[0] && on >= 2 && on <= 4;
+        ok &= !(at[KL_DUST] && at[KL_AIR]) && !(at[KL_VOICE] && at[KL_METAL]);
+        tn_do(&c, O_ALL, 0, 0);
+        for (s = 0; s < KL_N; s++)
+            n &= c.d[s].on && !(c.hand.waits >> s & 1);
+    }
+    check(ok, "a take opens with one to three sounds over its kick, never two in one place");
+    check(n, "ALL brings in what waits");
+    fresh();
+    for (s = 1; s < KL_N - 1 && c.d[s].on; s++) { }
+    n = c.d[s].on;
+    tn_do(&c, O_MUTE, s, 0);
+    check(!n && c.d[s].on && !(c.mute >> s & 1), "its key brings in a sound that waits");
+    tn_do(&c, O_MUTE, s, 0);
+    check(c.mute >> s & 1, "and puts it out again");
+    fresh();
+    for (s = 1; s < KL_N - 1 && c.d[s].on; s++) { }
+    tn_do(&c, O_PICK, s, 0);
+    n = c.d[s].on;
+    tn_do(&c, O_FIELD, F_LEVEL, 60);
+    check(!n && c.d[s].on, "so does a dial of its own, and picking it does not");
+
+    fresh();                             /* SWEATBOX, LOADING DOCK: PIPES brings METAL in, and VOICE steps out for it; turned back, all is as it was */
+    tn_do(&c, O_EVENT, EV_PER, 0);
+    tn_do(&c, O_TAKE, 2 * TN_TAKES + 2, 0);
+    go(1500);
+    i = c.p[P_BIG3];
+    n = c.d[KL_METAL].in == 0.0f && c.d[KL_VOICE].in == 1.0f;
+    tn_do(&c, O_DIAL, P_BIG3, i + 12);
+    go(3000);
+    n &= c.d[KL_METAL].in == 0.0f && c.d[KL_VOICE].in == 1.0f;
+    check(n, "a small turn of a dial brings nothing in");
+    tn_do(&c, O_DIAL, P_BIG3, 100);
+    go(3000);
+    check(c.d[KL_METAL].in == 1.0f && c.d[KL_VOICE].in == 0.0f, "a long one brings its sound in, and the one in its place steps out");
+    tn_do(&c, O_DIAL, P_BIG3, i);
+    go(3000);
+    check(c.d[KL_METAL].in == 0.0f && c.d[KL_VOICE].in == 1.0f, "turned back, it is as it was");
+
+    fresh();                             /* leaving, to come back as another, and a hand wants it: it stays */
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    c.d[KL_VOICE].on = 0;
+    c.d[KL_VOICE].wants = 1;
+    c.d[KL_VOICE].in = 0.5f;
+    tn_do(&c, O_ALL, 0, 0);
+    go(400);
+    check(c.d[KL_VOICE].in == 1.0f && c.d[KL_VOICE].on, "a hand stops a sound that is on its way out");
+
+    fresh();                             /* GENERATIVE, five minutes: never more than HOW MANY, never nothing over the floor for long, one change at a time */
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    {
+        int before = 0, now, most_on = 0, fewest = 9, jump = 0, moves = 0;
+        for (s = 1; s < KL_N; s++)
+            before |= (c.d[s].on || c.d[s].wants) << s;
+        for (i = 0; i < 200000; i++) {
+            int many = 0, diff;
+            go(1);
+            for (now = 0, s = 1; s < KL_N; s++)
+                now |= (c.d[s].on || c.d[s].wants) << s;
+            for (s = 1; s < KL_N; s++)
+                many += now >> s & 1;
+            for (diff = 0, s = 1; s < KL_N; s++)
+                diff += (now ^ before) >> s & 1;
+            jump = diff > jump ? diff : jump;
+            moves += diff > 0;
+            most_on = many > most_on ? many : most_on;
+            fewest = many < fewest ? many : fewest;
+            ok &= c.d[0].on && c.d[0].in == 1.0f;
+            before = now;
+        }
+        printf("  %d changes, %d at once at most, %d to %d sounds over the floor\n", moves, jump, fewest, most_on);
+        check(ok && jump == 1 && moves > 4, "GENERATIVE changes one thing at a time, and never the floor");
+        check(most_on <= c.p[P_FULL] && fewest == 1, "it thins out to one sound over the kick, and never fills up past HOW MANY");
+    }
     for (ok = 1, i = 0; i < KL_N; i++)   /* a dial of an envelope or an LFO that is off turns it on: none of them waits for another */
         for (n = F_ATTACK; n <= F_TO; n++) {
             int lo, hi;

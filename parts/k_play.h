@@ -42,9 +42,12 @@ typedef struct {
     k_shape env;
     float send, poke, poke_note;
     uint8_t hold_gain;
+    const k_voice *as;                   /* or 0: a toy's own voice in the place of the cut's, with the same props; its state is at `at` */
+    void *at;
 } k_lane;
 
-typedef struct {
+typedef struct k_band k_band;
+struct k_band {
     k_lane lane[KL_N];
     k_space space;
     k_lowroom low;
@@ -61,7 +64,10 @@ typedef struct {
     float floor[K_TICK], under[K_TICK], wet[K_TICK], out[2 * K_TICK];
     uint8_t ghost;                       /* the low room hears the floor even when its fader is down: a rumble outlives a muted kick. 2: what is hung on the walls feels it too */
     float tl[K_TICK], tr[K_TICK], ml[K_TICK], mr[K_TICK], ein[K_TICK], rin[K_TICK], hin[K_TICK];   /* one tick's work: here, not on the interrupt's stack */
-} k_band;
+    void (*more)(k_band *b, const k_env *e);   /* or 0: what a toy hangs under the floor. It adds to ml and mr, and has the floor drowned in e->wet */
+    void *of;                            /* whose it is, for more() */
+    const float (*bar)[16];              /* or 0: k_env's */
+};
 
 /* by name, so that a toy reads like a list and survives a new line in the tables. -1: no such thing */
 static inline int k_same(const char *a, const char *b) { while (*a && *a == *b) { a++; b++; } return *a == *b; }
@@ -121,7 +127,7 @@ static __attribute__((noinline)) void k_lane_strike(k_band *b, k_lane *l, const 
 {
     if (l->env.floor < 1.0f) k_shape_hit(&l->env);
     else l->env.now = 1.0f;              /* switched off while it was down: it shapes nothing */
-    v->strike(&l->s, l->v, e, h);
+    v->strike(l->as ? l->at : &l->s, l->v, e, h);
     if (!n && l->level > 0.0f) b->duck = 1.0f;
 }
 
@@ -142,7 +148,7 @@ static inline void k_band_tick(k_band *b)
     if (b->due < 1.0f) { hit = 1; b->due += b->step & 1u ? len * (1.0f - b->swing) : len * (1.0f + b->swing); }
     b->due -= (float)K_TICK;
     for (i = 0; i < K_TICK; i++) b->floor[i] = ml[i] = mr[i] = ein[i] = rin[i] = b->hin[i] = b->under[i] = 0.0f;
-    e.floor = b->floor; e.wet = b->wet; e.open = 1.0f; e.bright = p_sin(b->step << 23);
+    e.floor = b->floor; e.wet = b->wet; e.open = 1.0f; e.bright = p_sin(b->step << 23); e.bar = b->bar;
     for (n = 0; n < KL_N; n++) {
         k_lane *l = &b->lane[n];
         l->now += 0.03f * (l->level - l->now);
@@ -152,7 +158,7 @@ static inline void k_band_tick(k_band *b)
         }
         top = 0.0f;
         if (l->cut >= 0) {
-            const k_voice *v = &K_VOICE[K_CUT[l->cut].voice];
+            const k_voice *v = l->as ? l->as : &K_VOICE[K_CUT[l->cut].voice];
             for (i = 0; i < K_TICK; i++) tl[i] = tr[i] = 0.0f;
             if (hit && l->next == l->cut) {
                 k_read_t o;
@@ -169,7 +175,7 @@ static inline void k_band_tick(k_band *b)
             }
             l->poke = 0.0f;
             hiss = v->run == kv_hiss_run && b->tile;
-            if (hiss ? kv_hiss_in(&l->s, tl, tr, b->hin, K_TICK) : v->run(&l->s, l->next == l->cut ? l->v : l->was, &e, tl, tr, K_TICK)) {
+            if (hiss ? kv_hiss_in(&l->s, tl, tr, b->hin, K_TICK) : v->run(l->as ? l->at : &l->s, l->next == l->cut ? l->v : l->was, &e, tl, tr, K_TICK)) {
                 float g = l->gain * l->amp * l->now * (n ? 1.0f - 0.3f * b->duck : 1.0f), send = (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, w = l->env.now, dw;
                 if (l->env.floor < 1.0f || w < 0.999f) {   /* (joined by straight lines: a tick is 0.7 ms) */
                     dw = (k_shape_tick(&l->env) - w) * (1.0f / (float)K_TICK);
@@ -193,6 +199,7 @@ static inline void k_band_tick(k_band *b)
         l->lit = top > l->lit ? (top > 1.0f ? 1.0f : top) : l->lit * 0.985f;
         if (!n && b->ghost == 2) e.floor = b->under;
         if (!n) k_lowroom_run(&b->low, b->ghost ? b->under : b->floor, b->wet);
+        if (!n && b->more) b->more(b, &e);
     }
     if (b->tile) {                       /* (as wide as its walls are; it takes the kick's push as the hits do) */
         k_tile_run(b->tile, b->hin, b->hin, tl, tr, K_TICK);

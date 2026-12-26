@@ -42,6 +42,7 @@ typedef struct {
     const float *wet;                    /* the same in a big low room (k_room.h): what a drowned rumble is made of. Or 0 */
     float open;                          /* 1: as it is. More: every filter opens. Another lane's loudness can be on it */
     float bright;                        /* -1..1: the bar's slow lean, for what breathes */
+    const float (*bar)[16];              /* or 0. What makes the bar's sixteen hits differ, when it is to be the same bar each time (k_smear.h) */
 } k_env;
 
 typedef struct {

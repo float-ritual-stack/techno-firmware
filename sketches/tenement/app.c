@@ -18,7 +18,7 @@
 #include "fastmath.h"
 #include "k_look.h"
 
-#define SET_MAGIC 0x324E4554u            /* "TEN2" */
+#define SET_MAGIC 0x334E4554u            /* "TEN3" */
 
 static sk_core core;                     /* the audio interrupt's; the main loop only reads it */
 static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
@@ -39,7 +39,7 @@ typedef struct {
     int16_t v[K_PROPS], attack, hold, fade;
     uint8_t cut, phrase, floor, rate, depth, shape, to, level, turn, loop, trim, spare[3];
 } small_sound;
-typedef struct { small_sound s[KL_N]; int16_t bpm; int8_t key, swing, room, echo, lid, ring, name, spare, big[4]; } small_take;
+typedef struct { small_sound s[KL_N]; int16_t bpm; int8_t key, swing, room, echo, lid, ring, name, waits, big[4]; } small_take;
 static struct {
     uint32_t magic;
     small_take hand, kept[KEEPS];
@@ -155,7 +155,7 @@ static void pack(small_take *t, const tn_take *f)
         o->level = (uint8_t)s->level; o->turn = (uint8_t)s->turn; o->loop = (uint8_t)s->loop; o->trim = (uint8_t)s->trim;
     }
     t->bpm = f->bpm; t->key = (int8_t)f->key; t->swing = (int8_t)f->swing; t->room = (int8_t)f->room; t->echo = (int8_t)f->echo;
-    t->lid = (int8_t)f->lid; t->ring = (int8_t)f->ring; t->name = (int8_t)f->name;
+    t->lid = (int8_t)f->lid; t->ring = (int8_t)f->ring; t->name = (int8_t)f->name; t->waits = (int8_t)f->waits;
     for (i = 0; i < 4; i++)
         t->big[i] = (int8_t)f->big[i];
 }
@@ -176,7 +176,7 @@ static void unpack(tn_take *f, const small_take *t)
         s->level = o->level; s->turn = o->turn; s->loop = o->loop; s->trim = o->trim;
     }
     f->bpm = (int16_t)within(t->bpm, 70, 150); f->key = t->key; f->swing = t->swing; f->room = t->room; f->echo = t->echo;
-    f->lid = t->lid; f->ring = t->ring; f->name = (int16_t)within(t->name, 0, TN_SCENES * TN_TAKES - 1);
+    f->lid = t->lid; f->ring = t->ring; f->name = (int16_t)within(t->name, 0, TN_SCENES * TN_TAKES - 1); f->waits = t->waits & 62;
     for (i = 0; i < 4; i++)
         f->big[i] = (int16_t)within(t->big[i], 0, 100);
 }
@@ -215,6 +215,7 @@ void app_init(void)
     for (i = 0; i < 4; i++)
         core.dial[i] = (float)core.p[i];
     unpack(&core.hand, &set.hand);
+    tn_do(&core, O_CALM, 0, 0);         /* who plays and who waits, as it was kept */
     core.b.bpm = (float)core.hand.bpm;
     core.snap = 63u;
     core.state = (uint8_t)tn_next(core.state, EV_GEN + within(set.mode, 0, M_N - 1));   /* (there from the start: nothing was heard that leaving GENERATIVE could keep) */
@@ -322,6 +323,9 @@ static void note(const char *a, const char *b)
 /* ----------------------------------------------------------------- what is --- */
 static const tn_sound *mine(void) { return &core.hand.s[core.picked]; }
 static int engine_of(const tn_sound *s) { return K_CUT[s->cut].voice; }
+static int is_shut(int l) { return core.alone ? core.alone != l + 1 : core.mute >> l & 1; }   /* a hand put it out */
+static int is_away(int l) { return !core.alone && !tn_plays(&core, l); }   /* the take has it, and does not play it now */
+static int is_off(int l) { return is_shut(l) || is_away(l); }
 static int one_sound(int page) { return page == PG_NOO || (page >= PG_VOICE && page <= PG_SEQ); }   /* a page about the one in hand */
 
 static int id_of(int page, int k)        /* the dial under knob k there; a role is one of the voice's props */
@@ -815,7 +819,7 @@ static void white(int k, int down)
 static void solo(int l, int on)
 {
     ask(O_ALONE, l, on ? 1 : 2);
-    note(on ? "SOLO: " : "ALL SIX AGAIN", on ? LANE[l] : "");
+    note(on ? "SOLO: " : "THE REST AGAIN", on ? LANE[l] : "");
 }
 
 static void black_up(int k)              /* a sound's key let go before it was a hold */
@@ -829,10 +833,10 @@ static void black_up(int k)              /* a sound's key let go before it was a
             solo(k, !(was & 2));
     } else if (core.alone) {
         ask(O_ALONE, k, 2);
-        note("ALL SIX AGAIN", "");
+        note("THE REST AGAIN", "");
     } else {
         ask(O_MUTE, k, 0);
-        note(LANE[k], core.mute >> k & 1 ? ": BACK" : ": OFF");
+        note(LANE[k], core.mute >> k & 1 ? ": BACK" : is_away(k) ? ": IN" : ": OFF");
     }
 }
 
@@ -858,10 +862,10 @@ static void black(int k)
                 note("SOLO: ", LANE[k]);
         }
     } else if (k == 6) {
+        note(core.mute || core.alone ? "WHAT YOU PUT OUT IS BACK" : "ALL SIX ARE IN", "");
         ask(O_ALL, 0, 0);
-        note("ALL SIX ARE BACK", "");
     } else if (k == 7) {
-        note(core.alone ? "ALL SIX AGAIN" : LANE[l], core.alone ? "" : core.mute >> l & 1 ? ": BACK" : ": OFF");
+        note(core.alone ? "THE REST AGAIN" : LANE[l], core.alone ? "" : core.mute >> l & 1 ? ": BACK" : is_away(l) ? ": IN" : ": OFF");
         ask(O_MUTE, l, 0);
     } else if (k == 8)
         solo(l, core.alone != l + 1);
@@ -920,8 +924,8 @@ const char *web_labels(void)
     for (i = 0; i < 16; i++)
         b = put_s(put_white(put_who(b, 'w', i, (m == M_GEN || m == M_TAB) && i < 12 ? (i == coming() / 4 || i == 8 + (coming() & 3) ? 2 : 1) : 1), i), "\n");
     for (i = 0; i < 11; i++) {
-        b = put_who(b, 'k', i, i < 6 ? (m == M_NOO ? (core.picked == i ? 2 : 1) : core.alone ? (core.alone == i + 1 ? 2 : 1) : core.mute >> i & 1 ? 1 : 2) : i == 8 && core.alone ? 2 : 1);
-        b = i < 6 ? put_s(put_s(b, LANE[i]), core.alone ? (core.alone == i + 1 ? "|SOLO" : "") : m == M_NOO ? (core.picked == i ? "|SOLO?" : "") : core.mute >> i & 1 ? "|BACK" : "|OFF") : put_s(b, REST[i - 6]);
+        b = put_who(b, 'k', i, i < 6 ? (m == M_NOO ? (core.picked == i ? 2 : 1) : is_off(i) ? 1 : 2) : i == 8 && core.alone ? 2 : 1);
+        b = i < 6 ? put_s(put_s(b, LANE[i]), core.alone ? (core.alone == i + 1 ? "|SOLO" : "") : m == M_NOO ? (core.picked == i ? "|SOLO?" : "") : core.mute >> i & 1 ? "|BACK" : is_away(i) ? "|IN" : "|OFF") : put_s(b, REST[i - 6]);
         *b++ = '\n';
     }
     for (i = 0; i < 14; i++)
@@ -977,7 +981,7 @@ static void lights(void)
             dim |= 1u << WHITE[k];
     }
     for (k = 0; k < 11; k++)
-        if (k < 6 ? (m == M_NOO ? core.picked == k : !(core.mute >> k & 1) && (!core.alone || core.alone == k + 1)) : k == 8 && core.alone)
+        if (k < 6 ? (m == M_NOO ? core.picked == k : !is_off(k)) : k == 8 && core.alone)
             keys |= 1u << BLACK[k];
         else
             dim |= 1u << BLACK[k];
@@ -1169,7 +1173,7 @@ static void draw_line(void)              /* under the picture: what is being tur
         cv_text(X0, 0, &FONT_XS, t, PALE);
         cv_text(X0, 15, &FONT_T, s ? s : says(id), s ? WARN : SAND);
     } else {
-        cv_text(X0, 2, &FONT_T, TRY[ui.page][0], SAND);
+        cv_text(X0, 2, &FONT_T, one_sound(ui.page) && is_away(core.picked) ? "THIS SOUND WAITS.  TURN A DIAL: IT COMES IN" : TRY[ui.page][0], SAND);
         cv_text(X0, 15, &FONT_T, TRY[ui.page][1], SAND);
     }
     cv_blit(0, Y_LINE);
@@ -1258,7 +1262,6 @@ static void draw_dials(void)
 }
 
 static float lit_of(int l) { return p_clamp(core.b.lane[l].lit, 0.0f, 1.0f); }
-static int is_off(int l) { return core.alone ? core.alone != l + 1 : core.mute >> l & 1; }
 
 static void draw_cut(const k_cut *k, int l, int32_t x, int32_t y, int32_t w, int32_t h, float dim)
 {
@@ -1282,11 +1285,11 @@ static void draw_gen(void)
         const tn_drift *d = &core.d[l];
         const k_cut *k = &K_CUT[tn_heard(&core, l)->cut];
         int32_t x = 2 + 79 * (l % 3), y = 57 * (l / 3), w;
-        float in = is_off(l) ? 0.0f : d->in;
+        float in = is_shut(l) ? 0.0f : d->in;
         cv_rect(x, y, 78, 55, FAINT);
         draw_cut(k, l, x + 3, y + 3, 72, 27, 0.25f + 0.75f * in);
         fit(x + 4, y + 30, 72, k->name, in > 0.5f ? PALE : RIM);
-        if (is_off(l))
+        if (is_shut(l))
             fit(x + 4, y + 41, 72, "OFF", WARN);
         else if (!d->on || in < 1.0f)
             fit(x + 4, y + 41, 72, d->on ? "COMING IN" : d->wants ? "CHANGING" : in > 0.0f ? "GOING" : "AWAY", hue(M_GEN, 80));
@@ -1632,7 +1635,7 @@ static void look_big(int l, int32_t x, int32_t y, int32_t w, int32_t h)
 {
     const tn_drift *d = &core.d[l];
     const k_cut *k = &K_CUT[tn_heard(&core, l)->cut], *to = d->kin >= 0 ? &K_CUT[d->kin] : k;
-    float on = lit_of(l), in = is_off(l) ? 0.0f : core.alone ? 1.0f : d->in, lean = p_clamp(d->lean, 0.0f, 1.0f);
+    float on = lit_of(l), in = is_shut(l) ? 0.0f : core.alone ? 1.0f : d->in, lean = p_clamp(d->lean, 0.0f, 1.0f);
     int32_t r = (w < h ? w : h) / 2 - 2, cx = x + w / 2, cy = y + h / 2, n, i;
     k_cell q;
     q.x = x + 3; q.y = y + 5; q.w = w - 6; q.h = h - 10;
@@ -1842,6 +1845,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "held")) *got = core.held;
     else if (!strcmp(what, "mute")) *got = core.mute;
     else if (!strcmp(what, "alone")) *got = core.alone;
+    else if (!strcmp(what, "waits")) *got = core.hand.waits;
+    else if (!strcmp(what, "plays")) for (*got = p = 0; p < KL_N; p++) *got |= tn_plays(&core, p) ? 1 << p : 0;
     else if (!strcmp(what, "looped")) *got = core.looped;
     else if (!strcmp(what, "stopped")) *got = core.stopped;
     else if (!strcmp(what, "had")) *got = core.had;

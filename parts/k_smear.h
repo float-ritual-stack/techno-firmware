@@ -22,10 +22,12 @@ typedef struct {
 } kv_hiss;
 
 /* how a 16th leans in one thing now, about -1..1 */
-static inline float kh_lean(const kv_hiss *s, uint32_t col, uint32_t what)
+static inline float kh_lean(const kv_hiss *s, const k_env *e, uint32_t col, uint32_t what)
 {
     static const float RATE[5] = { 1.0f, 0.618f, 0.786f, 1.272f, 0.486f };
     float turn = (float)(s->bar & 1023u) * (1.0f / 16.0f) * RATE[what] + (float)what * 0.1667f;
+    if (e->bar)                          /* a bar that is kept: the same sixteen each time round */
+        return e->bar[what][col];
     return 0.75f * (2.0f * k_hash(col, what, s->touch[col] + 51u) - 1.0f) + 0.55f * p_sin((uint32_t)((turn - (float)(int)turn) * 4294967040.0f));
 }
 
@@ -45,10 +47,10 @@ static void kv_hiss_strike(void *st, const float *v, const k_env *e, const k_hit
     s->since = 0;
     if (!s->h[i].nz)
         s->h[i].nz = 5u + 72u * i;
-    db = p_clamp(5.0f * by * kh_lean(s, col, 0), -14.0f, 5.0f);
+    db = p_clamp(5.0f * by * kh_lean(s, e, col, 0), -14.0f, 5.0f);
     far = p_clamp(12.0f * (h->vel - 1.0f) + db, -20.0f, 5.0f);   /* a soft one is duller, shorter and further away, as a hand's is */
-    k.tone = k_open(e, v[KY_TONE] * k_semis(4.0f * by * kh_lean(s, col, 2) + 0.45f * far));
-    k.length = p_clamp(v[KY_LENGTH] * p_exp2(0.6f * by * kh_lean(s, col, 3) + 0.045f * far), 5.0f, 700.0f);
+    k.tone = k_open(e, v[KY_TONE] * k_semis(4.0f * by * kh_lean(s, e, col, 2) + 0.45f * far));
+    k.length = p_clamp(v[KY_LENGTH] * p_exp2(0.6f * by * kh_lean(s, e, col, 3) + 0.045f * far), 5.0f, 700.0f);
     k.soft = v[KY_SOFT];
     k.fall = 0.01f * v[KY_FALL];
     k.narrow = 0.01f * v[KY_NARROW];
@@ -57,8 +59,8 @@ static void kv_hiss_strike(void *st, const float *v, const k_env *e, const k_hit
     k.ping = v[KY_GRAINS] < 0.0f ? k.grit : 0.0f;
     /* turning a dial is not turning it up: a narrow band rings far louder, a drop and hits that differ a lot are louder too (measured) */
     kh_strike(&s->h[i], &k, h->vel * k_gain(db - 5.0f * by) * (1.0f - 0.5f * k.ping) / (0.55f + 1.5f * k.narrow + 11.0f * k.narrow * k.narrow * k.narrow));
-    k_pan(p_clamp(0.65f * by * kh_lean(s, col, 1), -1.0f, 1.0f), &s->l[i], &s->r[i]);
-    far = p_clamp(0.75f * by * kh_lean(s, col, 4) - 0.08f * far, -2.0f, 2.0f);
+    k_pan(p_clamp(0.65f * by * kh_lean(s, e, col, 1), -1.0f, 1.0f), &s->l[i], &s->r[i]);
+    far = p_clamp(0.75f * by * kh_lean(s, e, col, 4) - 0.08f * far, -2.0f, 2.0f);
     s->room[i] = p_exp2(0.6f * far);
     far = p_exp2(-far);
     s->l[i] *= far;
