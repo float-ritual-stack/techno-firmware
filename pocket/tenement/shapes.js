@@ -93,7 +93,7 @@ function moire({ v, lit, now, step, w, h, u, clear = 1 }, dt) {
   const [kick, low, dust, voice, metal, air] = lit, C = MOIRE, room = h * clear, big = max(w, room), unit = max(u, min(w, room) / 620), col = step & 15;
   run.turn += dt * mix(.05, .22, v[1]); run.out += dt * (.12 + .5 * voice); run.wave += dt * (.25 + .9 * low);
   lamps.forEach((row, l) => { for (let i = 0; i < 16; i++) row[i] *= exp(-FALL[l] * dt); row[col] = max(row[col], lit[l]); });
-  const bend = v[1], gap = mix(58, 8.5, v[0] ** .6) * unit, thin = mix(6.5, 1, v[2] ** .7) * unit, hard = mix(.55, 1.25, v[2]), curl = clamp(2.2 * bend), rot = mix(0, 26, bend) + mix(.6, 5, bend) * sin(run.turn);
+  const bend = v[1], gap = mix(58, 8.5, v[0] ** .4) * unit, thin = mix(6.5, 1, v[2] ** .5) * unit, hard = mix(.55, 1.25, v[2]), curl = clamp(2.2 * bend), rot = mix(0, 26, bend) + mix(.6, 5, bend) * sin(run.turn);
   const x1 = w * mix(.5, .62, bend), y1 = room * .5, apart = mix(.02, .34, bend) * w, x2 = x1 - apart * (1 + .25 * sin(.7 * run.turn)), y2 = y1 + room * mix(0, .2, bend) * sin(.43 * run.turn + 1);
   g.fillStyle = C.bg; g.fillRect(0, 0, w, h);
   const aura = g.createRadialGradient(x2, y2, 0, x2, y2, .75 * big); aura.addColorStop(0, C.stop1 + "66"); aura.addColorStop(.45, C.stop2 + "44"); aura.addColorStop(1, C.bg + "00"); g.globalAlpha = .45 + .4 * air; g.fillStyle = aura; g.fillRect(0, 0, w, h); g.globalAlpha = 1;
