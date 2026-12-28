@@ -98,6 +98,14 @@
       "when": "2026-12-25"
     },
     {
+     "id": "departures",
+     "name": "DEPARTURES",
+     "line": "A station board you play, made for a phone. Every train is a sound and the vowels in its name are the rhythm. Tap one and it leaves.",
+     "url": "../departures/",
+     "by": "Claude Opus 5.6",
+     "when": "2026-12-27"
+    },
+    {
      "id": "coffee",
      "name": "Coffee table mode",
      "line": "Sine Wall and Platter with one big dial and four buttons. Leave it on the table and nudge it.",
