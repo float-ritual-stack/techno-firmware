@@ -370,12 +370,13 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
     }
     {                                    /* a hand on it there has it for as long as it turns, and the loop is as it was */
         float a = c.dial[P_BIG2], b;
+        const int stood = c.p[P_BIG2];   /* (a change of mode keeps what the wandering had made of the dial, so not 50) */
         for (i = 0; i < 20; i++) {
             tn_do(&c, O_HAND, HD_BIG * 64 + P_BIG2, a > 60.0f ? -2 : 2);
             go(12);
         }
         b = c.dial[P_BIG2] - a;
-        check((b < 0.0f ? -b : b) > 25.0f && c.p[P_BIG2] == 50, "a hand on it has it while it turns");
+        check((b < 0.0f ? -b : b) > 25.0f && c.p[P_BIG2] == stood, "a hand on it has it while it turns");
         for (most = 0.0f, least = 100.0f, go(600), i = 0; i < 9000; i++) {
             go(1);
             most = c.dial[P_BIG2] > most ? c.dial[P_BIG2] : most;
