@@ -138,6 +138,16 @@ int main(int argc, char **argv)     /* 1: all but the long mix at the end; 2: on
     start(&b, mb, 8); { hd_set *s = hd_kept(&a); memcpy(&b.hands.s, s, sizeof *s); OK(hd_back(&b, 1) == 1 && layers(&b, 0) == 2 && pages(&b) == pages(&a) && b.hand.name == a.hand.name, "kept"); bars(&b, 5);
       for (i = 0; i < (int)sizeof b.hands.s; i++) ((uint8_t *)&b.hands.s)[i] = (uint8_t)(i * 2654435761u >> 13); b.hands.s.magic = HD_MAGIC; hd_back(&b, 1); bars(&b, 4); b.hands.s.magic = 1; hd_back(&b, 1); OK(!layers(&b, 0), "nonsense"); bars(&b, 1); }
 
+    /* a preset flipped, and what the LFO moves, while REC is lit: from there to the loop's end, and the dials themselves stay. Without REC, CATCH HANDS has them */
+    start(&a, ma, 0); hd_bars(&a, 2); hd_set_to(&a, HS_REC, 1); tn_do(&a, O_PICK, KL_VOICE, 0); while (kat(&a, 0) < 30.0f || kat(&a, 0) > 34.0f) on(&a, 64);
+    { tn_sound was = a.hand.s[KL_VOICE], own; int n = tn_tos(K_CUT[was.cut].voice), to = (tn_field(&was, F_TO) + 1) % n, ok;
+      tn_do(&a, O_LFO, 3, 0); tn_do(&a, O_FIELD, F_TO, to); tn_do(&a, O_ENV, 5, 0); bars(&a, 0.5f); hd_heard(&a, KL_VOICE, &own);
+      ok = own.lfo.rate == TN_LFO[3].rate && own.lfo.depth == TN_LFO[3].depth && own.lfo.shape == TN_LFO[3].shape && tn_field(&own, F_TO) == to && own.env.attack - TN_ENV[5].e.attack < 9;
+      OK(ok, "a flip: rate %d %d depth %d %d shape %d %d to %d %d", own.lfo.rate, TN_LFO[3].rate, own.lfo.depth, TN_LFO[3].depth, own.lfo.shape, TN_LFO[3].shape, tn_field(&own, F_TO), to);
+      OK(!memcmp(&was.lfo, &a.hand.s[KL_VOICE].lfo, sizeof was.lfo) && layers(&a, 0) >= 4, "a flip moved the dial itself, or made %d rows", layers(&a, 0));
+      hd_set_to(&a, HS_REC, 0); while (kat(&a, 0) < 8.0f || kat(&a, 0) > 24.0f) on(&a, 64); hd_heard(&a, KL_VOICE, &own); OK(own.lfo.rate == was.lfo.rate && own.lfo.shape == was.lfo.shape, "the next round begins as it was: %d %d", own.lfo.rate, was.lfo.rate); }
+    start(&a, ma, 0); tn_do(&a, O_PICK, KL_VOICE, 0); bars(&a, 1); { tn_lfo was = a.hand.s[KL_VOICE].lfo; tn_do(&a, O_LFO, 3, 0); bars(&a, 1); i = hd_grab(&a, 4); OK(i >= 0 && layers(&a, i) >= 1 && a.hand.s[KL_VOICE].lfo.rate == was.rate, "a flip caught: loop %d", i); }
+
     /* full: it says so and stays whole */
     start(&a, ma, 0); for (k = 0; k < HD_LOOPS; k++) { hd_pick(&a, k); if (k) { to_bar(&a); on(&a, 256); } hd_bars(&a, 16); hd_set_to(&a, HS_REC, 1); for (i = 0; i < 12; i++) { hd_touch(&a, 1, i % 6, i < 6 ? F_LEVEL : F_TRIM); hd_move(&a, 1, 40.0f + (float)i); on(&a, six(&a)); hd_lift_off(&a, 1); } hd_set_to(&a, HS_REC, 0); }
     OK(a.hands.full, "full, and it doesn't say"); bars(&a, 4);

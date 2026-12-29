@@ -291,6 +291,7 @@ int hd_lift(sk_core *c, int layer);
 void hd_keep(sk_core *c);
 int hd_last(sk_core *c);
 int hd_grab(sk_core *c, int bars);
+void hd_heard(const sk_core *c, int lane, tn_sound *own);   /* a sound with what loops and hands do to it */
 hd_set *hd_kept(sk_core *c);
 int hd_back(sk_core *c, int all);
 int hd_sounds(const sk_core *c, int l);
