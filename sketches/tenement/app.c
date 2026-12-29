@@ -1909,7 +1909,7 @@ static void draw_env(void)               /* a hit, over time: the width is as lo
     const k_shape *w = &core.b.lane[core.picked].env;
     char t[24];
     float all, a = (float)e->attack, h = (float)e->hold, f = (float)e->fade, fl = 0.01f * (float)e->floor;
-    int32_t x, px = 6, py = 106, y;
+    int32_t x, px = 6, py = 106 - (int32_t)(66.0f * fl), y;   /* (it starts from what the last hit left) */
     cv_begin(240, H_PIC, GROUND);
     draw_which();
     cv_rect(2, 17, 236, 94, FAINT);
@@ -1919,7 +1919,7 @@ static void draw_env(void)               /* a hit, over time: the width is as lo
         cv_rect(6, 40, 228, 2, hue(M_NOO, 55));
     else
         for (x = 0; x < 228; x += 3) {
-            float at = all * (float)x / 228.0f, v = at < a ? at / a : at < a + h ? 1.0f : fl + (1.0f - fl) * p_exp2(-10.0f * (at - a - h) / (f > 1.0f ? f : 1.0f));
+            float at = all * (float)x / 228.0f, v = at < a ? fl + (1.0f - fl) * at / a : at < a + h ? 1.0f : fl + (1.0f - fl) * p_exp2(-10.0f * (at - a - h) / (f > 1.0f ? f : 1.0f));
             y = 106 - (int32_t)(66.0f * v);
             cv_rect(6 + x, y, 3, 107 - y, hue(M_NOO, 24));
             line(px, py, 6 + x, y, 2, hue(M_NOO, 100));

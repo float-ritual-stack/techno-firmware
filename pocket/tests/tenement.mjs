@@ -140,6 +140,17 @@ await page.tap("#secs button:nth-child(1)"); await wait(200);
     await page.evaluate(() => document.querySelector("#secs button:nth-child(3)").click()); await wait(100); const b = await S(); await touch("touchMove", [up]); await wait(150); const c = await S(); await touch("touchEnd", []);
     check([8, 9, 10, 11, 12, 13].every((k) => F(b, k) === F(c, k)), "another tab in the middle of a drag: the drag ends");
   }
+  { // the envelope's other dot is its attack, on every sound: there it goes where the finger is and nothing else moves; with the slider it goes from one end of its part to the other
+    await page.tap("#secs button:nth-child(2)"); const F = (b, k) => b[FIELD + 3 * k], peak = async () => Number(await page.getAttribute("#figure", "data-peak")), all = [], was = (await S())[2];
+    for (let l = 0; l < 6; l++) {
+      if ((await S())[2] !== l) await page.tap(`#lanes button:nth-child(${l + 1})`); await page.evaluate(() => port.postMessage([["ph_do", 6, 0, 0]])); await wait(200);   // (from AS MADE: turning it opens the envelope)
+      const a = await S(), y = q.y + .01, x = async () => q.x + q.w * await peak(); let ok = F(a, 11) === 100 && await peak() === 0;
+      for (const to of [.3, .1, .2]) { const w = await S(); await drag("#figure", [await x(), y], [q.x + q.w * to, y + .2]); await wait(250); const b = await S(); ok &&= Math.abs(await peak() - to) < .02 && F(b, 8) !== F(w, 8) && F(b, 11) < 100 && (to === .3 || [9, 10, 11].every((k) => F(b, k) === F(w, k))); }
+      const ends = []; for (const [from, to] of [[.4, -.3], [.1, 1.3]]) { await drag("#panel .dial:nth-child(1)", [from, .5], [to, .5]); await wait(250); ends.push([F(await S(), 8), await peak()]); }
+      all.push(`${ends[1][0]} ms`); check(ok && ends[0][0] === 0 && ends[0][1] === 0 && ends[1][0] === (await S())[FIELD + 26] && ends[1][1] === .4, `sound ${l + 1}: the attack by its dot and by its slider (${JSON.stringify(ends)})`);
+    }
+    if ((await S())[2] !== was) await page.tap(`#lanes button:nth-child(${was + 1})`); await wait(200); await shot("3-attack");
+  }
   await page.tap("#secs button:nth-child(2)"); await wait(150); const p = await at("#panel .dial:nth-child(2)", .3), z = await at("#panel .dial:nth-child(2)", .6); await touch("touchStart", [p]); for (let k = 1; k < 9; k++) { await touch("touchMove", [{ x: p.x + (z.x - p.x) * k / 8, y: p.y }]); await wait(16); } await wait(300);
   const t = await page.evaluate(() => ({ tip: document.querySelector("#panel .dials").dataset.tip, box: document.getElementById("word").classList.contains("on") })); await shot("3-tip"); await touch("touchEnd", []); check(/full/i.test(t.tip) && !t.box, `what a dial is for: a line over the dials, no box (${t.tip})`);
   await page.tap("#secs button:nth-child(1)"); await wait(150);
