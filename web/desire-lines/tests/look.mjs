@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: MPL-2.0
+// Plays the built page with a finger and takes pictures:   node web/desire-lines/tests/look.mjs OUTDIR [WIDTH HEIGHT]
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+const out = process.argv[2] || '/tmp', width = +process.argv[3] || 390, height = +process.argv[4] || 664, page0 = new URL('../../../build/desire-lines/index.html', import.meta.url).href;
+const b = await chromium.launch({ args: ['--autoplay-policy=no-user-gesture-required'] });
+const c = await b.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), p = await c.newPage(), bad = [];
+p.on('pageerror', e => bad.push(e.message)); p.on('console', m => m.type() === 'error' && bad.push(m.text()));
+const cdp = await c.newCDPSession(p), touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+const S = f => p.evaluate(f), wait = ms => p.waitForTimeout(ms), shot = n => p.screenshot({ path: `${out}/${n}.png` }), at = (x, y) => S(`desire.px(${x},${y})`);
+const must = (ok, what) => { console.log(ok ? 'ok  ' : 'FAIL', what); if (!ok) process.exitCode = 1; };
+const drag = async (pts, mid) => { let q = await at(...pts[0]); await touch('touchStart', ...q); for (const n of pts.slice(1)) { const e = await at(...n); for (let i = 1; i <= 8; i++) { await touch('touchMove', q[0] + (e[0] - q[0]) * i / 8, q[1] + (e[1] - q[1]) * i / 8); await wait(12); } q = e; } if (mid) await shot(mid); await touch('touchEnd'); await wait(120); };
+const tap = async (x, y) => { const q = await at(x, y); await p.touchscreen.tap(...q); await wait(150); };
+const road = (id, f) => S(`(r=>r&&(${f}))(desire.ground.get(${id}))`), away = () => S(`desire.ground.fogTo(0,15,desire.clock.step)`);
+await p.goto(page0); await wait(600); await shot('1-start'); await p.touchscreen.tap(width / 2, height / 2); await wait(2500);
+must(await S(`desire.ctx.state`) === 'running' && await S(`desire.clock.step`) > 5, 'the tap opened the sound and the clock walks'); await shot('2-four-corners');
+const a0 = await road(1, 'r.pts.join()'); await away(); await drag([[8, 7], [10, 7.1]], '3-pushing'); must(await road(1, 'r.len') === 20, 'pushing a side of the kick two squares makes 20 steps');
+await drag([[10, 7], [8, 7]]); must(await road(1, 'r.pts.join()') === a0, 'and back is what it was');
+for (let i = 0; i < 4; i++) { await p.tap('#map'); await wait(200); } must(await S(`desire.ground.roads.length`) === 1, 'the maps go round to the empty field'); await wait(700); await shot('4-empty'); await away();
+await drag([[1, 1], [6, 1.2], [6.2, 3.1], [1, 3], [1.1, 1.6]], '5-drawing'); const id = await S(`desire.sel`); must(id > 1 && await road(id, 'r.closed && r.pts.length') === 4, 'a drawn loop is a road, picked: ' + await road(id, 'r.pts.join(" ")+" "+r.sound')); await shot('6-drawn');
+await tap(6, 2); const st = await S(`desire.stub()`); await drag([[st.x, st.y], [10, 2], [10, 7]], '7-branching'); const s = await S(`desire.sel`); must(await road(s, 'r.parent') === id, 'the plus pulls out a side road ' + await road(s, 'r.pts.join(" ")')); await wait(300); await shot('8-side');
+const bd = await S(`desire.badge(desire.ground.get(${s}))`); await tap(...bd); must(await road(s, 'r.nth') === 4, 'tapping its number changes how often');
+const was = await road(s, 'r.sound'); await p.tap('#next'); must(await road(s, 'r.sound') !== was, 'the arrow changes the sound');
+const box = await p.locator('#tone').boundingBox(); await p.touchscreen.tap(box.x + box.width * 0.9, box.y + box.height / 2); await wait(100); must(await road(s, 'r.tone') > 0.8, 'the slider moves the tone');
+await p.tap('#mute'); must(await road(s, 'r.mute'), 'mute'); await p.tap('#mute');
+await tap(11, 12); must(await S(`desire.sel`) === 0, 'tapping empty ground lets go'); await away(); await S(`desire.ground.fogTo(12,0,desire.clock.step)`); await drag([[2, 13], [9, 13]]); must(await S(`desire.ground.get(desire.sel).closed`) === false, 'a line is walked there and back');
+await tap(8, 14.9); await S(`desire.ground.fogTo(9,10,desire.clock.step)`); await wait(60); const f = await S(`desire.fog()`); await drag([f, [5, 4]], '9-fog'); const f2 = await S(`desire.fog()`); must(Math.hypot(f2[0] - 5, f2[1] - 4) < 1, 'the fog follows the finger'); await wait(2500); await shot('10-playing');
+const n = await S(`desire.ground.roads.length`); await tap(5, 13); await p.tap('#remove'); must(await S(`desire.ground.roads.length`) === n - 1, 'remove'); await p.tap('.undo'); must(await S(`desire.ground.roads.length`) === n, 'undo brings it back');
+await S(`desire.ground.roads.forEach(r=>r.anchor+=3)`); await tap(11.5, 14.6); await p.tap('#line'); await wait(2600); must(await S(`desire.ground.roads.filter(r=>!r.parent).every(r=>(((r.anchor+r.len)%16)+16)%16===0)`), 'line up: everyone on the bar');
+const saved = await S(`desire.ground.roads.length`); await p.reload(); await wait(500); await p.touchscreen.tap(width / 2, height / 2); await wait(1200); must(await S(`desire.ground.roads.length`) === saved, 'it is still there after a reload');
+await p.tap('#map'); await wait(3000); await shot('11-map0'); await p.tap('#map'); await wait(5000); await shot('12-map1'); await p.tap('#map'); await wait(5000); await shot('13-map2'); await p.tap('#map'); await wait(3000); await shot('14-map3');
+const fps = await S(`new Promise(d=>{let n=0,t=performance.now();const f=()=>{n++;performance.now()-t<2000?requestAnimationFrame(f):d(n/2)};f()})`); console.log('frames a second here', fps);
+console.log(bad.length ? bad : 'no errors'); if (bad.length) process.exitCode = 1; await b.close();
