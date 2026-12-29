@@ -648,7 +648,7 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
         check(most > 0.05f && least < 0.003f, "REACT in SWEATBOX: with the kick out the pipes settle");
     }
     {                                    /* TWO MINDS: over to the thinner state, home, over to the fuller one, home; and SWEATBOX's pipes with it */
-        int bar = (int)(P_SR * 240.0f / 124.0f / (float)TN_CTL), side[2] = { 0, 0 }, homes = 0, was_home = 1, in[2] = { 0, 0 }, held = 1, l;
+        int bar = (int)(P_SR * 240.0f / 124.0f / (float)TN_CTL), side[2] = { 0, 0 }, homes = 0, was_home = 1, in[2] = { 0, 0 }, held = 1, most_in = 0, l;
         float jump = 0.0f, last = 0.0f, x, shook = 0.0f, home_shook = 1.0f;
         fresh();
         tn_do(&c, O_EVENT, EV_TAB, 0);
@@ -669,18 +669,20 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
             was_home = x == 0.0f;
             shook = c.shiver > shook ? c.shiver : shook;
             home_shook = homes && x == 0.0f && c.shiver < home_shook ? c.shiver : home_shook;
+            for (l = s = 0; l < KL_N; l++) s += c.d[l].dial > 0;
+            most_in = s > most_in ? s : most_in;
             for (l = 0; l < KL_N && fabsf(x) > 0.99f; l++) in[x > 0.0f] |= c.d[l].dial > 0 ? 1 << l : c.d[l].dial < 0 ? 64 << l : 0;
         }
         check(side[0] && side[1] && homes >= 2 && jump < 0.01f, "TWO MINDS: to the thinner state, home, to the fuller one, home, and never a jump");
         check(shook > 0.9f && home_shook == 0.0f, "in SWEATBOX the pipes shake over there, and rest at home");
-        check(!in[0] && in[1] && in[1] < 64 && !memcmp(&was.s, &c.hand.s, sizeof was.s) && !c.p[P_REACT] && was.waits == c.hand.waits, "the fuller one has one more sound, the thinner one keeps its low and its hats, and neither the take nor REACT is touched");
-        while (fabsf(tn_turned(&c)) < 0.3f || fabsf(tn_turned(&c)) > 0.6f) go(1);
+        check(!in[0] && in[1] && in[1] < 64 && most_in == 1 && !memcmp(&was.s, &c.hand.s, sizeof was.s) && !c.p[P_REACT] && was.waits == c.hand.waits, "the fuller one has one more sound, the thinner one keeps its low and its hats, and neither the take nor REACT is touched");
+        for (i = 0; i < 90 * bar && (fabsf(tn_turned(&c)) < 0.3f || fabsf(tn_turned(&c)) > 0.6f); i++) go(1);
         tn_do(&c, O_STAY, 1, 0);
         x = tn_turned(&c);
         for (i = 0; i < 60 * bar; i++) { go(1); held &= tn_turned(&c) == x; }
         check(held, "STAY holds it halfway");
         tn_do(&c, O_STAY, 0, 0);
-        while (tn_turned(&c) > -0.99f) go(1);
+        for (i = 0; i < 90 * bar && tn_turned(&c) > -0.99f; i++) go(1);
         tn_caught(&c, &was);
         for (l = i = 0; l < KL_N; l++) i += was.s[l].trim > c.hand.s[l].trim;
         check(i >= 3, "KEEP keeps the thinner one as thin as it is heard");
@@ -693,6 +695,38 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
         tn_do(&c, O_DIAL, P_MINDS, 0);
         go(4);
         check(tn_turned(&c) == 0.0f && tn_live(&c, P_REACT) == 0.0f, "turned off it is home at once");
+        for (ok = 1, s = 0; s < 4; s++) {    /* KEEP with PIPES up: at home the take sounds as it did over there. The dial does its part once, not twice */
+            float trim[KL_N], pipes = (float)(s & 1 ? 100 : 80);
+            uint32_t add[KL_N], own[KL_N] = { 0 };
+            fresh();
+            tn_do(&c, O_EVENT, EV_TAB, 0);
+            tn_do(&c, O_TAKE, 8, 0);
+            go(2 * bar);
+            tn_do(&c, O_DIAL, 2, (int)pipes);
+            tn_do(&c, O_DIAL, P_LINGER, 0);
+            tn_do(&c, O_DIAL, P_MINDS, 100);
+            for (i = 0; i < 90 * bar && (s & 2 ? tn_turned(&c) < 0.99f : tn_turned(&c) > -0.99f); i++) go(1);
+            go(4);
+            for (l = 0; l < KL_N; l++) for (i = 0; i < 16; i++) own[l] |= i < k_length(&K_PHRASE[tn_heard(&c, l)->phrase]) && k_is_hit(K_PHRASE[tn_heard(&c, l)->phrase].grid[i]) ? 1u << i : 0u;
+            for (l = 0; l < KL_N; l++) trim[l] = c.b.lane[l].how.trim, add[l] = c.b.lane[l].how.add & ~c.b.lane[l].how.cut;
+            tn_caught(&c, &was);
+            c.kept[8] = &was;                /* (as the app does it: the take is this one from now on) */
+            tn_do(&c, O_DIAL, P_MINDS, 0);
+            tn_do(&c, O_TAKE, 8, 0);
+            go(3 * bar);
+            for (l = 0; l < KL_N; l++)
+                if (tn_plays(&c, l) && (fabsf(c.b.lane[l].how.trim - trim[l]) > 0.02f || (((c.b.lane[l].how.add & ~c.b.lane[l].how.cut) ^ add[l]) & ~own[l])))
+                    ok = 0, printf("    %d, sound %d: %.2f %x heard, %.2f %x kept\n", s, l, (double)trim[l], add[l], (double)c.b.lane[l].how.trim, c.b.lane[l].how.add & ~c.b.lane[l].how.cut);
+        }
+        check(ok, "KEEP with PIPES up: the take sounds at home as it did over there");
+        fresh();                             /* DEPARTURES' first take opens with the low and one more: thinner, it keeps both */
+        tn_do(&c, O_EVENT, EV_TAB, 0);
+        tn_do(&c, O_TAKE, 32, 0);
+        tn_do(&c, O_DIAL, P_LINGER, 0);
+        tn_do(&c, O_DIAL, P_MINDS, 100);
+        for (ok = 1, i = 0; i < 90 * bar && tn_turned(&c) > -0.99f; i++) go(1);
+        for (l = 1; l < KL_N; l++) ok &= c.d[l].dial >= 0;
+        check(ok && tn_turned(&c) < -0.99f, "a station with two sounds keeps both of them");
     }
     {                                    /* every habit, REACT and WANDER thrown about fast, in every scene: nothing breaks, nothing runs away, OCT- finds what was there */
         uint32_t r = 7u;

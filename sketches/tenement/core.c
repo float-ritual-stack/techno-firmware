@@ -495,7 +495,7 @@ static int to_at(const tn_sound *s)
     return at;
 }
 
-int tn_field(const tn_sound *s, int f) { return f == F_TO ? to_at(s) : f == F_NAME ? lim(s->phrase - k_phrase_first(KL_N), 0, TN_NAMES - 1) : *field((tn_sound *)(uintptr_t)s, f); }
+int tn_field(const tn_sound *s, int f) { return f == F_TO ? to_at(s) : f == F_NAME ? lim(s->phrase - k_phrase_first(KL_N), 0, TN_NAMES - 1) : f == F_TRIM && s->trim < 0 ? 0 : *field((tn_sound *)(uintptr_t)s, f); }
 void tn_ends(const tn_sound *s, int f, int *lo, int *hi)
 {
     static const int16_t HI[F_N - K_PROPS] = { 2000, 2000, 6000, 100, TN_RATES - 1, 100, SH_N - 1, TO_N - 1, 100, 31, 32, 100, 100, 100, TN_NAMES - 1, 6, TN_HABITS - 1 };
@@ -1584,6 +1584,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         /* its pattern */
         less = fewer(crowd, l, busy);
         less = 1.0f - (1.0f - less) * (1.0f - 0.01f * (float)s->trim) * (1.0f - (l ? 0.72f : 0.5f) * (h[6] > 0.5f ? 1.0f : 0.0f));
+        less = less < 0.0f ? 0.0f : less;    /* (a kept one can have some to give back: tn_caught) */
         if (sea < 1.0f && (l == KL_DUST || l == KL_METAL))   /* column by column: the ones that come first are the last to go */
             less = 1.0f - (1.0f - less) * sea;
         n->how.trim = less;
@@ -1737,7 +1738,7 @@ static void swaps(sk_core *c)
             n += to[l] ? to[l] > 0 : c->d[l].on;
         m = c->many;
         if (!m && tn_mode(c) == M_TAB)
-            turned = 1, m = one_more(c);
+            turned = 1, m = one_more(c), n -= m < 0;   /* (as below: never down to one sound) */
         for (i = 0; m > 0 && i < 5; i++)
             if (!c->d[NEXT[i]].on && !to[NEXT[i]]) { to[NEXT[i]] = 1; m--; }
         for (i = 4 - turned; m < 0 && n > 1 && i >= 0; i--)

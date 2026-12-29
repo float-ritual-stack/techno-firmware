@@ -163,7 +163,7 @@ static void pack(small_take *t, const tn_take *f)
         o->attack = s->env.attack; o->hold = s->env.hold; o->fade = s->env.fade; o->floor = (uint8_t)s->env.floor;
         o->cut = (uint8_t)s->cut; o->phrase = (uint8_t)s->phrase;
         o->rate = (uint8_t)s->lfo.rate; o->depth = (uint8_t)s->lfo.depth; o->shape = (uint8_t)s->lfo.shape; o->to = (uint8_t)s->lfo.to;
-        o->level = (uint8_t)s->level; o->turn = (uint8_t)s->turn; o->loop = (uint8_t)s->loop; o->trim = (uint8_t)s->trim;
+        o->level = (uint8_t)s->level; o->turn = (uint8_t)s->turn; o->loop = (uint8_t)s->loop; o->trim = (uint8_t)(s->trim < 0 ? 100 + (3 - s->trim) / 4 : s->trim);   /* (101 on: under 0, in fours) */
         o->near = (uint8_t)s->near; o->late = (uint8_t)s->late; o->stuck = (uint8_t)(s->stuck | s->habit << 4);   /* (no habit in what was kept before there were any) */
     }
     t->bpm = f->bpm; t->key = (int8_t)f->key; t->swing = (int8_t)f->swing; t->room = (int8_t)f->room; t->echo = (int8_t)f->echo;
@@ -185,7 +185,7 @@ static void unpack(tn_take *f, const small_take *t)
         s->cut = (int16_t)within(o->cut, 0, K_CUTS - 1); s->phrase = (int16_t)within(o->phrase, 0, K_PHRASES - 1);
         s->lfo.rate = (int16_t)within(o->rate, 0, TN_RATES - 1); s->lfo.depth = o->depth;
         s->lfo.shape = (int16_t)within(o->shape, 0, SH_N - 1); s->lfo.to = (int16_t)within(o->to, 0, TO_N + K_PROPS - 1);
-        s->level = o->level; s->turn = o->turn; s->loop = o->loop; s->trim = o->trim;
+        s->level = o->level; s->turn = o->turn; s->loop = o->loop; s->trim = (int16_t)(o->trim > 100 ? 4 * (100 - o->trim) : o->trim);
         s->near = (int16_t)within(o->near, 0, 100); s->late = (int16_t)within(o->late, 0, 100); s->stuck = (int16_t)within(o->stuck & 15, 0, 6);
         s->habit = (int16_t)within(o->stuck >> 4, 0, TN_HABITS - 1);
     }
@@ -1279,7 +1279,8 @@ static void draw_line(void)              /* under the picture: what is being tur
     } else {
         cv_text(X0, 2, &FONT_T, one_sound(ui.page) && is_away(core.picked) ? "THIS SOUND WAITS.  TURN A DIAL: IT COMES IN" :
                 station() && ui.page == PG_NOO ? "SELECT: WHICH TRAIN   ITS KEY AGAIN: IT LEAVES" : TRY[ui.page][0], SAND);
-        cv_text(X0, 15, &FONT_T, station() && ui.page == PG_NOO ? "HOLD ITS KEY: SOLO   EDIT: ITS VOICE" : TRY[ui.page][1], SAND);
+        cv_text(X0, 15, &FONT_T, station() && ui.page == PG_NOO ? "HOLD ITS KEY: SOLO   EDIT: ITS VOICE" :
+                ui.page == PG_HAB2 && !stays() ? "LINGER: HOW LONG IT STAYS THERE" : TRY[ui.page][1], SAND);
     }
     cv_blit(0, Y_LINE);
 }

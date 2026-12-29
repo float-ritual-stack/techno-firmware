@@ -46,7 +46,7 @@ typedef struct {
     int16_t v[K_PROPS];
     tn_env env;
     tn_lfo lfo;
-    int16_t level, turn, loop, trim;     /* 70 is as it was made; 16ths; 16ths, 0 its own; % */
+    int16_t level, turn, loop, trim;     /* 70 is as it was made; 16ths; 16ths, 0 its own; %, and under 0 it gives back what the big dials take (tn_caught) */
     int16_t near, late, stuck;           /* a train (DEPARTURES): %, 100 is here; % of a 16th; 0 it moves, 1..6 on ever fewer letters */
     int16_t habit;                       /* TN_HABIT's: 0, as written */
     uint32_t add, off;                   /* steps put in and taken out by hand */
