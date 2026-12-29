@@ -39,6 +39,7 @@ const k_prop OC_GLOBAL[G_N] = {
     { "MOST", "LANES", 0, 5, 4, 0, "HOW MUCH IT EVER BUILDS UP TO, OVER THE FLOOR" },
     { "NERVE", "%", 0, 100, 50, 0, "0: IT ONLY TAKES OUT AND PUTS BACK. MORE: NEW SOUNDS, NEW PATTERNS, TIES" },
     { "FADE", "BARS", 0, 16, 2, 0, "HOW LONG A CHANGE TAKES, HIT BY HIT" },
+    { "HOW FULL", "", 0, 1, 0, 0, "LESS: FEW AT ONCE. AS BEFORE: THE OLD, FULLER WAY" },
     { "KNOCK", "%", -100, 100, 0, 0, "LEFT: SOFT, ROUND. RIGHT: A HARD KNOCK" },
     { "BODY", "%", -100, 100, 0, 0, "LEFT: A SMALL DRUM. RIGHT: A FAT GROWL" },
     { "DIRT", "%", -100, 100, 0, 0, "LEFT: DARK, CLEAN. RIGHT: DRIVEN, DUSTY" },
@@ -99,6 +100,10 @@ static const struct { uint8_t tempo; int8_t key; uint8_t swing, cut[OC_LANES], p
     { 128, 0, 51, { 0, 6, 0, 2, 0, 0 }, { 0, 8, 1, 1, 5, 4 }, 0x13 },
     { 122, -1, 53, { 3, 0, 4, 2, 4, 2 }, { 0, 0, 4, 1, 4, 0 }, 0x0F },
 };
+/* What each starts with since there is less: two or three, never two that sit in one place, and no two reels alike side by side. LOW BLOW
+ * was made of little: it is as it was */
+static const uint8_t LESS_IN[OC_REELS] = { 0x0B, 0x23, 0x07, 0x0B, 0x07, 0x0B, 0x13, 0x13, 0x0F };
+#define OC_BLOW 8
 static const struct { uint8_t reel; uint8_t id; int16_t v; } MORE[] = {
     { 0, OF(3, L_SEND), 80 }, { 0, OF(3, L_DAT), 2 }, { 0, OF(3, L_DEPTH), 45 }, { 0, OF(3, L_DBARS), 23 }, { 0, OF(4, L_ROOM), 110 }, { 0, OF(1, L_DAT), 2 }, { 0, OF(1, L_DEPTH), 22 }, { 0, OF(1, L_DBARS), 13 },
     { 0, OF(5, L_PUSH), 55 },
@@ -162,6 +167,8 @@ const char *oc_word(const sk_core *c, int id, int v)
     const k_prop *q;
     if (id == G_HEAD)
         return HEAD[v & 3];
+    if (id == G_FULL)
+        return v ? "AS BEFORE" : "LESS";
     if (id == G_MSHAPE)
         return SHAPE[v % D_NMOVE];
     if (id < G_N)
@@ -232,7 +239,7 @@ static void own_props(oc_state *s, int lane)   /* a new cut comes as it was made
         kick_new(s);
 }
 
-void oc_reel(oc_state *s, int reel)
+void oc_reel(oc_state *s, int reel, int full)
 {
     uint32_t i, l;
     reel = reel < 0 || reel >= OC_REELS ? 0 : reel;
@@ -254,12 +261,15 @@ void oc_reel(oc_state *s, int reel)
         s->add[l] = s->cut[l] = 0;
         own_props(s, (int)l);
     }
-    s->in = REEL[reel].in;
-    s->home = reel == 8 ? 1u << KL_LOW | 1u << KL_VOICE : 0u;
+    s->in = full ? REEL[reel].in : LESS_IN[reel];
+    s->home = reel == OC_BLOW ? 1u << KL_LOW | 1u << KL_VOICE : 0u;
     for (i = 0; i < sizeof MORE / sizeof MORE[0]; i++)
         if (MORE[i].reel == reel)
             s->v[MORE[i].id] = MORE[i].v;
-    if (reel == 8)
+    s->v[G_FULL] = (int16_t)(full != 0);
+    if (!full && s->v[G_MOST] > 3)
+        s->v[G_MOST] = 3;
+    if (reel == OC_BLOW)
         s->cut[KL_VOICE] = 0x15;         /* of FOUR IN A ROW the last one */
     kick_base(s);
 }
@@ -346,6 +356,9 @@ static void load(sk_core *c, const oc_state *s, float bars)
     settle(c);
 }
 
+/* HOW FULL at LESS. A reel that is about certain lanes (LOW BLOW) was made with little in it, and goes on as it was */
+static int less(const sk_core *c) { return !c->st.v[G_FULL] && !c->st.home; }
+
 #define GR_FIRST 56u                     /* bars until the first groove, and from the end of one to the next at least */
 #define GR_AGAIN 96u
 static void groove_over(sk_core *c)
@@ -369,6 +382,8 @@ void oc_load(sk_core *c, const oc_state *s)
     c->anchor_to = (c->g16 >> 4) + 48u;
     groove_over(c);
     c->gr_to = (c->g16 >> 4) + GR_FIRST;
+    if (less(c))
+        c->ed_bar = (c->g16 >> 4) + 4u * (uint32_t)c->st.v[G_OFTEN];
 }
 
 int oc_undo(sk_core *c)
@@ -455,7 +470,7 @@ void oc_set(sk_core *c, int id, int v)
         groove_over(c);
     if (id >= G_N)
         hand_on(c, (id - G_N) / L_N);
-    else if (id >= G_OFTEN && id <= G_NERVE)
+    else if ((id >= G_OFTEN && id <= G_NERVE) || (id == G_FULL && was != c->st.v[id]))
         told(c, id);
     else if (id <= G_FAR) {              /* it stands where it is put for four bars, then drifts off again in four more */
         c->mhand[id] = 8 * 16;
@@ -560,6 +575,9 @@ static const int16_t BED[K_PROPS] = { 0, 90, 60, 100, 90, 100, 34, 100 };
 static const uint8_t RUM[K_PROPS] = { 100, 105, 14, 30, 200, 82, 34, 100 };   /* THUMP's, all of it the drowned kick */
 #define OC_RUM 0.45f                     /* measured: at its loudest 3 dB under where THUMP has it, since there is a mix over it here */
 
+#ifndef OC_START_FULL
+#define OC_START_FULL 0                  /* 1: it wakes up as it did before there was less (to compare the two) */
+#endif
 void sk_init(sk_core *c, uint32_t seed, float *mem)
 {
     int l;
@@ -567,7 +585,7 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
     c->seed = seed;
     k_space_init(&c->sp, mem);
     k_lowroom_init(&c->low, mem + KR_SPACE_FLOATS);
-    oc_reel(&c->st, 0);
+    oc_reel(&c->st, 0, OC_START_FULL);
     for (l = 0; l < OC_LANES; l++) {
         c->lane[l].xf = 1.0f;
         c->lane[l].here = c->lane[l].here_to = c->st.in >> l & 1u ? 1.0f : 0.0f;
@@ -582,7 +600,7 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
     c->ed_on = 1;
     c->anchor = KL_LOW;
     c->anchor_to = 48u;
-    c->ed_bar = (uint32_t)c->st.v[G_OFTEN];
+    c->ed_bar = (uint32_t)c->st.v[G_OFTEN] * (less(c) ? 4u : 1u);   /* (it stands as it starts for a while) */
     c->gr_to = GR_FIRST;
     for (l = 0; l < K_PROPS; l++)
         c->bed_v[l] = (float)BED[l];
@@ -787,6 +805,9 @@ static void lane_step(sk_core *c, int l, uint32_t n, float off)
 /* --------------------------------------------------------------- the editor --- */
 static float roll(sk_core *c, uint32_t k) { return k_hash(c->ed_n, k, c->seed * 31u + 7u); }
 
+/* the lane that sits where l does: two hisses, or two things that ring, are one too many. 0: none */
+static int beside(int l) { return l == KL_DUST ? KL_AIR : l == KL_AIR ? KL_DUST : l == KL_VOICE ? KL_METAL : l == KL_METAL ? KL_VOICE : 0; }
+
 static int lanes_in(const sk_core *c)
 {
     int l, n = 0;
@@ -804,6 +825,8 @@ static int longest(sk_core *c, int in)
         float w = (float)(c->lane[l].since > 4000 ? 4000 : c->lane[l].since) * (0.5f + roll(c, 40u + (uint32_t)l));
         if ((int)(c->st.in >> l & 1u) != in || c->lane[l].hand || (in && (uint32_t)l == c->anchor))
             continue;
+        if (!in && less(c) && (c->st.in >> beside(l) & 1u) && beside(l) && (c->lane[beside(l)].hand || (uint32_t)beside(l) == c->anchor))
+            continue;                    /* its place is taken, by one that stays */
         if (hisses(oc_cut_of(c, l)))     /* it goes sooner than the others, and is longer away */
             w *= in ? 1.4f : 0.7f;
         if (in && (c->st.home >> l & 1u))
@@ -1037,16 +1060,16 @@ void oc_groove(sk_core *c, int on)
     groove_plan(c);
 }
 
-static void plan(sk_core *c)
+static void plan_any(sk_core *c)
 {
     int l, i, n = lanes_in(c), least = c->st.v[G_LEAST], most = c->st.v[G_MOST], want;
     float nerve = 0.01f * (float)c->st.v[G_NERVE], x, t, w[E_NKIND], sum = 0.0f;
-    int held;
+    int held, bare;
     uint32_t bar = c->g16 >> 4;
     oc_edit *e = &c->will;
     most = most < least ? least : most;
     /* how much it wants in: a tide of some 40 bars, and a longer one under it, so that no two are alike */
-    c->tide = 0.5f + 0.35f * p_sin(bar * 107374182u + 0x20000000u) + 0.15f * p_sin(bar * 39045157u);
+    c->tide = 0.5f + 0.35f * p_sin(bar * 107374182u + (less(c) ? 0xC8000000u : 0x20000000u)) + 0.15f * p_sin(bar * 39045157u);
     want = least + (int)(c->tide * (float)(most - least) + 0.5f);
     want = want < crowded(c) ? crowded(c) : want;
     c->ed_n++;
@@ -1069,7 +1092,13 @@ static void plan(sk_core *c)
             c->anchor = 0;               /* none, then: rather that than the same one all night */
         c->anchor_to = bar + 32u + (uint32_t)(16.0f * roll(c, 27u));
     }
-    if (nerve > 0.0f && lift(c, n, most))
+    if (less(c) && !(c->st.in >> KL_LOW & 1u) && !c->lane[KL_LOW].hand && c->lane[KL_LOW].since >= 16 * 16) {
+        e->op = E_IN;                    /* no wandering about for long with nothing underneath */
+        e->lane = KL_LOW;
+        return;
+    }
+    bare = less(c) && c->tide < 0.35f && (c->st.in >> KL_LOW & 1u);   /* low water: the kick and the LOW may stand alone for a while */
+    if (nerve > 0.0f && !bare && lift(c, n, most))
         return;
     for (l = KL_LOW; l < OC_LANES; l++)  /* what the reel is about is never long away */
         if ((c->st.home >> l & 1u) && !(c->st.in >> l & 1u) && !c->lane[l].hand) {
@@ -1100,7 +1129,7 @@ static void plan(sk_core *c)
         e->lane = (uint8_t)l;
         return;
     }
-    if (n > want && (l = longest(c, 1)) != 0 && (nerve <= 0.0f || over_floor(c, l, &i) >= OC_THIN)) {
+    if (n > want && (l = longest(c, 1)) != 0 && (nerve <= 0.0f || (bare && l != KL_LOW) || over_floor(c, l, &i) >= OC_THIN)) {
         e->op = E_OUT;
         e->lane = (uint8_t)l;
         return;
@@ -1136,6 +1165,13 @@ static void plan(sk_core *c)
     w[E_SHORT] = !loop_of(c, l) && !held ? 0.8f * nerve : 0.0f;
     w[E_LONG] = loop_of(c, l) ? 1.2f : 0.0f;
     w[E_HEAD] = nerve > 0.3f ? 0.35f * nerve : 0.0f;
+    if (less(c)) {                       /* what changes is mostly who plays. Everything a little trimmed is everything a little dull */
+        w[E_TRIM] *= 0.4f;
+        w[E_SHORT] *= 0.4f;
+        w[E_TIE] *= 0.5f;
+        w[E_SOUND] *= 0.6f;
+        w[E_PHRASE] *= 0.7f;
+    }
     w[c->did.op] *= 0.25f;
     for (i = 0; i < E_NKIND; i++)
         sum += w[i];
@@ -1181,6 +1217,34 @@ static void plan(sk_core *c)
     }
 }
 
+/* and where there is to be less, what comes takes the place of what sits there; at the top, that of the one that has been in longest */
+static void plan(sk_core *c)
+{
+    oc_edit *e = &c->will;
+    int to, but, l;
+    plan_any(c);
+    if (!less(c) || (e->op != E_IN && e->op != E_SWAP))
+        return;
+    to = e->op == E_IN ? e->lane : e->arg;
+    but = beside(to);
+    if (but && (c->st.in >> but & 1u)) {
+        if (c->lane[but].hand) {         /* a hand wants that one there */
+            e->op = E_NONE;
+            return;
+        }
+        l = but;
+    } else if (e->op == E_IN && !c->gr && lanes_in(c) >= c->st.v[G_MOST]) {
+        if (!(l = longest(c, 1)) && to != KL_LOW)
+            e->op = E_NONE;
+        if (!l)
+            return;
+    } else
+        return;
+    e->op = E_SWAP;
+    e->lane = (uint8_t)l;
+    e->arg = (int16_t)to;
+}
+
 /* nobody hears a lane change while it is out: it may come back another */
 static void bring(sk_core *c, int l, float bars)
 {
@@ -1193,6 +1257,11 @@ static void bring(sk_core *c, int l, float bars)
         set(c, b + L_HITS, 0, 0.0f);
         enter(c, l, 1, bars);
         return;
+    }
+    if (less(c)) {                       /* it has been away: it comes back whole, and mostly as itself */
+        nerve *= 0.6f;
+        set(c, b + L_HITS, 0, 0.0f);
+        set(c, b + L_LOOP, OC_WHOLE, 0.0f);
     }
     if (roll(c, 11u) < 0.75f * nerve)
         set(c, b + L_CUT, another(c, l, L_CUT), 0.0f);
@@ -1243,6 +1312,8 @@ static void edit(sk_core *c)
     c->ed_bar = (c->g16 >> 4) + ((uint32_t)c->st.v[G_OFTEN] * GAP[(int)(7.99f * roll(c, 14u))] + 3u) / 4u;
     if ((e.op == E_IN || e.op == E_SWAP) && lanes_in(c) >= 3)   /* now that it is together: twice as long, to be in it */
         c->ed_bar += (uint32_t)c->st.v[G_OFTEN];
+    if (less(c) && (e.op == E_IN || e.op == E_OUT || e.op == E_SWAP))   /* somebody came or went: time to notice */
+        c->ed_bar += (uint32_t)c->st.v[G_OFTEN];
     plan(c);
     if (c->gr)
         c->ed_bar = (c->g16 >> 4) + (c->gr == GR_DOWN ? 2u : c->gr == GR_UP ? 4u : 7u + (uint32_t)(5.0f * roll(c, 16u)));
@@ -1259,6 +1330,15 @@ static void told(sk_core *c, int id)
         v[G_LEAST] = v[G_MOST];
     if (id == G_LEAST && v[G_MOST] < v[G_LEAST])
         v[G_MOST] = v[G_LEAST];
+    if (id == G_FULL && v[id])
+        v[G_MOST] = v[G_MOST] == 3 ? 4 : v[G_MOST];
+    else if (id == G_FULL && !c->st.home) {
+        v[G_MOST] = v[G_MOST] > 3 ? 3 : v[G_MOST];
+        for (l = KL_AIR; l > KL_LOW; l--)   /* of two in one place the later one goes, now, so that the dial is heard */
+            if ((c->st.in >> l & 1u) && (c->st.in >> beside(l) & 1u))
+                enter(c, l, 0, 0.0f);
+        n = lanes_in(c);
+    }
     for (; n > v[G_MOST]; n--) {
         if (!(l = longest(c, 1)))
             for (l = OC_LANES - 1; !(c->st.in >> l & 1u); l--)
@@ -1509,6 +1589,8 @@ static void make(sk_core *c)
         less = l && c->mac[0] < 0.0f ? 1.0f + 0.4f * c->mac[0] : 1.0f;
         if (c->mac[3] > 0.0f)            /* what is far off is not loud */
             less *= 1.0f - (l ? 0.55f : 0.30f) * c->mac[3];
+        else if (l && !g[G_FULL] && !c->st.home)   /* with few of them there is little room to take away: what is close comes forward */
+            less *= 1.0f - 0.8f * c->mac[3];
         x = q->here;
         gain = 0.01f * (float)v[L_LEVEL] * less * p_sqrt(x);
         if ((c->mv & MV_ONLY) && l && l != c->solo)

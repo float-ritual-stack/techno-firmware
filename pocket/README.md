@@ -90,6 +90,12 @@ Each of the six sounds has a kind of picture of its own (`tenement/figures.js`),
 lets go by itself (`loose`). The page finds the core's orders by number (`DO`, `EV`, `S`): change `core.h`'s list and those follow by hand;
 `tests/tenement.mjs` fails when they don't.
 
+## ROSIN
+
+The way in is the crank. A finger that goes round clockwise turns it (16 clicks a turn), the other way drags it, and one that rests on the wheel holds it
+back. `Hold: flat out` keeps it at full speed. `Sound` has the pins on the rim and all 36 dials, with the firmware's own words. Dials, rim and cellar
+are kept by themselves. On a computer: scroll or the arrow keys to crank, space for flat out. Its test: `pocket/tests/rosin.mjs`.
+
 ## Another toy
 
 `NAME/web.c` (what the page may ask, and what it draws from), `NAME/worklet.js`, `NAME/index.html`. The way in should come from what that toy

@@ -36,6 +36,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "tempo", "BPM", "HOW FAST THE GROOVE IS.  LOOPS KEEP THEIR OWN SPEED", 70, 140, 116, 0, 0, 0, 0 },
     { "key", "ST", "ALL BUT THE KICK, HIGHER OR LOWER", -7, 7, 0, 0, 0, 0, 0 },
     { "groove", "", "WHICH SOUNDS AND PATTERNS PLAY UNDER THE PANES", 1, QT_GROOVES, 1, 0, 0, 0, 0 },
+    { "at.once", "", "HOW MANY PLAY OVER THE KICK.  5: ALL, AS IT USED TO BE", 1, 5, 3, 0, 0, 0, 0 },
 };
 
 const qt_speed QT_SPEED[QT_SPEEDS] = { { 1, 16 }, { 1, 8 }, { 1, 6 }, { 1, 4 }, { 1, 3 }, { 1, 2 }, { 2, 3 }, { 1, 1 }, { 3, 2 }, { 2, 1 }, { 3, 1 }, { 4, 1 }, { 8, 1 } };
@@ -124,6 +125,13 @@ static int prop_of(const sk_core *c, int p, int *lane, float *oct)
     }
 }
 
+int qt_lane(int p)
+{
+    if (p >= T_LKICK && p <= T_LAIR)
+        return p - T_LKICK;
+    return p < T_LTONE || p > T_KTUNE ? -1 : p <= T_LPUSH ? KL_LOW : p <= T_HTURN ? KL_DUST : p <= T_VTURN ? KL_VOICE : p <= T_PMANY ? KL_METAL : p == T_ATONE ? KL_AIR : KL_FLOOR;
+}
+
 static void apply(sk_core *c)            /* the values into the band */
 {
     static const float UP[KL_N] = { 0.88f, 0.95f, 2.3f, 1.9f, 2.8f, 1.2f };   /* what the panes move has to be heard to move: the small sounds come forward */
@@ -152,7 +160,7 @@ static void apply(sk_core *c)            /* the values into the band */
             b->lane[MANY[p][0]].how.turn = (int)(c->v[MANY[p][2]] + 0.5f);
     }
     for (l = 0; l < KL_N; l++)
-        b->lane[l].level = UP[l] * level_of(c->v[T_LKICK + l]);
+        b->lane[l].level = UP[l] * level_of(c->v[T_LKICK + l]) * c->rest.g[l];
     b->lid = lid_of(c->v[T_LID]);
     b->lid_q = 0.6f * p_exp2(0.03f * c->v[T_RING]);   /* .. 4.8 */
     b->room = 0.01f * c->v[T_ROOM];
@@ -365,6 +373,8 @@ static void whose(sk_core *c)            /* which panes have which values */
 static void turn(sk_core *c, int pane, int a, float by)
 {
     qt_pane *q = &c->p[pane];
+    if (by != 0.0f && qt_lane(q->what[a]) > 0)
+        k_rest_touch(&c->rest, qt_lane(q->what[a]));   /* a hand is on it: it is there */
     if (c->rec == 1) {
         c->rec_n = 0;
         c->touched = 0;
@@ -434,10 +444,20 @@ static void look(sk_core *c)             /* every QT_CTL samples */
     apply(c);
 }
 
+void qt_hand(sk_core *c, int pane)
+{
+    int a, l;
+    for (a = 0; a < 2; a++)
+        if (c->b.step && (l = qt_lane(c->p[pane & 3].what[a])) > 0)
+            k_rest_touch(&c->rest, l);
+}
+
 void qt_do(sk_core *c, int what, int a, int b)
 {
     qt_pane *q = &c->p[a & 3];
     int i;
+    if (what == Q_DICE || what == Q_HOLD || (what == Q_AT && b >= 0) || what == Q_WAY || what == Q_SIZE || what == Q_SMOOTH)
+        qt_hand(c, a);                   /* (not SPEED: the phone's page turns all four at once) */
     switch (what) {
     case Q_TURN: turn(c, a >> 1 & 3, a & 1, 0.01f * (float)b); break;
     case Q_REC:
@@ -499,6 +519,7 @@ void qt_do(sk_core *c, int what, int a, int b)
         q->what[a & 1] = (uint8_t)b;
         if (!q->loop)                    /* a still dot goes to where that value is: nothing jumps */
             q->hand[a & 1] = q->now[a & 1] = place(b, c->want[b]);
+        qt_hand(c, a >> 1);
         whose(c);
         break;
     case Q_FIT: c->fit = (uint8_t)(a != 0); break;
@@ -516,6 +537,7 @@ void qt_still(sk_core *c)
             c->p[i].hand[0] = c->p[i].now[0] = place(c->p[i].what[0], (float)SK_PAR[c->p[i].what[0]].def);
             c->p[i].hand[1] = c->p[i].now[1] = place(c->p[i].what[1], (float)SK_PAR[c->p[i].what[1]].def);
         }
+    c->want[T_MANY] = c->v[T_MANY] = 5.0f;   /* all of them there: each value is heard */
 }
 
 int qt_shows(const sk_core *c, int p, float v, const char **unit, int *dec)
@@ -553,6 +575,7 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
     int i, a;
     sk_zero(c, sizeof *c);
     k_band_init(&c->b, mem);
+    k_rest_init(&c->rest, KL_N, KL_LOW, 1u << KL_LOW | 1u << KL_DUST, seed);
     p_rng_seed(&c->dice, seed * 2654435761u);
     for (i = 0; i < 16; i++)
         p_rnd(&c->dice);
@@ -592,6 +615,8 @@ void sk_deep(sk_core *c, int p, int v)
     if (p < 0 || p >= SK_DEEP)
         return;
     v = v < SK_PAR[p].lo ? SK_PAR[p].lo : v > SK_PAR[p].hi ? SK_PAR[p].hi : v;
+    if (c->b.step && qt_lane(p) > 0 && (float)v != c->want[p])
+        k_rest_touch(&c->rest, qt_lane(p));
     c->want[p] = (float)v;
     for (i = 0; i < 2 * QT_PANES; i++)
         if (c->p[i / 2].what[i & 1] == p) {
@@ -613,6 +638,15 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
                 look(c);
             if (!c->stopped || c->gain > 0.001f) {
                 uint32_t was = c->b.step;
+                if (c->b.due < 1.0f && !(was & 15u)) {   /* a bar starts on this tick: who plays it */
+                    unsigned back = k_rest_bar(&c->rest, (int)c->v[T_MANY], 0u);
+                    int l;
+                    apply(c);
+                    for (l = 0; l < KL_N; l++)
+                        if (was && back >> l & 1u)
+                            c->b.lane[l].now = c->b.lane[l].level;
+                }
+                k_rest_run(&c->rest, (float)K_TICK * c->b.bpm / (P_SR * 240.0f));
                 k_band_tick(&c->b);
                 if (c->top && c->b.step != was && !(was & 15u)) {
                     int p;

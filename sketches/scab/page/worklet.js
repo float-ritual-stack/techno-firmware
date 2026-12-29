@@ -6,7 +6,7 @@ registerProcessor("scab", class extends AudioWorkletProcessor {
     this.ex = new WebAssembly.Instance(o.module, {}).exports;
     this.lr = this.ex.pg_init(o.seed);
     for (const [m, b] of o.bars) this.restore(m, b);
-    o.dials.forEach((v, p) => this.ex.pg_do(12, p, v));
+    o.dials.forEach((v, p) => this.ex.pg_put(p, v));
     this.wait = 0;
     this.gain = 0;
     this.up = 1;
@@ -18,7 +18,7 @@ registerProcessor("scab", class extends AudioWorkletProcessor {
     };
   }
   bytes(p, n) { return new Uint8Array(this.ex.memory.buffer, p, n).slice(); }
-  dials() { return Array.from(new Int16Array(this.ex.memory.buffer, this.ex.pg_dials(), 45)); }
+  dials() { return Array.from(new Int16Array(this.ex.memory.buffer, this.ex.pg_dials(), 46)); }
   restore(m, b) { new Uint8Array(this.ex.memory.buffer, this.ex.pg_bar(m), 100).set(b); this.ex.pg_restore(m); }
   text(p) { const b = new Uint8Array(this.ex.memory.buffer); let s = ""; while (b[p]) s += String.fromCharCode(b[p++]); return s; }
   process(_, [out]) {
@@ -34,7 +34,7 @@ registerProcessor("scab", class extends AudioWorkletProcessor {
     }
     if (--this.wait < 0) {
       this.wait = 9;                                  // some 34 times a second
-      this.port.postMessage({ state: new Int32Array(this.ex.memory.buffer, this.ex.pg_state(), 428).slice(), names: [0, 1, 2, 3].map((m) => this.text(this.ex.pg_name(m))) });
+      this.port.postMessage({ state: new Int32Array(this.ex.memory.buffer, this.ex.pg_state(), 433).slice(), names: [0, 1, 2, 3].map((m) => this.text(this.ex.pg_name(m))) });
     }
     return true;
   }

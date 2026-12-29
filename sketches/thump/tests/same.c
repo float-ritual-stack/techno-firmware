@@ -13,7 +13,7 @@ int main(void)
         float p[8];
         static kv_kick a;
         static kx_kick b;
-        k_env e = { 0, 0, 1.0f, 0.0f };
+        k_env e = { 0, 0, 1.0f, 0.0f, 0 };
         kx_vals v = { 0 };
         long t, n = 0, diff = 0;
         for (i = 0; i < 8; i++) p[i] = q[i];

@@ -5,14 +5,16 @@ expect sound 1
 expect full 1
 expect at 1
 expect lane 2
-expect in 4
+expect in 3
 expect TEMPO 122
-expect reach 78
+expect reach 80
 expect wide 0
 expect editor 1
 shot first.png
-# four bars on it has made its first cut, and goes on
-wait 8000
+# sixteen bars on it has made its first cut, and goes on
+wait 25000
+expect edits 0
+wait 9000
 expect edits 1
 wait 34000
 expect edits 3
@@ -176,6 +178,9 @@ shot page12.png
 turn SELECT 1
 wait 200
 shot page13.png
+turn SELECT 1
+wait 200
+shot page-full.png
 turn SELECT 1
 wait 200
 expect page 1
@@ -500,8 +505,8 @@ tap ENV
 wait 5000
 shot kick-more.png
 expect editor 0
-expect in 4
-expect lanes 15
+expect in 3
+expect lanes 11
 tapkey b10
 wait 500
 expect groove 1
@@ -559,5 +564,32 @@ turn K4 20
 wait 600
 shot smear-more.png
 wait 8000
+expect clips 0
+expect bad 0
+# HOW FULL IT GETS: the starts come with fewer sounds, or as they used to
+tap EDIT
+wait 200
+tap EDIT
+wait 200
+expect HOW_FULL 0
+turn K1 1
+wait 300
+expect HOW_FULL 1
+shot full-before.png
+tap SAVE
+wait 100
+tap SAVE
+wait 100
+tapkey w0
+wait 2500
+expect in 4
+expect lanes 15
+tap EDIT
+wait 200
+tap EDIT
+wait 200
+turn K1 -1
+wait 300
+expect HOW_FULL 0
 expect clips 0
 expect bad 0
