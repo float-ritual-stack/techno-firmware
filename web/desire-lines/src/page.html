@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0a1418">
+<title>Desire Lines</title>
+<style>
+@font-face { font-family: Sign; font-weight: 600; src: url(data:font/woff2;base64,@FONT@) format('woff2'); }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; background: #0a1418; color: #e2e9df; font: 600 16px/1.2 Sign, sans-serif; overflow: hidden; overscroll-behavior: none; }
+body { position: fixed; inset: 0; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+#ground { position: absolute; inset: 0; display: block; touch-action: none; }
+#hint { position: absolute; top: env(safe-area-inset-top, 0px); left: 12px; right: 12px; height: 38px; display: flex; align-items: center; justify-content: center; text-align: center; font-size: 17px; color: #b9c8c0; pointer-events: none; }
+#panel { position: absolute; left: 0; right: 0; bottom: 0; height: calc(118px + env(safe-area-inset-bottom, 0px)); padding: 6px 10px 0; }
+.side { max-width: 480px; margin: 0 auto; display: none; } .side.on { display: block; }
+.row { display: flex; gap: 7px; height: 48px; margin-bottom: 8px; }
+button, .row a { font: inherit; font-size: 17px; color: #e2e9df; background: #13242b; border: 1px solid #2a4650; border-radius: 7px; padding: 0 4px; flex: 1 1 0; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; cursor: pointer; touch-action: manipulation; white-space: nowrap; overflow: hidden; }
+button[aria-pressed=true] { background: #2c4d55; border-color: #6f9aa0; } button:active { background: #223d46; } button:disabled { opacity: .4; }
+.arrow { flex: 0 0 50px; } .arrow::before { content: ''; width: 10px; height: 10px; border: solid currentColor; border-width: 0 0 2.5px 2.5px; transform: translateX(2px) rotate(45deg); } .arrow.r::before { transform: translateX(-2px) rotate(225deg); }
+.what { flex: 1.5 1 0; display: flex; align-items: center; justify-content: center; font-size: 22px; white-space: nowrap; }
+.pm { flex: 0 0 44px; position: relative; } .pm::before, .pm.p::after { content: ''; position: absolute; width: 14px; height: 2.5px; background: currentColor; } .pm.p::after { transform: rotate(90deg); }
+label { flex: 1 1 0; min-width: 0; position: relative; height: 48px; font-size: 14px; color: #93aaa6; display: block; } label span { position: absolute; left: 2px; top: 0; }
+input[type=range] { -webkit-appearance: none; appearance: none; position: absolute; left: 0; bottom: 0; width: 100%; height: 34px; margin: 0; background: transparent; touch-action: none; cursor: pointer; color: var(--c, #a6e4c5); }
+input::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: #2a4650; } input::-moz-range-track { height: 6px; border-radius: 3px; background: #2a4650; }
+input::-webkit-slider-thumb { -webkit-appearance: none; width: 24px; height: 24px; border-radius: 50%; background: currentColor; margin-top: -9px; border: 0; } input::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: currentColor; border: 0; }
+@media (max-width: 350px) { button, .row a { font-size: 15px; } }
+:focus-visible { outline: 2px solid #a6e4c5; outline-offset: 2px; }
+#start { position: absolute; inset: 0; background: rgba(8, 16, 20, .72); border: 0; border-radius: 0; flex-direction: column; gap: 10px; color: #e2e9df; white-space: normal; padding: 20px; } #start b { font-size: 52px; line-height: 1; letter-spacing: -.01em; } #start i { font-style: normal; font-size: 19px; color: #b9c8c0; max-width: 300px; line-height: 1.35; } #start u { text-decoration: none; margin-top: 18px; font-size: 22px; color: #efa970; }
+</style>
+</head>
+<body>
+<canvas id="ground" role="img" aria-label="A dark map. Each road is a loop that something walks, and every corner it reaches is a hit. Draw roads and push their sides with a finger or a mouse."></canvas>
+<p id="hint" aria-live="polite"></p>
+<div id="panel">
+  <div class="side" id="all">
+    <div class="row"><button class="pm" id="slower" aria-label="Slower"></button><div class="what" id="bpm" style="flex:0 0 48px"></div><button class="pm p" id="faster" aria-label="Faster"></button><button id="map" style="flex:2 1 0" aria-label="Next map"><span id="mapname"></span></button></div>
+    <div class="row"><button id="wander" aria-pressed="true">Wander</button><button id="line">Line up</button><button class="undo">Undo</button><a href="../toys/">Toys</a></div>
+  </div>
+  <div class="side" id="one">
+    <div class="row"><button class="arrow" id="prev" aria-label="Sound before"></button><div class="what" id="sound"></div><button class="arrow r" id="next" aria-label="Next sound"></button><button id="mute" aria-pressed="false">Mute</button><button id="remove">Remove</button></div>
+    <div class="row"><label><span>Tone</span><input type="range" id="tone" min="0" max="1" step="0.01"></label><label><span>Tail</span><input type="range" id="tail" min="0" max="1" step="0.01"></label><label><span>Level</span><input type="range" id="level" min="0" max="1" step="0.01"></label></div>
+  </div>
+</div>
+<button id="start"><b>Desire Lines</b><i>Draw a road. Something walks it, and every corner is a hit.</i><u>Tap to start</u></button>
+<script>
+@SCRIPT@
+</script>
+</body>
+</html>
