@@ -382,3 +382,48 @@ wait 1500
 expect alone 0
 expect front 5
 expect clips 0
+# just the picture in COFFEE TABLE, and SELECT there: lf1m's own picture for the scene, and back; the page under it stays; SAVE keeps the choice.
+# (At the end: the lines above count on when things happen)
+press SEL
+tap HOME
+wait 100
+tap HOME
+wait 100
+tap HOME
+wait 100
+release SEL
+wait 200
+expect mode 1
+expect page 2
+expect scene 5
+press HOME
+wait 600
+release HOME
+wait 100
+expect bare 1
+expect drawn 0
+turn SELECT 1
+wait 100
+expect drawn 1
+expect bare 1
+expect page 2
+shot drawn.png
+turn SELECT 1
+wait 100
+expect drawn 0
+turn SELECT -1
+wait 100
+expect drawn 1
+expect looks 16
+tap HOME
+wait 300
+expect bare 0
+expect drawn 1
+shot drawn_win.png
+tap SAVE
+wait 300
+reboot
+wait 1500
+expect looks 16
+expect bad 0
+expect clips 0
