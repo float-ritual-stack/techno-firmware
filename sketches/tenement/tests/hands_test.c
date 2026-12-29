@@ -1,11 +1,12 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* The looper (hands.h), without ears.
- *   cc -O2 -std=c99 -DTN_HANDS -Isketches/common -Iparts -Isketches/tenement sketches/tenement/tests/hands_test.c sketches/tenement/core.c -lm -o build/hands_test && build/hands_test */
+ *   cc -O2 -std=c99 -DTN_ROOMY -Isketches/common -Iparts -Isketches/tenement sketches/tenement/tests/hands_test.c sketches/tenement/core.c -lm -o build/hands_test && build/hands_test */
 #include "core.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 static sk_core a, b;
+static hd_set before;                    /* the FM-1's one step back */
 static float ma[SK_MEM_FLOATS], mb[SK_MEM_FLOATS], out[2 * 4096];
 static int bad, checks;
 static float loudest;
@@ -151,6 +152,23 @@ int main(int argc, char **argv)     /* 1: all but the long mix at the end; 2: on
     /* full: it says so and stays whole */
     start(&a, ma, 0); for (k = 0; k < HD_LOOPS; k++) { hd_pick(&a, k); if (k) { to_bar(&a); on(&a, 256); } hd_bars(&a, 16); hd_set_to(&a, HS_REC, 1); for (i = 0; i < 12; i++) { hd_touch(&a, 1, i % 6, i < 6 ? F_LEVEL : F_TRIM); hd_move(&a, 1, 40.0f + (float)i); on(&a, six(&a)); hd_lift_off(&a, 1); } hd_set_to(&a, HS_REC, 0); }
     OK(a.hands.full, "full, and it doesn't say"); bars(&a, 4);
+
+    /* a knob: a finger that comes with the first detent and goes by itself; the FM-1's step back */
+    start(&a, ma, 0); a.hands.undo = &before; hd_bars(&a, 2); hd_set_to(&a, HS_REC, 1); bars(&a, 0.25f);
+    { int p = a.p[1], up = p > 50 ? -1 : 1, v; for (i = 0; i < 20; i++) { hd_knob(&a, HD_BIG, 1, up); on(&a, six(&a) / 2); }
+      OK(a.p[1] == p && near(a.dial[1], (float)(p + 20 * up)) < 1.0f && layers(&a, 0) == 1, "a knob: the dial %d, %d; heard %f; %d lines", p, a.p[1], a.dial[1], layers(&a, 0));
+      for (i = j = 0; i < HD_HANDS; i++) j += a.hands.hand[i].on != 0;
+      on(&a, 30000); for (i = k = 0; i < HD_HANDS; i++) k += a.hands.hand[i].on != 0; OK(j == 1 && k == 0, "%d fingers while it turned, %d after", j, k);
+      hd_set_to(&a, HS_REC, 0); bars(&a, 2.0f);
+      hd_ask(&a, HO_BACK, 1); OK(layers(&a, 0) == 0 && a.hands.marked == 2, "back: %d lines, %d", layers(&a, 0), a.hands.marked); bars(&a, 0.5f); OK(near(a.dial[1], (float)p) < 12.0f, "back, and it is heard: %f, %d", a.dial[1], p);
+      hd_ask(&a, HO_BACK, -1); OK(layers(&a, 0) == 1 && a.hands.marked == 1, "put back: %d lines", layers(&a, 0));
+      hd_ask(&a, HO_WIPE, -1); OK(layers(&a, 0) == 0, "emptied"); hd_ask(&a, HO_BACK, 1); OK(layers(&a, 0) == 1, "and back");
+      for (v = 0; !a.hands.s.layer[v].on; v++) { } hd_ask(&a, HO_REST, v); OK(a.hands.s.layer[v].rest, "it rests"); hd_ask(&a, HO_REST, v); hd_ask(&a, HO_LIFT, v); OK(a.hands.answer == 1 && layers(&a, 0) == 0 && layers(&a, 1) == 1, "lifted: %d", a.hands.answer);
+      /* a level that is not of the sound in hand, no loop on it: that one's, and the diary has it */
+      tn_do(&a, O_PICK, KL_VOICE, 0); i = a.hand.s[KL_VOICE].level; v = a.hand.s[KL_LOW].level; hd_knob(&a, KL_LOW, F_LEVEL, -9); OK(a.hand.s[KL_VOICE].level == i && a.hand.s[KL_LOW].level == v - 9, "a level: %d %d, %d %d", i, a.hand.s[KL_VOICE].level, v, a.hand.s[KL_LOW].level);
+      bars(&a, 0.5f); hd_ask(&a, HO_GRAB, 2); OK(a.hands.answer >= 0 && a.hand.s[KL_LOW].level == v, "caught: %d, %d %d", a.hands.answer, v, a.hand.s[KL_LOW].level); }
+    /* more knobs than fingers: none is lost, the stillest goes */
+    start(&a, ma, 0); hd_set_to(&a, HS_REC, 1); for (i = 0; i < 9; i++) { hd_knob(&a, i % 6, i < 6 ? F_LEVEL : F_TRIM, -3); on(&a, 1000); } OK(layers(&a, 0) == 9, "nine knobs: %d lines", layers(&a, 0));
 
 mix:
     if (part != 1)

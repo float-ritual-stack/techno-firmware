@@ -86,6 +86,8 @@ sketch-check:
 	@$(SKD)/tests/check.sh
 else
 sketch-check: $(SKB)/render $(SKB)/render-san
+	@if grep -nE '\((const +)?volatile[^()]*\* *\) *[^ &]' $(SKD)/*.[ch] sketches/common/*.h parts/*.h; then \
+	 echo "a cast to a volatile pointer: the device build refuses it (it may only be of an object's own address)"; exit 1; fi
 	@$(CC) -O2 -std=c99 -fno-stack-protector -fstack-usage $(SK_INC) -c $(SKD)/core.c -o $(SKB)/core.o
 	@if nm -u $(SKB)/core.o | grep -q .; then echo "core links something (no libm, no libc on the FM-1):"; nm -u $(SKB)/core.o; exit 1; \
 	 else echo "core links nothing: ok"; fi

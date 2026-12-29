@@ -6,7 +6,7 @@
 #define PH_EXPORT __attribute__((used, visibility("default")))
 #define OUT(n) PH_EXPORT n
 #define LOOPS_CORE core
-#include "loops.h"                       /* the looper for the hands (TN_HANDS): pg_* */
+#include "loops.h"                       /* the looper for the hands (sketches/tenement/hands.h): pg_* */
 
 #define ABOUT (60 + F_N)                 /* numbers about all of it (the last of them: the fields as they are heard), */
 #define EACH 57                          /* then these many a sound (the page's L names them; the page and its worklet ask for all three, ph_count), */
@@ -170,7 +170,7 @@ PH_EXPORT const float *ph_state(void)
     s[0] = core.state;
     s[1] = core.stopped;
     s[2] = core.picked;
-    s[3] = core.held;
+    s[3] = TN_HELD(&core);
     s[4] = core.mute;
     s[5] = core.alone;
     s[6] = (float)shown_step;
@@ -178,8 +178,6 @@ PH_EXPORT const float *ph_state(void)
     s[8] = core.hand.name;
     s[9] = core.had;
     s[10] = (float)core.was_n;
-    s[11] = core.looped;
-    s[12] = core.tape_speed;
     s[13] = core.b.bpm;
     s[14] = (float)(bits & 0xFFFFu);
     s[15] = (float)(bits >> 16);
@@ -187,7 +185,6 @@ PH_EXPORT const float *ph_state(void)
     s[17] = (float)k_length(&K_PHRASE[m->phrase]);
     for (i = 0; i < 4; i++) {
         s[18 + i] = core.dial[i];
-        s[22 + i] = core.tape_at[i];
         s[26 + i] = core.p[P_LEAN + i];
     }
     for (i = 0; i < 7; i++)
@@ -216,7 +213,6 @@ PH_EXPORT const float *ph_state(void)
         s[52 + i] = tn_live(&core, P_TEMPO + i);
     for (i = 0; i < F_N; i++)
         s[60 + i] = tn_field_live(&core, i);
-    s[47] = (float)(core.tape_n[0] + 3 * core.tape_n[1] + 7 * core.tape_n[2] + 11 * core.tape_n[3]);
     for (i = 0; i < KL_N; i++) {
         const tn_sound *h = tn_heard(&core, i);
         const tn_drift *d = &core.d[i];
@@ -256,7 +252,6 @@ PH_EXPORT const float *ph_state(void)
         o[54] = (float)h->turn;
         o[45] = (float)(i == 0 ? core.still : i == 1 ? core.again : i == 2 ? core.went : i == 3 ? tn_can_back(&core) : i == 4 ? core.p[P_MINDS] : tn_turned(&core));   /* (nobody's own: STAY, AGAIN, how far BACK, is there more; TWO MINDS, and where it is) */
     }
-    ph.st[ABOUT + 46] = core.goes_on;    /* (nobody's own either: the loops go on in every mode) */
     s += ABOUT + KL_N * EACH;
     for (i = 0; i < F_N; i++) {
         int lo, hi;

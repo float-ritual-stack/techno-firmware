@@ -1,7 +1,7 @@
 # HANDS, a looper inside TENEMENT
 
 https://bbs.floatbbs.net/tm/pocket/hands/ . TENEMENT's own sound core with a looper for the hands in it. It was made as a page by itself so the looper could be felt first.
-TENEMENT's phone page has it since 2026-12-29 (`pocket/tenement/loops.js`); its firmware is built without it (`TN_HANDS`) and plays what it played.
+TENEMENT's phone page has it since 2026-12-29 (`pocket/tenement/loops.js`); the FM-1 has a smaller one (below).
 
 Asked for by lf1m, 2026-12-29: loops that keep recording, "so you can use it as a looper to build up multiple changes"; in order or
 randomly; noodle dials and held keys too; "full screen/maximized loop view"; "should be easy to delete an automation/etc"; a mutate mode.
@@ -29,32 +29,37 @@ runs it, `build.sh` needs clang and wasm-ld and no Emscripten.
     node pocket/tests/hands.mjs URL [shots folder]           # touches, in a phone-sized browser; about a minute
     sketches/tenement/tests/hands_test.c                     # the looper without a page
 
-## On the FM-1: worked out, not built
+## On the FM-1
 
-Bytes, by the compiler's own sizes (32 bit). Free now, by the last device build (PR 70): 23,772 of RAM, 24,540 of pool over the 8 KB that must stay.
+The same looper with smaller tables (the pages are built with `-DTN_ROOMY`), in place of PERFORMANCE's old four loops.
 
-| | as on the page | cut for the FM-1 |
+| | on the pages | on the FM-1 |
 | --- | --- | --- |
-| dials recorded at once, in all loops | 72 | 40 |
+| things recorded, in all loops together | 72 | 40 |
 | bars of movement | 512 | 192 |
 | held presses | 192 | 96 |
-| Catch hands remembers | 1024 movements | 384 |
-| the looper | 41,168 | 17,360 |
-| one step of Undo | 21,560 | 9,144 |
+| what Catch last remembers | 1024 movements | 384 |
+| Undo | 16 steps, the page's own | one, there and back (in the pool) |
 
-It takes the place of PERFORMANCE's four dial loops (8,192), so the cut one with one step of Undo costs 18,312 more. In RAM alone that leaves about 5 KB; with the Undo
-copy in the pool, about 14 KB of RAM and 15 KB of pool. The page's size does not fit. Not measured: the CPU it takes, the room in flash for loops that are saved, a device build.
-
-| Button, in PERFORMANCE | Does |
+| Button | Does |
 | --- | --- |
-| REC | records, layer over layer; again: only plays. Held: Catch last |
-| OCT-, OCT+ | Undo; put it back |
-| the four knobs | the big dials, as now. NOODLE's pages record too while REC is lit |
-| the held keys | record too |
-| SEQ | the open loop, all 240 lines of the screen: its number and length on top, five rows under it. SELECT walks the rows, the white keys 1 to 8 pick a loop |
-| SEQ, no row chosen | knobs: BARS, SPEED, MUTATE, AFTER (Stay, In order, Wander). PRESET: Next, Under, Once |
-| SEQ, on a row | knobs: AMOUNT, SHIFT, SMOOTH, LOCK. ARP: lift it out. OCT- held: delete it |
-| hold SEQ, touch a dial or a key | Find |
-| SAVE, there | Keep |
+| REC, in PERFORMANCE, NOODLE and THE LOOP | records, layer over layer: the big dials, a sound's own dials, the levels, the held keys. Again: it only plays |
+| REC, held | catches the bars just played as a new loop, whether REC was lit or not |
+| OCT-, OCT+ | the loops as they were; put back (in PERFORMANCE and THE LOOP, and in NOODLE while REC is lit) |
+| SEQ, in PERFORMANCE | THE LOOP: all eight on top, the open one's lines under them. SEQ again: out. In NOODLE, SEQ twice |
+| SEQ, just after turning a dial that goes round | its own line, in any mode |
+| GLO, and again | all of them wait, or go round |
 
-Drawing stays the phone's: the FM-1 has no finger on the glass. There SEQ leaves PERFORMANCE for NOODLE today; from PERFORMANCE it would open the loop instead.
+On THE LOOP, SELECT walks down the lines; the first place is the loop itself.
+
+| | the loop itself | a line |
+| --- | --- | --- |
+| the four knobs | BARS, SPEED, MUTATE, AFTER (stays, in order, wanders) | AMOUNT, LATER, SMOOTH, LOCK |
+| white 1 to 8 | the loops. A ONCE loop's key, when it is open: it comes on the next bar | the same |
+| white 9, 10, 11 | goes round, UNDER, ONCE | the same |
+| white 12 | KEEP: this variation is the original now | it rests, or moves again |
+| white 13, 14, 15 | speed 1/4, 1/2, 1 | the same |
+| white 16 | empty the loop | delete the line |
+| ARP | | lift it out, into a loop of its own that comes ONCE |
+
+Not there: drawing (no finger on the glass), Erase, Every so many turns, how many rounds before the next, and loops kept while it is off.

@@ -11,7 +11,10 @@
  *                        HOLD one, in any mode: SOLO, and again: all back. In NOODLE a tap on the one in hand does it too, and then
  *                        the solo goes along with whichever sound is taken in hand
  *   WHITE KEYS           what the mode says: lights() and white()
- *   REC                  NOODLE, PERFORMANCE: the dials you turn go round.  OCT- takes back.  OCT+ the take as it came
+ *   REC                  NOODLE, PERFORMANCE: what your hands do to dials and held keys goes round (hands.h); again: it only plays. HOLD it: the last bars
+ *                        you played, caught as a loop.  OCT- takes back.  OCT+ puts back, or the take as it came
+ *   SEQ                  PERFORMANCE: the loop, open: a line for each thing you moved. SELECT picks one, the knobs and keys are about it. A dial that goes
+ *                        round, just turned: SEQ opens its line, in any mode. NOODLE: the pattern, and SEQ again the loop
  *                        GENERATIVE, COFFEE TABLE: STAY, nothing changes by itself.  HOLD it: AGAIN, the last 8 bars go round.  OCT- BACK, to how
  *                        it was before this, further each time.  OCT+ the other way; gone back nowhere: the take as it came (stays.h)
  *   ARP throws.  SAVE keeps what you hear
@@ -62,7 +65,7 @@ enum { S_HOME, S_EDIT, S_ENV, S_LFO, S_SEQ, S_SEL, S_FX, S_GLO, NSECT };
 static const char *const SECT[NSECT] = { "HOME", "EDIT", "ENV", "LFO", "SEQ", "SEL", "FX", "GLO" };
 static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_EDIT, B_ENV, B_LFO, B_SEQ, B_SEL, B_FX, B_GLO };
 typedef struct { uint8_t sect; const char *name; int16_t k[4]; } page_t;   /* -1: no dial */
-enum { PG_GEN, PG_TAB, PG_NOO, PG_PER, PG_VOICE, PG_VOICE2, PG_ENV, PG_LFO, PG_SEQ, PG_SEL, PG_SEL2, PG_MIX, PG_HAB, PG_HAB2, PG_FX, PG_GLO, PG_WAS, PG_KEYS, NPAGE };
+enum { PG_GEN, PG_TAB, PG_NOO, PG_PER, PG_VOICE, PG_VOICE2, PG_ENV, PG_LFO, PG_SEQ, PG_SEL, PG_SEL2, PG_MIX, PG_HAB, PG_HAB2, PG_FX, PG_GLO, PG_WAS, PG_KEYS, PG_LOOP, NPAGE };
 static const page_t PAGE[NPAGE] = {
     { S_HOME, "GENERATIVE", { P_LEAN, P_OFTEN, P_FULL, P_ROAM } },
     { S_HOME, "COFFEE TABLE", { P_BIG, P_BIG2, P_BIG3, P_BIG4 } },
@@ -82,6 +85,7 @@ static const page_t PAGE[NPAGE] = {
     { S_GLO, "TIME", { P_TEMPO, P_KEY, P_SWING, -1 } },
     { S_HOME, "WHERE IT HAS BEEN", { -1, -1, -1, -1 } },
     { S_HOME, "THE KEYS", { -1, -1, -1, -1 } },
+    { S_SEQ, "THE LOOP", { -1, -1, -1, -1 } },   /* (its knobs are its own: loop_turn) */
 };
 static const char *const LANE[KL_N] = { "KICK", "LOW", "DUST", "VOICE", "METAL", "AIR" };
 static const char *const LABEL[P_ALL] = { 0, 0, 0, 0, "LEAN", "OFTEN", "HOW MANY", "FROM", "SPACE", "WEIGHT", "DEPTH", 0, "WANDER", "LINGER", "TWO MINDS", "TEMPO", "KEY", "SWING", "ROOM", "ECHO", "LID", "RING",
@@ -96,7 +100,9 @@ static const char *const ROLE_LABEL[3] = { "TONE", "PUSH", "LENGTH" };
 static const char *const SHAPE[SH_N] = { "SINE", "FALLS", "RISES", "STEPS", "WANDERS", "SQUARE", "FLOODS" };
 static const char *const RATE[TN_RATES] = { "1/16", "1/8", "3/16", "1 BEAT", "3/8", "HALF", "1 BAR", "2 BARS", "4 BARS", "8 BARS", "26 BARS", "34 BARS", "40 BARS", "56 BARS" };
 static const char *const FROM[3] = { "NOWHERE", "THIS SCENE", "ANYWHERE" };
-static const char *const SPEEDS[3] = { "1/4", "1/2", "1X" };
+static const char *const SPEEDS[4] = { "1/4", "1/2", "1X", "2X" };
+static const char *const NUM[8] = { "1", "2", "3", "4", "5", "6", "7", "8" };
+static const char *const HELD_BY[HG_N] = { "KICK KEYS", "STUTTER", "LID DOWN", "WASH", "BONES", "THROW" };
 static const tn_big *big(int i) { return &TN_BIG[core.hand.name / TN_TAKES][i]; }   /* a big dial, as the scene that plays has it */
 
 #define X0 8
@@ -131,7 +137,12 @@ static struct {
     struct { int id, who, set, at, a, b; float lo, hi; } way[4];   /* the dials on this page: where each is now and how far it has been moved, 0..135 */
     uint32_t way_at, ways_at;
     int ways;
+    int row;                             /* on THE LOOP: which of its lines SELECT is on, a layer + 1; 0: the loop itself */
+    uint8_t said, full;                  /* what the looper answered last, and has been told */
 } ui;
+#ifndef TN_ROOMY
+static hd_set loops_before PLAT_POOL;    /* one step back for the loops */
+#endif
 
 static int other_picture(void);
 static int32_t since(uint32_t t) { return (int32_t)(plat_ms() - t); }
@@ -215,6 +226,9 @@ void app_init(void)
     const int size = plat_store_size(OBJ_SETTINGS), old = size == (int)(sizeof set - sizeof set.more);
     int i, ok = (old || size == (int)sizeof set) && plat_store_load(OBJ_SETTINGS, &set, (uint32_t)size) == size && set.magic == SET_MAGIC;
     sk_init(&core, 1u, sk_mem);
+#ifndef TN_ROOMY
+    core.hands.undo = &loops_before;
+#endif
     if (!ok) {
         sk_zero(&set, sizeof set);
         return;
@@ -367,6 +381,41 @@ static void ends(int id, int *lo, int *hi)
     *lo = SK_PAR[id].lo;
     *hi = SK_PAR[id].hi;
 }
+/* a dial as the looper knows it: its sound * 64 + its field; one of the big four: HD_BIG * 64 + which. -1: no loop has it */
+static int hand_of(int id)
+{
+    return id < 0 || id == D_FIELD + F_STUCK ? -1 : id <= P_BIG4 ? HD_BIG * 64 + id : id >= D_FIELD ? core.picked * 64 + id - D_FIELD : id >= P_LEVEL ? (id - P_LEVEL) * 64 + F_LEVEL : -1;
+}
+static int hand_on(int id)               /* which of the looper's hands is on it, or -1 */
+{
+    int i, h = hand_of(id);
+    for (i = 0; i < HD_HANDS && h >= 0; i++)
+        if (core.hands.hand[i].on == 2 && core.hands.hand[i].over && core.hands.hand[i].lane == h >> 6 && core.hands.hand[i].f == (h & 63))
+            return i;
+    return -1;
+}
+static int taped(int id) { int h = hand_of(id); return h >= 0 && (core.hands.rec || hd_looped(&core, h >> 6, h & 63)); }
+static int dial_now(int id) { int i = hand_on(id); return i < 0 ? dial(id) : (int)(core.hands.hand[i].v + (core.hands.hand[i].v < 0.0f ? -0.5f : 0.5f)); }   /* (under a hand that a loop knows, the dial itself stands where it stood) */
+static int dial_heard(int id)            /* and with what the loops do to it */
+{
+    tn_sound own;
+    int h = hand_of(id);
+    if (hand_on(id) >= 0 || !taped(id))
+        return dial_now(id);
+    if (id <= P_BIG4)
+        return (int)(core.dial[id] + 0.5f);
+    hd_heard(&core, h >> 6, &own);
+    return tn_field(&own, h & 63);
+}
+static int loop_has(int l)               /* so many lines */
+{
+    int i, n = 0;
+    for (i = 0; i < HD_LAYERS; i++)
+        n += core.hands.s.layer[i].on && core.hands.s.layer[i].loop == l;
+    return n;
+}
+static int loops_any(void) { int l, n = 0; for (l = 0; l < HD_LOOPS; l++) n += loop_has(l); return n; }
+
 static const char *label(int id) { return id <= P_BIG4 ? big(id)->name : id == P_REACT ? TN_REACT[core.hand.name / TN_TAKES].name : id < D_FIELD ? LABEL[id] : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->label : FLABEL[id - D_FIELD - K_PROPS]; }
 static const char *says(int id) { return id <= P_BIG4 ? big(id)->say : id == P_REACT ? TN_REACT[core.hand.name / TN_TAKES].say : id == P_LINGER && ui.page == PG_HAB2 ? "HOW LONG IT STAYS HERE, AND OVER THERE" : id == D_FIELD + F_HABIT ? TN_HABIT[within(mine()->habit, 0, TN_HABITS - 1)].say : id < D_FIELD ? SK_PAR[id].say : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->say : FSAY[id - D_FIELD - K_PROPS]; }
 
@@ -508,22 +557,162 @@ static void turn(int id, int32_t e)
         return;
     }
     ends(id, &lo, &hi);
-    was = dial(id);
+    was = dial_heard(id);
     v = was + steps(e, lo, hi);
     if (hi - lo > 700 && was > 100)      /* a wide one goes by its own size: a step is as much to hear low down as high up */
         v = was + (v - was) * (was / 24 + 4) / ((hi - lo) / 90 + 4);
     v = v == was ? was + (e > 0 ? 1 : -1) : v;
     ui.edge = v < lo || v > hi;
     v = within(v, lo, hi);
-    if (id < D_FIELD) {
-        if (tn_round(&core, id)) {       /* the whole round goes up or down */
-            ui.edge = 0;
-            ask(O_SHIFT, id, (int)e * 2);
-        } else
-            ask(O_DIAL, id, v);
-    } else
+    if (hand_of(id) >= 0)                /* the looper's, from where it is heard; with no loop on it, the dial itself (and the looper's diary: REC held catches it) */
+        ask(O_HAND, hand_of(id), v - was);
+    else if (id < D_FIELD)
+        ask(O_DIAL, id, v);
+    else
         ask(O_FIELD, id - D_FIELD, v);
     turned(id);
+}
+
+/* ---------------------------------------------------------------- the loop --- */
+static const uint8_t LONG[8] = { 1, 2, 3, 4, 6, 8, 12, 16 };
+static const char *const KIND[3] = { "GOES ROUND", "UNDER", "ONCE" }, *const AFTER[3] = { "STAYS", "IN ORDER", "WANDERS" };
+static const hd_loop *loop_open(void) { return &core.hands.s.loop[core.hands.s.cur]; }
+static int row_is(void)                  /* the layer SELECT is on, or -1: the loop itself */
+{
+    int y = ui.row - 1;
+    return y >= 0 && y < HD_LAYERS && core.hands.s.layer[y].on && core.hands.s.layer[y].loop == core.hands.s.cur ? y : -1;
+}
+static int loop_places(int y) { return y >= 0 && core.hands.s.layer[y].lane == HD_KEY ? hd_period(&core, core.hands.s.cur) : HD_PT * loop_open()->bars; }
+static const char *const LOOP_KNOB[2][4] = { { "BARS", "SPEED", "MUTATE", "AFTER" }, { "AMOUNT", "LATER", "SMOOTH", "LOCK" } };
+static const char *loop_says(int k)
+{
+    static const char *const SAY[2][4] = {
+        { "HOW LONG IT IS.  SHORTER: THE REST IS KEPT", "HOW FAST ITS DIALS GO ROUND", "HOW FREELY IT IS PLAYED AGAIN", "THEN: THIS ONE, THE NEXT, OR ANY" },
+        { "HOW FAR IT GOES.  UNDER 0: UPSIDE DOWN", "IT COMES SO MANY 16THS LATER", "ROUNDS ITS CORNERS OFF", "MUTATE LEAVES THIS ONE ALONE" } };
+    return SAY[row_is() >= 0][k];
+}
+static char *loop_value(char *b, int k, float *at)   /* what a knob of THE LOOP is at, in words, and 0..1 */
+{
+    const hd_loop *o = loop_open();
+    int y = row_is(), i;
+    const hd_layer *z = &core.hands.s.layer[y < 0 ? 0 : y];
+    if (y < 0) switch (k) {
+        case 0: *at = (float)(o->bars - 1) / 15.0f; return put_s(put_n(b, o->bars, 0), o->bars == 1 ? " BAR" : " BARS");
+        case 1: *at = (float)o->speed / 3.0f; return put_s(b, SPEEDS[o->speed & 3]);
+        case 2: *at = 0.01f * (float)o->mutate; return o->mutate ? put_s(put_n(b, o->mutate, 0), "%") : put_s(b, "OFF");
+        default: *at = 0.5f * (float)core.hands.s.chain; return put_s(b, AFTER[within(core.hands.s.chain, 0, 2)]);
+    }
+    if (z->lane == HD_KEY && (k == 0 || k == 2)) { *at = 0.0f; return put_s(b, "-"); }
+    i = loop_places(y);
+    switch (k) {
+    case 0: *at = (float)(z->amount + 100) / 250.0f; return put_s(put_n(b, z->amount, 0), "%");
+    case 1: *at = 0.5f + 0.5f * (float)z->shift / (float)i; return put_n(b, 5 * z->shift, 1);
+    case 2: *at = (float)z->smooth / 32.0f; return z->smooth ? put_n(b, z->smooth, 0) : put_s(b, "OFF");
+    default: *at = z->lock ? 1.0f : 0.0f; return put_s(b, z->lock ? "ON" : "OFF");
+    }
+}
+static void loop_turn(int k, int32_t e)
+{
+    const hd_loop *o = loop_open();
+    const int y = row_is(), by = e > 0 ? 1 : -1;
+    int i;
+    ui.turned = k;                       /* (on this page: which knob) */
+    ui.turned_at = plat_ms();
+    ui.redraw = 1;
+    ui.edge = 0;
+    if (y < 0) {
+        if (k == 0) {
+            for (i = 0; i < 7 && LONG[i] < o->bars; i++) { }
+            ask(O_LOOP, HO_BARS, LONG[within(i + by, 0, 7)]);
+        } else if (k == 1)
+            ask(O_LOOP_SET, HS_SPEED, within(o->speed + by, 0, 3));
+        else if (k == 2)
+            ask(O_LOOP_SET, HS_MUTATE, within(o->mutate + steps(e, 0, 100), 0, 100));
+        else
+            ask(O_LOOP_SET, HS_CHAIN, within(core.hands.s.chain + by, 0, 2));
+        return;
+    }
+    if (core.hands.s.layer[y].lane == HD_KEY && (k == 0 || k == 2)) {
+        note("A HELD KEY IS DOWN OR IT IS NOT", "");
+        return;
+    }
+    i = k == 0 ? within(core.hands.s.layer[y].amount + steps(e, -100, 150), -100, 150) : k == 1 ? core.hands.s.layer[y].shift + 2 * (int)e :
+        k == 2 ? within(core.hands.s.layer[y].smooth + (int)e, 0, 32) : by > 0;
+    ask(O_LOOP_EDIT, y * 8 + (k == 0 ? HE_AMOUNT : k == 1 ? HE_SHIFT : k == 2 ? HE_SMOOTH : HE_LOCK), i);
+}
+static void loop_row(int by)             /* SELECT: the loop itself, and down through its lines */
+{
+    int y = row_is(), i = y;
+    do {
+        i += by;
+        if (i < -1) i = HD_LAYERS - 1;
+        if (i >= HD_LAYERS) i = -1;
+    } while (i >= 0 && !(core.hands.s.layer[i].on && core.hands.s.layer[i].loop == core.hands.s.cur));
+    ui.row = i + 1;
+    ui.turned = -1;
+    ui.redraw = 1;
+    if (y < 0 && i < 0)
+        note("NOTHING IN IT YET.  REC, AND TURN A DIAL", "");
+}
+static char *row_name(char *b, int y)
+{
+    const hd_layer *z = &core.hands.s.layer[y];
+    const int f = hd_target(&core, y);
+    if (z->lane == HD_KEY)
+        return put_s(b, HELD_BY[z->f % HG_N]);
+    if (z->lane == HD_BIG)
+        return put_s(b, big(z->f & 3)->name);
+    b = put_s(put_s(b, LANE[z->lane % KL_N]), " ");
+    return put_s(b, f < 0 ? "(ASLEEP)" : f < K_PROPS ? tn_prop(tn_heard(&core, z->lane % KL_N), f)->label : FLABEL[f - K_PROPS]);
+}
+static void loop_key(int k)              /* a white key on THE LOOP */
+{
+    const int y = row_is(), cur = core.hands.s.cur;
+    ui.redraw = 1;
+    if (k < 8) {
+        if (k == cur && loop_open()->kind == HL_ONCE) {
+            ask(O_LOOP, HO_FIRE, k);
+            note("IT COMES ON THE NEXT BAR", "");
+        } else {
+            ask(O_LOOP, HO_PICK, k);
+            ui.row = 0;
+            note("LOOP ", NUM[k]);
+        }
+    } else if (k < 11) {
+        static const char *const WHAT[3] = { "NEXT: IT TAKES ITS TURN GOING ROUND", "UNDER: IT GOES ROUND BELOW THE OTHERS", "ONCE: IT COMES WHEN YOU PRESS ITS KEY" };
+        ask(O_LOOP_SET, HS_KIND, k - 8);
+        note(WHAT[k - 8], "");
+    } else if (k == 11) {
+        if (y >= 0) {
+            note(core.hands.s.layer[y].rest ? "IT MOVES AGAIN" : "THIS ONE RESTS", "");
+            ask(O_LOOP, HO_REST, y);
+        } else {
+            ask(O_LOOP, HO_KEEP, 0);
+            note(loop_open()->mutate ? "KEPT: IT IS WRITTEN AS YOU HEARD IT" : "MUTATE IS OFF: IT IS AS WRITTEN", "");
+        }
+    } else if (k < 15) {
+        ask(O_LOOP_SET, HS_SPEED, k - 12);
+        note("THIS LOOP GOES AT ", SPEEDS[k - 12]);
+    } else {
+        ask(O_LOOP, HO_WIPE, y);
+        note(y >= 0 ? "GONE.  OCT- BRINGS IT BACK" : "EMPTY.  OCT- BRINGS IT BACK", "");
+        ui.row = 0;
+    }
+}
+static void loop_told(void)              /* what the looper made of it, a moment later */
+{
+    const hd_state *h = &core.hands;
+    if (h->full && !ui.full)
+        note("NO ROOM LEFT: EMPTY A LOOP FIRST", "");
+    ui.full = h->full;
+    if (h->said == ui.said)
+        return;
+    ui.said = h->said;
+    ui.redraw = 1;
+    if (h->what == HO_GRAB && !h->full)
+        note(h->answer < 0 ? "NOTHING TO CATCH: TURN SOMETHING FIRST" : "CAUGHT, AND GOING ROUND.  LOOP ", h->answer < 0 ? "" : NUM[h->answer & 7]);
+    if (h->what == HO_LIFT && !h->full)
+        note(h->answer < 0 ? "NO EMPTY LOOP TO PUT IT IN" : "LIFTED OUT: IT COMES ONCE.  LOOP ", h->answer < 0 ? "" : NUM[h->answer & 7]);
 }
 
 static void take(int name)
@@ -710,7 +899,7 @@ static void save_key(int down)
     }
 }
 
-static int stays(void) { return tn_mode(&core) <= M_TAB; }   /* the modes that go on by themselves: there REC and the OCTs hold on to what you hear */
+static int stays(void) { return tn_mode(&core) <= M_TAB && ui.page != PG_LOOP && !core.hands.rec; }   /* the modes that go on by themselves: there REC and the OCTs hold on to what you hear */
 
 static void still(void)
 {
@@ -722,6 +911,17 @@ static void rec_key(int down)
 {
     if (!ui.rec_at)
         return;
+    if (!stays()) {                      /* it records, or no longer; held: what was just played, whether it did or not */
+        if (!down) {
+            ui.rec_at = 0;
+            ask(O_LOOP_SET, HS_REC, !core.hands.rec);
+            note(core.hands.rec ? "IT GOES ROUND.  SEQ: WHAT IS IN IT" : "REC: WHAT YOU TURN AND HOLD GOES ROUND", "");
+        } else if (since(ui.rec_at) > 500) {
+            ui.rec_at = 0;
+            ask(O_LOOP, HO_GRAB, loop_open()->bars);
+        }
+        return;
+    }
     if (!down) {
         ui.rec_at = 0;
         if (core.again) {
@@ -754,6 +954,16 @@ static void button(int b)
             ui.home_at = plat_ms() | 1u; /* (a tap or a hold: home_key) */
         break;
     case B_EDIT: case B_ENV: case B_LFO: case B_SEQ:
+        if (b == B_SEQ && ui.page == PG_LOOP && m != M_NOO) {
+            go(m);
+            break;
+        }
+        if (b == B_SEQ && ui.page != PG_LOOP && (m == M_PER || ui.page == PG_SEQ || (ui.turned >= 0 && taped(ui.turned)))) {
+            on = hand_of(ui.turned);
+            ui.row = on < 0 ? 0 : 1 + hd_layer_of(&core, on >> 6, on & 63);
+            go(PG_LOOP);
+            break;
+        }
         if (m != M_NOO) {
             event(EV_NOO);
             ui.stay = 1;
@@ -762,11 +972,11 @@ static void button(int b)
         break;
     case B_FX: go(PG_FX); break;
     case B_GLO:
-        on = ui.page == PG_GLO ? !core.goes_on : -1;
+        on = ui.page == PG_GLO ? core.hands.s.wait != 0 : -1;
         go(PG_GLO);
         if (on >= 0) {
-            ask(O_GO_ON, on, 0);
-            note(on ? "LOOPS GO ON IN EVERY MODE" : "LOOPS WAIT IN PERFORMANCE", "");
+            ask(O_LOOP_SET, HS_WAIT, !on);
+            note(on ? "LOOPS GO ROUND" : "LOOPS WAIT", "");
         }
         break;
     case B_PLAY:
@@ -774,13 +984,7 @@ static void button(int b)
         note(core.stopped ? "PLAYING" : "STOPPED", "");
         break;
     case B_REC:
-        if (stays()) {
-            ui.rec_at = plat_ms() | 1u;  /* (a tap or a hold: rec_key) */
-            break;
-        }
-        event(EV_REC);
-        if (m != M_PER)
-            note("PERFORMANCE: TURN A DIAL, THEN REC", "");
+        ui.rec_at = plat_ms() | 1u;      /* (a tap or a hold: rec_key) */
         break;
     case B_OCTDN:
         if (stays()) {
@@ -789,7 +993,12 @@ static void button(int b)
                 note("BACK, AND IT STAYS.  OCT+: FORWARD", "");
             } else
                 note(core.went ? "THAT IS AS FAR BACK AS IT GOES" : "NOTHING TO GO BACK TO YET", "");
-        } else if (!core.had)
+        } else if (core.hands.marked == 1 && (m == M_PER || ui.page == PG_LOOP || core.hands.rec)) {
+            ask(O_LOOP, HO_BACK, 1);
+            note("THE LOOPS AS THEY WERE.  OCT+: PUT BACK", "");
+        } else if (ui.page == PG_LOOP)
+            note("NOTHING TO UNDO", "");
+        else if (!core.had)
             note("NOTHING TO UNDO", "");
         else {
             ask(O_UNDO, 0, 0);
@@ -802,11 +1011,21 @@ static void button(int b)
             note(core.went > 2 ? "ONE FORWARD" : "WHERE YOU WERE", "");
             break;
         }
+        if (core.hands.marked == 2 && (m == M_PER || ui.page == PG_LOOP || core.hands.rec)) {
+            ask(O_LOOP, HO_BACK, -1);
+            note("PUT BACK.  OCT-: UNDO", "");
+            break;
+        }
         ask(O_TAKE, core.hand.name, 1);
         note(stays() ? "THE TAKE AS IT CAME.  OCT-: BACK" : "THE TAKE AS IT CAME.  OCT-: UNDO", "");
         break;
     case B_ARP:
-        if (m == M_NOO) {
+        if (ui.page == PG_LOOP) {
+            if (row_is() >= 0)
+                ask(O_LOOP, HO_LIFT, row_is());
+            else
+                note("SELECT A LINE: ARP LIFTS IT OUT", "");
+        } else if (m == M_NOO) {
             ask(O_THROW, 0, 0);
             note(LANE[core.picked], ": THROWN.  OCT- TAKES IT BACK");
         } else {
@@ -835,7 +1054,7 @@ static void home_key(int down)
             go(m);
     } else if (since(ui.home_at) > 400) {
         ui.home_at = 0;
-        if (ui.page >= PG_WAS)           /* (pages of words: nothing on the knobs) */
+        if (ui.page >= PG_WAS)           /* (pages of words, and THE LOOP: nothing on the knobs) */
             go(m);
         ui.bare = 1;
         app_say("JUST THE PICTURE.", "HOME ENDS IT");
@@ -853,6 +1072,10 @@ static void white(int k, int down)
         if (ui.held[k])
             ask(O_HOLD, ui.held[k] - 1, 0);
         ui.held[k] = 0;
+        return;
+    }
+    if (ui.page == PG_LOOP) {
+        loop_key(k);
         return;
     }
     if (m == M_NOO) {
@@ -874,11 +1097,11 @@ static void white(int k, int down)
             if (ui.page != PG_PER)
                 note(TN_HOLD[k], "");
         } else if (k < 15) {
-            ask(O_SPEED, k - 12, 0);
-            note("THE LOOPS GO AT ", SPEEDS[k - 12]);
+            ask(O_LOOP_SET, HS_SPEED, k - 12);
+            note("THE LOOP GOES AT ", SPEEDS[k - 12]);
         } else {
-            ask(O_LOOSE, 0, 0);
-            note("LOOPS GONE, THE DIALS STAY", "");
+            ask(O_LOOP, HO_WIPE, -1);
+            note("THE LOOP IS EMPTY.  OCT- BRINGS IT BACK", "");
         }
         return;
     }
@@ -967,16 +1190,20 @@ static const uint8_t BTN_AT[14] = { B_SEL, B_HOME, B_EDIT, B_ENV, B_LFO, B_SEQ, 
 static const char *const BTN_IS[14] = { "SEL", "HOME", "EDIT", "ENV", "LFO", "SEQ", "FX", "GLO", "PLAY", "REC", "OCT-", "OCT+", "ARP", "SAVE" };
 static const char *btn_says(int i)
 {
-    static const char *const SAYS[14] = { "LEVELS", "SCREEN", "VOICE", "SHAPE", "MOVES", "STEPS", "ROOM", "TIME", "STOP", "LOOP", "UNDO", "FRESH", "THROW", "KEEP" };
+    static const char *const SAYS[14] = { "LEVELS", "SCREEN", "VOICE", "SHAPE", "MOVES", "STEPS", "ROOM", "TIME", "STOP", "RECORD", "UNDO", "FRESH", "THROW", "KEEP" };
     if (BTN_AT[i] == B_HOME && !ui.bare && (ui.page == tn_mode(&core) || plat_buttons() >> B_SEL & 1u))
         return "MODE";                   /* (from home it goes to the next one) */
     if (BTN_AT[i] == B_GLO && !ui.bare && ui.page == PG_GLO)
-        return "LOOPS";                  /* (once more: they go on in every mode, or wait in PERFORMANCE) */
+        return core.hands.s.wait ? "LOOPS ON" : "LOOPS OFF";   /* (once more) */
+    if (BTN_AT[i] == B_SEQ && ui.page != PG_LOOP && (tn_mode(&core) == M_PER || ui.page == PG_SEQ || (ui.turned >= 0 && taped(ui.turned))))
+        return "LOOP";
+    if (BTN_AT[i] == B_ARP && ui.page == PG_LOOP)
+        return "LIFT";
     if (stays() && BTN_AT[i] == B_REC)
         return core.again ? "GO ON" : core.still ? "LET GO" : "STAY";
     if (stays() && (BTN_AT[i] == B_OCTDN || (BTN_AT[i] == B_OCTUP && core.went)))
         return BTN_AT[i] == B_OCTDN ? "BACK" : "AHEAD";
-    return BTN_AT[i] == B_PLAY && core.stopped ? "START" : BTN_AT[i] == B_REC && TN_STATE[core.state].moves & MV_TAPE ? "ROUND" : SAYS[i];
+    return BTN_AT[i] == B_PLAY && core.stopped ? "START" : BTN_AT[i] == B_REC && core.hands.rec ? "DONE" : SAYS[i];
 }
 
 #ifdef PLAT_WEB
@@ -990,8 +1217,11 @@ static char *put_white(char *b, int k)   /* two lines on a key: what it does now
 {
     static const char *const GEN[4] = { "CHANGE|NOW", "STAY|SO", "AS THE|TAKE", "GO|AWAY" };
     static const char *const HOLD[8] = { "NO|KICK", "ONLY|KICK", "LID|DOWN", "WASH", "STUT|TER", "STUTTER|4", "BONES", "THROW" };
-    static const char *const LOOP[4] = { "LOOPS|1/4", "LOOPS|1/2", "LOOPS|1X", "LOOPS|GONE" };
+    static const char *const LOOP[4] = { "LOOP|1/4", "LOOP|1/2", "LOOP|1X", "EMPTY|LOOP" };
+    static const char *const OPEN[8] = { "GO|ROUND", "UNDER", "ONCE", "KEEP|IT", "SPEED|1/4", "SPEED|1/2", "SPEED|1X", "EMPTY|IT" };
     int m = tn_mode(&core), scene = coming() / TN_TAKES;
+    if (ui.page == PG_LOOP)
+        return k < 8 ? put_s(put_s(b, "LOOP|"), NUM[k]) : put_s(b, k == 11 && row_is() >= 0 ? "REST" : k == 15 && row_is() >= 0 ? "DELETE|LINE" : OPEN[k - 8]);
     if (m == M_NOO)
         return ui.page == PG_SEQ ? put_n(put_s(b, "STEP|"), k + 1, 0) : put_s(b, "PLAY");
     if (k >= 8 && k < 12)
@@ -1025,7 +1255,7 @@ const char *web_labels(void)
     for (i = 0; i < 14; i++)
         if (BTN_AT[i] != B_PLAY)         /* (PLAY STOP says so itself) */
             b = put_s(put_s(put_who(b, 'b', BTN_AT[i], 1), btn_says(i)), "\n");
-    b = put_s(put_who(b, 'e', EN_SELECT, 1), plat_buttons() >> B_SEL & 1u ? "MODE\n" : m == M_NOO ? "WHICH SOUND\n" : "PAGE\n");
+    b = put_s(put_who(b, 'e', EN_SELECT, 1), plat_buttons() >> B_SEL & 1u ? "MODE\n" : ui.page == PG_LOOP ? "WHICH LINE\n" : m == M_NOO ? "WHICH SOUND\n" : "PAGE\n");
     b = put_who(b, 'e', EN_ALGO, 1);
     b = own ? put_s(put_s(b, "PRESET: "), preset_name(t, ui.page)) : put_s(put_s(b, "TAKE: "), tn_take_name(coming()));
     b = put_who(put_s(b, "\n"), 'e', EN_PRESET, 1);
@@ -1036,7 +1266,11 @@ const char *web_labels(void)
         int id = id_of(ui.page, i);
         b = put_who(b, 'e', EN_K1 + i, 1);
         if (id >= 0)
-            b = put_value(put_s(put_s(b, label(id)), ": "), id, dial(id));
+            b = put_value(put_s(put_s(b, label(id)), ": "), id, dial_now(id));
+        else if (ui.page == PG_LOOP) {
+            float at;
+            b = loop_value(put_s(put_s(b, LOOP_KNOB[row_is() >= 0][i]), ": "), i, &at);
+        }
         *b++ = '\n';
     }
     *b = 0;
@@ -1051,13 +1285,16 @@ static void lights(void)
     int k, m = tn_mode(&core), s = shown_step, now = coming();
     if (core.stopped ? blink : s >= 0 && s % 4 == 0)
         lit |= 1u << B_PLAY;
-    if (TN_STATE[core.state].moves & MV_TAPE && (core.touched || blink))
+    if (core.hands.rec)
         lit |= 1u << B_REC;
-    if (m <= M_TAB && (core.again ? blink : core.still))
+    if (stays() && (core.again ? blink : core.still))
         lit |= 1u << B_REC;
     for (k = 0; k < 16; k++) {
         int on = 0;
-        if (m == M_NOO) {
+        if (ui.page == PG_LOOP) {
+            const hd_loop *o = loop_open();
+            on = k < 8 ? (core.hands.s.cur == k ? blink || !loop_has(k) : loop_has(k) != 0) : k < 11 ? o->kind == k - 8 : k == 11 ? row_is() >= 0 && core.hands.s.layer[row_is()].rest : k < 15 && o->speed == k - 12;
+        } else if (m == M_NOO) {
             if (ui.page == PG_SEQ) {
                 const tn_sound *q = mine();
                 k_how how = { 0, 0, 0.0f, q->off, q->add };
@@ -1068,7 +1305,7 @@ static void lights(void)
         } else if (k >= 8 && k < 12)
             on = (now & 3) == k - 8 && (core.land < 0 || blink);
         else if (m == M_PER)
-            on = k < 8 ? core.held >> k & 1 : k < 15 ? core.tape_speed == k - 12 && core.looped : 0;
+            on = k < 8 ? TN_HELD(&core) >> k & 1 : k < 15 ? loop_open()->speed == k - 12 && loop_has(core.hands.s.cur) : 0;
         else
             on = (k == 13 && m == M_GEN && core.still) || (k < 8 && (now / 4 == k || (k == 7 && now / 4 > 7 && plat_ms() / 125u & 1u)));   /* (the ninth scene: the eighth key, winking) */
         if (on)
@@ -1100,8 +1337,12 @@ static void input(void)
         app_say(TN_MODE[m], "");
     }
     for (k = 0; k < 4; k++)
-        if ((e = plat_enc(EN_K1 + k)) != 0)
-            turn(id_of(ui.page, k), e);
+        if ((e = plat_enc(EN_K1 + k)) != 0) {
+            if (ui.page == PG_LOOP)
+                loop_turn(k, e);
+            else
+                turn(id_of(ui.page, k), e);
+        }
     if (hit >> B_SEL & 1u)               /* (first: another button in the same look counts it as held) */
         button(B_SEL);
     for (k = 0; k < NB; k++)
@@ -1129,6 +1370,8 @@ static void input(void)
             ui.used = 1;
             mode_by(by);
         } else if (ui.bare && ui.page == PG_TAB && m == M_TAB && other_picture()) {
+        } else if (ui.page == PG_LOOP) {
+            loop_row(by);
         } else if (m == M_NOO) {
             pick((core.picked + by + KL_N) % KL_N);
             if (!one_sound(ui.page))
@@ -1209,11 +1452,13 @@ static void draw_head(void)
         if (m <= M_TAB && core.went && !core.again)
             put_n(put_s(t, "BACK "), core.went - 1, 0);
         s = m > M_TAB ? q->name : core.again ? "AGAIN" : core.went ? t : core.still ? "STAYS" : q->name;
-        cv_text(X0 + x + 7, 3, &FONT_T, s, q->moves & MV_TAPE ? RED : hue(m, 100));
+        cv_text(X0 + x + 7, 3, &FONT_T, s, hue(m, 100));
         x += X0 + 7 + text_w(&FONT_T, s);
-        s = core.goes_on ? "LOOPS" : "LOOPS WAIT";
-        if (core.looped && m != M_PER && x + 8 + text_w(&FONT_T, s) < 199)   /* what PERFORMANCE left going round */
-            cv_text(198 - text_w(&FONT_T, s), 3, &FONT_T, s, core.goes_on ? hue(M_PER, 100) : SAND);
+        s = core.hands.s.wait ? "LOOPS WAIT" : "LOOPS";
+        if (core.hands.rec)
+            s = "REC";
+        if ((core.hands.rec || loops_any()) && x + 8 + text_w(&FONT_T, s) < 199)   /* there are some: they go round in every mode */
+            cv_text(198 - text_w(&FONT_T, s), 3, &FONT_T, s, core.hands.rec ? RED : core.hands.s.wait ? SAND : hue(M_PER, 100));
         s = t;
     } else {
         x = text_w(&FONT_XS, SECT[g->sect]) + 8;
@@ -1226,6 +1471,8 @@ static void draw_head(void)
             s = t;
         }
         cv_text(X0 + x + 13 + text_w(&FONT_XS, g->name), 2, &FONT_T, s, SAND);
+        if (core.hands.rec)
+            cv_text(198 - text_w(&FONT_T, "REC"), 3, &FONT_T, "REC", RED);
     }
     for (i = 0; i < M_N; i++)            /* four squares: which of the modes it is */
         cv_rect(203 + 8 * i, 5, 6, 6, i == m ? hue(i, 100) : hue(i, 28));
@@ -1272,13 +1519,13 @@ static void draw_line(void)              /* under the picture: what is being tur
         { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" },
         { "PRESET: SHORT OR LONG   ALGO: WHICH", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: WHAT IT MOVES   ALGO: HOW", "SAVE: MAKE THIS ONE OF YOURS" },
         { "KEYS: STEPS ON AND OFF", "PRESET: WHOSE PATTERNS   ALGO: WHICH" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: THE OTHER TWO" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: WHAT ELSE THERE IS" }, { "THE ONE YOU TURN COMES TO THE FRONT", "PLAYING BY ITSELF, IT MOVES ON, SLOWLY" }, { "ALL OFF AS IT COMES.  THE PICTURE: HOW FAR", "HABIT IS THE PICKED SOUND'S.  NOODLE PICKS" }, { "IT DRIFTS TO THE ONE, HOME, TO THE OTHER", "LINGER: HOW LONG IT STAYS.  REC: STAY HERE" },
-        { "THE KICK STAYS OUTSIDE THE LID", "" }, { "", "GLO AGAIN: LOOPS WAIT IN PERFORMANCE" }, { "", "" }, { "", "" } };
+        { "THE KICK STAYS OUTSIDE THE LID", "" }, { "", "GLO AGAIN: THE LOOPS WAIT" }, { "", "" }, { "", "" }, { "", "" } };
     char t[72];
     int id = ui.turned;
     cv_begin(240, Y_DIAL - Y_LINE, GROUND);
     if (id >= 0) {
         const char *s = 0;
-        put_value(put_s(put_s(t, label(id)), "  "), id, dial(id));
+        put_value(put_s(put_s(t, label(id)), "  "), id, dial_heard(id));
         if (core.stopped)
             s = "STOPPED.  PLAY STARTS IT";
         else if (id >= D_FIELD ? core.mute >> core.picked & 1 || (core.alone && core.alone != core.picked + 1) : id >= P_LEVEL && core.mute >> (id - P_LEVEL) & 1)
@@ -1287,6 +1534,8 @@ static void draw_line(void)              /* under the picture: what is being tur
             s = "NOT HEARD: ITS LEVEL IS AT NOTHING";
         else if (ui.edge)
             s = "THAT IS AS FAR AS IT GOES";
+        else if (hand_on(id) >= 0)
+            s = core.hands.rec ? "RECORDED.  SEQ: ITS LINE" : "YOURS WHILE YOU TURN IT.  SEQ: ITS LINE";
         else if ((id == P_SPACE || id == P_DEPTH) && !small_ones())
             s = "HEARD ONCE MORE THAN KICK AND LOW PLAYS";
         else if ((id == P_WANDER || id == P_REACT || id == P_MINDS) && !small_ones())
@@ -1302,7 +1551,7 @@ static void draw_line(void)              /* under the picture: what is being tur
                 station() && ui.page == PG_NOO ? "SELECT: WHICH TRAIN   ITS KEY AGAIN: IT LEAVES" : TRY[ui.page][0], SAND);
         cv_text(X0, 15, &FONT_T, station() && ui.page == PG_NOO ? "HOLD ITS KEY: SOLO   EDIT: ITS VOICE" :
                 ui.page == PG_HAB2 && !stays() ? "LINGER: HOW LONG IT STAYS THERE" :
-                ui.page == PG_GLO && !core.goes_on ? "GLO AGAIN: LOOPS GO ON IN EVERY MODE" : TRY[ui.page][1], SAND);
+                ui.page == PG_GLO && core.hands.s.wait ? "GLO AGAIN: THE LOOPS GO ROUND" : TRY[ui.page][1], SAND);
     }
     cv_blit(0, Y_LINE);
 }
@@ -1356,38 +1605,42 @@ static int look_ways(void)               /* 1: it is time to draw them again */
     return 1;
 }
 
+static void one_dial(int k, const char *s, const char *t, int at, int hot, uint16_t c)   /* its name, where it is, 0..135, and in words */
+{
+    int i, r;
+    int32_t cx = 30 + 60 * k;
+    cv_text(cx - text_w(&FONT_T, s) / 2, 0, &FONT_T, s, hot ? PALE : SAND);
+    for (i = 0; i <= 135; i++)
+        for (r = 20; r <= 26; r++)
+            dial_dot(cx, 28, i, r, 1, i <= at ? (hot ? PALE : c) : RIM);
+    for (r = 6; r <= 21; r++)
+        dial_dot(cx, 28, at, r, 2, PALE);
+    cv_text(within(cx - text_w(&FONT_T, t) / 2, 1, 239 - text_w(&FONT_T, t)), 48, &FONT_T, t, PALE);
+}
+
 static void draw_dials(void)
 {
     char t[48];
-    int k, i, r, m = tn_mode(&core);
+    int k, i, m = tn_mode(&core);
     cv_begin(240, 240 - Y_DIAL, GROUND);
     for (k = 0; k < 4; k++) {
-        int id = id_of(ui.page, k), hot, at, v, lo, hi;
-        const char *s;
+        int id = id_of(ui.page, k), v, lo, hi;
         int32_t cx = 30 + 60 * k;
         if (id < 0)
             continue;
-        hot = ui.turned == id;
-        v = dial(id);
+        v = dial_now(id);
         ends(id, &lo, &hi);
-        at = (int)(135.0f * p_clamp((float)(v - lo) / (float)(hi - lo), 0.0f, 1.0f) + 0.5f);
-        s = PAGE[ui.page].k[k] >= D_ROLE && !a_train() ? ROLE_LABEL[PAGE[ui.page].k[k] - D_ROLE] : label(id);
-        cv_text(cx - text_w(&FONT_T, s) / 2, 0, &FONT_T, s, hot ? PALE : SAND);
-        for (i = 0; i <= 135; i++)
-            for (r = 20; r <= 26; r++)
-                dial_dot(cx, 28, i, r, 1, i <= at ? (hot ? PALE : hue(m, 100)) : RIM);
-        for (r = 6; r <= 21; r++)
-            dial_dot(cx, 28, at, r, 2, PALE);
+        if (id == D_FIELD + F_NAME)      /* (its row says it, and the line over the dial) */
+            put_n(put_s(put_n(t, v + 1, 0), "/"), TN_NAMES, 0);
+        else
+            put_value(t, id, v);
+        one_dial(k, PAGE[ui.page].k[k] >= D_ROLE && !a_train() ? ROLE_LABEL[PAGE[ui.page].k[k] - D_ROLE] : label(id), t,
+                 (int)(135.0f * p_clamp((float)(v - lo) / (float)(hi - lo), 0.0f, 1.0f) + 0.5f), ui.turned == id, hand_on(id) >= 0 && core.hands.rec ? RED : hue(m, 100));
         if (ui.way[k].id == id && ui.way[k].a >= 0) {
             for (i = ui.way[k].a; i <= ui.way[k].b; i++)
                 dial_dot(cx, 28, i, 31, 1, WARN);
             dial_dot(cx, 28, ui.way[k].at, 24, 5, WARN);
         }
-        if (id == D_FIELD + F_NAME)      /* (its row says it, and the line over the dial) */
-            put_n(put_s(put_n(t, v + 1, 0), "/"), TN_NAMES, 0);
-        else
-            put_value(t, id, v);
-        cv_text(within(cx - text_w(&FONT_T, t) / 2, 1, 239 - text_w(&FONT_T, t)), 48, &FONT_T, t, PALE);
     }
     cv_blit(0, Y_DIAL);
 }
@@ -1559,19 +1812,17 @@ static void draw_per(void)
     cv_begin(240, 240 - Y_PIC, GROUND);
     for (p = 0; p < 2; p++) {
         int32_t x = 2 + 120 * p, y = 0, w = 116, h = 104, ix = x + 6, iy = y + 16, iw = w - 13, ih = h - 34, cx, cy, px = 0, py = 0;
-        int a = 2 * p, b = a + 1, n = core.tape_n[a] > core.tape_n[b] ? core.tape_n[a] : core.tape_n[b], round = core.looped >> a & 3;
-        int live = TN_STATE[core.state].moves & MV_TAPE && core.touched >> a & 3;
+        int a = 2 * p, b = a + 1, ya = hd_layer_of(&core, HD_BIG, a), yb = hd_layer_of(&core, HD_BIG, b), n = HD_PT * loop_open()->bars;
+        int round = tn_round(&core, a) | tn_round(&core, b) << 1, live = core.hands.rec && (hand_on(a) >= 0 || hand_on(b) >= 0);
         cv_rect(x, y, w, h, FAINT);
         cv_rect(x, y, w, 1, live ? RED : round ? hue(M_PER, 100) : RIM);
         cv_rect(ix + iw / 2, iy, 1, ih + 1, RGB(60, 54, 64));
         cv_rect(ix, iy + ih / 2, iw, 1, RGB(60, 54, 64));
-        if (round && n > 1)
-            for (i = 0; i < 80; i++) {   /* the way it goes round: a loop on one of the two is a line across the other */
-                float at = (float)i / 79.0f, xv = core.dial[a], yv = core.dial[b];
-                if (core.looped >> a & 1)
-                    xv = p_clamp((float)core.tape[a][(int)(at * (float)(core.tape_n[a] - 1))] + core.tape_off[a], 0.0f, 100.0f);
-                if (core.looped >> b & 1)
-                    yv = p_clamp((float)core.tape[b][(int)(at * (float)(core.tape_n[b] - 1))] + core.tape_off[b], 0.0f, 100.0f);
+        if (round && (ya >= 0 || yb >= 0))
+            for (i = 0; i < 80; i++) {   /* the way the open loop takes them: one on one of the two is a line across the other */
+                const int at = i * (n - 1) / 79;
+                float xv = p_clamp((float)core.p[a] + core.sway[a] + (ya < 0 ? 0.0f : 100.0f * hd_line_at(&core, ya, at)), 0.0f, 100.0f);
+                float yv = p_clamp((float)core.p[b] + core.sway[b] + (yb < 0 ? 0.0f : 100.0f * hd_line_at(&core, yb, at)), 0.0f, 100.0f);
                 cx = ix + (int32_t)(0.01f * xv * (float)iw);
                 cy = iy + ih - (int32_t)(0.01f * yv * (float)ih);
                 if (i)
@@ -1588,28 +1839,32 @@ static void draw_per(void)
         put_n(put_s(put_n(t, (int32_t)(core.dial[a] + 0.5f), 0), "  "), (int32_t)(core.dial[b] + 0.5f), 0);
         cv_text(x + 6, y + h - 15, &FONT_T, t, PALE);
         if (live)
-            put_s(put_n(put_s(t, "REC "), (int32_t)core.reel_n * (int32_t)(TN_CTL * TN_POINT) / 4410, 1), " S");
+            put_s(t, "REC");
         else if (round)
-            put_s(put_n(t, (int32_t)core.tape_bars[core.looped >> a & 1 ? a : b], 0), " BARS");
+            put_s(put_n(t, loop_open()->bars, 0), loop_open()->bars == 1 ? " BAR" : " BARS");
         else
             t[0] = 0;
         cv_text(x + w - 6 - text_w(&FONT_T, t), y + h - 15, &FONT_T, t, live ? RED : hue(M_PER, 100));
     }
+    if (core.hands.rec || loop_has(core.hands.s.cur)) {   /* how far round the open one is */
+        cv_rect(2, 106, 236, 2, FAINT);
+        cv_rect(2, 106, (int32_t)(236.0f * core.hands.play[core.hands.s.cur].at / (float)(HD_PT * loop_open()->bars)), 2, core.hands.rec ? RED : hue(M_PER, 100));
+    }
     for (i = 0; i < TN_HOLDS; i++) {
         int32_t x = 2 + 59 * (i & 3), y = 110 + 27 * (i >> 2);
-        int on = core.held >> i & 1;
+        int on = TN_HELD(&core) >> i & 1;
         cv_rect(x, y, 57, 24, on ? hue(M_PER, 100) : FAINT);
-        cv_text(x + 3, y + 1, &FONT_T, (const char *const[]){ "1", "2", "3", "4", "5", "6", "7", "8" }[i], on ? GROUND : hue(M_PER, 100));
+        cv_text(x + 3, y + 1, &FONT_T, NUM[i], on ? GROUND : hue(M_PER, 100));
         cv_text(x + 3, y + 11, &FONT_T, TN_HOLD[i], on ? GROUND : PALE);
     }
-    for (i = 0; i < TN_HOLDS && !(core.held >> i & 1); i++) { }
+    for (i = 0; i < TN_HOLDS && !(TN_HELD(&core) >> i & 1); i++) { }
     if (i < TN_HOLDS)
         cv_text(X0, 168, &FONT_T, TN_HOLD_SAY[i], PALE);
     else if (ui.turned >= 0 && ui.turned < 4)
         cv_text(X0, 168, &FONT_T, says(ui.turned), PALE);
     else
         cv_text(X0, 168, &FONT_T, TN_STATE[core.state].say, hue(M_PER, 100));
-    cv_text(X0, 184, &FONT_T, "9-12 TAKES   13-15 LOOP SPEED   16 NO LOOPS", SAND);
+    cv_text(X0, 184, &FONT_T, "SEQ: THE LOOP   13-15 ITS SPEED   16 EMPTY", SAND);
     cv_blit(0, Y_PIC);
 }
 
@@ -1803,13 +2058,98 @@ static void draw_was(void)               /* the machine's own diary: every state
     cv_blit(0, Y_PIC);
 }
 
+/* THE LOOP: all eight on top, the open one's lines under them, and what the knobs do to the one SELECT is on */
+#define ROWS 5
+static void draw_loop(void)
+{
+    const hd_state *h = &core.hands;
+    const hd_loop *o = loop_open();
+    const int cur = h->s.cur, y = row_is(), n = loop_has(cur);
+    int i, k, l, j = 0, first = 0, at = -1;
+    char t[48];
+    cv_begin(240, Y_DIAL - Y_PIC, GROUND);
+    for (l = 0; l < HD_LOOPS; l++) {
+        const int32_t x = 4 + 29 * l;
+        const int has = loop_has(l), goes = has && hd_sounds(&core, l);
+        cv_rect(x, 0, 27, 14, goes ? hue(M_PER, 100) : has ? hue(M_PER, 40) : FAINT);
+        if (h->queue == l)
+            cv_rect(x, 12, 27, 2, plat_ms() / 125u & 1u ? PALE : FAINT);
+        cv_text(x + 14 - text_w(&FONT_T, NUM[l]) / 2, 1, &FONT_T, NUM[l], goes ? GROUND : PALE);
+        if (l == cur)
+            cv_rect(x, 15, 27, 2, PALE);
+    }
+    put_s(put_s(put_s(t, "LOOP "), NUM[cur]), "  ");
+    put_s(put_s(t + 8, KIND[within(o->kind, 0, 2)]), h->s.wait ? ": WAITS" : "");
+    cv_text(X0, 19, &FONT_XS, t, y < 0 ? PALE : SAND);
+    for (i = 0; i < HD_LAYERS; i++)
+        if (h->s.layer[i].on && h->s.layer[i].loop == cur)
+            at = i == y ? j : at, j++;
+    if (at >= ROWS)
+        first = at - ROWS + 1;
+    if (n) {
+        put_s(put_n(t, n, 0), n == 1 ? " LINE" : " LINES");
+        cv_text(232 - text_w(&FONT_T, t), 20, &FONT_T, t, SAND);
+    } else {
+        cv_text(X0, 48, &FONT_XS, "NOTHING IN IT YET", PALE);
+        cv_text(X0, 66, &FONT_T, "REC, THEN TURN A DIAL OR HOLD A KEY", SAND);
+        cv_text(X0, 80, &FONT_T, "OR HOLD REC: WHAT YOU JUST PLAYED", SAND);
+    }
+    for (i = j = 0; i < HD_LAYERS; i++) {
+        const hd_layer *z = &h->s.layer[i];
+        const int32_t x = 98, w = 138, top = 36 + 19 * (j - first);
+        const int here = i == y;
+        uint16_t c = hue(M_PER, z->rest || (z->lane != HD_KEY && h->asleep[i]) ? 38 : 100);
+        if (!z->on || z->loop != cur || j++ < first || top > 36 + 19 * (ROWS - 1))
+            continue;
+        cv_rect(2, top, 236, 17, here ? RIM : FAINT);
+        if (here)
+            cv_rect(2, top, 2, 17, PALE);
+        row_name(t, i);
+        fit(6, top + 2, 90, t, here ? PALE : SAND);
+        if (z->lane == HD_KEY) {
+            const int all = hd_period(&core, cur);
+            for (k = 0; k < HD_TAPS; k++) {
+                int a, m;
+                if (h->s.tap[k].layer != i + 1 || !hd_tap_at(&core, k, &a, &m))
+                    continue;
+                a = ((a % all) + all) % all;
+                cv_rect(x + a * w / all, top + 4, within(m * w / all, 1, w - a * w / all), 9, c);
+                if (a + m > all)
+                    cv_rect(x, top + 4, within((a + m - all) * w / all, 1, w), 9, c);
+            }
+        } else {
+            const int all = HD_PT * o->bars;
+            int32_t was = 0;
+            cv_rect(x, top + 8, w, 1, RIM);
+            for (k = 0; k <= w / 2; k++) {
+                const int32_t v = top + 8 - (int32_t)(7.0f * p_clamp(1.6f * hd_line_at(&core, i, k * (all - 1) / (w / 2)), -1.0f, 1.0f));
+                if (k)
+                    line(x + 2 * k - 2, was, x + 2 * k, v, 1, c);
+                was = v;
+            }
+        }
+        cv_rect(x + (int32_t)((float)w * h->play[cur].at / (float)(HD_PT * o->bars)), top, 1, 17, h->rec ? RED : PALE);
+    }
+    cv_text(X0, 133, &FONT_T, ui.turned >= 0 && ui.turned < 4 ? loop_says(ui.turned) : y >= 0 ? "12 REST   16 DELETE IT   ARP: LIFT IT OUT" : "SELECT: ITS LINES   KEYS 1-8: THE LOOPS", ui.turned >= 0 ? PALE : SAND);
+    cv_blit(0, Y_PIC);
+    if (!ui.redraw)
+        return;
+    cv_begin(240, 240 - Y_DIAL, GROUND);
+    for (k = 0; k < 4; k++) {
+        float v = 0.0f;
+        loop_value(t, k, &v);
+        one_dial(k, LOOP_KNOB[y >= 0][k], t, (int)(135.0f * p_clamp(v, 0.0f, 1.0f) + 0.5f), ui.turned == k, hue(M_PER, 100));
+    }
+    cv_blit(0, Y_DIAL);
+}
+
 static void draw_keys(void)
 {
     static const char *const SAYS[M_N][4] = {
         { "WHITE 1-8  SCENES, 8 AGAIN: A NINTH", "9-12  THE TAKES", "13 CHANGE NOW   14 STAY", "15 AS THE TAKE   16 FAR AWAY" },
         { "WHITE 1-8  SCENES, 8 AGAIN: A NINTH", "9-12  THE TAKES", "13-16  A DIAL BACK TO THE MIDDLE", "REC STAY   HOLD REC: 8 BARS AGAIN" },
         { "WHITE  PLAY THE SOUND IN HAND", "ON SEQ: ITS STEPS, ON AND OFF", "BLACK 1-6  THAT SOUND IN HAND", "AGAIN: SOLO   8 OFF" },
-        { "WHITE 1-8  HOLD: SEE THE SCREEN", "9-12  THE TAKES", "13-15 LOOP SPEED   16 NO LOOPS", "REC, TURN, REC: A LOOP" } };
+        { "WHITE 1-8  HOLD: SEE THE SCREEN", "9-12  THE TAKES", "13-15 LOOP SPEED   16 EMPTY IT", "REC, TURN, REC: A LOOP.  SEQ: OPEN" } };
     int i, m = tn_mode(&core);
     cv_begin(240, 240 - Y_PIC, GROUND);
     for (i = 0; i < 4; i++)
@@ -1913,6 +2253,7 @@ void app_ui_init(void)
 void app_frame(void)
 {
     input();
+    loop_told();
     ann_tick(plat_ms());
     if (core.state != ui.state || ui.held_by != (core.still | core.again << 1 | core.went << 3)) {
         ui.state = core.state;
@@ -1956,6 +2297,7 @@ void app_frame(void)
     case PG_WAS: if (ui.redraw) draw_was(); break;
     case PG_KEYS: if (ui.redraw) draw_keys(); break;
     case PG_HAB2: draw_turn(); break;
+    case PG_LOOP: draw_loop(); break;
     default: draw_loud(); break;
     }
     if (ui.page != PG_TAB && ui.page != PG_PER && ui.page < PG_WAS) {
@@ -1971,8 +2313,8 @@ void app_frame(void)
 
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name; mode, state (from 0, as modes.h has them); page (from 1); scene, take (from 1); picked; cut, phrase,
- * env, lfo (-1: bent) of the one in hand; f0..f19 its fields; held, mute, alone, looped, stopped, had, owns, keeps; wide (words too wide for
- * their place); bare; drawn (lf1m's own picture, not the place), looks (the scenes that have it, in bits); ways (bits: which dials here show that something else moves them); sound, clips, bad */
+ * env, lfo (-1: bent) of the one in hand; f0..f19 its fields; held, mute, alone, stopped, had, owns, keeps; wide (words too wide for
+ * their place); rec, waiting, loop, lines, row, bars, speed, kind, marked, round (bits: which big dials go round): the looper's; bare; drawn (lf1m's own picture, not the place), looks (the scenes that have it, in bits); ways (bits: which dials here show that something else moves them); sound, clips, bad */
 static int too_wide(void)
 {
     int i, k, m, n = 0, lo, hi, was = core.hand.s[core.picked].cut;
@@ -2075,13 +2417,20 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "phrase")) *got = mine()->phrase;
     else if (!strcmp(what, "env")) *got = tn_env_is(mine());
     else if (!strcmp(what, "lfo")) *got = tn_lfo_is(mine());
-    else if (!strcmp(what, "held")) *got = core.held;
+    else if (!strcmp(what, "held")) *got = TN_HELD(&core);
     else if (!strcmp(what, "mute")) *got = core.mute;
     else if (!strcmp(what, "alone")) *got = core.alone;
     else if (!strcmp(what, "waits")) *got = core.hand.waits;
     else if (!strcmp(what, "plays")) for (*got = p = 0; p < KL_N; p++) *got |= tn_plays(&core, p) ? 1 << p : 0;
-    else if (!strcmp(what, "looped")) *got = core.looped;
-    else if (!strcmp(what, "goes_on")) *got = core.goes_on;
+    else if (!strcmp(what, "rec")) *got = core.hands.rec;
+    else if (!strcmp(what, "waiting")) *got = core.hands.s.wait;
+    else if (!strcmp(what, "loop")) *got = core.hands.s.cur + 1;
+    else if (!strcmp(what, "lines")) *got = loop_has(core.hands.s.cur);
+    else if (!strcmp(what, "row")) *got = row_is() + 1;
+    else if (!strcmp(what, "bars")) *got = loop_open()->bars;
+    else if (!strcmp(what, "speed")) *got = loop_open()->speed;
+    else if (!strcmp(what, "kind")) *got = loop_open()->kind;
+    else if (!strcmp(what, "marked")) *got = core.hands.marked;
     else if (!strcmp(what, "round")) for (*got = p = 0; p < 4; p++) *got |= tn_round(&core, p) << p;
     else if (!strcmp(what, "stopped")) *got = core.stopped;
     else if (!strcmp(what, "had")) *got = core.had;
