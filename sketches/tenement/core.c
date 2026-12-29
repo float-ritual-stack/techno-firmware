@@ -3,6 +3,10 @@
 #include "core.h"
 #include "scenes.h"
 #include "dials.h"
+#include "habits.h"
+#ifndef TN_RULE                          /* (tests/echo.c has rules of its own to compare) */
+#define TN_RULE(h) ((h) > 0 && (h) < TN_HABITS ? &TN_HABIT[h].r : 0)
+#endif
 
 const char *const SK_KNOB[] = { "ONE", "TWO", "THREE", "FOUR" };
 const float SK_DEF[] = { 0.5f, 0.5f, 0.5f, 0.5f };
@@ -260,7 +264,7 @@ static void line_in(tn_sound *s, const tn_line *q)   /* (its sound is one of the
     s->level = q->level;
     s->turn = s->loop = s->trim = 0;
     s->near = 100;
-    s->late = s->stuck = 0;
+    s->late = s->stuck = s->habit = 0;
     s->add = s->off = 0;
 }
 
@@ -335,6 +339,7 @@ static int16_t *field(tn_sound *s, int f)
     case F_LATE: return &s->late;
     case F_NAME: return &s->phrase;      /* (tn_field and O_FIELD count its names from 0) */
     case F_STUCK: return &s->stuck;
+    case F_HABIT: return &s->habit;
     default: return &s->trim;
     }
 }
@@ -392,7 +397,7 @@ static int to_at(const tn_sound *s)
 int tn_field(const tn_sound *s, int f) { return f == F_TO ? to_at(s) : f == F_NAME ? lim(s->phrase - k_phrase_first(KL_N), 0, TN_NAMES - 1) : *field((tn_sound *)(uintptr_t)s, f); }
 void tn_ends(const tn_sound *s, int f, int *lo, int *hi)
 {
-    static const int16_t HI[F_N - K_PROPS] = { 2000, 2000, 6000, 100, TN_RATES - 1, 100, SH_N - 1, TO_N - 1, 100, 31, 32, 100, 100, 100, TN_NAMES - 1, 6 };
+    static const int16_t HI[F_N - K_PROPS] = { 2000, 2000, 6000, 100, TN_RATES - 1, 100, SH_N - 1, TO_N - 1, 100, 31, 32, 100, 100, 100, TN_NAMES - 1, 6, TN_HABITS - 1 };
     static const int16_t SHAPE[KL_N][3] = { { 400, 500, 1500 }, { 1000, 1500, 4000 }, { 150, 200, 800 }, { 500, 800, 3000 }, { 500, 800, 3000 }, { 2000, 2000, 6000 } };
     int l = K_CUT[s->cut].lane < KL_N ? K_CUT[s->cut].lane : s->v[KQ_APART] ? KL_AIR : KL_VOICE;          /* (an envelope is as long as its sound is: past the next hit, a longer one is the same one) */
     if (f == F_ATTACK || f == F_HOLD || f == F_FADE)
@@ -932,6 +937,8 @@ static void land(sk_core *c, int name)   /* a take, now */
     for (i = 0; i < 4; i++)              /* its dials are where it has them; one that goes round, or is under a finger that records, goes on */
         if (!((c->looped | (TN_STATE[c->state].moves & MV_TAPE ? c->touched : 0)) >> i & 1))
             c->p[i] = c->hand.big[i];
+    for (i = 0; i < KL_N; i++)           /* and its habits count from here */
+        k_when_reset(&c->b.lane[i].when);
     for (i = 0; i < KL_N; i++) {         /* each flood from its own start: out, and in after so many bars. (The hum: nearly in already) */
         const tn_flood *f = flood_of(name & 63, i);
         c->flood[i] = c->b.step + (f ? 16u * f->after : 0u) - (uint32_t)((i == KL_LOW ? 0.4f : 0.1125f) * (float)TN_RATE[c->hand.s[i].lfo.rate]);
@@ -1038,7 +1045,7 @@ void tn_do(sk_core *c, int what, int a, int b)
             s->add = s->off = 0;
             s->turn = s->loop = 0;
         }
-        if (a >= F_NEAR)
+        if (a >= F_NEAR && a <= F_STUCK)
             flaps(c, a == F_NAME ? 9 : 0);
         *field(s, a) = (int16_t)b;
         if (a >= F_RATE && a <= F_TO)
@@ -1147,6 +1154,8 @@ void tn_do(sk_core *c, int what, int a, int b)
         if (c->stopped && !b) {          /* it starts at the top of a bar */
             c->b.step = (c->b.step + 15u) & ~15u;
             c->b.due = 0.0f;
+            for (i = 0; i < KL_N; i++)
+                k_when_reset(&c->b.lane[i].when);
         }
         c->stopped = (uint8_t)(b != 0);
         break;
@@ -1388,6 +1397,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             v = l ? (0.12f + 0.88f * v) * (1.0f - 0.9f * (1.0f - d->in > c->away[l] && c->alone != l + 1 ? 1.0f - d->in : c->away[l])) : 1.0f;
         c->near[l] = fresh ? v : c->near[l] + 0.12f * (v - c->near[l]);
         n->shut = c->near[l] < 0.99f ? 170.0f * p_exp2(6.4f * p_exp2(0.6f * lg2(c->near[l] + 0.001f))) : 0.0f;
+        n->when.rule = TN_RULE(s->habit);
         n->how.turn = s->turn;
         n->how.loop = s->loop;
         n->how.cut = s->off;

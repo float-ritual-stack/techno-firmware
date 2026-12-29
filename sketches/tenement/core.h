@@ -45,12 +45,13 @@ typedef struct {
     tn_lfo lfo;
     int16_t level, turn, loop, trim;     /* 70 is as it was made; 16ths; 16ths, 0 its own; % */
     int16_t near, late, stuck;           /* a train (DEPARTURES): %, 100 is here; % of a 16th; 0 it moves, 1..6 on ever fewer letters */
+    int16_t habit;                       /* TN_HABIT's: 0, as written */
     uint32_t add, off;                   /* steps put in and taken out by hand */
 } tn_sound;
 typedef struct { tn_sound s[KL_N]; int16_t bpm, key, swing, room, echo, lid, ring, name, big[4], waits; } tn_take;   /* name: scene * 4 + take; big: where its four dials start; waits: bits, the sounds it has and doesn't play yet */
 
 /* the fields of a sound, for tn_do(O_FIELD) and the dials */
-enum { F_V0, F_ATTACK = K_PROPS, F_HOLD, F_FADE, F_FLOOR, F_RATE, F_DEPTH, F_SHAPE, F_TO, F_LEVEL, F_TURN, F_LOOP, F_TRIM, F_NEAR, F_LATE, F_NAME, F_STUCK, F_N };   /* F_NAME: which of the kit's names its pattern is */
+enum { F_V0, F_ATTACK = K_PROPS, F_HOLD, F_FADE, F_FLOOR, F_RATE, F_DEPTH, F_SHAPE, F_TO, F_LEVEL, F_TURN, F_LOOP, F_TRIM, F_NEAR, F_LATE, F_NAME, F_STUCK, F_HABIT, F_N };   /* F_NAME: which of the kit's names its pattern is */
 enum { TO_TONE, TO_PUSH, TO_LENGTH, TO_LEVEL, TO_PITCH, TO_N };   /* what an LFO moves, as the takes have it; TO_N + a prop: that one of the voice's */
 /* F_TO as a dial: the voice's own props in their order, then LEVEL. How many there are, and the name of one */
 int tn_tos(int voice);
@@ -81,6 +82,10 @@ typedef struct { const char *name, *say; int16_t rate, depth, shape; } tn_lfo_pr
 #define TN_LFOS 9
 extern const tn_env_preset TN_ENV[TN_ENVS];   /* 0..3 are short, 4..7 are long */
 extern const tn_lfo_preset TN_LFO[TN_LFOS];
+
+typedef struct { const char *name, *say; k_rule r; } tn_habit;
+#define TN_HABITS 8
+extern const tn_habit TN_HABIT[TN_HABITS];   /* habits.h */
 
 #define TN_OWN 12                        /* presets of a person's own: voices, and as many envelopes and LFOs */
 typedef struct { int16_t cut, v[K_PROPS]; } tn_voice;

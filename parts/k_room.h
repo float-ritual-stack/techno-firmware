@@ -15,6 +15,7 @@ typedef struct {
     float *echo, *line[KR_LINES], *ap[2];
     uint32_t e_w, e_n, lw[KR_LINES], aw[2];
     float e_lp, e_hp, fb, e_c, lg[KR_LINES], ld[KR_LINES], lc, h1, y0[4];
+    float lift, early, lift_to, early_to; /* how loud the echo comes back, and its early tap: 1 as it always is. The _to are yours; it is there in some 5 ms */
 } k_space;
 
 static inline void k_space_init(k_space *s, float *mem)
@@ -25,6 +26,7 @@ static inline void k_space_init(k_space *s, float *mem)
     for (i = 0; i < 2; i++) { s->ap[i] = mem; mem += KR_AP[i]; }
     for (i = 0; i < KR_LINES; i++) { s->line[i] = mem; mem += KR_LEN[i]; }
     s->e_n = 1000u;
+    s->lift = s->early = s->lift_to = s->early_to = 1.0f;
 }
 static inline void k_space_set(k_space *s, float echo_samples, float again, float echo_tone, float room_ms, float room_tone)
 {
@@ -42,6 +44,10 @@ static inline void k_space_run(k_space *s, const float *ein, const float *rin, f
 {
     uint32_t j;
     int i;
+    float up = s->lift, first = s->early, dup, dfirst;
+    s->lift += 0.13f * (s->lift_to - s->lift);   /* (1 stays 1, to the bit) */
+    s->early += 0.13f * (s->early_to - s->early);
+    dup = (s->lift - up) * 2.0f / (float)n; dfirst = (s->early - first) * 2.0f / (float)n;
     for (j = 0; j + 1u < n; j += 2u) {
         uint32_t at = s->e_w + (KR_ECHO - s->e_n), at2 = s->e_w + (KR_ECHO - s->e_n * 2u / 3u);
         float x, y[KR_LINES], sum = 0.0f, a, b, e2;
@@ -55,8 +61,9 @@ static inline void k_space_run(k_space *s, const float *ein, const float *rin, f
         s->echo[s->e_w] = p_tidy(p_soft(0.5f * (ein[j] + ein[j + 1u]) + s->fb * x));
         s->e_w = s->e_w + 1u < KR_ECHO ? s->e_w + 1u : 0u;
         s->h1 += s->e_c * (e2 - s->h1);
-        a = echo_out * (x + 0.25f * s->h1);
-        b = echo_out * (0.75f * x + 0.5f * s->h1);
+        up += dup; first += dfirst;
+        a = echo_out * up * (x + 0.25f * (first * s->h1));
+        b = echo_out * up * (0.75f * x + 0.5f * (first * s->h1));
         x = p_tidy(0.5f * (rin[j] + rin[j + 1u]) + 0.35f * echo_out * x);
         for (i = 0; i < 2; i++) {
             float *m = &s->ap[i][s->aw[i]], d = *m;
