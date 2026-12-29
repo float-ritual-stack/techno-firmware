@@ -641,7 +641,7 @@ static void airy(sk_core *c, int two, const kh_vals *v, float vel, float side, f
 static void strike(sk_core *c, int l, uint32_t s)
 {
     static const float VEL[4] = { 0.0f, 0.55f, 1.0f, 1.2f };
-    k_env e = { c->dry, c->wet, 1.0f, 0.0f };
+    k_env e = { c->dry, c->wet, 1.0f, 0.0f, 0 };
     float sore = c->sore[l][s] * PC(T_SORE), vel = VEL[c->now.v[l][s]] * (c->fresh[l][s] ? 1.2f : 1.0f), dark = p_exp2(-0.030f * (V(T_MURK) - 50.0f));
     float slow = 0.01f * V(T_SWELLS), key = V(T_KEY);
     k_hit h = { vel, 43.6535f, c->len, (uint8_t)s, 0, 0, c->step };
@@ -820,7 +820,7 @@ static void clock(sk_core *c)
             }
         if (!(s & 15u)) {
             k_hit h = { 1.0f, 43.6535f * k_semis(V(T_KEY) + c->tint[3]), 17.0f * c->len, 0, 0, 0, 0 };
-            k_env e = { 0, 0, 1.0f, 0.0f };
+            k_env e = { 0, 0, 1.0f, 0.0f, 0 };
             kv_hum_strike(&c->hum, c->uv, &e, &h);
         }
         c->step++;
@@ -843,7 +843,7 @@ static void clock(sk_core *c)
 #define EACH(i) for (i = 0; i < K_TICK; i++)
 static void tick(sk_core *c)
 {
-    k_env e = { c->dry, c->wet, 1.0f, 0.0f };
+    k_env e = { c->dry, c->wet, 1.0f, 0.0f, 0 };
     float *const l = c->l, *const r = c->r, *const a = c->a, *const b = c->b;
     float g, dl, x, y, push, room, slow = 0.01f * V(T_SWELLS);
     uint32_t i;

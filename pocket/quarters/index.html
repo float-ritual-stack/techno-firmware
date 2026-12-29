@@ -37,7 +37,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .tag .speed { flex: none; display: flex; align-items: center; gap: 6px; font-size: 17px; font-variant-numeric: tabular-nums; }
 .tag .speed svg { width: 18px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .says { position: absolute; width: 50%; padding: 0 14px; font-size: 14px; line-height: 18px; color: var(--sand); pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.quiet .name::after { content: " (silent)"; font-weight: 600; color: var(--sand); } .quiet.rests .name::after { content: " (resting)"; }
+.quiet .name::after { content: " silent"; font-size: 12px; font-weight: 600; color: var(--sand); } .quiet.rests .name::after { content: " rests"; }
 .says b { color: var(--pale); font-weight: 600; } .says em { font-style: normal; } .speed small { display: none; }
 #hub { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px; border-radius: 50%; touch-action: none; }
 #word { position: absolute; left: 50%; top: calc(50% + 48px); transform: translateX(-50%); width: max-content; max-width: 86%; padding: 7px 14px; border-radius: 17px; background: var(--ground);
