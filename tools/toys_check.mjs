@@ -19,7 +19,7 @@ const jobs = [];
 for (const s of data.sections) {
   if (s.id === "missing" || s.private) continue; // private ones answer only to their owner's sign-in
   for (const t of s.things) {
-    jobs.push({ id: t.id, key: t.url, shot: true });
+    jobs.push({ id: t.id, key: t.url, shot: true, wait: t.wait });
     for (const [, u] of t.links || []) jobs.push({ id: t.id, key: u });
   }
 }
@@ -52,8 +52,16 @@ async function one(j) {
       const b = (await on.isVisible().catch(() => false)) ? on : page.getByRole("button", { name: START }).first();
       if (await b.isVisible().catch(() => false)) await b.click({ timeout: 2000 }).catch(() => {});
       else await page.mouse.click(480, 300);
-      await page.waitForTimeout(5000);
-      await page.screenshot({ path: `${out}/shots/${j.id}.jpg`, type: "jpeg", quality: 72, timeout: 20000 })
+      await page.waitForTimeout(j.wait ?? 5000);
+      // of an emulator only the machine's own screen, with a little of the panel beside it: the whole page is too small to read
+      const lcd = page.locator("canvas#screen[width]");
+      let clip;
+      if (j.id.startsWith("sketch-") && (await lcd.count()) === 1) {
+        await lcd.evaluate((c) => c.scrollIntoView({ block: "center" }));
+        const r = await lcd.boundingBox(), w = Math.min(960, r.width * 1.6);
+        clip = { x: Math.max(0, Math.min(960 - w, r.x + r.width / 2 - w / 2)), y: r.y, width: w, height: r.height };
+      }
+      await page.screenshot({ path: `${out}/shots/${j.id}.jpg`, type: "jpeg", quality: 72, timeout: 20000, clip })
         .catch((e) => { r.shot = String(e).slice(0, 120); });
     }
   } catch (e) {

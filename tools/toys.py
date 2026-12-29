@@ -7,9 +7,10 @@
 Reads toys/toys.json (what there is), toys/page.html (how it looks) and, beside the page, checks.json and shots/
 (what tools/toys_check.mjs found). A thing whose link failed its last check moves to the last section and says so.
 The FM-1 sketches are not in the list: the page reads them from ../sketch/ when it opens.
-Made from a branch that hasn't got everything on main yet, it takes what is missing from origin/main's list as last fetched,
-so publishing one toy never takes another off the page.
+Made from a branch that hasn't got everything on main yet, it takes what is missing, and what main has reworded since the
+branch began, from origin/main's list as last fetched: publishing one toy never sets another's entry back.
 """
+import glob
 import html
 import json
 import os
@@ -40,24 +41,53 @@ def item(t, shots, live):
     return f'<li class="bare"><div>{"".join(body)}</div></li>'
 
 
+def listed(ref):
+    """toys.json as it is in a commit, or None"""
+    got = subprocess.run(["git", "-C", HERE, "show", f"{ref}:toys/toys.json"], capture_output=True, text=True)
+    return None if got.returncode else json.loads(got.stdout)
+
+
 def with_mains(data):
-    """data, and what only origin/main's list has, where it stands there"""
-    got = subprocess.run(["git", "-C", HERE, "show", "origin/main:toys/toys.json"], capture_output=True, text=True)
-    if got.returncode:
+    """data, with what only origin/main's list has, and main's words where this branch has not changed its own"""
+    mains = listed("origin/main")
+    if not mains:
         print("no origin/main to compare with: only this checkout's list")
         return data
-    mains, ours = json.loads(got.stdout), {s["id"]: s for s in data["sections"]}
-    have = {t["id"] for s in data["sections"] for t in s["things"]}
+    since = subprocess.run(["git", "-C", HERE, "merge-base", "HEAD", "origin/main"], capture_output=True, text=True).stdout.strip()
+    base = listed(since) or {"sections": [], "sketches": {}}
+    was = {t["id"]: t for s in base["sections"] for t in s["things"]}
+    ours = {s["id"]: s for s in data["sections"]}
+    have = {t["id"]: t for s in data["sections"] for t in s["things"]}
     for s in mains["sections"]:
         for i, t in enumerate(s["things"]):
-            if t["id"] not in have and s["id"] in ours:
+            mine = have.get(t["id"])
+            if mine is None and s["id"] in ours:
                 ours[s["id"]]["things"].insert(i, t)
                 print(f"from main: {t['name']}")
+            elif mine and mine != t and mine == was.get(t["id"]):
+                mine.clear()
+                mine.update(t)
+                print(f"main's words: {t['name']}")
+    for n, m in mains["sketches"].items():
+        if n not in data["sketches"] or data["sketches"][n] == base["sketches"].get(n):
+            data["sketches"][n] = m
     return data
+
+
+def versions(data, out):
+    """a toy with a page for a phone (../pocket/NAME/) or for a coffee table: its cards lead to each other"""
+    for t in [t for s in data["sections"] for t in s["things"] if t["id"].startswith("pocket-")]:
+        name = t["id"][len("pocket-"):]
+        data["sketches"].setdefault(name, {}).setdefault("links", []).append(["Phone version", t["url"]])
+        t.setdefault("links", []).append(["FM-1 version", f"../sketch/{name}/"])
+    for f in sorted(glob.glob(f"{out}/../coffee/toys/*.wasm")):
+        name = os.path.basename(f)[:-len(".wasm")]
+        data["sketches"].setdefault(name, {}).setdefault("links", []).append(["Coffee table version", f"../coffee/?toy={name}"])
 
 
 def main(out):
     data = with_mains(json.load(open(f"{HERE}/toys/toys.json")))
+    versions(data, out)
     page = open(f"{HERE}/toys/page.html").read()
     os.makedirs(f"{out}/shots", exist_ok=True)
     shots = {f[:-4] for f in os.listdir(f"{out}/shots") if f.endswith(".jpg")}
