@@ -14,7 +14,7 @@
 #include "app.h"
 #include "fastmath.h"
 
-#define SET_MAGIC 0x31424353u            /* "SCB1" */
+#define SET_MAGIC 0x32424353u            /* "SCB2" */
 
 static sk_core core;                     /* the audio interrupt's; the main loop only reads it */
 static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
@@ -39,6 +39,7 @@ static const page_t PAGE[] = {
     { S_HOME, "THE BIG FOUR", "PICK AT IT WITH THE WHITE KEYS", { T_HEALS, T_ITCH, T_MURK, T_ROOM } },
     { S_HOME, "HOW IT HURTS", "WHAT A KNOCK DOES TO A HIT", { T_KNOCK, T_SORE, T_WANDER, T_SLIPS } },
     { S_LFO, "MEMORY", "WHAT IT DOES WHEN LEFT ALONE", { T_STAYS, T_SCARS, T_FORGETS, T_SWELLS } },
+    { S_LFO, "HOW MANY AT ONCE", "THE REST SIT OUT A WHILE", { T_MANY, -1, -1, -1 } },
     { S_ENV, "KICK", "THE ONE THAT DOES NOT MOVE", { T_KTUNE, T_KKNOCK, T_KLENGTH, T_RUMBLE } },
     { S_SEL, "BASS", "TWO PARTS: LOW, AND GRAINY", { T_BTONE, T_BLENGTH, T_BBODY, T_BGLIDE } },
     { S_SEL, "BACKBEAT", "MOSTLY THE ROOM IT HITS", { T_STONE, T_SLENGTH, T_SWET, T_STHUD } },
@@ -56,11 +57,12 @@ static const page_t PAGE[] = {
     { S_EDIT, "THE KEYS", "WHAT EVERY KEY DOES", { -1, -1, -1, -1 } },
 };
 #define NPAGE ((int)(sizeof PAGE / sizeof PAGE[0]))
+#define P_WRITE 13                       /* the first of the five that write */
 static const char *const LABEL[SK_DEEP] = {
     "HEALS", "ITCH", "MURK", "ROOM", "KNOCK", "SORE", "STAYS", "SCARS", "FORGETS", "SWELLS", "SLIPS", "WANDER",
     "TUNE", "KNOCK", "LENGTH", "RUMBLE", "TONE", "LENGTH", "BODY", "GLIDE", "TONE", "LENGTH", "WET", "THUD",
     "TONE", "LENGTH", "WET", "VARY", "TUNE", "LENGTH", "ECHO", "METAL", "SIZE", "RING", "DUCK", "AGAIN",
-    "KICK", "BASS", "BACKBEAT", "HATS", "BELL", "HUM", "TEMPO", "SWING", "KEY" };
+    "KICK", "BASS", "BACKBEAT", "HATS", "BELL", "HUM", "TEMPO", "SWING", "KEY", "AT ONCE" };
 static const char *const LANE[SC_LANES] = { "KICK", "BASS", "BACKBEAT", "HATS", "BELL" };
 
 
@@ -93,6 +95,7 @@ static struct {
 } ui;
 
 static int32_t since(uint32_t t) { return (int32_t)(plat_ms() - t); }
+static int rests(int l) { return !((ui.mute | core.rest.in) >> l & 1u); }   /* it sits out for now, and not because a hand took it out */
 
 /* ------------------------------------------------------------------- audio --- */
 static void ask(int what, int a, int b)  /* from the main loop */
@@ -244,6 +247,8 @@ static char *put_value(char *b, int id, int v)
     const sk_par *q = &SK_PAR[id];
     if (id == T_HEALS || id == T_ITCH)
         return put_s(b, every(v, id == T_ITCH ? SC_ITCHBARS : 0));
+    if (id == T_MANY && v == q->hi)
+        return put_s(b, "ALL");
     if (id == T_SLIPS)
         return put_s(b, v ? "YES" : "NO");
     if (id == T_STAYS && !v)
@@ -340,6 +345,7 @@ static void turn(int id, int32_t e)
     if (q->lo < 0 && q->hi > 0 && ((v < 0 && to > 0) || (v > 0 && to < 0)))
         to = 0;                          /* the middle is where it came: not to be missed */
     set_to(id, to);
+    ask(SC_HAND, id, 0);                 /* one that sits out comes back when its dial is turned */
     ui.turned = id;
     ui.turned_at = ui.spun_at = plat_ms();
     ui.redraw = 1;
@@ -446,7 +452,7 @@ const char *web_labels(void)
 {
     static char all[2048];
     char *b = all;
-    int i, seq = PAGE[ui.page].sect == S_SEQ && !ui.save, lane = ui.page - 12;
+    int i, seq = PAGE[ui.page].sect == S_SEQ && !ui.save, lane = ui.page - P_WRITE;
     for (i = 0; i < 16; i++) {
         int v = seq ? core.now.v[lane][i] : 0;
         b = put_who(b, 'w', i, seq ? (v > 0) + (v == 3) : 1);
@@ -454,13 +460,13 @@ const char *web_labels(void)
         *b++ = '\n';
     }
     for (i = 0; i < 11; i++) {
-        b = put_who(b, 'k', i, i < 4 ? (core.at == i ? 2 : 1) : i < 6 ? 1 : !(ui.mute >> (i - 6) & 1u));
+        b = put_who(b, 'k', i, i < 4 ? (core.at == i ? 2 : 1) : i < 6 ? 1 : !(ui.mute >> (i - 6) & 1u) && !rests(i - 6));
         if (i < 4)
             b = put_s(put_s(b, ui.save ? "KEEP IN|" : "GO TO|"), sc_name(&core, i));
         else if (i < 6)
             b = put_s(b, i == 4 ? "HOLD|KNOCK" : "HEAL|NOW");
         else
-            b = put_s(put_s(b, BLACK_IS[i]), ui.mute >> (i - 6) & 1u ? "|OUT" : "|IN");
+            b = put_s(put_s(b, BLACK_IS[i]), ui.mute >> (i - 6) & 1u ? "|OUT" : rests(i - 6) ? "|RESTS" : "|IN");
         *b++ = '\n';
     }
     for (i = 0; i < 14; i++)
@@ -485,7 +491,7 @@ static void lights(void)
 {
     static const uint8_t WHITE[16] = PLAT_WHITE_KEYS, BLACK[11] = PLAT_BLACK_KEYS;
     uint32_t lit = 1u << (ui.save ? B_SAVE : SECT_BTN[PAGE[ui.page].sect]), keys = 0, dim = 0;
-    int k, l, s = shown_step, seq = PAGE[ui.page].sect == S_SEQ && !ui.save, lane = ui.page - 12;
+    int k, l, s = shown_step, seq = PAGE[ui.page].sect == S_SEQ && !ui.save, lane = ui.page - P_WRITE;
     if (ui.stop ? plat_ms() / 400u & 1u : s >= 0 && s % 4 == 0)
         lit |= 1u << B_PLAY;
     if (ui.keep)
@@ -500,9 +506,9 @@ static void lights(void)
             dim |= 1u << WHITE[k];
     }
     for (k = 0; k < 11; k++)
-        if (k < 4 ? core.at == k || (core.at < 0 && core.to == k && plat_ms() / 200u & 1u) : k == 4 ? ui.knocking : k > 5 && !(ui.mute >> (k - 6) & 1u))
+        if (k < 4 ? core.at == k || (core.at < 0 && core.to == k && plat_ms() / 200u & 1u) : k == 4 ? ui.knocking : k > 5 && !(ui.mute >> (k - 6) & 1u) && !rests(k - 6))
             keys |= 1u << BLACK[k];
-        else if (k < 6)
+        else if (k < 6 || rests(k - 6))
             dim |= 1u << BLACK[k];
     plat_lights(lit, keys, (1u << NB) - 1u, dim, 1);
 }
@@ -524,8 +530,8 @@ static void input(void)
             if (seq) {
                 static const char *const NOW[4] = { "ON.  AGAIN: LOUD, SOFT, OFF", "OFF", "LOUD", "SOFT" };
                 touched();
-                note(NOW[core.now.v[ui.page - 12][k] & 3u], "");
-                ask(SC_CELL, ui.page - 12, k);
+                note(NOW[core.now.v[ui.page - P_WRITE][k] & 3u], "");
+                ask(SC_CELL, ui.page - P_WRITE, k);
             } else {
                 ask(SC_POKE, k, -1);
                 note("PICKED.  LET GO AND IT HEALS", "");
@@ -555,6 +561,11 @@ static void input(void)
     }
     for (k = 0; k < SC_LANES; k++)
         if (down >> BLACK[6 + k] & 1u) {
+            if (rests(k)) {              /* it sat out: the key brings it back, and it stays a while */
+                ask(SC_HAND, T_LKICK + k, 0);
+                note(LANE[k], " IS BACK");
+                continue;
+            }
             ui.mute ^= (uint8_t)(1u << k);
             ask(SC_MUTE, ui.mute, 0);
             note(LANE[k], ui.mute >> k & 1u ? " OUT" : " IN");
@@ -697,7 +708,8 @@ static void draw_picture(int32_t h, int32_t foot)   /* h: the lanes' height; foo
         cv_rect(b - 3, y - 3, 1, 7, RIM); cv_rect(b + 3, y - 3, 1, 7, RIM);
     }
     for (l = 0; l < SC_LANES; l++) {
-        int out = ui.mute >> l & 1;
+        float here = core.rest.g[l];     /* one that sits out is small and dark, and still where it is */
+        int out = ui.mute >> l & 1 || here <= 0.0f;
         for (s = 0; s < 16; s++) {
             int v = core.now.v[l][s];
             int32_t age, r, x, y;
@@ -708,6 +720,7 @@ static void draw_picture(int32_t h, int32_t foot)   /* h: the lanes' height; foo
             a = age < 8000 ? 1.0f - (float)age * (1.0f / 8000.0f) : 0.0f;
             r = r0 * (v == 1 ? 62 : v == 2 ? 84 : 100) / 100 + (int32_t)(a * (0.25f * (float)r0 + 1.0f));
             r = l == L_HAT ? r : r > 9 + (h > 130 ? 2 : 0) ? 9 + (h > 130 ? 2 : 0) + (int32_t)(3.0f * a) : r;
+            r = (int32_t)((float)r * (0.6f + 0.4f * here) + 0.5f);
             x = X0 + 7 + (int32_t)(14.0f * ((float)s + ui.off[l][s]) + 0.5f);
             y = lane * l + lane / 2;
             if (l == L_BASS)             /* a drop hangs as high as its note */
@@ -1020,7 +1033,11 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "page")) *got = ui.page + 1;
     else if (!strcmp(what, "whole")) *got = ui.whole;
     else if (!strcmp(what, "mute")) *got = core.mute;
-    else if (!strcmp(what, "stopped")) *got = core.stopped;
+    else if (!strcmp(what, "resting")) {
+        for (i = 1; i < SC_LANES; i++)
+            n |= rests(i) << i;
+        *got = n;
+    } else if (!strcmp(what, "stopped")) *got = core.stopped;
     else if (!strcmp(what, "keep")) *got = core.keep;
     else if (!strcmp(what, "waiting")) *got = core.waiting;
     else if (!strcmp(what, "taught")) *got = (int)set.taught;

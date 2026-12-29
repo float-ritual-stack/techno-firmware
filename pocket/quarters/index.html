@@ -37,7 +37,7 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .tag .speed { flex: none; display: flex; align-items: center; gap: 6px; font-size: 17px; font-variant-numeric: tabular-nums; }
 .tag .speed svg { width: 18px; height: 14px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 .says { position: absolute; width: 50%; padding: 0 14px; font-size: 14px; line-height: 18px; color: var(--sand); pointer-events: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.quiet .name::after { content: " (silent)"; font-weight: 600; color: var(--sand); }
+.quiet .name::after { content: " silent"; font-size: 12px; font-weight: 600; color: var(--sand); } .quiet.rests .name::after { content: " rests"; }
 .says b { color: var(--pale); font-weight: 600; } .says em { font-style: normal; } .speed small { display: none; }
 #hub { position: absolute; left: 50%; top: 50%; width: 76px; height: 76px; margin: -38px; border-radius: 50%; touch-action: none; }
 #word { position: absolute; left: 50%; top: calc(50% + 48px); transform: translateX(-50%); width: max-content; max-width: 86%; padding: 7px 14px; border-radius: 17px; background: var(--ground);
@@ -87,8 +87,8 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .study .says.t { top: calc(39 * var(--u)); } .study .says.b { bottom: calc(39 * var(--u)); }
 .study .says div { display: flex; justify-content: space-between; } .study .says em { display: none; }
 .study .says b { font-weight: 400; font-size: calc(12 * var(--u)); text-transform: none; }
-.study .quiet .name { opacity: .45; } .study .quiet .name::after { content: none; }
-.study:not(.one) .quiet + .says::after { content: "Silent"; color: var(--ac); }
+.study .quiet .name { opacity: .45; } .study .quiet .name::after, .study .quiet.rests .name::after { content: none; }
+.study:not(.one) .quiet + .says::after { content: "Silent"; color: var(--ac); } .study:not(.one) .quiet.rests + .says::after { content: "Resting"; }
 #what { position: absolute; left: 0; top: 0; height: calc(44 * var(--u)); padding: 0 calc(18 * var(--u)); font-size: calc(11.5 * var(--u)); white-space: pre; align-items: center; gap: calc(9 * var(--u)); }
 #what svg { width: 10px; height: 7px; fill: none; stroke: var(--ac); stroke-width: 2; }
 .one #what { display: flex; } body:not(.one) #what, .one .tag, .one .says { display: none; }
@@ -145,7 +145,7 @@ const $ = (id) => document.getElementById(id), field = $("field"), canvas = $("c
 const el = (tag, text, props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
 /* the firmware's own numbers: core.h's orders and values, app.c's dials, web.c's state of a pane */
 const DO = { UNDO: 2, ERASE: 3, DICE: 4, HOLD: 5, AT: 6, TOP: 7, SPEED: 8, WAY: 9, SIZE: 10, SMOOTH: 11, WHAT: 12, FIT: 13 };
-const T = { LID: 0, RING: 1, ROOM: 19, AGAIN: 20, LKICK: 21, TEMPO: 27, KEY: 28, GROOVE: 29 }, PANED = 27, D_SPEED = 100, D_THING = 106;
+const T = { LID: 0, RING: 1, ROOM: 19, AGAIN: 20, LKICK: 21, TEMPO: 27, KEY: 28, GROOVE: 29, MANY: 30 }, PANED = 27, D_SPEED = 100, D_THING = 106;
 const Q = { X: 0, Y: 1, LOOP: 2, HELD: 3, AT: 4, SPEED: 5, WAY: 6, SIZE: 7, SMOOTH: 8, WX: 9, WY: 10, PLACE: 11, LIT: 12, LASTS: 13, HAD: 14, MINE: 23 }, BARS = 108, WAITS = 172;
 const HUE = [[255, 176, 84], [255, 112, 92], [196, 214, 112], [200, 172, 255]], WAYS = ["Forward", "Backward", "To and fro", "In jumps"], SPEEDS = 13;
 const WAY = ["M2 7H16M11 2L16 7L11 12", "M16 7H2M7 2L2 7L7 12", "M2 7H16M12 3L16 7L12 11M6 3L2 7L6 11", "M2 11Q5 1 8 11Q11 1 14 8M10.500 7.500L14.500 9L16 4.500"];
@@ -412,8 +412,8 @@ function write() {
     put(t.n, soft(name || "")); sizeName(t, name || "");
     t.n.ariaLabel = `Square ${i + 1}, ${soft(name || "")}: ${!study() ? "choose what it moves" : one === null ? "see it up close" : "go to the next one"}`;
     [ax, vx, ay, vy].forEach((v, k) => put(t.w[k], k & 1 ? soft(v || "") : (v || "").toLowerCase()));
-    t.s.hidden = !q[Q.LOOP]; t.n.parentNode.classList.toggle("quiet", !!st[104 + i]);
-    put(t.small, st[104 + i] ? "SILENT" : q[Q.HELD] ? "HOLD" : "LOOP");
+    t.s.hidden = !q[Q.LOOP]; t.n.parentNode.classList.toggle("quiet", !!st[104 + i]); t.n.parentNode.classList.toggle("rests", st[104 + i] === 2);
+    put(t.small, st[104 + i] === 2 ? "RESTS" : st[104 + i] ? "SILENT" : q[Q.HELD] ? "HOLD" : "LOOP");
     if (i === one && study()) t.bars.forEach((b, a) => { const v = `${ax && (a ? ay : ax)}, ${soft((a ? vy : vx) || "")}`; if (b.ariaValueText !== v) { b.ariaValueText = v; b.ariaValueNow = Math.round(100 * q[a]); } });
     const s = t.want ?? q[Q.SPEED];
     put(t.num, speedOf(s)); t.path.setAttribute("d", WAY[q[Q.WAY]]);
@@ -558,7 +558,7 @@ for (const t of ["gesturestart", "dblclick"]) document.addEventListener(t, (e) =
 function lifted(ok) {
   for (const h of hands) if (h.mode === "held") h.mode = "";
   if (!ok) { say("Draw a line, and it goes round"); return; }
-  const quiet = hands.findIndex((h, i) => st[104 + i] && h.last);
+  const quiet = hands.findIndex((h, i) => st[104 + i] === 1 && h.last);
   for (const h of hands) h.last = 0;
   if (quiet >= 0) { did("draw"); say(`${soft(says[quiet][0])}: turned all the way down. Tap ${soft(own.text(6, st[5]))} below for its level`, 4500); return; }
   if (!kept.done.draw) say("Round it goes, at a quarter of your speed", 4000);
@@ -683,6 +683,7 @@ function fillSound() {
     d.style.setProperty("--at", dials[T.LKICK + k] + "%");
     d.addEventListener("keydown", (e) => { const s = { ArrowUp: 5, ArrowDown: -5 }[e.key], id = T.LKICK + k; if (!s) return; e.preventDefault(); dials[id] = clamp(dials[id] + s, 0, 100); act("ph_dial", 0, id, dials[id]); d.style.setProperty("--at", dials[id] + "%"); d.ariaValueNow = dials[id]; });
   });
+  sheet.append(el("h3", "How many play over the kick. 5 is all of them"), dialSlider("At once", T.MANY));
   sheet.append(el("h3", "Time and room"), dialSlider("Tempo", T.TEMPO), dialSlider("Key", T.KEY), dialSlider("Room", T.ROOM), dialSlider("Echo", T.AGAIN), dialSlider("Lid", T.LID), dialSlider("Lid ring", T.RING));
   const fit = el("div", "", { className: "set", role: "group", ariaLabel: "Loops" });
   ["Drift apart", "Whole bars each"].forEach((n, k) => fit.append(el("button", n, { onclick: () => order(DO.FIT, k) })));

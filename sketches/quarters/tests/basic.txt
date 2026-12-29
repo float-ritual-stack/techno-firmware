@@ -2,7 +2,7 @@
 # undo; the other panes; speed, way, what is in a pane; the keys; it keeps what it was told to; words fit; nothing clips.
 wait 1500
 expect sound 1
-expect reach 30
+expect reach 31
 expect wide 0
 expect loops 12
 expect left 1
@@ -211,5 +211,32 @@ reboot
 wait 1500
 expect loops 12
 expect groove 1
+expect clips 0
+expect bad 0
+# not all six at once: it opens with the low and the hats over the kick; a hand on a pane that sits out brings its sound; 5 is all of them
+reboot
+wait 1500
+expect at.once 3
+expect resting 56
+key b3 down
+wait 60
+key b3 up
+wait 100
+expect right 4
+turn K3 3
+wait 200
+expect resting 48
+tap SEL
+wait 100
+tap SEL
+wait 200
+shot at-once.png
+turn K3 9
+wait 2500
+expect at.once 5
+expect resting 0
+turn K3 -3
+wait 200
+expect at.once 2
 expect clips 0
 expect bad 0

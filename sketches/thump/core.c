@@ -249,7 +249,7 @@ static void strike(sk_core *c, float force)
 {
     float vel = kx_touch(&c->now, &c->kv, force);
     k_hit h = { vel, 43.65f, 8.0f * P_SR, 0, 0, 0, 0 };
-    k_env e = { 0, 0, 1.0f, 0.0f };
+    k_env e = { 0, 0, 1.0f, 0.0f, 0 };
     c->force = force;
     kx_strike(&c->k, &c->now, vel);
     kv_rumble_strike(&c->rum, c->rv, &e, &h);
@@ -260,7 +260,7 @@ static void strike(sk_core *c, float force)
 
 static void tick(sk_core *c)
 {
-    k_env e = { c->dry, c->wet, 1.0f, 0.0f };
+    k_env e = { c->dry, c->wet, 1.0f, 0.0f, 0 };
     float *const l = c->l, *const r = c->r;
     float gd, gh, gb, dl, x;
     uint32_t i, s;

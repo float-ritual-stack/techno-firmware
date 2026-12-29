@@ -14,10 +14,13 @@
  *           underneath, and scars are laid over that, never over one another
  * The kick is in the memory but is never knocked, unless SLIPS is on, and never leaves its first beat.
  *
+ * Not all of it at once: the memory holds five lanes, but only a few of them (and the hum) are heard, and which ones changes slowly
+ * (parts/k_rest.h). One that rests is still remembered, knocked and healed. AT ONCE at 5 is all of them all the time, as it was at first.
+ *
  * What sounds: THUMP's SIMMER kick, a bass in two parts, SMEAR's hits in its tiled room as the backbeat and the hats, a dull bell, a hum. */
 #ifndef CORE_H
 #define CORE_H
-#define SK_DEEP 45                       /* (before sk.h: T_ALL, below) */
+#define SK_DEEP 46                       /* (before sk.h: T_ALL, below) */
 #include "sk.h"
 #include "k_hiss.h"
 #include "k_kick.h"
@@ -26,6 +29,7 @@
 #include "k_air.h"
 #include "k_room.h"
 #include "k_tile.h"
+#include "k_rest.h"
 #include "k_cuts.h"                      /* (its table names every voice, so the compiler sees none unused) */
 
 #define SK_TITLE "SCAB"
@@ -50,6 +54,7 @@ enum {
     T_SIZE, T_RING, T_DUCK, T_AGAIN,
     T_LKICK, T_LBASS, T_LSNARE, T_LHAT, T_LBELL, T_LHUM,
     T_TEMPO, T_SWING, T_KEY,
+    T_MANY,
     T_ALL
 };
 typedef char sc_all_there[T_ALL == SK_DEEP ? 1 : -1];
@@ -73,7 +78,7 @@ typedef struct { uint8_t lane, at, to, kind; } sc_scar;   /* kind 0: louder or s
 typedef struct { uint8_t lane, from, to, kind; float pull; } sc_op;   /* one hit to put right. kind 0: goes from, to; 1: comes (to); 2: goes away (from); 3: as loud and as high as it was */
 
 /* what the hand asks: made in the main loop, done at the next tick */
-enum { SC_KNOCK, SC_POKE, SC_HEAL, SC_HEAL_ALL, SC_PULL, SC_TEACH, SC_ON, SC_CELL, SC_WAIT, SC_KEEP, SC_STOP, SC_MUTE, SC_SET, SC_CMDS };
+enum { SC_KNOCK, SC_POKE, SC_HEAL, SC_HEAL_ALL, SC_PULL, SC_TEACH, SC_ON, SC_CELL, SC_WAIT, SC_KEEP, SC_STOP, SC_MUTE, SC_SET, SC_HAND, SC_CMDS };
 
 /* what happened last, for the screen */
 enum { EV_NONE, EV_KNOCK, EV_HEALED, EV_HOME, EV_LEAVES, EV_LEARNED, EV_ITCH, EV_SCAR };
@@ -93,6 +98,7 @@ struct sk_core {
     uint32_t since_itch, since_forget, pool_next, knocks;
     p_rng dice;
     float tint[4];
+    k_rest rest;                         /* the lanes, and 5: the hum */
     /* the clock */
     float due, len;
     uint32_t step, tick, now_n;
@@ -125,7 +131,7 @@ struct sk_core {
 
 void sc_do(sk_core *c, int what, int a, int b);
 /* KNOCK a hits; POKE column a, lane b or -1; HEAL a hits now; HEAL_ALL; PULL to bar a; TEACH bar a; ON: go on to the next; CELL lane a, 16th b: off, on, soft, loud;
- * WAIT a: held open; KEEP a: stays as it is; STOP a; MUTE lanes a; SET dial a to b */
+ * WAIT a: held open; KEEP a: stays as it is; STOP a; MUTE lanes a; SET dial a to b; HAND: one is on dial a, whose sound comes back if it rests */
 int sc_plan(const sk_core *c, int slot, sc_op *op, int max);   /* what it would take to be that bar */
 int sc_next(const sk_core *c, int *bars);   /* the bar it goes to when it has had enough of this one, and in how many bars; -1: it stays */
 const char *sc_name(const sk_core *c, int slot);

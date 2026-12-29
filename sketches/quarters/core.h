@@ -7,12 +7,15 @@
  * at its own speed and in its own way, so two from one take drift apart. Turning a knob while its pane goes round moves the whole loop.
  * Each pane has two sides of tape: a take goes on the side that isn't playing, so the one before is still there to go back to.
  *
- * What sounds is the kit's band (parts/k_play.h): six sounds and a groove that stays put while the panes lean on it. */
+ * What sounds is the kit's band (parts/k_play.h): six sounds and a groove that stays put while the panes lean on it. Not all six at once:
+ * the kick and a few of the others, which ones changing slowly (parts/k_rest.h). A pane whose sound rests goes on round, unheard, and a
+ * hand on it brings the sound back. AT ONCE at 5 is all of them all the time, as it was at first. */
 #ifndef CORE_H
 #define CORE_H
-#define SK_DEEP 30                       /* (before sk.h: T_ALL, below) */
+#define SK_DEEP 31                       /* (before sk.h: T_ALL, below) */
 #include "sk.h"
 #include "k_play.h"
+#include "k_rest.h"
 
 #define SK_TITLE "QUARTERS"
 #define SK_ABOUT "Four panes, two knobs each. Record a fiddle and it loops at quarter speed, each pane at a speed of its own."
@@ -29,6 +32,7 @@ enum {
     T_ROOM, T_AGAIN,
     T_LKICK, T_LLOW, T_LHATS, T_LVOICE, T_LPIPE, T_LAIR,
     T_TEMPO, T_KEY, T_GROOVE,
+    T_MANY,
     T_ALL
 };
 typedef char qt_all_there[T_ALL == SK_DEEP ? 1 : -1];
@@ -77,6 +81,7 @@ enum { Q_TURN, Q_REC, Q_UNDO, Q_ERASE, Q_DICE, Q_HOLD, Q_AT, Q_TOP, Q_SPEED, Q_W
 
 struct sk_core {
     k_band b;
+    k_rest rest;
     qt_pane p[QT_PANES];
     qt_pt tape[QT_PANES][2][QT_MAX];
     float want[SK_DEEP], v[SK_DEEP];     /* where each value is going, and is */
@@ -97,6 +102,8 @@ void qt_do(sk_core *c, int what, int a, int b);
 void qt_point(const sk_core *c, int pane, uint32_t pos, float *x, float *y);   /* where the dot is at a place in the take, as the loop stands now */
 float qt_lasts(const sk_core *c, int pane);   /* one time round, seconds; 0: it has no loop */
 void qt_stretch(sk_core *c, int pane, const qt_pt *pt, int m, int n);   /* a take from the store: m points of it, n long as it was */
+void qt_hand(sk_core *c, int pane);       /* a hand is on this pane: what it moves is heard, if it sat out */
+int qt_lane(int p);                      /* whose value it is: a lane of the band, or -1 */
 int qt_shows(const sk_core *c, int p, float v, const char **unit, int *dec);   /* a value as the sound has it: "2.7 KHZ" and not "61%" */
 void qt_still(sk_core *c);               /* for the check: no pane goes round */
 #define SK_AUD_START(c) qt_still(c)

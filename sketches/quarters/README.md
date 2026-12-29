@@ -16,3 +16,7 @@ going round (on, back, to and fro, jumps), so four short fiddles drift apart unl
 
 A dial's middle is the groove as it was made. (Except a drive that is off in the groove: in a pane it goes up from the very bottom.) A take is at most 35 seconds of hand. Turning a knob on a loop that goes round moves the
 whole loop. It saves the panes, the loops (thinned to 256 points) and the dials at flash 0xC2000.
+
+AT ONCE (SEL, second page, K3; in the sound sheet on the phone) is how many sounds play over the kick. The rest sit out a while and come
+back, one at a time (`parts/k_rest.h`); a hand on a resting sound's pane brings it back at once. It starts at 3. ALL is the groove as it
+was before there was such a dial, to the sample.

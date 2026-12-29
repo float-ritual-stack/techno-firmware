@@ -44,6 +44,7 @@ from, a level, a look); a **phrase** is when it is struck, written as text; a **
 | `k_when.h` | Hits that are not like the others: rules by lap, by hit and by what another lane did, each with its own echo and room. Off, it costs nothing and changes nothing |
 | `k_play.h` | The lot, playing: six lanes on one clock, put a cut and a phrase in each. Start here. Each lane may also have an envelope over its hits, a hit by hand (`poke`), a send; the band a swing, a bar that stutters (`loop_n`), HISS through the tiled room (`tile`), a rumble that outlives a muted kick (`ghost`). All of them off unless set |
 | `k_look.h` | Ten ways to draw a hit; needs only `cv_rect` and `RGB`, so it draws on the FM-1 and on a web page |
+| `k_rest.h` | Which of a groove's sounds are here, so that they are not all here at once: the kick always, the low hardly ever away, the rest coming and going one at a time. SCAB and QUARTERS use it |
 | `k_bears.h` | Four line-drawn bears in towels on a sauna bench, drawn by code from what is heard. SWEATBOX and TENEMENT draw them |
 
 - **A new toy** is a list of what plays and what the knobs do to it. `sketches/kindling` is one, in some 50 lines: copy the folder,

@@ -14,6 +14,7 @@ float *OUT(pg_init)(uint32_t seed) { int i; sk_init(&c, seed, mem); for (i = 0; 
 void OUT(pg_render)(uint32_t n) { sk_render(&c, lr, n > 128u ? 128u : n); }
 void OUT(pg_do)(int what, int a, int b) { sc_do(&c, what, a, b); if (what == SC_SET && a >= 0 && a < SK_DEEP) v[a] = c.v[a]; }
 void OUT(pg_wear)(int k) { int i; sc_wear(v, k); for (i = 0; i < SK_DEEP; i++) sk_deep(&c, i, v[i]); }
+void OUT(pg_put)(int p, int x) { sk_deep(&c, p, x); v[p] = c.v[p]; }   /* a dial as it was kept: no hand is on it */
 int16_t *OUT(pg_dials)(void) { return v; }
 int OUT(pg_lo)(int p) { return SK_PAR[p].lo; }
 int OUT(pg_hi)(int p) { return SK_PAR[p].hi; }
@@ -38,7 +39,8 @@ void OUT(pg_restore)(int m)              /* and back, from what the page put in 
     sc_restore(&c, m & 3, &b);
 }
 /* all the picture needs: step at to left next bars waiting keep, 4 likenesses, then for each of the 80 cells how loud, how loose (thousandths),
- * how long since it sounded, where it is going (a column, or -1), whether something belongs here that is not here; and the bass's 16 notes */
+ * how long since it sounded, where it is going (a column, or -1), whether something belongs here that is not here; the bass's 16 notes,
+ * and how much of each lane is here (thousandths; 0: it sits out) */
 int32_t *OUT(pg_state)(void)
 {
     int i, n, bars = 0;
@@ -58,5 +60,6 @@ int32_t *OUT(pg_state)(void)
         if (op[i].kind < 2) st[332 + 16 * op[i].lane + op[i].to] = 1;
     }
     for (i = 0; i < 16; i++) st[412 + i] = c.now.note[i];
+    for (i = 0; i < SC_LANES; i++) st[428 + i] = (int32_t)(1000.0f * c.rest.g[i]);
     return st;
 }

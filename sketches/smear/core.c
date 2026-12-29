@@ -471,7 +471,7 @@ static void strike(sk_core *c, uint32_t s, float force, const int16_t *o)   /* o
 static void kick(sk_core *c)
 {
     k_hit h = { 1.0f, 43.65f, 8.0f * P_SR, 0, 0, 0, 0 };
-    k_env e = { 0, 0, 1.0f, 0.0f };
+    k_env e = { 0, 0, 1.0f, 0.0f, 0 };
     kx_strike(&c->k, &c->kv, 1.0f);
     kv_rumble_strike(&c->rum, c->rv, &e, &h);
     c->duck = 1.0f;
@@ -525,7 +525,7 @@ static void clock(sk_core *c)
 
 static void tick(sk_core *c)
 {
-    k_env e = { c->dry, c->wet, 1.0f, 0.0f };
+    k_env e = { c->dry, c->wet, 1.0f, 0.0f, 0 };
     float *const l = c->l, *const r = c->r;
     float dl, dw, x, d0, d1, w0, w1, peak = 0.0f;
     uint32_t i, j;

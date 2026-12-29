@@ -2,11 +2,27 @@
 # the wheel; the four bars; teach it one; write by hand; the skins; the picture alone; nothing clips.
 wait 1200
 expect sound 1
-expect reach 45
+expect reach 46
 expect wide 0
 expect bar 1
 expect loose 0
 shot home.png
+# it opens with the bass and the hats over the kick; the key of one that sits out brings it back, and the same key then takes it out
+expect resting 20
+key b8 down
+wait 60
+key b8 up
+wait 200
+expect resting 16
+expect mute 0
+key b8 down
+wait 60
+key b8 up
+wait 200
+expect mute 4
+key b8 down
+wait 60
+key b8 up
 # a big knock: held open while the key is down, healed after
 key b4 down
 wait 700
@@ -76,6 +92,18 @@ shot hurts.png
 tap LFO
 wait 200
 shot memory.png
+tap LFO
+wait 200
+expect at.once 3
+expect page 4
+shot at-once.png
+turn K1 9
+wait 3000
+expect at.once 5
+expect resting 0
+turn K1 -2
+wait 200
+expect at.once 3
 tap ENV
 wait 150
 tap SEL
@@ -101,7 +129,7 @@ tap SEQ
 tap SEQ
 wait 200
 expect waiting 1
-expect page 14
+expect page 15
 key w1 down
 wait 60
 key w1 up
