@@ -40,6 +40,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 #hands #full { background: var(--rosin); border-color: var(--rosin); color: var(--ground); font-size: 19px; font-weight: 700; }
 #hands #full.down, .top .on { background: var(--pale); border-color: var(--pale); color: var(--ground); }
 #panel { position: absolute; inset: 0; z-index: 3; overflow: auto; overscroll-behavior: contain; background: var(--lift); padding: 4px 24px 24px; }
+#back { display: flex; gap: 24px; } #back a { color: inherit; line-height: 44px; }
 #panel h2 { font-size: 20px; margin: 20px 0 2px; }
 #panel label { display: block; padding: 8px 0 0; }
 #panel label span { display: flex; justify-content: space-between; gap: 12px; }
@@ -105,7 +106,8 @@ LANES.forEach((name, k) => { const b = el("button", name); b.onclick = () => { i
 const rows = [];
 function build() {
   for (let k = 0; k < 5; k++) { const b = el("button", sentence(text(3, k))); b.onclick = () => { call("ph_wear", k); later(); }; $("skins").append(b); }
-  const p = $("panel"), seen = new Set();
+  const p = $("panel"), seen = new Set(), back = el("div", "", { id: "back" });
+  back.append(el("a", "All the toys", { href: "../../toys/" }), el("a", "The FM-1 version", { href: "../../sketch/rosin/" })); p.append(back);
   p.append(el("h2", "Where it rattles"), el("p", "The pins round the rim, from the kick's first. A long one rattles even at a crawl, a short one only when it runs."));
   const pins = el("div", "", { id: "pins" });
   for (let i = 0; i < 16; i++) { const b = el("button"); b.append(el("b")); b.onclick = () => { if (!st) return; const w = (st[S.RIM + i] + 4) % 5; st[S.RIM + i] = w; call("ph_do", DO.WEIGHT, i, w); later(); }; pins.append(b); }
