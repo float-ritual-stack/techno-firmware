@@ -70,12 +70,21 @@ everything that chooses on the left, with the map of the states in sight, and th
 | Generative | Tap a sound: off and back. Press and stay: solo, and it stays; a tap on any sound, or on `Solo` at the top, ends it. The dotted arc round it is how far it has come toward a relative, in that one's color |
 | Coffee table | The place the scene is (`tenement/worlds.js`), and its own four dials over its foot. Drag across a dial; two taps: back where it starts. Drag the place itself: two of the four |
 | Noodle | Pick a sound; drag its dot (two of the dials under it: tone and push, or fade and left, rate and depth, start and thin) or tap it to strike it. Its button again: solo (or press and stay). At DEPARTURES a train has a tab of its own (near, late, name, stuck), and its button again sends it off or calls it back. Voice, envelope, LFO, pattern: arrows or a swipe go through its presets, `>` to another kind, `+` keeps yours |
-| Performance | Draw in a pad and lift: it goes round. The dot comes to the finger in a third of a second, it doesn't jump. Tap: a loop stops and the dials stay where they are; two taps: both back in the middle. Eight keys, as many at once as there are fingers |
+| Noodle and Performance | The loops (`tenement/loops.js`, the same as HANDS'; what each button does is in `hands/README.md`). `Rec`: every dial, pad, preset arrow and held key goes into the loop that is open, layer over layer, round and round. `Catch hands`: the last bars, without Rec. `Loop 1 ›`: the open view, a row for each thing that moves |
+| Performance | A finger in a pad: the dot comes to it in a third of a second, it doesn't jump. The eight loops. Eight keys, as many at once as there are fingers |
+| Loops on, at the top | There are loops: they go on in every mode. Tap: they wait. While Rec is lit it says which loop, and a tap ends it |
+| Sound, at its foot | Empty every loop; Share this session |
 | Keys on a computer | 1 to 4 modes, arrows scene and take, QWER ASDF the eight held keys, Z undo, V just the picture, space stop |
 
 It opens clean, as the FM-1 does when it is switched on (Start), with what was kept; the other button goes on where it was left. It plays as loud as the
 FM-1 page does (`web_master`), a good way under the limiter. A slider that something else moves (an LFO, a big dial, the wandering) keeps its handle
 where it was set and shows a thin outline: how far it has been lately, and where it is now.
+
+**A session.** The page writes down every message it sends its worklet, with the block of sound it came before, and the state it began with
+(`tenement/session.js`; HANDS has it too). The engine is the same every time, so that text is the whole session, to the sample; some 4 KB a busy minute. It stays in the browser
+until `Share this session` or `Copy it`; the one before this is kept too. To read what the hands did, and to hear it:
+
+    node tools/session.mjs FILE --wav out.wav                # against build/pocket/site; --site DIR for another build
 
 Every phone page has a link to the toy's FM-1 page at its top, and `tools/way_back.py` puts a button to the phone page and to the coffee table at the
 top of the FM-1 page. SCAB's phone page is its own (`sketches/scab/page/`); `pocket/build.sh scab` and `pocket/publish.sh scab` take it from there.

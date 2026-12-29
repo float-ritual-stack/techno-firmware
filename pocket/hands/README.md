@@ -1,7 +1,7 @@
 # HANDS, a looper inside TENEMENT
 
-https://bbs.floatbbs.net/tm/pocket/hands/ . TENEMENT's own sound core with a looper for the hands in it. It is a page by itself so the looper can be felt before
-it goes into TENEMENT: TENEMENT's two pages and its firmware are built without it (`TN_HANDS`) and play what they played.
+https://bbs.floatbbs.net/tm/pocket/hands/ . TENEMENT's own sound core with a looper for the hands in it. It was made as a page by itself so the looper could be felt first.
+TENEMENT's phone page has it since 2026-12-29 (`pocket/tenement/loops.js`); its firmware is built without it (`TN_HANDS`) and plays what it played.
 
 Asked for by lf1m, 2026-12-29: loops that keep recording, "so you can use it as a looper to build up multiple changes"; in order or
 randomly; noodle dials and held keys too; "full screen/maximized loop view"; "should be easy to delete an automation/etc"; a mutate mode.

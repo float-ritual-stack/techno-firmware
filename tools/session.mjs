@@ -36,6 +36,7 @@ for (const l of lines) {
 }
 if (!runs.length) throw new Error("no session in it");
 const now = JSON.parse(readFileSync(join(dir, "build.json"), "utf8")).id;
+if (state) { runs.splice(0, runs.length - 1); console.log = () => {}; }
 console.log(head.slice(2));
 if (build !== now) console.log(`NOTE: made on build ${build}; this is build ${now}. The hands are the same, the sound may not be.`);
 
@@ -43,7 +44,6 @@ const LANE = ["Kick", "Low", "Dust", "Voice", "Metal", "Air", "Room", "Keys"], M
 const DO = hands ? null : { 0: "event", 1: "dial", 2: "take", 3: "pick", 4: "field", 5: "sound", 6: "envelope", 7: "LFO", 8: "pattern", 9: "step", 10: "note", 11: "mute", 12: "solo", 13: "everything back", 14: "hold", 15: "undo", 16: "stop", 17: "dial to the middle", 18: "as the take", 19: "change now", 22: "throw it", 23: "stay", 24: "back", 25: "again" };
 const soft = (s) => s.toLowerCase().replace(/^./, (c) => c.toUpperCase()), clock = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
-if (state) { runs.splice(0, runs.length - 1); console.log = () => {}; }
 for (const [i, run] of runs.entries()) {
   let Made = null;
   globalThis.sampleRate = run.rate;
@@ -61,46 +61,46 @@ for (const [i, run] of runs.entries()) {
   const HEAD = ex.pg_size(1), LOOP = ex.pg_size(2), LOOPS = ex.pg_size(3), DIAL = ex.pg_size(4), KP = hands ? ex.pg_count(11) : 8;
   const dialName = (l, f) => { if (l === 6) return soft(hands ? e.text(5, f, 0) : e.text(10, f, 0)); const n = hands ? e.text(7, f, 0) : e.text(12, f, 0); return `${LANE[l] ?? l} ${n}`; };
   const heard = (l, f) => {                                  // where it is, with a hand or a loop on it, in its own words
-    if (l === 6) { const v = Math.round(lp()[21 + f]); return hands ? String(v) : e.text(16, f, v); }
+    if (l === 6) { const v = Math.round(lp()[25 + f]); return hands ? String(v) : e.text(16, f, v); }
     if (l !== picked()) return "?";
     if (!hands) return e.text(13, f, 0);
     const s = lp(), p = HEAD + LOOP * LOOPS + DIAL * f, lo = s[p + 1], hi = s[p + 2]; return e.text(8, f, Math.round(Math.min(hi, Math.max(lo, s[p] + s[p + 4] * (hi - lo)))));
   };
   const loopIs = () => { const s = lp(), p = HEAD + LOOP * s[5]; return `loop ${cur()}, ${s[p + 1]} bars at ${SPEED[s[p + 2]]}`; };
-  const tally = new Map(), touch = new Map(), key = new Map(); let mode = hands ? -1 : nums()[0], was = take(), sum = 0, peak = 0, quiet = 0;
+  const tally = new Map(), touch = new Map(), key = new Map(); let sheet = false, mode = hands ? -1 : nums()[0], was = take(), sum = 0, peak = 0, quiet = 0;
   say(0, `${take()}${hands ? "" : `, ${MODE[mode] ?? mode}`}${Object.keys(run.state.sets ?? {}).length ? `, with loops kept from before in ${Object.keys(run.state.sets).length} scenes` : ""}`);
   const put = (t) => tally.set(t, (tally.get(t) ?? 0) + 1);
 
   function before(q, f, a) {                                 // words for what is about to be done; some of it is said when it is over
     if (f === "pg_touch") { touch.set(a[0], { q, l: a[1], f: a[2], from: heard(a[1], a[2]), least: 0, most: 0, n: 0, rec: lp()[7] }); return; }
-    if (f === "pg_move") { const t = touch.get(a[0]); if (t) { t.n++; t.least = Math.min(t.least, a[1]); t.most = Math.max(t.most, a[1]); } return; }
+    if (f === "pg_move") { const t = touch.get(a[0]); if (t) { t.n++; t.least = Math.min(t.least, a[1]); t.most = Math.max(t.most, a[1]); if (t.l === 6) { const v = lp()[25 + t.f]; t.lo = Math.min(t.lo ?? v, v); t.hi = Math.max(t.hi ?? v, v); } } return; }
     if (f === "pg_off") {
       const t = touch.get(a[0]); touch.delete(a[0]); if (!t || !t.n) return;
-      put(dialName(t.l, t.f)); say(t.q, `${dialName(t.l, t.f)}: ${t.from} to ${heard(t.l, t.f)}, over ${((q - t.q) * 128 / run.rate).toFixed(1)} s${t.rec ? `, into loop ${cur()}` : ""}`); return;
+      put(dialName(t.l, t.f)); say(t.q, `${dialName(t.l, t.f)}: ${t.from} to ${heard(t.l, t.f)}${t.hi - t.lo > 3 ? ` (between ${Math.round(t.lo)} and ${Math.round(t.hi)})` : ""}, over ${((q - t.q) * 128 / run.rate).toFixed(1)} s${t.rec ? `, into loop ${cur()}` : ""}`); return;
     }
     if (f === "pg_key") { const n = hands ? e.text(3, a[0], 0) : e.text(9, a[0], 0); if (a[1]) key.set(a[0], q); else if (key.has(a[0])) { put(soft(n)); say(key.get(a[0]), `${soft(n)} held ${((q - key.get(a[0])) * 128 / run.rate).toFixed(1)} s`); key.delete(a[0]); } return; }
-    const w = { load: () => `sound took ${a[0]}% of the time it had`, note: () => (a[0] === "tab" ? `(looks at ${a[1]})` : a[0] === "loops" ? (a[1] === "open" ? "opens the loop" : "closes the loop") : a[1] ? `(opens the ${a[1]} sheet)` : "(closes the sheet)"),
+    const w = { load: () => `sound took ${a[0]}% of the time it had`, note: () => (a[0] === "tab" ? `(looks at ${a[1]})` : a[0] === "loops" ? (a[1] === "open" ? "opens the loop" : "closes the loop") : a[1] ? (sheet = true, `(opens the ${a[1]} sheet)`) : sheet ? (sheet = false, "(closes the sheet)") : null),
       undo: () => "undo, a loop's step", sets: () => "every loop of every scene: emptied, or put back", empty: () => "every loop emptied", over: () => (a[3] ? "FRESH: a clean start" : "another state is put back"),
       pg_pick: () => `loop ${a[0] + 1} opened`, pg_fire: () => `loop ${a[0] + 1} played once`, pg_bars: () => `loop ${cur()}: ${a[0]} bars`, pg_wipe: () => (a[1] ? `loop ${cur()}: a stretch rubbed out` : `loop ${cur()}: ${a[0] < 0 ? "emptied" : "a row deleted"}`), pg_draw: () => null,
       pg_tap_add: () => `loop ${cur()}: a press drawn in`, pg_tap_off: () => `loop ${cur()}: a press taken out`, pg_copy: () => `loop ${cur()} copied`, pg_lift: () => `loop ${cur()}: a row lifted into a loop of its own`, pg_keep: () => `loop ${cur()} kept into the sounds`, pg_last: () => "Catch last", pg_grab: () => `Catch hands, the last ${a[0]} bars`,
       pg_edit: () => `loop ${cur()}: a row's ${["amount", "shift", "smoothing", "lock", "switch"][a[1]]}: ${a[2]}`,
-      pg_set: () => ({ 0: `loop ${cur()}: ${SPEED[a[1]]}`, 1: `loop ${cur()}: mutate ${a[1]}%`, 2: a[1] ? `REC on, ${loopIs()}` : "REC off", 3: `all loops: ${["stay", "in order", "wander"][a[1]]}`, 5: a[1] ? "loops wait" : "loops on", 6: a[1] ? "erasing" : "erasing over", 7: `loop ${cur()}: ${["next", "under", "once"][a[1]]}`, 9: `loop ${cur()}: ${a[1] ? "off" : "on"}` }[a[0]] ?? `loops: ${a}`),
-      ph_do: () => ({ 1: () => `${soft(e.text(10, a[1], 0))}: ${e.text(16, a[1], a[2])}`, 3: () => `picks ${LANE[a[1]]}`, 4: () => `${LANE[picked()]} ${e.text(12, a[1], 0)}: ${a[2]}`, 11: () => `${LANE[a[1]]} off or on`, 12: () => `${LANE[a[1]]} ${a[2] === 1 ? "solo" : "solo over"}`, 16: () => (a[2] ? "stop" : "play") }[a[0]]?.() ?? `${DO[a[0]] ?? `ph_do ${a[0]}`}${[2, 9, 10, 24].includes(a[0]) ? ` ${a[1]}` : ""}`),
+      pg_set: () => ({ 0: `loop ${cur()}: ${SPEED[a[1]]}`, 1: `loop ${cur()}: mutate ${a[1]}%`, 2: a[1] ? `REC on, ${loopIs()}` : "REC off", 3: `all loops: ${["stay", "in order", "wander"][a[1]]}`, 5: a[1] ? "loops wait" : "loops on", 6: a[1] ? "erasing" : "erasing over", 7: `loop ${cur()}: ${["next", "under", "once"][a[1]]}`, 9: `loop ${cur()}: ${a[1] ? "off" : "on"}`, 10: "" }[a[0]] ?? `loops: ${a}`),
+      ph_do: () => ({ 0: () => (a[1] >= 1 && a[1] <= 4 ? "" : "REC"), 1: () => `${soft(e.text(10, a[1], 0))}: ${e.text(16, a[1], a[2])}`, 3: () => `picks ${LANE[a[1]]}`, 4: () => `${LANE[picked()]} ${e.text(12, a[1], 0)}: ${a[2]}`, 11: () => `${LANE[a[1]]} off or on`, 12: () => `${LANE[a[1]]} ${a[2] === 1 ? "solo" : "solo over"}`, 16: () => (a[2] ? "stop" : "play") }[a[0]]?.() ?? `${DO[a[0]] ?? `ph_do ${a[0]}`}${[2, 9, 10, 24].includes(a[0]) ? ` ${a[1]}` : ""}`),
       ph_wheel: () => null }[f];
     if (!w) { if (every) say(q, `${f}(${a.map((v) => (v instanceof Uint8Array ? `${v.length} bytes` : typeof v === "object" ? "…" : v))})`); return; }
     const t = w(); if (t) { if (!["note", "load"].includes(f)) put(t.replace(/^loop \d+: /, "").replace(/[-\d.]+/g, "n")); if (every || f !== "load" || a[0] > 60) say(q, t); }
   }
-  const out = wav ? new Int16Array(run.end * 256) : null, L = new Float32Array(128), R = new Float32Array(128); let j = 0;
+  const out = wav ? new Int16Array(run.end * 256) : null, L = new Float32Array(128), R = new Float32Array(128), KIND = ["voice", "envelope", "LFO", "pattern"], names = () => [0, 1, 2, 3].map((k) => e.text(15, k, 0)); let j = 0, flips = null;
   for (let q = 0; q < run.end; q++) {
     for (; j < run.log.length && run.log[j][0] <= q;) {
-      const [, f, ...a] = run.log[j++], flips = f === "ph_wheel" && [0, 1, 2, 3].map((k) => e.text(15, k, 0));
+      const [, f, ...a] = run.log[j++], wheel = f === "ph_wheel"; if (wheel) flips ??= { n: names(), q };
       before(q, f, a);
       if (f !== "note" && f !== "load") e.port.onmessage({ data: [[f, ...a]] });
-      if (flips) { const n = [0, 1, 2, 3].map((k) => e.text(15, k, 0)), k = n.findIndex((t, z) => t !== flips[z]); if (k >= 0) { put(`${["Voice", "Envelope", "LFO", "Pattern"][k]} presets`); say(q, `${LANE[picked()]} ${["voice", "envelope", "LFO", "pattern"][k]}: ${flips[k]} to ${n[k]}${lp()[7] ? `, into loop ${cur()}` : ""}`); } }
-      if (!hands) { const m = nums()[0]; if (m !== mode && MODE[m]) say(q, MODE[mode = m]); }
+      if (f === "ph_do" && a[0] === 0 && a[1] >= 1 && a[1] <= 4 && a[1] - 1 !== mode) say(q, MODE[mode = a[1] - 1]);
     }
     e.log.length = 0;
     e.process([], [[L, R]]);
+    if (flips && q >= flips.q + 90) { const n = names(), k = n.findIndex((t, z) => t !== flips.n[z]); if (k >= 0) { put(`${KIND[k]} presets`); say(flips.q, `${LANE[picked()]} ${KIND[k]}: ${flips.n[k]} to ${n[k]}${lp()[7] ? `, into loop ${cur()}` : ""}`); } flips = null; }
     for (let k = 0; k < 128; k++) { sum += L[k] * L[k]; peak = Math.max(peak, Math.abs(L[k]), Math.abs(R[k])); if (out) { out[(q * 128 + k) * 2] = Math.max(-1, Math.min(1, L[k])) * 32767; out[(q * 128 + k) * 2 + 1] = Math.max(-1, Math.min(1, R[k])) * 32767; } }
     if (state && q === +state) { process.stdout.write(JSON.stringify(Array.from(hands ? lp() : nums()))); process.exit(0); }
     if (q % 64 === 0) { const t = take(); if (t !== was) say(q, `now ${was = t}`); }

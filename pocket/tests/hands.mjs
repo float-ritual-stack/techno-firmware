@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // HANDS in a phone-sized browser, with real touches, several at once.   node pocket/tests/hands.mjs URL [shots folder]
 import { createRequire } from "node:module";
-import { execSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { execFileSync, execSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 const require = createRequire(import.meta.url);
 let pw;
 try { pw = require("playwright"); } catch { pw = require(execSync("npm root -g").toString().trim() + "/playwright"); }
@@ -20,7 +22,7 @@ page.on("response", (r) => r.status() >= 400 && !r.url().endsWith("favicon.ico")
 await page.addInitScript(() => {
   const N = AudioWorkletNode;
   window.AudioWorkletNode = class extends N { constructor(c, ...a) { super(c, ...a); window.port = this.port; window.seen = { rows: [], keeps: 0 };
-    this.port.addEventListener("message", ({ data: d }) => { if (d.st) seen.st = Array.from(d.st); if (d.rows) seen.rows = d.rows.map((r) => ({ ...r, line: r.line && Array.from(r.line) })); if (d.store) seen.keeps++; });
+    this.port.addEventListener("message", ({ data: d }) => { if (d.st) { seen.st = Array.from(d.st); seen.past = [...(seen.past ?? []).slice(-60), [d.q, seen.st]]; } if (d.rows) seen.rows = d.rows.map((r) => ({ ...r, line: r.line && Array.from(r.line) })); if (d.store) seen.keeps++; });
     const an = new AnalyserNode(c, { fftSize: 32768 }); this.connect(an); window.level = () => { const b = new Float32Array(32768); an.getFloatTimeDomainData(b); return [Math.sqrt(b.reduce((s, x) => s + x * x, 0) / b.length), b.reduce((s, x) => Math.max(s, Math.abs(x)), 0)]; }; } };
 });
 const wait = (ms) => page.waitForTimeout(ms), shot = (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
@@ -125,6 +127,12 @@ await page.tap("#scene"); await page.locator(".takes").nth(0).locator("button").
 { const l = await page.evaluate(() => level()); check(l[0] > .01 && l[1] < 1, `it sounds (rms ${l[0].toFixed(3)}, peak ${l[1].toFixed(2)})`); }
 { await page.tap("#stop"); await wait(3500); const l = await page.evaluate(() => level()); s = await S(); check(s[0] === 1 && l[0] < .05, `stop (${s[0]}, ${l[0].toFixed(3)})`); await page.tap("#stop"); }
 { const over = await page.evaluate(() => [...document.querySelectorAll("button")].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent)); check(!over.length, `no word is cut off ${over}`); }
+{ // the session, played again by tools/session.mjs to the same numbers
+  await page.evaluate(() => { navigator.canShare = () => true; navigator.share = async ({ files }) => { window.shared = [files[0].name, await files[0].text()]; }; });
+  await page.tap("#scene"); await wait(200); const b = page.locator('#sheet button:text-is("Share this session")'); await b.scrollIntoViewIfNeeded(); await wait(200); const [q, had] = await page.evaluate(() => seen.past.at(-2)); await b.tap(); await wait(300); await page.tap("#sheet header button");
+  const [name, t] = await page.evaluate(() => window.shared), file = join(mkdtempSync(join(tmpdir(), "hands-")), name); writeFileSync(file, t); if (shots) writeFileSync(`${shots}/session.txt`, t);
+  const got = JSON.parse(execFileSync("node", ["tools/session.mjs", file, "--site", process.env.SITE ?? "build/pocket/site", "--state", String(q)], { maxBuffer: 1 << 28 })), off = had.filter((v, k) => Math.abs(v - got[k]) > 1e-6 * Math.max(1, Math.abs(v))).length;
+  check(/^hands-session-/.test(name) && !off && had.length === got.length, `the session, ${Math.round(t.length / 1024)} KB, plays again the same: ${off} of ${had.length} numbers differ after ${q} blocks`); }
 await page.reload(); await page.waitForFunction(() => !document.querySelector("#anew").hidden); await page.tap("#anew"); await page.waitForFunction(() => document.getElementById("start").hidden); await wait(400); s = await S(); check(s[2] === 0 && !loop(s, 6), "start clean: empty");
 check(!errors.length, `no errors ${errors.slice(0, 4).join("\n")}`);
 await browser.close();
