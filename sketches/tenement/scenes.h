@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* TENEMENT's scenes: eight rooms, four takes in each, every take one line a sound. The first take is the toy as it was; the next three
+/* TENEMENT's scenes: nine rooms, four takes in each, every take one line a sound. The first take is the toy as it was; the next three
  * go somewhere from there. A line: the cut, its pattern, how loud (70 as measured), its envelope, its LFO and what that moves, and how
  * far its tone and its length are from the cut's own (hundredths of two octaves). All the takes of a scene share its tempo. */
 #ifndef TN_SCENES_H
@@ -13,12 +13,12 @@ typedef struct { const char *cut, *phrase; uint8_t level, env, lfo, to; int8_t t
 typedef struct { const char *name; int8_t key; uint8_t swing, room, echo, lid, ring; tn_line s[KL_N]; } tn_rom;
 typedef struct { uint8_t bpm; tn_rom take[TN_TAKES]; } tn_room;
 
-const char *const TN_SCENE[TN_SCENES] = { "LOW TIDE", "SINE WALL", "SWEATBOX", "PLATTER", "BUNKER", "WOE", "NOCTURNAL", "BASEMENT" };
+const char *const TN_SCENE[TN_SCENES] = { "LOW TIDE", "SINE WALL", "SWEATBOX", "PLATTER", "BUNKER", "WOE", "NOCTURNAL", "BASEMENT", "DEPARTURES" };
 const char *const TN_ABOUT[TN_SCENES] = {
     "A DROWNED FLOOR, AND THINGS THAT DRIP IN IT", "BARE SINES, CLICKS AND ONE BUZZ", "A WAREHOUSE WITH PIPES IN IT",
     "A RECORD HELD DOWN UNTIL IT GROANS", "A LOW ROOM WITH A HEAVY DOOR", "BLOCKS, RUBBER, A LIMP",
-    "SKINS AND INSECTS, FAR AWAY", "TILES, STEAM AND LONG DROPS" };
-const uint8_t TN_HUE[TN_SCENES][3] = { { 255, 176, 84 }, { 236, 236, 230 }, { 255, 128, 64 }, { 246, 84, 80 }, { 255, 184, 64 }, { 206, 222, 110 }, { 188, 176, 255 }, { 170, 232, 190 } };
+    "SKINS AND INSECTS, FAR AWAY", "TILES, STEAM AND LONG DROPS", "EVERY TRAIN IS A SOUND" };
+const uint8_t TN_HUE[TN_SCENES][3] = { { 255, 176, 84 }, { 236, 236, 230 }, { 255, 128, 64 }, { 246, 84, 80 }, { 255, 184, 64 }, { 206, 222, 110 }, { 188, 176, 255 }, { 170, 232, 190 }, { 255, 224, 128 } };
 
 /* what plays when a take opens, over its kick. The rest of its line-up waits for a tap, or for GENERATIVE. After lf1m, 2026-12-25: "don't start
  * every new scene with like all voices and audio spectrum occupied". Never both of a pair that sits in one place (dust and air, voice and metal);
@@ -37,6 +37,7 @@ static const uint8_t OPENS[TN_SCENES][TN_TAKES] = {
     { OL | OD, OL | OV, OL | OA, OL | OM },          /* WOE */
     { OD | OV, OV | OA, OA, OL | OD },               /* NOCTURNAL */
     { OD | OV, OD | OM, OD, OL | OV },               /* BASEMENT */
+    { OL | OD, OL | OM, OL | OV, OV | OA },          /* DEPARTURES: its low goes round with the bar, and SIMMER steps back for it */
 };
 
 /* SINE WALL is the toy's own way to have less: its sounds are all there, and each is gone and then all there on a long round of its own (an LFO
@@ -52,6 +53,14 @@ static const tn_flood FLOOD[] = {
     { 5, KL_METAL, 26, 100, 3, 0, 0, 0 }, { 5, KL_AIR, 40, 100, 8, 0, 0, 0 },
     { 6, KL_METAL, 34, 100, 4, 0, 0, 1 }, { 6, KL_AIR, 56, 100, 8, 0, 0, 0 },
     { 7, KL_METAL, 26, 100, 4, 0, 0, 0 }, { 7, KL_AIR, 34, 100, 8, 0, 0, 0 },
+};
+
+/* DEPARTURES: how near each train is, how late, and whether it is stuck, as the take has them (web/departures is where it is from) */
+static const uint8_t TRAIN[TN_TAKES][KL_N][3] = {
+    { { 100, 0, 0 }, { 94, 0, 0 }, { 92, 6, 0 }, { 84, 12, 0 }, { 78, 0, 0 }, { 76, 0, 0 } },
+    { { 100, 0, 0 }, { 96, 26, 0 }, { 74, 58, 0 }, { 70, 76, 0 }, { 84, 42, 0 }, { 78, 60, 0 } },
+    { { 100, 0, 0 }, { 92, 0, 0 }, { 76, 20, 0 }, { 90, 34, 0 }, { 68, 50, 0 }, { 70, 0, 0 } },
+    { { 100, 0, 0 }, { 94, 0, 0 }, { 60, 30, 0 }, { 66, 18, 0 }, { 58, 66, 0 }, { 78, 0, 0 } },
 };
 
 static const tn_room ROOM[TN_SCENES] = {
@@ -191,5 +200,22 @@ static const tn_room ROOM[TN_SCENES] = {
             { "RED LINE", "LEAN", 70, 0, 0, 0, 0, 0 }, { "RUN-OUT", "HELD", 64, 0, W_BREATH, TO_TONE, 0, 0 },
             { "STEAM", "OFF BEATS", 64, 0, W_BREATH, TO_LEVEL, 0, 20 }, { "FAR SONG", "CALLING", 52, 0, 0, 0, 0, 0 },
             { "BIG DUCT", "KNOCK 14", 30, 0, 0, 0, 0, 0 }, { "WHITE WALL", "HALF A BAR", 84, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
+    { 118, {
+        { "FIRST TRAIN", 0, 13, 26, 40, 84, 14, {
+            { "SIMMER", "FOUR", 72, 0, 0, 0, 0, 0 }, { "TRACK BED", "THE POOL", 96, 0, 0, TO_LEVEL, 0, 0 },
+            { "PUDDLES", "WET CLOTH", 72, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "UNDERPASS", 86, 0, 0, TO_LEVEL, 0, 0 },
+            { "RAILS", "CAR PARK", 60, 0, 0, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "THE SEA", 90, 0, 0, TO_LEVEL, 0, 0 } } },
+        { "SIGNAL FAILURE", 0, 16, 40, 56, 72, 22, {
+            { "SIMMER", "LEAN", 62, 0, 0, 0, 0, 0 }, { "TRACK BED", "BOILER ROOM", 100, 0, W_TIDE, TO_LEVEL, 0, 0 },
+            { "PUDDLES", "NIGHT BUS", 80, 0, 0, TO_LEVEL, -10, 10 }, { "STATION BELL", "QUARRY", 88, 0, 0, TO_LEVEL, 0, 0 },
+            { "RAILS", "LOW BLOW", 62, 0, 0, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "SMOKING AREA", 96, 0, W_TIDE, TO_TONE, 0, 0 } } },
+        { "MIND THE GAP", 0, 13, 38, 60, 78, 18, {
+            { "SIMMER", "FOUR", 63, 0, 0, 0, 0, 0 }, { "TRACK BED", "PIPE ORGAN", 100, 0, W_TIDE, TO_LEVEL, 0, 0 },
+            { "PUDDLES", "AFTERS", 74, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "NOWHERE", 80, 0, 0, TO_LEVEL, 0, 0 },
+            { "RAILS", "KEBAB", 64, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "DEAD AIR", 88, 0, 0, TO_LEVEL, 0, 0 } } },
+        { "LAST TRAIN", 0, 10, 58, 66, 66, 20, {
+            { "SIMMER", "HALF TIME", 66, 0, 0, 0, 0, 0 }, { "TRACK BED", "BOILER ROOM", 100, 0, W_TIDE, TO_LEVEL, 0, 0 },
+            { "PUDDLES", "COAT CHECK", 96, 0, 0, TO_LEVEL, 0, 20 }, { "STATION BELL", "DEAD AIR", 96, 0, 0, TO_LEVEL, 0, 10 },
+            { "RAILS", "PIPE ORGAN", 58, 0, 0, TO_LEVEL, 0, 20 }, { "PLATFORM HUM", "THE LONG WAY", 82, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
 };
 #endif

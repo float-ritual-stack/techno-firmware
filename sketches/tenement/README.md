@@ -1,6 +1,6 @@
 # TENEMENT
 
-One groovebox out of the toys. Six sounds (kick, low, dust, voice, metal, air), eight scenes with four takes each, and four ways to be with it.
+One groovebox out of the toys. Six sounds (kick, low, dust, voice, metal, air), nine scenes with four takes each, and four ways to be with it.
 Which of the four you are in is one variable in one table, and it is always on the screen, in its own colour.
 
 | Mode | What it is for | What moves by itself |
@@ -31,6 +31,13 @@ extra hits to one sound and turns the other two down.
 wall and pips are each gone and then all there on a round of their own, 26 to 56 bars long: an LFO of the shape FLOODS on LEVEL (`FLOOD` in `scenes.h`),
 which any sound can have. Such a sound opens out, whatever `OPENS` says, and a hand on it brings it in. After lf1m on 2026-12-26: "get the one in tenant
 more alinged with what the older one was like".
+
+**DEPARTURES, the ninth scene** (after `web/departures`; lf1m, 2026-12-28, picked "One train at a time"). Every sound but the kick is a train, and its
+name is its rhythm: the vowels are the hits, and it goes round at the name's own length (`k_phrase.h`). White key 8 again reaches it, or PRESET, one past
+BASEMENT. In NOODLE a train's key takes it in hand; again, it leaves, letter by letter, or comes back; held, it is alone. The four knobs are NEAR (how
+far down the platform), LATE (up to 95% of a step behind), NAME (another of eighteen) and STUCK (it says one, two or four steps over and over). Its voice's
+own dials are on EDIT, as ever. The scene's dials: TRAFFIC, DELAYS, PLATFORM, TANNOY. The low is locked to the bar; the falling flaps are heard. The kick
+is the clock and never leaves by itself.
 
 **From THUMP and SMEAR.** The kicks run on `k_kick.h`; SIMMER is THUMP's, with its bend, glue, dark top and its own rumble under it, so its takes leave
 the low to it, and the rumble steps back when LOW comes in. The hats play the bar lf1m kept in SMEAR (`BAR` in `core.c`): each of the sixteen a little
@@ -68,9 +75,11 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | --- | --- |
 | `modes.h` | the machine: eleven states, ten events, where each leads, and what may move by itself in each. Included by the core, the app, the phone page and the test |
 | `core.c`, `core.h` | the layers a value goes through: the take in hand, the weather, the four dials, the LFO, a held key. The takes, the loops, undo, the diary |
-| `scenes.h` | the 32 takes, by the kit's names for its cuts and phrases |
+| `scenes.h` | the 36 takes, by the kit's names for its cuts and phrases |
 | `app.c` | the FM-1: its first comment lists every knob and key |
 | `tests/picture_test.c` | every state with every event; the diary; undo to the byte; every preset of every voice sounds; loops; what an LFO does to each hit |
+| `board.h` | what each row of DEPARTURES' board says: one place for the FM-1's screen and the phone's |
+| `tests/knobs.c` | every knob of a scene, turned with everything in it playing: is it heard, and does it stay when the hand has gone |
 | `tests/basic.txt` | the host simulator's script, with the screens |
 
 SEL walks two pages of levels, the mixer, then WHERE IT HAS BEEN (every state the machine was in and what moved it, newest first), then the keys, then home.

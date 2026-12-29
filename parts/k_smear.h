@@ -37,6 +37,8 @@ static void kv_hiss_strike(void *st, const float *v, const k_env *e, const k_hit
     uint32_t i = ++s->i & 1u, col = h->col & 15u, j;
     float by = 0.01f * v[KY_VARY], db, far;
     kh_vals k;
+    static const float NONE[2] = { 0.0f, 0.0f };
+    const float *said = NONE;
     /* another bar: it is further left, or in the same place a good while later (two in one 16th are no bar) */
     if (s->i > 1u && (col < s->last || (col == s->last && s->since > KH_APART))) {
         s->bar++;
@@ -49,8 +51,12 @@ static void kv_hiss_strike(void *st, const float *v, const k_env *e, const k_hit
         s->h[i].nz = 5u + 72u * i;
     db = p_clamp(5.0f * by * kh_lean(s, e, col, 0), -14.0f, 5.0f);
     far = p_clamp(12.0f * (h->vel - 1.0f) + db, -20.0f, 5.0f);   /* a soft one is duller, shorter and further away, as a hand's is */
-    k.tone = k_open(e, v[KY_TONE] * k_semis(4.0f * by * kh_lean(s, e, col, 2) + 0.45f * far));
-    k.length = p_clamp(v[KY_LENGTH] * p_exp2(0.6f * by * kh_lean(s, e, col, 3) + 0.045f * far), 5.0f, 700.0f);
+    if (h->vowel) {                      /* a name: its vowels are how open the hat is. An I ticks, a U is a door */
+        static const float SAID[5][2] = { { 0.8f, -0.6f }, { 0.0f, 0.0f }, { 1.4f, -1.2f }, { -0.7f, 0.6f }, { -1.1f, 1.0f } };
+        said = SAID[(h->vowel - 1) % 5];
+    }
+    k.tone = k_open(e, v[KY_TONE] * k_semis(12.0f * said[0] + 4.0f * by * kh_lean(s, e, col, 2) + 0.45f * far));
+    k.length = p_clamp(v[KY_LENGTH] * p_exp2(said[1] + 0.6f * by * kh_lean(s, e, col, 3) + 0.045f * far), 5.0f, 700.0f);
     k.soft = v[KY_SOFT];
     k.fall = 0.01f * v[KY_FALL];
     k.narrow = 0.01f * v[KY_NARROW];
