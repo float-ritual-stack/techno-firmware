@@ -62,12 +62,12 @@ everything that chooses on the left, with the map of the states in sight, and th
 
 | Where | Fingers |
 | --- | --- |
-| Always there | The four modes. The scene: swipe or arrows, tap for all 32 takes. Its four takes. UNDO, FRESH, KEEP, the clock (everything that is off comes back), SOUND (levels, room, time) |
+| Always there | The four modes. The scene: swipe or arrows, tap for all 36 takes. Its four takes. UNDO, FRESH, KEEP, the clock (everything that is off comes back), SOUND (levels, room, time) |
 | The word at the top right | Which state it is in; tap: the map of all of them, and where it has been |
 | The four corners beside it | Just the picture: the six sounds over the whole screen, or the one that is solo. A tap anywhere brings the rest back |
 | Generative | Tap a sound: off and back. Press and stay: solo, and it stays; a tap on any sound, or on `Solo` at the top, ends it. The dotted arc round it is how far it has come toward a relative, in that one's color |
 | Coffee table | The place the scene is (`tenement/worlds.js`), and its own four dials over its foot. Drag across a dial; two taps: back where it starts. Drag the place itself: two of the four |
-| Noodle | Pick a sound; drag its dot (two of the dials under it: tone and push, or fade and left, rate and depth, start and thin) or tap it to strike it. Its button again: solo. Voice, envelope, LFO, pattern: arrows or a swipe go through its presets, `>` to another kind, `+` keeps yours |
+| Noodle | Pick a sound; drag its dot (two of the dials under it: tone and push, or fade and left, rate and depth, start and thin) or tap it to strike it. Its button again: solo (or press and stay). At DEPARTURES a train has a tab of its own (near, late, name, stuck), and its button again sends it off or calls it back. Voice, envelope, LFO, pattern: arrows or a swipe go through its presets, `>` to another kind, `+` keeps yours |
 | Performance | Draw in a pad and lift: it goes round. The dot comes to the finger in a third of a second, it doesn't jump. Tap: a loop stops and the dials stay where they are; two taps: both back in the middle. Eight keys, as many at once as there are fingers |
 | Keys on a computer | 1 to 4 modes, arrows scene and take, QWER ASDF the eight held keys, Z undo, V just the picture, space stop |
 
@@ -85,6 +85,9 @@ dials bend the picture and the six sounds move it. Which piece goes with which s
 the place's own picture, scene by scene (`kept.looks`). The first two open on lf1m's, the others on the place (`OPENS`). SWEATBOX keeps its bears.
 The generator's newest source on float-box is the snapshot of 2026-11-09 in
 `~/float-2-overflow/scratch/svg-banner-suite/textslots/work/src`; the GitHub repo stops two days earlier, before most of its families.
+
+DEPARTURES is a board (`tenement/board.js`) in every mode but Performance; what it says comes from `sketches/tenement/board.h`. How many scenes and dials
+there are, and where a sound's numbers begin, the page asks the firmware (`ph_count`).
 
 Each of the six sounds has a kind of picture of its own (`tenement/figures.js`), drawn from its own eight values, so another preset is another shape. A key, a tape or a sound alone that no finger holds any more
 lets go by itself (`loose`). The page finds the core's orders by number (`DO`, `EV`, `S`): change `core.h`'s list and those follow by hand;

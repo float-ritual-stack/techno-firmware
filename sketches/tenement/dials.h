@@ -50,6 +50,11 @@ const tn_big TN_BIG[TN_SCENES][4] = {
         { "LEAK", "SEALED", "POURING", "THE PIPE OVER THE STAIRS", { TO(ON(CROWD, -110), ON(VOICE, -60)), TO(ON(CROWD, 85), ON(VOICE, 50), ON(ECHO, 60)) } },
         { "DROP", "A STEP", "A SHAFT", "HOW FAR DOWN IT GOES", { TO(ON(HEAVY, -70), ON(KEY, 5), ON(RING, -50)), TO(ON(KEY, -7), ON(HEAVY, 90), ON(ECHO, 50), ON(RING, 60)) } },
         { "BURY", "DUG UP", "BURIED", "HOW MUCH EARTH IS OVER IT", { TO(ON(SINK, -90), ON(DUST, 30)), TO(ON(SINK, 120), ON(HEAVY, 50), ON(AIR, -60)) } },
+    }, { /* DEPARTURES */
+        { "TRAFFIC", "NONE", "RUSH HOUR", "HOW MANY TRAINS ARE RUNNING", { TO(ON(TRAINS, -100), ON(CROWD, -70)), TO(ON(TRAINS, 100), ON(CROWD, 60)) } },
+        { "DELAYS", "ON TIME", "ALL LATE", "HOW FAR BEHIND THE KICK THEY COME", { TO(ON(LATE, -100), ON(SWING, -60), ON(ECHO, -40)), TO(ON(LATE, 100), ON(SWING, 30), ON(ECHO, 60)) } },
+        { "PLATFORM", "HERE", "THE END", "HOW FAR DOWN THE LINE YOU STAND", { TO(ON(NEAR, 60), ON(FAR, -90)), TO(ON(NEAR, -80), ON(FAR, 80)) } },
+        { "TANNOY", "SILENT", "ALL NIGHT", "HOW MUCH THE STATION HAS TO SAY", { TO(ON(VOICE, -170), ON(AIR, -50)), TO(ON(VOICE, 110), ON(ECHO, 50), ON(RING, 60)) } },
     },
 };
 #undef TO
@@ -65,5 +70,6 @@ static const uint8_t START[TN_SCENES * TN_TAKES][4] = {
     { 60, 48, 56, 48 }, { 68, 68, 62, 44 }, { 54, 32, 66, 64 }, { 76, 46, 40, 60 },
     { 60, 56, 54, 54 }, { 40, 66, 46, 44 }, { 34, 48, 56, 62 }, { 72, 60, 68, 46 },
     { 48, 50, 56, 52 }, { 42, 44, 72, 56 }, { 36, 66, 50, 42 }, { 72, 58, 60, 60 },
+    { 50, 46, 44, 50 }, { 56, 64, 52, 44 }, { 46, 48, 46, 66 }, { 42, 54, 66, 46 },
 };
 #endif

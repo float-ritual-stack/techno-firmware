@@ -17,6 +17,8 @@ static float want[KL_N] = { -6.0f, -20.0f, -33.0f, -30.0f, -31.0f, -33.0f };   /
 #define AIR_PEAK -13.4f
 static float low_hz[KL_N] = { 20, 45, 300, 200, 200, 160 };
 static float kick[N], wet[N], l[N], r[N], mem[KR_LOW_FLOATS];
+/* a cut that is in no lane's row (KL_N) is measured as what it does: one that speaks as a VOICE, one that hums as AIR */
+static int lane_of(const k_cut *k) { return k->lane < KL_N ? k->lane : k->voice == KV_THROAT && k->v[KQ_APART] ? KL_AIR : KL_VOICE; }
 static int cmp(const void *a, const void *b) { double d = *(const double *)a - *(const double *)b; return d < 0 ? 1 : d > 0 ? -1 : 0; }
 
 static void play(int cut, float *a, float *b, const float *fl, const float *we)
@@ -25,7 +27,7 @@ static void play(int cut, float *a, float *b, const float *fl, const float *we)
     const k_cut *k = &K_CUT[cut];
     const k_voice *v = &K_VOICE[k->voice];
     float p[8], step = SR * 15.0f / 122.0f;
-    int i, f = k_phrase_first(k->lane), n = k_phrase_count(k->lane), ph = f, lng = k->voice == KV_RUMBLE || k->voice == KV_HUM || k->voice == KV_STRINGS;
+    int i, f = k_phrase_first(lane_of(k)), n = k_phrase_count(lane_of(k)), ph = f, lng = k->voice == KV_RUMBLE || k->voice == KV_HUM || k->voice == KV_STRINGS || (k->voice == KV_THROAT && k->v[KQ_APART]);
     uint32_t pos = 0, st = 0;
     k_env e = { 0, 0, 1.0f, 0.0f };
     memset(&s, 0, sizeof s);
@@ -69,7 +71,7 @@ int main(int argc, char **argv)
         const k_cut *k = &K_CUT[c];
         static double w[4000];
         int nw = 0, top;
-        float pk = 0, hp1 = 0, hp2 = 0, h1 = 0, h2 = 0, g = 1 - expf(-6.2832f * low_hz[k->lane] / SR), loud;
+        float pk = 0, hp1 = 0, hp2 = 0, h1 = 0, h2 = 0, g = 1 - expf(-6.2832f * low_hz[lane_of(k)] / SR), loud;
         double sum = 0, mid = 0, tot = 0;
         memset(l, 0, sizeof l);
         memset(r, 0, sizeof r);
@@ -90,9 +92,9 @@ int main(int argc, char **argv)
         top = nw / 10;
         for (sum = 0, i = 0; i < top; i++) sum += w[i];
         loud = 10 * log10(sum / top + 1e-12);
-        if (k->lane == KL_LOW) loud += 5 * log10(mid / tot + 0.02) + 6.0;
-        db[c] = want[k->lane] - (k->lane ? loud : 20 * log10f(pk + 1e-9f));
-        if (k->lane == KL_AIR)                   /* what cracks is as loud as its cracks, however few they are */
+        if (lane_of(k) == KL_LOW) loud += 5 * log10(mid / tot + 0.02) + 6.0;
+        db[c] = want[lane_of(k)] - (lane_of(k) ? loud : 20 * log10f(pk + 1e-9f));
+        if (lane_of(k) == KL_AIR)                   /* what cracks is as loud as its cracks, however few they are */
             db[c] = fminf(db[c], AIR_PEAK - 20 * log10f(pk + 1e-9f));
         if (k->voice == KV_HISS)                 /* set with a room, which there is none of here */
             db[c] = 0.1f * k->db;

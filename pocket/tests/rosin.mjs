@@ -74,6 +74,7 @@ check((await s()).pinned === 0, "a finger the phone takes away lets go too");
 // the panel: every dial has a slider, a slider moves its dial, the pins
 await page.tap("#sound"); await wait(300);
 check(await page.locator("#panel input").count() === 36, "every dial has a slider");
+check(await page.locator('#back a[href="../../toys/"]').isVisible(), "a way back to all the toys");
 await shot("6-sound");
 await page.locator("#panel input").nth(1).evaluate((r) => { r.value = 90; r.dispatchEvent(new Event("input")); }); await wait(250);
 check((await s()).dial[2] === 90, "a slider moves its dial");

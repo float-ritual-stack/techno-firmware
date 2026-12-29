@@ -4,6 +4,8 @@
  *     X loud   x a hit   o soft   ~ a hit that slides from the one before   - the one before, held   . nothing
  * and the notes its hits take in turn, in semitones over the key.
  * Reading one is a pure function of the 16th: nothing is kept, so it can be asked ahead (the screen), backwards, or late.
+ * A NAME is a phrase too (its lane is KL_N: anybody's): the vowels of what is written on the board are the hits, a letter a 16th, and
+ * k_read_in reads it for a lane, which gives each vowel its note there and says how slowly that lane spells.
  * What can be done to it without writing another: TURN it, SHORTen the loop, TRIM the least of its hits, cut or add one by hand. */
 #ifndef K_PHRASE_H
 #define K_PHRASE_H
@@ -16,7 +18,7 @@ typedef struct {                         /* how it is read */
     float trim;                          /* 0..1: this much of it is gone, the least of it first */
     uint32_t add, cut;                   /* bit i: a hit by hand, or one taken out, at place i of the loop */
 } k_how;
-typedef struct { char c; uint8_t at; int8_t note; uint8_t hold; uint32_t lap; float part; } k_read_t;   /* c '.': nothing. hold: 16ths. part: 0..1, of the one that THIN takes next */
+typedef struct { char c; uint8_t at; int8_t note; uint8_t hold; uint32_t lap; uint8_t vowel; float part; } k_read_t;   /* c '.': nothing. hold: 16ths. vowel: 1..5, in a name. part: 0..1, of the one that THIN takes next */
 
 static const k_phrase K_PHRASE[] = {
     { "FOUR", "X...x...x...x...", KL_FLOOR, 1, { 0 } },
@@ -68,6 +70,26 @@ static const k_phrase K_PHRASE[] = {
     { "SLABS", "XoxoxoxoXoxoxoxo", KL_AIR, 1, { 0 } },
     { "REACHING", "x-.x.x-.x.x-.x..", KL_AIR, 3, { 0, 0, 3 } },
     { "ANSWER", "........x-----..", KL_AIR, 4, { 0, 5, 3, 0 } },
+
+    /* names: DEPARTURES' board (web/departures) */
+    { "UNDERPASS", "x..x..x..", KL_N, 1, { 0 } },
+    { "NOWHERE", ".x..x.x", KL_N, 1, { 0 } },
+    { "THE POOL", "..x..xx.", KL_N, 1, { 0 } },
+    { "WET CLOTH", ".x....x..", KL_N, 1, { 0 } },
+    { "BOILER ROOM", ".xx.x...xx.", KL_N, 1, { 0 } },
+    { "NIGHT BUS", ".x.....x.", KL_N, 1, { 0 } },
+    { "DEAD AIR", ".xx..xx.", KL_N, 1, { 0 } },
+    { "AFTERS", "x..x..", KL_N, 1, { 0 } },
+    { "QUARRY", ".xx..x", KL_N, 1, { 0 } },
+    { "KEBAB", ".x.x.", KL_N, 1, { 0 } },
+    { "THE SEA", "..x..xx", KL_N, 1, { 0 } },
+    { "LOW BLOW", ".x....x.", KL_N, 1, { 0 } },
+    { "CAR PARK", ".x...x..", KL_N, 1, { 0 } },
+    { "PIPE ORGAN", ".x.x.x..x.", KL_N, 1, { 0 } },
+    { "SOMEWHERE DAMP", ".x.x..x.x..x..", KL_N, 1, { 0 } },
+    { "THE LONG WAY", "..x..x....xx", KL_N, 1, { 0 } },
+    { "COAT CHECK", ".xx....x..", KL_N, 1, { 0 } },
+    { "SMOKING AREA", "..x.x...x.xx", KL_N, 1, { 0 } },
 };
 #define K_PHRASES ((int)(sizeof K_PHRASE / sizeof K_PHRASE[0]))
 static inline int k_phrase_first(int lane) { int i; for (i = 0; i < K_PHRASES && K_PHRASE[i].lane != lane; i++) { } return i; }
@@ -104,6 +126,7 @@ static inline void k_read(const k_phrase *p, const k_how *h, uint32_t n, k_read_
     o->lap = at / (uint32_t)loop;
     o->at = (uint8_t)i;
     o->note = 0;
+    o->vowel = 0;
     o->hold = 0;
     o->part = 1.0f;
     o->c = c = k_written(p, len, h, i);
@@ -126,9 +149,42 @@ static inline void k_read(const k_phrase *p, const k_how *h, uint32_t n, k_read_
         return;
     }
     w = (float)hits * (1.0f - h->trim) - (float)over;
-    o->part = w < 1.0f ? w : 1.0f;       /* (it goes quieter before it goes: a dial with no steps in it) */
+    o->part = w < 1.0f ? w : 1.0f;       /* (it goes quieter before it goes: no steps in the dial. A name has three hits or so) */
     o->note = p->note[(o->lap * (uint32_t)hits + (uint32_t)before) % p->nn];
     for (o->hold = 1; i + o->hold < loop && k_written(p, len, h, i + o->hold) == '-'; o->hold++)
         ;
+}
+
+static inline int k_vowel(char c) { return c == 'A' ? 1 : c == 'E' ? 2 : c == 'I' || c == 'Y' ? 3 : c == 'O' ? 4 : c == 'U' ? 5 : 0; }
+static inline int k_is_name(const k_phrase *p) { return p->lane == KL_N; }
+/* how slowly a lane spells a name: a letter is 1 << this 16ths. Drums rattle it off, what has a note takes two, a hum four */
+static inline int k_spells(const k_phrase *p, int lane) { return !k_is_name(p) ? 0 : lane == KL_VOICE ? 1 : lane == KL_AIR ? 2 : 0; }
+
+/* the same, as a lane plays it: a name's vowels have notes there, and a LOW comes round with the bar whatever its name is */
+static inline void k_read_in(const k_phrase *p, int lane, const k_how *h, uint32_t n, k_read_t *o)
+{
+    static const int8_t NOTE[KL_N][5] = { { 0 }, { 0, 3, 5, 0, -2 }, { 0, 3, 7, 12, 3 }, { 0, 3, 7, -2, -5 }, { 0, 5, 10, -5, -9 }, { 0, 3, 7, 0, -2 } };
+    int slow = k_spells(p, lane), i;
+    k_how own;
+    if (!k_is_name(p)) {
+        k_read(p, h, n, o);
+        return;
+    }
+    own.turn = h->turn; own.trim = h->trim; own.add = h->add; own.cut = h->cut;
+    own.loop = h->loop ? h->loop : lane == KL_LOW ? 16 : 0;
+    k_read(p, &own, n >> slow, o);
+    if (o->c == '.')
+        return;
+    if (n & ((1u << slow) - 1u)) {       /* the rest of a letter that lasts longer than a 16th */
+        o->c = '.';
+        return;
+    }
+    for (i = o->at < k_length(p) ? o->at : k_length(p) - 1; i > 0 && !k_vowel(p->name[i]); i--)
+        ;                                /* (a hit by hand on a consonant says the vowel before it) */
+    o->vowel = (uint8_t)(k_vowel(p->name[i]) ? k_vowel(p->name[i]) : 1);
+    o->note = NOTE[lane < KL_N ? lane : 0][o->vowel - 1];
+    for (i = 1; lane == KL_AIR && o->at + i < k_length(p) && !k_is_hit(p->grid[o->at + i]); i++)
+        ;                                /* (a hum holds a vowel till the next) */
+    o->hold = (uint8_t)(i << slow);
 }
 #endif

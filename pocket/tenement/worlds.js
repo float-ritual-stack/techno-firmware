@@ -5,8 +5,9 @@
  *   world(g, scene, p): p = { v: the four dials 0..1 as heard, lit: the six sounds' light 0..1 (kick, low, dust, voice, metal, air),
  *     step, now (ms), x, y, w, h: where, u: a pixel of the design, a: the scene's color, clear: how much of it nothing lies over (0..1) }
  *   bears(v, lit, now, ceil): what the sauna is drawn from, [floats, how many, its ink], and fine: the glass's points to a pixel of the page
+ * The ninth, DEPARTURES, is a board (board.js).
  * GRIP says what a finger on the picture itself does: [dial across, its way, dial up, its way] */
-export const GRIP = [[2, 1, 0, 1], [3, 1, 1, 1], [3, -1, 0, 1], [3, 1, 0, -1], [2, 1, 0, -1], [0, 1, 2, 1], [0, 1, 3, 1], [1, 1, 3, -1]];
+export const GRIP = [[2, 1, 0, 1], [3, 1, 1, 1], [3, -1, 0, 1], [3, 1, 0, -1], [2, 1, 0, -1], [0, 1, 2, 1], [0, 1, 3, 1], [1, 1, 3, -1], [1, 1, 0, 1]];
 const ALSO = [[60, 150, 190], [255, 70, 120], [255, 206, 120], [150, 110, 240], [110, 130, 150], [255, 90, 160], [255, 120, 80], [230, 150, 90]];
 const TAU = 2 * Math.PI, sin = (t) => Math.sin(TAU * t), clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, w) => a + (b - a) * w;
 const chance = (a, b) => { let h = Math.imul(a, 374761393) ^ Math.imul(b, 668265263) + 1013904223; h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) & 4095) / 4096; };

@@ -56,11 +56,11 @@ static const int8_t ROLE[KV_N][3] = {
     [KV_MURK] = { KM_OPENS, KM_DRIVE, KM_LENGTH }, [KV_RUMBLE] = { KU_TONE, KU_GRIT, KU_BACK }, [KV_GRAIN] = { KG_TONE, KG_NARROW, KG_LENGTH },
     [KV_PING] = { -1, KP_METAL, KP_LENGTH }, [KV_DRIP] = { KD_TONE, KD_RESO, KD_LENGTH }, [KV_METAL] = { KT_WITH, KT_RATTLE, KT_RING },
     [KV_BUZZ] = { KZ_TONE, KZ_HOLD, KZ_LENGTH }, [KV_HUM] = { KH_OCTAVE, KH_DRIVE, KH_LENGTH }, [KV_WALL] = { 0, 6, 3 },
-    [KV_STRINGS] = { 2, 3, 7 }, [KV_HISS] = { 0, 5, 1 },
+    [KV_STRINGS] = { 2, 3, 7 }, [KV_HISS] = { 0, 5, 1 }, [KV_THROAT] = { KQ_SPEAKER, KQ_DRIVE, KQ_LENGTH },
 };
 /* and the one that is its note, or -1 */
 static const int8_t NOTE[KV_N] = { [KV_KICK] = KK_REST, [KV_BASS] = 0, [KV_RUBBER] = 0, [KV_MURK] = 0, [KV_RUMBLE] = -1, [KV_GRAIN] = -1, [KV_PING] = 0,
-    [KV_DRIP] = 0, [KV_METAL] = KT_TUNE, [KV_BUZZ] = 0, [KV_HUM] = 0, [KV_WALL] = -1, [KV_STRINGS] = 0, [KV_HISS] = -1 };
+    [KV_DRIP] = 0, [KV_METAL] = KT_TUNE, [KV_BUZZ] = 0, [KV_HUM] = 0, [KV_WALL] = -1, [KV_STRINGS] = 0, [KV_HISS] = -1, [KV_THROAT] = KQ_TUNE };
 
 /* ----------------------------------------------------------------- takes --- */
 static void put8(uint8_t *p, uint8_t v) { *(volatile uint8_t *)&p[0] = v; }   /* a plain copy loop becomes memcpy, and the FM-1 has none */
@@ -75,7 +75,7 @@ void tn_copy(void *to, const void *from, uint32_t bytes)
 
 static int lim(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 const char *tn_take_name(int name) { return ROOM[lim(name / TN_TAKES, 0, TN_SCENES - 1)].take[name & 3].name; }
-int tn_scene_bpm(int scene) { return ROOM[scene & 7].bpm; }
+int tn_scene_bpm(int scene) { return ROOM[lim(scene, 0, TN_SCENES - 1)].bpm; }
 static int voice_of(const tn_sound *s) { return K_CUT[s->cut].voice; }
 
 /* ------------------------------------------------------ THUMP and SMEAR --- */
@@ -131,6 +131,35 @@ static int floor_run(void *st, const float *v, const k_env *e, float *l, float *
 }
 static const k_voice FLOOR = { "KICK", "", 0, { { 0, 0, 0, 0, 0, 0, 0 } }, floor_strike, floor_run };
 
+static void cards(sk_core *c)            /* DEPARTURES: the board's flaps. Percussion, quiet, from up on the wall */
+{
+    static const kh_vals CARD = { 2700.0f, 26.0f, 0.3f, 0.3f, 0.35f, 0.25f, 0.0f, 0.0f }, LAST = { 1500.0f, 60.0f, 0.3f, 0.4f, 0.4f, 0.2f, 0.0f, 0.0f };
+    k_band *b = &c->b;
+    float one[K_TICK], len = P_SR * 15.0f / b->bpm, left = (float)(int32_t)(c->flap_to - b->step) * len + b->due;
+    uint32_t i;
+    for (i = 0; i < K_TICK; i++)
+        one[i] = 0.0f;
+    if (c->flaps) {
+        float at = left / (0.6667f * len);   /* cards to go */
+        if (left < (float)K_TICK) {
+            kh_strike(&c->flap, &LAST, 1.0f);
+            c->flaps = 0;
+        } else if (at < (float)c->flaps && (float)(int)at < c->flap_was) {
+            if (c->flap_was < 90.0f)
+                kh_strike(&c->flap, &CARD, 0.35f + 0.25f * k_hash((uint32_t)at, c->flap_to, 3u));
+            c->flap_was = (float)(int)at;
+        }
+    }
+    if (!c->flap.nz)
+        c->flap.nz = 77u;
+    kh_run(&c->flap, one, K_TICK);
+    for (i = 0; i < K_TICK; i++) {
+        one[i] *= 0.11f;
+        b->ml[i] += 0.8f * one[i]; b->mr[i] += 1.2f * one[i];
+        b->rin[i] += 0.6f * one[i];
+    }
+}
+
 static void under_it(k_band *b, const k_env *e)   /* SIMMER's rumble: a kick that can be left on by itself. With a low sound in, it steps back */
 {
     static const float RUM[K_PROPS] = { [KU_FROM] = 100.0f, [KU_TONE] = 110.0f, [KU_WIDTH] = 14.0f, [KU_GRIT] = 40.0f, [KU_BACK] = 170.0f, [KU_DUCK] = 82.0f, [KU_FLOOR] = 34.0f, [KU_LENGTH] = 100.0f };
@@ -138,6 +167,8 @@ static void under_it(k_band *b, const k_env *e)   /* SIMMER's rumble: a kick tha
     float l[K_TICK], r[K_TICK], to = is_simmer(b->lane[0].cut) && b->lane[0].next == b->lane[0].cut ? 0.38f * b->lane[0].now * (b->lane[KL_LOW].level > 0.02f ? 0.35f : 1.0f) : 0.0f;
     uint32_t i;
     c->drown += 0.01f * (to - c->drown);
+    if (c->flaps || c->flap.e > 0.0f)
+        cards(c);
     if (c->drown < 1e-4f)
         return;
     for (i = 0; i < K_TICK; i++)
@@ -243,6 +274,8 @@ static void line_in(tn_sound *s, const tn_line *q)   /* (its sound is one of the
     s->lfo.rate = TN_LFO[q->lfo].rate; s->lfo.depth = TN_LFO[q->lfo].depth; s->lfo.shape = TN_LFO[q->lfo].shape; s->lfo.to = q->to;
     s->level = q->level;
     s->turn = s->loop = s->trim = 0;
+    s->near = 100;
+    s->late = s->stuck = 0;
     s->add = s->off = 0;
 }
 
@@ -290,6 +323,9 @@ void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came)
         line_in(&t->s[l], &q->s[l]);
         if (f)
             flood_on(&t->s[l], f);
+        if (name / TN_TAKES == TN_STATION) {
+            t->s[l].near = TRAIN[name & 3][l][0]; t->s[l].late = TRAIN[name & 3][l][1]; t->s[l].stuck = TRAIN[name & 3][l][2];
+        }
     }
     for (l = 0; l < 4; l++)
         t->big[l] = START[name][l];
@@ -314,6 +350,10 @@ static int16_t *field(tn_sound *s, int f)
     case F_LEVEL: return &s->level;
     case F_TURN: return &s->turn;
     case F_LOOP: return &s->loop;
+    case F_NEAR: return &s->near;
+    case F_LATE: return &s->late;
+    case F_NAME: return &s->phrase;      /* (tn_field and O_FIELD count its names from 0) */
+    case F_STUCK: return &s->stuck;
     default: return &s->trim;
     }
 }
@@ -368,12 +408,12 @@ static int to_at(const tn_sound *s)
     return at;
 }
 
-int tn_field(const tn_sound *s, int f) { return f == F_TO ? to_at(s) : *field((tn_sound *)(uintptr_t)s, f); }
+int tn_field(const tn_sound *s, int f) { return f == F_TO ? to_at(s) : f == F_NAME ? lim(s->phrase - k_phrase_first(KL_N), 0, TN_NAMES - 1) : *field((tn_sound *)(uintptr_t)s, f); }
 void tn_ends(const tn_sound *s, int f, int *lo, int *hi)
 {
-    static const int16_t HI[F_N - K_PROPS] = { 2000, 2000, 6000, 100, TN_RATES - 1, 100, SH_N - 1, TO_N - 1, 100, 31, 32, 100 };
+    static const int16_t HI[F_N - K_PROPS] = { 2000, 2000, 6000, 100, TN_RATES - 1, 100, SH_N - 1, TO_N - 1, 100, 31, 32, 100, 100, 100, TN_NAMES - 1, 6 };
     static const int16_t SHAPE[KL_N][3] = { { 400, 500, 1500 }, { 1000, 500, 2500 }, { 150, 200, 800 }, { 500, 800, 3000 }, { 500, 800, 3000 }, { 2000, 2000, 4000 } };
-    int l = K_CUT[s->cut].lane;          /* (an envelope is as long as its sound is: past the next hit, a longer one is the same one) */
+    int l = K_CUT[s->cut].lane < KL_N ? K_CUT[s->cut].lane : s->v[KQ_APART] ? KL_AIR : KL_VOICE;          /* (an envelope is as long as its sound is: past the next hit, a longer one is the same one) */
     if (f == F_ATTACK || f == F_HOLD || f == F_FADE)
         l = tn_field(s, f) > SHAPE[l][f - F_ATTACK] ? KL_AIR : l;   /* a preset that is longer */
     *lo = f < K_PROPS ? tn_prop(s, f)->lo : 0;
@@ -420,6 +460,13 @@ const tn_bend TN_BEND[TN_BENDS] = {
     { "BARE BUZZ", { 44, { 12, 271, 90, 1, 150, 9000, 0, 80 } } },
     { "FULL WALL", { 46, { 2800, 11, 20, 100, 0, 0, 0, 30 } } },
     { "COLD ROOM", { 49, { 12, 5, 340, 22, 1800, 2600, 60, 140 } } },   /* bends BOWED */
+    /* DEPARTURES' own (web/departures) */
+    { "TRACK BED", { 12, { 0, 6, 520, 170, 260, 22, 22, 7 } } },
+    { "PUDDLES", { 31, { 1500, 90, 3, 20, 24, 10, 6, 60 } } },
+    { "RAILS", { 43, { 10, 620, 130, 0, 14, 40, 70, 60 } } },
+    { "STATION BELL", { 38, { 36, 2000, 60, 276, 0, 0, 20, 40 } } },
+    { "LAST CALL", { 53, { 0, 900, 700, 66, 118, 160, 60, 0 } } },   /* bends TANNOY: bigger, slower, a worn speaker */
+    { "THE CROWD", { 53, { 12, 180, 1900, 30, 84, 20, 80, 34 } } },   /* bends TANNOY: three of them, short, mostly breath */
 };
 
 static int same_v(const int16_t *a, const int16_t *b)
@@ -486,7 +533,7 @@ int tn_lfo_is(const tn_sound *s)
 /* the props a voice reads only as it is struck (a bit each, from the first): tests/picture_test.c turns each one while it rings, and listens */
 static const uint8_t STRUCK[KV_N] = {
     [KV_KICK] = 0x7D, [KV_BASS] = 0xA3, [KV_RUBBER] = 0x7F, [KV_MURK] = 0x07, [KV_RUMBLE] = 0x80, [KV_GRAIN] = 0x8B, [KV_PING] = 0xB3,
-    [KV_DRIP] = 0x89, [KV_METAL] = 0xEF, [KV_BUZZ] = 0x87, [KV_HUM] = 0x81, [KV_WALL] = 0x88, [KV_STRINGS] = 0xC1, [KV_HISS] = 0xFF };
+    [KV_DRIP] = 0x89, [KV_METAL] = 0xEF, [KV_BUZZ] = 0x87, [KV_HUM] = 0x81, [KV_WALL] = 0x88, [KV_STRINGS] = 0xC1, [KV_HISS] = 0xFF, [KV_THROAT] = 0x11 };
 int tn_by_hits(const tn_sound *s)        /* (the voices of dust, pings and drops are over before an LFO gets anywhere: theirs all go by hits, LEVEL too) */
 {
     int v = voice_of(s), p = prop_of(v, s->lfo.to);
@@ -906,6 +953,7 @@ static void put_dial(sk_core *c, int p, int v)
     }
 }
 
+static void flaps(sk_core *c, int n);
 static void land(sk_core *c, int name)   /* a take, now */
 {
     int i;
@@ -924,6 +972,9 @@ static void land(sk_core *c, int name)   /* a take, now */
         c->sea[i] = 1.0f;
     }
     calm(c, 1);
+    for (i = 0; i < KL_N; i++)
+        c->away[i] = c->mute >> i & 1 ? 1.0f : 0.0f;
+    flaps(c, 9);
 }
 
 /* a hand on a dial of something that is off turns it on: a dial that waits for another one is a dial that does nothing.
@@ -963,12 +1014,21 @@ static void wake(tn_sound *s, int f, int to)
         s->lfo.depth = 70;
 }
 
+static void flaps(sk_core *c, int n)     /* the board turns: so many cards in triplets, the last of them on a beat */
+{
+    if (!n || !tn_station(c) || c->stopped)
+        return;
+    c->flap_to = (c->b.step + 9u) & ~3u;
+    c->flaps = (uint8_t)n;
+    c->flap_was = 99.0f;
+}
+
 void tn_do(sk_core *c, int what, int a, int b)
 {
     tn_sound *s = &c->hand.s[c->picked];
     int i, lo, hi;
     if (what == O_FIELD || (what >= O_CUT && what <= O_NOTE) || what == O_THROW)
-        bring(c, c->picked);             /* a hand on a sound that waits: it would hear nothing of what it does */
+        bring(c, c->picked), c->mute &= (uint8_t)(tn_station(c) ? ~(1u << c->picked) : 255u);   /* (a train that has left is called back) a hand on a sound that waits: it would hear nothing of what it does */
     if ((what >= O_FIELD && what <= O_STEP) || what == O_THROW)
         in_front(c, c->picked);
     if ((what == O_DIAL && a >= P_LEVEL && a < P_ALL) || (what == O_ALONE && b != 2))
@@ -1016,6 +1076,13 @@ void tn_do(sk_core *c, int what, int a, int b)
             i = to_prop(voice_of(s), b);
             b = i < 0 ? TO_LEVEL : to_of(voice_of(s), i);
         }
+        if (a == F_NAME) {               /* another name on the board: as it is spelled */
+            b += k_phrase_first(KL_N);
+            s->add = s->off = 0;
+            s->turn = s->loop = 0;
+        }
+        if (a >= F_NEAR)
+            flaps(c, a == F_NAME ? 9 : 0);
         *field(s, a) = (int16_t)b;
         if (a >= F_RATE && a <= F_TO)
             flood_in(c, c->picked, 2.0f);
@@ -1082,6 +1149,7 @@ void tn_do(sk_core *c, int what, int a, int b)
                 c->mute |= (uint8_t)(1u << a);
         }
         c->alone = 0;
+        flaps(c, 9);
         break;
     case O_ALONE:
         a = lim(a, 0, KL_N - 1) + 1;
@@ -1227,6 +1295,16 @@ static float lid_of(float v) { return 130.0f * p_exp2(0.066f * v); }   /* 130 Hz
 /* where CROWD puts hits that nobody wrote, the first ones first: off the beat, and not where the others get theirs */
 static const uint8_t MORE[3][6] = { { 7, 14, 3, 9, 1, 13 }, { 10, 5, 13, 2, 15, 7 }, { 6, 11, 15, 3, 9, 1 } };
 
+/* how much of the DELAYS each takes: the low keeps to the bar, nearly */
+static const float LATER[KL_N] = { 0.0f, 0.35f, 0.7f, 1.0f, 0.85f, 1.0f };
+static const float TOP[KL_N] = { 9000.0f, 2400.0f, 9000.0f, 4200.0f, 5000.0f, 2600.0f };   /* where each has its brightest, and the way down the line begins to take it, Hz */
+static int letters(const tn_sound *s)    /* STUCK: on how many. (Never as many as it has: that would be nothing new) */
+{
+    static const uint8_t L[7] = { 0, 7, 5, 4, 3, 2, 1 };
+    int n = L[lim(s->stuck, 0, 6)];
+    return n == k_length(&K_PHRASE[s->phrase]) ? n + 1 : n;
+}
+
 static float further(const sk_core *c, int a);
 static void hear(sk_core *c)             /* every TN_CTL samples: the layers, one on the other, into the band */
 {
@@ -1287,6 +1365,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         oct[TO_TONE] = -1.5f * sink * (l ? 1.0f : 0.3f) - 0.4f * (far > 0.0f ? far : 0.0f) + (to == TO_TONE ? (l ? 2.2f : 1.6f) * lfo : 0.0f);
         oct[TO_PUSH] = 0.5f * sink + 1.3f * aim[A_PUSH] + (to == TO_PUSH ? 1.8f * lfo : 0.0f);
         oct[TO_LENGTH] = (l ? 1.7f : 0.9f) * melt + (l == KL_VOICE || l == KL_METAL ? 1.3f * aim[A_RING] : 0.0f) + (to == TO_LENGTH ? 1.8f * lfo : 0.0f);
+        if (tn_station(c) && (l == KL_VOICE || l == KL_METAL))
+            oct[TO_LENGTH] += 0.018f * ((float)c->hand.ring - 18.0f);
         if (k->voice == KV_WALL)         /* noise that floods opens as it comes, 600 HZ and up */
             oct[TO_TONE] -= 2.2f * (1.0f - sea);
         st = fall;
@@ -1347,6 +1427,14 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         if (sea < 1.0f && (l == KL_DUST || l == KL_METAL))   /* column by column: the ones that come first are the last to go */
             less = 1.0f - (1.0f - less) * sea;
         n->how.trim = less;
+        n->late = 0.95f * p_clamp(0.01f * (float)s->late + aim[A_LATE] * LATER[l], 0.0f, 1.0f);
+        n->stuck = s->stuck ? (uint32_t)letters(s) << k_spells(&K_PHRASE[s->phrase], l) : 0u;
+        n->twice = tn_station(c) && k->voice == KV_METAL ? 7500.0f / b->bpm : 0.0f;   /* a train goes over a joint with both its wheels */
+        v = p_clamp(0.01f * (float)s->near + aim[A_NEAR], 0.0f, 1.0f);
+        if (tn_station(c))               /* gone, or not there yet: off down the line */
+            v = l ? (0.12f + 0.88f * v) * (1.0f - 0.9f * (1.0f - d->in > c->away[l] && c->alone != l + 1 ? 1.0f - d->in : c->away[l])) : 1.0f;
+        c->near[l] = fresh ? v : c->near[l] + 0.12f * (v - c->near[l]);
+        n->shut = c->near[l] < 0.99f ? TOP[l] * p_exp2(-5.0f * (1.0f - c->near[l])) : 0.0f;
         n->how.turn = s->turn;
         n->how.loop = s->loop;
         n->how.cut = s->off;
@@ -1365,6 +1453,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             if (s->env.floor < 100)
                 c->live[F_FADE] = n->env.fade;
             c->live[F_TRIM] = 100.0f * less;
+            c->live[F_NEAR] = p_clamp((float)s->near + 100.0f * aim[A_NEAR], 0.0f, 100.0f);
+            c->live[F_LATE] = 105.263f * n->late;
         }
         /* how loud */
         db = (float)k->db + w * (float)(kin->db - k->db);
@@ -1388,6 +1478,17 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         if (l == mine)
             c->live[F_LEVEL] = c->loud[l];
         n->send = p_exp2(1.8f * far + 0.9f * melt + 1.2f * aim[A_ECHO] + c->far[l] + (l <= KL_LOW && c->hand.echo > 40 ? 0.035f * (float)(c->hand.echo - 40) : 0.0f)) * (1.0f + 2.2f * h[3] + 2.5f * h[7]);
+        if (c->near[l] < 0.99f) {        /* further off: fainter, and more of what is left is the station's */
+            lev *= p_exp2(-2.6f * (1.0f - c->near[l]));
+            n->send *= p_exp2(2.0f * (1.0f - c->near[l]));
+        }
+        if (tn_station(c) && l == KL_AIR)
+            lev *= 1.6f;                 /* the hall is what the station is: it is not a carpet here */
+        if (tn_station(c) && l == KL_VOICE)   /* TANNOY, all the way back: not a word */
+            lev *= p_clamp(0.08f * c->dial[3], 0.0f, 1.0f);
+        if (tn_station(c) && l && !c->alone)
+            lev *= 1.0f - c->away[l] * c->away[l];
+        else
         if (c->alone ? c->alone != l + 1 : c->mute >> l & 1)
             lev = 0.0f;
         if (!c->alone)
@@ -1421,6 +1522,10 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     c->walls[1] = 0.0104f * room * room;
     b->again = (float)(int)(0.85f * room) * 0.01f;   /* (in steps: its corner is worked out again at each) */
     b->fades = 1;
+    if (tn_station(c)) {                 /* a hall: ROOM and ECHO are also how much goes out into it, not only how long it stays */
+        b->say = 4.5f * p_exp2((room < 50.0f ? 0.08f : 0.04f) * (room - 50.0f)) / (0.6f + b->room);
+        b->tell = 1.7f * p_exp2(0.02f * (100.0f * b->room - 40.0f));
+    }
     b->swing = 0.01f * p_clamp((float)c->hand.swing + 20.0f * aim[A_SWING], 0.0f, 45.0f);
     b->key = (float)(c->hand.key + (int)(100.0f * aim[A_KEY] + (aim[A_KEY] < 0.0f ? -0.5f : 0.5f)));   /* (whole semitones) */
     b->loop_n = c->held & 16u ? 2u : c->held & 32u ? 4u : 0u;
@@ -1451,7 +1556,7 @@ static void swaps(sk_core *c)
     static const uint8_t NEXT[5] = { KL_DUST, KL_VOICE, KL_AIR, KL_METAL, KL_LOW };
     int8_t to[KL_N] = { 0 };
     float x = further(c, A_CROWD);
-    int l, i, n = 0;
+    int l, i, n = 0, m;
     for (l = KL_DUST; l < KL_N; l++)
         if (!c->d[l].on && further(c, A_DUST + l - KL_DUST) > (c->d[l].dial > 0 ? 0.15f : 0.29f)) {
             to[l] = 1;
@@ -1459,6 +1564,20 @@ static void swaps(sk_core *c)
                 to[PAIR[l]] = -1;
         }
     c->many = x > (c->many > 0 ? 0.35f : 0.5f) ? 1 : x < (c->many < 0 ? -0.35f : -0.5f) ? -1 : 0;
+    if (tn_station(c)) {                 /* TRAFFIC: as many trains as it says, not one more or one fewer */
+        x = 4.0f * further(c, A_TRAINS);
+        if (x - (float)c->many > 0.6f || x - (float)c->many < -0.6f || !c->many)
+            c->many = (int8_t)(x < 0.0f ? x - 0.5f : x + 0.5f);
+        for (l = 1; l < KL_N; l++)
+            n += to[l] ? to[l] > 0 : c->d[l].on;
+        for (i = 0, m = c->many; m > 0 && i < 5; i++)
+            if (!c->d[NEXT[i]].on && !to[NEXT[i]]) { to[NEXT[i]] = 1; m--; }
+        for (i = 4; m < 0 && n > 1 && i >= 0; i--)
+            if (c->d[NEXT[i]].on && !to[NEXT[i]] && !c->d[NEXT[i]].kept) { to[NEXT[i]] = -1; m++; n--; }
+        for (l = 0; l < KL_N; l++)
+            c->d[l].dial = to[l];
+        return;
+    }
     for (l = 1; l < KL_N; l++)
         n += to[l] ? to[l] > 0 : c->d[l].on;
     for (i = 0; c->many > 0 && i < 5; i++) {
@@ -1538,9 +1657,9 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
     for (l = 0; l < KL_N; l++) {
         float to = 0.0f, far = 0.0f;
         if (l <= KL_LOW)
-            to = 2.5f * weight;
+            to = 2.5f * weight + (tn_station(c) && l && l + 1 == c->lead ? 2.0f * space : 0.0f);
         else {
-            to = l + 1 == c->lead ? 2.0f * space : (c->lead ? -4.0f : -1.5f) * space * (0.4f + 0.6f * space) + (wall && !c->lead ? 1.5f : 0.0f);
+            to = l + 1 == c->lead ? 2.0f * space : (c->lead ? -4.0f : tn_station(c) ? -3.0f : -1.5f) * space * (0.4f + 0.6f * space) + (wall && !c->lead ? 1.5f : 0.0f);
             to -= 2.5f * weight + (sinks && l >= KL_VOICE ? 1.5f : 0.0f);
             far = l + 1 == c->lead ? -0.5f : c->lead ? 0.8f : wall ? 0.0f : 0.4f;
             far += (depth < 1.0f ? 1.5f : l + 1 == c->lead ? 0.8f : 1.7f) * (depth - 1.0f);
@@ -1578,6 +1697,8 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
                 d->on = 1;
             }
         }
+        x = c->mute >> l & 1 ? 0.25f * by : -2.0f * by;   /* a train that is sent off takes four bars to go, and half a one to come back */
+        c->away[l] = p_clamp(c->away[l] + x, 0.0f, 1.0f);
         if (q->mode == M_GEN && q->moves & MV_WEATHER) {
             d->turn += by / d->len;
             if (d->turn >= 1.0f)
