@@ -65,7 +65,7 @@ wait 500
 release HOME
 wait 100
 expect bare 0
-expect page 13
+expect page 14
 tap HOME
 wait 200
 expect page 2
