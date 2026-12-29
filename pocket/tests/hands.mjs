@@ -1,0 +1,124 @@
+// SPDX-License-Identifier: MPL-2.0
+// HANDS in a phone-sized browser, with real touches, several at once.   node pocket/tests/hands.mjs URL [shots folder]
+import { createRequire } from "node:module";
+import { execSync } from "node:child_process";
+import { mkdirSync } from "node:fs";
+const require = createRequire(import.meta.url);
+let pw;
+try { pw = require("playwright"); } catch { pw = require(execSync("npm root -g").toString().trim() + "/playwright"); }
+const [url, shots] = process.argv.slice(2);
+if (shots) mkdirSync(shots, { recursive: true });
+let bad = 0;
+const check = (ok, t) => { console.log(`${ok ? "ok    " : "FAILED"} ${t}`); bad += !ok; };
+const browser = await pw.chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+const ctx = await browser.newContext({ ...pw.devices["iPhone 13"], defaultBrowserType: undefined }), page = await ctx.newPage(), cdp = await ctx.newCDPSession(page);
+page.setDefaultTimeout(4000);
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.stack));
+page.on("console", (m) => m.type() === "error" && errors.push(m.text()));
+page.on("response", (r) => r.status() >= 400 && !r.url().endsWith("favicon.ico") && errors.push(`${r.status()} ${r.url()}`));
+await page.addInitScript(() => {
+  const N = AudioWorkletNode;
+  window.AudioWorkletNode = class extends N { constructor(c, ...a) { super(c, ...a); window.port = this.port; window.seen = { rows: [], keeps: 0 };
+    this.port.addEventListener("message", ({ data: d }) => { if (d.st) seen.st = Array.from(d.st); if (d.rows) seen.rows = d.rows.map((r) => ({ ...r, line: r.line && Array.from(r.line) })); if (d.store) seen.keeps++; });
+    const an = new AnalyserNode(c, { fftSize: 32768 }); this.connect(an); window.level = () => { const b = new Float32Array(32768); an.getFloatTimeDomainData(b); return [Math.sqrt(b.reduce((s, x) => s + x * x, 0) / b.length), b.reduce((s, x) => Math.max(s, Math.abs(x)), 0)]; }; } };
+});
+const wait = (ms) => page.waitForTimeout(ms), shot = (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
+const go = async () => { await page.tap("#start"); await page.waitForFunction(() => window.seen?.st && document.getElementById("start").hidden, null, { timeout: 15000 }); await wait(400); };
+const S = () => page.evaluate(() => seen.st), R = () => page.evaluate(() => seen.rows), loop = (s, k, i = s[5]) => s[40 + 14 * i + k];
+const until = async (f, ms = 12000) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await S(); if (f(s)) return s; await wait(40); } return null; };
+const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map((p, id) => ({ x: p.x, y: p.y, id: p.id ?? id })) });
+const at = async (q, x = .5, y = .5, id = 0) => { const b = await page.locator(q).first().boundingBox(); return { x: b.x + x * b.width, y: b.y + y * b.height, id }; };
+const drag = async (q, a, b, ms = 400, n = 12) => { const p = await at(q, ...a), z = await at(q, ...b); await touch("touchStart", [p]); for (let k = 1; k <= n; k++) { await touch("touchMove", [{ x: p.x + (z.x - p.x) * k / n, y: p.y + (z.y - p.y) * k / n }]); await wait(ms / n); } await touch("touchEnd", []); };
+const hold = async (q, ms) => { await touch("touchStart", [await at(q)]); await wait(ms); await touch("touchEnd", []); };
+const about = async (k, words) => { await page.tap(`#about button:nth-child(${k})`); await page.tap(`#pick .key:text-is("${words}")`); await wait(120); await page.tap(`#about button:nth-child(${k})`); };
+const has = (r, lane, f) => r.find((q) => q.lane === lane && (f === undefined || q.f === f)), moves = (r) => r?.line?.filter((v) => Math.abs(v) > 2).length ?? 0;
+await page.goto(url);
+await page.waitForFunction(() => document.querySelector("#keys button"));
+check(await page.isHidden("#anew"), "nothing kept: no button to start clean");
+await go();
+let s = await S(), r;
+check(s[5] === 0 && !loop(s, 6), "loop 1 is open and empty");
+await shot("1-play");
+
+// record: one bar, a pad, a key and a sound's dial, layer over layer
+await about(1, "1"); s = await S(); check(loop(s, 1) === 1, "its length by a tap: 1 bar");
+await page.tap("#rec"); await wait(100);
+await drag("#pads .pad:nth-child(1)", [.2, .8], [.9, .1], 1100); await wait(500);
+r = await R(); check(moves(has(r, 6, 0)) > 5 && moves(has(r, 6, 1)) > 5, `a finger in a pad is two layers (${r.length} rows)`);
+const first = has(r, 6, 0).line;
+await hold("#keys button:nth-child(1)", 450); await wait(400);
+r = await R(); check(has(r, 7, 0)?.taps.length === 1, "a held key is a press in a row of its own");
+await page.tap("#lanes button:nth-child(5)"); await wait(200); await drag("#dials .dial:nth-child(2)", [.5, .5], [.95, .5], 700); await wait(400);
+r = await R(); check(has(r, 3) && JSON.stringify(has(r, 6, 0).line) === JSON.stringify(first), "a sound's dial is another layer, and the first is as it was");
+await shot("2-recorded"); await page.tap("#rec"); await wait(100);
+{ const a = []; for (let k = 0; k < 24; k++) { a.push((await S())[25]); await wait(90); } check(Math.max(...a) - Math.min(...a) > 12, `let go, and the loop moves the big dial (${Math.round(Math.min(...a))} to ${Math.round(Math.max(...a))})`); }
+check(await until((q) => q[14] & 1 && !(q[15] & 1), 4000), "and holds the key by itself");
+
+// a hand wins, and only what is touched is replaced
+await page.tap("#rec"); await page.tap("#lanes button:nth-child(1)"); await wait(150);
+{ await touch("touchStart", [await at("#pads .pad:nth-child(1)", .1, .5)]); await wait(700); const v = (await S())[25]; await touch("touchEnd", []); check(v < 25, `a hand on it wins (${Math.round(v)})`); await wait(400); }
+r = await R(); check(JSON.stringify(has(r, 6, 0).line) !== JSON.stringify(first) && has(r, 7, 0).taps.length === 1, "what it played over is replaced, the rest stays");
+await page.tap("#rec"); await page.tap("#undo"); await wait(500);
+r = await R(); check(JSON.stringify(has(r, 6, 0).line) === JSON.stringify(first), "undo: as it was before that hand");
+
+// the open loop
+await page.tap("#open"); await wait(500); await shot("3-open");
+const n0 = (await R()).length; check(await page.locator(".ribbon").count() === n0 && await page.isHidden("#play"), `opened: a row for each (${n0})`);
+{ const b = await page.locator(".ribbon canvas").nth(1).boundingBox(), y = b.y + 20; await touch("touchStart", [{ x: b.x + 200, y }]); for (let k = 1; k < 9; k++) { await touch("touchMove", [{ x: b.x + 200 - 20 * k, y }]); await wait(20); } await touch("touchEnd", []); await wait(500); }
+check((await R()).length === n0 - 1 && await page.locator(".ribbon").count() === n0 - 1, "a swipe to the left: gone");
+await page.tap("#undo"); await wait(500); check(await page.locator(".ribbon").count() === n0, "and undo brings it back");
+await page.locator(".ribbon .x").nth(2).tap(); await wait(400); check((await R()).length === n0 - 1, "the cross does it too"); await page.tap("#undo"); await wait(400);
+{ const id = await page.locator(".ribbon").nth(1).getAttribute("data-id"), q = `.ribbon[data-id="${id}"]`, me = async () => (await R()).find((x) => x.id === +id);
+  await page.tap(`${q} .who`); await wait(300); check(await page.isVisible(`${q} .edit`), "a tap on a row: large"); await shot("4-row");
+  await drag(`${q} canvas`, [.1, .9], [.9, .9]); await wait(400); let l = (await me()).line; check(l[16] < -90, `a finger draws in it (${l[16]})`);
+  await page.tap(`${q} .edit .key:text-is("Wipe")`); await drag(`${q} canvas`, [.4, .5], [.7, .5]); await wait(400); l = (await me()).line; check(l[16] === 0 && l[5] < -90, `and wipes a part (${l})`); await page.tap(`${q} .edit .key:text-is("Wipe")`);
+  await drag(`${q} .dial:nth-child(1)`, [.5, .5], [.3, .5]); await wait(400); check((await me()).amount < 70, `its amount (${(await me()).amount}%)`);
+  await drag(`${q} .dial:nth-child(2)`, [.5, .5], [.7, .5]); await wait(400); check((await me()).shift > 0, "later");
+  await drag(`${q} .dial:nth-child(3)`, [.2, .5], [.7, .5]); await wait(400); check((await me()).smooth > 0, "smoother");
+  await page.tap(`${q} .edit .key:text-is("Lock")`); await wait(300); check((await me()).lock === 1, "locked against Mutate");
+  await page.tap(`${q} .edit .key:text-is("Off")`); await wait(300); check((await me()).rest === 1, "off for now"); await page.tap(`${q} .edit .key:text-is("Off")`);
+  await page.tap(`${q} .edit .key:text-is("Lift")`); await wait(400); s = await S(); const up = [...Array(8).keys()].find((i) => loop(s, 0, i) === 2); check(up > 0 && loop(s, 6, up) === 1, `lifted into a loop of its own that comes once (${up + 1})`);
+  check(!(await me()), "and it is gone from this one");
+  await page.tap(`#slots button:nth-child(${up + 1})`); check(await until((q) => loop(q, 7, up)), "its number: it comes on a bar"); check(await until((q) => !loop(q, 7, up)), "and leaves by itself"); await page.tap("#slots button:nth-child(1)"); await wait(300); }
+{ const id = (await R()).find((q) => q.lane === 7).id, q = `.ribbon[data-id="${id}"]`, me = async () => (await R()).find((x) => x.id === id); await page.tap(`${q} .who`); await wait(300); const k = (await me()).taps.length;
+  await drag(`${q} canvas`, [.8, .5], [.95, .5]); await wait(400); check((await me()).taps.length === k + 1, "a press drawn into the keys' row"); await shot("5-keys");
+  await touch("touchStart", [await at(`${q} canvas`, .87)]); await touch("touchEnd", []); await wait(400); check((await me()).taps.length === k, "and a tap on it takes it out"); await page.tap(`${q} .who`); }
+
+// find
+await page.tap("#find"); await wait(200); check(await page.isVisible("#play"), "find goes to the dials"); await page.tap("#keys button:nth-child(2)"); await wait(400);
+check(await page.isVisible("#roll") && await page.locator(".ribbon.wide").count() === 1 && !((await S())[15]), "touch a key: its row, and the key isn't played"); await page.tap("#open");
+
+// speed, mutate, keep, catch last
+await about(2, "1/4"); s = await S(); check(loop(s, 11) === 128, "at a quarter: 1 bar takes 4"); await shot("6-slow"); await about(2, "2x");
+await page.tap("#about button:nth-child(5)"); await drag("#pick .dial", [.02, .5], [.6, .5]); await wait(300); s = await S(); check(loop(s, 3) > 40, `mutate (${loop(s, 3)}%)`); await shot("7-mutate");
+{ const a = JSON.stringify((await R()).map((q) => q.line)); await wait(2500); check(JSON.stringify((await R()).map((q) => q.line)) === a, "what you made doesn't move with it"); await page.tap('#pick .key:text-is("Keep it")'); await wait(600); check(JSON.stringify((await R()).map((q) => q.line)) !== a, "keep: now it has"); await page.tap("#undo"); await wait(500); check(JSON.stringify((await R()).map((q) => q.line)) === a, "undo: not after all"); }
+await page.tap("#about button:nth-child(5)");
+{ const n = (q) => [...Array(8).keys()].filter((i) => loop(q, 6, i)).length, was = n(await S()); await page.tap("#last"); await wait(500); check(n(await S()) === was + 1, "catch last: another loop"); }
+
+// hands caught without recording; under the rest
+await page.tap("#slots button:nth-child(8)"); await until((q) => q[4] === 7, 5000); s = await S(); check(s[4] === 7, "an empty one takes its turn");
+await page.tap("#lanes button:nth-child(3)"); await wait(150); await drag("#dials .dial:nth-child(3)", [.2, .5], [.8, .5], 900); await wait(200); await page.tap("#grab"); await wait(600); s = await S(); r = await R(); check(has(r, 1) && loop(s, 6), `catch hands (loop ${s[5] + 1}, ${r.length} rows)`);
+await about(3, "Under"); s = await S(); check(loop(s, 0) === 1, "under the rest"); await page.tap("#slots button:nth-child(1)"); await until((q) => q[4] === 0, 5000);
+s = await S(); check(s[4] === 0 && [...Array(8).keys()].filter((i) => loop(s, 9, i) && loop(s, 6, i)).length === 2, "two go round at once"); await shot("8-two");
+await about(4, "In order"); s = await S(); check(s[9] === 1, "in order"); check(await until((q) => q[4] !== 0, 12000), "and the next one comes by itself"); await about(4, "Stay");
+
+// erase, held with another finger
+await page.tap("#slots button:nth-child(1)"); await until((q) => q[4] === 0, 5000); await page.tap("#lanes button:nth-child(1)"); await wait(200);
+{ const was = moves(has(await R(), 6, 1)), e = await at("#erase", .5, .5, 0), p = await at("#pads .pad:nth-child(1)", .5, .5, 1); await touch("touchStart", [e]); await wait(100); await touch("touchStart", [e, p]); await wait(100); await touch("touchMove", [e, { ...p, x: p.x + 6 }]); await wait(3000); await touch("touchEnd", []); await wait(400); const is = moves(has(await R(), 6, 1)); check(is < was / 3 && !(await S())[8], `erase held with a dial: wiped as it goes by (${was} to ${is} points)`); }
+
+// scenes have loops of their own; it is all there after the page is closed
+s = await S(); const loops1 = [...Array(8).keys()].map((i) => loop(s, 6, i)).join();
+await page.tap("#scene"); await wait(200); await shot("9-scenes"); await page.locator(".takes").nth(2).locator("button").nth(0).tap(); await until((q) => q[2] === 8, 5000); await wait(500); s = await S();
+check(s[2] === 8 && [...Array(8).keys()].every((i) => !loop(s, 6, i)), "another scene: its own loops, none yet");
+await page.tap("#rec"); await drag("#pads .pad:nth-child(2)", [.2, .2], [.8, .8]); await page.tap("#rec"); await wait(1500);
+await page.reload(); await page.waitForFunction(() => document.querySelector("#keys button")); check(await page.isVisible("#anew"), "opened again: a clean start is offered"); await go(); s = await S(); check(s[2] === 8 && loop(s, 6) === 2, "it goes on in that scene, with its loop");
+await page.tap("#scene"); await page.locator(".takes").nth(0).locator("button").nth(1).tap(); await until((q) => q[2] === 1, 5000); await wait(500); s = await S(); check([...Array(8).keys()].map((i) => loop(s, 6, i)).join() === loops1, "and the first scene's are there too");
+{ const l = await page.evaluate(() => level()); check(l[0] > .01 && l[1] < 1, `it sounds (rms ${l[0].toFixed(3)}, peak ${l[1].toFixed(2)})`); }
+{ await page.tap("#stop"); await wait(3500); const l = await page.evaluate(() => level()); s = await S(); check(s[0] === 1 && l[0] < .05, `stop (${s[0]}, ${l[0].toFixed(3)})`); await page.tap("#stop"); }
+{ const over = await page.evaluate(() => [...document.querySelectorAll("button")].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent)); check(!over.length, `no word is cut off ${over}`); }
+await page.reload(); await page.waitForFunction(() => !document.querySelector("#anew").hidden); await page.tap("#anew"); await page.waitForFunction(() => document.getElementById("start").hidden); await wait(400); s = await S(); check(s[2] === 0 && !loop(s, 6), "start clean: empty");
+check(!errors.length, `no errors ${errors.slice(0, 4).join("\n")}`);
+await browser.close();
+console.log(bad ? `${bad} FAILED` : "all well");
+process.exit(bad ? 1 : 0);

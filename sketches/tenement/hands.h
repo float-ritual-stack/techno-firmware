@@ -1,0 +1,1060 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* HANDS: a looper for what a person's hands did. Included by core.c, and only where TN_HANDS is defined: without it TENEMENT is what it was, to the
+ * sample. The phone page pocket/hands has it; README.md there says how it plays, and what it would cost on the FM-1.
+ *
+ *   the room       what GENERATIVE does by itself: TENEMENT's own
+ *   the habit      loops of up to 16 bars, eight to a scene. A loop is layers. A layer is one thing a hand moved. A dial's is kept as how far it went from
+ *                  where the dial stood, 32 points a bar: so it rides on whatever the room does under it. A held key's is a list of presses
+ *   the hand       a finger on a dial or a key. It wins over both, for as long as it is there
+ *
+ * One loop goes round (NEXT: another may take its place); others go on under it (UNDER), or come once and leave (ONCE).
+ * REC on: what a finger moves is written where the open loop is, from the moment it moves until it lets go; the rest of the loop goes on. REC off: a dial
+ * with a layer is the hand's until it lets go; one without is simply turned.
+ * A loop's speed stretches its dials. A press is not stretched: it is as long as it was, and lets go as near to its beat as it did, wherever that beat is
+ * now. Sixteen bars of a door, and the kick is still gone for two beats, and back on the one.
+ * What the hands did is written down all the time, REC or not, for hd_grab: the last bars become a loop after the fact.
+ * MUTATE only changes how a loop is read, never what is written; KEEP writes it, hd_last writes the time round before this one into a loop of its own.
+ * Where a loop is, is worked out from the 16th it began at, never counted up: so it can't drift from the band, whatever the block size.
+ * Nothing here draws from the core's dice. */
+#ifndef TN_HANDS_H
+#define TN_HANDS_H
+
+/* ------------------------------------------------------------ where it is --- */
+static uint32_t hd_mod(int32_t a, uint32_t n) { int32_t r = a % (int32_t)n; return (uint32_t)(r < 0 ? r + (int32_t)n : r); }
+static float hd_place(float v, float lo, float hi)   /* a dial's number, 0..1 on its way: a wide one by its own size, as the ear does */
+{
+    if (hi <= lo) return 0.0f;
+    if (hi - lo > 400.0f) return lg2(1.0f + (v - lo) * (1.0f / 30.0f)) / lg2(1.0f + (hi - lo) * (1.0f / 30.0f));
+    return (v - lo) / (hi - lo);
+}
+static float hd_value(float x, float lo, float hi)
+{
+    x = p_clamp(x, 0.0f, 1.0f);
+    if (hi - lo > 400.0f) return p_clamp(lo + 30.0f * (p_exp2(x * lg2(1.0f + (hi - lo) * (1.0f / 30.0f))) - 1.0f), lo, hi);
+    return lo + x * (hi - lo);
+}
+static int hd_len(const hd_loop *o) { return o->bars * HD_PT; }                      /* points */
+static uint32_t hd_round(const hd_loop *o) { return (uint32_t)o->bars * 64u >> o->speed; }   /* 16ths the dials take to go round */
+static float hd_speed(const hd_loop *o) { return o->speed == 0 ? 0.25f : o->speed == 1 ? 0.5f : o->speed == 2 ? 1.0f : 2.0f; }
+
+/* ------------------------------------------------------------- the points --- */
+static int hd_page(hd_state *h)          /* a clean bar, + 1, or 0: there is none left */
+{
+    int i, j;
+    for (i = 0; i < HD_PAGES; i++)
+        if (!h->used[i]) {
+            h->used[i] = 1;
+            for (j = 0; j < HD_PT; j++) ((volatile int8_t *)h->s.pt[i])[j] = 0;
+            return i + 1;
+        }
+    h->full = 1;
+    return 0;
+}
+static int hd_raw(const hd_state *h, const hd_layer *y, int i) { int g = y->page[i / HD_PT]; return g ? h->s.pt[g - 1][i % HD_PT] : 0; }
+static void hd_put(hd_state *h, hd_layer *y, int i, int v)
+{
+    uint16_t *g = &y->page[i / HD_PT];
+    if (!*g && (!v || !(*g = (uint16_t)hd_page(h)))) return;
+    h->s.pt[*g - 1][i % HD_PT] = (int8_t)v;
+}
+static float hd_at(const hd_state *h, const hd_layer *y, float at, int n)   /* between two of them; at: any point, however far round */
+{
+    int i = (int)at, j;
+    float f;
+    i -= at < (float)i;
+    f = at - (float)i;
+    i = (int)hd_mod(i, (uint32_t)n);
+    j = i + 1 < n ? i + 1 : 0;
+    return (float)hd_raw(h, y, i) + f * (float)(hd_raw(h, y, j) - hd_raw(h, y, i));
+}
+static float hd_read(const hd_state *h, const hd_layer *y, float at, int n)   /* -1..1, as it was edited: later, rounder, more, less, upside down */
+{
+    float v;
+    at -= (float)y->shift;
+    if (y->smooth) {
+        const float w = 0.25f * (float)y->smooth;
+        int k;
+        for (k = -4, v = 0.0f; k <= 4; k++)
+            v += (float)(5 - (k < 0 ? -k : k)) * hd_at(h, y, at + w * (float)k, n);
+        v *= 1.0f / 25.0f;
+    } else
+        v = hd_at(h, y, at, n);
+    return p_clamp(v * (float)y->amount * (0.01f / 127.0f), -1.0f, 1.0f);
+}
+static int hd_int(float x) { x *= 127.0f; return lim((int)(x < 0.0f ? x - 0.5f : x + 0.5f), -127, 127); }
+static void hd_write_tmp(hd_state *h, hd_layer *y, int n)
+{
+    int i;
+    for (i = 0; i < n; i++) hd_put(h, y, i, h->tmp[i]);
+}
+static void hd_bake(hd_state *h, hd_layer *y)   /* its edits into its points: before a hand writes in it */
+{
+    int i, n = hd_len(&h->s.loop[y->loop]);
+    if (y->amount == 100 && !y->shift && !y->smooth) return;
+    for (i = 0; i < n; i++)
+        h->tmp[i] = (int8_t)hd_int(hd_read(h, y, (float)i, n));
+    hd_write_tmp(h, y, n);
+    y->amount = 100; y->shift = 0; y->smooth = 0;
+}
+
+/* ------------------------------------------------------------ the presses --- */
+static int hd_long(const hd_loop *o) { return 2 * (int)hd_round(o); }      /* points of the band's time a loop takes */
+/* where a press is, now that the loop goes at another speed: its end's beat goes where that beat goes, and how far it was from it stays, and how long it was.
+ * 0: the loop is too short for it now */
+static int hd_tap_is(const hd_state *h, const hd_tap *q, int *a, int *n)
+{
+    const hd_layer *y = &h->s.layer[q->layer - 1];
+    const hd_loop *o = &h->s.loop[y->loop];
+    const int e = q->a + q->n, beat = (e + 4) / 8 * 8, off = e - beat, all = hd_long(o);
+    const int to = q->speed >= o->speed ? beat << (q->speed - o->speed) : beat >> (o->speed - q->speed);
+    const int from = q->speed >= o->speed ? q->a << (q->speed - o->speed) : q->a >> (o->speed - q->speed);
+    if (from >= all) return 0;
+    *n = q->n < all ? q->n : all;
+    *a = to + off - *n + y->shift;
+    return 1;
+}
+static int hd_tap_new(hd_state *h, int layer, int v, int a, int n)
+{
+    int i;
+    for (i = 0; i < HD_TAPS; i++)
+        if (!h->s.tap[i].layer) {
+            hd_tap *q = &h->s.tap[i];
+            q->layer = (uint8_t)(layer + 1); q->v = (uint8_t)v; q->speed = h->s.loop[h->s.layer[layer].loop].speed; q->spare = 0;
+            q->a = (int16_t)a; q->n = (int16_t)n;
+            h->heard[i] = 0; h->skip[i] = 0;
+            return i;
+        }
+    h->full = 1;
+    return -1;
+}
+static void hd_tap_clear(hd_state *h, int layer, int from, int to, int but)   /* what is pressed between two points goes, all of it: half a press is another press */
+{
+    int i, a, n;
+    const int all = hd_long(&h->s.loop[h->s.layer[layer].loop]);
+    for (i = 0; i < HD_TAPS; i++)
+        if (i != but && h->s.tap[i].layer == layer + 1 && hd_tap_is(h, &h->s.tap[i], &a, &n)
+            && ((int)hd_mod(from - a, (uint32_t)all) < n || (int)hd_mod(a - from, (uint32_t)all) < to - from))
+            h->s.tap[i].layer = 0, h->rev++;
+}
+
+/* ------------------------------------------------------------- the layers --- */
+/* the dial of the sound that plays there now, which a layer moves: its own; on another kind of voice the one that does the same (its TONE, its PUSH,
+ * its LENGTH, its note), or is called the same. -1: it has none, and the layer sleeps until one comes that has */
+static int hd_field(const sk_core *c, const hd_layer *y)
+{
+    int v, r, i;
+    if (y->lane >= HD_BIG || y->f >= K_PROPS) return y->f;
+    v = voice_of(tn_heard(c, y->lane));
+    if (v == y->voice) return y->f;
+    for (r = 0; r < 3; r++)
+        if (ROLE[y->voice][r] == y->f) return ROLE[v][r];
+    if (NOTE[y->voice] == y->f) return NOTE[v];
+    for (i = 0; i < K_PROPS; i++)
+        if (is_prop(v, i) && k_same(tn_prop_of(v, i)->label, tn_prop_of(y->voice, y->f)->label)) return i;
+    return -1;
+}
+static int hd_find(const sk_core *c, int loop, int lane, int f)
+{
+    int i;
+    for (i = 0; i < HD_LAYERS; i++) {
+        const hd_layer *y = &c->hands.s.layer[i];
+        if (y->on && y->loop == loop && y->lane == lane && hd_field(c, y) == f) return i;
+    }
+    return -1;
+}
+static int hd_new(sk_core *c, int loop, int lane, int f)
+{
+    hd_state *h = &c->hands;
+    int i, b;
+    for (i = 0; i < HD_LAYERS; i++)
+        if (!h->s.layer[i].on) {
+            hd_layer *y = &h->s.layer[i];
+            y->on = 1; y->loop = (uint8_t)loop; y->lane = (uint8_t)lane; y->f = (uint8_t)f;
+            y->voice = (uint8_t)(lane < HD_BIG ? voice_of(tn_heard(c, lane)) : 0);
+            y->lock = y->smooth = y->rest = 0;
+            y->amount = 100; y->shift = 0;
+            for (b = 0; b < HD_BARS; b++) y->page[b] = 0;
+            return i;
+        }
+    h->full = 1;
+    return -1;
+}
+static void hd_drop(hd_state *h, int i)
+{
+    int b;
+    for (b = 0; b < HD_BARS; b++) {
+        if (h->s.layer[i].page[b]) h->used[h->s.layer[i].page[b] - 1] = 0;
+        h->s.layer[i].page[b] = 0;
+    }
+    h->s.layer[i].on = 0;
+    for (b = 0; b < HD_TAPS; b++)
+        if (h->s.tap[b].layer == i + 1) h->s.tap[b].layer = 0;
+    for (b = 0; b < HG_N; b++)
+        h->key[b].tap = -1;
+    for (b = 0; b < HD_HANDS; b++)
+        if (h->hand[b].layer == i) h->hand[b].layer = -1;
+    h->full = 0;
+}
+static int hd_any(const hd_state *h, int loop)
+{
+    int i, n = 0;
+    for (i = 0; i < HD_LAYERS; i++) n += h->s.layer[i].on && h->s.layer[i].loop == loop;
+    return n;
+}
+
+/* ------------------------------------------------------------- MUTATE --- */
+/* slow turns of chance, a new one every two bars and a smooth way between them; each layer has its own */
+static float hd_drift(float t, uint32_t who, uint32_t salt)   /* t: 16ths of the band's; -1..1 */
+{
+    uint32_t k = (uint32_t)(t * (1.0f / 32.0f));
+    float f = t * (1.0f / 32.0f) - (float)k, a = k_hash(k, who, salt), b = k_hash(k + 1u, who, salt);
+    f = f * f * (3.0f - 2.0f * f);
+    return 2.0f * (a + (b - a) * f) - 1.0f;
+}
+static float hd_strayed(const hd_state *h, const hd_layer *y, float at, int n, float t, float m)   /* the same move, played again: m 1: from none of it to twice as much, a beat early or late, and a little to one side */
+{
+    const uint32_t who = 16u * y->lane + y->f;
+    if (m <= 0.0f || y->lock) return hd_read(h, y, at, n);
+    at += 8.0f * m * hd_drift(t, who, 301u) * hd_speed(&h->s.loop[y->loop]);
+    return p_clamp(hd_read(h, y, at, n) * (1.0f + m * hd_drift(t, who, 302u)) + 0.05f * m * hd_drift(t, who, 303u), -1.0f, 1.0f);
+}
+static float hd_much(const hd_state *h, int l, float t)   /* a loop's MUTATE at that time, 0..1; none for the rest of a round that KEEP has just written */
+{
+    return t < h->play[l].kept_to ? 0.0f : 0.01f * (float)h->s.loop[l].mutate;
+}
+/* a press, played again: let go where it was let go (the kick comes back on its one), but pressed up to two beats sooner or later, in whole beats */
+static int hd_sooner(const hd_state *h, int t, int a, int n, int pass, float m)
+{
+    int k;
+    if (m <= 0.0f || h->s.layer[h->s.tap[t].layer - 1].lock) return 0;
+    k = 8 * (int)(2.99f * m * k_hash((uint32_t)(pass * HD_TAPS + t), (uint32_t)t, 311u));
+    k = k_hash((uint32_t)(pass * HD_TAPS + t), (uint32_t)t, 312u) < 0.5f ? -k : k;
+    while (k > 0 && k > n - 4) k -= 8;
+    return k < 0 && a + k < 0 ? 0 : k;
+}
+
+/* ------------------------------------------------------------- the hands --- */
+int hd_sounds(const sk_core *c, int l)   /* is it to be heard now */
+{
+    const hd_state *h = &c->hands;
+    if ((h->rec || h->erase) && l == h->s.cur) return 1;
+    if (h->s.wait) return 0;
+    return h->s.loop[l].kind == HL_NEXT ? l == h->s.main : h->s.loop[l].kind == HL_UNDER ? !h->s.loop[l].rest : h->play[l].on;
+}
+int hd_period(const sk_core *c, int l) { return hd_long(&c->hands.s.loop[l]); }
+int hd_target(const sk_core *c, int layer) { return hd_field(c, &c->hands.s.layer[layer]); }
+static void hd_ends(const sk_core *c, int lane, int f, float *lo, float *hi, float *at)   /* a target: its ends, and where it stands without hand or loop */
+{
+    int a = 0, b = 100;
+    if (lane == HD_BIG) *at = p_clamp((float)c->p[f] + c->sway[f], 0.0f, 100.0f);
+    else {
+        const tn_sound *s = tn_heard(c, lane);
+        tn_ends(s, f, &a, &b);
+        *at = (float)tn_field(s, f);
+    }
+    *lo = (float)a; *hi = (float)b;
+}
+static void hd_note(hd_state *h, int lane, int f, int voice, float base, float v)   /* the diary hd_grab reads */
+{
+    hd_was *w;
+    if (h->log_n && lane != HD_KEY) {    /* one a point is enough */
+        uint32_t i, n = h->log_n < 6u ? h->log_n : 6u;
+        for (i = 1; i <= n; i++) {
+            w = &h->log[(h->log_n - i) % HD_LOG];
+            if (w->at != h->now) break;
+            if (w->lane == lane && w->f == f) { w->v = v; return; }
+        }
+    }
+    w = &h->log[h->log_n++ % HD_LOG];
+    w->at = lane == HD_KEY ? (uint32_t)(2.0f * h->in + 0.5f) + 2u * h->was_step : h->now; w->lane = (uint8_t)lane; w->f = (uint8_t)f; w->voice = (uint8_t)voice; w->base = base; w->v = v;
+}
+static void hd_adopt(sk_core *c, int l)  /* a hand on a sound the weather had brought: that one is the take's now */
+{
+    if (c->d[l].has || c->d[l].lean > 0.0f) {
+        as_heard(c, l, &c->hand.s[l]);
+        c->d[l].has = 0;
+        c->d[l].lean = 0.0f;
+        round_of(c, l);
+    }
+    if (l && floods(c, l)) flood_in(c, l, 0.5f);
+    if (!c->d[l].on) bring(c, l);
+    c->mine |= (uint8_t)(1u << l);
+}
+static void hd_let(sk_core *c, int i)    /* a finger is gone */
+{
+    hd_state *h = &c->hands;
+    if (h->hand[i].on == 2 && h->hand[i].fresh && h->hand[i].layer >= 0) {   /* the first round of a new layer: it stays where the hand left it, to the loop's end or to where the hand began */
+        hd_layer *y = &h->s.layer[h->hand[i].layer];
+        int n = hd_len(&h->s.loop[y->loop]), p = h->hand[i].gi, to = h->hand[i].round ? h->hand[i].start : n;
+        if (!h->hand[i].wiped && h->hand[i].wrote < n)
+            for (p = p + 1; p < to; p++) hd_put(h, y, p, hd_int(h->hand[i].last));
+        h->rev++;
+    }
+    h->hand[i].on = 0;
+}
+void hd_touch(sk_core *c, int id, int lane, int f)   /* a finger on a dial: nothing yet */
+{
+    hd_state *h = &c->hands;
+    int i, at = -1;
+    if (lane < 0 || lane > HD_BIG || f < 0 || f >= (lane == HD_BIG ? 4 : F_N)) return;
+    for (i = 0; i < HD_HANDS; i++) {
+        if (h->hand[i].on && (h->hand[i].id == id || (h->hand[i].lane == lane && h->hand[i].f == f))) hd_let(c, i);
+        if (!h->hand[i].on && at < 0) at = i;
+    }
+    if (at < 0) return;
+    h->hand[at].on = 1; h->hand[at].id = (uint8_t)id; h->hand[at].lane = (uint8_t)lane; h->hand[at].f = (uint8_t)f;
+    h->hand[at].layer = -1; h->hand[at].gi = -1; h->hand[at].wrote = 0; h->hand[at].fresh = h->hand[at].round = h->hand[at].wiped = 0;
+    h->hand[at].last = 0.0f;
+    if (lane < HD_BIG) c->picked = (uint8_t)lane;
+}
+void hd_move(sk_core *c, int id, float v)   /* it moves: now the dial is the hand's */
+{
+    hd_state *h = &c->hands;
+    int i, k;
+    float lo, hi, at;
+    for (i = 0; i < HD_HANDS; i++)
+        if (h->hand[i].on && h->hand[i].id == id) {
+            const int l = h->hand[i].lane, f = h->hand[i].f;
+            if (h->hand[i].on == 1) {
+                enter(c, EV_TURN);
+                if (l < HD_BIG) { hd_adopt(c, l); in_front(c, l); }
+                hd_ends(c, l, f, &lo, &hi, &at);
+                h->hand[i].base = at;
+                h->hand[i].over = h->rec || h->erase;
+                for (k = 0; k < HD_LOOPS; k++) h->hand[i].over |= hd_sounds(c, k) && hd_find(c, k, l, f) >= 0;
+                h->hand[i].on = 2;
+            }
+            c->quiet = 0;
+            hd_ends(c, l, f, &lo, &hi, &at);
+            h->hand[i].v = v = p_clamp(v, lo, hi);
+            hd_note(h, l, f, l < HD_BIG ? voice_of(tn_heard(c, l)) : 0, h->hand[i].base, v);
+            if (!h->hand[i].over) {      /* no loop has it: it is turned, as ever */
+                if (l == HD_BIG) { c->sway[f] = 0.0f; tn_do(c, O_DIAL, f, (int)(v + 0.5f)); }
+                else tn_do(c, O_FIELD, f, (int)(v + (v < 0.0f ? -0.5f : 0.5f)));
+            }
+        }
+}
+void hd_lift_off(sk_core *c, int id)
+{
+    int i;
+    for (i = 0; i < HD_HANDS; i++)
+        if (c->hands.hand[i].on && c->hands.hand[i].id == id) hd_let(c, i);
+}
+static const uint8_t HD_GROUP[TN_HOLDS] = { HG_FLOOR, HG_FLOOR, HG_LID, HG_WASH, HG_STUT, HG_STUT, HG_BONES, HG_THROW };
+static const uint8_t HD_KEYS[HG_N][2] = { { 1u, 2u }, { 16u, 32u }, { 4u, 4u }, { 8u, 8u }, { 64u, 64u }, { 128u, 128u } };
+void hd_key(sk_core *c, int k, int down)
+{
+    hd_state *h = &c->hands;
+    int g;
+    if (k < 0 || k >= TN_HOLDS) return;
+    g = HD_GROUP[k];
+    h->by_hand = (uint8_t)(down ? h->by_hand | 1u << k : h->by_hand & ~(1u << k));
+    if (down) h->key_last[g] = (uint8_t)k;
+    c->quiet = 0;
+    g = h->by_hand & (HD_KEYS[g][0] | HD_KEYS[g][1]) ? HD_GROUP[k] : -1;
+    hd_note(h, HD_KEY, HD_GROUP[k], 0, 0.0f, g < 0 ? 0.0f : h->by_hand >> h->key_last[g] & 1 ? (HD_KEYS[g][0] >> h->key_last[g] & 1 ? 1.0f : 2.0f) : HD_KEYS[g][0] & h->by_hand ? 1.0f : 2.0f);
+}
+
+/* ----------------------------------------------------- what a loop is told --- */
+static uint32_t hd_line(const sk_core *c) { return (c->b.step ? c->b.step - 1u : 0u) & ~15u; }   /* the bar it is in */
+static void hd_go(sk_core *c, int to)    /* that is the loop that goes round, from its top, on this bar */
+{
+    hd_state *h = &c->hands;
+    int i;
+    if (h->s.cur == h->s.main) h->s.cur = (uint8_t)to;   /* (one that was open to be changed stays open) */
+    h->s.main = (int8_t)to;
+    h->play[to].begun = hd_line(c);
+    h->play[to].kept_to = 0.0f;
+    h->queue = -1;
+    h->glide = 1.0f;
+    h->turns++;
+    for (i = 0; i < HD_HANDS; i++) h->hand[i].layer = h->hand[i].gi = -1;
+}
+void hd_pick(sk_core *c, int to)         /* open it. If it is one that goes round, it does from the next bar */
+{
+    hd_state *h = &c->hands;
+    int i;
+    to = lim(to, 0, HD_LOOPS - 1);
+    for (i = 0; i < HD_HANDS; i++) h->hand[i].layer = h->hand[i].gi = -1;
+    for (i = 0; i < HG_N; i++) h->key[i].down = 0;
+    h->s.cur = (uint8_t)to;
+    h->queue = -1;
+    if (h->s.loop[to].kind == HL_NEXT && to != h->s.main) {
+        if (c->stopped || h->rec) hd_go(c, to);
+        else h->queue = (int16_t)to;
+    }
+}
+void hd_fire(sk_core *c, int l)          /* a ONCE, on the next bar; again: not */
+{
+    hd_state *h = &c->hands;
+    if (l < 0 || l >= HD_LOOPS || h->s.loop[l].kind != HL_ONCE) return;
+    if (h->play[l].on) h->play[l].on = 0, h->glide = 1.0f;
+    else h->play[l].fire = !h->play[l].fire;
+}
+void hd_bars(sk_core *c, int bars)       /* longer: what is there goes on into the new bars. Shorter: the rest is kept, and not heard */
+{
+    hd_state *h = &c->hands;
+    hd_loop *o = &h->s.loop[h->s.cur];
+    int i, b, k, was = o->bars;
+    bars = lim(bars, 1, HD_BARS);
+    for (i = 0; i < HD_LAYERS && bars > was; i++) {
+        hd_layer *y = &h->s.layer[i];
+        if (!y->on || y->loop != h->s.cur) continue;
+        for (b = was; b < bars; b++) {
+            const int from = y->page[b % was];
+            if (y->page[b] || !from || !(k = hd_page(h))) continue;
+            y->page[b] = (uint16_t)k;
+            tn_copy(h->s.pt[k - 1], h->s.pt[from - 1], HD_PT);
+        }
+        if (y->lane != HD_KEY) continue;
+        for (k = b = 0; b < HD_TAPS; b++) k |= h->s.tap[b].layer == i + 1 && h->s.tap[b].a >= was * HD_PT * 4 >> h->s.tap[b].speed;
+        for (b = 0; b < HD_TAPS && !k; b++) {
+            const hd_tap q = h->s.tap[b];
+            const int one = was * HD_PT * 4 >> q.speed;
+            int a, t;
+            if (q.layer != i + 1 || q.a >= one) continue;
+            for (a = q.a + one; a < bars * HD_PT * 4 >> q.speed; a += one) if ((t = hd_tap_new(h, i, q.v, a, q.n)) >= 0) h->s.tap[t].speed = q.speed;
+        }
+    }
+    o->bars = (uint8_t)bars;
+    h->rev++;
+}
+void hd_wipe(sk_core *c, int layer, int from, int to)   /* points from..to back home (presses: of the band's time); all of it: the layer is gone. layer -1: the whole loop */
+{
+    hd_state *h = &c->hands;
+    int i;
+    if (layer >= HD_LAYERS) return;
+    if (layer < 0) {
+        for (i = 0; i < HD_LAYERS; i++)
+            if (h->s.layer[i].on && h->s.layer[i].loop == h->s.cur) hd_drop(h, i);
+    } else if (h->s.layer[layer].on) {
+        hd_layer *y = &h->s.layer[layer];
+        const int n = y->lane == HD_KEY ? hd_long(&h->s.loop[y->loop]) : hd_len(&h->s.loop[y->loop]);
+        if (from <= 0 && to >= n) hd_drop(h, layer);
+        else if (y->lane == HD_KEY) hd_tap_clear(h, layer, from, to, -1);
+        else {
+            hd_bake(h, y);
+            for (i = lim(from, 0, n); i < to && i < n; i++) hd_put(h, y, i, 0);
+        }
+    }
+    h->rev++;
+}
+void hd_draw(sk_core *c, int layer, int from, int to, float a, float b)   /* a finger in an open ribbon: from a to b, -1..1 */
+{
+    hd_state *h = &c->hands;
+    hd_layer *y;
+    int i, n, d;
+    if (layer < 0 || layer >= HD_LAYERS || !h->s.layer[layer].on || h->s.layer[layer].lane == HD_KEY) return;
+    y = &h->s.layer[layer];
+    n = hd_len(&h->s.loop[y->loop]);
+    hd_bake(h, y);
+    if (to < from) { float t = a; i = from; from = to; to = i; a = b; b = t; }
+    d = to > from ? to - from : 1;
+    for (i = from < 0 ? 0 : from; i <= to && i < n; i++) {
+        const float v = a + (b - a) * (float)(i - from) / (float)d;
+        hd_put(h, y, i, hd_int(v));
+    }
+    h->rev++;
+}
+int hd_tap_at(const sk_core *c, int t, int *a, int *n) { return c->hands.s.tap[t].layer && hd_tap_is(&c->hands, &c->hands.s.tap[t], a, n); }
+void hd_tap_off(sk_core *c, int t) { if (t >= 0 && t < HD_TAPS) c->hands.s.tap[t].layer = 0, c->hands.rev++; }
+int hd_tap_add(sk_core *c, int layer, int a, int b, int v)   /* a press drawn in: points of the band's time, as they are seen */
+{
+    hd_state *h = &c->hands;
+    int all;
+    if (layer < 0 || layer >= HD_LAYERS || !h->s.layer[layer].on || h->s.layer[layer].lane != HD_KEY || b <= a) return -1;
+    all = hd_long(&h->s.loop[h->s.layer[layer].loop]);
+    if (b - a > all) b = a + all;
+    hd_tap_clear(h, layer, a, b, -1);
+    h->rev++;
+    return hd_tap_new(h, layer, lim(v, 1, 2), (int)hd_mod(a - h->s.layer[layer].shift, (uint32_t)all), b - a);
+}
+void hd_edit(sk_core *c, int layer, int what, int v)
+{
+    hd_layer *y;
+    int n;
+    if (layer < 0 || layer >= HD_LAYERS || !c->hands.s.layer[layer].on) return;
+    y = &c->hands.s.layer[layer];
+    n = y->lane == HD_KEY ? hd_long(&c->hands.s.loop[y->loop]) : hd_len(&c->hands.s.loop[y->loop]);
+    switch (what) {
+    case HE_AMOUNT: y->amount = (int16_t)lim(v, -100, 150); break;
+    case HE_SHIFT: y->shift = (int16_t)(lim(v, -n, n) % n); break;
+    case HE_SMOOTH: y->smooth = (uint8_t)lim(v, 0, 32); break;
+    case HE_LOCK: y->lock = v != 0; break;
+    default: y->rest = v != 0; break;
+    }
+    c->hands.rev++;
+}
+void hd_set_to(sk_core *c, int what, int v)
+{
+    hd_state *h = &c->hands;
+    hd_loop *o = &h->s.loop[h->s.cur];
+    int i;
+    switch (what) {
+    case HS_SPEED: o->speed = (uint8_t)lim(v, 0, 3); h->glide = 1.0f; break;
+    case HS_MUTATE: o->mutate = (uint8_t)lim(v, 0, 100); break;
+    case HS_REC:
+        h->rec = v != 0;
+        if (v && o->kind == HL_ONCE && !h->play[h->s.cur].on) h->play[h->s.cur].begun = hd_line(c);
+        if (v && h->queue >= 0) hd_go(c, h->queue);
+        for (i = 0; i < HG_N; i++) h->key[i].down = 0;
+        for (i = 0; i < HD_HANDS; i++) if (h->hand[i].on) hd_let(c, i), h->hand[i].on = 1, h->hand[i].layer = h->hand[i].gi = -1, h->hand[i].fresh = h->hand[i].round = h->hand[i].wiped = 0, h->hand[i].wrote = 0;   /* a finger already down begins again with its next move */
+        break;
+    case HS_CHAIN: h->s.chain = (uint8_t)lim(v, 0, 2); break;
+    case HS_ROUNDS: h->s.rounds = (uint8_t)lim(v, 1, 8); break;
+    case HS_WAIT: h->s.wait = v != 0; h->glide = 1.0f; break;
+    case HS_ERASE: h->erase = v != 0; for (i = 0; i < HD_HANDS; i++) h->hand[i].on = h->hand[i].on ? 1 : 0, h->hand[i].layer = h->hand[i].gi = -1; break;
+    case HS_KIND:
+        o->kind = (uint8_t)lim(v, 0, 2);
+        o->rest = 0;
+        h->glide = 1.0f;
+        h->play[h->s.cur].on = h->play[h->s.cur].fire = 0;
+        if (o->kind != HL_NEXT && h->s.main == h->s.cur) {   /* another one goes round now, if there is one */
+            h->s.main = -1;
+            for (i = 1; i < HD_LOOPS && h->s.main < 0; i++) if (h->s.loop[(h->s.cur + i) % HD_LOOPS].kind == HL_NEXT && hd_any(h, (h->s.cur + i) % HD_LOOPS)) h->s.main = (int8_t)((h->s.cur + i) % HD_LOOPS);
+            if (h->s.main >= 0) h->play[h->s.main].begun = h->play[h->s.cur].begun;
+        } else if (o->kind == HL_NEXT && h->s.main < 0) h->s.main = (int8_t)h->s.cur;
+        else if (o->kind == HL_NEXT && h->s.main != h->s.cur) h->queue = h->s.cur;
+        break;
+    case HS_OFTEN: o->often = (uint8_t)lim(v, 0, 16); break;
+    case HS_REST: o->rest = v != 0; h->glide = 1.0f; break;
+    case HS_PIN: h->pin = v != 0; break;
+    default: break;
+    }
+}
+static int hd_free(const hd_state *h)
+{
+    int i;
+    for (i = 0; i < HD_LOOPS; i++) if (!hd_any(h, (h->s.cur + i) % HD_LOOPS)) return (h->s.cur + i) % HD_LOOPS;
+    return -1;
+}
+static int hd_layer_to(sk_core *c, int i, int to)   /* a layer again, in another loop. -1: no room */
+{
+    hd_state *h = &c->hands;
+    const hd_layer *y = &h->s.layer[i];
+    hd_layer *z;
+    int b, j, k = hd_new(c, to, y->lane, y->f);
+    if (k < 0) return -1;
+    z = &h->s.layer[k];
+    z->voice = y->voice; z->lock = y->lock; z->smooth = y->smooth; z->rest = y->rest; z->amount = y->amount; z->shift = y->shift;
+    for (b = 0; b < HD_BARS; b++)
+        if (y->page[b] && (j = hd_page(h))) { z->page[b] = (uint16_t)j; tn_copy(h->s.pt[j - 1], h->s.pt[y->page[b] - 1], HD_PT); }
+    for (b = 0; b < HD_TAPS; b++)
+        if (h->s.tap[b].layer == i + 1 && (j = hd_tap_new(h, k, h->s.tap[b].v, h->s.tap[b].a, h->s.tap[b].n)) >= 0) {
+            h->s.tap[j].speed = h->s.tap[b].speed;
+            h->heard[j] = h->heard[b] ? h->heard[b] - (uint32_t)b + (uint32_t)j : 0u; h->skip[j] = h->skip[b];
+        }
+    return k;
+}
+static int hd_undone(sk_core *c, int to)   /* there was no room for all of it: half a loop is none */
+{
+    hd_state *h = &c->hands;
+    int i;
+    for (i = 0; i < HD_LAYERS; i++) if (h->s.layer[i].on && h->s.layer[i].loop == to) hd_drop(h, i);
+    h->full = 1;
+    return -1;
+}
+int hd_copy(sk_core *c)                  /* the open loop into the next empty place. -1: there is none, or no room */
+{
+    hd_state *h = &c->hands;
+    int i, to = hd_free(h);
+    const int from = h->s.cur;
+    uint8_t mine[HD_LAYERS];
+    if (to < 0 || to == from) return -1;
+    h->full = 0;
+    h->s.loop[to] = h->s.loop[from];
+    h->play[to].begun = h->play[from].begun;
+    h->play[to].kept_to = h->play[from].kept_to;
+    h->play[to].on = h->play[to].fire = 0;
+    for (i = 0; i < HD_LAYERS; i++) mine[i] = h->s.layer[i].on && h->s.layer[i].loop == from;
+    for (i = 0; i < HD_LAYERS; i++) if (mine[i] && hd_layer_to(c, i, to) < 0) break;
+    if (h->full) return hd_undone(c, to);
+    h->rev++;
+    return to;
+}
+/* one move out of its loop, into one of its own that comes ONCE: the bars it moves in, on the beats it was on */
+int hd_lift(sk_core *c, int layer)
+{
+    hd_state *h = &c->hands;
+    hd_layer *y, *z;
+    hd_loop *o, *k;
+    int i, j, a, n, to, bar, first = HD_BARS, last = -1;
+    if (layer < 0 || layer >= HD_LAYERS || !h->s.layer[layer].on || (to = hd_free(h)) < 0) return -1;
+    y = &h->s.layer[layer];
+    o = &h->s.loop[y->loop];
+    k = &h->s.loop[to];
+    bar = y->lane == HD_KEY ? hd_long(o) / o->bars : HD_PT;   /* (a bar of the loop's: four of the band's at 1/4) */
+    if (y->lane == HD_KEY) {
+        for (i = 0; i < HD_TAPS; i++) {
+            if (h->s.tap[i].layer != layer + 1 || !hd_tap_is(h, &h->s.tap[i], &a, &n)) continue;
+            a = (int)hd_mod(a, (uint32_t)hd_long(o));
+            j = (a + n - 1) / bar; j = j >= o->bars ? o->bars - 1 : j;
+            if (a / bar < first) first = a / bar;
+            if (j > last) last = j;
+        }
+    } else
+        for (i = 0; i < hd_len(o); i++) {
+            const float v = hd_read(h, y, (float)i, hd_len(o));
+            if (v < 0.008f && v > -0.008f) continue;
+            if (i / bar < first) first = i / bar;
+            last = i / bar;
+        }
+    if (last < 0) return -1;
+    h->full = 0;
+    *k = *o;
+    k->kind = HL_ONCE; k->often = 0; k->rest = 0; k->mutate = 0;
+    if ((i = hd_layer_to(c, layer, to)) < 0 || h->full) return hd_undone(c, to);
+    z = &h->s.layer[i];
+    if (z->lane == HD_KEY) {
+        for (j = 0; j < HD_TAPS; j++)
+            if (h->s.tap[j].layer == i + 1) {
+                if (!hd_tap_is(h, &h->s.tap[j], &a, &n)) { h->s.tap[j].layer = 0; continue; }
+                a = (int)hd_mod(a, (uint32_t)hd_long(o)) - first * bar;
+                h->s.tap[j].a = (int16_t)a; h->s.tap[j].n = (int16_t)n; h->s.tap[j].speed = o->speed;
+            }
+        z->shift = 0;
+    } else {
+        hd_bake(h, z);
+        for (j = 0; j < HD_BARS; j++)
+            if (z->page[j] && (j < first || j > last)) { h->used[z->page[j] - 1] = 0; z->page[j] = 0; }
+        for (j = 0; j < HD_BARS; j++) z->page[j] = j + first < HD_BARS ? z->page[j + first] : 0;
+    }
+    k->bars = (uint8_t)(last - first + 1);
+    h->play[to].on = h->play[to].fire = 0;
+    h->play[to].kept_to = 0.0f;
+    hd_drop(h, layer);
+    h->rev++;
+    return to;
+}
+static void hd_as_it_was(hd_state *h, int l, int i, uint32_t from, int pass, float m, int skips)   /* a layer as MUTATE played it in that round, written into it. l: the loop it was played in */
+{
+    hd_layer *y = &h->s.layer[i];
+    const hd_loop *o = &h->s.loop[l];
+    const int n = hd_len(o);
+    int j, a, len;
+    if (y->lane == HD_KEY) {
+        for (j = 0; j < HD_TAPS; j++) {
+            hd_tap *q = &h->s.tap[j];
+            if (q->layer != i + 1 || !hd_tap_is(h, q, &a, &len)) continue;
+            if (skips && h->skip[j] && h->heard[j] == (uint32_t)((pass + 1) * HD_TAPS + j)) { q->layer = 0; continue; }
+            a = hd_sooner(h, j, a, len, pass, m);
+            q->a = (int16_t)(q->a + a); q->n = (int16_t)(q->n - a);
+            if (q->a < 0) q->n = (int16_t)(q->n + q->a), q->a = 0;
+        }
+        return;
+    }
+    for (j = 0; j < n; j++) h->tmp[j] = (int8_t)hd_int(hd_strayed(h, y, (float)j, n, (float)from + 0.5f / hd_speed(o) * (float)j, m));
+    y->amount = 100; y->shift = 0; y->smooth = 0;
+    hd_write_tmp(h, y, n);
+}
+void hd_keep(sk_core *c)                 /* what MUTATE makes of this round is what is written from now on. (Pressed just after a seam, it is the round before that was meant) */
+{
+    hd_state *h = &c->hands;
+    const int l = h->s.cur;
+    const uint32_t round = hd_round(&h->s.loop[l]), n16 = c->b.step ? c->b.step - 1u : 0u, been = n16 - h->play[l].begun, in = been % round;
+    const int late = in * 8u < round && been >= round;
+    const uint32_t from = n16 - in - (late ? round : 0u);
+    const float m = hd_much(h, l, (float)from);
+    int i;
+    if (m <= 0.0f || h->play[l].kept_to > (float)from) return;
+    for (i = 0; i < HD_LAYERS; i++)
+        if (h->s.layer[i].on && h->s.layer[i].loop == l && !h->s.layer[i].lock) hd_as_it_was(h, l, i, from, (int)(been / round) - late, m, 0);
+    if (!late) h->play[l].kept_to = (float)(from + round);
+    h->rev++;
+}
+int hd_last(sk_core *c)                  /* the last whole time round, as it was played, into a loop of its own; the open one is left as it is. -1: there was none, or no room */
+{
+    hd_state *h = &c->hands;
+    const int l = h->s.cur;
+    const uint32_t round = hd_round(&h->s.loop[l]), n16 = c->b.step ? c->b.step - 1u : 0u, been = n16 - h->play[l].begun;
+    const uint32_t from = n16 - been % round - round;
+    int i, to;
+    float m;
+    if (been < round || !hd_any(h, l) || (to = hd_copy(c)) < 0) return -1;
+    m = hd_much(h, l, (float)from);
+    for (i = 0; i < HD_LAYERS && m > 0.0f; i++)
+        if (h->s.layer[i].on && h->s.layer[i].loop == to) hd_as_it_was(h, l, i, from, (int)(been / round) - 1, m, 1);
+    h->s.loop[to].mutate = 0;
+    return to;
+}
+/* the last so many bars of what the hands did, as a loop that is going round already: into this one if it is empty, or the next that is. The dials go back to
+ * where they stood before. Gives which it is; -1: the hands did nothing, or there is no room */
+int hd_grab(sk_core *c, int bars)
+{
+    hd_state *h = &c->hands;
+    int i, to, at = 0;
+    uint32_t j, first, n, end = h->now, line = 2u * hd_line(c);
+    bars = lim(bars, 1, HD_BARS);
+    n = (uint32_t)bars * HD_PT;
+    if (!h->log_n) return -1;
+    first = h->log_n > HD_LOG ? h->log_n - HD_LOG : 0u;
+    while (first < h->log_n && end - h->log[first % HD_LOG].at >= n) first++;   /* (it began longer ago) */
+    if (first == h->log_n || (to = hd_free(h)) < 0) return -1;
+    h->full = 0;
+    { const hd_loop o = { (uint8_t)bars, 2, 0, HL_NEXT, 0, 0 }; h->s.loop[to] = o; }
+    for (j = first; j < h->log_n; j++) {
+        const hd_was *w = &h->log[j % HD_LOG];
+        hd_layer *y;
+        float lo = 0.0f, hi = 100.0f, x;
+        uint32_t t, k, till = end, base = j;
+        for (k = first; k < j; k++)      /* where it stood before the first of them */
+            if (h->log[k % HD_LOG].lane == w->lane && h->log[k % HD_LOG].f == w->f && h->log[k % HD_LOG].voice == w->voice) { base = k; break; }
+        if (w->lane == HD_KEY && w->v == 0.0f) continue;
+        for (k = j + 1u; k < h->log_n; k++)
+            if (h->log[k % HD_LOG].lane == w->lane && h->log[k % HD_LOG].f == w->f) { till = h->log[k % HD_LOG].at; break; }
+        for (i = 0; i < HD_LAYERS; i++)
+            if (h->s.layer[i].on && h->s.layer[i].loop == to && h->s.layer[i].lane == w->lane && h->s.layer[i].f == w->f && h->s.layer[i].voice == w->voice) break;
+        if (i == HD_LAYERS && (i = hd_new(c, to, w->lane, w->f)) < 0) break;
+        y = &h->s.layer[i];
+        y->voice = w->voice;
+        if (w->lane < HD_BIG) {
+            int a, b;
+            tn_ends(&c->hand.s[w->lane], w->f, &a, &b);
+            if (w->f < K_PROPS && voice_of(&c->hand.s[w->lane]) != w->voice) { a = tn_prop_of(w->voice, w->f)->lo; b = tn_prop_of(w->voice, w->f)->hi; }
+            lo = (float)a; hi = (float)b;
+        }
+        at++;
+        if (w->lane == HD_KEY) {
+            t = till > w->at ? till - w->at : 1u;
+            hd_tap_new(h, i, (int)w->v, (int)hd_mod((int32_t)(w->at - line), n), (int)(t < n ? t : n));
+            continue;
+        }
+        x = hd_place(w->v, lo, hi) - hd_place(h->log[base % HD_LOG].base, lo, hi);
+        for (t = w->at; t != till && t - w->at < n; t++)
+            hd_put(h, y, (int)hd_mod((int32_t)(t - line), n), hd_int(x));
+        if (base == j) {   /* and back there with the dial itself, unless a loop had it */
+            if (w->lane == HD_BIG) c->p[w->f] = (int16_t)(w->base + 0.5f), c->sway[w->f] = 0.0f;
+            else if (!c->d[w->lane].has && (w->f >= K_PROPS || voice_of(&c->hand.s[w->lane]) == w->voice) && w->f != F_TO && w->f != F_NAME) *field(&c->hand.s[w->lane], w->f) = (int16_t)(w->base + (w->base < 0.0f ? -0.5f : 0.5f));
+        }
+    }
+    if (h->full || !at) {
+        for (i = 0; i < HD_LAYERS; i++) if (h->s.layer[i].on && h->s.layer[i].loop == to) hd_drop(h, i);
+        h->full = at != 0;
+        return -1;
+    }
+    if (h->s.main >= 0 && h->s.main != to && hd_any(h, h->s.main)) {   /* the hands were on top of a loop that goes round: so is this */
+        h->s.loop[to].kind = HL_UNDER;
+        h->s.cur = (uint8_t)to;
+        h->play[to].begun = hd_line(c);
+        h->glide = 1.0f;
+    } else {
+        h->s.cur = (uint8_t)(h->s.main < 0 ? 0 : h->s.main);
+        hd_go(c, to);
+        h->s.cur = (uint8_t)to;
+    }
+    h->log_n = 0;                        /* (once is enough: the same hands again would be a loop of this loop) */
+    h->rev++;
+    return to;
+}
+
+float hd_line_at(const sk_core *c, int layer, int i)   /* a layer as it is written and edited, without MUTATE: for a picture of it */
+{
+    const hd_layer *y = &c->hands.s.layer[layer];
+    const int n = hd_len(&c->hands.s.loop[y->loop]);
+    return y->lane == HD_KEY ? 0.0f : hd_read(&c->hands, y, (float)i, n);
+}
+
+/* ------------------------------------------------------------ as it plays --- */
+static void hd_aim(hd_state *h, int lane, int f, float to, int rank)   /* what a loop (1), one that came ONCE (2) or a hand (3) has a dial do. Loops add up; the others take it over */
+{
+    int i, at = -1;
+    for (i = 0; i < HD_OUTS; i++) {
+        if (h->out[i].used && h->out[i].lane == lane && h->out[i].f == f) { at = i; break; }
+        if (!h->out[i].used && at < 0) at = i;
+    }
+    if (at < 0) return;
+    if (!h->out[at].used) h->out[at].now = 0.0f;
+    h->out[at].used = 1;
+    if (rank < h->out[at].on) return;
+    h->out[at].to = rank == h->out[at].on && rank < 3 ? p_clamp(h->out[at].to + to, -1.0f, 1.0f) : to;
+    h->out[at].on = (uint8_t)rank;
+    h->out[at].lane = (uint8_t)lane; h->out[at].f = (uint8_t)f;
+}
+static float hd_big(const hd_state *h, int f)   /* how far a big dial is moved, in its own numbers */
+{
+    int i;
+    for (i = 0; i < HD_OUTS; i++) if (h->out[i].used && h->out[i].lane == HD_BIG && h->out[i].f == f) return 100.0f * h->out[i].now;
+    return 0.0f;
+}
+static const tn_sound *hd_sound(const sk_core *c, int l, const tn_sound *s, tn_sound *own)   /* the sound as the hands have it; own: room for that */
+{
+    const hd_state *h = &c->hands;
+    const tn_sound *is = s;
+    int i;
+    for (i = 0; i < HD_OUTS; i++) {
+        int lo, hi, v, f = h->out[i].f;
+        float x;
+        if (!h->out[i].used || h->out[i].lane != l) continue;
+        if (is == s) { tn_copy(own, s, sizeof *own); is = own; }
+        tn_ends(s, f, &lo, &hi);
+        x = hd_value(hd_place((float)tn_field(s, f), (float)lo, (float)hi) + h->out[i].now, (float)lo, (float)hi);
+        v = lim((int)(x + (x < 0.0f ? -0.5f : 0.5f)), lo, hi);
+        if (h->out[i].on) wake(own, f, v);
+        if (f == F_TO) { v = to_prop(voice_of(s), v); v = v < 0 ? TO_LEVEL : to_of(voice_of(s), v); }
+        if (f == F_NAME) v += k_phrase_first(KL_N);
+        *field(own, f) = (int16_t)v;
+    }
+    return is;
+}
+static void hd_bar(sk_core *c)           /* at a bar line: which loops */
+{
+    hd_state *h = &c->hands;
+    const uint32_t line = hd_line(c);
+    const int main = h->s.main;
+    const uint32_t round = main >= 0 ? hd_round(&h->s.loop[main]) : 64u, been = main >= 0 ? line - h->play[main].begun : line, in = been % round;
+    int i, to = -1, n = 0, busy = h->rec || h->pin || h->s.wait;
+    for (i = 0; i < HD_HANDS; i++) busy |= h->hand[i].on;
+    if (h->queue >= 0) hd_go(c, h->queue);
+    else if (!in && been) {
+        h->turns++;
+        if (!busy && h->s.chain && been >= round * h->s.rounds) {
+            for (i = 1; i < HD_LOOPS; i++) {
+                const int j = (lim(main, 0, HD_LOOPS - 1) + i) % HD_LOOPS;
+                if (!hd_any(h, j) || h->s.loop[j].kind != HL_NEXT) continue;
+                n++;
+                if (h->s.chain == HC_ORDER) { to = to < 0 ? j : to; continue; }
+                if (n == 1 || k_hash(line, (uint32_t)j, 321u) * (float)n < 1.0f) to = j;
+            }
+            if (to >= 0) hd_go(c, to);
+        }
+    }
+    for (i = 0; i < HD_LOOPS; i++) {     /* what comes ONCE ends where the one that goes round does */
+        const hd_loop *o = &h->s.loop[i];
+        const uint32_t mine = (hd_round(o) + 15u) & ~15u;
+        if (o->kind != HL_ONCE || h->play[i].on || h->s.wait || (h->rec && i == h->s.cur)) continue;
+        if (!h->play[i].fire && !(o->often && (h->turns + 1u) % o->often == 0u && (mine >= round ? !in : round - in == mine) && hd_any(h, i))) continue;
+        h->play[i].fire = 0;
+        h->play[i].on = 1;
+        h->play[i].begun = line;
+    }
+}
+static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the dials are looked at. by: bars since the last */
+{
+    hd_state *h = &c->hands;
+    const float len = P_SR * 15.0f / c->b.bpm, k = by > 0.0f ? by : (float)TN_CTL / bar(c);
+    const uint32_t step = c->b.step ? c->b.step - 1u : 0u;
+    const int cur = h->s.cur;
+    float in, q;
+    int i, g, l;
+    uint8_t held = 0, on[HD_LOOPS];
+    if (h->was_step != step || !h->ran) {
+        if (h->ran && step - h->was_step > 64u) {   /* the band's own count was moved: the loops go along, and the diary begins again */
+            for (i = 0; i < HD_LOOPS; i++) h->play[i].begun += (step - h->was_step) & ~15u;
+            h->log_n = 0;
+            h->dropped = step;
+            for (g = 0; g < HG_N; g++) h->key[g].down = 0;
+        }
+        for (i = 0; i < HD_LOOPS; i++)
+            if (h->play[i].on && step - h->play[i].begun >= hd_round(&h->s.loop[i])) h->play[i].on = 0, h->glide = 1.0f;
+        if (!c->stopped && (step & 15u) == 0u && h->ran) hd_bar(c);
+        h->was_step = step;
+        h->ran = 1;
+    }
+    in = c->stopped ? h->in : p_clamp(1.0f - c->b.due / len, 0.0f, 0.999f);
+    h->in = in;
+    h->t = (float)step + in;
+    h->now = 2u * step + (in >= 0.5f);
+    h->glide = h->glide > 4.0f * k ? h->glide - 4.0f * k : 0.0f;   /* a beat */
+    for (l = 0; l < HD_LOOPS; l++) {
+        const hd_loop *o = &h->s.loop[l];
+        on[l] = (uint8_t)hd_sounds(c, l);
+        q = 2.0f * ((float)hd_mod((int32_t)(step - h->play[l].begun), hd_round(o)) + in) * hd_speed(o);
+        h->play[l].at = q < (float)hd_len(o) - 0.001f ? q : (float)hd_len(o) - 0.001f;
+    }
+    for (i = 0; i < HD_OUTS; i++) h->out[i].on = 0, h->out[i].to = 0.0f;
+    /* the loops' dials */
+    for (i = 0; i < HD_LAYERS; i++) {
+        const hd_layer *y = &h->s.layer[i];
+        int f;
+        if (!y->on || y->lane == HD_KEY) continue;
+        l = y->loop;
+        h->is[i] = hd_strayed(h, y, h->play[l].at, hd_len(&h->s.loop[l]), h->t, hd_much(h, l, h->t));
+        f = hd_field(c, y);
+        h->asleep[i] = f < 0;
+        if (f >= 0 && on[l] && !y->rest) hd_aim(h, y->lane, f, h->is[i], h->s.loop[l].kind == HL_ONCE ? 2 : 1);
+    }
+    /* the hands: heard, and written into the open loop */
+    for (i = 0; i < HD_HANDS; i++) {
+        float lo, hi, base, x, w;
+        const int lane = h->hand[i].lane, f = h->hand[i].f, n = hd_len(&h->s.loop[cur]), gi = (int)h->play[cur].at;
+        int j, p;
+        if (h->hand[i].on != 2 || !h->hand[i].over) continue;
+        hd_ends(c, lane, f, &lo, &hi, &base);
+        x = hd_place(h->hand[i].v, lo, hi) - hd_place(base, lo, hi);
+        if (h->erase) x = 0.0f, h->hand[i].wiped = 1;
+        hd_aim(h, lane, f, x, 3);
+        if (!(h->rec || h->erase) || h->hand[i].gi == gi) continue;
+        w = x;                           /* what is written is what the other loops don't do already */
+        for (j = 0; j < HD_LAYERS && !h->erase && h->s.loop[cur].kind != HL_ONCE; j++) {
+            const hd_layer *y = &h->s.layer[j];
+            if (y->on && y->lane == lane && y->loop != cur && on[y->loop] && !y->rest && h->s.loop[y->loop].kind != HL_ONCE && hd_field(c, y) == f) w -= h->is[j];
+        }
+        if (h->hand[i].layer < 0) {
+            h->hand[i].layer = (int16_t)hd_find(c, cur, lane, f);
+            if (h->hand[i].layer < 0 && !h->erase) { h->hand[i].layer = (int16_t)hd_new(c, cur, lane, f); h->hand[i].fresh = 1; }
+            if (h->hand[i].layer >= 0) hd_bake(h, &h->s.layer[h->hand[i].layer]);
+            h->hand[i].start = (int16_t)gi;
+            h->hand[i].last = w;
+        }
+        if (h->hand[i].layer >= 0) {
+            hd_layer *y = &h->s.layer[h->hand[i].layer];
+            p = h->hand[i].gi < 0 ? gi : h->hand[i].gi;
+            j = (int)hd_mod(gi - p, (uint32_t)n);
+            if (j > n / 2) j = 0, p = gi;              /* (the loop was changed under it) */
+            if (gi < p) h->hand[i].round = 1;
+            for (g = j ? 1 : 0; g <= j; g++)
+                hd_put(h, y, (p + g) % n, hd_int(j ? h->hand[i].last + (w - h->hand[i].last) * (float)g / (float)j : w));
+            h->hand[i].wrote = (int16_t)(h->hand[i].wrote + (h->hand[i].wrote < 20000 ? j : 0));
+            h->hand[i].last = w;
+            h->rev++;
+        }
+        h->hand[i].gi = (int16_t)gi;
+    }
+    q = h->glide > 0.0f ? 5.0f * k : 24.0f * k;     /* 60 ms or so, or over a beat from one loop to another */
+    for (i = 0; i < HD_OUTS; i++) {
+        if (!h->out[i].used) continue;
+        h->out[i].now += p_clamp(h->out[i].on == 3 ? 80.0f * k : q, 0.0f, 1.0f) * (h->out[i].to - h->out[i].now);
+        if (!h->out[i].on && h->out[i].now < 0.004f && h->out[i].now > -0.004f) h->out[i].used = 0;
+    }
+    /* the keys: a hand's press, written */
+    for (g = 0; g < HG_N; g++) {
+        const int hand = h->by_hand & (HD_KEYS[g][0] | HD_KEYS[g][1]), all = hd_long(&h->s.loop[cur]);
+        const int is = hand ? (hand >> h->key_last[g] & 1 ? (HD_KEYS[g][0] >> h->key_last[g] & 1 ? 1 : 2) : hand & HD_KEYS[g][0] ? 1 : 2) : 0;
+        const uint32_t near = 2u * step + (uint32_t)(2.0f * in + 0.5f);
+        const int here = (int)hd_mod((int32_t)(near - 2u * h->play[cur].begun), (uint32_t)all);
+        int y = hd_find(c, cur, HD_KEY, g);
+        if (h->erase) {
+            if (hand && y >= 0) hd_tap_clear(h, y, here, here + 1, -1);
+            h->key[g].down = 0;
+            continue;
+        }
+        if (h->key[g].down && h->key[g].tap >= 0 && h->s.tap[h->key[g].tap].layer) {   /* it goes on, or has just ended */
+            hd_tap *q = &h->s.tap[h->key[g].tap];
+            int n = (int)(near - h->key[g].from);
+            n = n < 1 ? 1 : n > all ? all : n;
+            if (n != q->n) { q->n = (int16_t)n; hd_tap_clear(h, q->layer - 1, q->a + h->s.layer[q->layer - 1].shift, q->a + h->s.layer[q->layer - 1].shift + n, h->key[g].tap); h->rev++; }
+        }
+        if (is != h->key[g].down) {
+            h->key[g].down = 0;
+            h->key[g].tap = -1;
+            if (is && h->rec) {
+                if (y < 0) y = hd_new(c, cur, HD_KEY, g);
+                if (y >= 0) {
+                    h->key[g].down = (uint8_t)is;
+                    h->key[g].from = near;
+                    h->key[g].tap = (int16_t)hd_tap_new(h, y, is, (int)hd_mod(here - h->s.layer[y].shift, (uint32_t)all), 1);
+                    h->rev++;
+                }
+            }
+        }
+    }
+    /* and the loops'. One that takes the kick away waits its turn when MUTATE is up: a drop so soon after the last one is no drop */
+    for (i = 0; i < HD_LAYERS; i++) if (h->s.layer[i].on && h->s.layer[i].lane == HD_KEY) h->is[i] = 0.0f, h->asleep[i] = 0;
+    for (i = 0; i < HD_TAPS; i++) {
+        const hd_tap *t = &h->s.tap[i];
+        const hd_layer *y;
+        int a, n, all, rel, pass, was;
+        float m;
+        if (!t->layer) continue;
+        y = &h->s.layer[t->layer - 1];
+        l = y->loop;
+        g = y->f;
+        if (!on[l] || y->rest || h->key[g].tap == i || !hd_tap_is(h, t, &a, &n)) continue;
+        all = hd_long(&h->s.loop[l]);
+        rel = (int)(h->now - 2u * h->play[l].begun);
+        was = rel - a >= 0 ? (rel - a) / all : -((a - rel + all - 1) / all);
+        m = y->lock ? 0.0f : hd_much(h, l, h->t);
+        for (pass = was; pass <= was + 1; pass++) {
+            const int from = a + pass * all + (pass < 0 ? 0 : hd_sooner(h, i, a, n, pass, m));
+            const uint32_t id = (uint32_t)((pass + 1) * HD_TAPS + i);
+            if (pass < 0 || rel < from || rel >= a + pass * all + n || (h->s.loop[l].kind == HL_ONCE && h->play[l].on && pass > 0)) continue;
+            if (h->heard[i] != id) {
+                h->heard[i] = id;
+                h->skip[i] = (uint8_t)(m > 0.0f && (g == HG_FLOOR || g == HG_STUT || g == HG_BONES ? (float)(step - h->dropped) < 128.0f * m : k_hash(id, (uint32_t)g, 331u) < 0.5f * m));
+            }
+            if (h->skip[i]) continue;
+            h->is[t->layer - 1] = (float)t->v;
+            if (g == HG_FLOOR || g == HG_STUT || g == HG_BONES) h->dropped = step;
+            if (!(h->by_hand & (HD_KEYS[g][0] | HD_KEYS[g][1]))) held = (uint8_t)((held & ~(HD_KEYS[g][0] | HD_KEYS[g][1])) | HD_KEYS[g][t->v - 1]);
+        }
+    }
+    if (!h->erase) held |= h->by_hand;
+    if (held & 48u && !(h->held & 48u))
+        c->b.loop_at = again_from(c) & (held & 16u ? ~1u : ~3u);
+    h->held = held;
+}
+
+/* ---------------------------------------------------------------- kept --- */
+static void hd_init(sk_core *c)
+{
+    int i;
+    c->hands.queue = -1;
+    c->hands.s.magic = HD_MAGIC;
+    c->hands.s.rounds = 2;
+    for (i = 0; i < HD_LOOPS; i++) { c->hands.s.loop[i].bars = 4; c->hands.s.loop[i].speed = 2; }
+    for (i = 0; i < HG_N; i++) c->hands.key[i].tap = -1;
+    for (i = 0; i < HD_HANDS; i++) c->hands.hand[i].layer = -1;
+}
+hd_set *hd_kept(sk_core *c)              /* all that is worth keeping, as it is now */
+{
+    int i;
+    tn_copy(&c->hands.s.hand, &c->hand, sizeof c->hand);
+    for (i = 0; i < P_REACT; i++) c->hands.s.p[i] = c->p[i];
+    c->hands.s.still = c->still;
+    return &c->hands.s;
+}
+int hd_back(sk_core *c, int all)         /* what was put in hands.s is what is so now. all: the take and its dials too. 0: it was nothing of ours, and there are no loops */
+{
+    hd_state *h = &c->hands;
+    int i, b, ok = h->s.magic == HD_MAGIC;
+    for (i = 0; i < HD_PAGES; i++) h->used[i] = 0;
+    for (i = 0; i < HD_HANDS; i++) h->hand[i].on = 0, h->hand[i].layer = -1;
+    if (!ok) { sk_zero(&h->s, sizeof h->s); hd_init(c); return 0; }
+    h->s.cur = (uint8_t)lim(h->s.cur, 0, HD_LOOPS - 1);
+    h->s.chain = (uint8_t)lim(h->s.chain, 0, 2);
+    h->s.rounds = (uint8_t)lim(h->s.rounds, 1, 8);
+    h->s.wait = h->s.wait != 0;
+    h->queue = -1;
+    h->glide = 1.0f;
+    for (i = 0; i < HG_N; i++) h->key[i].down = 0, h->key[i].tap = -1;
+    for (i = 0; i < HD_LOOPS; i++) {
+        h->s.loop[i].bars = (uint8_t)lim(h->s.loop[i].bars, 1, HD_BARS);
+        h->s.loop[i].speed = (uint8_t)lim(h->s.loop[i].speed, 0, 3);
+        h->s.loop[i].mutate = (uint8_t)lim(h->s.loop[i].mutate, 0, 100);
+        h->s.loop[i].kind = (uint8_t)lim(h->s.loop[i].kind, 0, 2);
+        h->s.loop[i].often = (uint8_t)lim(h->s.loop[i].often, 0, 16);
+        h->play[i].kept_to = 0.0f;
+        if (h->s.loop[i].kind != HL_ONCE) h->play[i].on = 0;
+    }
+    if (h->s.main < -1 || h->s.main >= HD_LOOPS || (h->s.main >= 0 && h->s.loop[h->s.main].kind != HL_NEXT)) h->s.main = -1;
+    for (i = 0; i < HD_LAYERS; i++) {
+        hd_layer *y = &h->s.layer[i];
+        if (!y->on) continue;
+        y->on = 1;
+        if (y->loop >= HD_LOOPS || y->lane > HD_KEY || y->voice >= KV_N || y->f >= (y->lane == HD_KEY ? HG_N : y->lane == HD_BIG ? 4 : F_N)) y->on = 0;
+        for (b = 0; b < HD_BARS; b++) {
+            const int g = y->page[b];
+            if (!y->on || g > HD_PAGES || (g && h->used[g - 1])) y->page[b] = 0;
+            else if (g) h->used[g - 1] = 1;
+        }
+        y->smooth = (uint8_t)lim(y->smooth, 0, 32); y->amount = (int16_t)lim(y->amount, -100, 150);
+        y->shift = (int16_t)(y->loop < HD_LOOPS ? y->shift % (y->lane == HD_KEY ? hd_long(&h->s.loop[y->loop]) : hd_len(&h->s.loop[y->loop])) : 0);
+    }
+    for (i = 0; i < HD_TAPS; i++) {
+        hd_tap *q = &h->s.tap[i];
+        if (q->layer && (q->layer > HD_LAYERS || !h->s.layer[q->layer - 1].on || h->s.layer[q->layer - 1].lane != HD_KEY || q->v < 1 || q->v > 2 || q->speed > 3 || q->a < 0 || q->n < 1 || q->a > 4096 || q->n > 4096)) q->layer = 0;
+        h->heard[i] = 0;
+    }
+    if (all && h->s.hand.name >= 0 && h->s.hand.name < TN_SCENES * TN_TAKES) {
+        for (i = 0; i < KL_N; i++) if (h->s.hand.s[i].cut < 0 || h->s.hand.s[i].cut >= K_CUTS || h->s.hand.s[i].phrase < 0 || h->s.hand.s[i].phrase >= K_PHRASES) return 1;
+        if (c->hand.name != h->s.hand.name) land(c, h->s.hand.name);
+        tn_copy(&c->hand, &h->s.hand, sizeof c->hand);
+        for (i = 0; i < P_REACT; i++) c->p[i] = (int16_t)lim(h->s.p[i], SK_PAR[i].lo, SK_PAR[i].hi);
+        c->bpm_to = (float)c->hand.bpm;
+        c->still = h->s.still != 0;
+    }
+    h->full = 0;
+    h->rev++;
+    return 1;
+}
+#endif

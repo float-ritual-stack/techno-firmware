@@ -5,13 +5,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 N=${1:?which toy: a folder in pocket/}
-[ -f "pocket/$N/web.c" ] || [ -f "sketches/$N/page/build.sh" ] || { echo "no pocket/$N/web.c"; exit 1; }
+[ -f "pocket/$N/build.sh" ] || [ -f "pocket/$N/web.c" ] || [ -f "sketches/$N/page/build.sh" ] || { echo "no pocket/$N/web.c"; exit 1; }
 PY=fm1-base/.venv/bin/python
 [ -x "$PY" ] || PY=python3
 B=build/pocket/$N
 SITE=build/pocket/site/$N
 # shellcheck disable=SC1091
 [ ! -f .emsdk/emsdk_env.sh ] || source .emsdk/emsdk_env.sh > /dev/null 2>&1
+if [ -f "pocket/$N/build.sh" ]; then     # HANDS': its own script, with the clang that is there or the one that Emscripten brings
+    if ! { command -v clang && command -v wasm-ld; } > /dev/null && command -v emcc > /dev/null; then PATH="$(dirname "$(command -v emcc)")/../bin:$PATH"; fi
+    rm -rf "$SITE"
+    "pocket/$N/build.sh" "$SITE"
+    exit
+fi
 command -v emcc > /dev/null || { echo "no emcc: make setup, or put Emscripten on the PATH"; exit 1; }
 if [ ! -f "pocket/$N/web.c" ]; then       # SCAB's: its core alone, built by its own script with the clang that Emscripten brings
     PATH="$(dirname "$(command -v emcc)")/../bin:$PATH"
