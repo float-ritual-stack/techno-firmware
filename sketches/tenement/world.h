@@ -414,9 +414,18 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
             r = 3.0f + 15.0f * a;
             BAR(w * by_chance(i, k) + 12.0f * wv(a + by_chance(i, 9)) - r, y0 + h * (1.0f - a), 2.0f * r, 2, of_scene(A, (0.5f + 0.4f * air) * (1.0f - a)));
         }
-        for (k = 0; k < (int)(10.0f * v[3] + 0.3f); k++)   /* the earth, in layers */
-            for (i = 0; i < 16; i++)
-                BAR(w * (float)i / 16.0f, y0 + 7.0f * (float)k + 2.0f * wv(0.11f * (float)i + 0.3f * (float)k), w / 16.0f - (float)((i + k) % 3), 6, of_scene(B, 0.2f + 0.05f * (float)(k % 3) + 0.12f * kick));
+        n = (int)(9.0f * v[3] + 0.4f);   /* the earth, cut through: its beds are lines, sagging where the shaft is hollow */
+        for (k = 1; k <= n; k++) {
+            r = h * 0.56f * v[3] * (float)k / (float)n;
+            for (i = 0; i <= 24; i++) {
+                float d = (float)(i - 12) / 12.0f;
+                y = y0 + r + (1.5f + 0.5f * (float)k) * (wv(0.45f * d + 0.06f * (float)k) + 0.45f * wv(1.15f * d - 0.03f * (float)k)) + 0.16f * r * (1.0f - d * d) * (1.0f + 0.5f * kick);
+                if (k == n || k % 3 != 2 || i & 1)
+                    curve(was, i == 0, w * (float)i / 24.0f, y, 1, of_scene(k == n || k % 3 == 0 ? B : A, k == n ? 0.8f + 0.2f * kick : 0.2f + 0.03f * (float)k + (k % 3 == 0 ? 0.3f * low : 0.0f)));
+                if (k % 3 == 1 && k < n && by_chance(i, k) < 0.6f)   /* and its stones */
+                    BAR(w * ((float)i + by_chance(k, i)) / 24.0f, y - 3.0f - 0.2f * r / (float)k, 3.0f + 3.0f * by_chance(i, k + 5), 2, of_scene(A, 0.3f));
+            }
+        }
         break;
     }
     }
