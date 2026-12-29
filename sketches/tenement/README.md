@@ -10,7 +10,7 @@ Which of the four you are in is one variable in one table, and it is always on t
 | NOODLE | one sound at a time: its voice, envelope, LFO, pattern | only its own LFO |
 | PERFORMANCE | keys that do something while they are held, and dials that go round | the loops you recorded; they go on in the other modes too |
 
-HOME goes home, and from home to the next one (or hold SEL and turn SELECT). Leaving GENERATIVE keeps what you were hearing: it becomes the take in your hands (in NOODLE and PERFORMANCE OCT- goes back).
+HOME goes home, and from home to the next one (or hold SEL and turn SELECT). Leaving GENERATIVE keeps what you were hearing, on top of the take: nothing jumps, and the take is as it was (OCT- in NOODLE and PERFORMANCE takes what is on top away).
 
 **Presets have presets.** PRESET is the scene and ALGO the take in it. On a page about one sound the same two knobs are that page's: EDIT, the
 generator and its presets; ENV, short or long and which; LFO, what it moves and how; SEQ, whose patterns and which. Hold SEL there and they are
@@ -68,8 +68,8 @@ into the room (1 dB, in one take).
 **Every knob is heard, with all the rest playing.** (2026-12-29, after lf1m: "been a few times have been trying to adjust a sound but nothing seems to
 be changing until i solo it".) Each knob was turned in fifths of its way with all six sounds on, and what moved was listened for during the turn and
 twelve bars after. Dials have no flat ends (`ENDS`, `FAR` in `core.c`); an envelope longer than its sound lengthens the sound (`wake`); THIN fades a hit
-out before it takes it; ECHO is how much goes into the echo as well as how often it comes round. In GENERATIVE the sound a hand was last on holds still:
-the weather neither leans it nor takes it out first. Still hard to hear: most of the drowned low's dials (RUMBLE), under the kick, and ECHO in DOOR SHUT.
+out before it takes it; ECHO is how much goes into the echo as well as how often it comes round. In GENERATIVE the sound a hand was last on holds still,
+lean and all, and the weather takes others out first. Still hard to hear: most of the drowned low's dials (RUMBLE), under the kick, and ECHO in DOOR SHUT.
 
 **Just the picture.** Hold HOME: six windows, each with its sound's own look, and no words; a sound that is solo has the whole screen. Every knob and
 key still plays. HOME again, or a button with a page of its own, brings the dials back. On the phone: the four corners at the top, and a tap.
@@ -81,6 +81,18 @@ SWEATBOX has its bears, and there SELECT walks the pages as it does elsewhere.
 
 **The thin ring round a dial** is there when something else moves it (an LFO, one of the four dials, the wandering, a loop): the ring is how far it has
 been lately, its dot where it is now; the dial itself stays where it was set.
+
+**Only a hand writes the take.** (lf1m's pick, 2026-12-29, after "some of the sounds are not behaving quite as they used to even when nothing is being
+automated".) A hand writes the one dial it moved (and one that dial cannot be heard without: `WAITS`), from where it was heard. What moves by itself, the
+lean, the big dials' sway, the loops, the LFO, is worked out on top in `hear`, and adds exactly nothing when it is not there. So:
+- leaving GENERATIVE stops the lean where it is and stores nothing; UNDO takes it away, big dials too; KEEP keeps what is heard. A reload gives the take as written.
+- a sound that leans to a relative of another kind keeps its own pipe, chord or wave (`between`): only what can go there gradually does.
+- a sound that is off stays off until a hand turns one of its dials. A note, or a dial put where it is, is not that.
+- where only hands act, what was turned is in front for ten bars, then all six are mixed as written. One that is alone stays as loud as it was put there.
+- a preset plays what it says. `FAR` reaches further only over what the preset has. The pipes alone are other than written (`piped`): picked by ear.
+- in GENERATIVE a sound a loop has something of says which loop.
+
+`tests/take_test.c` holds to this. A new thing that moves the sounds gets its line there: with it off, nothing changes.
 
 **No dial waits for another.** Turning an envelope's ATTACK, HOLD or FADE opens it (LEFT to 0), an LFO's RATE, SHAPE or MOVES gives it a depth, and
 a few of a voice's own do the same for the one they need (`WAITS` in `core.c`). `FAR` there says which dials reach further than the kit's. An LFO can
@@ -97,6 +109,7 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | `app.c` | the FM-1: its first comment lists every knob and key |
 | `tests/picture_test.c` | every state with every event; the diary; undo to the byte; every preset of every voice sounds; loops; what an LFO does to each hit |
 | `board.h` | what each row of DEPARTURES' board says: one place for the FM-1's screen and the phone's |
+| `tests/take_test.c` | the take is a hand's: modes, loops, mutes and leans leave it as it was, and it plays as written |
 | `tests/knobs.c` | every knob of a scene, turned with everything in it playing: is it heard, and does it stay when the hand has gone |
 | `tests/basic.txt` | the host simulator's script, with the screens |
 

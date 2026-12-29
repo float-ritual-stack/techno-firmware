@@ -249,7 +249,7 @@ void app_init(void)
     tn_do(&core, O_CALM, 0, 0);         /* who plays and who waits, as it was kept */
     core.b.bpm = (float)core.hand.bpm;
     core.snap = 63u;
-    core.state = (uint8_t)tn_next(core.state, EV_GEN + within(set.mode, 0, M_N - 1));   /* (there from the start: nothing was heard that leaving GENERATIVE could keep) */
+    core.state = (uint8_t)tn_next(core.state, EV_GEN + within(set.mode, 0, M_N - 1));   /* (there from the start) */
 }
 
 static int save(void)
@@ -353,7 +353,7 @@ static void note(const char *a, const char *b)
 
 /* ----------------------------------------------------------------- what is --- */
 static const tn_sound *seen;             /* (the page's: another sound to say in words) */
-static const tn_sound *mine(void) { return seen ? seen : tn_mine(&core, core.picked); }
+static const tn_sound *mine(void) { static tn_sound now; if (seen) return seen; tn_now(&core, core.picked, &now); return &now; }   /* as far as it leans: a hand goes on from what is heard */
 static const tn_sound *named(int moved)  /* for the names of its presets */
 {
     static tn_sound own;
@@ -1745,7 +1745,17 @@ static void draw_gen(void)
         fit(x + 4, y + 30, 72, k->name, in > 0.5f ? PALE : RIM);
         if (is_shut(l))
             fit(x + 4, y + 41, 72, "OFF", WARN);
-        else if (!d->on || in < 1.0f)
+        else if (hd_loops_on(&core, l) && (!(plat_ms() >> 11 & 1u) || !(d->kin >= 0 && d->lean > 0.04f))) {   /* (in turn with what it leans to) */
+            char t[12];
+            int on = hd_loops_on(&core, l), n = 1;
+            if (on & (on - 1))
+                put_s(t, "LOOPS");
+            else {
+                while (on >>= 1) n++;
+                put_n(put_s(t, "LOOP "), n, 0);
+            }
+            fit(x + 4, y + 41, 72, t, hue(M_PER, 100));
+        } else if (!d->on || in < 1.0f)
             fit(x + 4, y + 41, 72, d->on ? "COMING IN" : d->wants ? "CHANGING" : in > 0.0f ? "GOING" : "FOR NOW", hue(M_GEN, 80));
         else if (d->kin >= 0 && d->lean > 0.04f)
             fit(x + 4, y + 41, 72, K_CUT[d->kin].name, ink(&K_CUT[d->kin], 30 + (int)(110.0f * d->lean) > 100 ? 100 : 30 + (int)(110.0f * d->lean)));
@@ -1797,7 +1807,7 @@ static void draw_tab(void)
     cv_rect(0, 110, 240, 240 - Y_PIC - 110, GROUND);   /* (what is in it may hang out of it) */
     for (i = 0; i < 4; i++) {
         const tn_big *q = big(i);
-        int32_t x = 4 + 59 * i, now = x + (int32_t)(54.0f * v[i]), set = x + 54 * core.p[i] / 100, hot = ui.turned == i;
+        int32_t x = 4 + 59 * i, now = x + (int32_t)(54.0f * v[i]), set = x + 54 * tn_dial(&core, i) / 100, hot = ui.turned == i;
         const felucca_font_t *f = text_w(&FONT_B, q->name) > 57 ? &FONT_XS : &FONT_B;
         cv_text(x + 28 - text_w(f, q->name) / 2, 113, f, q->name, hot ? PALE : SAND);
         cv_rect(x, 134, 55, 5, FAINT);
@@ -1846,7 +1856,7 @@ static void draw_noo(void)
     cv_begin(240, H_PIC, GROUND);
     for (l = 0; l < KL_N; l++) {
         int32_t y = 19 * l, on = core.picked == l;
-        const k_cut *k = &K_CUT[tn_mine(&core, l)->cut];
+        const k_cut *k = &K_CUT[tn_heard(&core, l)->cut];
         if (station()) {
             board_row(l, y, 19, 240, on);
             continue;

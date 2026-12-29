@@ -8,7 +8,8 @@
  *   the four dials     the scene's own (dials.h), 50: as the take is. They sway by themselves, or go round what a hand recorded
  *   its LFO            on the clock
  *   a held key         PERFORMANCE: gone when it is let go
- * Leaving GENERATIVE keeps what is heard: the weather is written into the take in hand, and OCT- goes back to the one before.
+ * Only the first is ever written, and only by a hand: the dial it moves, no other. Leaving GENERATIVE, the weather stands still on top of the take, so
+ * nothing jumps; back there it goes on. OCT- takes it off. KEEP writes down what is heard (tests/take_test.c holds all of this to it).
  * The six sounds, the clock, the echo and the room are the kit's band (parts/k_play.h). */
 #ifndef CORE_H
 #define CORE_H
@@ -126,6 +127,7 @@ typedef struct {
     uint8_t same;                        /* changes since it was another sound */
     int8_t dial;                         /* one of the scene's dials has it in, 1, or out, -1, for as long as it stands there */
     uint8_t kept;                        /* a hand brought it in: no dial takes it out */
+    uint8_t held;                        /* the dials of its voice a hand has put where they are, a bit each: they do not lean */
     uint8_t rests;                       /* GENERATIVE: a hand put it out for now, so many bars ago, + 1; 0: no hand did */
     int16_t from;                        /* the take it came from */
     int16_t kin;                         /* the cut it leans toward, or -1: it leans by itself */
@@ -224,6 +226,8 @@ typedef struct {
     uint32_t bent[KL_N];
     int16_t by[KL_N][SG_N];
     float idle;                          /* seconds since the last thing that was done to them */
+    tn_sound guest[KL_N];                /* and with undo: the sounds that stood in the take's places, */
+    int16_t guest_of[KL_N];              /* which they were, or -1 */
     uint8_t marked, whole, said;         /* 1: there is something to take back; 2: to put back. whole: the dials go with it. said counts the answers, */
     int8_t what, answer;                 /* to which of HO_: -1 it could not */
 } hd_state;
@@ -250,7 +254,8 @@ struct sk_core {
     uint32_t live_hits;
     uint8_t live_of;                     /* whose hits due_live waits for: the sound and its dial (0: nobody's yet) */
     uint16_t struck[KL_N];               /* the last sixteen 16ths, the newest lowest: was it hit */
-    tn_drift d[KL_N];
+    tn_drift d[KL_N], d_before[KL_N];    /* what is on top of the take; and of what they had */
+    float sway_before[4];
     uint32_t ctl, quiet, last_line, was_n, look;
     tn_was was[TN_WAS];
     float gain, walls_was;
@@ -320,10 +325,11 @@ float hd_line_at(const sk_core *c, int layer, int i);
 void hd_knob(sk_core *c, int lane, int f, int d);   /* a knob, d detents on, for a finger */
 void hd_doze(sk_core *c, int off);        /* the sounds a hand's dial switched on, as they were when these were off */
 void hd_ask(sk_core *c, int what, int b);   /* HO_: with room to take it back */
-const tn_sound *tn_mine(const sk_core *c, int lane);   /* the sound a hand on it has: the take's, with the presets a loop puts in it */
+void tn_now(const sk_core *c, int lane, tn_sound *s);   /* the same as far as it leans now: what its dials say, and where a hand goes on from */
 void hd_named(const sk_core *c, int lane, int moved, tn_sound *own);   /* that, for its presets' names: on its way from one to another it is the one that was put in. moved: and with what loops and hands do to it */
 void hd_sign_is(const sk_core *c, int i, tn_sound *own);   /* a sound with that preset in it */
 void hd_sign_off(sk_core *c, int i);
+int hd_loops_on(const sk_core *c, int lane);   /* bits: the loops that sound now and have something of that sound */
 int hd_layer_of(const sk_core *c, int lane, int f);   /* the open loop's layer for that, or -1 */
 int hd_looped(const sk_core *c, int lane, int f);   /* a loop that is to be heard moves it */
 
