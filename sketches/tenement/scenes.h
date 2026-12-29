@@ -201,9 +201,11 @@ static const tn_room ROOM[TN_SCENES] = {
             { "STEAM", "OFF BEATS", 64, 0, W_BREATH, TO_LEVEL, 0, 20 }, { "FAR SONG", "CALLING", 52, 0, 0, 0, 0, 0 },
             { "BIG DUCT", "KNOCK 14", 30, 0, 0, 0, 0, 0 }, { "WHITE WALL", "HALF A BAR", 84, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
     { 118, {
-        { "FIRST TRAIN", 0, 13, 26, 40, 84, 14, {
+        /* (PUDDLES an octave down and a shade softer than in the other three, and the lid no further up than theirs: it opens on kick, low and
+         * PUDDLES, and there it rang at 1 to 4 kHz. lf1m, 2026-12-29: "the metal sound is a little gratring", "really harsh and brassy") */
+        { "FIRST TRAIN", 0, 13, 26, 40, 78, 14, {
             { "SIMMER", "FOUR", 72, 0, 0, 0, 0, 0 }, { "TRACK BED", "THE POOL", 96, 0, 0, TO_LEVEL, 0, 0 },
-            { "PUDDLES", "WET CLOTH", 72, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "UNDERPASS", 86, 0, 0, TO_LEVEL, 0, 0 },
+            { "PUDDLES", "WET CLOTH", 60, 0, 0, TO_LEVEL, -50, 0 }, { "TANNOY", "UNDERPASS", 86, 0, 0, TO_LEVEL, 0, 0 },
             { "RAILS", "CAR PARK", 60, 0, 0, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "THE SEA", 90, 0, 0, TO_LEVEL, 0, 0 } } },
         { "SIGNAL FAILURE", 0, 16, 40, 56, 72, 22, {
             { "SIMMER", "LEAN", 62, 0, 0, 0, 0, 0 }, { "TRACK BED", "BOILER ROOM", 100, 0, W_TIDE, TO_LEVEL, 0, 0 },

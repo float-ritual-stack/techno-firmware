@@ -38,6 +38,9 @@ BASEMENT. In NOODLE a train's key takes it in hand; again, it leaves, letter by 
 far down the platform), LATE (up to 95% of a step behind), NAME (another of eighteen) and STUCK (it says one, two or four steps over and over). Its voice's
 own dials are on EDIT, as ever. The scene's dials: TRAFFIC, DELAYS, PLATFORM, TANNOY. The low is locked to the bar; the falling flaps are heard. The kick
 is the clock and never leaves by itself.
+TANNOY, the announcer, says its name once and then leaves a gap: every four bars, every eight with TANNOY low, every two with it full or a hand on it
+(`announce` in `core.c`, `every` in `k_play.h`); TRAFFIC gives it no extra syllables, and only its last one goes far into the echo. (lf1m, 2026-12-29:
+"the voice sounds like its trying top fill in as a 1/16th high-hat".) FIRST TRAIN has its PUDDLES an octave under the other three's: "really harsh and brassy".
 
 **From THUMP and SMEAR.** The kicks run on `k_kick.h`; SIMMER is THUMP's, with its bend, glue, dark top and its own rumble under it, so its takes leave
 the low to it, and the rumble steps back when LOW comes in. The hats play the bar lf1m kept in SMEAR (`BAR` in `core.c`): each of the sixteen a little
