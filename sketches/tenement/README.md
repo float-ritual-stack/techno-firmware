@@ -5,10 +5,10 @@ Which of the four you are in is one variable in one table, and it is always on t
 
 | Mode | What it is for | What moves by itself |
 | --- | --- | --- |
-| GENERATIVE | leave it on | at a line of eight bars, one sound leaves or one comes back, and nothing else: it thins out to one over the kick, holds, fills up to HOW MANY (3), holds (at 1 that is one sound, then the kick alone, then another). What comes back is what went; every other time something in its place, if FROM lets it. The sounds lean toward a relative and come back; the kick and one more hold still |
+| GENERATIVE | leave it on | at a line of eight bars, one sound leaves or one comes back, and nothing else: it thins out to one over the kick, holds, fills up to HOW MANY (3), holds (at 1 that is one sound, then the kick alone, then another). What comes back is what went; every other time something in its place, if FROM lets it, and every fourth change another kick or low takes over where the one before was. CHANGE NOW always brings another sound, from where FROM says: the one that has been the same for longest becomes another, the kick too (it keeps its pattern). The sounds lean toward a relative and come back; the kick and one more hold still |
 | COFFEE TABLE | the place the scene is, with four dials in it, other ones in every scene | nothing; left alone for 45 seconds, the dials wander a little |
 | NOODLE | one sound at a time: its voice, envelope, LFO, pattern | only its own LFO |
-| PERFORMANCE | keys that do something while they are held, and dials that go round | the loops you recorded |
+| PERFORMANCE | keys that do something while they are held, and dials that go round | the loops you recorded; they go on in the other modes too |
 
 HOME goes home, and from home to the next one (or hold SEL and turn SELECT). Leaving GENERATIVE keeps what you were hearing: it becomes the take in your hands (in NOODLE and PERFORMANCE OCT- goes back).
 
@@ -128,6 +128,10 @@ For leaving it on. In GENERATIVE and COFFEE TABLE, the two modes that go on by t
 | AHEAD | OCT+ | AHEAD | the other way, home to where you were. With nowhere to go ahead to it is the take as it came (phone: FRESH) |
 | AGAIN | hold REC | The last 8 bars again | they go round, and what changed by itself in them changes again at the same place. What a hand does meanwhile is kept. The clock runs on: LFOs and dial loops keep their own length |
 | KEEP | SAVE | KEEP | what you hear, walks and all, goes in the place of the take |
+
+**Your loops go on.** What you recorded in PERFORMANCE keeps going round in the other three modes, so GENERATIVE can change the sounds under a slow loop.
+A dial that goes round is left alone by the wandering, and a hand on it moves the whole round up or down. FM-1: GLO, and GLO again, makes them wait in
+PERFORMANCE (the dials stay where they are); again, and they go on. Phone: "Loops on" at the top, there while you have any. It is on after a start.
 
 NOODLE and PERFORMANCE have REC and OCT as before: loops, UNDO, the take as it came. Nothing of this is saved but KEEP. Left alone it changes no sample.
 

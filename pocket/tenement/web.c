@@ -242,6 +242,7 @@ PH_EXPORT const float *ph_state(void)
         o[44] = (float)tn_astray(&core, i);
         o[45] = (float)(i == 0 ? core.still : i == 1 ? core.again : i == 2 ? core.went : i == 3 ? tn_can_back(&core) : i == 4 ? core.p[P_MINDS] : tn_turned(&core));   /* (nobody's own: STAY, AGAIN, how far BACK, is there more; TWO MINDS, and where it is) */
     }
+    ph.st[ABOUT + 46] = core.goes_on;    /* (nobody's own either: the loops go on in every mode) */
     s += ABOUT + KL_N * EACH;
     for (i = 0; i < F_N; i++) {
         int lo, hi;

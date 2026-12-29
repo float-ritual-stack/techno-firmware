@@ -516,9 +516,11 @@ static void turn(int id, int32_t e)
     ui.edge = v < lo || v > hi;
     v = within(v, lo, hi);
     if (id < D_FIELD) {
-        if (id <= P_BIG4 && core.looped >> id & 1 && tn_mode(&core) == M_PER)
-            v = core.p[id] + (int)e * 2;   /* (its loop moves; p stands: the core takes the difference) */
-        ask(O_DIAL, id, v);
+        if (tn_round(&core, id)) {       /* the whole round goes up or down */
+            ui.edge = 0;
+            ask(O_SHIFT, id, (int)e * 2);
+        } else
+            ask(O_DIAL, id, v);
     } else
         ask(O_FIELD, id - D_FIELD, v);
     turned(id);
@@ -736,7 +738,7 @@ static void rec_key(int down)
 
 static void button(int b)
 {
-    int m = tn_mode(&core);
+    int m = tn_mode(&core), on;
     ui.redraw = 1;
     if (b != B_SEL && plat_buttons() >> B_SEL & 1u && b != B_HOME)
         ui.used = 1;
@@ -759,7 +761,14 @@ static void button(int b)
         go(b == B_ENV ? PG_ENV : b == B_LFO ? PG_LFO : b == B_SEQ ? PG_SEQ : ui.page == PG_VOICE ? PG_VOICE2 : PG_VOICE);
         break;
     case B_FX: go(PG_FX); break;
-    case B_GLO: go(PG_GLO); break;
+    case B_GLO:
+        on = ui.page == PG_GLO ? !core.goes_on : -1;
+        go(PG_GLO);
+        if (on >= 0) {
+            ask(O_GO_ON, on, 0);
+            note(on ? "LOOPS GO ON IN EVERY MODE" : "LOOPS WAIT IN PERFORMANCE", "");
+        }
+        break;
     case B_PLAY:
         ask(O_STOP, 0, !core.stopped);
         note(core.stopped ? "PLAYING" : "STOPPED", "");
@@ -961,6 +970,8 @@ static const char *btn_says(int i)
     static const char *const SAYS[14] = { "LEVELS", "SCREEN", "VOICE", "SHAPE", "MOVES", "STEPS", "ROOM", "TIME", "STOP", "LOOP", "UNDO", "FRESH", "THROW", "KEEP" };
     if (BTN_AT[i] == B_HOME && !ui.bare && (ui.page == tn_mode(&core) || plat_buttons() >> B_SEL & 1u))
         return "MODE";                   /* (from home it goes to the next one) */
+    if (BTN_AT[i] == B_GLO && !ui.bare && ui.page == PG_GLO)
+        return "LOOPS";                  /* (once more: they go on in every mode, or wait in PERFORMANCE) */
     if (stays() && BTN_AT[i] == B_REC)
         return core.again ? "GO ON" : core.still ? "LET GO" : "STAY";
     if (stays() && (BTN_AT[i] == B_OCTDN || (BTN_AT[i] == B_OCTUP && core.went)))
@@ -1197,7 +1208,13 @@ static void draw_head(void)
         cv_text(X0 + 5, 0, &FONT_B, TN_MODE[m], GROUND);
         if (m <= M_TAB && core.went && !core.again)
             put_n(put_s(t, "BACK "), core.went - 1, 0);
-        cv_text(X0 + x + 7, 3, &FONT_T, m > M_TAB ? q->name : core.again ? "AGAIN" : core.went ? t : core.still ? "STAYS" : q->name, q->moves & MV_TAPE ? RED : hue(m, 100));
+        s = m > M_TAB ? q->name : core.again ? "AGAIN" : core.went ? t : core.still ? "STAYS" : q->name;
+        cv_text(X0 + x + 7, 3, &FONT_T, s, q->moves & MV_TAPE ? RED : hue(m, 100));
+        x += X0 + 7 + text_w(&FONT_T, s);
+        s = core.goes_on ? "LOOPS" : "LOOPS WAIT";
+        if (core.looped && m != M_PER && x + 8 + text_w(&FONT_T, s) < 199)   /* what PERFORMANCE left going round */
+            cv_text(198 - text_w(&FONT_T, s), 3, &FONT_T, s, core.goes_on ? hue(M_PER, 100) : SAND);
+        s = t;
     } else {
         x = text_w(&FONT_XS, SECT[g->sect]) + 8;
         cv_rect(X0, 1, x, 15, hue(m, 100));
@@ -1255,7 +1272,7 @@ static void draw_line(void)              /* under the picture: what is being tur
         { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" },
         { "PRESET: SHORT OR LONG   ALGO: WHICH", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: WHAT IT MOVES   ALGO: HOW", "SAVE: MAKE THIS ONE OF YOURS" },
         { "KEYS: STEPS ON AND OFF", "PRESET: WHOSE PATTERNS   ALGO: WHICH" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: THE OTHER TWO" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: WHAT ELSE THERE IS" }, { "THE ONE YOU TURN COMES TO THE FRONT", "PLAYING BY ITSELF, IT MOVES ON, SLOWLY" }, { "ALL OFF AS IT COMES.  THE PICTURE: HOW FAR", "HABIT IS THE PICKED SOUND'S.  NOODLE PICKS" }, { "IT DRIFTS TO THE ONE, HOME, TO THE OTHER", "LINGER: HOW LONG IT STAYS.  REC: STAY HERE" },
-        { "THE KICK STAYS OUTSIDE THE LID", "" }, { "", "" }, { "", "" }, { "", "" } };
+        { "THE KICK STAYS OUTSIDE THE LID", "" }, { "", "GLO AGAIN: LOOPS WAIT IN PERFORMANCE" }, { "", "" }, { "", "" } };
     char t[72];
     int id = ui.turned;
     cv_begin(240, Y_DIAL - Y_LINE, GROUND);
@@ -1284,7 +1301,8 @@ static void draw_line(void)              /* under the picture: what is being tur
         cv_text(X0, 2, &FONT_T, one_sound(ui.page) && is_away(core.picked) ? "THIS SOUND WAITS.  TURN A DIAL: IT COMES IN" :
                 station() && ui.page == PG_NOO ? "SELECT: WHICH TRAIN   ITS KEY AGAIN: IT LEAVES" : TRY[ui.page][0], SAND);
         cv_text(X0, 15, &FONT_T, station() && ui.page == PG_NOO ? "HOLD ITS KEY: SOLO   EDIT: ITS VOICE" :
-                ui.page == PG_HAB2 && !stays() ? "LINGER: HOW LONG IT STAYS THERE" : TRY[ui.page][1], SAND);
+                ui.page == PG_HAB2 && !stays() ? "LINGER: HOW LONG IT STAYS THERE" :
+                ui.page == PG_GLO && !core.goes_on ? "GLO AGAIN: LOOPS GO ON IN EVERY MODE" : TRY[ui.page][1], SAND);
     }
     cv_blit(0, Y_LINE);
 }
@@ -2047,6 +2065,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "waits")) *got = core.hand.waits;
     else if (!strcmp(what, "plays")) for (*got = p = 0; p < KL_N; p++) *got |= tn_plays(&core, p) ? 1 << p : 0;
     else if (!strcmp(what, "looped")) *got = core.looped;
+    else if (!strcmp(what, "goes_on")) *got = core.goes_on;
+    else if (!strcmp(what, "round")) for (*got = p = 0; p < 4; p++) *got |= tn_round(&core, p) << p;
     else if (!strcmp(what, "stopped")) *got = core.stopped;
     else if (!strcmp(what, "had")) *got = core.had;
     else if (!strcmp(what, "owns")) *got = core.owns;

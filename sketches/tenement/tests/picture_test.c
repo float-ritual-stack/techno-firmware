@@ -353,8 +353,34 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
         least = c.dial[P_BIG2] < least ? c.dial[P_BIG2] : least;
     }
     check(most > 80.0f && least < 60.0f, "and it goes round");
+    for (s = 0; s < 3; s++) {            /* it goes on in the other three, and nothing else pulls at that dial */
+        float low = 100.0f, high = 0.0f, pull = 0.0f;
+        tn_do(&c, O_EVENT, EV_GEN + s, 0);
+        for (i = 0; i < 9000; i++) {
+            go(1);
+            high = c.dial[P_BIG2] > high ? c.dial[P_BIG2] : high;
+            low = c.dial[P_BIG2] < low ? c.dial[P_BIG2] : low;
+            pull += c.sway[P_BIG2] * c.sway[P_BIG2];
+        }
+        snprintf(what, sizeof what, "it goes on in %s (%.0f to %.0f)", TN_MODE[tn_mode(&c)], (double)low, (double)high);
+        check(high > 80.0f && low < 60.0f && pull <= 0.0f, what);
+    }
+    tn_do(&c, O_SHIFT, P_BIG2, -30);
+    for (most = 0.0f, i = 0; i < 9000; i++) {
+        go(1);
+        most = c.dial[P_BIG2] > most ? c.dial[P_BIG2] : most;
+    }
+    check(most > 50.0f && most < 62.0f && c.looped == 1 << P_BIG2, "a hand on it there moves the whole round");
+    tn_do(&c, O_SHIFT, P_BIG2, 30);
     tn_do(&c, O_EVENT, EV_TAB, 0);
     go(400);
+    {
+        float a = c.dial[P_BIG2];
+        tn_do(&c, O_GO_ON, 0, 0);
+        go(2);
+        a -= c.dial[P_BIG2];
+        check(a < 1.0f && a > -1.0f, "told to wait, the dial stays where it is");
+    }
     for (most = 0.0f, i = 0; i < 2000; i++) {
         float a = c.dial[P_BIG2];
         go(1);
@@ -362,7 +388,40 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
         a = a < 0.0f ? -a : a;
         most = a > most ? a : most;
     }
-    check(most < 0.2f, "on the COFFEE TABLE nothing goes round");
+    check(most < 0.2f, "and on the COFFEE TABLE nothing goes round then");
+    tn_do(&c, O_EVENT, EV_PER, 0);
+    for (most = 0.0f, least = 100.0f, i = 0; i < 9000; i++) {
+        go(1);
+        most = c.dial[P_BIG2] > most ? c.dial[P_BIG2] : most;
+        least = c.dial[P_BIG2] < least ? c.dial[P_BIG2] : least;
+    }
+    check(most > 80.0f && least < 60.0f, "back in PERFORMANCE it goes round again");
+
+    for (s = 0; s < 3; s++) {            /* CHANGE NOW, eight times: another sound every time, the kick among them, and the beat goes on */
+        int had[KL_N], moved = 0, each = 1, kicks = 0;
+        fresh();
+        tn_do(&c, O_TAKE, s * TN_TAKES * 2, 0);
+        go(4000);
+        tn_do(&c, O_EVENT, EV_GEN, 0);
+        tn_do(&c, O_DIAL, P_ROAM, s ? 2 : 1);   /* (just after a dial was turned, too) */
+        for (n = 0; n < 8; n++) {
+            int k, other = 0;
+            for (k = 0; k < KL_N; k++)
+                had[k] = tn_heard(&c, k)->cut;
+            tn_do(&c, O_NOW, 0, 0);
+            for (i = 0; i < 40 && !other; i++) {
+                go(80);
+                for (k = 0; k < KL_N; k++)
+                    other |= (tn_heard(&c, k)->cut != had[k]) << k;
+            }
+            each &= other && !(other & (other - 1));
+            moved |= other;
+            kicks |= other & 1;
+        }
+        snprintf(what, sizeof what, "%s, CHANGE NOW eight times: one other sound each time (lanes %d)", TN_SCENE[c.hand.name / 4], moved);
+        check(each && (kicks || !s), what);
+        check(c.d[0].on && c.hand.s[0].phrase == tn_heard(&c, 0)->phrase, "and the kick is there, in its own pattern");
+    }
 
     fresh();                             /* every sound called for and sent away again before it came: the kick stays */
     tn_do(&c, O_EVENT, EV_GEN, 0);

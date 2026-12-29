@@ -165,7 +165,15 @@ await mode(3); check(await where() === "Open", "Performance");
   await touch("touchStart", [await at(".pad:nth-child(1)", .06, .94)]); const way = []; for (let k = 0; k < 9; k++) { way.push(Math.round((await S())[18])); await wait(70); } await touch("touchEnd", []); await wait(300);
   check(way.some((v) => v > way.at(-1) + 3 && v < a[18] - 3) && way.at(-1) < 8, `a finger that stays: the dot comes to it, it doesn't jump (${way.join(" ")})`);
   await wait(500); await tap(); await wait(90); await tap(); await wait(400); const b = await S(); check(Math.abs(b[48] - starts[0]) < 2 && Math.abs(b[49] - starts[1]) < 2, `two taps: both dials back where they start (${Math.round(b[48])}, ${Math.round(b[49])})`); }
-await page.tap("#speeds .key:nth-child(4)"); await wait(300); check((await S())[11] === 0, "loops off");
+{ // the loops go on in the other modes, and the button at the top makes them wait
+  const goes = async (k = 20) => { const v = []; for (let n = 0; n < 40; n++) { v.push((await S())[k]); await wait(120); } return Math.max(...v) - Math.min(...v); }, chip = page.locator("#loops");
+  await touch("touchStart", [await at(".pad:nth-child(2)", .2, .2)]); for (let k = 1; k <= 40; k++) { await touch("touchMove", [await at(".pad:nth-child(2)", .2 + .6 * k / 40, .2 + .6 * k / 40)]); await wait(14); } await touch("touchEnd", []); await wait(300);
+  check(!(await chip.isVisible()), "in Performance no button for the loops");
+  for (const m of [0, 1, 2]) { await mode(m); await wait(300); const far = await goes(); check(await chip.isVisible() && await chip.textContent() === "Loops on" && far > 20, `mode ${m}: the loop goes on (by ${Math.round(far)})`); await shot(`6-loops-in-${m}`); }
+  await mode(1); const was = await S(); await drag(".band:nth-of-type(4)", [.6, .5], [.4, .5]); await wait(200); const then = await S(); check(then[11] === was[11], "a hand on a dial that goes round: its loop stays");
+  await page.tap("#loops"); await wait(400); const still = await goes(); check(await chip.textContent() === "Loops wait" && still < 1, `the button: they wait (${still.toFixed(1)})`); await shot("6-loops-wait");
+  await page.tap("#loops"); await wait(400); check(await goes() > 10, "and again: they go on"); await mode(3); }
+await page.tap("#speeds .key:nth-child(4)"); await wait(300); check((await S())[11] === 0, "no loops");
 { const was = await text("#title"); await page.tap("#snext"); await wait(1500); const a = await S(), t = await text("#title"); await page.tap("#takes button:nth-child(3)"); await wait(1500); const b = await S(); check(t !== was && b[8] === a[8] + 2, `the next scene, ${t}, and its third take`); }
 await page.tap("#title"); await wait(200); check(await page.locator(".room button").count() === 36, "all 36 takes on one sheet"); await shot("7-scenes"); await page.tap("#sheet header button");
 await page.tap("#state"); await wait(200); const been = await page.locator(".was li").count(); check(been >= 5, `where it has been: ${been} moves`); await shot("8-where"); await page.tap("#sheet header button");
@@ -208,5 +216,11 @@ await page.tap("#song"); await wait(200); { await page.locator("#sheet .dials:nt
   check(r.least > 2000 && Math.min(...r.dials) > 60, `six pictures: the two most alike differ in ${r.least} of 25600 points; the dial that shows least moves ${Math.min(...r.dials)}; all six drawn in ${r.ms.toFixed(1)} ms`); if (Math.min(...r.dials) <= 60) console.log(r.dials.join(" ")); }
 { const a = await page.locator("#fm").boundingBox(), to = await page.getAttribute("#fm", "href"); check(a.y < 60 && a.x + a.width < 390 && /sketch\/tenement/.test(to), "a link to the FM-1 version, at the top"); }
 check((await S())[16] === 0, "no bad samples"); check(!errors.length, `no errors ${errors.join("; ")}`);
+{ // lf1m, 2026-12-29: sounds from anywhere, and Change now: by the sixth press all six cells have had another name, the kick too, and the page says which
+  await mode(0); await page.evaluate(() => port.postMessage([["ph_do", 2, 12, 0], ["ph_do", 1, 6, 5]])); await wait(3500); await page.evaluate(() => port.postMessage([["ph_do", 1, 7, 2]])); await wait(300);
+  const names = () => page.evaluate(() => [...document.querySelectorAll("#cells .big")].map((n) => n.textContent)), first = await names(), had = new Set(); let each = 0, said = "";
+  for (let n = 0; n < 8; n++) { const a = await names(); await page.tap("#now"); let b = a; for (let k = 0; k < 40 && b.join() === a.join(); k++) { await wait(100); b = await names(); } if (b.join() !== a.join()) each++; b.forEach((x, l) => x !== a[l] && had.add(l)); await wait(60); if (n === 1) said = await page.evaluate(() => document.querySelector("#gen .dials").dataset.tip); }
+  check(each === 8 && had.has(0), `Change now, eight times, from anywhere: ${each} new names, the kick ${had.has(0) ? "too" : "never"} (${first.join(", ")} to ${(await names()).join(", ")})`); check(/ is .* now$| comes in$/.test(said), `and it says so: ${said}`); await wait(500); await shot("11-from-anywhere");
+}
 await browser.close();
 console.log(bad ? `${bad} FAILED` : "all passed"); process.exit(bad ? 1 : 0);
