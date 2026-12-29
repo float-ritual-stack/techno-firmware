@@ -659,7 +659,7 @@ function lookAt(now) {
 }
 function shape(l, cx, cy, rx, ry, dim, now, big) {
   const e = kit.engine[lane(l, L.HEARD)], v = calmly[l], lit = off(l) ? 0 : clamp(lane(l, L.LIT)), kin = lane(l, L.KIN), lean = lane(l, L.LEAN), h = struck[l];
-  order_(e).forEach((q, k) => { v[k] += .25 * (norm(e, q, lane(l, L.V + q)) - v[k]); });
+  order_(e).forEach((q, k) => { const to = norm(e, q, lane(l, L.V + q)); if (Number.isFinite(to)) v[k] += .25 * (to - v[k]); });   // (what is no number would stay)
   if (lit > h.lit + .12 && now - h.at > 70) { h.n++; h.at = now; } h.lit = lit;
   figure(g, l, { v, lit: looks[l].lit, now, n: h.n, since: now - h.at, rx, ry, big, u: U, look: looks[l] }, cx, cy, rgbOf(lane(l, L.HEARD)), dim);
   if (kin >= 0 && lean > .03) {
@@ -737,7 +737,7 @@ function round_(now, x, y, w, h) {
     goneAt = now; const far = 2.6 * echo; gg.globalCompositeOperation = "copy"; gg.globalAlpha = Math.exp(-Math.min(dt, 200) / mix(60, 1100, room)); gg.drawImage(gone_, far, -.35 * far);   // (it fades as it is carried over)
     gg.globalCompositeOperation = "lighten"; gg.globalAlpha = 1; gg.drawImage(canvas, x * ratio, y * ratio, w * ratio, h * ratio, 0, 0, W4, H4);
   }
-  g.save(); g.globalCompositeOperation = "lighten"; g.globalAlpha = .72 * room ** .8; g.imageSmoothingEnabled = true; g.drawImage(gone_, x, y, w, h); g.restore();
+  g.save(); g.globalCompositeOperation = "lighten"; g.globalAlpha = .5 * room ** .8; g.imageSmoothingEnabled = true; g.drawImage(gone_, x, y, w, h); g.restore();
   const shut_ = clamp((.8 - lid) / .8);
   if (shut_ > .03) {
     const to = h * .55 * shut_, q = g.createLinearGradient(0, y, 0, y + to); q.addColorStop(0, `rgba(5,4,8,${.78 * Math.sqrt(shut_)})`); q.addColorStop(.7, `rgba(5,4,8,${.5 * shut_})`); q.addColorStop(1, "rgba(5,4,8,0)"); g.fillStyle = q; g.fillRect(x, y, w, to);

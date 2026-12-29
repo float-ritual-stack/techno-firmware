@@ -57,7 +57,7 @@ function throat(f) {
 
 const small = (t, w, k) => { const s = w * k; if (s > .99) return t; const x = (t[0] + t[2] + t[4]) / 3, y = (t[1] + t[3] + t[5]) / 3; return t.map((v, i) => i & 1 ? y + (v - y) * s : x + (v - x) * s); };
 function cloth(f) {
-  const [tone, push, length, a, b, c, d, e] = f.v, down = f.big ? 6 : 5, s = 2 * f.ry / down, across = max(3, floor(2 * f.rx / s)), x0 = -across * s / 2, m = s * mix(.04, .2, length), seed = 7, way = min(4, floor(5 * b)), style = min(2, floor(3 * a)), hot = Math.exp(-f.since / 240), out = [], lit = [], full = [];
+  const [tone, push, length, a, b, c, d, e] = f.v, down = (f.big ? 4 : 3) + Math.round(4 * d), s = 2 * f.ry / down, across = max(3, floor(2 * f.rx / s)), x0 = -across * s / 2, m = s * mix(.04, .2, length), seed = 7, way = min(4, floor(5 * b)), style = min(2, floor(3 * a)), hot = Math.exp(-f.since / 240), out = [], lit = [], full = [];
   const period = 2 + floor(3 * c), slope = floor(4 * d);
   for (let j = 0; j < down; j++) for (let i = 0; i < across; i++) {
     const x = x0 + (i + (j % 2 ? .5 : -.5) * (d - .5) * .9) * s + m / 2, y = -f.ry + j * s + m / 2, z = s - m, p = mix(((i + slope * j) % period + (j % 2) * 2), 4 * hash(seed + i % (2 * period), j % 4), e > .5 ? 1 : 0) & 3;
