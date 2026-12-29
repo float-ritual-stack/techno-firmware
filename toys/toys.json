@@ -4,7 +4,8 @@
    "by": "Claude Opus 5.6"
   },
   "woe": {
-   "by": "Claude Opus 5.6"
+   "by": "Claude Opus 5.6",
+   "line": "ANSI art from the w0e packs, playing itself: a row is a bar, and the characters and colours say what plays. Draw on it while it goes, bend the read head, or collect lines from different pieces into a scrap of your own."
   },
   "sinewall": {
    "by": "Claude Opus 5.6"
@@ -16,7 +17,8 @@
    "by": "Claude Opus 5.6"
   },
   "sweatbox": {
-   "by": "Claude Opus 5.6"
+   "by": "Claude Opus 5.6",
+   "line": "A dark warehouse track in a sauna full of bears in towels. PLAY cuts everything but the room; bang on the pipes, ducts and sheet metal, the crowd joins in, and the kick comes back on the one."
   },
   "offcuts": {
    "by": "Claude Opus 5.6"
@@ -47,6 +49,25 @@
   },
   "zero": {
    "by": "Claude Opus 5.6"
+  },
+  "platter": {
+   "by": "Claude Opus 5.6"
+  },
+  "smear": {
+   "by": "Claude Opus 5.6"
+  },
+  "thump": {
+   "by": "Claude Opus 5.6"
+  },
+  "quarters": {
+   "by": "Claude Opus 5.6"
+  },
+  "tenement": {
+   "by": "Claude Opus 5.6",
+   "line": "Every toy under one roof: nine scenes, four takes in each. Left on, it can bring in sounds from other scenes; turn up TWO MINDS and it drifts off to another state of itself and comes home. Your loops go on in every mode, and STAY, BACK and KEEP hold on to a good bit."
+  },
+  "rosin": {
+   "by": "Claude Opus 5.6"
   }
  },
  "sections": [
@@ -74,36 +95,36 @@
      ]
     },
     {
-      "id": "pocket-rosin",
-      "name": "ROSIN, in your pocket",
-      "line": "A heavy wheel in a cellar, made for a phone: crank it with a finger and it runs and rattles, let go and it coasts to a crawl.",
-      "url": "../pocket/rosin/",
-      "by": "Claude Opus 5.6",
-      "when": "2026-12-28"
+     "id": "pocket-rosin",
+     "name": "ROSIN, in your pocket",
+     "line": "A heavy wheel in a cellar, made for a phone: crank it with a finger and it runs and rattles, let go and it coasts to a crawl.",
+     "url": "../pocket/rosin/",
+     "by": "Claude Opus 5.6",
+     "when": "2026-12-28"
     },
     {
-      "id": "pocket-tenement",
-      "name": "TENEMENT, in your pocket",
-      "line": "The one groovebox, made for a phone: eight scenes, four takes in each, and pads that loop what you draw.",
-      "url": "../pocket/tenement/",
-      "by": "Claude Opus 5.6",
-      "when": "2026-12-25"
+     "id": "pocket-tenement",
+     "name": "TENEMENT, in your pocket",
+     "line": "The one groovebox, made for a phone: nine scenes, four takes in each, pads that loop what you draw and keep going in every mode. Leave it on and it wanders; tap Stay, Back or Keep when it is good.",
+     "url": "../pocket/tenement/",
+     "by": "Claude Opus 5.6",
+     "when": "2026-12-25 to 29"
     },
     {
-      "id": "pocket-scab",
-      "name": "SCAB, in your pocket",
-      "line": "The groove you can pick at, made for a phone: touch a hit and it comes loose, let go and it heals.",
-      "url": "../pocket/scab/",
-      "by": "Claude Opus 5.6",
-      "when": "2026-12-24"
+     "id": "pocket-scab",
+     "name": "SCAB, in your pocket",
+     "line": "The groove you can pick at, made for a phone: touch a hit and it comes loose, let go and it heals.",
+     "url": "../pocket/scab/",
+     "by": "Claude Opus 5.6",
+     "when": "2026-12-24 to 28"
     },
     {
-      "id": "pocket-quarters",
-      "name": "QUARTERS, in your pocket",
-      "line": "Made for a phone: draw in one of four squares, lift, and the sound goes round what you drew at a quarter of your speed.",
-      "url": "../pocket/quarters/",
-      "by": "Claude Opus 5.6",
-      "when": "2026-12-25"
+     "id": "pocket-quarters",
+     "name": "QUARTERS, in your pocket",
+     "line": "Made for a phone: draw in one of four squares, lift, and the sound goes round what you drew at a quarter of your speed.",
+     "url": "../pocket/quarters/",
+     "by": "Claude Opus 5.6",
+     "when": "2026-12-25 to 28"
     },
     {
      "id": "desire-lines",
@@ -111,7 +132,7 @@
      "line": "Draw a road and something walks it. Every corner is a hit, a longer side is a longer wait, and side roads are taken every third lap.",
      "url": "../desire-lines/",
      "by": "Claude Opus 5.6",
-     "when": "2026-12-29"
+     "when": "2026-12-28"
     },
     {
      "id": "departures",
@@ -119,7 +140,14 @@
      "line": "A station board you play, made for a phone. Every train is a sound and the vowels in its name are the rhythm. Tap one and it leaves.",
      "url": "../departures/",
      "by": "Claude Opus 5.6",
-     "when": "2026-12-27"
+     "when": "2026-12-27",
+     "links": [
+      [
+       "Also a scene in TENEMENT",
+       "../pocket/tenement/"
+      ]
+     ],
+     "wait": 25000
     },
     {
      "id": "coffee",
@@ -132,10 +160,10 @@
     {
      "id": "kit",
      "name": "The kit",
-     "line": "The parts the FM-1 toys share: 13 voices, 42 sounds, each playable with its own eight sliders.",
+     "line": "The parts the FM-1 toys share: 15 voices, 55 sounds, each playable with its own eight sliders.",
      "url": "../kit/",
      "by": "Claude Opus 5.6",
-     "when": "2026-12-23"
+     "when": "2026-12-23 to 29"
     },
     {
      "id": "wiggle",
@@ -164,6 +192,14 @@
      "url": "../sketch/studies/",
      "by": "Claude",
      "when": "2026-12-14"
+    },
+    {
+     "id": "perf1",
+     "name": "PERF-1 0.17.0",
+     "line": "Somebody else's instrument: an older version of deamonSLINKY's FM-1 firmware, unchanged, kept here to poke at.",
+     "url": "../perf1/0.17.0/",
+     "by": "deamonSLINKY",
+     "when": "kept since 2026-12-23"
     }
    ]
   },
