@@ -79,7 +79,8 @@ def versions(data, out):
     for t in [t for s in data["sections"] for t in s["things"] if t["id"].startswith("pocket-")]:
         name = t["id"][len("pocket-"):]
         data["sketches"].setdefault(name, {}).setdefault("links", []).append(["Phone version", t["url"]])
-        t.setdefault("links", []).append(["FM-1 version", f"../sketch/{name}/"])
+        if os.path.isdir(f"{HERE}/sketches/{name}") or os.path.isdir(f"{out}/../sketch/{name}"):  # HANDS has no sketch of its own
+            t.setdefault("links", []).append(["FM-1 version", f"../sketch/{name}/"])
     for f in sorted(glob.glob(f"{out}/../coffee/toys/*.wasm")):
         name = os.path.basename(f)[:-len(".wasm")]
         data["sketches"].setdefault(name, {}).setdefault("links", []).append(["Coffee table version", f"../coffee/?toy={name}"])
