@@ -361,6 +361,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
                     face(p, of_scene(HUES[k], a * dim + 0.55f * hit));
                 }
             }
+        whose(KL_AIR);
         for (i = 0; i < (int)(12.0f * v[3]); i++)   /* its own weather */
             BAR(w * by_chance(i, 1), y0 + (float)((int)(t * 40.0f + 240.0f * by_chance(i, 2)) % (int)h), 1, 6, of_scene(HUES[2], 0.8f));
         break;
