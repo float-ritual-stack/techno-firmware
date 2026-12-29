@@ -39,6 +39,21 @@ wait 100
 expect bare 1
 expect page 2
 shot bare.png
+# SELECT there: lf1m's own picture for this scene, and back; the page under it stays. (It is left on: SAVE keeps it, below)
+expect drawn 0
+turn SELECT 1
+wait 100
+expect drawn 1
+expect bare 1
+expect page 2
+shot drawn.png
+turn SELECT 1
+wait 100
+expect drawn 0
+turn SELECT -1
+wait 100
+expect drawn 1
+expect looks 1
 turn K1 -10
 wait 200
 expect bare 1
@@ -302,6 +317,7 @@ wait 1500
 expect plays 7
 expect owns 1
 expect keeps 1
+expect looks 1
 expect sound 1
 expect clips 0
 expect bad 0
