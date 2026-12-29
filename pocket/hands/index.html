@@ -32,10 +32,11 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #head button { height: 100%; padding: 0 calc(8 * var(--u)); } #scene { font-size: calc(14 * var(--u)); color: var(--ac); }
 #stop i { display: block; width: calc(14 * var(--u)); height: calc(15 * var(--u)); border: solid; border-width: 0 calc(5 * var(--u)); } #stop.still i { border: 0; background: currentColor; clip-path: polygon(0 0, 100% 50%, 0 100%); }
 .open #slots { padding-top: calc(8 * var(--u)); } #slots { gap: calc(4 * var(--u)); } #slots button { position: relative; flex: 1; min-width: 0; height: calc(44 * var(--u)); background: var(--up); color: var(--sand); overflow: hidden; }
-#slots b { display: block; font-size: calc(17 * var(--u)); } #slots span { font-size: calc(9 * var(--u)); display: block; } #slots i { position: absolute; left: 0; bottom: 0; height: calc(3 * var(--u)); background: var(--ac); width: 0; }
+#slots b { display: block; font-size: calc(17 * var(--u)); } #slots span { font-size: calc(9 * var(--u)); display: block; letter-spacing: -.06em; } #slots i { position: absolute; left: 0; bottom: 0; height: calc(3 * var(--u)); background: var(--ac); width: 0; }
 #slots .none b { opacity: .45; } #slots .on { color: var(--ac); } #slots .cur { box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--pale); color: var(--pale); } #slots .soon { animation: soon .5s steps(2) infinite; } #slots .rec i { background: var(--rec); }
 @keyframes soon { 50% { background: var(--rim); } }
-#about { margin-top: calc(6 * var(--u)); } #about .key { height: calc(32 * var(--u)); }
+#about { margin-top: calc(6 * var(--u)); } #about .key { height: calc(38 * var(--u)); }
+.two { line-height: 1.25; } .two span, .two b { display: block; font-weight: 400; } .two span { font-size: calc(9.5 * var(--u)); color: var(--sand); } .two[aria-pressed=true] span, .two.off span { color: inherit; }
 #pick { flex: none; padding: calc(6 * var(--u)) calc(12 * var(--u)) 0; } #pick > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: calc(4 * var(--u)); } #pick p { margin: calc(5 * var(--u)) 0 0; color: var(--sand); min-height: 2.6em; } #pick .key { font-size: calc(11 * var(--u)); }
 #go { margin-top: calc(6 * var(--u)); } #go .key { height: calc(40 * var(--u)); } #rec { color: var(--rec); } #rec[aria-pressed=true] { background: var(--rec); color: var(--ground); } #erase[aria-pressed=true] { background: var(--pale); }
 #tip { flex: none; height: calc(18 * var(--u)); line-height: calc(18 * var(--u)); padding: 0 calc(12 * var(--u)); color: var(--ac); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(10.5 * var(--u)); }
@@ -56,7 +57,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .dial i { display: none; position: absolute; left: calc(var(--now) * 1%); bottom: calc(4 * var(--u)); width: calc(9 * var(--u)); height: calc(14 * var(--u)); margin-left: calc(-4.5 * var(--u)); border: calc(1.6 * var(--u)) solid var(--else); pointer-events: none; } .dial.moved i { display: block; }
 #keys { display: grid; grid-template: repeat(2, calc(42 * var(--u))) / repeat(4, 1fr); gap: calc(5 * var(--u)); padding: calc(6 * var(--u)) calc(12 * var(--u)); touch-action: none; flex: none; }
 #keys button { box-shadow: inset 0 0 0 1px var(--sand); touch-action: none; letter-spacing: -.03em; } #keys .down { background: var(--ac); color: var(--ground); box-shadow: none; } #keys .by { box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--else); }
-#catch { padding-bottom: calc(8 * var(--u)); } #catch .key { height: calc(38 * var(--u)); } #catch .wide { flex: 2.1; } #catch .n { flex: .9; }
+#catch { padding-bottom: calc(8 * var(--u)); } #catch .key { height: calc(38 * var(--u)); } #catch .n { flex: none; width: calc(38 * var(--u)); margin-left: calc(-6 * var(--u)); font-size: calc(17 * var(--u)); }
 /* the open loop, over the whole page */
 #roll header { flex: none; padding: calc(2 * var(--u)) calc(12 * var(--u)) calc(6 * var(--u)); display: flex; align-items: baseline; justify-content: space-between; gap: calc(8 * var(--u)); } #roll header b { font-size: calc(22 * var(--u)); white-space: nowrap; } #roll header span { color: var(--sand); text-align: right; font-size: calc(10.5 * var(--u)); }
 #rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; border-top: 1px solid var(--rim); }
@@ -88,7 +89,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
   <div id="lanes" role="group" aria-label="What the dials are about"></div>
   <div id="stage"><div id="pads"></div><div id="secs" role="group" aria-label="Which of its dials"></div><div id="dials"></div></div>
   <div id="keys" role="group" aria-label="Keys to hold"></div>
-  <div id="catch" class="bar"><button id="grab" class="key wide">Catch hands</button><button id="grabn" class="key n"></button><button id="last" class="key wide">Catch last</button><button id="wait" class="key wide"></button></div>
+  <div id="catch" class="bar"><button id="grab" class="key two"><span>Catch hands</span><b></b></button><button id="less" class="key n" aria-label="Catch fewer bars">−</button><button id="more" class="key n" aria-label="Catch more bars">+</button><button id="last" class="key">Catch last</button><button id="wait" class="key"></button></div>
 </main>
 <main id="roll" class="view" hidden>
   <header><b class="big"></b><span></span></header>
@@ -191,7 +192,7 @@ const PADS = [[0, 1], [2, 3]], SECS = ["Voice", "Shape", "Movement"], IN = [[0, 
 const slots = [], about = [], lanes = [], pads = [], holds = [];
 function build() {
   for (let i = 0; i < 8; i++) { const b = el("button"); b.append(el("b", String(i + 1), { className: "big" }), el("span"), el("i")); b.onclick = () => slot(i); slots.push(b); $("slots").append(b); }
-  ["bars", "speed", "kind", "order", "mutate"].forEach((k) => { const b = el("button", "", { className: "key", onclick: () => { choose = choose === k ? null : k; chooser(); write(); } }); about.push(b); $("about").append(b); });
+  ["bars", "speed", "kind", "order", "mutate"].forEach((k) => { const b = el("button", "", { className: "key two", onclick: () => { choose = choose === k ? null : k; chooser(); write(); } }); b.append(el("span"), el("b")); about.push(b); $("about").append(b); });
   [ROOM, 0, 1, 2, 3, 4, 5].forEach((l) => { const b = el("button", soft(kit.lanes[l]), { onclick: () => { if (l !== ROOM && found(l, null)) return; lane = l; if (l !== ROOM) call("pg_do", O.PICK, l, 0); stage(); } }); b.lane = l; lanes.push(b); $("lanes").append(b); });
   PADS.forEach(([x, y]) => {
     const p = el("div", "", { className: "pad" }), c = el("canvas"), sx = el("span", "", { className: "x" }), sy = el("span", "", { className: "y" });
@@ -210,7 +211,7 @@ function build() {
   $("find").onclick = () => { finding = !finding; if (finding) { if (!$("roll").hidden) view(false); say("Touch a dial, a key or a sound: its row is shown", 6000); } else say(""); write(); };
   $("undo").onclick = () => call("undo");
   $("open").onclick = () => view($("roll").hidden);
-  $("grabn").onclick = () => { grabBars = { 1: 2, 2: 4, 4: 8, 8: 16 }[grabBars] ?? 1; write(); };
+  for (const [q, by] of [["less", .5], ["more", 2]]) $(q).onclick = () => { grabBars = clamp(grabBars * by, 1, 16); say(`Catch hands takes what you did in the last ${barsOf(grabBars)}`); write(); };
   $("grab").onclick = () => change("pg_grab", grabBars);
   $("last").onclick = $("last2").onclick = () => change("pg_last");
   $("wait").onclick = () => { call("pg_set", HS.WAIT, st[S.WAIT] ? 0 : 1); say(st[S.WAIT] ? "The loops are back" : "The loops wait. The dials stand where you set them"); };
@@ -397,10 +398,10 @@ function write() {
   slots.forEach((b, k) => {
     const any = loop(L.ANY, k), on = any && loop(L.SOUNDS, k) || (st[S.REC] && k === i), kind = loop(L.KIND, k);
     b.className = [!any && "none", on && "on", k === i && "cur", (st[S.QUEUE] === k || loop(L.FIRE, k)) && "soon", k === i && st[S.REC] && "rec"].filter(Boolean).join(" ");
-    put(b.children[1], !any && k !== i ? "\u00a0" : kind === UNDER ? (loop(L.REST, k) ? "off" : "under") : kind === ONCE ? "once" : `${loop(L.BARS, k)}b`);
+    put(b.children[1], !any && k !== i ? "\u00a0" : kind === UNDER ? (loop(L.REST, k) ? "off" : "under") : kind === ONCE ? "once" : barsOf(loop(L.BARS, k)));
     b.children[2].style.width = on ? `${100 * loop(L.AT, k)}%` : "0"; b.ariaLabel = `Loop ${k + 1}${any ? "" : ", empty"}`; pressed(b, k === i);
   });
-  [barsOf(loop(L.BARS)), `Speed ${SPEED[loop(L.SPEED)]}`, ["Next", "Under", "Once"][loop(L.KIND)], ["Stay", "In order", "Wander"][st[S.CHAIN]], `Mutate ${loop(L.MUTATE)}`].forEach((t, k) => { put(about[k], t); pressed(about[k], choose === ["bars", "speed", "kind", "order", "mutate"][k]); });
+  [[`Loop ${i + 1}`, barsOf(loop(L.BARS))], ["Speed", SPEED[loop(L.SPEED)]], ["Its turn", ["Next", "Under", "Once"][loop(L.KIND)]], ["All loops", ["Stay", "In order", "Wander"][st[S.CHAIN]]], ["Mutate", `${loop(L.MUTATE)}%`]].forEach((t, k) => { put(about[k].children[0], t[0]); put(about[k].children[1], t[1]); pressed(about[k], choose === ["bars", "speed", "kind", "order", "mutate"][k]); });
   pressed($("rec"), st[S.REC]); pressed($("erase"), st[S.ERASE]); pressed($("find"), finding); $("undo").classList.toggle("off", !steps);
   for (const n of $("pick").querySelectorAll("*")) if (!n.classList.contains("dial")) n.sync?.();
   for (const d of [...sliders]) d.sync();
@@ -408,7 +409,7 @@ function write() {
     lanes.forEach((b) => { pressed(b, b.lane === lane); b.classList.toggle("has", rows.some((r) => r.lane === b.lane)); });
     pads.forEach((p) => { put(p.sx, `${soft(bigs[p.dx]?.[0])} ${Math.round(st[S.LIVE + p.dx])}`); put(p.sy, `${soft(bigs[p.dy]?.[0])} ${Math.round(st[S.LIVE + p.dy])}`); });
     holds.forEach((b, k) => { const mine = st[S.BY] >> k & 1, on = st[S.HELD] >> k & 1; b.classList.toggle("down", !!mine); b.classList.toggle("by", !mine && !!on); });
-    put($("grabn"), barsOf(grabBars)); $("grab").classList.toggle("off", !st[S.LOG]); $("last").classList.toggle("off", !loop(L.ANY) || !loop(L.ROUND)); put($("wait"), st[S.WAIT] ? "Loops wait" : "Loops on"); pressed($("wait"), !st[S.WAIT]);
+    put($("grab").children[1], `last ${barsOf(grabBars)}`); $("less").classList.toggle("off", grabBars === 1); $("more").classList.toggle("off", grabBars === 16); $("grab").classList.toggle("off", !st[S.LOG]); $("last").classList.toggle("off", !loop(L.ANY) || !loop(L.ROUND)); put($("wait"), st[S.WAIT] ? "Loops wait" : "Loops on"); pressed($("wait"), !st[S.WAIT]);
   } else {
     put($("roll").querySelector("b"), `Loop ${i + 1}`);
     put($("roll").querySelector("header span"), meet() || (loop(L.SPEED) === 2 ? barsOf(loop(L.BARS)) : `${barsOf(loop(L.BARS))} at ${SPEED[loop(L.SPEED)]}: ${barsOf(realBars())} round`));
@@ -446,7 +447,7 @@ function sheet() {
     box.append(h, g); if (has) h.title = "It has loops of its own";
   });
   box.append(el("h3", "How it goes", { className: "big" }));
-  for (const [b, t] of [["Rec", "goes round and round. A dial you haven't used yet gets its own layer. One that is there already is played over only while you touch it."], ["Your hand", "always wins. Let go, and the loop has it again."], ["Catch hands", "makes a loop of what you just did, though you weren't recording."], ["Catch last", "keeps the round that has just gone by, Mutate's doing included."], ["Erase", "held, with a dial or a key held too, wipes what goes by."], ["Find", "and then a dial, a key or a sound: its row in the open loop."], ["Lift", "takes one row out into a loop that comes once when you tap it."], ["Loops", "stay with the scene they were made in, also when the page is closed."]]) { const p = el("p"); p.append(el("b", b + " "), t); box.append(p); }
+  for (const [b, t] of [["Rec", "goes round and round. A dial you haven't used yet gets its own layer. One that is there already is played over only while you touch it."], ["Your hand", "always wins. Let go, and the loop has it again."], ["Catch hands", "makes a new loop of what you just did, though you weren't recording. − and + set how many bars it takes."], ["Catch last", "keeps the round that has just gone by, Mutate's doing included."], ["Erase", "held, with a dial or a key held too, wipes what goes by."], ["Find", "and then a dial, a key or a sound: its row in the open loop."], ["Lift", "takes one row out into a loop that comes once when you tap it."], ["Loops", "stay with the scene they were made in, also when the page is closed."]]) { const p = el("p"); p.append(el("b", b + " "), t); box.append(p); }
   const end = el("p"); end.append(el("button", "Empty every loop", { className: "key", onclick: () => { if (kept.sets) kept.before = kept.sets; kept.sets = {}; store(); call("empty"); box.hidden = true; } })); end.firstChild.style.padding = "0 14px"; box.append(end);
   const a = el("p"); a.append(el("a", "All the toys", { href: "../../toys/" }), el("a", "TENEMENT", { href: "../tenement/" })); box.append(a);
   box.hidden = false; box.scrollTop = 0;

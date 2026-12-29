@@ -14,7 +14,7 @@ randomly; noodle dials and held keys too; "full screen/maximized loop view"; "sh
 | Next, Under, Once | takes turns; goes on under the others; comes when its number is tapped, or every so many turns, and leaves |
 | Stay, In order, Wander | what the Next loops do after 1, 2, 4 or 8 rounds |
 | Mutate | how far each move strays, always from what was made. Keep: this variation is the original now |
-| Catch hands, Catch last | a loop of what was just done without Rec; the round that has just gone by, Mutate's doing in it |
+| Catch hands, Catch last | a new loop of what was just done without Rec, as many bars as it says (- and + beside it; the open loop's own length is up at "Loop 4"); the round that has just gone by, Mutate's doing in it |
 | Erase | held with a dial or a key: what goes by is wiped |
 | Find | then touch a dial, a key or a sound: its row |
 | Open | a row for each thing that moves. Swipe left or ×: gone. Tap: large, to draw, wipe, turn down or upside down, shift, smooth, lock, switch off, lift out |
