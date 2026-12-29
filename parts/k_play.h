@@ -87,6 +87,7 @@ struct k_band {
     void (*more)(k_band *b, const k_env *e);   /* or 0: what a toy hangs under the floor. It adds to ml and mr, and has the floor drowned in e->wet */
     void *of;                            /* whose it is, for more() */
     const float (*bar)[16];              /* or 0: k_env's */
+    uint8_t fades;                       /* a hit that THIN takes goes quieter first */
 };
 
 /* by name, so that a toy reads like a list and survives a new line in the tables. -1: no such thing */
@@ -162,6 +163,7 @@ static __attribute__((noinline)) void k_lane_say(k_lane *l, const k_hit *h)   /*
  * hin: what a hat gives the tile, already as loud as it is, or 0 */
 static __attribute__((noinline)) float k_lane_own(k_band *b, k_lane *l, float g, float send, int n, float *hin)
 {
+    const float much = b->say > 0.0f ? b->say : 1.0f;   /* (all that goes into the echo is made so many times louder at the end: held under 1 as it will be) */
     float d[3], x, y, top = 0.0f;
     uint32_t i;
     int k;
@@ -175,9 +177,9 @@ static __attribute__((noinline)) float k_lane_own(k_band *b, k_lane *l, float g,
         y = k_abs(b->tl[i]) > k_abs(b->tr[i]) ? k_abs(b->tl[i]) : k_abs(b->tr[i]);
         top = y > top ? y : top;
         if (!n) b->floor[i] = x * l->say[0];
-        b->ein[i] += p_soft(0.4f * send * l->say[1] * x); b->rin[i] += p_soft(0.35f * send * l->say[2] * x);
+        b->ein[i] += p_soft(much * 0.4f * send * l->say[1] * x) / much; b->rin[i] += p_soft(0.35f * send * l->say[2] * x);
         if (hin) {                       /* (its walls are its room. As a rule none of it goes further: only what this hit has over the others) */
-            b->ein[i] += p_soft(0.4f * send * (l->say[1] - 1.0f) * hin[i]); b->rin[i] += p_soft(0.35f * send * (l->say[2] - 1.0f) * hin[i]);
+            b->ein[i] += p_soft(much * 0.4f * send * (l->say[1] - 1.0f) * hin[i]) / much; b->rin[i] += p_soft(0.35f * send * (l->say[2] - 1.0f) * hin[i]);
             hin[i] *= l->say[0];
         }
     }
@@ -194,6 +196,7 @@ static __attribute__((noinline)) int k_lane_ask(k_band *b, k_lane *l, int n, uin
     k_read_t t;
     k_say s;
     float lift = 1.0f;
+    if (b->say > 0.0f) send *= b->say;
     int i;
     m.step = b->step; m.lap = o->lap; m.cut = l->cut; m.phrase = l->phrase;
     m.held = (b->loop_n && b->loop_n < 16u) || l->stuck; m.heard = l->level > 0.01f;
@@ -308,7 +311,7 @@ static inline void k_band_tick(k_band *b)
                     if (!l->stuck) l->from = read;
                     k_hit h = { o.c == 'X' ? 1.15f : o.c == 'o' ? 0.5f : 1.0f, 43.6535f * k_semis(n ? (float)o.note + b->key : 0.0f),
                                 (float)o.hold * len + 300.0f, (uint8_t)(read & 15u), o.c == '~', o.c == 'X', l->hits++, 43.6535f * k_semis(b->key), o.vowel, 0, 0, 0 };
-                    if (k_is_name(&K_PHRASE[l->phrase])) h.vel *= o.part;
+                    if (b->fades || k_is_name(&K_PHRASE[l->phrase])) h.vel *= o.part;
                     if (!l->when.rule || k_lane_ask(b, l, n, read, &o, (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, len, &h)) {
                         if (b->about) k_lane_about(b, l, n, read, &h);
                         k_lane_hit(b, l, v, &e, &h, n, len);
@@ -337,7 +340,7 @@ static inline void k_band_tick(k_band *b)
                     k_lane_far(l, tl, tr);
                     if (hiss) k_lane_far_one(l, b->hin);
                 } else l->far_was = 0.0f;
-                if (hiss) for (i = 0; i < K_TICK; i++) b->hin[i] *= g;
+                if (hiss) for (i = 0; i < K_TICK; i++) { b->hin[i] *= g; if (b->fades) ein[i] += 0.2f * send * b->hin[i]; }
                 if (!n && b->ghost) for (i = 0; i < K_TICK; i++) b->under[i] = 0.5f * (tl[i] + tr[i]) * l->gain * l->amp;
                 if (l->says) top = k_lane_own(b, l, g, send, n, hiss ? b->hin : 0);
                 else for (i = 0; i < K_TICK; i++) {

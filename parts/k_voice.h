@@ -106,7 +106,11 @@ static inline void k_pan(float p, float *l, float *r)
     *l = 1.4142f * p_sin(0x40000000u - q);
     *r = 1.4142f * p_sin(q);
 }
-static inline float k_side(const k_hit *h, float wide, uint32_t who) { return 0.01f * wide * (2.0f * k_hash(h->col, who, 3u) - 1.0f); }
+static inline float k_side(const k_hit *h, float wide, uint32_t who)
+{
+    float x = 2.0f * k_hash(h->col, who, 3u) - 1.0f;
+    return wide < 0.0f ? -0.01f * wide * (x < 0.0f ? 0.6f * x - 0.4f : 0.6f * x + 0.4f) : 0.01f * wide * x;   /* under 0: as far, and none in the middle */
+}
 
 /* a filter's corner, opened by what opens it, held where the filter is good */
 static inline float k_open(const k_env *e, float hz) { return p_clamp(hz * e->open, 30.0f, 15000.0f); }

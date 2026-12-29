@@ -149,7 +149,7 @@ static inline void k_read(const k_phrase *p, const k_how *h, uint32_t n, k_read_
         return;
     }
     w = (float)hits * (1.0f - h->trim) - (float)over;
-    o->part = w < 1.0f ? w : 1.0f;       /* (a name has three hits or so: it is thinned by fading them out, one after the other) */
+    o->part = w < 1.0f ? w : 1.0f;       /* (it goes quieter before it goes: no steps in the dial. A name has three hits or so) */
     o->note = p->note[(o->lap * (uint32_t)hits + (uint32_t)before) % p->nn];
     for (o->hold = 1; i + o->hold < loop && k_written(p, len, h, i + o->hold) == '-'; o->hold++)
         ;
