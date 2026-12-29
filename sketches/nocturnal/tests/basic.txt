@@ -93,7 +93,7 @@ expect tempo 126
 tap HOME
 turn ALGO -3
 wait 50
-expect crowd 6
+expect crowd 1
 # spun, a dial's whole range is a flick or two
 spin K2 4
 wait 16
@@ -172,7 +172,7 @@ tapkey b10
 wait 50
 expect at 16
 expect tempo 126
-expect crowd 6
+expect crowd 1
 tapkey w12
 wait 50
 expect base 2
@@ -207,7 +207,7 @@ expect bad 0
 reboot
 wait 1500
 expect at 16
-expect crowd 6
+expect crowd 1
 expect clips 0
 # left alone at a quick pace, it evolves: a few bars to a chapter, and it says so. A hand goes on from where a value stands
 tapkey w10
@@ -243,7 +243,7 @@ shot strayed.png
 expect clips 0
 expect bad 0
 expect chapters 8
-expect strayed 31
+expect strayed 17
 # and another night starts as it is written
 turn PRESET 1
 wait 60

@@ -18,6 +18,11 @@
  *             lane) and short clicks. The rest leaves one at a time, that stays for a good while, and one at a time the rest comes back.
  *             After lf1m, 2026-12-23, of PLATTER: "hits the less is more spot quite a bit", and of this one: "drift into that like
  *             kick, sub, rumble and some clackity hats that just grooves for a bit before building back up"
+ *   LESS      HOW FULL, on EDIT's second page. LESS: it starts with two or three lanes, no more than three are ever over the floor, and
+ *             never two that sit in one place (DUST and AIR, VOICE and METAL): one goes when the other comes. What was away comes back
+ *             whole, and the LOW is never long away. AS BEFORE: the starts and the editor as they were, to the sample. After lf1m,
+ *             2026-12-25: "don't start every new scene with like all voices and audio spectrum occupied", "more thoughtful of like
+ *             muting or fading out parts of a song"
  *   HANDOVER  a new cut does not start: the old one's hits go to it, a few more each bar */
 #ifndef CORE_H
 #define CORE_H
@@ -36,7 +41,7 @@
 enum { G_CROWD, G_MELT, G_SINK, G_FAR,   /* the big four: each moves several things, the floor too, so that it is heard whatever is in */
        G_MOVE, G_MBARS = G_MOVE + 4, G_MSHAPE, G_APART,   /* how far each of them wanders by itself; in how many bars, how, and how unalike */
        G_BEND, G_FILT, G_TEMPO, G_KEY, G_SWING, G_DIRT, G_ECHO, G_ETIME, G_AGAIN, G_ETONE, G_ROOM, G_RTIME, G_RTONE, G_HEAD, G_STUT, G_REPT,
-       G_OFTEN, G_LEAST, G_MOST, G_NERVE, G_FADE,
+       G_OFTEN, G_LEAST, G_MOST, G_NERVE, G_FADE, G_FULL,
        X_KNOCK, X_BODY, X_DIRT, X_TAIL,  /* the kick's, over the eight its lane has (kick.h): four that turn several, */
        X_BEND, X_CLICKMS, X_GLUE, X_SQUARE, X_FOLD, X_GROWL, X_SKIN, X_DARK, X_SHUT, X_NOISE, X_SHAPE, X_VARY,   /* its own, */
        X_RUMBLE, X_RTONE, X_RGRIT, X_RBACK,   /* and the rumble under it */
@@ -147,7 +152,7 @@ const k_prop *oc_prop(const sk_core *c, int id);         /* what value id is; a 
 const char *oc_word(const sk_core *c, int id, int v);    /* v in words, where it is one of a few. Or 0 */
 int oc_range(const sk_core *c, int id, int hi);          /* its two ends, as they are now */
 void oc_set(sk_core *c, int id, int v);                  /* a hand's. The lane is left alone by the editor for a while */
-void oc_reel(oc_state *s, int reel);                     /* factory reel, written out */
+void oc_reel(oc_state *s, int reel, int full);           /* factory reel, written out; full: as it was before there was less */
 void oc_load(sk_core *c, const oc_state *s);             /* handed over, in a bar; can be undone */
 void oc_in(sk_core *c, int lane, int in);                /* put in or taken out, now */
 void oc_step(sk_core *c, int lane, int step);            /* a hand on one 16th of its phrase: out if it is there, in if it is not */

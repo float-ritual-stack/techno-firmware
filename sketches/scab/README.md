@@ -14,3 +14,7 @@ says how it works, and what is not in the textbook (it tires of a bar, it scars)
 | `page/` | the same core as a page for a phone: `page/build.sh` makes `build/scab-page`, with no Emscripten |
 
 It saves four bars and the dials at flash 0xC4000.
+
+AT ONCE (LFO, second page; "At once" on the phone) is how many sounds play over the kick. The rest sit out a while and come back, one at
+a time (`parts/k_rest.h`); a hand on a resting sound brings it back at once. It starts at 3. ALL is the groove as it was before there was
+such a dial, to the sample.

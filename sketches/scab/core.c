@@ -50,6 +50,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "tempo", "BPM", "HOW FAST", 66, 160, 118, 0, NONE },
     { "swing", "%", "50 IS STRAIGHT.  MORE: EVERY SECOND 16TH COMES LATER", 50, 70, 56, 0, NONE },
     { "key", "ST", "EVERYTHING BUT THE KICK, HIGHER OR LOWER", -7, 7, 0, 0, NONE },
+    { "at.once", "", "HOW MANY PLAY OVER THE KICK.  5: ALL, AS IT USED TO BE", 1, 5, 3, 0, NONE },
 };
 const uint16_t SC_HEAL16[SC_SPEEDS] = { 0, 64, 32, 16, 8, 4, 2, 1 };
 const uint8_t SC_ITCHBARS[SC_ITCHES] = { 0, 64, 32, 16, 8, 4, 2, 1 };
@@ -391,6 +392,8 @@ static void knock(sk_core *c, int n, int by_hand)
         for (tries = 0; tries < 60; tries++) {
             l = (int)(p_rndf(&c->dice) * 4.999f);
             s = (int)(p_rnd(&c->dice) >> 28);
+            if (c->rest.g[l] <= 0.0f && tries < 40)
+                continue;                /* one that sits out is not where it itches */
             if (c->now.v[l][s] && (c->sore[l][s] < 0.5f || tries > 40) && loosen(c, l, s))
                 break;
         }
@@ -434,6 +437,12 @@ static void hear(sk_core *c)             /* the dials that stand still between b
     c->e_c = p_op_coef(p_clamp(3200.0f * p_exp2(-0.026f * (V(T_MURK) - 50.0f)), 300.0f, 14000.0f));
 }
 
+static int lane_of(int p)                /* whose dial it is: a lane, 5 the hum, 0 the kick's or everyone's */
+{
+    if (p >= T_LKICK && p <= T_LHUM)
+        return p - T_LKICK;
+    return p < T_BTONE || p >= T_SIZE ? 0 : p < T_STONE ? L_BASS : p < T_HTONE ? L_SNARE : p < T_CTUNE ? L_HAT : L_BELL;
+}
 static void set_dial(sk_core *c, int p, int v)
 {
     const sk_par *q = &SK_PAR[p];
@@ -482,11 +491,14 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
     k_tile_init(&c->tile, mem + KR_LOW_FLOATS);
     c->echo = mem + KR_LOW_FLOATS + KB_TILE_FLOATS;
     c->at_n = K_TICK;
+    k_rest_init(&c->rest, 6, L_BASS, 1u << L_BASS | 1u << L_HAT, seed);
     weigh(c);
     hear(c);
     walls(c, 0.0f);
     for (i = 0; i < 6; i++)
         c->g[i] = k_gain(0.1f * V(T_LKICK + i));
+    for (i = 0; i < 6; i++)
+        c->g[i] *= c->rest.g[i];
     c->g[6] = 1.0f;
 }
 
@@ -513,6 +525,8 @@ void sc_do(sk_core *c, int what, int a, int b)
     switch (what) {
     case SC_KNOCK: knock(c, a, 1); break;
     case SC_POKE:                        /* what is in this column goes somewhere else; with nothing there, the nearest hit comes */
+        if (b > 0)
+            k_rest_touch(&c->rest, b);   /* a finger on one sound: it is heard */
         for (n = 0, l = 1 - (c->v[T_SLIPS] ? 1 : 0); l < SC_LANES; l++)
             if (b < 0 || b == l)
                 n += loosen(c, l, a & 15);
@@ -569,6 +583,8 @@ void sc_do(sk_core *c, int what, int a, int b)
         event(c, EV_LEARNED, 0, 0, a & 3);
         break;
     case SC_CELL:
+        if (a)
+            k_rest_touch(&c->rest, a);
         i = c->now.v[a][b & 15];
         c->now.v[a][b & 15] = (uint8_t)(i == 0 ? 2 : i == 2 ? 3 : i == 3 ? 1 : 0);
         c->sore[a][b & 15] = 0.0f;
@@ -577,8 +593,18 @@ void sc_do(sk_core *c, int what, int a, int b)
         break;
     case SC_WAIT: c->waiting = (uint8_t)a; break;
     case SC_KEEP: c->keep = (uint8_t)a; break;
-    case SC_MUTE: c->mute = (uint8_t)a; break;
-    case SC_SET: set_dial(c, a, b); break;
+    case SC_MUTE:
+        for (i = 1; i < SC_LANES; i++)
+            if (c->mute >> i & 1u && !(a >> i & 1))
+                k_rest_touch(&c->rest, i);
+        c->mute = (uint8_t)a;
+        break;
+    case SC_SET: set_dial(c, a, b);      /* and, as with HAND: */
+        /* fall through */
+    case SC_HAND:                        /* a hand is on it: it is there */
+        if (lane_of(a))
+            k_rest_touch(&c->rest, lane_of(a));
+        break;
     case SC_STOP:
         if (!a && c->stopped)
             c->step = 0, c->due = 0.0f;
@@ -615,7 +641,7 @@ static void airy(sk_core *c, int two, const kh_vals *v, float vel, float side, f
 static void strike(sk_core *c, int l, uint32_t s)
 {
     static const float VEL[4] = { 0.0f, 0.55f, 1.0f, 1.2f };
-    k_env e = { c->dry, c->wet, 1.0f, 0.0f };
+    k_env e = { c->dry, c->wet, 1.0f, 0.0f, 0 };
     float sore = c->sore[l][s] * PC(T_SORE), vel = VEL[c->now.v[l][s]] * (c->fresh[l][s] ? 1.2f : 1.0f), dark = p_exp2(-0.030f * (V(T_MURK) - 50.0f));
     float slow = 0.01f * V(T_SWELLS), key = V(T_KEY);
     k_hit h = { vel, 43.6535f, c->len, (uint8_t)s, 0, 0, c->step };
@@ -623,7 +649,7 @@ static void strike(sk_core *c, int l, uint32_t s)
     if (!c->now.v[l][s])
         return;
     c->fresh[l][s] = 0;
-    if (c->mute >> l & 1u)
+    if (c->mute >> l & 1u || c->rest.g[l] <= 0.0f)
         return;
     c->struck[l][s] = c->now_n | 1u;
     switch (l) {
@@ -689,6 +715,12 @@ static void bar_line(sk_core *c)
     float x;
     if (c->keep || c->waiting)
         return;
+    {                                    /* who plays: one that comes back is there from its first hit */
+        unsigned back = k_rest_bar(&c->rest, c->v[T_MANY], c->mute);
+        for (i = 1; i < 6; i++)
+            if (back >> i & 1u && c->g[i] < 0.01f)
+                c->g[i] = k_gain(0.1f * V(T_LKICK + i));
+    }
     if (c->owed) {
         c->owed = 0;
         knock(c, c->v[T_KNOCK], 1);
@@ -788,7 +820,7 @@ static void clock(sk_core *c)
             }
         if (!(s & 15u)) {
             k_hit h = { 1.0f, 43.6535f * k_semis(V(T_KEY) + c->tint[3]), 17.0f * c->len, 0, 0, 0, 0 };
-            k_env e = { 0, 0, 1.0f, 0.0f };
+            k_env e = { 0, 0, 1.0f, 0.0f, 0 };
             kv_hum_strike(&c->hum, c->uv, &e, &h);
         }
         c->step++;
@@ -811,16 +843,19 @@ static void clock(sk_core *c)
 #define EACH(i) for (i = 0; i < K_TICK; i++)
 static void tick(sk_core *c)
 {
-    k_env e = { c->dry, c->wet, 1.0f, 0.0f };
+    k_env e = { c->dry, c->wet, 1.0f, 0.0f, 0 };
     float *const l = c->l, *const r = c->r, *const a = c->a, *const b = c->b;
     float g, dl, x, y, push, room, slow = 0.01f * V(T_SWELLS);
     uint32_t i;
     int j;
     clock(c);
+    if (!c->stopped && !c->keep && !c->waiting)
+        k_rest_run(&c->rest, (float)K_TICK / (16.0f * c->len));
     if (!(c->tick++ & 63u))
         walls(c, 0.25f * slow * wave(c, 29.0f, 0.7f));
     for (j = 0; j < 6; j++) {
         x = c->v[T_LKICK + j] <= SK_PAR[T_LKICK + j].lo || (j < SC_LANES && c->mute >> j & 1u) ? 0.0f : k_gain(0.1f * V(T_LKICK + j));
+        x *= c->rest.g[j];
         c->g[j] += 0.03f * (x - c->g[j]);
     }
     c->ducked += 0.25f * (c->duck - c->ducked);
@@ -937,7 +972,7 @@ const sc_skin SC_SKIN[SC_SKINS] = {
 void sc_wear(int16_t *v, int k)
 {
     int i;
-    for (i = T_MURK; i < SK_DEEP; i++)
+    for (i = T_MURK; i < T_MANY; i++)
         if (!((i >= T_KNOCK && i <= T_FORGETS && i != T_SORE) || i == T_SLIPS || i == T_WANDER))
             v[i] = SK_PAR[i].def;
     for (i = 0; SC_SKIN[k].d[i].p; i++)
@@ -947,6 +982,8 @@ void sc_wear(int16_t *v, int k)
 /* the slow dials are about what happens over minutes: put them where half a minute shows it */
 void sc_sore_start(sk_core *c, int p)
 {
+    if (p != T_MANY)                     /* all of them there: each dial is heard */
+        set_dial(c, T_MANY, 5);
     if (p < 0) {
         c->since_itch = 27;
         c->owed = 1;

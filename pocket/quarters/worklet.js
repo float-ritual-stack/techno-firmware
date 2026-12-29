@@ -21,7 +21,7 @@ class Pocket extends AudioWorkletProcessor {
     this.port.onmessage = ({ data }) => {
       for (const [f, ...a] of data) {
         if (f === "keep") this.keep = true;
-        else if (f === "dials") this.port.postMessage({ dials: Object.fromEntries(Array.from({ length: 30 }, (_, p) => [p, ex.ph_dial_at(0, p)])) });
+        else if (f === "dials") this.port.postMessage({ dials: Object.fromEntries(Array.from({ length: 31 }, (_, p) => [p, ex.ph_dial_at(0, p)])) });
         else if (f === "over") { ex.ph_lift(); ex.ph_stop(1); this.turn = { in: 45, store: a[0], keep: a[1] }; }
         else if (f === "ph_lift") this.port.postMessage({ lifted: ex.ph_lift() });
         else ex[f](...a);

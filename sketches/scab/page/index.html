@@ -86,6 +86,7 @@ const DIALS = [                                                             // [
   [2, "Murk", (v) => v + "%"],
   [3, "Room", (v) => v + "%"],
   [6, "Moves on", (v) => (v ? v + (v === 1 ? " bar" : " bars") : "never")],
+  [45, "At once", (v) => (v === 5 ? "all" : v + " + kick")],
   [42, "Tempo", (v) => v + " BPM"],
 ];
 const every = (n) => (!n ? "never" : n < 1 ? "1/" + 1 / n + " bar" : n + (n === 1 ? " bar" : " bars"));
@@ -127,10 +128,10 @@ const wasm = fetch("scab.wasm").then((r) => { if (!r.ok) throw new Error("scab.w
 wasm.then(async (mod) => {                                                  // the page's own copy: the picture before it plays, and the words
   const ex = lib = (await WebAssembly.instantiate(mod, {})).exports;
   ex.pg_init(1);
-  dials = Array.from(new Int16Array(ex.memory.buffer, ex.pg_dials(), 45));
+  dials = Array.from(new Int16Array(ex.memory.buffer, ex.pg_dials(), 46));
   if (Array.isArray(saved.dials) && saved.dials.length === dials.length) dials = saved.dials;
   skin = saved.skin | 0;
-  st = new Int32Array(ex.memory.buffer, ex.pg_state(), 428).slice();
+  st = new Int32Array(ex.memory.buffer, ex.pg_state(), 433).slice();
   for (let k = 0; k < NAMES; k++) {
     const b = document.createElement("button");
     b.textContent = text(ex, ex.pg_skin(k));
@@ -282,7 +283,10 @@ function draw(t) {
     tall ? y += off[i] * pitch : x += off[i] * pitch;
     if (loose && !still.matches) { const w = Math.sin(t / 95 + i * 2.1) * 2.5; tall ? x += w : y += w; }
     g.fillStyle = loose ? mix(PALE, HOT, a * 0.8) : mix(DRY, HOT, a);
-    shape(l, x, y, r0 * (v === 1 ? 0.62 : v === 2 ? 0.84 : 1) * (1 + 0.32 * a));
+    const here = st[428 + l] / 1000;                                       // one that sits out is small and dark; a finger on it brings it back
+    g.globalAlpha = 0.25 + 0.75 * here;
+    shape(l, x, y, r0 * (v === 1 ? 0.62 : v === 2 ? 0.84 : 1) * (1 + 0.32 * a) * (0.7 + 0.3 * here));
+    g.globalAlpha = 1;
   }
   words(t);
 }
