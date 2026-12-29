@@ -5,7 +5,7 @@
  * press does to that, is the firmware's own table (modes.h): the page asks for an event and draws the state that comes of it. */
 #define PH_EXPORT __attribute__((used, visibility("default")))
 
-#define ABOUT 80                         /* numbers about all of it, */
+#define ABOUT 96                         /* numbers about all of it, */
 #define EACH 48                          /* then these many a sound (the page's L names them), */
 #define FIELDS (3 * F_N)                 /* then the picked sound's fields: where each is, its lowest and its highest, */
 #define PH_N (ABOUT + KL_N * EACH + FIELDS + 3 * TN_WAS)   /* and the diary, newest first: from, event, to */
@@ -99,6 +99,7 @@ PH_EXPORT const char *ph_text(int kind, int a, int b)
     case 14: s = says(D_FIELD + a); break;
     case 15: s = preset_name(t, SECTION[a]); break;
     case 17: s = voice_name(t, a); break;
+    case 19: s = b ? TN_REACT[a].say : TN_REACT[a].name; break;   /* (a: scene) */
     case 16: put_value(t, a, b); break;  /* a dial of all of it, at b */
     default: break;
     }
@@ -230,7 +231,8 @@ PH_EXPORT const float *ph_state(void)
         o[36] = h->lfo.to;
         o[37] = tn_live(&core, P_LEVEL + i);
         o[38] = core.lead == i + 1 ? 2.0f : 1.0f;   /* the mixer: this one is in front */
-        o[39] = i < 3 ? (float)core.p[P_SPACE + i] : 0.0f;
+        o[39] = (float)core.p[P_SPACE + i];   /* and REACT, WANDER, LINGER */
+        o[40] = (float)tn_astray(&core, i);
     }
     s += ABOUT + KL_N * EACH;
     for (i = 0; i < F_N; i++) {

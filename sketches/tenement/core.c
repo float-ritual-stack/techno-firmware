@@ -25,7 +25,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "weight", "%", "LEFT: THE LOW STEPS BACK.  RIGHT: ALL ELSE DOES", 0, 100, 50, 0, 0, 0, 0 },
     { "depth", "%", "HOW FAR INTO THE ROOM THE ONES BEHIND ARE", 0, 100, 50, 0, 0, 0, 0 },
     { "react", "%", "HOW MUCH THE SOUNDS MIND EACH OTHER.  EVERY SCENE HAS ITS OWN WAY", 0, 100, 0, 0, 0, 0, 0 },
-    { "wander", "%", "PATTERNS STRAY THIS FAR, THEN COME HOME.  LEFT: THEY STAY", 0, 100, 0, 0, 0, 0, 0 },
+    { "wander", "%", "PATTERNS STRAY, THEN COME HOME.  LEFT: OFF", 0, 100, 0, 0, 0, 0, 0 },
     { "linger", "%", "WITH WANDER: HOW MANY BARS AN IDEA STAYS", 0, 100, 40, 0, 0, 0, 0 },
     { "tempo", "BPM", "HOW FAST IT GOES", 70, 150, 116, 0, 0, 0, 0 },
     { "key", "ST", "ALL BUT THE KICK, HIGHER OR LOWER", -12, 12, 0, 0, 0, 0, 0 },

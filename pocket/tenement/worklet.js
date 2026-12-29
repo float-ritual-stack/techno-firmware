@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // TENEMENT's firmware in an AudioWorklet, for the page beside it. The page's messages are calls to web.c's ph_* functions, made between two
 // quanta; what it draws from goes back some thirty times a second, the words and the loops' lines only when they have changed.
-const EVERY = 11, FIELDS = 20, ABOUT = 80, EACH = 48;
+const EVERY = 11, FIELDS = 25, ABOUT = 96, EACH = 48;
 class Pocket extends AudioWorkletProcessor {
   constructor({ processorOptions: { module, store, fresh } }) {
     super();

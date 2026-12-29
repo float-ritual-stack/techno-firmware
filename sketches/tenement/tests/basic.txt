@@ -266,12 +266,16 @@ tap SEL
 wait 100
 expect page 12
 tap SEL
-wait 200
-expect page 15
-shot was.png
+wait 100
+expect page 13
+shot habits.png
 tap SEL
 wait 200
 expect page 16
+shot was.png
+tap SEL
+wait 200
+expect page 17
 shot keys.png
 tap SEL
 wait 100

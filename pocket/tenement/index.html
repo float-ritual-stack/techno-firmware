@@ -167,8 +167,8 @@ const el = (tag, text = "", props = {}) => Object.assign(document.createElement(
 const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, HOLD: 14, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, SPEED: 20, LOOSE: 21, THROW: 22 };
 const EV = { GEN: 1, TAB: 2, REC: 9 }, GEN = 0, TAB = 1, NOO = 2, PER = 3;
 const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, LOOPED: 11, SPEED: 12, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, AT: 22, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46, SET: 48, TIME_NOW: 52, FIELD_NOW: 60 };
-const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39 }, ABOUT = 80, EACH = 48, FIELD = ABOUT + 6 * EACH, WAS = FIELD + 60;
-const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN"], OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16], [12, 13, 14, 15], [17, 18, 19, 16]];
+const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39, ASTRAY: 40 }, ABOUT = 96, EACH = 48, FIELD = ABOUT + 6 * EACH, WAS = FIELD + 75;
+const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN"], OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16], [12, 13, 14, 15], [17, 18, 19, 16, 24]];
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)), mix = (a, b, w) => a + (b - a) * w, TAU = 2 * Math.PI;
 const soft = (s) => { s = s.toLowerCase().replace(/\bkhz\b/, "kHz").replace(/\bhz\b/, "Hz").replace(/\bbpm\b/, "BPM").replace(/\blfo/g, "LFO"); return s[0] ? s[0].toUpperCase() + s.slice(1) : s; };
 const css = (n) => "#" + n.toString(16).padStart(6, "0");
@@ -456,16 +456,21 @@ function openSheet(what) {
   } else if (what === "sound") {
     title("Sound");
     const d = el("div", "", { className: "dials" }), e = el("div", "", { className: "dials" }), t = el("div", "", { className: "dials" });
-    d.append(...[0, 1, 2, 3, 4, 5].map((l) => all(18 + l, () => lane(l, L.LEVEL), undefined, () => lane(l, L.LEVEL_NOW)))); e.append(...[3, 4, 5, 6].map((k) => all(11 + k, () => st[S.TIME + k], undefined, () => st[S.TIME_NOW + k]))); t.append(...[0, 1, 2].map((k) => all(11 + k, () => st[S.TIME + k])));
+    d.append(...[0, 1, 2, 3, 4, 5].map((l) => all(21 + l, () => lane(l, L.LEVEL), undefined, () => lane(l, L.LEVEL_NOW)))); e.append(...[3, 4, 5, 6].map((k) => all(14 + k, () => st[S.TIME + k], undefined, () => st[S.TIME_NOW + k]))); t.append(...[0, 1, 2].map((k) => all(14 + k, () => st[S.TIME + k])));
     const r = el("div", "", { className: "row" });
     r.append(el("button", "Start fresh", { className: "key", onclick: anew }));
     if (kept.before) r.append(el("button", "Bring back the one before", { className: "key", onclick: back }));
     const six = el("div", "", { className: "six" }), its = kit.lanes.map((n, l) => el("button", soft(n), { onclick: () => solo(l, st[S.ALONE] !== l + 1) })); six.append(...its);
     const m = el("div"), md = el("div", "", { className: "dials" }), front = el("p", "", { className: "cap" });   /* the mixer */
     md.append(...[0, 1, 2].map((k) => all(8 + k, () => lane(k, L.MIX)))); m.append(el("h3", "Mixer"), md, front);
+    const hd = el("div", "", { className: "dials" }), far = el("p", "", { className: "cap" });   /* what they do by themselves: off as it comes */
+    hd.append(...[4, 5].map((k) => all(8 + k, () => lane(k, L.MIX))), dial(() => { const r = kit.reacts[st[S.NAME] >> 2], v = lane(3, L.MIX); return { v, lo: 0, hi: 100, name: r[0], text: own.text(16, 11, v), say: r[1] }; }, (v) => order(DO.DIAL, 11, v)));
+    m.append(el("h3", "Habits"), hd, far);
     sheet.sync = () => {
       its.forEach((b, l) => pressed(b, st[S.ALONE] === l + 1));
       const l = [0, 1, 2, 3, 4, 5].find((k) => lane(k, L.FRONT) === 2);
+      const gone = [2, 3, 4, 5].filter((k) => lane(k, L.ASTRAY) > 0);
+      put(far, !lane(4, L.MIX) ? `Wander is off: every pattern stays as it is. ${soft(kit.reacts[st[S.NAME] >> 2][0])}: ${soft(kit.reacts[st[S.NAME] >> 2][1]).toLowerCase()}.` : gone.length ? `Away from their patterns: ${gone.map((k) => `${soft(kit.lanes[k])} by ${lane(k, L.ASTRAY)}`).join(", ")}. They come home by themselves.` : "Every pattern is home.");
       const thin = [2, 3, 4, 5].every((k) => off(k) || lane(k, L.OUT) < .1);
       put(front, thin ? "Only the kick and the low play. Space and depth are heard once more comes in." : l === undefined ? "Nobody is in front. The one you turn, or solo, comes to the front." : `In front: ${soft(kit.lanes[l])}. The one you turn, or solo, comes to the front.`);
     };
@@ -735,13 +740,13 @@ function learn() {                                          // all that never ch
   kit = { cuts: list(0, (k) => text(1, k)), engine: list(0, (k) => ex.ph_engine(k)), cutV: list(0, (k) => Array.from({ length: 8 }, (_, q) => ex.ph_cut_v(k, q))), engines: list(1, (k) => text(2, k)),
     props: list(1, (k) => Array.from({ length: 8 }, (_, q) => [ex.ph_prop(k, q, 0), ex.ph_prop(k, q, 1)])), scenes: list(3, (k) => text(3, k)), abouts: list(3, (k) => text(4, k)), sceneHues: list(3, (k) => css(ex.ph_scene_rgb(k))),
     takes: Array.from({ length: 32 }, (_, k) => text(5, k)), states: list(5, (k) => ({ name: text(6, k), say: text(6, k, 1), mode: ex.ph_state_of(k, 0), moves: ex.ph_state_of(k, 1) })), events: list(6, (k) => text(7, k)), modes: list(7, (k) => text(8, k)), hues: list(7, (k) => css(ex.ph_hue(k))),
-    holds: list(8, (k) => text(9, k)), holdSays: list(8, (k) => text(9, k, 1)), bigs: Array.from({ length: 32 }, (_, k) => ({ name: text(18, k), lo: text(18, k, 1), hi: text(18, k, 2), say: text(18, k, 3) })), dials: list(10, (k) => text(10, k)), says: list(10, (k) => text(10, k, 1)), ends: list(10, (k) => [ex.ph_dial_end(k, 0), ex.ph_dial_end(k, 1)]), lanes: list(11, (k) => text(0, k)) };
+    holds: list(8, (k) => text(9, k)), holdSays: list(8, (k) => text(9, k, 1)), bigs: Array.from({ length: 32 }, (_, k) => ({ name: text(18, k), lo: text(18, k, 1), hi: text(18, k, 2), say: text(18, k, 3) })), dials: list(10, (k) => text(10, k)), says: list(10, (k) => text(10, k, 1)), reacts: list(3, (k) => [text(19, k), text(19, k, 1)]), ends: list(10, (k) => [ex.ph_dial_end(k, 0), ex.ph_dial_end(k, 1)]), lanes: list(11, (k) => text(0, k)) };
 }
 const wasm = fetch(`app.wasm?b=${BUILD}`).then((r) => { if (!r.ok) throw new Error("app.wasm " + r.status); return r.arrayBuffer(); }).then((b) => WebAssembly.compile(b));
 wasm.then((mod) => {
   if (kept.store) offer("Pick up where you left off", true);
   own = boot(mod, bytes(kept.store)); own.ex.ph_fresh(); own.ex.web_render(128); learn();
-  const { ex, text } = own, look = () => { st = new Float32Array(ex.memory.buffer, ex.ph_state(), ex.ph_state_n()).slice(); names = [0, 1, 2, 3].map((k) => text(15, k)); fields = Array.from({ length: 20 }, (_, k) => [12, 13, 14].map((q) => text(q, k))); };
+  const { ex, text } = own, look = () => { st = new Float32Array(ex.memory.buffer, ex.ph_state(), ex.ph_state_n()).slice(); names = [0, 1, 2, 3].map((k) => text(15, k)); fields = Array.from({ length: 25 }, (_, k) => [12, 13, 14].map((q) => text(q, k))); };
   look(); build(); write(); measure();
   (function early() { if (playing) return; for (let k = 0; k < 6; k++) ex.web_render(128); look(); write(); requestAnimationFrame(early); })();
 }).catch((e) => { console.error(e); $("start").querySelector("span").textContent = "It didn't load. Check the connection and open it again."; });
