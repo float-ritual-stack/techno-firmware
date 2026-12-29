@@ -203,6 +203,7 @@ static inline void k_band_tick(k_band *b)
                     if (!l->stuck) l->from = read;
                     k_hit h = { o.c == 'X' ? 1.15f : o.c == 'o' ? 0.5f : 1.0f, 43.6535f * k_semis(n ? (float)o.note + b->key : 0.0f),
                                 (float)o.hold * len + 300.0f, (uint8_t)(read & 15u), o.c == '~', o.c == 'X', l->hits++, 43.6535f * k_semis(b->key), o.vowel };
+                    if (k_is_name(&K_PHRASE[l->phrase])) h.vel *= o.part;
                     k_lane_hit(b, l, v, &e, &h, n, len);
                 }
             }

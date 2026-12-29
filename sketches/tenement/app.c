@@ -1199,7 +1199,7 @@ static void draw_line(void)              /* under the picture: what is being tur
         if (core.stopped)
             s = "STOPPED.  PLAY STARTS IT";
         else if (id >= D_FIELD ? core.mute >> core.picked & 1 || (core.alone && core.alone != core.picked + 1) : id >= P_LEVEL && core.mute >> (id - P_LEVEL) & 1)
-            s = "NOT HEARD: IT IS OFF (BLACK KEYS)";
+            s = station() ? "IT HAS LEFT.  ITS KEY CALLS IT BACK" : "NOT HEARD: IT IS OFF (BLACK KEYS)";
         else if (id >= D_FIELD && id < D_FIELD + F_LEVEL && !mine()->level)
             s = "NOT HEARD: ITS LEVEL IS AT NOTHING";
         else if (ui.edge)
@@ -1369,7 +1369,8 @@ static void draw_tab(void)
     for (i = 0; i < 4; i++) {
         const tn_big *q = big(i);
         int32_t x = 4 + 59 * i, now = x + (int32_t)(54.0f * v[i]), set = x + 54 * core.p[i] / 100, hot = ui.turned == i;
-        cv_text(x + 28 - text_w(&FONT_B, q->name) / 2, 113, &FONT_B, q->name, hot ? PALE : SAND);
+        const felucca_font_t *f = text_w(&FONT_B, q->name) > 57 ? &FONT_XS : &FONT_B;
+        cv_text(x + 28 - text_w(f, q->name) / 2, 113, f, q->name, hot ? PALE : SAND);
         cv_rect(x, 134, 55, 5, FAINT);
         cv_rect(x, 134, now - x + 1, 5, of_scene(hues, hot ? 1.0f : 0.6f));
         cv_rect(x + 54 * core.hand.big[i] / 100, 140, 1, 3, RIM);   /* where it starts */
@@ -1874,7 +1875,7 @@ static int too_wide(void)
         const tn_big *q = &TN_BIG[i / 4][i & 3];
         WIDE(&FONT_T, q->lo, 56);
         WIDE(&FONT_T, q->hi, 56);
-        WIDE(&FONT_B, q->name, 57);
+        WIDE(&FONT_XS, q->name, 57);
         WIDE(&FONT_T, q->say, 230);
     }
     for (i = 0; i < 14; i++) {

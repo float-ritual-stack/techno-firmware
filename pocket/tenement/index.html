@@ -59,6 +59,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #cells { flex: 1; min-height: 0; display: grid; grid-template: repeat(2, 1fr) / repeat(3, 1fr); }
 #cells button { position: relative; min-width: 0; padding: calc(8 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(10 * var(--u)); display: flex; flex-direction: column; justify-content: space-between; border-right: 1px solid var(--rim); border-bottom: 1px solid var(--rim); overflow: hidden; }
 #cells button:nth-child(3n) { border-right: 0; }
+#cells.board { grid-template: repeat(6, 1fr) / 1fr; } #cells.board button { border-right: 0; } #cells.board span { opacity: 0; }   /* DEPARTURES: a row a sound, drawn (board.js) */
 #cells .big { font-size: calc(14.5 * var(--u)); white-space: nowrap; } #cells .cap { font-size: calc(10.5 * var(--u)); min-height: 2.7em; }
 #gen .dials { grid-template-columns: repeat(3, 1fr); column-gap: calc(13 * var(--u)); padding-top: calc(8 * var(--u)); }
 /* coffee table */
@@ -77,6 +78,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #figure { flex: 1; min-height: calc(90 * var(--u)); position: relative; cursor: crosshair; }
 #figure span { position: absolute; bottom: calc(4 * var(--u)); font-size: calc(10.5 * var(--u)); line-height: calc(14 * var(--u)); color: var(--sand); } #figure .x { left: calc(24 * var(--u)); } #figure .y { right: calc(24 * var(--u)); } #figure.held span { color: var(--pale); }
 #secs { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 calc(16 * var(--u)); border-top: 1px solid var(--pale); }
+#secs.five { grid-template-columns: repeat(5, 1fr); } #secs button[hidden] { display: none; }
 #secs button { height: calc(32 * var(--u)); text-align: center; font-size: calc(11 * var(--u)); color: var(--sand); } #secs [aria-pressed=true] { color: var(--ac); }
 #flip { display: grid; grid-template-columns: calc(44 * var(--u)) 1fr calc(44 * var(--u)); align-items: center; }
 #flip > button { height: calc(48 * var(--u)); display: grid; place-items: center; } #flip svg { width: calc(12 * var(--u)); height: calc(18 * var(--u)); fill: none; stroke: var(--ac); stroke-width: 2; }
@@ -158,6 +160,7 @@ body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start
 <button id="anew" hidden>Start fresh</button>
 <script type="module">
 import { world, GRIP } from "./worlds.js?b={{BUILD}}";
+import { board, row, line } from "./board.js?b={{BUILD}}";
 import { shaped, SHAPED } from "./shapes.js?b={{BUILD}}";
 import { figure, thrown as thrownOff } from "./figures.js?b={{BUILD}}";
 const BUILD = "{{BUILD}}", KEY = "tenement-pocket";
@@ -167,17 +170,23 @@ const el = (tag, text = "", props = {}) => Object.assign(document.createElement(
 const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, HOLD: 14, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, SPEED: 20, LOOSE: 21, THROW: 22 };
 const EV = { GEN: 1, TAB: 2, REC: 9 }, GEN = 0, TAB = 1, NOO = 2, PER = 3;
 const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, LOOPED: 11, SPEED: 12, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, AT: 22, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46, SET: 48, TIME_NOW: 52, FIELD_NOW: 60 };
-const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39 }, ABOUT = 80, EACH = 48, FIELD = ABOUT + 6 * EACH, WAS = FIELD + 60;
-const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN"], OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16], [12, 13, 14, 15], [17, 18, 19, 16]];
+const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39, AT: 40, HIT: 41, HERE: 42, NEAR: 43 };
+let ABOUT, EACH, FIELD, WAS;                                 // where they are in it: web.c says (learn)
+const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN", "TRAIN"], TRAIN = 4, NAME = 22, OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16], [12, 13, 14, 15], [17, 18, 19, 16], [20, 21, 22, 23]];   // (a train, at DEPARTURES only: near, late, its name, stuck)
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)), mix = (a, b, w) => a + (b - a) * w, TAU = 2 * Math.PI;
 const soft = (s) => { s = s.toLowerCase().replace(/\bkhz\b/, "kHz").replace(/\bhz\b/, "Hz").replace(/\bbpm\b/, "BPM").replace(/\blfo/g, "LFO"); return s[0] ? s[0].toUpperCase() + s.slice(1) : s; };
 const css = (n) => "#" + n.toString(16).padStart(6, "0");
 let kept = {};
 try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* a page that may not keep anything */ }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* the same */ } };
-let ac, node, st = null, names = ["", "", "", ""], fields = [], tapes = [null, null], own = null, kit = null, playing = false, open = null, section = 0;
+let ac, node, st = null, names = ["", "", "", ""], fields = [], tapes = [null, null], own = null, kit = null, says = [], playing = false, open = null, section = 0;
 const lane = (l, k) => st[ABOUT + EACH * l + k], fieldOf = (f) => ({ v: st[FIELD + 3 * f], lo: st[FIELD + 3 * f + 1], hi: st[FIELD + 3 * f + 2] });
 const mode = () => kit.states[st[S.STATE]].mode, coming = () => (st[S.LAND] >= 0 ? st[S.LAND] : st[S.NAME]);
+
+/* DEPARTURES: every sound but the kick is a train, and its row on the board is the sound (board.js) */
+const station = () => st[S.NAME] >> 2 === kit.station, train = (l) => soft(says[l]?.[0] ?? kit.lanes[l]);
+const rows = () => says.map(([name, s], l) => ({ name, says: s, at: lane(l, L.AT), hit: lane(l, L.HIT), here: lane(l, L.HERE), near: lane(l, L.NEAR), lit: off(l) ? 0 : clamp(lane(l, L.LIT)), shut: shut(l), tint: rgbOf(lane(l, L.HEARD)), first: !l }));
+const sandy = () => { const c = parseInt(kit.sceneHues[kit.station].slice(1), 16); return [c >> 16, c >> 8 & 255, c & 255]; };
 
 /* ---- what is asked goes to the worklet; it saves by itself a little later */
 let keepTimer = 0;
@@ -266,7 +275,7 @@ const cells = [], bands = [], chips = [], pads = [], holds = [];
 function solo(l, on) { order(DO.ALONE, l, on ? 1 : 2); if (!on) say("The rest again", 1300, true); }
 function tapped(l) {                                        // a sound off or on; while one is alone, all are back
   const only = st[S.ALONE], was = st[S.MUTE] >> l & 1, away = lane(l, L.AWAY);
-  order(DO.MUTE, l); say(only ? "The rest again" : `${soft(kit.lanes[l])} ${was ? "is back" : away ? "comes in" : "is off. Tap: back"}`, 1300, true);
+  order(DO.MUTE, l); say(only ? "The rest again" : l && station() ? `${train(l)} ${was ? "is coming back" : away ? "is on its way" : "is leaving. Tap: back"}` : `${soft(kit.lanes[l])} ${was ? "is back" : away ? "comes in" : "is off. Tap: back"}`, 1300, true);
 }
 $("solo").onclick = () => solo(st[S.ALONE] - 1, false);
 $("one").onclick = () => solo(st[S.PICKED], !st[S.ALONE]);
@@ -282,7 +291,10 @@ function build() {
       down: (f) => { f.timer = setTimeout(() => { if (f.far < 14) { f.alone = true; solo(l, st[S.ALONE] !== l + 1); } }, 420); },
       up: (f, lost) => { if (!f.alone && !lost && f.far < 14) tapped(l); },
     });
-    const b = el("button", soft(kit.lanes[l]), { onclick: () => { if (l === st[S.PICKED]) solo(l, st[S.ALONE] !== l + 1); else { order(DO.PICK, l); if (lane(l, L.AWAY)) say(`${soft(kit.lanes[l])} waits. Turn a dial and it comes in`, 1800, true); } } }); chips.push(b); $("lanes").append(b);
+    /* a tap: this one. Again: alone; at DEPARTURES its train leaves, or comes back, and alone is a press that stays */
+    const pick = () => { if (l !== st[S.PICKED]) { order(DO.PICK, l); if (lane(l, L.AWAY)) say(`${soft(kit.lanes[l])} waits. Turn a dial and it comes in`, 1800, true); } else if (l && station() && !st[S.ALONE]) tapped(l); else solo(l, st[S.ALONE] !== l + 1); };
+    const b = el("button", soft(kit.lanes[l]), { onclick: (e) => { if (!e.detail) pick(); } }); chips.push(b); $("lanes").append(b);
+    hand(b, { down: (f) => { f.timer = setTimeout(() => { if (f.far < 14) { f.alone = true; if (l !== st[S.PICKED]) order(DO.PICK, l); solo(l, st[S.ALONE] !== l + 1); } }, 420); }, up: (f, lost) => { if (!f.alone && !lost && f.far < 14) pick(); } });
   }
   $("gen").querySelector(".dials").append(...[0, 1, 2].map((k) => all(4 + k, () => st[S.WEATHER + k])));
   const grip = el("div", "", { id: "grip", className: "touch" }); $("tab").append(grip);
@@ -350,22 +362,22 @@ function called() {
 }
 let side = () => {};
 function take(n) { order(DO.TAKE, n); if (st[S.STOPPED] || mode() === NOO) return; say(`${soft(kit.scenes[n >> 2])}: ${soft(kit.takes[n])}, on the next beat`, 1200); }
-const scene = (by) => take((((coming() >> 2) + by + 8) & 7) << 2);
+const scene = (by) => take((((coming() >> 2) + by + kit.scenes.length) % kit.scenes.length) << 2);
 $("sprev").onclick = () => scene(-1); $("snext").onclick = () => scene(1);
 hand($("title"), { up: (f, lost) => { const d = f.x - f.x0; if (lost) return; if (Math.abs(d) > 30) scene(d < 0 ? 1 : -1); else if (f.far < 14) openSheet(open === "scenes" ? null : "scenes"); } });
 $("title").onclick = (e) => { if (!e.detail) openSheet("scenes"); };
 
 /* NOODLE: one part of one sound, its presets, its values */
-const flip = (by, kind = 0) => { act("ph_wheel", section, kind, by); };
+const flip = (by, kind = 0) => { if (section === TRAIN) { if (kind) tapped(st[S.PICKED]); else { const { v, hi } = fieldOf(NAME); order(DO.FIELD, NAME, (v + by + hi + 1) % (hi + 1)); } return; } act("ph_wheel", section, kind, by); };
 $("prev").onclick = () => flip(-1); $("next").onclick = () => flip(1);
 $("kind").onclick = () => flip(1, 1);
 $("throw").onclick = () => { order(DO.THROW); say("Another of its kind, bent a little. Undo brings it back"); };
-$("mine").onclick = () => { act("ph_mine", section === 3 ? 4 : section); say(section === 3 ? "Kept, with the take" : "Kept. It's among its presets now, as yours", 2200); };
+$("mine").onclick = () => { act("ph_mine", section > 2 ? 4 : section); say(section > 2 ? "Kept, with the take" : "Kept. It's among its presets now, as yours", 2200); };
 hand($("name"), { up: (f, lost) => { const d = f.x - f.x0; if (!lost && Math.abs(d) > 24) flip(d < 0 ? 1 : -1); } });
 /* the figure's dot: across and up, two values that are among the dials under it. It goes where the finger is */
 /* where its plot is in it: off the glass's edges and off the buttons under it, which would take the finger; its two names go below */
 const plot = (w, h) => ({ x: 24 * U, y: 11 * U, w: w - 48 * U, h: h - 35 * U });
-const AXES = [null, [10, 11], [12, 13], [17, 19]];          // (the voice's: its tone and its push) fade and left, rate and depth, start and thin
+const AXES = [null, [10, 11], [12, 13], [17, 19], [21, 20]];          // (the voice's: its tone and its push) fade and left, rate and depth, start and thin, late and near
 function spot() {
   const [a, b] = section ? AXES[section].map((f) => ({ f, ...fieldOf(f) })) : [role(0), role(1)], idle = section === 1 ? b.v >= 100 : section === 2 && b.v <= 0;   // (an envelope or an LFO that does nothing yet: the dot waits in the middle)
   const from = section === 1 && !idle ? .18 * (part(8) + part(9)) : 0;   // where the fade begins
@@ -395,10 +407,10 @@ function role(to) {                                         // the prop that is 
   if (f < 0) f = -1 - f;
   return { f, ...fieldOf(f) };
 }
-let steps = [];
+let steps = [], trainy = false;                             // trainy: the one in hand is a train
 function panel() {
   const p = $("panel"); p.replaceChildren(); steps = [];
-  [...$("secs").children].forEach((b, k) => pressed(b, k === section));
+  [...$("secs").children].forEach((b, k) => { pressed(b, k === section); b.hidden = k === TRAIN && !trainy; }); $("secs").classList.toggle("five", trainy);
   if (section === 3) {
     const gr = el("div", "", { id: "grid" });
     for (let k = 0; k < 32; k++) { const i = el("button", "", { ariaLabel: `Step ${k + 1}`, onclick: (e) => { if (!e.detail) order(DO.STEP, k); } }); steps.push(i); gr.append(i); }   // (buttons: a phone that helps a finger to the nearest one finds these)
@@ -446,7 +458,7 @@ function openSheet(what) {
   if (what === "scenes") {
     title("Scenes");
     const bs = [];
-    for (let s = 0; s < 8; s++) {
+    for (let s = 0; s < kit.scenes.length; s++) {
       const r = el("div", "", { className: "room" }), t = el("div"); r.style.setProperty("--h", kit.sceneHues[s]);
       for (let k = 0; k < 4; k++) { const b = el("button", soft(kit.takes[4 * s + k]), { onclick: () => take(4 * s + k) }); bs.push(b); t.append(b); }
       r.append(el("div", kit.scenes[s], { className: "big" }), el("div", soft(kit.abouts[s]), { className: "cap" }), t); sheet.append(r);
@@ -485,7 +497,7 @@ function big(n, t, size, most) {                            // a heavy name, sma
   if (fitted.get(n) === t) return;
   fitted.set(n, t); n.textContent = t; n.style.fontSize = `calc(${Math.min(size, most / Math.max(1, t.length)).toFixed(1)} * var(--u))`;
 }
-let shownMode = -1;
+let shownMode = -1, atStation = false;
 function write() {
   const s = kit.states[st[S.STATE]], m = s.mode, name = coming();
   if (m !== shownMode) {
@@ -494,6 +506,9 @@ function write() {
     [...$("modes").children].forEach((b, k) => pressed(b, k === m));
   }
   called();
+  const there = station(), t = there && st[S.PICKED] > 0;
+  if (t !== trainy) { trainy = t; section = t ? TRAIN : section === TRAIN ? 0 : section; panel(); }
+  if ($("cells").classList.toggle("board", there) !== atStation) { atStation = there; measure(); }
   put($("state").lastChild, soft(s.name));
   $("solo").hidden = !st[S.ALONE]; if (st[S.ALONE]) put($("solo"), `Solo: ${soft(kit.lanes[st[S.ALONE] - 1])}  \u00d7`);
   pressed($("one"), !!st[S.ALONE]);
@@ -502,15 +517,16 @@ function write() {
   put($("song").lastChild, `${Math.round(st[S.BPM])} BPM`); $("stop").classList.toggle("still", !!st[S.STOPPED]); $("undo").classList.toggle("off", !st[S.HAD]);
   if (m === GEN) cells.forEach((c, l) => {
     const kin = lane(l, L.KIN), lean = lane(l, L.LEAN), on = lane(l, L.IN);
+    if (there) { put(c.n, says[l]?.[0] ?? ""); put(c.w, `, ${says[l]?.[1] ?? ""}`); fitted.delete(c.n); return; }
     big(c.n, cutName(lane(l, L.PRESET), lane(l, L.HEARD)), 14.5, 172);
     put(c.w, shut(l) ? "Off" : on < .02 ? "Out for now" : kin >= 0 && lean > .03 ? `${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : on < .98 ? "Coming or going" : soft(kit.lanes[l]));
   });
   if (m === TAB) bands.forEach((b, k) => { const v = Math.round(st[S.SET + k]); put(b.v, String(v)); b.ariaValueNow = v; });
   if (m === NOO) {
     chips.forEach((b, l) => { pressed(b, l === st[S.PICKED]); b.classList.toggle("off", off(l)); });
-    big($("name").firstChild, names[section], 23, 400);
+    big($("name").firstChild, section === TRAIN ? says[st[S.PICKED]]?.[0] ?? "" : names[section], 23, 400);
     const e = kit.engine[lane(st[S.PICKED], L.CUT)], w = st[S.WHERE + 2 * section], n = st[S.WHERE + 2 * section + 1], of = `${w || "-"}/${n}`;
-    put($("kind"), section === 0 ? `> ${soft(kit.engines[e])} ${of}` : section === 1 ? `> ${w > 4 ? "Long ones" : "Short ones"} ${of}` : section === 2 ? `> Moves ${soft(fields[15]?.[1] ?? "")} ${of}` : `> For ${soft(kit.lanes[st[S.WHERE + 8]])} ${of}`);
+    put($("kind"), section === TRAIN ? (off(st[S.PICKED]) && !st[S.ALONE] ? "> Call it back" : "> Send it off") : section === 0 ? `> ${soft(kit.engines[e])} ${of}` : section === 1 ? `> ${w > 4 ? "Long ones" : "Short ones"} ${of}` : section === 2 ? `> Moves ${soft(fields[15]?.[1] ?? "")} ${of}` : `> For ${soft(kit.lanes[st[S.WHERE + 8]])} ${of}`);
     const p = spot(), named = (q) => `${soft(fields[q.f]?.[0] ?? "")}${p.idle ? "" : " " + soft(fields[q.f]?.[1] ?? "")}`;
     $("figure").dataset.dot = [p.x.toFixed(3), p.y.toFixed(3), +p.idle];
     put($("figure").firstChild, `\u2191 ${named(p.b)}`); put($("figure").lastChild, `\u2192 ${named(p.a)}`);
@@ -562,7 +578,7 @@ function marks(l, x, y, w, h, color, dim) {                 // the bar that play
 let bare = false;
 const thrown = Array.from({ length: 6 }, () => []), hitBefore = new Float32Array(6);
 function drawBare(now) {
-  if (mode() === TAB) { place4(now, 0, 0, W, H, 1); return; }
+  if (mode() === TAB || station()) { place4(now, 0, 0, W, H, 1); return; }
   const only = st[S.ALONE] - 1, across = only >= 0 ? 1 : W > H ? 3 : 2, down = only >= 0 ? 1 : 6 / across, w = W / across, h = H / down;
   for (let l = 0; l < 6; l++) {
     if (only >= 0 && l !== only) { thrown[l].length = 0; continue; }
@@ -587,6 +603,11 @@ function show(on) {
 }
 $("look").onclick = () => show(true); $("back").onclick = () => show(false);
 function drawGen(now) {
+  if (station()) {
+    const q = rows(), sand = sandy();
+    spots.cells.forEach((c, l) => { if (!q[l]) return; line(g, "gen" + l, q[l], c.x + 10 * U, c.y + 6 * U, c.w - 20 * U, c.h - 20 * U, now, U, sand); marks(l, c.x + 17 * U, c.y + c.h - 9 * U, (c.w - 20 * U) * .74 - 7 * U, 5 * U, tint(l), shut(l) ? .15 : .9); });
+    return;
+  }
   spots.cells.forEach((c, l) => {
     const dim = shut(l) ? .15 : .12 + .88 * lane(l, L.IN);
     shape(l, c.x + c.w / 2, c.y + c.h * .47, c.w * .4, Math.min(c.w * .4, c.h * .28), dim, now);
@@ -600,7 +621,8 @@ function place4(now, x, y, w, h, clear) {
   for (let k = 0; k < 4; k++) dials4[k] += .3 * (clamp(st[S.DIAL + k] / 100) - dials4[k]);
   const yours = SHAPED[s], b = $("swap"), t = yours ? (kept.plain ? "AS IT WAS" : yours) : "";
   if (b.textContent !== t) { b.textContent = t; b.hidden = !t; b.ariaLabel = t && `Picture: ${soft(t)}. Change it`; }
-  (yours && !kept.plain ? shaped : world)(g, s, { v: dials4, lit: [0, 1, 2, 3, 4, 5].map((l) => (off(l) ? 0 : clamp(lane(l, L.LIT)) * clamp(2 * lane(l, L.IN)))), step: Math.max(0, st[S.STEP]), now, x, y, w, h, u: U, a: [c >> 16, c >> 8 & 255, c & 255], clear, fine: ratio, bears });
+  const p = { v: dials4, lit: [0, 1, 2, 3, 4, 5].map((l) => (off(l) ? 0 : clamp(lane(l, L.LIT)) * clamp(2 * lane(l, L.IN)))), step: Math.max(0, st[S.STEP]), now, x, y, w, h, u: U, a: [c >> 16, c >> 8 & 255, c & 255], clear, fine: ratio, bears };
+  if (s === kit.station) board(g, p, rows(), p.a, bare ? "bare" : "tab"); else (yours && !kept.plain ? shaped : world)(g, s, p);
 }
 function bears(v, lit, now, ceil) {                         // the firmware's own drawing of them, from the silent copy: its lines, not its pixels
   if (!own) return [[], 0, [0, 0, 0]];
@@ -625,7 +647,8 @@ function drawNoo(now) {
   for (let k = 0; k <= 8; k++) { g.moveTo(X(k / 8), Y(1)); g.lineTo(X(k / 8), Y(0)); }
   for (let k = 0; k <= 4; k++) { g.moveTo(X(0), Y(k / 4)); g.lineTo(X(1), Y(k / 4)); }
   g.stroke();
-  shape(l, X(.5), Y(.5), q.w * .47, q.h * .47, off(l) ? .25 : .85, now, true);
+  if (section === TRAIN && says[l]) row(g, "noo", rows()[l], f.x + 14 * U, Y(.5) - 17 * U, f.w - 28 * U, 34 * U, now, U, sandy());
+  else shape(l, X(.5), Y(.5), q.w * .47, q.h * .47, off(l) ? .25 : .85, now, true);
   if (section === 1) envelope(X, Y, color, p); else if (section === 2) wave(X, Y, l);
   else { g.strokeStyle = "#f4efe466"; g.beginPath(); g.moveTo(X(p.x), Y(1)); g.lineTo(X(p.x), Y(0)); g.moveTo(X(0), Y(p.y)); g.lineTo(X(1), Y(p.y)); g.stroke(); }
   if (!section) {                                           // where the two of them are now, with what moves them
@@ -731,16 +754,18 @@ function boot(mod, store) {
 }
 function learn() {                                          // all that never changes, asked once
   const { ex, text } = own, list = (n, f) => Array.from({ length: ex.ph_count(n) }, (_, k) => f(k));
-  kit = { cuts: list(0, (k) => text(1, k)), engine: list(0, (k) => ex.ph_engine(k)), cutV: list(0, (k) => Array.from({ length: 8 }, (_, q) => ex.ph_cut_v(k, q))), engines: list(1, (k) => text(2, k)),
+  [ABOUT, EACH] = [13, 14].map((n) => ex.ph_count(n)); FIELD = ABOUT + 6 * EACH; WAS = FIELD + 3 * ex.ph_count(9);
+  const takes = Array.from({ length: 4 * ex.ph_count(3) }, (_, k) => k);
+  kit = { station: ex.ph_count(16), fields: ex.ph_count(9), cuts: list(0, (k) => text(1, k)), engine: list(0, (k) => ex.ph_engine(k)), cutV: list(0, (k) => Array.from({ length: 8 }, (_, q) => ex.ph_cut_v(k, q))), engines: list(1, (k) => text(2, k)),
     props: list(1, (k) => Array.from({ length: 8 }, (_, q) => [ex.ph_prop(k, q, 0), ex.ph_prop(k, q, 1)])), scenes: list(3, (k) => text(3, k)), abouts: list(3, (k) => text(4, k)), sceneHues: list(3, (k) => css(ex.ph_scene_rgb(k))),
-    takes: Array.from({ length: 32 }, (_, k) => text(5, k)), states: list(5, (k) => ({ name: text(6, k), say: text(6, k, 1), mode: ex.ph_state_of(k, 0), moves: ex.ph_state_of(k, 1) })), events: list(6, (k) => text(7, k)), modes: list(7, (k) => text(8, k)), hues: list(7, (k) => css(ex.ph_hue(k))),
-    holds: list(8, (k) => text(9, k)), holdSays: list(8, (k) => text(9, k, 1)), bigs: Array.from({ length: 32 }, (_, k) => ({ name: text(18, k), lo: text(18, k, 1), hi: text(18, k, 2), say: text(18, k, 3) })), dials: list(10, (k) => text(10, k)), says: list(10, (k) => text(10, k, 1)), ends: list(10, (k) => [ex.ph_dial_end(k, 0), ex.ph_dial_end(k, 1)]), lanes: list(11, (k) => text(0, k)) };
+    takes: takes.map((k) => text(5, k)), states: list(5, (k) => ({ name: text(6, k), say: text(6, k, 1), mode: ex.ph_state_of(k, 0), moves: ex.ph_state_of(k, 1) })), events: list(6, (k) => text(7, k)), modes: list(7, (k) => text(8, k)), hues: list(7, (k) => css(ex.ph_hue(k))),
+    holds: list(8, (k) => text(9, k)), holdSays: list(8, (k) => text(9, k, 1)), bigs: takes.map((k) => ({ name: text(18, k), lo: text(18, k, 1), hi: text(18, k, 2), say: text(18, k, 3) })), dials: list(10, (k) => text(10, k)), says: list(10, (k) => text(10, k, 1)), ends: list(10, (k) => [ex.ph_dial_end(k, 0), ex.ph_dial_end(k, 1)]), lanes: list(11, (k) => text(0, k)) };
 }
 const wasm = fetch(`app.wasm?b=${BUILD}`).then((r) => { if (!r.ok) throw new Error("app.wasm " + r.status); return r.arrayBuffer(); }).then((b) => WebAssembly.compile(b));
 wasm.then((mod) => {
   if (kept.store) offer("Pick up where you left off", true);
   own = boot(mod, bytes(kept.store)); own.ex.ph_fresh(); own.ex.web_render(128); learn();
-  const { ex, text } = own, look = () => { st = new Float32Array(ex.memory.buffer, ex.ph_state(), ex.ph_state_n()).slice(); names = [0, 1, 2, 3].map((k) => text(15, k)); fields = Array.from({ length: 20 }, (_, k) => [12, 13, 14].map((q) => text(q, k))); };
+  const { ex, text } = own, look = () => { st = new Float32Array(ex.memory.buffer, ex.ph_state(), ex.ph_state_n()).slice(); names = [0, 1, 2, 3].map((k) => text(15, k)); says = kit.lanes.map((_, l) => [text(19, l, 0), text(19, l, 1)]); fields = Array.from({ length: kit.fields }, (_, k) => [12, 13, 14].map((q) => text(q, k))); };
   look(); build(); write(); measure();
   (function early() { if (playing) return; for (let k = 0; k < 6; k++) ex.web_render(128); look(); write(); requestAnimationFrame(early); })();
 }).catch((e) => { console.error(e); $("start").querySelector("span").textContent = "It didn't load. Check the connection and open it again."; });
@@ -778,7 +803,7 @@ async function begins() {
       node.port.onmessage = ({ data: d }) => {
         told = performance.now();
         if (d.over) { arrived(d.before); return; }
-        st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.tapes) tapes = d.tapes;
+        st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.tapes) tapes = d.tapes; if (d.board) says = d.board;
         loose();
         if (d.store && !moving) { kept.store = b64(d.store); clean = false; keep(); }
         if (!document.hidden) write();

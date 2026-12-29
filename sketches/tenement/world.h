@@ -212,7 +212,7 @@ static void board_row(int l, int32_t y, int32_t tall, int32_t wide, int picked)
         char c[2] = { i < n ? s[i] : ' ', 0 };
         int turning = since(was[l].at) < 90 + 45 * i, on = at == i && !plain;
         x = x0 + cw * i;
-        gone = (float)i >= here * (float)n + 0.01f;
+        gone = (float)i >= here * (float)n - 0.01f;
         if (turning || (i < n && !gone && here < 0.99f && (float)i > here * (float)n - 1.6f))
             c[0] = (char)('A' + (int)(25.9f * by_chance(i + 16 * l, (int)(plat_ms() / 55u))));
         else if (gone)
