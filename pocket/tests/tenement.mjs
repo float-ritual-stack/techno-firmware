@@ -42,7 +42,11 @@ const where = () => text("#state span");
 let s = await S();
 const opened = Math.round(s[48]);
 check(await where() === "Roams", `it opens in Generative, moving by itself (${await where()})`);
-{ await page.tap("#cells button:nth-child(2)"); await wait(200); const a = await S(); await page.tap("#cells button:nth-child(2)"); await wait(200); const b = await S(); check(a[4] === 2 && b[4] === 0, "a tap on a sound: off, and back"); }
+{ // a tap on a sound: out for now; again while the note is up: off; and a tap brings it back from either
+  const tap = async () => { await page.tap("#cells button:nth-child(2)"); await wait(250); const s = await S(), says = (await text("#cells button:nth-child(2)")).match(/out for now|off/i); return `${s[4]} ${L(s, 1, 35)} ${says ? says[0].toLowerCase() : "on"}`; };
+  const one = await tap(); await shot("0-out-for-now"); const two = await tap(); await shot("0-off"); const three = await tap();
+  check(one === "0 2 out for now" && /^2 .* off$/.test(two) && three === "0 0 on", `a tap: out for now; again: off; again: back (${[one, two, three].join(", ")})`);
+  const four = await tap(); await wait(3200); const five = await tap(); check(four === one && five === "0 0 on", `a tap once the note has gone brings it back (${five})`); await wait(3000); }
 { await touch("touchStart", [await at("#cells button:nth-child(5)")]); await wait(600); await touch("touchEnd", []); await wait(200); const a = await S(), seenIt = await text("#solo"); await page.tap("#cells button:nth-child(2)"); await wait(200); const b = await S(); check(a[5] === 5 && /metal/i.test(seenIt) && b[5] === 0 && b[4] === 0, `press and stay: solo, and it stays (${seenIt}); a tap: all back, none of them off`); }
 { await drag("#gen .dial:nth-child(1)", [.5, .5], [.95, .5]); const b = await S(); check(b[26] > s[26] + 20, `LEAN by a drag (${s[26]} to ${b[26]})`); }
 { await drag("#gen .dial:nth-child(4)", [.3, .5], [.95, .5]); const b = await S(), t = await page.textContent("#gen .dial:nth-child(4) b"); check(b[29] === 2 && t === "Anywhere", `where new sounds come from, by a drag (${t})`); await shot("from"); await drag("#gen .dial:nth-child(4)", [.95, .5], [.45, .5]); check((await S())[29] === 1, "and back to this scene"); }
@@ -60,7 +64,7 @@ check(await where() === "Roams", `it opens in Generative, moving by itself (${aw
 let starts = (await S()).slice(48, 52).map(Math.round);
 for (let k = 0; k < 4; k++) { const a = await S(); await drag(`#tab .band:nth-child(${k + 2})`, [.5, .5], [k & 1 ? .2 : .8, .5]); const b = await S(); check(Math.abs(b[18 + k] - a[18 + k]) > 15, `big dial ${k + 1} (${Math.round(a[18 + k])} to ${Math.round(b[18 + k])})`); }
 await shot("2-coffee-table");
-{ const p = await at("#tab .band:nth-child(2)"); for (let k = 0; k < 2; k++) { await touch("touchStart", [p]); await wait(40); await touch("touchEnd", []); await wait(80); } await wait(400); check(Math.abs((await S())[48] - starts[0]) < 1, `two taps: back where it starts (${starts[0]})`); }
+{ const p = await at("#tab .band:nth-child(2)"); for (let k = 0; k < 2; k++) { await touch("touchStart", [p]); await wait(40); await touch("touchEnd", []); await wait(80); } await wait(400); check(Math.abs((await S())[48] - opened) < 1, `two taps: back where it starts (${opened})`); }
 { const a = await S(); await drag("#grip", [.7, .7], [.4, .3]); const b = await S(), went = [0, 1, 2, 3].filter((k) => Math.abs(b[48 + k] - a[48 + k]) > 10); check(went.length === 2, `a finger on the place itself turns two of them (${went.map((k) => k + 1).join(" and ")})`); }
 { const names = new Set(), looks = new Set(), first = (await S())[8] >> 2;
   for (let s = 0; s < 9; s++) {
@@ -87,8 +91,8 @@ await shot("2-coffee-table");
   await mode(0); await there(); await shot("10-board");
   const row = (l) => page.locator(`#cells button:nth-child(${l + 1})`).textContent(), one = await row(1);
   check(await page.locator("#cells.board").count() === 1 && /BPM/.test(await row(0)) && /^[A-Z ]+, (ON TIME|LATE \d+|FAR OFF)$/.test(one), `the board: ${await row(0)}; ${one}`);
-  await page.tap("#cells button:nth-child(2)"); await wait(150); const going = await row(1); for (let k = 0; k < 24 && !/LEFT/.test(await row(1)); k++) await wait(400); const went = await row(1), a = await S(); await page.tap("#cells button:nth-child(2)"); await wait(2600); const b = await S();
-  check(/LEAVING/.test(going) && /LEFT/.test(went) && a[4] === 2 && L(a, 1, 42) < .05 && b[4] === 0 && L(b, 1, 42) > .9, `a tap on a train: it leaves its row (${going}; ${went}), and another brings it back (${await row(1)})`);
+  await page.tap("#cells button:nth-child(2)"); await wait(150); const going = await row(1); for (let k = 0; k < 24 && !/NOT YET/.test(await row(1)); k++) await wait(400); const went = await row(1), a = await S(); await page.tap("#cells button:nth-child(2)"); await wait(2600); const b = await S();
+  check(/LEAVING/.test(going) && /NOT YET/.test(went) && a[4] === 0 && L(a, 1, 35) === 2 && L(a, 1, 42) < .05 && b[4] === 0 && L(b, 1, 42) > .9, `a tap on a train: it leaves its row, for now (${going}; ${went}), and another brings it back (${await row(1)})`);
   await mode(1); await shot("10-board-table"); { const p = await S(); await drag("#grip", [.3, .7], [.6, .4]); const q = await S(), n = [0, 1, 2, 3].filter((k) => Math.abs(q[48 + k] - p[48 + k]) > 10); check(n.join() === "0,1", `a finger over the board: TRAFFIC and DELAYS (${n})`); }
   await mode(2); await page.tap("#lanes button:nth-child(2)"); await wait(300);
   const dials = await page.locator("#panel .dial").count(), c = await S(); check(dials === 4 && await page.isVisible("#secs button:nth-child(5)"), "Noodle: a train has a tab of its own, with four dials"); await shot("10-train");
