@@ -74,9 +74,12 @@ const K = /*TABLES*/null, WASM = "WASM_BASE64";
 const bytes = Uint8Array.from(atob(WASM), c => c.charCodeAt(0)), $ = id => document.getElementById(id);
 const el = (t, p = {}, ...k) => { const e = Object.assign(document.createElement(t), p); e.append(...k); return e; };
 const first = l => K.cuts.findIndex(c => c.lane === l), color = c => `rgb(${c.rgb})`;
+/* a cut that is at home in any lane (KL_N, DEPARTURES' two) goes into VOICE here, and is struck by the names of stations */
+const ANY = K.lanes.length;
+for (const c of K.cuts) if ((c.any = c.lane === ANY)) c.lane = K.lanes.indexOf("VOICE");
 /* what a cut starts on: a pattern that suits it. What is held wants one that holds */
 const longs = new Set(["RUMBLE", "HUM", "STRINGS"]);
-const suits = c => K.phrases.findIndex(p => p.lane === c.lane && (c.name === "REACH" ? p.name === "REACHING" : (longs.has(K.voices[c.voice].name) || c.name === "THE AC") === p.grid.includes("-")));
+const suits = c => K.phrases.findIndex(p => c.any ? p.lane === ANY : p.lane === c.lane && (c.name === "REACH" ? p.name === "REACHING" : (longs.has(K.voices[c.voice].name) || c.name === "THE AC") === p.grid.includes("-")));
 const lane = K.lanes.map((n, l) => ({ cut: -1, v: [], phrase: K.phrases.findIndex(p => p.lane === l), turn: 0, loop: 0, trim: 0 }));
 let hand = 0, node = null, ctx = null, lev = K.lanes.map(() => 0), at = 0, starting = null;
 const cards = [];
@@ -131,7 +134,7 @@ function slider(label, lo, hi, v, say, fmt, set) {
 function code() {
   const q = lane[hand], p = $("code"); if (!p || q.cut < 0) return;
   const c = K.cuts[q.cut];
-  p.textContent = `{ "${c.name}", "${c.from}", KV_${K.voices[c.voice].name}, KL_${K.lanes[c.lane]}, …, { ${q.v.join(", ")} } }`;
+  p.textContent = `{ "${c.name}", "${c.from}", KV_${K.voices[c.voice].name}, KL_${c.any ? "N" : K.lanes[c.lane]}, …, { ${q.v.join(", ")} } }`;
 }
 function show() {
   cards.forEach((b, i) => b.setAttribute("aria-pressed", lane[K.cuts[i].lane].cut === i));
@@ -142,7 +145,7 @@ function show() {
   const q = lane[hand], h = $("hand");
   if (q.cut < 0) return h.replaceChildren(el("p", { className: "soft", textContent: "Nothing in this lane. Press a card: it goes in on its next hit, and pressing it again takes it out." }));
   const c = K.cuts[q.cut], v = K.voices[c.voice], sel = el("select", { ariaLabel: "Pattern", onchange() { q.phrase = +sel.value; sendLane(hand); show(); } });
-  K.phrases.forEach((p, i) => p.lane === hand && sel.append(el("option", { value: i, textContent: p.name, selected: i === q.phrase })));
+  K.phrases.forEach((p, i) => (p.lane === hand || (c.any && p.lane === ANY)) && sel.append(el("option", { value: i, textContent: p.name, selected: i === q.phrase })));
   const resend = () => send(["phrase", hand, q.phrase, q.turn, q.loop, q.trim / 100]);
   h.replaceChildren(el("h2", { textContent: c.name }), el("p", { className: "soft", textContent: `${v.name}, as in ${c.from}` }),
     ...v.prop.map((p, i) => slider(p[0], p[2], p[3], q.v[i], p[5], x => text(p, x), x => { q.v[i] = x; send(["prop", hand, i, x]); })),
