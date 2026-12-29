@@ -55,7 +55,7 @@ static int kv_throat_run(void *s, const float *v, const k_env *e, float *l, floa
     q->t += tick;
     bend = 1.0f + (1.0f - three) * (0.06f - 0.22f * (q->t < 0.8f ? q->t : 0.8f)) + 0.012f * p_sin((uint32_t)(q->t * 5.3f * 65536.0f) << 16);
     inc[0] = p_hz(q->hz * bend);
-    inc[1] = p_hz(q->hz * bend * (1.0f + 0.002f * apart));   /* (a breath apart. At six times this their overtones beat four to fourteen times a second, a flutter somewhere near the 16ths) */
+    inc[1] = p_hz(q->hz * bend * (1.0f + 0.012f * apart));
     inc[2] = p_hz(q->hz * bend * 1.4983f);
     p_svf_set(&q->ka, p_clamp(q->f[0], 80.0f, 6000.0f), 6.0f);
     p_svf_set(&q->kb, p_clamp(q->f[1], 80.0f, 8000.0f), 9.0f);
