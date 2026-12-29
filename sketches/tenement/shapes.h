@@ -24,7 +24,7 @@ static void hoop(float cx, float cy, float r, float flat, float slant, float wob
     end = end > go_.rows ? go_.rows : end;
     for (; j <= end; j += 2) {
         float d, x1, x0, a;
-        if (broken((float)j))
+        if (broken((float)j - cy))        /* (from its middle: the screen is drawn in two halves) */
             continue;
         y = ((float)j - cy) / flat;
         d = y < 0.0f ? -y : y;

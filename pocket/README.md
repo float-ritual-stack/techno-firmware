@@ -110,7 +110,7 @@ flashy"). In a scene each thing belongs to a sound, and that sound's dials work 
 | Length, level | How far it reaches; its size and how strong it is |
 | LFO | Depth breaks its lines into dashes, rate is how fast those go along, shape which dashes. At depth 0 they are whole |
 | Envelope | Attack and fade: its light comes up and goes as slowly. Hold and fade: outlines a hit leaves round it |
-| Start (pattern) | Turns it |
+| Start (pattern) | Turns a sound's own picture (a scene's things stay upright) |
 | The rest of its voice | Its form, sound by sound (`figures.js`): the throat's tilt and lean, how fine the cloth is, where it fills from and with what, which way VOICE's rings face and how their arms wind, the cage's belts, the wind's dots |
 | Room, echo, lid, ring | The whole scene (`round_` in `index.html`): what it leaves behind it, how that drifts off, the dark that comes down from the top, the line at its edge |
 | The mixer's weight | Every line in a scene |

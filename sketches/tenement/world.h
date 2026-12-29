@@ -430,8 +430,7 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
             for (i = 0; i < 4; i++) {
                 float qx = px[(i + 1) & 3], qy = py[(i + 1) & 3];
                 int j;
-                was[0] = cx + px[i] - tw * py[i];
-                was[1] = cy + py[i] + tw * px[i];
+                curve(was, 1, cx + px[i] - tw * py[i], cy + py[i] + tw * px[i], 1, 0);   /* (each side counts from its own corner) */
                 for (j = 1; j <= 10; j++)   /* (in tenths, so that it can be broken) */
                     curve(was, 0, cx + px[i] + (qx - px[i]) * 0.1f * (float)j - tw * (py[i] + (qy - py[i]) * 0.1f * (float)j), cy + py[i] + (qy - py[i]) * 0.1f * (float)j + tw * (px[i] + (qx - px[i]) * 0.1f * (float)j), 1, of_scene(k & 1 ? B : A, a));
                 for (j = 1; j < 5; j++) {        /* its tiles, as far as the next landing */
