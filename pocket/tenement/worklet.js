@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: MPL-2.0
 // TENEMENT's firmware in an AudioWorklet, for the page beside it. The page's messages are calls to web.c's ph_* functions, made between two
-// quanta; what it draws from goes back some thirty times a second, the words and the loops' lines only when they have changed.
-const EVERY = 11;
+// quanta; what it draws from goes back some thirty times a second, the words and the open loop's rows only when they have changed.
+// The looper's own (loops.h's pg_* functions): a scene's loops are kept here while another scene plays, and so are the steps UNDO goes back.
+const EVERY = 11, STEPS = 16, WAIT = 5, CAUGHT = ["pg_grab", "pg_last", "pg_lift", "pg_copy"];
 class Pocket extends AudioWorkletProcessor {
-  constructor({ processorOptions: { module, store, fresh } }) {
+  constructor({ processorOptions: { module, store, fresh, sets, wait } }) {
     super();
+    this.q = 0; this.log = []; this.busy = this.wasBusy = 0;   // blocks of sound so far, and what was asked before which of them: a session (session.js)
     const stub = new Proxy({}, { get: () => () => 0 });
     const ex = this.ex = new WebAssembly.Instance(module, { wasi_snapshot_preview1: stub, env: stub }).exports;
     if (ex._initialize) ex._initialize();
@@ -16,28 +18,90 @@ class Pocket extends AudioWorkletProcessor {
     ex.web_master(2800);                                    // as loud as the FM-1 page starts: the two are to sound the same
     ex.web_boot();
     if (fresh) ex.ph_fresh();
-    this.wait = 0;
+    this.beat = 0;
+    [this.N, this.HEAD, this.LOOP, this.LOOPS, , , , this.ROW, this.PT] = Array.from({ length: 9 }, (_, k) => ex.pg_size(k));
+    this.setN = ex.pg_kept_n(); this.back = []; this.saveIn = 0; this.lines = 0;
+    this.shelf(sets);
     this.anew();
+    this.scene = ex.pg_scene();
+    this.lay(wait);
     this.keep = false;
     this.turn = null;                                       // another state to go over to, when what plays has faded out
     this.port.onmessage = ({ data }) => {
+      this.log.push([this.q, data]);
       for (const [f, ...a] of data) {
+        if (f === "note") continue;                          // (for the session only: where on the page they are)
         if (f === "keep") this.keep = true;
-        else if (f === "over") { ex.ph_do(a[2], 0, 1); this.turn = { in: 45, store: a[0], keep: a[1], fresh: a[3] }; }
+        else if (this.loops(f, a)) { /* (the looper's) */ }
+        else if (f === "over") { ex.ph_do(a[2], 0, 1); this.turn = { in: 45, store: a[0], keep: a[1], fresh: a[3], wait: a[4] }; }
         else { ex[f](...a); if (f === "ph_mine") this.words = ""; }   // (it has a name now, though none of its values moved)
       }
     };
   }
-  anew() { this.words = ""; this.tapes = ""; this.board = ""; }
+  anew() { this.words = ""; this.board = ""; this.rev = -1; }
+  /* the loops of every scene, as bytes: the one that plays has its own in the engine, the rest are here */
+  shelf(sets) { this.sets = new Map(); for (const [s, b] of Object.entries(sets ?? {})) if (b.length === this.setN) this.sets.set(+s, b); }
+  bytes() { return new Uint8Array(this.ex.memory.buffer); }
+  put(b) { this.bytes().set(b ?? new Uint8Array(this.setN), this.ex.pg_kept()); this.ex.pg_back(0); this.rev = -1; }
+  take() { const p = this.ex.pg_kept(); return this.bytes().slice(p, p + this.setN); }
+  lay(wait) { this.put(this.sets.get(this.scene)); this.back = []; this.ex.pg_set(WAIT, wait ? 1 : 0); }
+  numbers() { return new Float32Array(this.ex.memory.buffer, this.ex.pg_state(), this.N); }
+  moves() { this.ex.pg_state(); const s = this.numbers(), at = this.HEAD + this.LOOP * this.LOOPS; return Array.from({ length: 25 }, (_, f) => Math.round(127 * s[at + 5 * f + 4])); }   // how far the loops have each dial of the sound in hand
+  any() { const s = this.numbers(); for (let i = 0; i < this.LOOPS; i++) if (s[this.HEAD + this.LOOP * i + 6]) return true; return false; }
+  same(a) {                                                 // the loops, not which one is open or how the dials stand
+    const b = this.take(), from = this.ex.pg_kept_at(1), at = this.ex.pg_kept_at(0);
+    for (let i = at; i < at + 3; i++) if (a[i] !== b[i]) return false;
+    for (let i = from; i < b.length; i++) if (a[i] !== b[i]) return false;
+    return true;
+  }
+  mark() { if (!this.back.length || !this.same(this.back.at(-1))) { this.back.push(this.take()); if (this.back.length > STEPS) this.back.shift(); } }   // (before a gesture)
+  loops(f, a) {                                             // a message about them? true, and it is done
+    if (f === "mark") this.mark();
+    else if (f === "undo") {
+      while (this.back.length && this.same(this.back.at(-1))) this.back.pop();
+      const b = this.back.pop(), wait = this.numbers()[11];
+      if (b) { this.put(b); this.ex.pg_set(WAIT, wait); }
+      this.port.postMessage({ undone: !!b });
+    } else if (f === "sets") { this.shelf(a[0]); this.lay(a[1]); }   // (all of them at once: none, or the ones from before)
+    else if (CAUGHT.includes(f)) this.port.postMessage({ did: f, got: this.ex[f](...a) });
+    else if (f.startsWith("pg_")) this.ex[f](...a);
+    else return false;
+    this.saveIn = 25;
+    return true;
+  }
+  moved() {                                                 // another scene has landed: its own loops come, the others stay where they were made
+    const to = this.ex.pg_scene();
+    if (to === this.scene) return;
+    const wait = this.numbers()[11], b = this.any() ? this.take() : null;
+    if (b) this.sets.set(this.scene, b); else this.sets.delete(this.scene);
+    this.port.postMessage({ set: b, scene: this.scene, wait });
+    this.scene = to; this.lay(wait);
+  }
+  told(m) {                                                 // what the page draws the looper from
+    const { ex } = this;
+    this.moved();
+    const lp = m.lp = this.numbers().slice(), rev = `${ex.pg_rev()},${lp[5]},${lp[2]}`;
+    m.steps = this.back.length;
+    if (rev !== this.rev && ++this.lines >= 3) {            // the rows of the loop that is open
+      this.lines = 0; this.rev = rev; this.saveIn ||= 40;
+      const n = ex.pg_rows_n(), r = new Int32Array(ex.memory.buffer, ex.pg_rows(), n * this.ROW), rows = [], taps = [], points = this.PT * lp[this.HEAD + this.LOOP * lp[5] + 1];
+      for (let i = 0; i < n; i++) (r[i * this.ROW] ? taps : rows).push(r.slice(i * this.ROW, (i + 1) * this.ROW));
+      m.rows = rows.map((q) => ({ id: q[1], lane: q[2], f: q[3], lock: q[4], smooth: q[5], rest: q[6], amount: q[7], shift: q[8], asleep: q[9], now: q[10], name: this.text(23, q[1], 0),
+        line: q[2] === 7 ? null : new Int8Array(ex.memory.buffer, ex.pg_line(q[1]), points).slice(),
+        taps: taps.filter((t) => t[2] === q[1]).map((t) => ({ id: t[1], a: t[3], n: t[4], v: t[5] })) }));
+    }
+    if (this.saveIn && !--this.saveIn) { m.set = this.any() ? this.take() : null; m.scene = this.scene; m.wait = lp[11]; }
+  }
   text(...a) {
     const p = this.ex.ph_text(...a), b = new Uint8Array(this.ex.memory.buffer);
     let s = "";
     for (let i = p; b[i]; i++) s += String.fromCharCode(b[i]);
     return s;
   }
-  over({ store, keep, fresh }) {                                   // what was goes back to the page (if it wants it), what is asked for comes: the store given, or a clean start with what is kept
+  over({ store, keep, fresh, wait }) {                                   // what was goes back to the page (if it wants it), what is asked for comes: the store given, or a clean start with what is kept
     const ex = this.ex, bytes = () => new Uint8Array(ex.memory.buffer);
     let before = null;
+    this.moved(); if (this.any()) this.sets.set(this.scene, this.take()); else this.sets.delete(this.scene);   // the loops stay, whatever comes
     if (keep && ex.ph_keep()) { const p = ex.web_store(0); before = bytes().slice(p, p + ex.web_store_len(0)); }
     if (fresh) ex.ph_fresh();
     else {
@@ -45,24 +109,24 @@ class Pocket extends AudioWorkletProcessor {
       ex.web_store_set_len(0, store ? store.length : 0);
       ex.ph_again();
     }
-    this.anew();
+    this.anew(); this.scene = ex.pg_scene(); this.lay(wait);
     this.port.postMessage({ before, over: true });
     this.keep = true;                                       // and what is here now is what is kept
   }
   tell() {
     const { ex, FIELDS, ABOUT, EACH } = this, f = (p, n) => new Float32Array(ex.memory.buffer, p, n).slice(), m = { st: f(ex.ph_state(), ex.ph_state_n()) }, s = m.st;
-    const fields = s.subarray(s.length - 48 - 3 * FIELDS, s.length - 48), words = [s[2], s[ABOUT + EACH * s[2]], s[37], s[39], s[41], s[43], s[45], ...fields].join();
+    const fields = s.subarray(s.length - 48 - 3 * FIELDS, s.length - 48), words = [s[2], s[ABOUT + EACH * s[2]], s[37], s[39], s[41], s[43], s[45], ...fields, ...this.moves()].join();
     if (words !== this.words) {
       this.words = words;
       m.names = [0, 1, 2, 3].map((k) => this.text(15, k, 0));
       m.fields = Array.from({ length: FIELDS }, (_, k) => [this.text(12, k, 0), this.text(13, k, 0), this.text(14, k, 0)]);
     }
-    const tapes = `${s[11]},${s[47]},${Array.from({ length: 2 }, (_, p) => f(ex.ph_tape(p), 6))}`;
-    if (tapes !== this.tapes) { this.tapes = tapes; m.tapes = [0, 1].map((p) => (s[11] >> 2 * p & 3 ? f(ex.ph_tape(p), 2 * ex.ph_count(15)) : null)); }
     if (s[8] >> 2 === this.station) {                       // what the station's board says
       const board = [0, 1, 2, 3, 4, 5].map((l) => [this.text(19, l, 0), this.text(19, l, 1)]);
       if (board.join() !== this.board) { this.board = board.join(); m.board = board; }
     }
+    this.told(m);
+    m.q = this.q; if (this.log.length) { m.log = this.log; this.log = []; }
     if (this.keep && ex.ph_keep()) {
       this.keep = false;
       m.store = new Uint8Array(ex.memory.buffer, ex.web_store(0), ex.web_store_len(0)).slice();
@@ -70,12 +134,14 @@ class Pocket extends AudioWorkletProcessor {
     this.port.postMessage(m);
   }
   process(inputs, [out]) {
-    const n = out[0].length, ex = this.ex;
+    const n = out[0].length, ex = this.ex, from = Date.now();
     if (this.turn && !--this.turn.in) { const t = this.turn; this.turn = null; this.over(t); }
     ex.web_render(n);
     out[0].set(new Float32Array(ex.memory.buffer, ex.web_out_l(), n));
     if (out[1]) out[1].set(new Float32Array(ex.memory.buffer, ex.web_out_r(), n));
-    if (++this.wait >= EVERY) { this.wait = 0; this.tell(); }
+    if (++this.beat >= EVERY) { this.beat = 0; this.tell(); }
+    this.q++; this.busy += Date.now() - from;                // (a clock of whole ms: true enough over ten seconds)
+    if (this.q % 3445 === 0) { const b = Math.round(this.busy * sampleRate / (10 * n * 3445)); if (Math.abs(b - this.wasBusy) > 4) this.log.push([this.q, [["load", this.wasBusy = b]]]); this.busy = 0; }
     return true;
   }
 }

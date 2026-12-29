@@ -6,6 +6,7 @@ const EVERY = 11, STEPS = 16;
 class Hands extends AudioWorkletProcessor {
   constructor({ processorOptions: { module, sets, scene, still } }) {
     super();
+    this.q = 0; this.log = [];                               // blocks of sound so far, and what was asked before which of them: a session (session.js)
     const ex = this.ex = new WebAssembly.Instance(module, {}).exports;
     this.lr = ex.pg_init(1);
     [this.N, this.HEAD, this.LOOP, this.LOOPS, this.DIAL, this.FIELDS, this.LAYERS, this.ROW] = Array.from({ length: 8 }, (_, k) => ex.pg_count(k));
@@ -18,7 +19,7 @@ class Hands extends AudioWorkletProcessor {
     if (still !== false) ex.pg_do(this.STAY, still ? 1 : 0, 0);
     this.back = [];
     this.wait = 0; this.lines = 0; this.rev = -1; this.words = ""; this.saveIn = 0; this.saved = -1; this.gain = 0; this.want = 1;
-    this.port.onmessage = ({ data }) => { for (const m of data) this.call(m); };
+    this.port.onmessage = ({ data }) => { this.log.push([this.q, data]); for (const m of data) if (m[0] !== "note") this.call(m); };
   }
   bytes() { return new Uint8Array(this.ex.memory.buffer); }
   put(b) { this.bytes().set(b, this.ex.pg_kept()); }
@@ -82,6 +83,7 @@ class Hands extends AudioWorkletProcessor {
       m.open = st[5];
     }
     if (this.saveIn && !--this.saveIn) { m.store = this.take(); m.scene = this.scene; m.still = !!st[12]; }
+    m.q = this.q; if (this.log.length) { m.log = this.log; this.log = []; }
     this.port.postMessage(m);
   }
   process(_, [out]) {
@@ -93,6 +95,7 @@ class Hands extends AudioWorkletProcessor {
       out[0][i] = a[2 * i] * this.gain; r[i] = a[2 * i + 1] * this.gain;
     }
     if (++this.wait >= EVERY) { this.wait = 0; this.tell(); }
+    this.q++;
     return true;
   }
 }

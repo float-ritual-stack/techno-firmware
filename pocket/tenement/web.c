@@ -4,18 +4,19 @@
  * The page calls between two quanta, on the thread the app runs on: it may go to the core directly. Which mode it is in, and what every
  * press does to that, is the firmware's own table (modes.h): the page asks for an event and draws the state that comes of it. */
 #define PH_EXPORT __attribute__((used, visibility("default")))
+#define OUT(n) PH_EXPORT n
+#define LOOPS_CORE core
+#include "loops.h"                       /* the looper for the hands (TN_HANDS): pg_* */
 
 #define ABOUT (60 + F_N)                 /* numbers about all of it (the last of them: the fields as they are heard), */
 #define EACH 57                          /* then these many a sound (the page's L names them; the page and its worklet ask for all three, ph_count), */
 #define FIELDS (3 * F_N)                 /* then the picked sound's fields: where each is, its lowest and its highest, */
 #define PH_N (ABOUT + KL_N * EACH + FIELDS + 3 * TN_WAS)   /* and the diary, newest first: from, event, to */
-#define TAPE_POINTS 160
-static struct { float st[PH_N], tape[2 * TAPE_POINTS]; char text[96]; } ph;
+static struct { float st[PH_N]; char text[96]; } ph;
 static const uint8_t SECTION[5] = { PG_VOICE, PG_ENV, PG_LFO, PG_SEQ, PG_GEN };   /* the page's sections, as the app's pages */
 
 PH_EXPORT void ph_do(int what, int a, int b)          /* core.h's orders */
 {
-    core.reel_in = 10;                   /* a pad's dot takes a third of a second to come to the finger: 10 points, which are no part of the loop */
     if (what >= 0 && what < O_N)
         tn_do(&core, what, a, b);
 }
@@ -23,8 +24,14 @@ PH_EXPORT void ph_do(int what, int a, int b)          /* core.h's orders */
 /* PRESET (kind 1) and ALGO (0) on a page about one sound, a detent on or back: the app's own wheels */
 PH_EXPORT void ph_wheel(int section, int kind, int by)
 {
+    tn_sound *s = &core.hand.s[core.picked], was, now;
     ui.page = SECTION[within(section, 0, 3)];
-    wheel(kind != 0, by < 0 ? -1 : 1);
+    if (core.hands.rec) {                /* the next one is the one after what is heard, which the loop may have put there */
+        hd_heard(&core, core.picked, &now);
+        was = *s; *s = now;
+    }
+    wheel(kind != 0, by < 0 ? -1 : 1);   /* (it only asks: the core does it later) */
+    if (core.hands.rec) *s = was;
 }
 
 /* SAVE: on a section, what the sound in hand has there becomes a preset of yours; section 4: the take, in the place of the one it came from */
@@ -60,7 +67,7 @@ PH_EXPORT void ph_fresh(void)
 /* what never changes, for the page to ask once */
 PH_EXPORT int ph_count(int what)
 {
-    static const int16_t N[] = { K_CUTS, KV_N, K_PHRASES, TN_SCENES, TN_TAKES, ST_N, EV_N, M_N, TN_HOLDS, F_N, P_ALL, KL_N, TN_WAS, ABOUT, EACH, TAPE_POINTS, TN_STATION };
+    static const int16_t N[] = { K_CUTS, KV_N, K_PHRASES, TN_SCENES, TN_TAKES, ST_N, EV_N, M_N, TN_HOLDS, F_N, P_ALL, KL_N, TN_WAS, ABOUT, EACH, 0, TN_STATION };
     return what >= 0 && what < (int)(sizeof N / sizeof N[0]) ? N[what] : 0;
 }
 PH_EXPORT int ph_engine(int cut) { return K_CUT[cut].voice; }
@@ -75,7 +82,21 @@ PH_EXPORT int ph_role(int engine, int to) { return tn_role(engine, to); }   /* t
 PH_EXPORT int ph_dial_end(int p, int hi) { return hi ? SK_PAR[p].hi : SK_PAR[p].lo; }
 
 /* words, the firmware's own. The first dozen never change; from 12 on they are about the sound in hand */
+static const char *text_of(int kind, int a, int b);
+/* the values and the presets of the sound in hand are said as they are heard: a loop may have them */
 PH_EXPORT const char *ph_text(int kind, int a, int b)
+{
+    tn_sound *s = &core.hand.s[core.picked], was, now;
+    const char *t;
+    if (kind != 13 && kind != 15)
+        return text_of(kind, a, b);
+    hd_heard(&core, core.picked, &now);
+    was = *s; *s = now;
+    t = text_of(kind, a, b);
+    *s = was;
+    return t;
+}
+static const char *text_of(int kind, int a, int b)
 {
     char *t = ph.text;
     const char *s = 0;
@@ -102,28 +123,13 @@ PH_EXPORT const char *ph_text(int kind, int a, int b)
     case 17: s = voice_name(t, a); break;
     case 21: s = b ? TN_REACT[a].say : TN_REACT[a].name; break;   /* (a: scene) */
     case 16: put_value(t, a, b); break;  /* a dial of all of it, at b */
+    case 23: s = loop_layer(a); break;   /* what a layer of a loop moves */
     case 22: put_unit(t, tn_turn_stays(a), 0, "BARS"); break;   /* how long TWO MINDS stays, with LINGER at a */
     default: break;
     }
     if (s && s != t)
         *put_s(t, s) = 0;
     return t;
-}
-
-/* what a dial of the four goes round, as it stands: 0..1, and how many bars it lasts at the speed it goes. 0: it doesn't */
-PH_EXPORT const float *ph_tape(int pad)
-{
-    int k, i;
-    for (i = 0; i < 2; i++) {
-        int d = 2 * (pad & 1) + i, n = core.tape_n[d], on = core.looped >> d & 1;
-        for (k = 0; k < TAPE_POINTS; k++) {
-            float at = n > 1 ? (float)(k * (n - 1)) / (float)(TAPE_POINTS - 1) : 0.0f, v;
-            int j = (int)at;
-            v = on ? k_mix((float)core.tape[d][j], (float)core.tape[d][j + 1 < n ? j + 1 : j], at - (float)j) + core.tape_off[d] : (float)core.p[d];
-            ph.tape[2 * k + i] = 0.01f * p_clamp(v, 0.0f, 100.0f);
-        }
-    }
-    return ph.tape;
 }
 
 /* the bar that plays now, as it is played and not as it is written: 16 places, 0 nothing, 1 soft, 2 a hit, 3 loud */

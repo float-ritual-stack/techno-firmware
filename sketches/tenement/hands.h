@@ -987,6 +987,46 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
     h->held = held;
 }
 
+/* a dial that is put somewhere at once (a preset flipped, another thing for the LFO to move) while REC is lit: from here to the loop's end it stands there,
+ * over what the loop did with it until now. The dial itself stays where it stood, as it does under a hand */
+static void hd_stamp(sk_core *c, int l, int f, float v)
+{
+    hd_state *h = &c->hands;
+    const int cur = h->s.cur, n = hd_len(&h->s.loop[cur]);
+    float lo, hi, at, x;
+    int i, p, y;
+    hd_adopt(c, l);
+    hd_ends(c, l, f, &lo, &hi, &at);
+    x = hd_place(v, lo, hi) - hd_place(at, lo, hi);
+    for (i = 0; i < HD_LAYERS && h->s.loop[cur].kind != HL_ONCE; i++) {   /* (less what the other loops do already) */
+        const hd_layer *o = &h->s.layer[i];
+        if (o->on && o->lane == l && o->loop != cur && hd_sounds(c, o->loop) && !o->rest && h->s.loop[o->loop].kind != HL_ONCE && hd_field(c, o) == f) x -= h->is[i];
+    }
+    y = hd_find(c, cur, l, f);
+    if (y < 0 && (!hd_int(x) || (y = hd_new(c, cur, l, f)) < 0)) return;
+    hd_bake(h, &h->s.layer[y]);
+    for (p = (int)h->play[cur].at; p < n; p++) hd_put(h, &h->s.layer[y], p, hd_int(x));
+    h->rev++;
+}
+static int hd_writes(const sk_core *c) { return c->hands.rec && !c->hands.erase; }
+static void hd_flip(sk_core *c, int l, const tn_sound *was, int from, int to)   /* a sound's dials from..to were just put elsewhere at once; was: before that */
+{
+    tn_sound *s = &c->hand.s[l], now;
+    int f;
+    tn_copy(&now, s, sizeof now);
+    if (hd_writes(c)) tn_copy(s, was, sizeof *s);
+    for (f = from; f <= to; f++) {
+        const float v = (float)tn_field(&now, f), w = (float)tn_field(was, f);
+        if (hd_writes(c)) hd_stamp(c, l, f, v);
+        else if (v != w) hd_note(&c->hands, l, f, voice_of(&now), w, v);   /* (CATCH HANDS knows of it) */
+    }
+}
+void hd_heard(const sk_core *c, int l, tn_sound *own)   /* a sound with what loops and hands do to it */
+{
+    const tn_sound *s = &c->hand.s[l];
+    if (hd_sound(c, l, s, own) == s) tn_copy(own, s, sizeof *own);
+}
+
 /* ---------------------------------------------------------------- kept --- */
 static void hd_init(sk_core *c)
 {
