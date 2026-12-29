@@ -136,7 +136,7 @@ static void bar_of(int lane, float *s)
         s[k] = 0.0f;
         if (l->cut < 0)
             continue;
-        k_read_in(&K_PHRASE[l->phrase], lane, &l->how, from + (uint32_t)k, &r);
+        k_lane_read(l, lane, from + (uint32_t)k, &r);
         s[k] = r.c == '.' ? 0.0f : r.c == 'o' ? 1.0f : r.c == 'X' ? 3.0f : 2.0f;
     }
 }
