@@ -1,12 +1,12 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* TENEMENT's coffee table: each scene is a place, and its four dials (dials.h) are things in it. The water rises, the thumb comes down, the
  * door opens. What plays is in it too: the kick, the dust, the voice each light or shake something. app.c includes this after its own line()
- * and ball(); the phone page has the same eight in pocket/tenement/worlds.js.
+ * and ball(); the phone page has the same nine in pocket/tenement/worlds.js.
  *   world(scene, v, y0, w, h): the four dials 0..1 as heard; the picture is w x h, its top at y0 of the canvas */
 #ifndef TN_WORLD_H
 #define TN_WORLD_H
 
-static const uint8_t ALSO[TN_SCENES][3] = { { 60, 150, 190 }, { 255, 70, 120 }, { 255, 206, 120 }, { 150, 110, 240 }, { 110, 130, 150 }, { 255, 90, 160 }, { 255, 120, 80 }, { 230, 150, 90 } };
+static const uint8_t ALSO[TN_SCENES][3] = { { 60, 150, 190 }, { 255, 70, 120 }, { 255, 206, 120 }, { 150, 110, 240 }, { 110, 130, 150 }, { 255, 90, 160 }, { 255, 120, 80 }, { 230, 150, 90 }, { 255, 150, 70 } };
 static uint16_t of_scene(const uint8_t *h, float a)   /* so much of a colour over the ground */
 {
     a = p_clamp(a, 0.0f, 1.0f);
@@ -187,6 +187,47 @@ static void bars_of(const float *v, float y0, float w, float h, float kick, floa
     }
 }
 
+/* DEPARTURES: a row of the board (board.h says what is on it), its cards turning over when the name does. y: its top; tall: 19 or 40 */
+static void board_row(int l, int32_t y, int32_t tall, int32_t wide, int picked)
+{
+    static struct { const char *is; uint32_t at; } was[KL_N];
+    const char *s = board_name(l), *q;
+    const felucca_font_t *f = tall > 30 ? &FONT_M : &FONT_B;
+    int32_t cw = tall > 30 ? 16 : 11, ch = tall > 30 ? 25 : 17, x0 = 9, x;
+    int i, n = 0, hit = 0, at = board_letter(l, &hit), gone, plain;
+    float here = board_here(l), near = 0.38f + 0.62f * core.near[l], lit = lit_of(l);
+    const k_cut *k = &K_CUT[tn_heard(&core, l)->cut];
+    char t[24];
+    if (was[l].is != s) {
+        was[l].is = s;
+        was[l].at = plat_ms();
+    }
+    while (n < BOARD_CELLS && s[n])
+        n++;
+    if (picked)
+        cv_rect(0, y, wide, tall - 1, RGB(58, 52, 70));
+    cv_rect(2, y + 1, 4, ch - 1, ink(k, picked ? 100 : 25 + (int)(75.0f * lit)));
+    plain = is_shut(l);
+    for (i = 0; i < BOARD_CELLS; i++) {
+        char c[2] = { i < n ? s[i] : ' ', 0 };
+        int turning = since(was[l].at) < 90 + 45 * i, on = at == i && !plain;
+        x = x0 + cw * i;
+        gone = (float)i >= here * (float)n + 0.01f;
+        if (turning || (i < n && !gone && here < 0.99f && (float)i > here * (float)n - 1.6f))
+            c[0] = (char)('A' + (int)(25.9f * by_chance(i + 16 * l, (int)(plat_ms() / 55u))));
+        else if (gone)
+            c[0] = ' ';
+        on = on && c[0] != ' ';
+        cv_rect(x, y + 1, cw - 1, ch - 1, on && hit ? ink(k, 45 + (int)(55.0f * lit)) : on ? RGB(66, 60, 66) : RGB(27, 25, 29));
+        if (c[0] != ' ')
+            cv_text(x + (cw - 1 - text_w(f, c)) / 2, y + (tall > 30 ? 1 : 1), f, c, on && hit ? RGB(12, 11, 14) : plain ? RIM : of_scene(TN_HUE[TN_STATION], near));
+        cv_rect(x, y + ch / 2 + 1, cw - 1, 1, RGB(15, 14, 17));   /* where the card is hinged */
+    }
+    q = board_says(t, l);
+    x = tall > 30 ? x0 : wide - 4 - text_w(&FONT_T, q);
+    cv_text(x, tall > 30 ? y + 26 : y + 3, &FONT_T, q, q[0] == 'O' && q[1] == 'N' ? RGB(150, 190, 120) : q[0] == 'L' && q[1] == 'E' ? RED : l ? WARN : SAND);
+}
+
 static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t high)
 {
     const uint8_t *A = TN_HUE[scene], *B = ALSO[scene];
@@ -335,6 +376,10 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
         }
         break;
     }
+    case TN_STATION:                     /* the board itself: TRAFFIC, DELAYS, PLATFORM and TANNOY are all to be read on it */
+        for (i = 0; i < KL_N; i++)
+            board_row(i, top + high * i / KL_N, high > 200 ? 40 : 19, wide, 0);
+        break;
     default: {                           /* looking down the stairwell: how far it DROPs, the LEAK into it, STEAM coming up, and the earth that BURYs it */
         float cx = w * 0.5f, cy = y0 + h * 0.54f, deep = 0.75f - 0.17f * v[2];
         n = 3 + (int)(9.0f * v[2]);
