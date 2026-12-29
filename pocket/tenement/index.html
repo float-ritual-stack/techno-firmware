@@ -62,7 +62,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #cells.board { grid-template: repeat(6, 1fr) / 1fr; } #cells.board button { border-right: 0; } #cells.board span { opacity: 0; }   /* DEPARTURES: a row a sound, drawn (board.js) */
 #cells .big { font-size: calc(14.5 * var(--u)); white-space: nowrap; } #cells .cap { font-size: calc(10.5 * var(--u)); min-height: 2.7em; }
 #gen .row + .row { margin: calc(6 * var(--u)) 0 calc(6 * var(--u)); } #tab .holds { flex: none; order: 9; padding-top: calc(6 * var(--u)); padding-bottom: calc(8 * var(--u)); } #tab .holds .key:not([aria-pressed=true]) { background: #08070ca0; }
-#gen .dials { grid-template-columns: repeat(3, 1fr); column-gap: calc(13 * var(--u)); padding-top: calc(8 * var(--u)); }
+#gen .dials { grid-template-columns: repeat(2, 1fr); column-gap: calc(13 * var(--u)); padding-top: calc(8 * var(--u)); }
 /* coffee table */
 #grip { flex: 1; min-height: 0; cursor: grab; } #grip:active { cursor: grabbing; }
 #tab .band { flex: none; height: calc(54 * var(--u)); position: relative; padding: calc(3 * var(--u)) calc(16 * var(--u)); cursor: ew-resize; display: flex; justify-content: space-between; overflow: hidden; text-shadow: 0 0 4px #08070c, 0 0 8px #08070c; }
@@ -298,7 +298,7 @@ function build() {
     const b = el("button", soft(kit.lanes[l]), { onclick: (e) => { if (!e.detail) pick(); } }); chips.push(b); $("lanes").append(b);
     hand(b, { down: (f) => { f.timer = setTimeout(() => { if (f.far < 14) { f.alone = true; if (l !== st[S.PICKED]) order(DO.PICK, l); solo(l, st[S.ALONE] !== l + 1); } }, 420); }, up: (f, lost) => { if (!f.alone && !lost && f.far < 14) pick(); } });
   }
-  $("gen").querySelector(".dials").append(...[0, 1, 2].map((k) => all(4 + k, () => st[S.WEATHER + k])));
+  $("gen").querySelector(".dials").append(...[0, 1, 2, 3].map((k) => all(4 + k, () => st[S.WEATHER + k], k === 3 ? "SOUNDS FROM" : undefined)));
   const grip = el("div", "", { id: "grip", className: "touch" }); $("tab").append(grip);
   hand(grip, {                                              // the place itself: across is one of its dials, up another (worlds.js)
     down: (f) => { f.s = st[S.NAME] >> 2; f.from = [0, 2].map((i) => st[S.SET + GRIP[f.s][i]]); f.v = []; },
