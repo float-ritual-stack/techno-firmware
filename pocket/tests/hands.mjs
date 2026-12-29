@@ -98,7 +98,15 @@ await page.tap("#about button:nth-child(5)");
 
 // hands caught without recording; under the rest
 await page.tap("#slots button:nth-child(8)"); await until((q) => q[4] === 7, 5000); s = await S(); check(s[4] === 7, "an empty one takes its turn");
-await page.tap("#lanes button:nth-child(3)"); await wait(150); await drag("#dials .dial:nth-child(3)", [.2, .5], [.8, .5], 900); await wait(200); await page.tap("#grab"); await wait(600); s = await S(); r = await R(); check(has(r, 1) && loop(s, 6), `catch hands (loop ${s[5] + 1}, ${r.length} rows)`);
+await page.tap("#lanes button:nth-child(3)"); await wait(150); await drag("#dials .dial:nth-child(3)", [.2, .5], [.8, .5], 900); await wait(200); 
+{ const text = (q) => page.evaluate((x) => document.querySelector(x).innerText.replace(/\s+/g, " "), q), i = (await S())[5], was = loop(await S(), 1);
+  await page.tap("#more"); await wait(150); check(await text("#grab") === "Catch hands last 8 bars" && loop(await S(), 1) === was, `+ is Catch hands' own (${await text("#grab")}), the open loop stays ${was}`);
+  for (let k = 0; k < 3; k++) await page.tap("#more"); await wait(150); check(await text("#grab") === "Catch hands last 16 bars", "and stops at 16"); await page.tap("#less"); await page.tap("#less"); await wait(150);
+  await page.tap("#slots button:nth-child(8)"); await wait(200); const e = !loop(await S(), 6); await about(1, "16"); await wait(150);
+  check(e && loop(await S(), 1) === 16 && await text("#slots button:nth-child(8)") === "8 16 bars" && await text("#about button:nth-child(1)") === "Loop 8 16 bars", `an empty loop's length by taps, and it says whose (${await text("#about button:nth-child(1)")}, ${await text("#slots button:nth-child(8)")})`);
+  const out = await page.evaluate(() => [...document.querySelectorAll("#play .key, #slots button, #about .key, #go .key")].filter((b) => b.scrollWidth > b.clientWidth || [...b.children].some((c) => c.scrollWidth > b.clientWidth)).map((b) => b.innerText)); check(!out.length, `every word fits its button ${out}`); await shot("bars");
+  await about(1, "4"); await page.tap(`#slots button:nth-child(${i + 1})`); await wait(200); }
+await page.tap("#grab"); await wait(600); s = await S(); r = await R(); check(has(r, 1) && loop(s, 6) && loop(s, 1) === 4, `catch hands (loop ${s[5] + 1}, ${r.length} rows)`);
 await about(3, "Under"); s = await S(); check(loop(s, 0) === 1, "under the rest"); await page.tap("#slots button:nth-child(1)"); await until((q) => q[4] === 0, 5000);
 s = await S(); check(s[4] === 0 && [...Array(8).keys()].filter((i) => loop(s, 9, i) && loop(s, 6, i)).length === 2, "two go round at once"); await shot("8-two");
 await about(4, "In order"); s = await S(); check(s[9] === 1, "in order"); check(await until((q) => q[4] !== 0, 12000), "and the next one comes by itself"); await about(4, "Stay");
