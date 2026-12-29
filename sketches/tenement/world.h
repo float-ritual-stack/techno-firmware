@@ -374,7 +374,6 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
             BAR(x - 0.5f * broad + lean * 6.0f + lean * 5.0f * (float)row, y - tall, broad, thick(2), of_scene(A, 0.95f - 0.4f * v[3]));
         }
         whose(KL_AIR);
-        whose(KL_AIR);
         for (i = 0; i < (int)(10.0f * v[3]); i++)   /* its own weather */
             BAR(w * 0.2f + w * 0.6f * by_chance(i, 1), y0 + h * 0.08f + (float)((int)(t * 40.0f + 90.0f * by_chance(i, 2)) % (int)(h * 0.4f)), 1, 6, of_scene(B, 0.6f));
         break;
