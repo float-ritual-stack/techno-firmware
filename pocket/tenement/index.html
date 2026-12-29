@@ -61,7 +61,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #cells button { position: relative; min-width: 0; padding: calc(8 * var(--u)) calc(6 * var(--u)) calc(6 * var(--u)) calc(10 * var(--u)); display: flex; flex-direction: column; justify-content: space-between; border-right: 1px solid var(--rim); border-bottom: 1px solid var(--rim); overflow: hidden; }
 #cells button:nth-child(3n) { border-right: 0; }
 #cells.board { grid-template: repeat(6, 1fr) / 1fr; } #cells.board button { border-right: 0; } #cells.board span { opacity: 0; }   /* DEPARTURES: a row a sound, drawn (board.js) */
-#cells .big { font-size: calc(14.5 * var(--u)); white-space: nowrap; } #cells .cap { font-size: calc(10.5 * var(--u)); min-height: 2.7em; }
+#cells .big { font-size: calc(14.5 * var(--u)); white-space: nowrap; } #cells .cap { font-size: calc(10.5 * var(--u)); min-height: 2.7em; } #cells .looped { color: var(--pale); }
 #gen .row + .row { margin: calc(6 * var(--u)) 0 calc(6 * var(--u)); } #tab .holds { flex: none; order: 9; padding-top: calc(6 * var(--u)); padding-bottom: calc(8 * var(--u)); } #tab .holds .key:not([aria-pressed=true]) { background: #08070ca0; }
 #gen .dials { grid-template-columns: repeat(2, 1fr); column-gap: calc(13 * var(--u)); padding-top: calc(8 * var(--u)); }
 /* coffee table */
@@ -207,7 +207,7 @@ const el = (tag, text = "", props = {}) => Object.assign(document.createElement(
 const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, THROW: 22, STAY: 23, BACK: 24, AGAIN: 25, OUT: 28 };
 const EV = { GEN: 1 }, GEN = 0, TAB = 1, NOO = 2, PER = 3;
 const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46, SET: 48, TIME_NOW: 52, FIELD_NOW: 60 };
-const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, FROM: 34, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39, AT: 40, HIT: 41, HERE: 42, NEAR: 43, ASTRAY: 44, HOLDS: 45, ATTACK: 47, HOLD: 48, FADE: 49, LEFT: 50, RATE: 51, DEPTH: 52, SHAPE: 53, START: 54 };
+const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, FROM: 34, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39, AT: 40, HIT: 41, HERE: 42, NEAR: 43, ASTRAY: 44, HOLDS: 45, LOOPS: 46, ATTACK: 47, HOLD: 48, FADE: 49, LEFT: 50, RATE: 51, DEPTH: 52, SHAPE: 53, START: 54 };
 let ABOUT, EACH, FIELD, WAS;                                 // where they are in it: web.c says (learn)
 const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN", "TRAIN"], TRAIN = 4, NAME = 22, OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16], [12, 13, 14, 15], [17, 18, 19, 24], [20, 21, 22, 23]];   // (a train, at DEPARTURES only: near, late, its name, stuck)
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)), mix = (a, b, w) => a + (b - a) * w, TAU = 2 * Math.PI;
@@ -627,7 +627,9 @@ function write() {
     if (there) { put(c.n, says[l]?.[0] ?? ""); put(c.w, `, ${says[l]?.[1] ?? ""}`); fitted.delete(c.n); return; }
     big(c.n, cutName(lane(l, L.PRESET), lane(l, L.HEARD)), 14.5, 172);
     const from = lane(l, L.FROM), home = from < 0 ? "" : `, from ${soft(from >> 2 === st[S.NAME] >> 2 ? kit.takes[from] : kit.scenes[from >> 2])}`;
-    put(c.w, shut(l) ? "Off" : on < .02 ? "Out for now" : kin >= 0 && lean > .03 ? `${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : on < .98 ? "Coming or going" : soft(kit.lanes[l]) + home);
+    const loops = lane(l, L.LOOPS), nth = [0, 1, 2, 3, 4, 5, 6, 7].filter((k) => loops >> k & 1).map((k) => k + 1);   // (a loop somebody forgot is not the weather)
+    c.w.classList.toggle("looped", !!loops && !shut(l));
+    put(c.w, shut(l) ? "Off" : loops ? `${nth.length > 1 ? "Loops" : "Loop"} ${nth.join(", ")}${kin >= 0 && lean > .03 ? `, ${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : ""}` : on < .02 ? "Out for now" : kin >= 0 && lean > .03 ? `${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : on < .98 ? "Coming or going" : soft(kit.lanes[l]) + home);
   });
   if (asked && !there) {                                    // what the change was, by name
     const now = soundNames(), l = now.findIndex((n, k) => n !== asked.was[k]);

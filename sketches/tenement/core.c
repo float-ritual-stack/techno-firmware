@@ -287,14 +287,17 @@ const k_prop *tn_prop_of(int voice, int i)
 const k_prop *tn_prop(const tn_sound *s, int i) { return tn_prop_of(voice_of(s), i); }
 int tn_role(int voice, int to) { int r = ROLE[voice][to]; return r < 0 ? -1 - NOTE[voice] : r; }
 
-/* dials that hardly did a thing in the kit's own range: { voice, dial, how many tenths of what the preset has is there where it stands, how much at the
- * dial's end }. Under where it stands, in proportion, down to nothing; over it, in a straight line up to that end. No stretch of it is flat */
-static const int16_t FAR[][4] = {
-    { KV_PING, KP_METAL, 10, 500 }, { KV_PING, KP_WIDE, 16, 170 }, { KV_METAL, KT_HAND, 20, 420 }, { KV_METAL, KT_RATTLE, 14, 1200 }, { KV_METAL, KT_WIDE, 16, 170 },
-    { KV_BASS, KB_CORNER, 10, 700 }, { KV_BASS, KB_BREATHE, 10, 300 }, { KV_STRINGS, KS_APART, 10, 240 }, { KV_STRINGS, KS_LEAN, 10, 200 },
-    { KV_MURK, KM_APART, 10, 150 }, { KV_HUM, KH_FIFTH, 14, 300 }, { KV_HUM, KH_OCTAVE, 14, 300 }, { KV_BUZZ, KZ_WIDE, 16, 170 }, { KV_WALL, KW_WIDE, 16, 170 }, { KV_GRAIN, KG_WIDE, 16, 170 },
-    { KV_DRIP, KD_WIDE, 16, 170 }, { KV_DRIP, KD_RESO, 10, 300 }, { KV_RUMBLE, KU_BACK, 10, 1600 },
+/* dials that hardly did a thing in the kit's own range: { voice, dial, how much at the dial's end }. Where a preset has it, it is what the preset says,
+ * and so it is under that; over it, in a straight line up to that end */
+static const int16_t FAR[][3] = {
+    { KV_PING, KP_METAL, 500 }, { KV_PING, KP_WIDE, 170 }, { KV_METAL, KT_HAND, 420 }, { KV_METAL, KT_RATTLE, 1200 }, { KV_METAL, KT_WIDE, 170 },
+    { KV_BASS, KB_CORNER, 700 }, { KV_BASS, KB_BREATHE, 300 }, { KV_STRINGS, KS_APART, 240 }, { KV_STRINGS, KS_LEAN, 200 },
+    { KV_MURK, KM_APART, 150 }, { KV_HUM, KH_FIFTH, 300 }, { KV_HUM, KH_OCTAVE, 300 }, { KV_BUZZ, KZ_WIDE, 170 }, { KV_WALL, KW_WIDE, 170 }, { KV_GRAIN, KG_WIDE, 170 },
+    { KV_DRIP, KD_WIDE, 170 }, { KV_DRIP, KD_RESO, 300 }, { KV_RUMBLE, KU_BACK, 1600 },
 };
+/* the pipes are the one voice that is not as the kit wrote it: lf1m heard them side by side and picked these (2026-12-29: "gets into the
+ * plastikman/consumed vibe i was reaching for"). So much of what is written, everywhere on the dial */
+static float piped(int i) { return i == KT_HAND ? 2.0f : i == KT_RATTLE ? 1.4f : i == KT_WIDE ? 1.6f : 1.0f; }
 /* and ends of dials where nothing more was heard, in any scene, with the sound alone: they are not on the dial. { voice, dial, from, to } (a sound
  * that is out there already keeps what it has) */
 static const int16_t ENDS[][4] = {
@@ -319,12 +322,12 @@ static float reach(int voice, int i, float v, float made)
         return p_clamp(v * v / made, 25.0f, 6000.0f);
     for (k = 0; k < sizeof FAR / sizeof FAR[0]; k++)
         if (FAR[k][0] == voice && FAR[k][1] == i) {
-            const float hi = (float)tn_prop_of(voice, i)->hi, at = 0.1f * (float)FAR[k][2] * made;
-            const float up = v > made ? (v - made) / (hi - made) : 0.0f, on = v - made;
+            const float hi = (float)tn_prop_of(voice, i)->hi, end = (float)FAR[k][2], as = voice == KV_METAL ? piped(i) : 1.0f, at = as * made;
+            const float up = v > made ? (v - made) / (hi - made) : 0.0f;
             if (up > 0.0f && brazen(voice, i))
-                return at + on + ((float)FAR[k][3] - at - (hi - made)) * up * up * up;
-            v = v <= made ? 0.1f * (float)FAR[k][2] * v : at + ((float)FAR[k][3] - at) * up;
-            return tn_prop_of(voice, i)->label[1] == 'I' && tn_prop_of(voice, i)->label[2] == 'D' && tn_prop_of(voice, i)->label[3] == 'E' ? -v : v;   /* (WIDE, under 0: k_side) */
+                return at + v - made + (end - at - (hi - made)) * up * up * up;
+            v = v <= made ? as * v : at + (end - at) * up;
+            return voice == KV_METAL && i == KT_WIDE ? -v : v;   /* (under 0: nothing in the middle, k_side) */
         }
     return v;
 }
@@ -640,7 +643,6 @@ int tn_by_hits(const tn_sound *s)        /* (the voices of dust, pings and drops
 
 static const tn_sound *heard_bare(const sk_core *c, int lane) { return c->d[lane].has ? &c->d[lane].got : &c->hand.s[lane]; }   /* without what the loops' presets do */
 const tn_sound *tn_heard(const sk_core *c, int lane) { return c->hands.wears[lane] ? &c->hands.worn[lane] : heard_bare(c, lane); }
-const tn_sound *tn_mine(const sk_core *c, int lane) { return c->hands.wears[lane] ? &c->hands.worn[lane] : &c->hand.s[lane]; }
 
 /* -------------------------------------------------------------- weather --- */
 static float lg2(float x)                /* x > 0; close enough to morph by: within 0.01 */
@@ -668,8 +670,8 @@ static float between(const k_prop *q, float a, float b, float w)   /* one prop o
         o = o > s * d ? s * d : o;
         return a + s * o;
     }
-    if (q->hi - q->lo < 20 || (q->hi <= 40 && q->lo >= 1))   /* a thing, a chord, samples held: one or the other */
-        return w < 0.5f ? a : b;
+    if (q->hi - q->lo < 20 || (q->hi <= 40 && q->lo >= 1))   /* a thing, a chord, samples held: there is nothing in between, and halfway it was suddenly another pipe */
+        return a;
     if (a > 0.0f && b > 0.0f && q->hi - q->lo >= 300)
         return a * p_exp2(w * (lg2(b) - lg2(a)));
     return a + d * w;
@@ -740,6 +742,16 @@ void tn_try(sk_core *c, int p)
         land(c, 4 * TN_TAKES + 2);       /* a take with enough in it to mix: LOW TIDE opens nearly empty */
 }
 
+static void bare(sk_core *c, int l)      /* that sound as the take has it: nothing on top */
+{
+    tn_drift *d = &c->d[l];
+    d->has = d->same = d->held = 0;
+    d->on = !(c->hand.waits >> l & 1);
+    d->wants = d->since = d->kept = 0;
+    d->rests = !l && !d->on;             /* (the kick is in nobody's turn: out, it has its own way back) */
+    d->dial = 0;
+    d->lean = 0.0f;
+}
 static void calm(sk_core *c, int now)    /* no weather: the take, and nothing else. now: what waits is out already, the rest is in */
 {
     int l;
@@ -747,46 +759,47 @@ static void calm(sk_core *c, int now)    /* no weather: the take, and nothing el
         tn_drift *d = &c->d[l];
         if (d->has)
             c->snap |= (uint8_t)(1u << l);
-        d->has = d->same = 0;
-        d->on = !(c->hand.waits >> l & 1);
-        d->wants = d->since = d->kept = 0;
-        d->rests = !l && !d->on;         /* (the kick is in nobody's turn: out, it has its own way back) */
-        d->dial = 0;
+        bare(c, l);
         d->in = now ? (float)d->on : d->in;
-        d->lean = 0.0f;
         round_of(c, l);
     }
+    if (!(TN_STATE[c->state].moves & MV_SWAY))
+        for (l = 0; l < 4; l++)
+            c->sway[l] = 0.0f;
     hold_on(c);
 }
 
-/* where the bit of weather that is left goes when a person takes over: into the take. Nothing jumps, and it is theirs.
- * What is out waits in the take, as loud as it was, for a tap; what is on its way goes on there */
-static void as_heard(const sk_core *c, int l, tn_sound *s)   /* the sound that plays there, as far as it leans */
+/* THE TAKE IS THE HAND'S. What moves by itself (another sound in a place, leaning, the big dials' sway) is on top of it, and never written into it:
+ * when a person takes over it stands still where it is, so nothing jumps, and the take is still under it. KEEP is how what is heard becomes a take */
+static void leant(const sk_core *c, int l, tn_sound *s)   /* the sound that plays there, as far as it leans: what its dials say */
 {
     const tn_drift *d = &c->d[l];
     int i;
-    if (d->has)
-        tn_copy(s, &d->got, sizeof *s);
-    if (d->lean > 0.0f)
-        for (i = 0; i < K_PROPS; i++) {
-            float v = between(tn_prop(s, i), (float)s->v[i], (float)(d->kin >= 0 ? K_CUT[d->kin].v[i] : s->v[i]), d->lean);
-            s->v[i] = (int16_t)(v + (v < 0.0f ? -0.5f : 0.5f));
-        }
-    if (d->lean > 0.5f && d->kin >= 0)
-        s->cut = d->kin;                 /* (nearer to that one now: its name, its look, its level) */
+    tn_copy(s, tn_heard(c, l), sizeof *s);
+    if (d->lean > 0.0f && d->kin >= 0 && !(c->hands.wears[l] & 1u))
+        for (i = 0; i < K_PROPS; i++)
+            if (!(d->held >> i & 1)) {
+                float v = between(tn_prop(s, i), (float)s->v[i], (float)K_CUT[d->kin].v[i], d->lean);
+                s->v[i] = (int16_t)(v + (v < 0.0f ? -0.5f : 0.5f));
+            }
 }
-static void settle(sk_core *c)
+void tn_now(const sk_core *c, int l, tn_sound *s) { leant(c, l, s); }
+static void as_heard(const sk_core *c, int l, tn_sound *s)   /* the same to KEEP: as loud as it is too (the one it leans on may be made louder, or softer) */
+{
+    const tn_drift *d = &c->d[l];
+    leant(c, l, s);
+    if (d->lean > 0.0f && d->kin >= 0 && !(c->hands.wears[l] & 1u))
+        s->level = (int16_t)lim((int)((float)s->level * p_exp2(0.0083048f * d->lean * (float)(K_CUT[d->kin].db - K_CUT[s->cut].db)) + 0.5f), SK_PAR[P_LEVEL].lo, SK_PAR[P_LEVEL].hi);
+}
+static void arrive(sk_core *c)           /* a person has taken over: all of it stands still. What is on its way in goes on there, what is out waits for a tap */
 {
     int l;
     for (l = 0; l < KL_N; l++) {
         tn_drift *d = &c->d[l];
-        as_heard(c, l, &c->hand.s[l]);
-        const uint8_t rests = d->rests;
-        d->has = 0;
-        play(c, l, d->on || (d->wants && d->in > 0.0f));
-        d->rests = d->on ? 0 : rests;    /* (it waits for a tap now; in GENERATIVE it goes on from there) */
-        d->lean = 0.0f;
-        round_of(c, l);
+        d->on = d->on || (d->wants && d->in > 0.0f);
+        d->wants = 0;
+        if (d->on)
+            d->rests = 0;
     }
 }
 
@@ -809,7 +822,7 @@ static void fetch(sk_core *c, int l)     /* another sound for that place, from w
         d->has = 1;
     }
     d->from = (int16_t)from;
-    d->since = d->same = 0;
+    d->since = d->same = d->held = 0;
     c->snap |= (uint8_t)(1u << l);
     round_of(c, l);
 }
@@ -877,7 +890,7 @@ static int renew(sk_core *c, int l)
         tn_copy(&d->got, &s, sizeof s);
         d->has = 1;
         d->from = (int16_t)from;
-        d->since = d->same = 0;
+        d->since = d->same = d->held = 0;
         d->wants = 0;
         c->snap |= (uint8_t)(1u << l);
         round_of(c, l);
@@ -1026,8 +1039,12 @@ static void note_before(sk_core *c)
 {
     int i;
     tn_copy(&c->before, &c->hand, sizeof c->hand);
-    for (i = 0; i < 4; i++)
+    for (i = 0; i < KL_N; i++)
+        tn_copy(&c->d_before[i], &c->d[i], sizeof c->d[i]);
+    for (i = 0; i < 4; i++) {
         c->p_before[i] = c->p[i];
+        c->sway_before[i] = c->sway[i];
+    }
     c->woke = 0;
     c->had = 1;
 }
@@ -1046,19 +1063,7 @@ static void hd_note(hd_state *h, int lane, int f, int voice, float base, float v
 static void hd_adopt(sk_core *c, int l);
 static void hd_wear(sk_core *c);
 static void hd_press(sk_core *c, int l, int part, const tn_sound *t);
-static void hd_bend(sk_core *c, int l, const tn_sound *was, int whole);
-static void settle_dials(sk_core *c)     /* where they are now is where they stand */
-{
-    int i;
-    for (i = 0; i < 4; i++) {
-        float v = c->dial[i];
-        if (hd_big(&c->hands, i) != 0.0f)   /* what a loop adds is the loop's: it is not where the dial stands */
-            v = (float)c->p[i] + c->sway[i];
-        c->p[i] = (int16_t)(p_clamp(v, 0.0f, 100.0f) + 0.5f);
-        c->sway[i] = 0.0f;
-    }
-}
-
+static void hd_bend(sk_core *c, int l, const tn_sound *was, const tn_sound *now, int whole);
 static void enter(sk_core *c, int event)
 {
     int from = c->state, to = tn_next(from, event), was = TN_STATE[from].mode, is = TN_STATE[to].mode;
@@ -1073,24 +1078,29 @@ static void enter(sk_core *c, int event)
     c->was_n++;
     c->state = (uint8_t)to;
     c->quiet = 0;
-    if (was == M_GEN && is != M_GEN) {   /* caught: what is heard is the take now */
+    if (was == M_GEN && is != M_GEN) {   /* caught: it stands still, on top of the take. A step back is the take alone, and another one what was caught */
+        int i;
         note_before(c);
-        settle(c);
-        settle_dials(c);
+        arrive(c);
+        for (i = 0; i < KL_N; i++) {
+            tn_drift *d = &c->d_before[i];
+            d->has = d->held = d->wants = d->dial = 0;
+            d->lean = 0.0f;
+            d->on = !(c->hand.waits >> i & 1);
+            d->rests = !i && !d->on;
+        }
+        for (i = 0; i < 4; i++)
+            c->sway_before[i] = 0.0f;
         c->laps = 0;                     /* (what goes round goes on: as it is now) */
-    } else if (TN_STATE[from].moves & MV_SWAY && is != M_GEN)
-        settle_dials(c);
+    }
     if (is == M_GEN && was != M_GEN) {
         int i;
-        uint8_t now[KL_N], rests[KL_N];  /* (with what the dials had brought in, or sent out) */
-        for (i = 0; i < KL_N; i++) {
-            now[i] = (uint8_t)(c->d[i].dial ? c->d[i].dial > 0 : c->d[i].on);
-            rests[i] = c->d[i].rests;
-        }
-        calm(c, 0);
-        for (i = 0; i < KL_N; i++) {
-            c->d[i].on = now[i];
-            c->d[i].rests = (uint8_t)(now[i] ? 0 : rests[i] ? rests[i] : !i);
+        for (i = 0; i < KL_N; i++) {     /* it goes on from where it stood still (with what the dials had brought in, or sent out) */
+            tn_drift *d = &c->d[i];
+            d->on = (uint8_t)(d->dial ? d->dial > 0 : d->on);
+            d->rests = (uint8_t)(d->on ? 0 : d->rests ? d->rests : !i);
+            d->wants = d->since = d->kept = 0;
+            d->dial = 0;
         }
         hold_on(c);
         c->last_line = c->b.step / 128u;
@@ -1124,10 +1134,9 @@ float tn_live(const sk_core *c, int p)
         return (float)(tn_mode(c) == M_GEN ? how_many(c) : c->p[p]);
     return p >= P_LEVEL && p < P_ALL ? c->loud[p - P_LEVEL] : (float)tn_dial(c, p);
 }
-float tn_field_live(const sk_core *c, int f)   /* (of the sound in hand; while it wanders as another kind of voice, that one's values say nothing about these dials) */
+float tn_field_live(const sk_core *c, int f)   /* (of the sound in hand) */
 {
-    const tn_sound *s = tn_mine(c, c->picked);
-    return f < K_PROPS && K_CUT[tn_heard(c, c->picked)->cut].voice != K_CUT[s->cut].voice ? (float)tn_field(s, f) : c->live[f];
+    return c->live[f];
 }
 
 int tn_dial(const sk_core *c, int p)
@@ -1143,7 +1152,7 @@ int tn_dial(const sk_core *c, int p)
     case P_ECHO: return t->echo;
     case P_LID: return t->lid;
     case P_RING: return t->ring;
-    default: return c->p[p < 0 ? 0 : p];
+    default: p = p < 0 ? 0 : p; return p < 4 ? (int)(p_clamp((float)c->p[p] + c->sway[p], 0.0f, 100.0f) + 0.5f) : c->p[p];   /* (with what has drifted: a hand goes on from there) */
     }
 }
 
@@ -1188,7 +1197,7 @@ static void put_dial(sk_core *c, int p, int v)
     case P_ECHO: t->echo = (int16_t)v; break;
     case P_LID: t->lid = (int16_t)v; break;
     case P_RING: t->ring = (int16_t)v; break;
-    default: c->p[p] = (int16_t)v; break;
+    default: c->p[p] = (int16_t)v; if (p < 4) c->sway[p] = 0.0f; break;
     }
 }
 
@@ -1308,8 +1317,18 @@ static void preset_in(const sk_core *c, tn_sound *s, int part, int a)   /* a pre
 
 static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the sound in hand */
 {
-    int i, lo, hi;
-    if (what == O_FIELD || (what >= O_CUT && what <= O_NOTE) || what == O_THROW)
+    int i, lo, hi, same = 0;
+    if (what == O_FIELD && a >= 0 && a < F_N && !hd_writes(c)) {   /* a dial put where it is: nobody did a thing */
+        tn_ends(s, a, &lo, &hi);
+        same = lim(b, lo, hi) == tn_field(s, a);
+    }
+    if (what == O_DIAL && a >= 0 && a < P_ALL)
+        same = lim(b, SK_PAR[a].lo, SK_PAR[a].hi) == tn_dial(c, a);
+    if (same) {
+        c->quiet = 0;
+        return;
+    }
+    if ((what == O_FIELD || (what >= O_CUT && what <= O_NOTE) || what == O_THROW) && !(what == O_NOTE && c->mute >> c->picked & 1))   /* (a note is no wish to have it back: it stays off) */
         wake_up(c, c->picked), bring(c, c->picked);   /* a hand on a sound that waits, or is off: it would hear nothing of what it does */
     if (what == O_DIAL && a >= P_LEVEL && a < P_ALL)
         wake_up(c, a - P_LEVEL);
@@ -1450,17 +1469,30 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         tn_copy(&t, &c->hand, sizeof t);
         tn_copy(&c->hand, &c->before, sizeof t);
         tn_copy(&c->before, &t, sizeof t);
-        for (i = 0; i < 4 && t.name != c->hand.name; i++) {   /* another scene's dials say another thing: they go back with it */
+        for (i = 0; i < 4; i++) {        /* another scene's dials say another thing: they go back with it. What had drifted goes with what it had drifted from */
+            const float x = c->sway[i];
+            if (t.name == c->hand.name && c->p[i] != c->p_before[i])
+                continue;
             lo = c->p[i];
             c->p[i] = c->p_before[i];
             c->p_before[i] = (int16_t)lo;
+            c->sway[i] = c->sway_before[i];
+            c->sway_before[i] = x;
         }
         c->land = -1;
         c->bpm_to = (float)c->hand.bpm;
         c->snap = 63u;
         for (i = 0; i < KL_N; i++)
             c->hands.bent[i] = 0;
-        calm(c, 1);
+        for (i = 0; i < KL_N; i++) {     /* and what was on top of it then */
+            tn_drift d, *q = &c->d[i];
+            tn_copy(&d, q, sizeof d);
+            tn_copy(q, &c->d_before[i], sizeof d);
+            tn_copy(&c->d_before[i], &d, sizeof d);
+            q->wants = q->dial = 0;
+            q->in = (float)q->on;
+        }
+        hold_on(c);
         anew(c);
         elsewhere(c);
         break;
@@ -1479,6 +1511,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
             break;
         enter(c, EV_TURN);
         c->p[a] = c->hand.big[a];
+        c->sway[a] = 0.0f;
         break;
     case O_CALM: remember(c); turn_home(c); calm(c, 1); anew(c); break;
     case O_NOW: again(c, 0); c->soon = 1; break;
@@ -1506,28 +1539,27 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
     default: break;
     }
 }
-/* a sound can be the take's, or that with presets in it that a loop puts there. A preset while REC is lit goes into the loop; anything else a hand changes is
- * changed in both, and stands until the loop puts the next one in */
+/* a hand on a sound: it is done to a copy of what is heard, and only what that changed is written: into the take, into the sound that has the take's place
+ * just now, and into the one a loop's preset is in (hd_bend). The rest goes on as it did. A preset while REC is lit goes into the loop */
 void tn_do(sk_core *c, int what, int a, int b)
 {
     const int l = c->picked, part = what == O_CUT || what == O_THROW ? SG_VOICE : what == O_ENV ? SG_ENV : what == O_LFO ? SG_LFO : what == O_PHRASE ? SG_PHRASE : -1;
-    tn_sound was;
+    tn_sound was, now;
     if (part >= 0 || what == O_FIELD || what == O_STEP) {
         if (part >= 0)
             enter(c, EV_TURN), hd_adopt(c, l);
         if (part >= 0 && what != O_THROW)
             hd_note(&c->hands, l, F_N + part, 0, 0.0f, (float)a);   /* (CATCH HANDS knows of it) */
+        leant(c, l, &was);
+        tn_copy(&now, &was, sizeof now);
         if (part >= 0 && hd_writes(c)) {
             hd_mark(c, 1, 0);
-            tn_copy(&was, tn_mine(c, l), sizeof was);
-            do_it(c, &was, what, a, b);
-            hd_press(c, l, part, &was);
-        } else if (c->hands.wears[l]) {
-            tn_copy(&was, &c->hands.worn[l], sizeof was);
-            do_it(c, &c->hands.worn[l], what, a, b);
-            hd_bend(c, l, &was, part);
-        } else
-            do_it(c, &c->hand.s[l], what, a, b);
+            do_it(c, &now, what, a, b);
+            hd_press(c, l, part, &now);
+        } else {
+            do_it(c, &now, what, a, b);
+            hd_bend(c, l, &was, &now, part);
+        }
     } else
         do_it(c, &c->hand.s[l], what, a, b);
     hd_wear(c);
@@ -1686,14 +1718,25 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     busy = busy_one(c);
     for (l = 0; l < KL_N; l++) {
         tn_drift *d = &c->d[l];
-        tn_sound own;
-        const tn_sound *s = hd_sound(c, l, tn_heard(c, l), &own);
+        tn_sound own, at;
+        const tn_sound *home = tn_heard(c, l), *s = home;
+        uint8_t held = d->held;          /* the dials that do not lean: a hand has put them there, or a loop has them */
         const k_cut *k = &K_CUT[s->cut], *kin = d->kin >= 0 ? &K_CUT[d->kin] : k;
         k_lane *n = &b->lane[l];
         const int8_t *role = ROLE[k->voice];
         float oct[3], st = 0.0f, lev, w = d->lean, lfo, db, v, more, less;
-        int fresh = c->snap >> l & 1, to = moves(k->voice, s->lfo.to), by_hits = s->lfo.depth && tn_by_hits(s) ? prop_of(k->voice, to) : -1;
-        int anew = fresh;                /* (another sound in hand, or another dial of it: what was due to the last one is not this one's) */
+        int fresh, to, by_hits, anew;
+        if (d->lean > 0.0f && hd_has(c, l)) {   /* a loop on top of one that leans: it moves the dial from where that has it */
+            leant(c, l, &at);
+            s = hd_sound(c, l, &at, &own);
+            for (i = 0; i < K_PROPS; i++)
+                held |= (uint8_t)((s->v[i] != at.v[i]) << i);
+        } else
+            home = s = hd_sound(c, l, home, &own);
+        fresh = c->snap >> l & 1;
+        to = moves(k->voice, s->lfo.to);
+        by_hits = s->lfo.depth && tn_by_hits(s) ? prop_of(k->voice, to) : -1;
+        anew = fresh;                /* (another sound in hand, or another dial of it: what was due to the last one is not this one's) */
         if (l == mine) {
             i = 1 + l * (K_PROPS + 1) + by_hits + 1;
             anew |= i != c->live_of;
@@ -1741,12 +1784,12 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         if (l && aim[A_WARP] > 0.0f)     /* each at its own pace, some two seconds round */
             st += 1.1f * aim[A_WARP] * p_sin(c->ctl * (1500000u + 190000u * (uint32_t)l) + ((uint32_t)l << 29));
         if (d->kin < 0 && w > 0.0f) {    /* no relative: it leans on its own tone and length */
-            oct[TO_TONE] += 1.1f * w;
-            oct[TO_LENGTH] -= 0.8f * w;
+            oct[TO_TONE] += role[TO_TONE] >= 0 && held >> role[TO_TONE] & 1 ? 0.0f : 1.1f * w;
+            oct[TO_LENGTH] -= role[TO_LENGTH] >= 0 && held >> role[TO_LENGTH] & 1 ? 0.0f : 0.8f * w;
         }
         for (i = 0; i < K_PROPS; i++) {
             const k_prop *q = tn_prop_of(k->voice, i);
-            v = between(q, (float)s->v[i], (float)(d->kin >= 0 ? kin->v[i] : s->v[i]), w);
+            v = held >> i & 1 ? (float)s->v[i] : between(q, (float)home->v[i], (float)(d->kin >= 0 ? kin->v[i] : home->v[i]), w);
             c->shown[l][i] = v;
             if (i == role[TO_TONE]) v = by_oct(q, v, oct[TO_TONE]);
             if (i == role[TO_PUSH]) v = by_oct(q, v, oct[TO_PUSH]);
@@ -2034,15 +2077,17 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
         for (l = 0; l < KL_N; l++)
             c->led[l] = (uint8_t)(l + 1 == c->lead ? 0 : c->led[l] + (c->led[l] < 40));
         c->dry = (uint8_t)(tones(c) && c->d[KL_LOW].in < 0.3f && !(c->mute >> KL_LOW & 1) ? c->dry + (c->dry < 250) : 0);
-        c->stay -= c->stay > 0;
+        c->stay -= c->stay > 0 && !c->alone;
         c->quick -= c->quick > 0;
         if (tn_mode(c) <= M_TAB && !c->alone && !wall && !c->still && (!c->stay || (c->lead > KL_DUST && !heard(c, c->lead - 1))))
             next_front(c);
         if (wall && !c->stay)
             c->lead = 0;
     }
-    if (tn_mode(c) <= M_TAB || c->hush > 1.6f)   /* (where only a hand moves the front, they do not come back all the way: or what it did would be washed out again) */
+    if (!c->alone)                       /* (one that is alone stands as it stood when it was put there: it does not sink back) */
         c->hush = c->hush > by ? c->hush - by : 0.0f;
+    if (tn_mode(c) > M_TAB && !c->stay && !c->alone)   /* where only a hand moves the front: after ten bars it is mixed as it was written */
+        c->lead = 0;
     for (l = 0; l < KL_N; l++) {
         float to = 0.0f, far = 0.0f;
         if (l <= KL_LOW)
@@ -2099,7 +2144,9 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
         if (q->mode == M_GEN && !stands) {
             x = 0.5f - 0.5f * p_sin((uint32_t)(d->turn * 4294900000.0f) + 0x40000000u);   /* out, and back */
             x *= 0.01f * (float)c->p[P_LEAN] * (l && l != c->anchor && !(floods(c, l) && l != KL_METAL && l != KL_VOICE) ? 1.0f : 0.0f);   /* (the floor and the one that holds still are as they were written) */
-            d->lean += 0.02f * (x - d->lean);
+            if (l == c->anchor && c->lead == l + 1)
+                x = d->lean;             /* a hand was just on it: it stands as the hand left it, lean and all */
+            d->lean += p_clamp(0.02f * (x - d->lean), -0.5f * by, 0.5f * by);   /* (and whatever it is told, it takes its time) */
         }
     }
     if (q->mode == M_GEN && c->count && !c->stopped && c->b.step % 4u == 1u) {   /* HOW MANY was turned: on the next beat */

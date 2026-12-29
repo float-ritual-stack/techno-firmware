@@ -209,7 +209,7 @@ PH_EXPORT const float *ph_state(void)
     s[45] = K_PHRASE[m->phrase].lane;
     s[46] = core.soon;
     for (i = 0; i < 4; i++)              /* where the four big dials were set, and where the rest of them are now with what moves them */
-        s[48 + i] = core.p[i];
+        s[48 + i] = (float)tn_dial(&core, i);   /* (with what has drifted, as a finger finds it) */
     for (i = 0; i < 7; i++)
         s[52 + i] = tn_live(&core, P_TEMPO + i);
     for (i = 0; i < F_N; i++)
@@ -218,7 +218,7 @@ PH_EXPORT const float *ph_state(void)
         const tn_sound *h = tn_heard(&core, i);
         const tn_drift *d = &core.d[i];
         float *o = s + ABOUT + EACH * i;
-        o[0] = tn_mine(&core, i)->cut;
+        o[0] = core.hands.wears[i] ? h->cut : core.hand.s[i].cut;
         o[1] = h->cut;
         o[2] = d->kin;
         o[3] = d->lean;
@@ -243,6 +243,7 @@ PH_EXPORT const float *ph_state(void)
         o[43] = core.near[i];
         o[39] = (float)core.p[P_SPACE + i];   /* SPACE, WEIGHT, DEPTH, REACT, WANDER, LINGER */
         o[44] = (float)tn_astray(&core, i);
+        o[46] = (float)hd_loops_on(&core, i);
         o[47] = (float)h->env.attack;    /* what its picture is drawn from, besides (look.js) */
         o[48] = (float)h->env.hold;
         o[49] = (float)h->env.fade;

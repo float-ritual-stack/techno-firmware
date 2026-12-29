@@ -72,7 +72,7 @@ float *OUT(pg_state)(void)
         n = (int)ago / HD_PT + 1;
     }
     s[20] = (float)n;
-    for (i = 0; i < 4; i++) { s[21 + i] = LC.p[i]; s[25 + i] = LC.dial[i]; }
+    for (i = 0; i < 4; i++) { s[21 + i] = (float)tn_dial(&LC, i); s[25 + i] = LC.dial[i]; }
     for (i = 0; i < KL_N; i++) s[29 + i] = LC.b.lane[i].lit;
     for (i = 0; i < 4; i++) {            /* how far hands and loops have each of the four */
         s[35 + i] = 0.0f;

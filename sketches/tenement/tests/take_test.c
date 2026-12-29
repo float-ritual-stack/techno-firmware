@@ -1,0 +1,254 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The rule TENEMENT is held to (make sketch S=tenement runs this; a number runs that part alone): only a hand writes the take, and only the
+ * dial it moved. What moves by itself, a lean, a loop, a big dial's sway, goes on top, and adds exactly nothing when it is not there. A new
+ * thing that moves the sounds gets its line in here: with it off, the take plays as it is written, bit for bit. */
+#include <math.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include "core.h"
+
+#define TAKES (TN_SCENES * TN_TAKES)
+static sk_core c;
+static float mem[SK_MEM_FLOATS], out[2 * TN_CTL];
+static int bad;
+static void check(int ok, const char *what) { printf("  %s %s\n", ok ? "ok" : "FAIL", what); bad += !ok; }
+static uint64_t sum;
+static void bars(float n)
+{
+    const uint32_t to = c.b.step + (uint32_t)(16.0f * n);
+    while (c.b.step < to) {
+        uint32_t i, w;
+        sk_render(&c, out, TN_CTL);
+        for (i = 0; i < 2u * TN_CTL; i++) { memcpy(&w, &out[i], 4); sum = (sum ^ w) * 1099511628211ull; }
+    }
+}
+static void open_take(int t, int mode)
+{
+    memset(mem, 0, sizeof mem);
+    sk_init(&c, 1u, mem);
+    tn_do(&c, O_EVENT, EV_GEN + mode, 0);
+    tn_do(&c, O_TAKE, t, 1);
+    bars(1.25f);
+    sum = 14695981039346656037ull;
+}
+static void leans(int lean)              /* GENERATIVE as far as it goes: everything that moves by itself */
+{
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    tn_do(&c, O_DIAL, P_LEAN, lean);
+}
+static int same(const void *a, const void *b, size_t n) { return !memcmp(a, b, n); }
+static int fields_off(const tn_take *a, const tn_take *b, int *lane, int *f)   /* how many dials of the sounds differ; the last of them */
+{
+    int l, i, n = 0;
+    for (l = 0; l < KL_N; l++)
+        for (i = 0; i < F_N; i++)
+            if (tn_field(&a->s[l], i) != tn_field(&b->s[l], i)) { n++; *lane = l; *f = i; }
+    return n;
+}
+static int dials_off(const float *a, const float *b) { int i, n = 0; for (i = 0; i < 4; i++) n += fabsf(a[i] - b[i]) > 0.001f; return n; }
+static int a_loop(int lane, int f)       /* a hand's loop over a bar of one dial */
+{
+    int i, v = tn_field(&c.hand.s[lane], f);
+    hd_set_to(&c, HS_REC, 1);
+    hd_touch(&c, 1, lane, f);
+    for (i = 0; i < 16; i++) { hd_move(&c, 1, (float)(v + (i < 8 ? 3 * i : 3 * (16 - i)))); bars(0.0625f); }
+    hd_lift_off(&c, 1);
+    hd_set_to(&c, HS_REC, 0);
+    bars(1.0f);
+    return tn_moves(&c) & MV_LOOPS;
+}
+
+static void nothing_on(void)
+{
+    static tn_take was;
+    int t, off = 0, moved = 0, far = 0;
+    for (t = 0; t < TAKES; t++) {        /* what the band gets is what the take says */
+        int l, i;
+        open_take(t, M_NOO);
+        for (l = 0; l < 4; l++) tn_do(&c, O_DIAL, l, 50);
+        for (l = 0; l < KL_N; l++) { c.hand.s[l].lfo.depth = 0; c.p[P_WANDER] = c.p[P_REACT] = 0; }
+        was = c.hand;
+        bars(6.0f);
+        moved += !same(&was, &c.hand, sizeof was);
+        for (l = 0; l < KL_N; l++) {
+            const tn_sound *s = &c.hand.s[l];
+            const k_cut *k = &K_CUT[s->cut];
+            int over = 0;
+            if (k->voice == KV_METAL || tn_station(&c)) continue;   /* (the pipes are as they were picked by ear: METAL, below; the hall has rules of its own) */
+            for (i = 0; i < K_PROPS; i++) over |= s->v[i] > k->v[i];   /* (over what the preset has, a dial reaches further than the kit's own) */
+            for (i = 0; i < K_PROPS && !over; i++) {
+                const float d = fabsf(c.b.lane[l].v[i] - (float)s->v[i]);
+                if (!l && i == KK_DRIVE) continue;   /* (the floor is never a bare sine) */
+                if (d > 0.5f + 0.01f * fabsf((float)s->v[i])) { far++; if (far < 8) printf("     take %d %s %s: written %d, plays %.1f\n", t, k->name, tn_prop_of(k->voice, i)->label, s->v[i], (double)c.b.lane[l].v[i]); }
+            }
+        }
+        off += tn_moves(&c) & MV_LOOPS;
+    }
+    check(!off && !moved, "nothing on: six bars and the take is as it was, to the byte");
+    check(!far, "and what is written on its dials is what plays");
+}
+
+static void metal(void)
+{
+    static const float IS[K_PROPS] = { 6, 337, 194, 0, 98, 4, 200, -96 };   /* BOILER's, the reference lf1m picked by ear, 2026-12-29 */
+    float a[K_PROPS] = { 0 };
+    int i, n = 0, ok = 1;
+    open_take(9, M_NOO);
+    bars(1.0f);
+    for (; c.b.step < 16u * 8u; n++) { bars(0.0625f); for (i = 0; i < K_PROPS; i++) a[i] += c.b.lane[KL_METAL].v[i]; }
+    for (i = 0; i < K_PROPS; i++) { a[i] /= (float)n; ok &= fabsf(a[i] - IS[i]) < 1.0f + 0.03f * fabsf(IS[i]); }
+    if (!ok) for (i = 0; i < K_PROPS; i++) printf("     %s %.1f, was picked at %.0f\n", tn_prop_of(KV_METAL, i)->label, (double)a[i], (double)IS[i]);
+    check(ok, "METAL is as it was picked");
+}
+
+static void loops_off(void)
+{
+    static tn_take was;
+    uint64_t bare;
+    int t, i, heard = 1, wrote = 0, back = 1, had = 1, l, f;
+    for (t = 1; t < TAKES; t += 7) {     /* a loop comes and goes: what is left is the take */
+        open_take(t, M_NOO); was = c.hand;
+        had &= !!a_loop(KL_VOICE, F_V0 + 1);
+        wrote += fields_off(&was, &c.hand, &l, &f);
+        hd_set_to(&c, HS_WAIT, 1); bars(1.0f);
+        for (i = 0; i < K_PROPS; i++) back &= c.shown[KL_VOICE][i] == (float)was.s[KL_VOICE].v[i];
+        hd_set_to(&c, HS_WAIT, 0); bars(1.0f);
+        tn_do(&c, O_LOOP, HO_WIPE, 0); bars(1.0f);
+        for (i = 0; i < K_PROPS; i++) back &= c.shown[KL_VOICE][i] == (float)was.s[KL_VOICE].v[i];
+        wrote += fields_off(&was, &c.hand, &l, &f);
+    }
+    check(had && !wrote, "a loop writes nothing in the take");
+    check(back, "paused or wiped, the dial is where the take has it");
+    for (t = 2; t < TAKES; t += 9) {     /* what is not a change changes nothing */
+        open_take(t, M_NOO); bars(8.0f); bare = sum;
+        open_take(t, M_NOO); was = c.hand;
+        for (l = 0; l < 4; l++) {
+            tn_do(&c, O_DIAL, l, c.p[l]);
+            tn_do(&c, O_FIELD, F_V0 + l, tn_field(&c.hand.s[c.picked], F_V0 + l));
+            tn_do(&c, O_DIAL, P_LEVEL + l, c.hand.s[l].level);
+            hd_set_to(&c, HS_WAIT, 1); hd_set_to(&c, HS_WAIT, 0);
+        }
+        bars(8.0f);
+        heard &= bare == sum && same(&was, &c.hand, sizeof was);
+    }
+    check(heard, "a dial put where it is, the loops paused and let go with none there: bit for bit the same");
+}
+
+static void modes(void)
+{
+    static tn_take was;
+    float v[KL_N][K_PROPS];
+    int dial[4], t, k, l, i, f, wrote = 0, big = 0, mute = 0, jump = 0, leant = 0;
+    for (t = 0; t < TAKES; t += 5) {
+        open_take(t, M_NOO);
+        was = c.hand; for (l = 0; l < 4; l++) dial[l] = c.p[l];
+        tn_do(&c, O_MUTE, KL_AIR, 0); k = c.mute;
+        for (int visit = 0; visit < 6; visit++) {
+            leans(45); bars(2.5f);
+            for (l = 0; l < KL_N; l++) { leant += c.d[l].lean > 0.0f; memcpy(v[l], c.shown[l], sizeof v[l]); }
+            tn_do(&c, O_EVENT, visit & 1 ? EV_PER : EV_NOO, 0);
+            sk_render(&c, out, TN_CTL);
+            for (l = 0; l < KL_N; l++) for (i = 0; i < K_PROPS; i++) {
+                const k_prop *q = tn_prop_of(K_CUT[tn_heard(&c, l)->cut].voice, i);
+                jump += fabsf(c.shown[l][i] - v[l][i]) > 1.0f + 0.02f * (float)(q->hi - q->lo);
+            }
+            wrote += fields_off(&was, &c.hand, &l, &f);
+            for (l = 0; l < 4; l++) big += c.p[l] != dial[l];
+            mute += c.mute != k;
+            bars(0.5f);
+        }
+    }
+    check(leant > 0, "GENERATIVE leans, or this says nothing");
+    check(!wrote, "in and out of GENERATIVE six times: not a dial of the take has moved");
+    check(!big, "nor one of the four big ones");
+    check(!mute, "and what was off is off");
+    check(!jump, "nothing jumps at the switch");
+    if (wrote || big || mute || jump) printf("     %d dials, %d big, %d mutes, %d jumps\n", wrote, big, mute, jump);
+}
+
+static void one_dial(void)
+{
+    static tn_take was, kept;
+    static const int8_t TURN[] = { F_V0 + 1, F_LEVEL, F_V0, F_NEAR };
+    int n, l = 0, f = 0, i, one = 1, from = 1, others = 1, keep = 1;
+    for (n = 0; n < 12; n++) {
+        const int lane = KL_LOW + n % 5, turn = TURN[n % 4];
+        int v, dirty;
+        float o[K_PROPS];
+        open_take(3 * n, M_NOO); leans(80); bars(20.0f);
+        if (c.d[lane].has || (turn == F_FADE && c.hand.s[lane].env.floor >= 100)) continue;
+        tn_do(&c, O_PICK, lane, 0); bars(0.1f);
+        was = c.hand; memcpy(o, c.shown[lane], sizeof o);
+        { tn_sound now; tn_now(&c, lane, &now); v = tn_field(&now, turn); }
+        hd_touch(&c, 1, lane, turn); hd_move(&c, 1, (float)v); sk_render(&c, out, TN_CTL);
+        one &= !fields_off(&was, &c.hand, &l, &f);   /* a finger that has not moved */
+        hd_move(&c, 1, (float)(v > 20 ? v - 5 : v + 5)); sk_render(&c, out, TN_CTL); hd_lift_off(&c, 1);
+        dirty = fields_off(&was, &c.hand, &l, &f);
+        one &= dirty <= 1 && (!dirty || (l == lane && f == turn));
+        from &= abs(tn_field(&c.hand.s[lane], turn) - (v > 20 ? v - 5 : v + 5)) <= 1;
+        for (i = 0; i < K_PROPS; i++)
+            if (F_V0 + i != turn) others &= fabsf(c.shown[lane][i] - o[i]) <= 1.0f + 0.01f * fabsf(o[i]);
+        tn_caught(&c, &kept);
+        for (i = 0; i < K_PROPS; i++) keep &= fabsf((float)kept.s[lane].v[i] - c.shown[lane][i]) <= 1.0f;
+       
+    }
+    check(one, "a hand on one dial of a sound that leans: that one is written, and no other");
+    check(from, "from where it was heard");
+    check(others, "and the rest goes on leaning as it was");
+    check(keep, "KEEP has what is heard");
+}
+
+static void undo(void)
+{
+    static tn_take was;
+    float dial[4];
+    int t, l = 0, f = 0, ok = 1, big = 1, note = 1;
+    for (t = 0; t < TAKES; t += 6) {
+        open_take(t, M_NOO); was = c.hand; memcpy(dial, c.dial, sizeof dial);
+        leans(60); bars(12.0f); tn_do(&c, O_EVENT, EV_NOO, 0); bars(1.0f);
+        tn_do(&c, O_UNDO, 0, 0); bars(1.0f);
+        ok &= !fields_off(&was, &c.hand, &l, &f);
+        for (l = 0; l < KL_N; l++) for (f = 0; f < K_PROPS; f++) ok &= c.shown[l][f] == (float)was.s[l].v[f];
+        big &= !dials_off(dial, c.dial);
+        for (l = 0; l < 4; l++) big &= tn_dial(&c, l) == (int)(dial[l] + 0.5f);
+        for (l = 0; l < 2 && !(c.mute >> KL_AIR & 1); l++) tn_do(&c, O_MUTE, KL_AIR, 0);   /* (one that waited comes first) */
+        tn_do(&c, O_PICK, KL_AIR, 0); tn_do(&c, O_NOTE, 0, 0); tn_do(&c, O_DIAL, P_LEVEL + KL_AIR, c.hand.s[KL_AIR].level); bars(0.5f);
+        note &= c.mute >> KL_AIR & 1;
+    }
+    check(ok, "UNDO after GENERATIVE: the sounds as they were before it");
+    check(big, "and the four big dials");
+    check(note, "a sound that is off stays off: a note on it, or its level put where it is, does not bring it back");
+}
+
+static void hands(void)
+{
+    int t, l, i, wrong = 0, n = 0, let = 1;
+    for (t = 0; t < TAKES; t++) {        /* an FM-1 dial, one step down */
+        open_take(t, M_NOO);
+        for (l = 0; l < KL_N; l++) for (i = 0; i < K_PROPS; i++) {
+            const int v = tn_field(&c.hand.s[l], F_V0 + i);
+            int lo, hi;
+            tn_ends(&c.hand.s[l], F_V0 + i, &lo, &hi);
+            if (v <= lo + 2) continue;
+            tn_do(&c, O_HAND, l * 64 + F_V0 + i, -2);
+            wrong += tn_field(&c.hand.s[l], F_V0 + i) != (v < hi ? v : hi) - 2; n++;
+            sk_render(&c, out, TN_CTL);
+        }
+    }
+    check(!wrong, "every dial of every take, two down: two down");
+    if (wrong) printf("     %d of %d\n", wrong, n);
+    open_take(36, M_NOO); tn_do(&c, O_PICK, KL_DUST, 0); tn_do(&c, O_FIELD, F_V0 + 1, tn_field(&c.hand.s[KL_DUST], F_V0 + 1) - 5);
+    bars(1.0f); let &= c.lead != 0; bars(20.0f); let &= c.lead == 0 && c.hush == 0.0f;
+    check(let, "what was turned is in front for some bars, and then it is mixed as it is written");
+}
+
+int main(int argc, char **argv)
+{
+    static void (*const PART[])(void) = { nothing_on, metal, loops_off, modes, one_dial, undo, hands };
+    int i, only = argc > 1 ? atoi(argv[1]) : -1;
+    for (i = 0; i < (int)(sizeof PART / sizeof PART[0]); i++)
+        if (only < 0 || only == i) PART[i]();
+    printf(bad ? "%d FAILED\n" : "the take is a hand's\n", bad);
+    return bad != 0;
+}

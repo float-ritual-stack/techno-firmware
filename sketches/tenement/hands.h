@@ -297,28 +297,53 @@ static void hd_press(sk_core *c, int l, int part, const tn_sound *t)   /* a pres
     }
     h->bent[l] &= ~HD_PART[part];
 }
-static void hd_bend(sk_core *c, int l, const tn_sound *was, int whole)   /* a hand has changed the sound a loop's presets are in: so has the take. whole: a part, all of it, by a preset */
+static int hd_int_of(float v) { return (int)(v + (v < 0.0f ? -0.5f : 0.5f)); }
+static int hd_moved(const hd_state *h, int lane, int f)   /* a loop has that dial somewhere else just now */
+{
+    int i;
+    for (i = 0; i < HD_OUTS; i++) if (h->out[i].used && h->out[i].lane == lane && h->out[i].f == f) return 1;
+    return 0;
+}
+static int hd_has(const sk_core *c, int l)   /* a loop or a finger moves a dial of that sound */
+{
+    int i;
+    for (i = 0; i < HD_OUTS; i++) if (c->hands.out[i].used && c->hands.out[i].lane == l) return 1;
+    return 0;
+}
+static void hd_put_in(tn_sound *t, const tn_sound *now, int f, int cut)   /* one dial of it, and with a preset its name. (Another kind of voice has other dials) */
+{
+    if (f < K_PROPS && !cut && voice_of(t) != voice_of(now)) return;
+    *field(t, f) = *field((tn_sound *)(uintptr_t)now, f);
+    if (f == F_NAME) t->add = now->add, t->off = now->off;
+    if (f < K_PROPS && cut) t->cut = now->cut;
+}
+static void hd_bend(sk_core *c, int l, const tn_sound *was, const tn_sound *now, int whole)   /* a hand has made this of that: what it changed is written where it belongs. whole: a part, all of it, by a preset */
 {
     hd_state *h = &c->hands;
-    tn_sound *now = &h->worn[l], *home = &c->hand.s[l];
     const int cut = now->cut != was->cut || whole == SG_VOICE, steps = now->phrase != was->phrase || now->add != was->add || now->off != was->off || whole == SG_PHRASE;
     int f, p, i;
     for (f = 0; f < F_N; f++) {
-        if (*field(now, f) == *field((tn_sound *)(uintptr_t)was, f) && !(steps && f == F_NAME) && !(cut && f < K_PROPS) && !(whole >= 0 && hd_part(f) == whole)) continue;
+        if (*field((tn_sound *)(uintptr_t)now, f) == *field((tn_sound *)(uintptr_t)was, f) && !(steps && f == F_NAME) && !(cut && f < K_PROPS) && !(whole >= 0 && hd_part(f) == whole)) continue;
         p = hd_part(f);
         i = p >= 0 && h->wears[l] >> p & 1 ? h->by[l][p] : -1;
         if (i >= 0 && hd_writes(c) && h->s.sign[i].on == h->s.cur + 1) {   /* REC, and it is this loop's own preset: it is that way now, every time */
             hd_mark(c, 1, 0);
-            *hd_in(&h->s.sign[i], f) = *field(now, f);
+            *hd_in(&h->s.sign[i], f) = *field((tn_sound *)(uintptr_t)now, f);
+            if (h->wears[l]) hd_put_in(&h->worn[l], now, f, cut);
             if (f == F_NAME) { hd_sign q = h->s.sign[i]; hd_sign_of(&q, now); h->s.sign[i].v[3] = q.v[3]; h->s.sign[i].v[4] = q.v[4]; h->s.sign[i].v[5] = q.v[5]; h->s.sign[i].v[6] = q.v[6]; }
             h->rev++;
             continue;
         }
         if (i >= 0) h->bent[l] |= 1u << f;
-        if (f < K_PROPS && !cut && voice_of(home) != voice_of(now)) continue;
-        *field(home, f) = *field(now, f);
-        if (f == F_NAME) home->add = now->add, home->off = now->off;
-        if (f < K_PROPS && cut) home->cut = now->cut;
+        hd_put_in(&c->hand.s[l], now, f, cut);
+        if (c->d[l].has) hd_put_in(&c->d[l].got, now, f, cut);
+        if (h->wears[l]) hd_put_in(&h->worn[l], now, f, cut);
+        if (f < K_PROPS) c->d[l].held |= (uint8_t)(1u << f);
+    }
+    if (cut) {                           /* another sound: it does not lean yet */
+        c->d[l].lean = 0.0f;
+        c->d[l].held = 0;
+        round_of(c, l);
     }
 }
 static float hd_way(float a, float b, float x, int wide)   /* from one to the other, a time by its size */
@@ -402,14 +427,14 @@ static void hd_wear(sk_core *c)          /* the sounds with the loops' presets i
 void hd_sign_is(const sk_core *c, int i, tn_sound *own)
 {
     const hd_sign *q = &c->hands.s.sign[lim(i, 0, HD_SIGNS - 1)];
-    tn_copy(own, tn_mine(c, lim(q->lane, 0, KL_N - 1)), sizeof *own);
+    tn_copy(own, tn_heard(c, lim(q->lane, 0, KL_N - 1)), sizeof *own);
     hd_sign_on(q, own, 0);
 }
 void hd_named(const sk_core *c, int l, int moved, tn_sound *own)
 {
     const hd_state *h = &c->hands;
     int p;
-    tn_copy(own, tn_mine(c, l), sizeof *own);
+    tn_copy(own, tn_heard(c, l), sizeof *own);
     for (p = 0; p < SG_N; p++) if (h->wears[l] >> p & 1 && h->by[l][p] >= 0) hd_sign_on(&h->s.sign[h->by[l][p]], own, h->bent[l]);
     if (moved) {
         tn_sound t;
@@ -422,6 +447,16 @@ int tn_moves(const sk_core *c)
     int l;
     for (l = 0; l < HD_LOOPS; l++) if (hd_sounds(c, l) && hd_any(&c->hands, l)) return TN_STATE[c->state].moves | MV_LOOPS;
     return TN_STATE[c->state].moves;
+}
+int hd_loops_on(const sk_core *c, int lane)
+{
+    const hd_set *s = &c->hands.s;
+    int i, on = 0;
+    for (i = 0; i < HD_LAYERS; i++)
+        if (s->layer[i].on && s->layer[i].lane == lane && !s->layer[i].rest && hd_sounds(c, s->layer[i].loop)) on |= 1 << s->layer[i].loop;
+    for (i = 0; i < HD_SIGNS; i++)
+        if (s->sign[i].on && s->sign[i].lane == lane && hd_sounds(c, s->sign[i].on - 1)) on |= 1 << (s->sign[i].on - 1);
+    return on;
 }
 int hd_layer_of(const sk_core *c, int lane, int f) { return hd_find(c, c->hands.s.cur, lane, f); }
 int hd_looped(const sk_core *c, int lane, int f)
@@ -443,7 +478,12 @@ static void hd_mark(sk_core *c, int first, int whole)   /* the loops as they are
 {
     hd_state *h = &c->hands;
     if (h->undo && !(first && h->marked && h->idle < 1.5f)) {
+        int l;
         hd_over(h->undo, hd_kept(c), 0);
+        for (l = 0; l < KL_N; l++) {     /* (and the sounds that stand in the take's places: a hand turns those too) */
+            tn_copy(&h->guest[l], &c->d[l].got, sizeof h->guest[l]);
+            h->guest_of[l] = (int16_t)(c->d[l].has ? c->d[l].from : -1);
+        }
         h->marked = 1; h->whole = (uint8_t)whole;
     }
     h->idle = 0.0f;
@@ -458,6 +498,13 @@ static int hd_undo(sk_core *c, int way)  /* 1: it is taken back; -1: put back */
     if (!h->undo || h->marked != (way > 0 ? 1 : 2)) return -1;
     hd_over(&h->s, (hd_kept(c), h->undo), 1);
     h->marked = way > 0 ? 2 : 1;
+    for (int l = 0; l < KL_N && h->whole; l++) {
+        tn_sound t;
+        if (!c->d[l].has || c->d[l].from != h->guest_of[l]) continue;   /* (another one by now) */
+        tn_copy(&t, &h->guest[l], sizeof t);
+        tn_copy(&h->guest[l], &c->d[l].got, sizeof t);
+        tn_copy(&c->d[l].got, &t, sizeof t);
+    }
     hd_doze(c, h->s.off);
     h->idle = 9.0f;
     return hd_back(c, h->whole);
@@ -504,14 +551,15 @@ int hd_sounds(const sk_core *c, int l)   /* is it to be heard now */
 }
 int hd_period(const sk_core *c, int l) { return hd_long(&c->hands.s.loop[l]); }
 int hd_target(const sk_core *c, int layer) { return hd_field(c, &c->hands.s.layer[layer]); }
-static void hd_ends(const sk_core *c, int lane, int f, float *lo, float *hi, float *at)   /* a target: its ends, and where it stands without hand or loop */
+static void hd_ends(const sk_core *c, int lane, int f, float *lo, float *hi, float *at)   /* a target: its ends, and where it stands without loop or finger */
 {
     int a = 0, b = 100;
     if (lane == HD_BIG) *at = p_clamp((float)c->p[f] + c->sway[f], 0.0f, 100.0f);
     else {
-        const tn_sound *s = tn_heard(c, lane);
-        tn_ends(s, f, &a, &b);
-        *at = (float)tn_field(s, f);
+        tn_sound s;
+        leant(c, lane, &s);
+        tn_ends(&s, f, &a, &b);
+        *at = (float)tn_field(&s, f);
     }
     *lo = (float)a; *hi = (float)b;
 }
@@ -529,14 +577,8 @@ static void hd_note(hd_state *h, int lane, int f, int voice, float base, float v
     w = &h->log[h->log_n++ % HD_LOG];
     w->at = lane == HD_KEY ? (uint32_t)(2.0f * h->in + 0.5f) + 2u * h->was_step : h->now; w->lane = (uint8_t)lane; w->f = (uint8_t)f; w->voice = (uint8_t)voice; w->base = base; w->v = v;
 }
-static void hd_adopt(sk_core *c, int l)  /* a hand on a sound the weather had brought: that one is the take's now */
+static void hd_adopt(sk_core *c, int l)  /* a hand is on that sound: it is there to be heard */
 {
-    if (c->d[l].has || c->d[l].lean > 0.0f) {
-        as_heard(c, l, &c->hand.s[l]);
-        c->d[l].has = 0;
-        c->d[l].lean = 0.0f;
-        round_of(c, l);
-    }
     if (l && floods(c, l)) flood_in(c, l, 0.5f);
     if (!c->d[l].on) bring(c, l);
     c->mine |= (uint8_t)(1u << l);
@@ -581,6 +623,10 @@ void hd_move(sk_core *c, int id, float v)   /* it moves: now the dial is the han
         if (h->hand[i].on && h->hand[i].id == id) {
             const int l = h->hand[i].lane, f = h->hand[i].f;
             if (h->hand[i].on == 1) {
+                for (k = h->rec || h->erase; k < HD_LOOPS && !hd_moved(h, l, f); k++)
+                    if (hd_sounds(c, k) && hd_find(c, k, l, f) >= 0) break;
+                hd_ends(c, l, f, &lo, &hi, &at);
+                if (!h->rec && !h->erase && k == HD_LOOPS && hd_int_of(p_clamp(v, lo, hi)) == hd_int_of(at)) return;   /* put where it is: nobody did a thing */
                 enter(c, EV_TURN);
                 if (l < HD_BIG) { wake_up(c, l); hd_adopt(c, l); in_front(c, l); }
                 hd_ends(c, l, f, &lo, &hi, &at);
@@ -625,12 +671,17 @@ void hd_knob(sk_core *c, int lane, int f, int d)   /* a knob, d detents on: a fi
         h->hand[at].knob = 1;
     }
     if (h->hand[at].on == 1) {
-        float lo, hi, now;
-        hd_ends(c, lane, f, &lo, &hi, &now);
-        v = hd_place(now, lo, hi);
-        for (i = 0; i < HD_OUTS; i++) if (h->out[i].used && h->out[i].lane == lane && h->out[i].f == f) v += h->out[i].now;
-        v = hd_value(v, lo, hi);
-        v = (float)(int)(v + (v < 0.0f ? -0.5f : 0.5f));
+        float lo, hi;
+        hd_ends(c, lane, f, &lo, &hi, &v);
+        if (hd_moved(h, lane, f)) {      /* (only where a loop has it: there and back through its place on the dial is not quite where it was) */
+            if (lane == HD_BIG) v = p_clamp(v + hd_big(h, f), lo, hi);
+            else {
+                tn_sound is, own;
+                leant(c, lane, &is);
+                v = (float)tn_field(hd_sound(c, lane, &is, &own), f);
+            }
+        }
+        v = (float)hd_int_of(p_clamp(v, lo, hi));   /* (written past the end of its dial: down is down from there) */
     } else v = h->hand[at].v;
     h->hand[at].still = 0.0f;
     hd_move(c, h->hand[at].id, v + (float)d);
@@ -1046,7 +1097,7 @@ int hd_grab(sk_core *c, int bars)
         uint32_t t, k, till = end, base = j, after = first;
         if (w->lane < HD_BIG && w->f >= F_N) {   /* a preset */
             tn_sound s;
-            tn_copy(&s, &c->hand.s[w->lane], sizeof s);
+            tn_copy(&s, tn_heard(c, w->lane), sizeof s);
             preset_in(c, &s, w->f - F_N, (int)w->v);
             if (hd_sign_put(c, to, w->lane, w->f - F_N, (int)hd_mod((int32_t)(w->at - line), n), &s) < 0) break;
             at++;
@@ -1066,8 +1117,8 @@ int hd_grab(sk_core *c, int bars)
         y->voice = w->voice;
         if (w->lane < HD_BIG) {
             int a, b;
-            tn_ends(&c->hand.s[w->lane], w->f, &a, &b);
-            if (w->f < K_PROPS && voice_of(&c->hand.s[w->lane]) != w->voice) { a = tn_prop_of(w->voice, w->f)->lo; b = tn_prop_of(w->voice, w->f)->hi; }
+            tn_ends(tn_heard(c, w->lane), w->f, &a, &b);
+            if (w->f < K_PROPS && voice_of(tn_heard(c, w->lane)) != w->voice) { a = tn_prop_of(w->voice, w->f)->lo; b = tn_prop_of(w->voice, w->f)->hi; }
             lo = (float)a; hi = (float)b;
         }
         at++;
@@ -1081,12 +1132,15 @@ int hd_grab(sk_core *c, int bars)
             hd_put(h, y, (int)hd_mod((int32_t)(t - line), n), hd_int(x));
         if (base == j) {   /* and back there with the dial itself, unless a loop had it */
             if (w->lane == HD_BIG) c->p[w->f] = (int16_t)(w->base + 0.5f), c->sway[w->f] = 0.0f;
-            else if (!c->d[w->lane].has && (w->f >= K_PROPS || voice_of(&c->hand.s[w->lane]) == w->voice)) {
-                tn_sound *q = &c->hand.s[w->lane];
+            else if (w->f >= K_PROPS || voice_of(tn_heard(c, w->lane)) == w->voice) {
+                tn_sound now, *q = &now;
                 int v = (int)(w->base + (w->base < 0.0f ? -0.5f : 0.5f));
+                tn_copy(q, tn_heard(c, w->lane), sizeof now);
                 if (w->f == F_TO) { const int r = to_prop(voice_of(q), v); v = r < 0 ? TO_LEVEL : to_of(voice_of(q), r); }
                 if (w->f == F_NAME) v += k_phrase_first(KL_N);
                 *field(q, w->f) = (int16_t)v;
+                hd_put_in(&c->hand.s[w->lane], q, w->f, 0);
+                if (c->d[w->lane].has) hd_put_in(&c->d[w->lane].got, q, w->f, 0);
             }
         }
     }
@@ -1389,8 +1443,9 @@ static void hd_stamp(sk_core *c, int l, int f, float v)
 static int hd_writes(const sk_core *c) { return c->hands.rec && !c->hands.erase; }
 void hd_heard(const sk_core *c, int l, tn_sound *own)   /* a sound with what loops and hands do to it */
 {
-    const tn_sound *s = tn_mine(c, l);
-    if (hd_sound(c, l, s, own) == s) tn_copy(own, s, sizeof *own);
+    tn_sound s;
+    leant(c, l, &s);
+    if (hd_sound(c, l, &s, own) == &s) tn_copy(own, &s, sizeof *own);
 }
 
 /* ---------------------------------------------------------------- kept --- */

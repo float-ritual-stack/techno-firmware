@@ -118,7 +118,7 @@ static void go_back(sk_core *c)          /* it is the beat */
     c->mute = m->mute;
     counts_back(c, m);
     if (tn_mode(c) != M_GEN)
-        settle(c);
+        arrive(c);
     else if (!c->d[c->anchor].on)
         hold_on(c);
     c->still = c->back_to > 1 ? 1 : c->still_was;
