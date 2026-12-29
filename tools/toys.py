@@ -7,10 +7,13 @@
 Reads toys/toys.json (what there is), toys/page.html (how it looks) and, beside the page, checks.json and shots/
 (what tools/toys_check.mjs found). A thing whose link failed its last check moves to the last section and says so.
 The FM-1 sketches are not in the list: the page reads them from ../sketch/ when it opens.
+Made from a branch that hasn't got everything on main yet, it takes what is missing from origin/main's list as last fetched,
+so publishing one toy never takes another off the page.
 """
 import html
 import json
 import os
+import subprocess
 import sys
 
 HERE = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -37,8 +40,24 @@ def item(t, shots, live):
     return f'<li class="bare"><div>{"".join(body)}</div></li>'
 
 
+def with_mains(data):
+    """data, and what only origin/main's list has, where it stands there"""
+    got = subprocess.run(["git", "-C", HERE, "show", "origin/main:toys/toys.json"], capture_output=True, text=True)
+    if got.returncode:
+        print("no origin/main to compare with: only this checkout's list")
+        return data
+    mains, ours = json.loads(got.stdout), {s["id"]: s for s in data["sections"]}
+    have = {t["id"] for s in data["sections"] for t in s["things"]}
+    for s in mains["sections"]:
+        for i, t in enumerate(s["things"]):
+            if t["id"] not in have and s["id"] in ours:
+                ours[s["id"]]["things"].insert(i, t)
+                print(f"from main: {t['name']}")
+    return data
+
+
 def main(out):
-    data = json.load(open(f"{HERE}/toys/toys.json"))
+    data = with_mains(json.load(open(f"{HERE}/toys/toys.json")))
     page = open(f"{HERE}/toys/page.html").read()
     os.makedirs(f"{out}/shots", exist_ok=True)
     shots = {f[:-4] for f in os.listdir(f"{out}/shots") if f.endswith(".jpg")}
