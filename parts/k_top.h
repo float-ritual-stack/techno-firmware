@@ -171,6 +171,7 @@ typedef struct {
     kv_metal_v v[3];
     uint32_t i, nz;
     float thud, tl, tr, tc, ty, ry, env;
+    float held;                          /* how much of the rattle is held back, 0..0.8: a toy's to say, 0 in the kit */
 } kv_metal;
 
 static const struct { const char *name; float hz, s; uint8_t kind; } KT_THE[KT_THINGS] = {
@@ -225,9 +226,15 @@ static int kv_metal_run(void *s, const float *v, const k_env *e, float *l, float
     kv_metal *t = (kv_metal *)s;
     uint32_t i, j;
     int m;
-    float shake = 0.0004f * v[KT_SHAKE], rat = 0.025f * v[KT_RATTLE], g = t->env > 0.5f ? 0.5f / t->env : 1.0f, y, nz, ra[K_TICK];
+    float shake = 0.0004f * v[KT_SHAKE], rat = 0.025f * v[KT_RATTLE] * (1.0f - t->held), dim = 0.18f, g = t->env > 0.5f ? 0.5f / t->env : 1.0f, y, nz, less, ra[K_TICK];
     if (!t->v[0].on && !t->v[1].on && !t->v[2].on && t->thud < 1e-5f)
         return 0;
+    y = rat * t->v[t->i % 3u].loose;
+    if (y > 5.0f) {                      /* looser than the dial goes in the kit: it gets louder more slowly, and duller, not only louder */
+        less = 1.0f / (1.0f + 0.08f * (y - 5.0f));
+        rat *= less;
+        dim = 0.9f / (y * less);
+    }
     for (i = 0; i < n; i++)
         *(volatile float *)&ra[i] = 0.0f;    /* (a plain loop becomes memset) */
     for (j = 0; j < 3u; j++) {
@@ -268,7 +275,7 @@ static int kv_metal_run(void *s, const float *v, const k_env *e, float *l, float
         nz = p_noise(&t->nz);
         t->ty += t->tc * (nz * t->thud - t->ty);
         t->thud *= 0.9925f;              /* some 3 ms */
-        t->ry += 0.18f * (nz * ra[i] * rat - t->ry);
+        t->ry += dim * (nz * ra[i] * rat - t->ry);
         l[i] += t->ty * t->tl + t->ry;
         r[i] += t->ty * t->tr + t->ry;
     }

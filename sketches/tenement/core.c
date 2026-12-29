@@ -305,19 +305,25 @@ static const int16_t ENDS[][4] = {
     { KV_METAL, KT_WITH, 260, 2400 }, { KV_METAL, KT_RATTLE, 0, 160 }, { KV_HUM, KH_DRIVE, 10, 38 },
     { KV_WALL, KW_RESO, 5, 38 }, { KV_WALL, KW_GRIT, 0, 50 }, { KV_WALL, KW_SOFT, 0, 260 }, { KV_WALL, KW_THIN, 120, 4000 }, { KV_STRINGS, KS_TONE, 80, 3700 },
 };
+/* of those, the ones that turn METAL to brass and hiss (lf1m, 2026-12-29: "its really easy for metal to end up in some harsh lands"): over where it
+ * stands, such a dial goes on in the kit's own steps, and what is left to that end comes late, at the end of its way */
+static int brazen(int voice, int i) { return voice == KV_METAL && (i == KT_RATTLE || i == KT_HAND); }
 static float reach(int voice, int i, float v, float made)
 {
     uint32_t k;
     if (voice == KV_METAL && i == KT_SHAKE) {   /* the kick kept every pipe ringing, 20 dB over the hit itself: nothing else about it was heard */
         float up = v > made ? (v - made) / (201.0f - made) : 0.0f;
-        return 0.05f * (v < made ? v : made) + 200.0f * up * up;
+        return 0.05f * (v < made ? v : made) + 45.0f * up * up;
     }
     if (voice == KV_METAL && i == KT_WITH && v < made)   /* (softer: only what is lowest in it is left) */
         return p_clamp(v * v / made, 25.0f, 6000.0f);
     for (k = 0; k < sizeof FAR / sizeof FAR[0]; k++)
         if (FAR[k][0] == voice && FAR[k][1] == i) {
             const float hi = (float)tn_prop_of(voice, i)->hi, at = 0.1f * (float)FAR[k][2] * made;
-            v = v <= made ? 0.1f * (float)FAR[k][2] * v : at + ((float)FAR[k][3] - at) * (v - made) / (hi - made);
+            const float up = v > made ? (v - made) / (hi - made) : 0.0f, on = v - made;
+            if (up > 0.0f && brazen(voice, i))
+                return at + on + ((float)FAR[k][3] - at - (hi - made)) * up * up * up;
+            v = v <= made ? 0.1f * (float)FAR[k][2] * v : at + ((float)FAR[k][3] - at) * up;
             return tn_prop_of(voice, i)->label[1] == 'I' && tn_prop_of(voice, i)->label[2] == 'D' && tn_prop_of(voice, i)->label[3] == 'E' ? -v : v;   /* (WIDE, under 0: k_side) */
         }
     return v;
@@ -1639,7 +1645,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     static const float UP[KL_N] = { 0.95f, 1.0f, 1.45f, 1.9f, 3.0f, 0.85f };
     static const float DUCK[KL_N][2] = { { 0.0f, 0.0f }, { 0.35f, 0.4f }, { 0.5f, 0.45f }, { 0.25f, 0.6f }, { 0.3f, 0.6f }, { 0.6f, 0.38f } };   /* how the kick pushes each down: by itself, and with a dial */
     k_band *b = &c->b;
-    float aim[A_N], crowd, melt, sink, far, heavy;
+    float aim[A_N], crowd, melt, sink, far, heavy, push;
     float *h = c->hold, past, room, lid, plain, sea, fall;
     int l, i, busy, mine = c->picked;
     const float much = reacts(c);
@@ -1654,6 +1660,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     melt = p_clamp(aim[A_MELT], -1.1f, 1.1f);
     sink = p_clamp(aim[A_SINK], -1.1f, 1.2f);
     far = p_clamp(aim[A_FAR], -1.1f, 1.1f);
+    push = aim[A_PUSH] > 0.0f ? aim[A_PUSH] * (0.4f + 0.6f * p_clamp(0.9f * aim[A_PUSH], 0.0f, 1.0f)) : aim[A_PUSH];   /* (METAL's: most of it comes late, or HEAT alone turns it to brass) */
     heavy = p_clamp(aim[A_HEAVY] + (sink > 0.0f ? 0.5f * sink : 0.0f), -1.2f, 1.5f);   /* (what goes under gets heavier, not only duller) */
     if (c->lfo_step != b->step) {
         c->lfo_step = b->step;
@@ -1707,7 +1714,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         c->sea[l] = sea;
         /* the four dials, on what every voice has: a tone, a push, a length. (The kick keeps most of its edge: under water its DROP was not heard) */
         oct[TO_TONE] = -1.5f * sink * (l ? 1.0f : 0.3f) - 0.4f * (far > 0.0f ? far : 0.0f) + (to == TO_TONE ? (l ? 2.2f : 1.6f) * lfo : 0.0f);
-        oct[TO_PUSH] = 0.5f * sink + 1.3f * aim[A_PUSH] + (to == TO_PUSH ? 1.8f * lfo : 0.0f);
+        oct[TO_PUSH] = (k->voice == KV_METAL ? 0.8f * push : 0.5f * sink + 1.3f * aim[A_PUSH]) + (to == TO_PUSH ? 1.8f * lfo : 0.0f);
         oct[TO_LENGTH] = (l ? 1.7f : 0.9f) * melt + (l == KL_VOICE || l == KL_METAL ? 1.3f * aim[A_RING] : 0.0f) + (to == TO_LENGTH ? 1.8f * lfo : 0.0f);
         if (react != RE_GAPS && react != RE_WAITS)
             c->own_len[l] = c->own_push[l] = 0.0f;
@@ -1780,6 +1787,10 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             } else
                 n->v[KD_BRIGHT] += (by_hits == KD_BRIGHT ? 1.0f : 0.12f) * 300.0f * v;   /* (by hits, nothing above was smoothed) */
         }
+        /* the screws are as loud as what rings: the more the floor keeps it ringing, the less of them. (Said to the pipe itself, not on the RATTLE dial:
+         * an LFO on SHAKE would move two dials) */
+        if (k->voice == KV_METAL && n->next == n->cut && !n->as)
+            ((kv_metal *)(void *)&n->s)->held = 0.8f * p_clamp((n->v[KT_SHAKE] - 0.05f * (float)k->v[KT_SHAKE]) * (1.0f / 45.0f), 0.0f, 1.0f);
         if (k->voice == KV_METAL && to != TO_TONE && to != TO_N + KT_WITH && n->v[KT_WITH] > (float)k->v[KT_WITH])   /* harder than it was made: all of it rings already, so it is the blow that is heard */
             n->v[KT_HAND] += (by_hits == KT_HAND ? 1.0f : 0.12f) * 90.0f * (1.0f - (float)k->v[KT_WITH] / n->v[KT_WITH]);
         /* its pattern */
