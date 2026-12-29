@@ -1710,6 +1710,42 @@ static void announce(sk_core *c, int l, const tn_sound *s, float in)
         n->every = every, n->says_for = loop;
 }
 
+/* SMEAR's hats as a hand, a loop or a lean has them now: what to turn them down by to be no louder than anything here is written with that cut (the
+ * kit's, a bend of it, this take's own): those play as they are, to the bit. The big dials and the LFO are not in it */
+static float no_louder(sk_core *c, int l, const k_cut *k, const k_cut *kin, float w)
+{
+    float x[K_PROPS], is, was;
+    int i, r;
+    const int cut = (int)(k - K_CUT), who = 1 + c->hand.name * K_CUTS + cut;
+    if (c->dust_of != who) {             /* (looked up once: the kit's cuts are found by name) */
+        tn_sound own;
+        c->dust_of = who;
+        for (i = 0; i < K_PROPS; i++) x[i] = (float)k->v[i];
+        c->dust_was = kv_hiss_much(x);
+        for (r = 0; r <= TN_BENDS; r++) {
+            const int16_t *v = own.v;
+            if (r < TN_BENDS) {
+                if (TN_BEND[r].o.cut != cut) continue;
+                v = TN_BEND[r].o.v;
+            } else {
+                one_in(&own, c->hand.name, l);
+                if (own.cut != cut) continue;
+            }
+            for (i = 0; i < K_PROPS; i++) x[i] = (float)v[i];
+            is = kv_hiss_much(x);
+            c->dust_was = is > c->dust_was ? is : c->dust_was;
+        }
+    }
+    was = c->dust_was;
+    if (w > 0.0f && kin != k) {
+        for (i = 0; i < K_PROPS; i++) x[i] = between(tn_prop_of(k->voice, i), (float)k->v[i], (float)kin->v[i], w);
+        is = kv_hiss_much(x);
+        was = is > was ? is : was;
+    }
+    is = kv_hiss_much(c->shown[l]);
+    return is > was ? p_sqrt(was / is) : 1.0f;
+}
+
 static void hear(sk_core *c)             /* every TN_CTL samples: the layers, one on the other, into the band */
 {
     static const float UP[KL_N] = { 0.95f, 1.0f, 1.45f, 1.9f, 3.0f, 0.85f };
@@ -1915,6 +1951,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         db = (float)k->db + w * (float)(kin->db - k->db);
         if (n->next == n->cut)
             n->gain = k_gain(0.1f * db) * (l ? 1.6f : 1.3f);
+        if (n->next == n->cut && k->voice == KV_HISS)   /* longer, or turned to drops, or all hits alike: another sound, not a louder one */
+            n->gain *= no_louder(c, l, k, kin, w);
         lev = UP[l] * level_of((float)s->level) * (c->alone == l + 1 ? 1.0f : p_sqrt(d->in));   /* (alone, it is there even if the weather had it out) */
         if (to == TO_LEVEL && tn_by_hits(s) && s->lfo.shape != SH_FLOODS)
             lfo = c->lfo[l];             /* (heard all through the hit: what this one got, not what is due the next) */

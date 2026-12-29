@@ -294,9 +294,49 @@ static void jobs_do(void)                /* JOBS, and each sound's own ECHO and 
     }
 }
 
+static float dust_alone(int cut, int length, int grains, int vary)   /* dB, of DUST by itself. Under 0: as the preset has it */
+{
+    double e = 0.0;
+    uint32_t to, i;
+    open_take(4, M_NOO);
+    tn_do(&c, O_PICK, KL_DUST, 0); tn_do(&c, O_CUT, cut, 0); tn_do(&c, O_ALONE, KL_DUST, 1);
+    if (length) { tn_do(&c, O_FIELD, F_V0 + KY_LENGTH, length); tn_do(&c, O_FIELD, F_V0 + KY_GRAINS, grains); tn_do(&c, O_FIELD, F_V0 + KY_VARY, vary); }
+    bars(2.0f);
+    for (to = c.b.step + 128u; c.b.step < to;) { sk_render(&c, out, TN_CTL); for (i = 0; i < 2u * TN_CTL; i++) e += out[i] * out[i]; }
+    return 10.0f * log10f((float)e + 1e-9f);
+}
+static void dust(void)                   /* SMEAR's hats bent by hand: another sound, not a louder one. A preset itself: exactly as written */
+{
+    int i, j, k, as_is = 1, n = 0, m = 0, t;
+    float most = -99.0f;
+    for (i = 0; i < K_CUTS; i++) {
+        if (K_CUT[i].voice != KV_HISS) continue;
+        k = K_CUT[i].v[KY_LENGTH] > 40;  /* (LONG DROP is 30 ms of nearly nothing: five times that is another thing) */
+        if (k) {
+            const float was = dust_alone(i, 0, 0, 0), a = dust_alone(i, 5 * K_CUT[i].v[KY_LENGTH], K_CUT[i].v[KY_GRAINS], K_CUT[i].v[KY_VARY]) - was,
+                        b = dust_alone(i, K_CUT[i].v[KY_LENGTH], -67, 23) - was;
+            printf("     %-13s five times as long %+.1f dB, drops all alike %+.1f dB\n", K_CUT[i].name, (double)a, (double)b);
+            most = fmaxf(most, fmaxf(a, b)); n++;
+        }
+    }
+    for (t = 0; t < TAKES; t++)
+        for (j = -2; j < TN_BENDS; j++) {    /* the take, its cut, and the bends there are of any */
+            if (j >= 0 && K_CUT[TN_BEND[j].o.cut].voice != KV_HISS) continue;
+            open_take(t, M_NOO);
+            if (K_CUT[c.hand.s[KL_DUST].cut].voice != KV_HISS) break;
+            tn_do(&c, O_PICK, KL_DUST, 0);
+            if (j > -2) tn_do(&c, O_CUT, j < 0 ? c.hand.s[KL_DUST].cut : 200 + j, 0);
+            bars(1.0f);
+            as_is &= c.b.lane[KL_DUST].gain == k_gain(0.1f * (float)K_CUT[c.hand.s[KL_DUST].cut].db) * 1.6f;
+            m++;
+        }
+    check(as_is && m > 40, "everything written for the dust is as loud as it was written, to the bit");
+    check(n > 5 && most < 5.0f, "one made longer, or into drops, is no whistle over it");
+}
+
 int main(int argc, char **argv)
 {
-    static void (*const PART[])(void) = { nothing_on, metal, loops_off, modes, one_dial, undo, hands, jobs_do };
+    static void (*const PART[])(void) = { nothing_on, metal, loops_off, modes, one_dial, undo, hands, jobs_do, dust };
     int i, only = argc > 1 ? atoi(argv[1]) : -1;
     for (i = 0; i < (int)(sizeof PART / sizeof PART[0]); i++)
         if (only < 0 || only == i) PART[i]();
