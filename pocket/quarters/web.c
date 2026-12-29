@@ -24,6 +24,7 @@ PH_EXPORT int ph_draw(int pane, float x, float y, int first)
             qt_do(&core, Q_REC, 1, 0);
     }
     if (first) {
+        qt_hand(&core, pane);            /* it is heard, if it sat out */
         qt_do(&core, Q_TURN, 2 * (pane & 3), 0);
         ui.at = pane & 3;
     }
@@ -83,6 +84,7 @@ PH_EXPORT void ph_place(int pane, float x, float y)   /* the dot of a pane witho
     qt_pane *q = &core.p[pane & 3];
     if (q->loop)
         return;
+    qt_hand(&core, pane);
     q->hand[0] = p_clamp(x, 0.0f, 1.0f);
     q->hand[1] = p_clamp(y, 0.0f, 1.0f);
 }
@@ -91,6 +93,7 @@ PH_EXPORT void ph_move(int pane, float dx, float dy)  /* the whole loop, as a kn
 {
     qt_pane *q = &core.p[pane & 3];
     int a;
+    qt_hand(&core, pane);
     for (a = 0; a < 2 && q->loop; a++) {
         float m = q->mid[q->side & 1][a];
         q->off[a] = p_clamp(q->off[a] + (a ? dy : dx), -m, 1.0f - m);
@@ -155,7 +158,7 @@ static int silent(int pane)
     int a, lane, some = 0;
     for (a = 0; a < 2; a++) {
         int p = core.p[pane].what[a];
-        lane = lane_of(p);
+        lane = qt_lane(p);
         if (lane < 0 || p >= T_LKICK || core.want[T_LKICK + lane] > 9.5f)
             return 0;
         some = 1;
@@ -180,7 +183,7 @@ static void bar_of(int lane, float *s)
     }
 }
 
-/* what the page draws from: 8 about all of it, then 24 a pane (the page's Q names them), then for each pane whether it is silent, its bar
+/* what the page draws from: 8 about all of it, then 24 a pane (the page's Q names them), then for each pane whether it is silent (1: turned down, 2: it sits out a while), its bar
  * (bar_of), and at the end whether the four wait for the next one to start over */
 PH_EXPORT int ph_state_n(void) { return (int)(sizeof ph.st / sizeof ph.st[0]); }
 PH_EXPORT const float *ph_state(void)
@@ -197,7 +200,7 @@ PH_EXPORT const float *ph_state(void)
     s[7] = core.b.lane[KL_FLOOR].lit;
     for (i = 0; i < QT_PANES; i++) {
         const qt_pane *q = &core.p[i];
-        int n = q->len[q->side & 1], lane = lane_of(q->what[0]);
+        int n = q->len[q->side & 1], lane = qt_lane(q->what[0]);
         s = ph.st + 8 + 24 * i;
         s[0] = q->now[0];
         s[1] = q->now[1];
@@ -223,7 +226,7 @@ PH_EXPORT const float *ph_state(void)
         s[21] = n ? (float)core.tape[i][q->side & 1][n / 3].x : 0.0f;
         s[22] = n ? (float)core.tape[i][q->side & 1][n / 2].y : 0.0f;
         s[23] = (float)(core.touched >> i & 1u && core.rec == 2);
-        ph.st[8 + 24 * QT_PANES + i] = (float)silent(i);
+        ph.st[8 + 24 * QT_PANES + i] = silent(i) ? 1.0f : rests(i) ? 2.0f : 0.0f;
         bar_of(lane < 0 ? KL_FLOOR : lane, ph.st + 8 + 25 * QT_PANES + 16 * i);
     }
     ph.st[8 + 41 * QT_PANES] = core.top;

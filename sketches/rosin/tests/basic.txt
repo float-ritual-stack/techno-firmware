@@ -1,0 +1,146 @@
+# ROSIN in the host simulator (make sketch S=rosin): it plays by itself; every dial has a place and its words fit; crank it, let it coast; hold it, brake it,
+# stop it; the other string; the rim; the cellars; home is where it drifted to; what is kept; the picture alone; nothing clips.
+wait 1200
+expect sound 1
+expect reach 36
+expect wide 0
+expect page 1
+shot home.png
+wait 9000
+expect whole 1
+shot whole.png
+# the crank, from any page, and it does not bring the dials
+turn ALGO 6
+wait 80
+turn ALGO 6
+wait 80
+turn ALGO 6
+wait 80
+turn ALGO 6
+wait 400
+expect whole 1
+expect jumped 1
+shot cranked.png
+# held flat out, and let go
+key b6 down
+wait 2500
+expect energy 100
+expect bpm 128
+shot flatout.png
+key b6 up
+wait 1000
+# a hand on the rim
+press OCT-
+wait 2500
+expect energy 0
+shot brake.png
+release OCT-
+wait 200
+# pages
+tap HOME
+wait 100
+expect page 2
+turn K1 6
+wait 200
+shot runs.png
+tap LFO
+wait 150
+tap LFO
+wait 150
+expect page 4
+shot alone.png
+tap ENV
+wait 150
+tap SEL
+wait 150
+turn K1 6
+wait 150
+shot strings.png
+tap SEL
+wait 150
+shot rattle.png
+tap SEL
+wait 150
+turn K1 2
+wait 150
+expect pipe.which 8
+shot pipe.png
+tap FX
+wait 150
+tap GLO
+wait 150
+shot levels.png
+# the other string
+key w7 down
+wait 60
+key w7 up
+wait 100
+expect string.second 12
+# the rim
+tap SEQ
+wait 100
+expect page 12
+key w3 down
+wait 60
+key w3 up
+wait 100
+expect rim4 3
+shot rim.png
+# keep it, change it all, and back
+tap SAVE
+wait 100
+tap ARP
+wait 100
+expect rim4 4
+expect string.second 7
+# cellars
+tap HOME
+turn PRESET 1
+wait 200
+expect skin 1
+expect crawl 50
+key b4 down
+wait 60
+key b4 up
+wait 1500
+expect skin 4
+expect crawl 44
+shot undertaker.png
+key b0 down
+wait 60
+key b0 up
+wait 100
+expect skin 0
+expect crawl 63
+# home is where it is now
+wait 8000
+tap REC
+wait 100
+shot anchor.png
+# out and in
+key b9 down
+wait 60
+key b9 up
+wait 200
+expect mute 4
+key b9 down
+wait 60
+key b9 up
+wait 100
+expect mute 0
+tap EDIT
+wait 200
+shot keys.png
+tap PLAY
+wait 4000
+expect stopped 1
+expect running 0
+tap PLAY
+wait 700
+expect running 1
+tap HOME
+wait 12000
+expect whole 1
+shot picture.png
+expect clips 0
+expect bad 0

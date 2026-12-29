@@ -74,6 +74,14 @@
      ]
     },
     {
+      "id": "pocket-rosin",
+      "name": "ROSIN, in your pocket",
+      "line": "A heavy wheel in a cellar, made for a phone: crank it with a finger and it runs and rattles, let go and it coasts to a crawl.",
+      "url": "../pocket/rosin/",
+      "by": "Claude Opus 5.6",
+      "when": "2026-12-28"
+    },
+    {
       "id": "pocket-tenement",
       "name": "TENEMENT, in your pocket",
       "line": "The one groovebox, made for a phone: eight scenes, four takes in each, and pads that loop what you draw.",
