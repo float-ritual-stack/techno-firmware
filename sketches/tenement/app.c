@@ -5,7 +5,7 @@
  *                        Hold SEL there and they are the scene's again
  *   SELECT               NOODLE: which sound.  The others: the next page
  *   HOME                 the mode's own screen; from there: the next mode
- *                        HOLD it: just the picture. Every knob and key still plays; HOME again, or a button with a page of its own, ends it
+ *                        HOLD it: just the picture. In COFFEE TABLE SELECT changes it there for lf1m's own (shapes.h), scene by scene. Every knob and key still plays; HOME again, or a button with a page of its own, ends it
  *   EDIT ENV LFO SEQ     one sound's voice, envelope, LFO, pattern: NOODLE.  FX room and lid.  GLO time
  *   BLACK 1-6            a sound off and on; in NOODLE: that sound in hand.  7 all back.  8 off, 9 solo (the one in hand)
  *                        HOLD one, in any mode: SOLO, and again: all back. In NOODLE a tap on the one in hand does it too, and then
@@ -44,7 +44,7 @@ static struct {
     uint32_t magic;
     small_take hand, kept[KEEPS];
     int8_t p[P_TEMPO];
-    uint8_t mode, keeps, next, owns, owns_env, owns_lfo, spare[2];
+    uint8_t mode, keeps, next, owns, owns_env, owns_lfo, looks[2];   /* looks: a bit a scene, lf1m's own picture there (shapes.h) */
     struct { int16_t v[K_PROPS]; uint8_t cut, spare; } own[TN_OWN];
     tn_env env[TN_OWN];
     struct { uint8_t rate, depth, shape, spare; } lfo[TN_OWN];
@@ -114,6 +114,7 @@ static struct {
     uint32_t save_order;
     uint8_t redraw, edge, saving, used, stay;   /* used: SEL was held for something, so its letting go is not a tap */
     uint8_t bare;                        /* just the picture; the page it lies over is still ui.page, and the knobs are that one's */
+    uint32_t named_at;                   /* when SELECT changed the picture: its name is on it a while */
     uint32_t home_at;                    /* when HOME went down; 0: up, or done */
     uint32_t black_at[6];                /* when each of the sounds' keys went down; 0: up, or done */
     uint8_t black_was[6];                /* what it was then: 1 in hand already, 2 alone already */
@@ -124,6 +125,7 @@ static struct {
     int ways;
 } ui;
 
+static int other_picture(void);
 static int32_t since(uint32_t t) { return (int32_t)(plat_ms() - t); }
 static int within(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
@@ -1035,6 +1037,7 @@ static void input(void)
         if (btn >> B_SEL & 1u) {
             ui.used = 1;
             mode_by(by);
+        } else if (ui.bare && ui.page == PG_TAB && m == M_TAB && other_picture()) {
         } else if (m == M_NOO) {
             pick((core.picked + by + KL_N) % KL_N);
             if (!one_sound(ui.page))
@@ -1323,6 +1326,27 @@ static void draw_gen(void)
 
 /* COFFEE TABLE: the place, with its four dials in it (world.h). The middle is the take as it was written */
 #include "world.h"
+#include "shapes.h"                      /* and lf1m's own picture for it, where there is one */
+static int drawn(void) { int s = core.hand.name / TN_TAKES; return SHAPED[s] && set.looks[s >> 3] >> (s & 7) & 1; }
+static void place(const float *v, int32_t top, int32_t h)
+{
+    int s = core.hand.name / TN_TAKES;
+    if (drawn())
+        shape_of(s, v, top, 240, h);
+    else
+        world(s, v, top, 240, h);
+}
+static int other_picture(void)           /* in just the picture, SELECT: the place, or lf1m's. SAVE keeps it, with the rest */
+{
+    int s = core.hand.name / TN_TAKES;
+    if (!SHAPED[s])
+        return 0;
+    set.looks[s >> 3] ^= (uint8_t)(1u << (s & 7));
+    ui.named_at = plat_ms() | 1u;
+    ui.redraw = 1;
+    app_say(drawn() ? SHAPED[s] : "THE PLACE", "");
+    return 1;
+}
 
 static void dials_now(float *v)          /* the four, 0..1, as they are heard */
 {
@@ -1338,7 +1362,7 @@ static void draw_tab(void)
     int i;
     cv_begin(240, 240 - Y_PIC, GROUND);
     dials_now(v);
-    world(core.hand.name / TN_TAKES, v, 0, 240, 110);
+    place(v, 0, 110);
     cv_rect(0, 110, 240, 240 - Y_PIC - 110, GROUND);   /* (what is in it may hang out of it) */
     for (i = 0; i < 4; i++) {
         const tn_big *q = big(i);
@@ -1700,7 +1724,12 @@ static void draw_bare(void)
         if (tn_mode(&core) == M_TAB) {   /* the place itself */
             float v[4];
             dials_now(v);
-            world(core.hand.name / TN_TAKES, v, -120 * half, 240, 240);
+            place(v, -120 * half, 240);
+            if (!half && ui.named_at && since(ui.named_at) < 2000) {
+                const char *s = drawn() ? SHAPED[core.hand.name / TN_TAKES] : "THE PLACE";
+                cv_rect(6, 6, text_w(&FONT_T, s) + 8, 15, GROUND);
+                cv_text(10, 8, &FONT_T, s, PALE);
+            }
         } else if (core.alone)
             look_big(core.alone - 1, 0, -120 * half, 240, 240);
         else
@@ -1779,7 +1808,7 @@ void app_frame(void)
 #ifdef PLAT_HOST
 /* the host's expect: any value by its name; mode, state (from 0, as modes.h has them); page (from 1); scene, take (from 1); picked; cut, phrase,
  * env, lfo (-1: bent) of the one in hand; f0..f19 its fields; held, mute, alone, looped, stopped, had, owns, keeps; wide (words too wide for
- * their place); bare; ways (bits: which dials here show that something else moves them); sound, clips, bad */
+ * their place); bare; drawn (lf1m's own picture, not the place), looks (the scenes that have it, in bits); ways (bits: which dials here show that something else moves them); sound, clips, bad */
 static int too_wide(void)
 {
     int i, k, m, n = 0, lo, hi, was = core.hand.s[core.picked].cut;
@@ -1860,6 +1889,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "state")) *got = core.state;
     else if (!strcmp(what, "page")) *got = ui.page + 1;
     else if (!strcmp(what, "bare")) *got = ui.bare;
+    else if (!strcmp(what, "drawn")) *got = drawn();
+    else if (!strcmp(what, "looks")) *got = set.looks[0] | set.looks[1] << 8;
     else if (!strcmp(what, "ways")) *got = (ui.way[0].id >= 0 && ui.way[0].a >= 0) | (ui.way[1].id >= 0 && ui.way[1].a >= 0) << 1 | (ui.way[2].id >= 0 && ui.way[2].a >= 0) << 2 | (ui.way[3].id >= 0 && ui.way[3].a >= 0) << 3;
     else if (!strcmp(what, "scene")) *got = core.hand.name / 4 + 1;
     else if (!strcmp(what, "take")) *got = (core.hand.name & 3) + 1;
