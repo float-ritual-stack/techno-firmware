@@ -760,5 +760,26 @@ expect rec 0
 tap HOME
 wait 200
 expect page 3
+# GENERATIVE: a sound's key puts it out for now; again while the note says so, it is off; and a third time it is back
+press SEL
+turn SELECT -2
+wait 100
+release SEL
+wait 200
+expect mode 0
+tapkey 1
+wait 200
+expect out 1
+expect mute 0
+shot out-for-now.png
+tapkey 1
+wait 200
+expect out 0
+expect mute 1
+shot out-off.png
+tapkey 1
+wait 200
+expect out 0
+expect mute 0
 expect wide 0
 expect clips 0

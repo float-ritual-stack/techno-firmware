@@ -21,6 +21,11 @@ keeps the take, in the place of the one it came from.
 the key of the sound in hand does it too, and it goes along when another sound is picked. On the phone: hold a sound's button, or tap it twice in
 Noodle, and `Solo: KICK` in the corner ends it.
 
+**Out for now, or off** (GENERATIVE), after lf1m on 2026-12-29: "is it possible to set 'off for now' myself?" A sound's key puts it out for now, as the
+weather does, and it comes back in its turn: not within the next eight bars, and at the latest at the first 8-bar line after 32, also with OFTEN at
+NEVER. The kick is back on the first such line after eight. STAY and AGAIN hold it out. The same key again while the note is up: off until a hand has
+it back. In the other three modes a key is off and on, as before (`O_OUT`, `put_out` in `core.c`).
+
 **A take opens with one to three sounds over its kick** (`OPENS` in `scenes.h`), after lf1m on 2026-12-25: "don't start every new scene with like all
 voices and audio spectrum occupied". The rest of its six wait. A tap on a sound's key brings it in, and so does a dial of its own; ALL brings in the lot,
 once nothing is put out. A scene's dial that is about a sound that waits (PIPES, SLABS) brings it in when it is turned far enough, and who sits in

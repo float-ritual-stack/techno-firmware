@@ -24,6 +24,13 @@ static float go(int looks)               /* and how loud the loudest of it was *
     }
     return most;
 }
+static int one_line(void)               /* to just after the next 8-bar line; and how many bars that was */
+{
+    uint32_t from = c.b.step, at = c.b.step / 128u;
+    while (c.b.step / 128u == at) sk_render(&c, out, TN_CTL);
+    sk_render(&c, out, TN_CTL);
+    return (int)((c.b.step - from) / 16u);
+}
 static void fresh(void) { sk_init(&c, 1u, mem); go(400); }
 
 /* the kick alone, as a small speaker has it: how loud each octave from 125 Hz up is, in the hit's front, its body and its tail */
@@ -113,6 +120,81 @@ static int only_struck(int voice, int p)
         }
     }
     return 1;
+}
+
+/* lf1m, 2026-12-29: "is it possible to set 'off for now' myself?" */
+static int plays_(int l) { return c.d[l].on && !(c.mute >> l & 1); }
+static void outs(void)
+{
+    int s, l, n, bars, ok, soon, late, slow;
+    fresh();
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    for (ok = 1, l = 0; l < KL_N; l++) {
+        tn_do(&c, O_ALL, 0, 0); tn_do(&c, O_ALL, 0, 0);
+        tn_do(&c, O_OUT, l, 1);
+        ok &= !c.mute && !c.d[l].on && c.d[l].in == 0.0f;
+        tn_do(&c, O_OUT, l, 2);
+        ok &= c.mute == 1 << l;
+        tn_do(&c, O_MUTE, l, 0);
+        ok &= !c.mute && plays_(l) && c.d[l].in == 1.0f && !c.d[l].rests;
+        tn_do(&c, O_OUT, l, 1);
+        tn_do(&c, O_MUTE, l, 0);
+        ok &= !c.mute && plays_(l) && c.d[l].in == 1.0f;
+        tn_do(&c, O_OUT, l, 1);
+        tn_do(&c, O_ALL, 0, 0);
+        ok &= plays_(l);
+    }
+    check(ok, "out for now, off for good, and back, each of the six");
+    for (s = 0, soon = 999, late = slow = 0; s < TN_SCENES; s++)   /* every scene, OFTEN as it comes or at NEVER, by turns: each of them comes back by itself, and not at once */
+        for (l = 0; l < KL_N; l++) {
+            n = (s + l) & 1;
+            fresh();
+            tn_do(&c, O_EVENT, EV_GEN, 0);
+            tn_do(&c, O_TAKE, s * TN_TAKES, 0);
+            go(700);
+            if (n) tn_do(&c, O_DIAL, P_OFTEN, 0);
+            if (!plays_(l)) tn_do(&c, O_MUTE, l, 0);
+            tn_do(&c, O_OUT, l, 1);
+            for (bars = 0; !plays_(l) && bars < 100; ) bars += one_line();
+            soon = bars < soon ? bars : soon;
+            if (l) late = bars > late ? bars : late; else slow = bars > slow ? bars : slow;
+        }
+    printf("    back after %d bars at the soonest, %d at the latest, the kick %d\n", soon, late, slow);
+    check(soon >= 7 && late <= 48 && slow <= 17, "whatever a hand puts out for now comes back by itself, in every scene, also with OFTEN at NEVER");
+    fresh();                             /* a take on its way does not undo it */
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    go(700);
+    tn_do(&c, O_TAKE, TN_TAKES, 0);
+    ok = c.land >= 0;
+    tn_do(&c, O_OUT, 0, 1);
+    go(300);
+    check(ok && c.land < 0 && !plays_(0), "put out for now while another take is on its way, it is out in that one");
+    fresh();                             /* the kick is there on the one, all of it, and what a hand switched off stays off */
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    tn_do(&c, O_OUT, KL_LOW, 2);
+    tn_do(&c, O_OUT, 0, 1);
+    while (!c.d[0].on) go(1);
+    check(c.b.step % 128u == 0u && c.d[0].in == 1.0f, "the kick comes back on the one of an 8-bar line, all of it");
+    for (ok = 1, bars = 0; bars < 80; bars += one_line()) ok &= c.mute >> KL_LOW & 1;
+    check(ok, "and one that is off for good stays off");
+    fresh();
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    tn_do(&c, O_STAY, 1, 0);
+    tn_do(&c, O_OUT, 0, 1);
+    for (bars = 0; bars < 48; ) bars += one_line();
+    ok = !plays_(0);
+    tn_do(&c, O_STAY, 0, 0);
+    for (bars = 0; bars < 17; ) bars += one_line();
+    check(ok && plays_(0), "STAY holds it out, and let go it comes back");
+    fresh();
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    tn_do(&c, O_OUT, 0, 1);
+    tn_do(&c, O_EVENT, EV_NOO, 0);
+    for (bars = 0; bars < 24; ) bars += one_line();
+    ok = !plays_(0);
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    for (bars = 0; bars < 17; ) bars += one_line();
+    check(ok && plays_(0), "in NOODLE it waits for a hand, and in GENERATIVE again it comes back");
 }
 
 static void announced(void)              /* DEPARTURES: the announcer is heard now and then, whatever TANNOY, TRAFFIC and the mode say */
@@ -272,6 +354,10 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
     tn_take was;
 
     (void)argv;
+    if (argc > 1 && !strcmp(argv[1], "outs")) {   /* only what a hand puts out for now */
+        outs();
+        return bad != 0;
+    }
     if (argc > 1) {
         stays();
         return bad != 0;
@@ -854,6 +940,7 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
         check(ok && !broken, "habits, REACT, WANDER, LINGER and TWO MINDS thrown about: never over full, never broken");
     }
     announced();
+    outs();
     stays();
     check(!broken, "and no sample anywhere was broken");
     printf(bad ? "the machine: %d FAILED\n" : "the machine: ok\n", bad);

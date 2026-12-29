@@ -204,7 +204,7 @@ const BUILD = "{{BUILD}}", KEY = "tenement-pocket";
 const $ = (id) => document.getElementById(id), stage = $("stage"), canvas = $("c"), g = canvas.getContext("2d"), sheet = $("sheet"), word = $("word");
 const el = (tag, text = "", props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
 /* the firmware's own numbers: core.h's orders, modes.h's events, web.c's state */
-const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, THROW: 22, STAY: 23, BACK: 24, AGAIN: 25 };
+const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, THROW: 22, STAY: 23, BACK: 24, AGAIN: 25, OUT: 28 };
 const EV = { GEN: 1 }, GEN = 0, TAB = 1, NOO = 2, PER = 3;
 const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46, SET: 48, TIME_NOW: 52, FIELD_NOW: 60 };
 const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, FROM: 34, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39, AT: 40, HIT: 41, HERE: 42, NEAR: 43, ASTRAY: 44, HOLDS: 45, ATTACK: 47, HOLD: 48, FADE: 49, LEFT: 50, RATE: 51, DEPTH: 52, SHAPE: 53, START: 54 };
@@ -245,7 +245,7 @@ const sandy = () => { const c = parseInt(kit.sceneHues[kit.station].slice(1), 16
 let keepTimer = 0;
 const send = (...m) => node?.port.postMessage(m), call = (...m) => send(m);
 const act = (...m) => { if (!playing) return; call(...m); clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
-const order = (what, a = 0, b = 0) => { if (![DO.EVENT, DO.PICK, DO.ALONE, DO.MUTE, DO.ALL, DO.STOP].includes(what)) byLoops = false; if (L_?.rec && [DO.FIELD, DO.STEP, DO.THROW].includes(what)) into(); act("ph_do", what, a, b); };
+const order = (what, a = 0, b = 0) => { if (![DO.EVENT, DO.PICK, DO.ALONE, DO.MUTE, DO.OUT, DO.ALL, DO.STOP].includes(what)) byLoops = false; if (L_?.rec && [DO.FIELD, DO.STEP, DO.THROW].includes(what)) into(); act("ph_do", what, a, b); };
 const into = () => { if (L_?.rec) { byLoops = true; send(["mark"]); } };   // while REC is lit a preset, a step, a choice goes into the loop: a step UNDO can take back
 let wordTimer = 0;
 function say(t, ms = 1800, top = false) {                   // where there is a line for it, it goes there and covers nothing
@@ -333,7 +333,16 @@ const pressed = (b, on) => { if (b.ariaPressed !== String(!!on)) b.ariaPressed =
 const cells = [], bands = [], chips = [], pads = [], holds = [];
 /* SOLO: one sound alone, until it is asked again. In NOODLE it goes along with the sound in hand */
 function solo(l, on) { order(DO.ALONE, l, on ? 1 : 2); if (!on) say("The rest again", 1300, true); }
+/* lf1m, 2026-12-29: "is it possible to set 'off for now' myself". In Generative a tap puts a sound out for now, as the machine does, and it comes back by
+   itself; tapped again while the page still says so, it is off until a hand has it back (core.c, put_out) */
+let forNow = { l: -1, until: 0 };
 function tapped(l) {                                        // a sound off or on; while one is alone, all are back
+  if (mode() === GEN && !st[S.ALONE]) {
+    const name = l && station() ? train(l) : soft(kit.lanes[l]), again = forNow.l === l && performance.now() < forNow.until, gone = shut(l) || !!lane(l, L.AWAY);
+    forNow = { l: -1, until: 0 };
+    if (again) { order(DO.OUT, l, 2); say(`${name} is off until you tap it`, 1800, true); return; }
+    if (!gone) { order(DO.OUT, l, 1); say(`${name} is out ${stands() ? "while it stays like this" : rounds() ? "while 8 bars go round" : "for now"}. Tap again: off for good`, 2800, true); forNow = { l, until: performance.now() + 2800 }; return; }
+  }
   const only = st[S.ALONE], was = st[S.MUTE] >> l & 1, away = lane(l, L.AWAY);
   order(DO.MUTE, l); say(only ? "The rest again" : l && station() ? `${train(l)} ${was ? "is coming back" : away ? "is on its way" : "is leaving. Tap: back"}` : `${soft(kit.lanes[l])} ${was ? "is back" : away ? "comes in" : "is off. Tap: back"}`, 1300, true);
 }
@@ -509,7 +518,7 @@ const below = el("div", "", { className: "row holds" }), staying = [document.que
 });
 $("calm").onclick = () => { order(DO.CALM); say("Back to the take, and off again", 1500); };
 $("keepit").onclick = () => { if (!playing) return; act("ph_mine", 4); say(`Kept, in the place of ${soft(kit.takes[st[S.NAME]])}`, 2000); };
-$("clock").onclick = () => { const some = st?.[S.MUTE] || st?.[S.ALONE]; order(DO.ALL); say(some ? "What you put out is back" : "All six play", 1300); };
+$("clock").onclick = () => { const some = st?.[S.MUTE] || st?.[S.ALONE] || [0, 1, 2, 3, 4, 5].some((l) => lane(l, L.AWAY) === 2); order(DO.ALL); say(some ? "What you put out is back" : "All six play", 1300); };
 $("song").onclick = () => { if (playing) openSheet(open === "sound" ? null : "sound"); };
 $("state").onclick = () => { if (st) openSheet(open === "was" ? null : "was"); };
 $("stop").onclick = () => { if (!playing) { start(); return; } order(DO.STOP, 0, st[S.STOPPED] ? 0 : 1); };
