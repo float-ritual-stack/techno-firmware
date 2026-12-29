@@ -13,7 +13,7 @@
 #include "app.h"
 #include "fastmath.h"
 
-#define SET_MAGIC 0x31525451u            /* "QTR1" */
+#define SET_MAGIC 0x32525451u            /* "QTR2" */
 
 static sk_core core;                     /* the audio interrupt's; the main loop only reads it */
 static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
@@ -45,7 +45,7 @@ static const page_t PAGE[] = {
     { S_LFO, "THIS LOOP", { D_SPEED, D_WAY, D_SIZE, D_SMOOTH } },
     { S_EDIT, "IN THIS PANE", { D_X, D_Y, D_THING, -1 } },
     { S_SEL, "HOW LOUD", { T_LKICK, T_LLOW, T_LHATS, T_LVOICE } },
-    { S_SEL, "HOW LOUD", { T_LPIPE, T_LAIR, -1, -1 } },
+    { S_SEL, "HOW LOUD", { T_LPIPE, T_LAIR, T_MANY, -1 } },
     { S_FX, "ROOM AND LID", { T_ROOM, T_AGAIN, T_LID, T_RING } },
     { S_GLO, "TIME", { T_TEMPO, T_KEY, T_GROOVE, D_FIT } },
     { S_SEQ, "THE KEYS", { -1, -1, -1, -1 } },
@@ -55,11 +55,11 @@ static const page_t PAGE[] = {
 static const char *const LABEL[SK_DEEP] = {   /* on a dial; WHOLE, below, says whose */
     "LID", "RING", "LOW TONE", "LOW PUSH", "HAT TONE", "HAT LEN", "HATS", "HAT TURN", "NOTE", "VOICE LEN", "VOICES", "VOICE TURN",
     "METAL", "METAL RING", "HITS", "AIR TONE", "KICK LEN", "KICK PUSH", "KICK TUNE", "ROOM", "ECHO",
-    "KICK", "LOW", "HATS", "VOICE", "METAL", "AIR", "TEMPO", "KEY", "GROOVE" };
+    "KICK", "LOW", "HATS", "VOICE", "METAL", "AIR", "TEMPO", "KEY", "GROOVE", "AT ONCE" };
 static const char *const WHOLE[SK_DEEP] = {
     "LID", "LID RING", "LOW TONE", "LOW PUSH", "HAT TONE", "HAT LENGTH", "HOW MANY HATS", "HATS START AT", "VOICE NOTE", "VOICE LENGTH",
     "HOW MANY NOTES", "VOICE STARTS AT", "METAL PITCH", "METAL RING", "HOW MANY HITS", "AIR TONE", "KICK LENGTH", "KICK PUSH", "KICK TUNE",
-    "ROOM", "ECHO", "KICK LEVEL", "LOW LEVEL", "HATS LEVEL", "VOICE LEVEL", "METAL LEVEL", "AIR LEVEL", "TEMPO", "KEY", "GROOVE" };
+    "ROOM", "ECHO", "KICK LEVEL", "LOW LEVEL", "HATS LEVEL", "VOICE LEVEL", "METAL LEVEL", "AIR LEVEL", "TEMPO", "KEY", "GROOVE", "HOW MANY AT ONCE" };
 static const char *const SHORT[QT_PANED] = {   /* along a pane's edges */
     "OPEN", "RING", "TONE", "PUSH", "TONE", "LENGTH", "MANY", "START", "NOTE", "LENGTH", "MANY", "START", "PITCH", "RING", "MANY", "TONE",
     "LENGTH", "PUSH", "TUNE", "ROOM", "ECHO", "KICK", "LOW", "HATS", "VOICE", "METAL", "AIR" };
@@ -326,6 +326,8 @@ static char *put_value(char *b, int id, float v)
     case T_GROOVE: return put_s(b, QT_GROOVE[i - 1].name);
     default: break;
     }
+    if (id == T_MANY && v > 4.5f)
+        return put_s(b, "ALL");
     if (id >= T_LKICK && id <= T_LAIR && v < 0.5f)
         return put_s(b, "OFF");
     n = qt_shows(&core, id, v, &unit, &dec);
@@ -432,7 +434,7 @@ static void turn_dial(int id, int32_t e)
         return;
     }
     by = steps(e);
-    if (id == T_TEMPO || id == T_KEY || id == T_GROOVE || (id >= 100 && id != D_SIZE && id != D_SMOOTH))
+    if (id == T_TEMPO || id == T_KEY || id == T_GROOVE || id == T_MANY || (id >= 100 && id != D_SIZE && id != D_SMOOTH))
         by = (int)e;                     /* one with a few places goes a place a detent */
     if (id == D_THING)                   /* the wheel goes round, this too */
         set_dial(id, (dial(id) + (e > 0 ? 1 : QT_THINGS - (dial(id) < 0 ? 0 : 1))) % QT_THINGS);
@@ -736,19 +738,23 @@ static void ball(int32_t cx, int32_t cy, int32_t r, uint16_t c)
     }
 }
 
-static int lane_of(int p)                /* the sound a value is about, or -1: all of them */
+#define TRAIL 96
+static int rests(int i)                  /* its sound sits out for now (parts/k_rest.h): a hand on the pane brings it back */
 {
-    return p <= T_RING || p == T_ROOM || p == T_AGAIN ? -1 : p <= T_LPUSH ? KL_LOW : p <= T_HTURN ? KL_DUST : p <= T_VTURN ? KL_VOICE : p <= T_PMANY ? KL_METAL :
-           p == T_ATONE ? KL_AIR : p <= T_KTUNE ? KL_FLOOR : p - T_LKICK;
+    int a, l;
+    for (a = 0; a < 2; a++)
+        if ((l = qt_lane(core.p[i].what[a])) < 0 || core.rest.g[l] > 0.0f)
+            return 0;
+    return 1;
 }
 
-#define TRAIL 96
 static void draw_pane(int i, int32_t x, int32_t y, int32_t w, int32_t h)
 {
     char t[40];
     const qt_pane *q = &core.p[i];
-    int under_k = ui.hand[i & 1] == i, live = core.rec == 2 && core.touched >> i & 1, n = q->len[q->side & 1], k, lane = lane_of(q->what[0]);
+    int under_k = ui.hand[i & 1] == i, live = core.rec == 2 && core.touched >> i & 1, n = q->len[q->side & 1], k, lane = qt_lane(q->what[0]);
     int32_t ix = x + 9, iy = y + 19, iw = w - 19, ih = h - 41, px = 0, py = 0, cx, cy;
+    int out = rests(i) && !live, dim = out ? 45 : 100;   /* out: it goes round, unheard */
     float ax, ay, lit;
     uint16_t edge = live ? RED : ui.at == i ? hue(i, 100) : under_k ? hue(i, 55) : RIM;
     cv_rect(x, y, w, h, FAINT);
@@ -785,34 +791,37 @@ static void draw_pane(int i, int32_t x, int32_t y, int32_t w, int32_t h)
             cy = iy + ih - (int32_t)((float)ih * ay);
             tail = q->way == QT_BACK || q->back ? k - here : here - k;   /* where it has just been is brighter */
             if (k)
-                line(px, py, cx, cy, tail >= 0 && tail < 12 ? 2 : 1, hue(i, q->held ? 35 : tail >= 0 && tail < 12 ? 95 - 4 * tail : 40));
+                line(px, py, cx, cy, tail >= 0 && tail < 12 ? 2 : 1, hue(i, (q->held ? 35 : tail >= 0 && tail < 12 ? 95 - 4 * tail : 40) * dim / 100));
             px = cx;
             py = cy;
         }
     }
     lit = lane < 0 ? core.b.lane[KL_FLOOR].lit : core.b.lane[lane].lit;
+    lit = out ? 0.0f : lit;
     cx = ix + (int32_t)((float)iw * q->now[0]);
     cy = iy + ih - (int32_t)((float)ih * q->now[1]);
     if (under_k && !q->loop) {           /* the hand's: a cross to the edges */
         cv_rect(cx, iy, 1, ih, hue(i, 45));
         cv_rect(ix, cy, iw, 1, hue(i, 45));
     }
-    ball(cx, cy, 3 + (int32_t)(4.0f * lit), hue(i, 100));   /* as big as its sound is loud */
-    ball(cx, cy, 1, PALE);
+    ball(cx, cy, 3 + (int32_t)(4.0f * lit), hue(i, dim));   /* as big as its sound is loud */
+    ball(cx, cy, 1, out ? SAND : PALE);
     cy = y + h - 20;
     cv_rect(x + 1, cy, w - 2, 19, FAINT);
     if (live)
         put_s(put_n(put_s(t, "REC "), (int32_t)(core.rec_n * QT_POINT / (SK_SR / 10)), 1), " S");
+    else if (out)
+        put_s(t, under_k ? "RESTS. TURN: BACK" : "RESTS A WHILE");
     else if (q->loop) {
         put_lasts(put_s(put_speed(t, q->speed), "  "), i);
         if (q->held)
             put_s(t, "STANDS STILL");
     } else
         put_s(put_s(put_s(t, SHORT[q->what[0]]), " X "), SHORT[q->what[1]]);
-    cv_text(x + 6, cy + 2, &FONT_T, t, live ? RED : q->loop ? hue(i, 100) : SAND);
+    cv_text(x + 6, cy + 2, &FONT_T, t, live ? RED : q->loop && !out ? hue(i, 100) : SAND);
     if (q->loop && !live && n) {         /* how far round it is */
         cv_rect(x + 6, y + h - 5, w - 12, 2, RIM);
-        cv_rect(x + 6, y + h - 5, (int32_t)((float)(w - 12) * (float)(q->pos >> 10) / (float)((uint32_t)n << (QT_FRAC - 10))), 2, hue(i, 100));
+        cv_rect(x + 6, y + h - 5, (int32_t)((float)(w - 12) * (float)(q->pos >> 10) / (float)((uint32_t)n << (QT_FRAC - 10))), 2, hue(i, dim));
     }
 }
 
@@ -1116,7 +1125,11 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "x")) *got = (int)(100.0f * q->now[0] + 0.5f);
     else if (!strcmp(what, "y")) *got = (int)(100.0f * q->now[1] + 0.5f);
     else if (!strcmp(what, "fit")) *got = core.fit;
-    else if (!strcmp(what, "stopped")) *got = core.stopped;
+    else if (!strcmp(what, "resting")) {   /* a bit a sound: 2 the low, 4 the hats, 8 the voice, 16 the metal, 32 the air */
+        for (i = 1; i < KL_N; i++)
+            n |= !(core.rest.in >> i & 1) << i;
+        *got = n;
+    } else if (!strcmp(what, "stopped")) *got = core.stopped;
     else if (!strcmp(what, "wide")) *got = too_wide();
     else if (!strcmp(what, "sound")) *got = (int)out_sound;
     else if (!strcmp(what, "clips")) *got = (int)out_clips;

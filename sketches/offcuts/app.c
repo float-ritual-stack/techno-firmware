@@ -38,7 +38,7 @@ static float gain_now;
 typedef struct {
     float base[KB_N];
     uint32_t add[OC_LANES], cut[OC_LANES], in, home;
-    int16_t g[G_N], own[OC_LANES][K_PROPS];
+    int16_t g[G_N - 1], own[OC_LANES][K_PROPS];
     uint8_t l[OC_LANES][L_V];
 } saved_t;
 
@@ -50,14 +50,16 @@ static struct {
 } set;
 typedef char set_fits[sizeof set <= PLAT_STORE_MAX ? 1 : -1];
 
+#define SAVED_LESS 0x80000000u
 /* (volatile, as in oc_copy: a plain loop becomes memcpy, and the FM-1 has none) */
 static void pack(saved_t *t, const oc_state *s)
 {
     int i, l;
     for (i = 0; i < KB_N; i++)
         *(volatile float *)&t->base[i] = s->base[i];
-    for (i = 0; i < G_N; i++)
-        *(volatile int16_t *)&t->g[i] = s->v[i];
+    for (i = 0; i < G_N; i++)            /* (HOW FULL is a bit of home: what was saved before there was less has none, and stays as it was) */
+        if (i != G_FULL)
+            *(volatile int16_t *)&t->g[i - (i > G_FULL)] = s->v[i];
     for (l = 0; l < OC_LANES; l++) {
         for (i = 0; i < L_V; i++)
             *(volatile uint8_t *)&t->l[l][i] = (uint8_t)(s->v[OC_ID(l, i)] - OC_LANE[i].lo);
@@ -67,7 +69,7 @@ static void pack(saved_t *t, const oc_state *s)
         *(volatile uint32_t *)&t->cut[l] = s->cut[l];
     }
     t->in = s->in;
-    t->home = s->home;
+    t->home = s->home | (s->v[G_FULL] ? 0u : SAVED_LESS);
 }
 static void unpack(oc_state *s, const saved_t *t)
 {
@@ -75,7 +77,9 @@ static void unpack(oc_state *s, const saved_t *t)
     for (i = 0; i < KB_N; i++)
         *(volatile float *)&s->base[i] = t->base[i];
     for (i = 0; i < G_N; i++)
-        *(volatile int16_t *)&s->v[i] = t->g[i];
+        if (i != G_FULL)
+            *(volatile int16_t *)&s->v[i] = t->g[i - (i > G_FULL)];
+    s->v[G_FULL] = (int16_t)(t->home & SAVED_LESS ? 0 : 1);
     for (l = 0; l < OC_LANES; l++) {
         for (i = 0; i < L_V; i++)
             *(volatile int16_t *)&s->v[OC_ID(l, i)] = (int16_t)(t->l[l][i] + OC_LANE[i].lo);
@@ -85,7 +89,7 @@ static void unpack(oc_state *s, const saved_t *t)
         *(volatile uint32_t *)&s->cut[l] = t->cut[l];
     }
     s->in = t->in;
-    s->home = t->home;
+    s->home = t->home & ~SAVED_LESS;
 }
 
 /* ------------------------------------------------------------------- pages --- */
@@ -120,6 +124,7 @@ static const page_t PAGE[] = {
     { S_FX, "THE HEAD", "THE WHITE LINE THAT READS THE TAPE", { G_HEAD, G_BEND, G_STUT, G_REPT }, P_ALL },
     { S_GLO, "THE CLOCK", "WHAT EVERY SOUND SHARES", { G_TEMPO, G_KEY, G_SWING, G_DIRT }, P_ALL },
     { S_EDIT, "AUTO CHANGES", "REC: ON OR OFF.  OCT-: UNDO.  OCT+: NOW", { G_OFTEN, G_LEAST, G_MOST, G_NERVE }, P_ALL },
+    { S_EDIT, "HOW FULL IT GETS", "THE STARTS: SAVE TWICE, THEN WHITE 1 TO 9", { G_FULL, G_FADE, -1, -1 }, P_ALL },
 };
 #define NPAGE ((int)(sizeof PAGE / sizeof PAGE[0]))
 #define X0 8
@@ -180,7 +185,7 @@ void app_init(void)
     sk_init(&core, 1u, sk_mem);
     if (set.at) {
         if (set.at < OC_REELS)
-            oc_reel(&loading, set.at);
+            oc_reel(&loading, set.at, 0);
         else
             unpack(&loading, &set.reel[set.at - OC_REELS]);
         oc_load(&core, &loading);
@@ -461,7 +466,7 @@ static void reel(int k)                  /* 0..8 the factory's, 9..15 one's own 
         return;
     }
     if (k < OC_REELS)
-        oc_reel(&loading, k);
+        oc_reel(&loading, k, core.st.v[G_FULL]);
     else
         unpack(&loading, &set.reel[k - OC_REELS]);
     if (!ask(Q_LOAD, 0, 0, 0))
@@ -1260,7 +1265,7 @@ static const char *quiet(int id)
         return "AUTO CHANGES ARE OFF.  REC: ON";
     if (id >= G_OFTEN && id <= G_NERVE && !core.ed_on)
         return "AUTO CHANGES ARE OFF.  REC: ON";
-    if (id == G_OFTEN || id == G_NERVE)
+    if (id == G_OFTEN || id == G_NERVE || id == G_FULL)
         return "HEARD AT THE NEXT CHANGE.  OCT+: NOW";
     if (id >= X_RUMBLE && id <= X_RBACK && oc_low_rumbles(&core))
         return "LOW RUMBLES ALREADY.  BLACK 2, TWICE: STOP";
@@ -1572,7 +1577,8 @@ int app_expect(const char *what, int *got)
                 return 1;
             }
         }
-    if (!strcmp(what, "in")) {
+    if (!strcmp(what, "HOW_FULL")) *got = core.st.v[G_FULL];
+    else if (!strcmp(what, "in")) {
         for (l = 0; l < OC_LANES; l++)
             n += (int)(core.st.in >> l & 1u);
         *got = n;

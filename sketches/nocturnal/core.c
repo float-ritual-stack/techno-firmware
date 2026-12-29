@@ -44,7 +44,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "echo-blur", "%", "EACH REPEAT SMEARS INTO A ROOM", 0, 100, 45, 0, FREE },
     { "duck", "%", "HOW FAR THE KICK PUSHES THE LOW ONES DOWN", 0, 100, 30, 0, OF(L_SUB) },
     { "pace", "BARS", "HOW LONG UNTIL SOMETHING ELSE COMES OR GOES", 1, 64, 8, 0, FREE },
-    { "crowd", "", "HOW FULL THE NIGHT GETS BEFORE IT THINS OUT", 1, NL, 9, 0, QUICK },
+    { "crowd", "", "HOW MANY GATHER BEFORE IT THINS OUT.  9: AS IT USED TO", 1, NL, 4, 0, QUICK },
     { "fade", "BARS", "HOW LONG A LAYER TAKES TO COME OR GO", 1, 32, 6, 0, QUICK },
     { "far", "%", "HOW FAR OFF A LAYER IS WHEN IT STARTS TO COME", 0, 100, 70, 0, QUICK },
     { "night", "", "THE TIDE: WHETHER LAYERS COME AND GO BY THEMSELVES", 0, 1, 1, 0, QUICK },
@@ -162,21 +162,21 @@ const sk_par SK_PAR[SK_DEEP] = {
 /* what each has that is not at its default. By Claude, after what lf1m comes back to; unheard */
 typedef struct { uint8_t p; int16_t v; } na_set;
 static const na_set CONSUMED[] = {       /* slow, deep and nearly empty: a kick you lean on, an echo, long notes */
-    { G_TEMPO, 118 }, { G_DARK, 28 }, { NA_P(L_HATS, HAT_TONE), 3500 }, { G_ECHO, 68 }, { G_SWING, 18 }, { G_ETIME, 6 }, { G_EDAMP, 900 }, { G_CROWD, 5 }, { G_PACE, 12 }, { G_FADE, 10 },
+    { G_TEMPO, 118 }, { G_DARK, 28 }, { NA_P(L_HATS, HAT_TONE), 3500 }, { G_ECHO, 68 }, { G_SWING, 18 }, { G_ETIME, 6 }, { G_EDAMP, 900 }, { G_CROWD, 3 }, { G_PACE, 12 }, { G_FADE, 10 },
     { NA_P(L_KICK, KIK_EVERY), 1 }, { NA_P(L_KICK, KIK_CLICK), 10 }, { NA_P(L_KICK, KIK_START), 105 }, { NA_P(L_KICK, KIK_LEN), 150 },
     { NA_P(L_SUB, SUB_CUT), 160 }, { NA_P(L_SUB, V_LEVEL), 80 }, { NA_P(L_INSECTS, INS_TUNE), -12 }, { NA_P(L_INSECTS, INS_HITS), 3 },
     { NA_P(L_INSECTS, V_SEND), 60 }, { NA_P(L_TABLA, TAB_TUNE), -7 }, { NA_P(L_TABLA, V_SEND), 45 }, { NA_P(L_TABLA, TAB_HITS), 3 },
     { NA_P(L_SOUL, SOU_EVERY), 2 }, { NA_P(L_MELODY, MEL_TUNE), -12 }, { NA_P(L_MELODY, MEL_EVERY), 4 }, { NA_P(L_REACH, REA_CUT), 300 },
 };
 static const na_set DRONE[] = {          /* 84, woozy: the notes and the sub are most of it, the kick far apart and soft */
-    { G_TEMPO, 84 }, { G_DARK, 33 }, { NA_P(L_HATS, HAT_TONE), 3000 }, { NA_P(L_HATS, V_LEVEL), 150 }, { G_ECHO, 72 }, { G_SWING, 45 }, { G_ETIME, 6 }, { G_EDAMP, 700 }, { G_EBLUR, 80 }, { G_CROWD, 6 }, { G_PACE, 8 }, { G_FADE, 8 },
+    { G_TEMPO, 84 }, { G_DARK, 33 }, { NA_P(L_HATS, HAT_TONE), 3000 }, { NA_P(L_HATS, V_LEVEL), 150 }, { G_ECHO, 72 }, { G_SWING, 45 }, { G_ETIME, 6 }, { G_EDAMP, 700 }, { G_EBLUR, 80 }, { G_PACE, 8 }, { G_FADE, 8 },
     { NA_P(L_KICK, KIK_EVERY), 2 }, { NA_P(L_KICK, KIK_CLICK), 6 }, { NA_P(L_KICK, KIK_LEN), 200 }, { NA_P(L_SUB, SUB_CUT), 210 },
     { NA_P(L_SUB, SUB_PULL), 8 }, { NA_P(L_SUB, SUB_DRIVE), 32 }, { NA_P(L_SUB, SUB_GLIDE), 300 }, { NA_P(L_SOUL, SOU_ATT), 1200 },
     { NA_P(L_SOUL, SOU_WARM), 45 }, { NA_P(L_SOUL, V_LEVEL), 140 }, { NA_P(L_WALL, WAL_HITS), 5 }, { NA_P(L_WALL, WAL_LEN), 140 },
     { NA_P(L_WALL, WAL_METAL), 20 }, { NA_P(L_HATS, HAT_PLAY), 45 }, { NA_P(L_MELODY, MEL_TUNE), -12 }, { NA_P(L_MELODY, MEL_LEN), 700 },
 };
 static const na_set CLICKS[] = {         /* small dry sounds, a kick on every beat, hardly any notes */
-    { G_TEMPO, 130 }, { G_DARK, 18 }, { G_ECHO, 30 }, { G_EBLUR, 10 }, { G_CROWD, 6 }, { G_PACE, 8 },
+    { G_TEMPO, 130 }, { G_DARK, 18 }, { G_ECHO, 30 }, { G_EBLUR, 10 }, { G_PACE, 8 },
     { NA_P(L_KICK, KIK_EVERY), 1 }, { NA_P(L_KICK, KIK_LEN), 80 }, { NA_P(L_KICK, KIK_CLICK), 45 }, { NA_P(L_SUB, SUB_CUT), 120 },
     { NA_P(L_INSECTS, INS_LEN), 5 }, { NA_P(L_INSECTS, V_LEVEL), 130 }, { NA_P(L_INSECTS, INS_DHITS), 9 },
     { NA_P(L_TABLA, TAB_LEN), 25 }, { NA_P(L_TABLA, TAB_NOTES), 5 }, { NA_P(L_WALL, WAL_LEN), 18 }, { NA_P(L_WALL, WAL_MTONE), 1300 },
@@ -186,7 +186,7 @@ static const na_set CLICKS[] = {         /* small dry sounds, a kick on every be
     { NA_Q(L_TABLA, Q_LOOP), 13 }, { NA_P(L_TABLA, TAB_HITS), 6 }, { NA_Q(L_TABLA, Q_RUN), 2 }, { NA_Q(L_TABLA, Q_ACCENT), 50 }, { NA_Q(L_HATS, Q_SPLIT), 15 },
 };
 static const na_set PRESSURE[] = {       /* the wall at home: low, driven, close */
-    { G_TEMPO, 122 }, { G_DARK, 28 }, { G_ECHO, 40 }, { G_DUCK, 60 }, { G_CROWD, 7 }, { G_EDAMP, 800 },
+    { G_TEMPO, 122 }, { G_DARK, 28 }, { G_ECHO, 40 }, { G_DUCK, 60 }, { G_EDAMP, 800 },
     { NA_P(L_KICK, KIK_EVERY), 1 }, { NA_P(L_KICK, KIK_DRIVE), 40 }, { NA_P(L_SUB, SUB_DRIVE), 40 }, { NA_P(L_SUB, SUB_RES), 25 },
     { NA_P(L_SUB, SUB_CUT), 200 }, { NA_P(L_WALL, WAL_DRIVE), 90 }, { NA_P(L_WALL, WAL_HITS), 11 }, { NA_P(L_WALL, V_AT), WAL_LEN - V_LEVEL },
     { NA_P(L_WALL, V_DEPTH), 30 }, { NA_P(L_WALL, V_EVERY), BARS(4) }, { NA_P(L_DEMBOW, KIK_EVERY), 1 }, { NA_P(L_DEMBOW, V_LEVEL), 60 },
@@ -194,7 +194,7 @@ static const na_set PRESSURE[] = {       /* the wall at home: low, driven, close
     { NA_Q(L_WALL, Q_LOOP), 15 }, { NA_Q(L_WALL, Q_ACCENT), 45 }, { NA_Q(L_REACH, Q_LOOP), 13 }, { NA_Q(L_REACH, Q_RUN), 3 },
 };
 static const na_set UNDERWATER[] = {     /* everything through the echo, nothing over the surface */
-    { G_TEMPO, 112 }, { G_DARK, 38 }, { NA_P(L_HATS, HAT_TONE), 2600 }, { G_ECHO, 82 }, { G_SWING, 25 }, { G_ETIME, 3 }, { G_EDAMP, 1200 }, { G_EBLUR, 100 }, { G_CROWD, 6 }, { G_FADE, 12 }, { G_FAR, 100 },
+    { G_TEMPO, 112 }, { G_DARK, 38 }, { NA_P(L_HATS, HAT_TONE), 2600 }, { G_ECHO, 82 }, { G_SWING, 25 }, { G_ETIME, 3 }, { G_EDAMP, 1200 }, { G_EBLUR, 100 }, { G_FADE, 12 }, { G_FAR, 100 },
     { NA_P(L_KICK, KIK_EVERY), 2 }, { NA_P(L_KICK, KIK_CLICK), 4 }, { NA_P(L_INSECTS, INS_TUNE), -5 }, { NA_P(L_INSECTS, V_SEND), 100 }, { NA_P(L_INSECTS, INS_DUST), 20 },
     { NA_P(L_TABLA, V_SEND), 80 }, { NA_P(L_TABLA, TAB_TUNE), 5 }, { NA_P(L_TABLA, TAB_BEND), 120 }, { NA_P(L_TABLA, TAB_SKIN), 15 },
     { NA_P(L_SUB, SUB_CUT), 140 }, { NA_P(L_MELODY, V_SEND), 100 }, { NA_P(L_MELODY, MEL_LEN), 120 }, { NA_P(L_REACH, V_SEND), 70 }, { NA_P(L_HATS, V_LEVEL), 120 },
@@ -655,7 +655,7 @@ static int turned(sk_core *c, int theme) /* one thing changes; what it was */
         was = c->val[G_CROWD];
         x = c->base[G_CROWD];
         if (was >= x)
-            x = p_clamp(x * (1.0f - 0.01f * c->base[G_EVOLVE] * (0.4f + 0.6f * p_rndf(&c->erng))), x < 4.0f ? x : 4.0f, x);
+            x = p_clamp(x * (1.0f - 0.01f * c->base[G_EVOLVE] * (0.4f + 0.6f * p_rndf(&c->erng))), x < 5.0f ? (x < 3.0f ? x : 3.0f) : 4.0f, x);
         at_once(c, G_CROWD, part_of(c, G_CROWD, (float)whole(x)));
         return c->val[G_CROWD] < was ? NEWS_FEWER : c->val[G_CROWD] > was ? NEWS_MORE : NEWS_NONE;
     case 2:
@@ -875,7 +875,7 @@ static int pick(sk_core *c, int here)
             continue;
         if (here && (l == L_KICK || l == c->anchor || (is_low(l) && lows < 2)))
             continue;                    /* the kick, once it has come, is only a hand's to send away; without it, something low is left */
-        if (!here && l == L_WALL && n < 4)
+        if (!here && l == L_WALL && n < (c->val[G_CROWD] < 5.0f ? 3 : 4))
             continue;                    /* the wall needs something to lean on */
         w *= 0.35f + r;
         if (w > top) {
@@ -898,7 +898,7 @@ static void plan(sk_core *c)
     if (!c->ebb && n >= most) {          /* full: it thins out, down to a low mark, with one that stays */
         c->ebb = 1;
         c->anchor = STAY[p_rnd(&c->rng) & 3u];
-        c->low = (uint8_t)(2 + most / 4 + (int)(p_rnd(&c->rng) % 2u));
+        c->low = (uint8_t)((most < 5 ? 2 : 2 + most / 4) + (int)(p_rnd(&c->rng) % 2u));
     }
     if (c->ebb && n <= (c->low < most ? c->low : most - 1))
         c->ebb = 0;
