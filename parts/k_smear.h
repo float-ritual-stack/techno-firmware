@@ -73,6 +73,15 @@ static void kv_hiss_strike(void *st, const float *v, const k_env *e, const k_hit
     s->r[i] *= far;
 }
 
+/* how much of these values there is to hear, next to others of this voice: what a hit has in it (its noise, and the sine that a drop is), as long as
+ * it lasts. Measured through a tiled room against the presets, dial by dial: right to some 2 dB. The levels the presets have already say the
+ * rest, so this is only for one made of another by hand: the strike above takes a drop's sine to be louder when it is narrow, and it is not */
+static inline float kv_hiss_much(const float *v)
+{
+    float n = 0.01f * v[KY_NARROW], p = v[KY_GRAINS] < 0.0f ? -0.01f * v[KY_GRAINS] : 0.0f, q = 0.55f + 1.5f * n + 11.0f * n * n * n;
+    float hiss = 1.0f - 0.85f * p, drop = 0.8f * p / q, all = 1.0f - 0.5f * p, few = p_exp2(-0.022f * k_abs(v[KY_GRAINS]));
+    return p_clamp(v[KY_LENGTH], 5.0f, 700.0f) * (hiss * hiss * few + 20.0f * drop * drop) * all * all * k_gain(-0.1f * v[KY_VARY]);
+}
 static inline int kv_hiss_in(void *st, float *l, float *r, float *room, uint32_t n)
 {
     kv_hiss *s = (kv_hiss *)st;

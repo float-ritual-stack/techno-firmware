@@ -72,6 +72,12 @@ before it brings something in: of six it could bring, the one that covers least.
 there, in GENERATIVE only, never the same one twice in a row. The fewer sounds there are, the less of all this. METAL's sound and sends are left alone.
 At 0 it is all off, to the bit. Each sound also has an ECHO and a ROOM of its own (FX again; on the phone under Envelope), on top of what it sends anyway.
 
+**Another dust, not a louder one** (`no_louder` in `core.c`). "dust gets sounding harsh again" (lf1m, 2026-12-29). Replayed: a loop had WET
+CLOTH's LENGTH at five times what it was made at, and GRIT turned to drops with little VARY was a 1.5 kHz whistle 17 dB over the dust before it. Not HEAT or
+DOOR. SMEAR's hats got louder with LENGTH (4 dB a doubling), GRAINS to the left (up to 11 dB) and less VARY (5 dB), and NARROW the wrong way with drops. Now what a hand or a
+loop makes of them comes to no more than a dB or two over the loudest that cut is written here (LONG DROP's length: 7). Everything written, presets and takes, is
+untouched, to the bit; so is what the big dials and the LFO do.
+
 **Every knob is heard, with all the rest playing.** (2026-12-29, after lf1m: "been a few times have been trying to adjust a sound but nothing seems to
 be changing until i solo it".) Each knob was turned in fifths of its way with all six sounds on, and what moved was listened for during the turn and
 twelve bars after. Dials have no flat ends (`ENDS`, `FAR` in `core.c`); an envelope longer than its sound lengthens the sound (`wake`); THIN fades a hit

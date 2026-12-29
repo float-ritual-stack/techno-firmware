@@ -272,6 +272,8 @@ struct sk_core {
     float shiver, shaken, pipes_of[3], roar;   /* how far the kick has set it going, 0..1; the same without steps; which pipe it is; how loud it rings */
     float talk;                          /* in NOCTURNAL: how much the voice has to say just now, 0..1 */
     float own_len[KL_N], own_push[KL_N]; /* octaves this hit is longer, and pushed harder, than its sound is */
+    float dust_was;                      /* how much there is of the loudest DUST written with that cut (no_louder) */
+    int32_t dust_of;
     tn_stray stray[KL_N];
     uint32_t stray_bar;
     tn_turn turn;                        /* TWO MINDS */
