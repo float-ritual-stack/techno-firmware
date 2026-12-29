@@ -318,7 +318,7 @@ function build() {
     b.onkeydown = (ev) => { const s = { ArrowRight: 4, ArrowLeft: -4 }[ev.key]; if (s) { ev.preventDefault(); ev.stopPropagation(); order(DO.DIAL, k, clamp(Math.round(st[S.DIAL + k]) + s, 0, 100)); } };
   }
   /* the two scenes with one of lf1m's own pictures (shapes.js): its name, and a tap goes to the place it was before, and back */
-  $("tab").append(el("button", "", { id: "swap", hidden: true, onclick: () => { const s = st[S.NAME] >> 2; kept.looks = { ...kept.looks, [s]: !drawn(s) }; keep(); say(drawn(s) ? "Yours, from the SVG generator" : "The scene's own picture", 1600); } }));
+  $("tab").append(below, el("button", "", { id: "swap", hidden: true, onclick: () => { const s = st[S.NAME] >> 2; kept.looks = { ...kept.looks, [s]: !drawn(s) }; keep(); say(drawn(s) ? "Yours, from the SVG generator" : "The scene's own picture", 1600); } }));
   SECTION.forEach((s, k) => $("secs").append(el("button", soft(s), { onclick: () => { section = k; panel(); } })));
   for (let p = 0; p < 2; p++) {
     const d = el("div", "", { className: "pad" });
@@ -430,8 +430,7 @@ const bit = (k) => !!((k < 16 ? st[S.LO] >> k : st[S.HI] >> (k - 16)) & 1);
 $("now").onclick = () => { order(DO.NOW); say("Something changes on the next bar", 1500); };
 /* the two modes that go on by themselves: stay, and the last 8 bars again. There the bar's first two go back and ahead (stays.h) */
 const goesOn = () => mode() === GEN || mode() === TAB, stands = () => lane(0, L.HOLDS), rounds = () => lane(1, L.HOLDS), goneBack = () => lane(2, L.HOLDS), more = () => lane(3, L.HOLDS);
-$("tab").append(el("div", "", { className: "row holds" }));
-const staying = [...document.querySelectorAll(".holds")].map((r) => {
+const below = el("div", "", { className: "row holds" }), staying = [document.querySelector("#gen .holds"), below].map((r) => {
   const a = el("button", "Stay like this", { className: "key stay", onclick: () => { const on = stands(); order(DO.STAY, 2); say(on ? "It may change by itself again" : "Nothing changes by itself now. What you turn still does", 2000); } });
   const b = el("button", "The last 8 bars again", { className: "key again", onclick: () => { const on = rounds(); order(DO.AGAIN, 2); say(on ? "On from here" : "The last 8 bars go round", 1800); } });
   r.append(a, b); return [a, b];
