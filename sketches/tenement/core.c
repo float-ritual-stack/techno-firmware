@@ -1775,8 +1775,6 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             if (l == KL_DUST && minds != 0.0f && k_same(q->label, "WIDE"))
                 v = minds > 0.0f ? v * (1.0f - 0.8f * minds) : v - minds * (100.0f - v);
             v = reach(k->voice, i, v, (float)k->v[i]);
-            if (k->voice == KV_METAL && i == KT_RATTLE)   /* the screws are as loud as what rings: the more the floor keeps it ringing, the less of them */
-                v *= 1.0f - 0.8f * p_clamp((n->v[KT_SHAKE] - 0.05f * (float)k->v[KT_SHAKE]) * (1.0f / 45.0f), 0.0f, 1.0f);
             n->v[i] = fresh || i == by_hits ? v : n->v[i] + 0.12f * (v - n->v[i]);
         }
         /* a sine has nothing over it for a TONE to open on: opened further than its preset has it, it is given some */
@@ -1789,6 +1787,10 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             } else
                 n->v[KD_BRIGHT] += (by_hits == KD_BRIGHT ? 1.0f : 0.12f) * 300.0f * v;   /* (by hits, nothing above was smoothed) */
         }
+        /* the screws are as loud as what rings: the more the floor keeps it ringing, the less of them. (Said to the pipe itself, not on the RATTLE dial:
+         * an LFO on SHAKE would move two dials) */
+        if (k->voice == KV_METAL && n->next == n->cut && !n->as)
+            ((kv_metal *)(void *)&n->s)->held = 0.8f * p_clamp((n->v[KT_SHAKE] - 0.05f * (float)k->v[KT_SHAKE]) * (1.0f / 45.0f), 0.0f, 1.0f);
         if (k->voice == KV_METAL && to != TO_TONE && to != TO_N + KT_WITH && n->v[KT_WITH] > (float)k->v[KT_WITH])   /* harder than it was made: all of it rings already, so it is the blow that is heard */
             n->v[KT_HAND] += (by_hits == KT_HAND ? 1.0f : 0.12f) * 90.0f * (1.0f - (float)k->v[KT_WITH] / n->v[KT_WITH]);
         /* its pattern */
