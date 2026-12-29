@@ -6,6 +6,8 @@ The firmware is the toy's own, all of it: its sources are staged and built for t
 `NAME/web.c` compiled in beside them (fm1-base's `APP_WEB`). Only the way in is new. Asked for by lf1m, 2026-12-25: "like a experience
 designed for mobile, not a fatter select wheel". So nothing here is a knob, a button or a page of the FM-1.
 
+HANDS, a looper inside TENEMENT, has its own way in and its own README: `hands/`.
+
 ## QUARTERS
 
 | Fingers | What |

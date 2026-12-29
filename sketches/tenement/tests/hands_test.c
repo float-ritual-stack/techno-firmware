@@ -1,0 +1,157 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The looper (hands.h), without ears.
+ *   cc -O2 -std=c99 -DTN_HANDS -Isketches/common -Iparts -Isketches/tenement sketches/tenement/tests/hands_test.c sketches/tenement/core.c -lm -o build/hands_test && build/hands_test */
+#include "core.h"
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+static sk_core a, b;
+static float ma[SK_MEM_FLOATS], mb[SK_MEM_FLOATS], out[2 * 4096];
+static int bad, checks;
+static float loudest;
+#define OK(x, ...) do { checks++; if (!(x)) { bad++; printf("FAILED %s:%d  ", __FILE__, __LINE__); printf(__VA_ARGS__); printf("\n"); } } while (0)
+static void on(sk_core *c, uint32_t n) { uint32_t i, k; while (n) { k = n > 128 ? 128 : n; sk_render(c, out, k); for (i = 0; i < 2 * k; i++) { float x = out[i]; if (!(x - x == 0.0f)) { bad++; printf("not a number\n"); exit(1); } x = x < 0 ? -x : x; if (x > loudest) loudest = x; } n -= k; } }
+static uint32_t six(const sk_core *c) { return (uint32_t)(44100.0f * 15.0f / c->b.bpm); }
+static void to_bar(sk_core *c) { while ((c->b.step - 1u) % 16u != 15u) on(c, 128); while ((c->b.step - 1u) % 16u != 0u) on(c, 128); }
+static void bars(sk_core *c, float n) { on(c, (uint32_t)(n * 16.0f * (float)six(c))); }
+static void start(sk_core *c, float *m, int take) { memset(m, 0, sizeof ma); sk_init(c, 1u, m); tn_do(c, O_TAKE, take, 0); tn_do(c, O_STAY, 1, 0); on(c, 22050); to_bar(c); }
+static int pages(const sk_core *c) { int i, n = 0; for (i = 0; i < HD_PAGES; i++) n += c->hands.used[i]; return n; }
+static int layers(const sk_core *c, int loop) { int i, n = 0; for (i = 0; i < HD_LAYERS; i++) n += c->hands.s.layer[i].on && c->hands.s.layer[i].loop == loop; return n; }
+static float kat(const sk_core *c, int l) { int all = hd_period(c, l), r = (int)(2u * (c->b.step - 1u - c->hands.play[l].begun)) % all; return (float)(r < 0 ? r + all : r) + 2.0f * c->hands.in; }
+static int taps(const sk_core *c, int loop) { int i, n = 0; for (i = 0; i < HD_TAPS; i++) n += c->hands.s.tap[i].layer && c->hands.s.layer[c->hands.s.tap[i].layer - 1].loop == loop; return n; }
+static float near(float x, float y) { return x > y ? x - y : y - x; }
+
+int main(int argc, char **argv)     /* 1: all but the long mix at the end; 2: only that; nothing: both */
+{
+    const int part = argc > 1 ? atoi(argv[1]) : 0;
+    int i, j, k;
+    printf("the looper's state: %u bytes, of which kept %u; a bar of a layer %d; the diary %u\n", (unsigned)sizeof(hd_state), (unsigned)sizeof(hd_set), HD_PT, (unsigned)sizeof a.hands.log);
+
+    if (part == 2) goto mix;
+    /* a new layer, round and round, over a dial that stands where it stood */
+    start(&a, ma, 0);
+    hd_bars(&a, 2);
+    hd_set_to(&a, HS_REC, 1);
+    { int p = a.p[0]; hd_touch(&a, 1, HD_BIG, 0); for (i = 0; i < 16; i++) { hd_move(&a, 1, (float)(p > 50 ? p - 2 * i : p + 2 * i)); on(&a, six(&a)); } hd_lift_off(&a, 1);
+      OK(a.p[0] == p, "REC turned the dial itself: %d, %d", a.p[0], p);
+      OK(layers(&a, 0) == 1, "%d layers", layers(&a, 0));
+      bars(&a, 0.5f);
+      OK(near(a.dial[0], (float)p) > 24.0f, "let go: it stays there to the loop's end: %f, %d", a.dial[0], p);
+      hd_set_to(&a, HS_REC, 0);
+      to_bar(&a);
+      for (i = 0; i < 32; i++) { on(&a, six(&a)); }
+      to_bar(&a); to_bar(&a);
+      while (a.hands.play[a.hands.s.cur].at > 1.0f) on(&a, 128);
+      j = 0;
+      { float most = 0, least = 100; for (i = 0; i < 32; i++) { most = a.dial[0] > most ? a.dial[0] : most; least = a.dial[0] < least ? a.dial[0] : least; on(&a, six(&a)); } OK(most - least > 24.0f, "it goes round: %f..%f", least, most); }
+    }
+    /* a second layer on top, a sound's dial; the first goes on */
+    hd_set_to(&a, HS_REC, 1);
+    { int v = tn_field(tn_heard(&a, KL_LOW), F_LEVEL); hd_touch(&a, 2, KL_LOW, F_LEVEL); hd_move(&a, 2, 30.0f); bars(&a, 0.5f); hd_lift_off(&a, 2);
+      OK(layers(&a, 0) == 2, "two layers: %d", layers(&a, 0)); OK(tn_field(&a.hand.s[KL_LOW], F_LEVEL) == v, "the sound itself was turned"); }
+    /* an old layer is written over only where the hand is */
+    { float was[64]; int y = -1; for (i = 0; i < HD_LAYERS; i++) if (a.hands.s.layer[i].on && a.hands.s.layer[i].lane == HD_BIG) y = i;
+      while (a.hands.play[a.hands.s.cur].at > 1.0f) on(&a, 128);
+      for (i = 0; i < 64; i++) was[i] = hd_line_at(&a, y, i);
+      bars(&a, 0.5f); hd_touch(&a, 1, HD_BIG, 0); hd_move(&a, 1, 50.0f); bars(&a, 0.25f); hd_lift_off(&a, 1); k = (int)a.hands.play[a.hands.s.cur].at;
+      for (i = j = 0; i < 64; i++) j += near(was[i], hd_line_at(&a, y, i)) > 0.01f && (i < 15 || i > k + 1);
+      OK(!j, "%d points changed where no hand was", j); for (i = 17, j = 0; i < 23; i++) j += near(was[i], hd_line_at(&a, y, i)) > 0.01f; OK(j, "the hand wrote nothing"); 
+      /* amount, shift, smooth; drawing bakes them */
+      hd_edit(&a, y, HE_AMOUNT, -100); OK(near(hd_line_at(&a, y, 30), 0.0f) > 0.0f, "flat"); { float x = hd_line_at(&a, y, 40); hd_edit(&a, y, HE_AMOUNT, 100); OK(near(x, -hd_line_at(&a, y, 40)) < 0.001f, "upside down"); x = hd_line_at(&a, y, 20); hd_edit(&a, y, HE_SHIFT, 8); OK(near(x, hd_line_at(&a, y, 28)) < 0.001f, "a beat later"); }
+      hd_edit(&a, y, HE_SMOOTH, 8); { float x = hd_line_at(&a, y, 50); hd_draw(&a, y, 0, 3, 0.5f, 0.5f); OK(near(x, hd_line_at(&a, y, 50)) < 0.01f, "drawing in it changed the rest"); OK(near(hd_line_at(&a, y, 2), 0.5f) < 0.01f, "it did not draw"); OK(a.hands.s.layer[y].shift == 0, "not baked"); }
+      hd_wipe(&a, y, 0, 8); OK(near(hd_line_at(&a, y, 2), 0.0f) < 0.001f, "not wiped"); k = pages(&a); hd_wipe(&a, y, 0, 64); OK(layers(&a, 0) == 1 && pages(&a) == k - 2, "gone, and its bars are free"); }
+
+    /* held keys: a press is as long as it was at any speed, and the kick is back on its one */
+    start(&a, ma, 12);
+    hd_bars(&a, 4); hd_set_to(&a, HS_REC, 1);
+    while (kat(&a, 0) < 112.0f) on(&a, 64);
+    hd_key(&a, 0, 1); OK(a.hands.by_hand == 1, "down"); while (kat(&a, 0) > 100.0f) on(&a, 64); hd_key(&a, 0, 0); on(&a, 1024); hd_set_to(&a, HS_REC, 0);
+    OK(layers(&a, 0) == 1 && taps(&a, 0) == 1, "%d, %d presses", layers(&a, 0), taps(&a, 0));
+    for (k = 0; k < 4; k++) { int n = 0, wrong = 0, all; hd_set_to(&a, HS_SPEED, k); all = hd_period(&a, 0); while (kat(&a, 0) > 2.0f) on(&a, 128); for (i = 0; i < all / 2; i++) { int at = i; on(&a, six(&a) / 2); at = (int)kat(&a, 0); if (a.hands.held & 1) { n++; wrong += at < all - 17; } on(&a, six(&a) / 2); } OK(n >= 7 && n <= 8 && !wrong, "speed %d: NO KICK for %d 16ths of %d, %d of them too soon", k, n, all / 2, wrong); }
+    /* a second press takes the place of the one it touches; ERASE takes one away as it goes by */
+    hd_set_to(&a, HS_SPEED, 2); on(&a, 128); while (kat(&a, 0) < 116.0f || kat(&a, 0) > 119.0f) on(&a, 128); hd_set_to(&a, HS_REC, 1); hd_key(&a, 1, 1); on(&a, 4 * six(&a)); hd_key(&a, 1, 0); on(&a, 512); hd_set_to(&a, HS_REC, 0);
+    OK(taps(&a, 0) == 1, "%d presses", taps(&a, 0)); while (kat(&a, 0) > 10.0f) on(&a, 128); while (kat(&a, 0) < 119.0f) on(&a, 128); OK(a.hands.held == 2, "ONLY KICK it is: %d", a.hands.held);
+    { int y; for (y = 0; !a.hands.s.layer[y].on; y++) { } k = hd_tap_add(&a, y, 0, 8, 1); OK(k >= 0 && taps(&a, 0) == 2, "drawn"); hd_tap_add(&a, y, 32, 64, 1); while (kat(&a, 0) > 10.0f) on(&a, 128); hd_set_to(&a, HS_ERASE, 1); hd_key(&a, 0, 1); bars(&a, 0.5f); hd_key(&a, 0, 0); hd_set_to(&a, HS_ERASE, 0); OK(taps(&a, 0) == 2, "erased: %d", taps(&a, 0)); hd_tap_add(&a, y, 0, 8, 1); }
+    /* MUTATE: it waits its turn, and comes back on its one */
+    start(&a, ma, 12); hd_bars(&a, 1); hd_set_to(&a, HS_REC, 1); hd_key(&a, 0, 1); hd_key(&a, 0, 0); hd_set_to(&a, HS_REC, 0); hd_wipe(&a, -1, 0, 0);
+    hd_set_to(&a, HS_REC, 1); while (kat(&a, 0) < 24.0f) on(&a, 64); hd_key(&a, 0, 1); while (kat(&a, 0) > 20.0f) on(&a, 64); hd_key(&a, 0, 0); on(&a, 512); hd_set_to(&a, HS_REC, 0);
+    { int plain = 0, much = 0, late = 0, was = 0, m; for (m = 0; m < 2; m++) { hd_set_to(&a, HS_MUTATE, m ? 100 : 0); for (i = 0; i < 64 * 32; i++) { int is; on(&a, six(&a) / 2); is = a.hands.held & 1; if (is && !was) { if (m) much++; else plain++; } if (!is && was && m) { int at = (int)kat(&a, 0); late += at > 2 && at < 30; } was = is; } }
+      OK(plain >= 63 && much > 3 && much < 14, "drops in 64 bars: %d as played, %d with MUTATE all the way up", plain, much); OK(!late, "%d came back off the one", late); }
+
+    /* LIFT: a move out of its loop, on the beat it was on; it comes when it is asked, and by itself every so many turns, at the end of the one that goes round */
+    start(&a, ma, 0); hd_bars(&a, 4); hd_set_to(&a, HS_REC, 1); hd_touch(&a, 1, HD_BIG, 1); for (i = 0; i < 8; i++) { hd_move(&a, 1, 20.0f + 8.0f * (float)i); on(&a, six(&a)); } hd_lift_off(&a, 1);
+    while (kat(&a, 0) < 122.0f) on(&a, 64); hd_key(&a, 7, 1); while (kat(&a, 0) < 125.0f && kat(&a, 0) > 100.0f) on(&a, 64); hd_key(&a, 7, 0); on(&a, 512); hd_set_to(&a, HS_REC, 0);
+    { int y, to, n = 0, at = 0, times = 0, was = 0; for (y = 0; !a.hands.s.layer[y].on || a.hands.s.layer[y].lane != HD_KEY; y++) { }
+      to = hd_lift(&a, y); OK(to == 1 && layers(&a, 0) == 1 && layers(&a, 1) == 1 && a.hands.s.loop[1].bars == 1 && a.hands.s.loop[1].kind == HL_ONCE, "lifted: %d, %d and %d layers, %d bars", to, layers(&a, 0), layers(&a, 1), a.hands.s.loop[1].bars);
+      for (i = 0; i < 128; i++) { on(&a, six(&a) / 2); n += a.hands.held >> 7 & 1; } OK(!n, "it still comes by itself");
+      hd_fire(&a, 1); for (i = 0; i < 256; i++) { int is; on(&a, six(&a) / 4); is = a.hands.held >> 7 & 1; if (is && !was) times++, at = (int)kat(&a, 0) % 32; was = is; } OK(times == 1 && at >= 25 && at <= 27, "asked for: %d times, at %d", times, at);
+      hd_pick(&a, 1); OK(a.hands.s.cur == 1 && a.hands.s.main == 0, "open, and the other goes round"); hd_set_to(&a, HS_OFTEN, 2);
+      for (times = was = at = i = 0; i < 16 * 16 * 4; i++) { int is; on(&a, six(&a) / 4); is = a.hands.held >> 7 & 1; if (is && !was) times++, at += (int)kat(&a, 0) < 120; was = is; } OK(times == 2 && !at, "every second turn: %d in 16 bars, %d not at the end", times, at);
+      hd_set_to(&a, HS_KIND, HL_UNDER); for (times = was = i = 0; i < 16 * 4 * 4; i++) { int is; on(&a, six(&a) / 4); is = a.hands.held >> 7 & 1; times += is && !was; was = is; } OK(times == 4, "UNDER: %d in 4 bars", times);
+      hd_set_to(&a, HS_KIND, HL_NEXT); to_bar(&a); on(&a, 256); OK(a.hands.s.main == 1, "NEXT"); hd_set_to(&a, HS_KIND, HL_UNDER); OK(a.hands.s.main == 0, "and the first again: %d", a.hands.s.main); }
+    /* two loops on one dial add up, and a hand with REC leaves what is heard under it as it was */
+    { int y; float most = 0; hd_set_to(&a, HS_REC, 1); hd_touch(&a, 1, HD_BIG, 1); hd_move(&a, 1, 80.0f); for (i = 0; i < 16; i++) { on(&a, six(&a)); if (i > 2) most = near(a.dial[1], 80.0f) > most ? near(a.dial[1], 80.0f) : most; } hd_lift_off(&a, 1); hd_set_to(&a, HS_REC, 0); OK(most < 4.0f, "a hand at 80 is heard %f off", most);
+      for (y = 0; !a.hands.s.layer[y].on || a.hands.s.layer[y].loop != 1 || a.hands.s.layer[y].lane != HD_BIG; y++) { } OK(1, "%d", y); }
+
+    /* MUTATE 0 is as written; KEEP writes what was heard */
+    start(&a, ma, 4); hd_bars(&a, 2); hd_set_to(&a, HS_REC, 1); hd_touch(&a, 1, HD_BIG, 1); for (i = 0; i < 32; i++) { hd_move(&a, 1, (float)(50 + (i % 16 < 8 ? 3 * (i % 8) : 24 - 3 * (i % 8)))); on(&a, six(&a)); } hd_lift_off(&a, 1); hd_set_to(&a, HS_REC, 0);
+    while (a.hands.play[a.hands.s.cur].at > 1.0f) on(&a, 128);
+    { float d = 0, e = 0; int y = 0; for (y = 0; !a.hands.s.layer[y].on; y++) { } for (i = 0; i < 256; i++) { on(&a, 512); d += near(a.hands.is[y], hd_line_at(&a, y, (int)a.hands.play[a.hands.s.cur].at)); } OK(d / 256 < 0.03f, "MUTATE 0 strays: %f", d / 256);
+      hd_set_to(&a, HS_MUTATE, 80); for (i = 0; i < 256; i++) { on(&a, 512); e += near(a.hands.is[y], hd_line_at(&a, y, (int)a.hands.play[a.hands.s.cur].at)); } OK(e / 256 > 0.03f, "MUTATE 80 does not: %f", e / 256);
+      while (a.hands.play[a.hands.s.cur].at > 1.0f) on(&a, 128);
+      { float was[64]; for (i = 0; i < 64; i++) { while ((int)a.hands.play[a.hands.s.cur].at != i) on(&a, 128); was[i] = a.hands.is[y]; if (i == 40) hd_keep(&a); } for (i = 0, d = 0; i < 64; i++) d += near(was[i], hd_line_at(&a, y, i)); OK(d / 64 < 0.03f, "KEEP kept something else: %f", d / 64); }
+      hd_edit(&a, y, HE_LOCK, 1); on(&a, 128); for (i = 0, d = 0; i < 256; i++) { on(&a, 512); d += near(a.hands.is[y], hd_line_at(&a, y, (int)a.hands.play[a.hands.s.cur].at)); } OK(d / 256 < 0.03f, "locked, it strays: %f", d / 256);
+      /* CATCH LAST: the round before, as it was */
+      { float was[64]; int to, z; hd_edit(&a, y, HE_LOCK, 0); hd_set_to(&a, HS_MUTATE, 100); while (a.hands.play[0].at > 1.0f) on(&a, 128); on(&a, 512); while (a.hands.play[0].at > 1.0f) on(&a, 128);
+        for (i = 0; i < 64; i++) { while ((int)a.hands.play[0].at != i) on(&a, 128); was[i] = a.hands.is[y]; } bars(&a, 0.6f); to = hd_last(&a); OK(to == 1 && a.hands.s.loop[1].mutate == 0 && a.hands.s.cur == 0, "caught: %d", to); for (z = 0; !a.hands.s.layer[z].on || a.hands.s.layer[z].loop != 1; z++) { } for (i = 0, d = 0; i < 64; i++) d += near(was[i], hd_line_at(&a, z, i)); OK(d / 64 < 0.03f, "it is another one: %f", d / 64); } }
+
+    /* the last bars, after the fact */
+    start(&a, ma, 0);
+    { int p = a.p[2], to; hd_touch(&a, 1, HD_BIG, 2); for (i = 0; i < 24; i++) { hd_move(&a, 1, 20.0f + 2.0f * (float)i); on(&a, six(&a)); } hd_lift_off(&a, 1); hd_key(&a, 2, 1); bars(&a, 0.25f); hd_key(&a, 2, 0); bars(&a, 0.5f);
+      OK(a.p[2] == 66, "no REC: the dial was turned: %d", a.p[2]);
+      to = hd_grab(&a, 4); OK(to == 0 && layers(&a, 0) == 2, "grabbed: %d, %d layers", to, layers(&a, 0)); OK(a.p[2] == p, "and the dial is back: %d, %d", a.p[2], p);
+      OK(hd_grab(&a, 4) == -1, "twice"); bars(&a, 1.0f);
+      { float most = 0, least = 100; int lid = 0; for (i = 0; i < 64; i++) { on(&a, six(&a)); most = a.dial[2] > most ? a.dial[2] : most; least = a.dial[2] < least ? a.dial[2] : least; lid += a.hands.held >> 2 & 1; } OK(least < 25 && most > 60 && lid >= 3 && lid <= 5, "%f..%f, the lid %d 16ths", least, most, lid); }
+      /* longer: it goes on. A copy is one of its own */
+      hd_bars(&a, 8); { int y; float d = 0; for (y = 0; a.hands.s.layer[y].lane != HD_BIG || !a.hands.s.layer[y].on; y++) { } for (i = 0; i < 128; i++) d += near(hd_line_at(&a, y, i), hd_line_at(&a, y, i + 128)); OK(d < 0.01f, "the new bars differ"); }
+      to = hd_copy(&a); OK(to == 1 && layers(&a, 1) == 2, "copy: %d", to); hd_wipe(&a, -1, 0, 0); OK(!layers(&a, 0) && layers(&a, 1) == 2, "the copy went too"); hd_pick(&a, 1); on(&a, 128); OK(a.hands.s.main == 0, "at once"); to_bar(&a); on(&a, 256); OK(a.hands.s.main == 1, "on the bar"); }
+    /* in order, and wandering; a loop is played its rounds */
+    hd_copy(&a); hd_copy(&a); 
+    for (i = 0; i < 4; i++) { a.hands.s.loop[i].bars = 1; a.hands.s.loop[i].speed = 2; }
+    hd_set_to(&a, HS_CHAIN, HC_ORDER); hd_set_to(&a, HS_ROUNDS, 2);
+    { int seen[HD_LOOPS] = { 0 }, was = a.hands.s.cur, n = 0; for (i = 0; i < 24; i++) { to_bar(&a); on(&a, 256); seen[a.hands.s.cur]++; n += was != a.hands.s.cur; was = a.hands.s.cur; } for (i = j = 0; i < HD_LOOPS; i++) j += seen[i] > 0; OK(j == 3 && n >= 10 && n <= 13, "order: %d loops, %d changes in 24 bars", j, n);
+      hd_set_to(&a, HS_REC, 1); was = a.hands.s.cur; for (i = 0; i < 8; i++) to_bar(&a); OK(was == a.hands.s.cur, "it left while REC was on"); hd_set_to(&a, HS_REC, 0);
+      hd_set_to(&a, HS_CHAIN, HC_WANDER); memset(seen, 0, sizeof seen); for (i = 0; i < 120; i++) { to_bar(&a); on(&a, 256); seen[a.hands.s.cur]++; } OK(seen[1] > 20 && seen[2] > 20 && seen[3] + seen[0] > 20, "wander: %d %d %d %d", seen[0], seen[1], seen[2], seen[3]); }
+
+    /* another kind of sound in its place: its length goes on as the new one's length; a tone that it has not sleeps, and wakes */
+    start(&a, ma, 0); hd_set_to(&a, HS_REC, 1);
+    { tn_sound had; int v = K_CUT[a.hand.s[KL_VOICE].cut].voice, t = tn_role(v, TO_LENGTH), other = tn_role(v, TO_TONE), y, role = 0, slept = 0, woke = 0; if (t < 0) t = 0;
+      hd_touch(&a, 1, KL_VOICE, t); hd_move(&a, 1, (float)tn_prop(&a.hand.s[KL_VOICE], t)->hi); bars(&a, 0.5f); hd_lift_off(&a, 1);
+      hd_touch(&a, 1, KL_VOICE, other); hd_move(&a, 1, (float)tn_prop(&a.hand.s[KL_VOICE], other)->hi); bars(&a, 0.5f); hd_lift_off(&a, 1); hd_set_to(&a, HS_REC, 0);
+      had = a.hand.s[KL_VOICE];
+      for (k = 0; k < K_CUTS; k++) { if (K_CUT[k].lane != KL_VOICE || K_CUT[k].voice == v) continue; a.picked = KL_VOICE; tn_do(&a, O_CUT, k, 0); on(&a, 512); if (getenv("SAY")) for (y = 0; y < HD_LAYERS; y++) if (a.hands.s.layer[y].on) printf("cut %d voice %d->%d f %d asleep %d t %d other %d\n", k, v, K_CUT[k].voice, a.hands.s.layer[y].f, a.hands.asleep[y], t, other); for (y = 0; y < HD_LAYERS; y++) if (a.hands.s.layer[y].on) { if (a.hands.s.layer[y].f == other) slept += a.hands.asleep[y]; else role += !a.hands.asleep[y]; } }
+      a.hand.s[KL_VOICE] = had; on(&a, 512); for (y = 0; y < HD_LAYERS; y++) if (a.hands.s.layer[y].on) woke += !a.hands.asleep[y];
+      OK(role && slept && woke == 2, "swaps: the length went on %d times, the other slept %d, awake again %d", role, slept, woke); }
+
+    /* kept, and back in another one */
+    start(&a, ma, 0); hd_set_to(&a, HS_REC, 1); hd_touch(&a, 1, HD_BIG, 0); hd_move(&a, 1, 90.0f); bars(&a, 1); hd_lift_off(&a, 1); hd_key(&a, 4, 1); bars(&a, 0.5f); hd_key(&a, 4, 0); hd_set_to(&a, HS_REC, 0);
+    start(&b, mb, 8); { hd_set *s = hd_kept(&a); memcpy(&b.hands.s, s, sizeof *s); OK(hd_back(&b, 1) == 1 && layers(&b, 0) == 2 && pages(&b) == pages(&a) && b.hand.name == a.hand.name, "kept"); bars(&b, 5);
+      for (i = 0; i < (int)sizeof b.hands.s; i++) ((uint8_t *)&b.hands.s)[i] = (uint8_t)(i * 2654435761u >> 13); b.hands.s.magic = HD_MAGIC; hd_back(&b, 1); bars(&b, 4); b.hands.s.magic = 1; hd_back(&b, 1); OK(!layers(&b, 0), "nonsense"); bars(&b, 1); }
+
+    /* full: it says so and stays whole */
+    start(&a, ma, 0); for (k = 0; k < HD_LOOPS; k++) { hd_pick(&a, k); if (k) { to_bar(&a); on(&a, 256); } hd_bars(&a, 16); hd_set_to(&a, HS_REC, 1); for (i = 0; i < 12; i++) { hd_touch(&a, 1, i % 6, i < 6 ? F_LEVEL : F_TRIM); hd_move(&a, 1, 40.0f + (float)i); on(&a, six(&a)); hd_lift_off(&a, 1); } hd_set_to(&a, HS_REC, 0); }
+    OK(a.hands.full, "full, and it doesn't say"); bars(&a, 4);
+
+mix:
+    if (part != 1)
+    /* the same whatever the block size, with hands on it, for a while; and all of it at once for ten minutes */
+    { uint32_t r = 7, n; float x[2 * 128], y[2 * 128]; int same = 1; start(&a, ma, 0); start(&b, mb, 0);
+      for (k = 0; k < 2; k++) { sk_core *c = k ? &b : &a; tn_do(c, O_STAY, 0, 0); hd_bars(c, 3); hd_set_to(c, HS_REC, 1); hd_set_to(c, HS_MUTATE, 70); }
+      for (n = 0; n < 24000; n++) { int e; r = r * 1664525u + 1013904223u; e = (int)(r >> 24);
+          for (k = 0; k < 2; k++) { sk_core *c = k ? &b : &a; if (e == 1) hd_touch(c, 1, (int)(r >> 16 & 7) % 7, (int)(r >> 8 & 3)); if (e == 2) hd_lift_off(c, 1); if (e > 2 && e < 40) hd_move(c, 1, (float)(r >> 8 & 127)); if (e == 41) hd_key(c, (int)(r >> 8 & 7), 1); if (e > 41 && e < 60) hd_key(c, (int)(r >> 8 & 7), 0); if (e == 60) hd_keep(c); if (e == 61 && (r >> 8 & 7) == 0) hd_wipe(c, -1, 0, 0); if (e == 62) hd_set_to(c, HS_REC, (int)(r >> 9 & 1)); if (e == 63) hd_set_to(c, HS_SPEED, (int)(r >> 9 & 3)); if (e == 64) hd_grab(c, 1 + (int)(r >> 9 & 7)); if (e == 65) hd_pick(c, (int)(r >> 9 & 7)); if (e == 66) hd_copy(c); if (e == 67) hd_bars(c, 1 + (int)(r >> 9 & 15)); if (e == 71) hd_set_to(c, HS_KIND, (int)(r >> 9 & 3) % 3); if (e == 72) hd_lift(c, (int)(r >> 9 & 7)); if (e == 73) hd_last(c); if (e == 74) hd_fire(c, (int)(r >> 9 & 7)); if (e == 75) hd_set_to(c, HS_OFTEN, (int)(r >> 9 & 3)); if (e == 76) hd_set_to(c, HS_ERASE, (int)(r >> 9 & 7) == 0); if (e == 77) hd_tap_add(c, (int)(r >> 9 & 15), (int)(r >> 13 & 63), (int)(r >> 13 & 63) + 5, 1); if (e == 68) hd_set_to(c, HS_CHAIN, (int)(r >> 9 & 3) % 3); if (e == 69) hd_edit(c, (int)(r >> 9 & 15), (int)(r >> 14 & 3), (int)(r >> 16 & 127) - 40); if (e == 70 && (r >> 8 & 3) == 0) tn_do(c, O_TAKE, (int)(r >> 12 & 31), 0); }
+          sk_render(&a, x, 128); sk_render(&b, y, 1); sk_render(&b, y + 2, 63); sk_render(&b, y + 128, 64); same &= !memcmp(x, y, sizeof x); for (i = 0; i < 256; i++) { float q = x[i] < 0 ? -x[i] : x[i]; if (!(q < 4.0f)) { printf("a sample of %f\n", q); return 1; } if (q > loudest) loudest = q; }
+          if (!(n & 255)) { int used = 0; for (i = 0; i < HD_LAYERS; i++) for (j = 0; j < HD_BARS; j++) used += a.hands.s.layer[i].on && a.hands.s.layer[i].page[j]; if (used != pages(&a)) { OK(0, "%d bars in use, %d taken", used, pages(&a)); break; } } }
+      OK(same, "it is not the same in other blocks"); }
+    printf("%d checks, %d failed; the loudest sample %.3f\n", checks, bad, loudest);
+    return bad != 0;
+}
