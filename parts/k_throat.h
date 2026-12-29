@@ -10,7 +10,7 @@
 enum { KQ_TUNE, KQ_LENGTH, KQ_SPEAKER, KQ_DRIVE, KQ_SIZE, KQ_GLIDE, KQ_BREATH, KQ_APART };
 typedef struct {
     uint32_t p[3], nz;
-    float hz, to, e, d, at, t, amp, f[2], ft[2], left, last;
+    float hz, to, e, d, at, t, amp, f[2], ft[2], left, last, size;
     p_svf a, b, c, o;
     p_svf_k ka, kb, kc, ko;
     uint8_t on;
@@ -26,6 +26,7 @@ static void kv_throat_strike(void *s, const float *v, const k_env *e, const k_hi
     (void)e;
     q->ft[0] = (float)KQ_VOWEL[w][0] * 0.01f * v[KQ_SIZE];
     q->ft[1] = (float)KQ_VOWEL[w][1] * 0.01f * v[KQ_SIZE];
+    q->size = v[KQ_SIZE];                /* (a head does not grow in the middle of a word) */
     q->to = (h->vowel && v[KQ_APART] <= 0.0f ? h->root : h->hz) * k_semis(v[KQ_TUNE] + (w == 2 ? 2.0f * (1.0f - 0.01f * v[KQ_APART]) : 0.0f));   /* (an I is said a little higher) */
     if (!q->on || q->e < 0.02f) {        /* from silence: the mouth opens to it, and the note comes down to it (GLIDE: how slowly) */
         q->f[0] = 0.5f * q->ft[0]; q->f[1] = 0.55f * q->ft[1];
@@ -58,7 +59,7 @@ static int kv_throat_run(void *s, const float *v, const k_env *e, float *l, floa
     inc[2] = p_hz(q->hz * bend * 1.4983f);
     p_svf_set(&q->ka, p_clamp(q->f[0], 80.0f, 6000.0f), 6.0f);
     p_svf_set(&q->kb, p_clamp(q->f[1], 80.0f, 8000.0f), 9.0f);
-    p_svf_set(&q->kc, p_clamp(27.0f * v[KQ_SIZE], 300.0f, 9000.0f), 8.0f);
+    p_svf_set(&q->kc, p_clamp(27.0f * q->size, 300.0f, 9000.0f), 8.0f);
     p_svf_set(&q->ko, k_open(e, v[KQ_SPEAKER]), 0.6f);
     up = 1.0f - p_fall(0.012f);
     if (q->left > 0.0f) { q->left -= (float)n; q->d = 1.0f; }

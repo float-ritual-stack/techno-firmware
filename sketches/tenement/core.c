@@ -433,6 +433,8 @@ const tn_bend TN_BEND[TN_BENDS] = {
     { "PUDDLES", { 31, { 1500, 90, 3, 20, 24, 10, 6, 60 } } },
     { "RAILS", { 43, { 10, 620, 130, 0, 14, 40, 70, 60 } } },
     { "STATION BELL", { 38, { 36, 2000, 60, 276, 0, 0, 20, 40 } } },
+    { "LAST CALL", { 53, { 0, 900, 700, 66, 118, 160, 60, 0 } } },   /* bends TANNOY: bigger, slower, a worn speaker */
+    { "THE CROWD", { 53, { 12, 180, 1900, 30, 84, 20, 80, 34 } } },   /* bends TANNOY: three of them, short, mostly breath */
 };
 
 static int same_v(const int16_t *a, const int16_t *b)
