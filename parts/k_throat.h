@@ -27,9 +27,9 @@ static void kv_throat_strike(void *s, const float *v, const k_env *e, const k_hi
     q->ft[0] = (float)KQ_VOWEL[w][0] * 0.01f * v[KQ_SIZE];
     q->ft[1] = (float)KQ_VOWEL[w][1] * 0.01f * v[KQ_SIZE];
     q->to = (h->vowel && v[KQ_APART] <= 0.0f ? h->root : h->hz) * k_semis(v[KQ_TUNE] + (w == 2 ? 2.0f * (1.0f - 0.01f * v[KQ_APART]) : 0.0f));   /* (an I is said a little higher) */
-    if (!q->on || q->e < 0.02f) {        /* from silence: it starts on its vowel */
-        q->f[0] = q->ft[0]; q->f[1] = q->ft[1];
-        q->hz = q->to;
+    if (!q->on || q->e < 0.02f) {        /* from silence: the mouth opens to it, and the note comes down to it (GLIDE: how slowly) */
+        q->f[0] = 0.5f * q->ft[0]; q->f[1] = 0.55f * q->ft[1];
+        q->hz = 1.2f * q->to;
         q->at = 0.0f;
     }
     q->e = 1.0f;
@@ -42,7 +42,7 @@ static void kv_throat_strike(void *s, const float *v, const k_env *e, const k_hi
 static int kv_throat_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_throat *q = (kv_throat *)s;
-    float apart = 0.01f * v[KQ_APART], air = 0.004f * v[KQ_BREATH], g, up, x, y, drive = 0.1f * v[KQ_DRIVE], bend, tick = (float)n / P_SR;
+    float apart = 0.01f * v[KQ_APART], air = v[KQ_BREATH] * (0.004f + 0.0001f * v[KQ_BREATH]), g, up, x, y, drive = 0.8f * p_exp2(0.047f * v[KQ_DRIVE]), bend, tick = (float)n / P_SR;
     float three = p_clamp(2.0f * apart, 0.0f, 1.0f), lev;
     uint32_t i, j, inc[3], many = apart > 0.0f ? 3u : 1u;
     if (!q->on)
@@ -63,7 +63,7 @@ static int kv_throat_run(void *s, const float *v, const k_env *e, float *l, floa
     up = 1.0f - p_fall(0.012f);
     if (q->left > 0.0f) { q->left -= (float)n; q->d = 1.0f; }
     else q->d = k_fall60(v[KQ_LENGTH]);
-    lev = 1.0f / (1.0f + 0.35f * (drive - 1.0f));
+    lev = 1.0f / (1.0f + 0.22f * (drive - 1.0f));
     for (i = 0; i < n; i++) {
         x = 0.0f;
         for (j = 0; j < many; j++) {     /* a throat's pulse: it snaps shut and leaks open. (1 - p)^8, near enough an exponential */

@@ -62,6 +62,7 @@ struct k_band {
     float bpm, room, key;                /* key: semitones over the F everything is tuned to */
     float lid, lid_q;                    /* a low-pass over all but the floor, Hz and Q. lid 0: there is none */
     float again;                         /* how much of the echo comes round again; 0.5 */
+    float say, tell;                     /* how much goes into the echo and into the room, times what the lanes send; say 0: as they send it */
     p_svf_k lid_k;
     p_svf lid_l, lid_r;
     float due, duck, bpm_was, again_was;
@@ -252,6 +253,7 @@ static inline void k_band_tick(k_band *b)
     }
     b->duck *= 0.9949f;
     b->step += (uint32_t)hit;
+    if (b->say > 0.0f) for (i = 0; i < K_TICK; i++) { ein[i] *= b->say; rin[i] *= b->tell; }
     k_space_run(&b->space, ein, rin, ml, mr, 0.5f * b->room, 0.9f * b->room, K_TICK);
     if (b->lid > 0.0f) {                 /* (the floor is in the middle, the same in both) */
         p_svf_set(&b->lid_k, b->lid, b->lid_q);

@@ -1,11 +1,15 @@
 /* Every knob of a scene, with everything in it playing: does each stretch of it change what is heard, and does the change stay when the hand has gone?
  *
  *     gcc -O2 -std=c99 -D_GNU_SOURCE -Iparts -Isketches/common -Isketches/tenement sketches/tenement/core.c sketches/tenement/tests/knobs.c -lm -o build/knobs
- *     build/knobs TAKE [part of parts]        TAKE: scene * 4 + take. Parts: to run several side by side, "0 4" .. "3 4"
+ *     build/knobs TAKE [PART PARTS [NAMES [all]]]
  *
- * Every knob is set to eleven places (five clicks apart; one with few places: to each), from the same moment of the same take, and its neighbours are compared:
- * loudness in eighths of a second and nine octaves, left and right (A weighted; only what is within 35 dB of the loudest). A stretch counts as heard if
- * three of those move by 1 dB or more, or a sound's hits move by 3 ms. What fails is tried again with its sound alone: heard there, it is BURIED; if not, DEAD.
+ * TAKE: scene * 4 + take. Parts: to run several side by side, "0 4" .. "3 4". Names: only these knobs, "ECHO,LOW TONE" ("-": every one).
+ * all: also, for every one of them, how far it moves things in the hand and twelve bars after
+ *
+ * Every knob is set to eleven places (five clicks apart; one with few places: to each), from the same moment of the same take, and the places are compared:
+ * loudness in eighths of a second and nine octaves, left and right (A weighted; only what is within 35 dB of the loudest). Something is heard if
+ * three of those move by 1 dB or more, or a sound's hits move by 3 ms. A fifth of a knob's way or more with nothing to hear fails: it is tried again with its
+ * sound alone. Heard there, it is BURIED; if not, DEAD.
  * FADES: from one end to the other, less than half of the change is left twelve bars after the hand let go. What it prints is only what fails */
 #include "core.h"
 #include <math.h>
@@ -30,6 +34,7 @@ static void listen(heard *h, int from, int bars)   /* from the snapshot's moment
     const float bar = 4.0f * 60.0f / tn_scene_bpm(c.hand.name / TN_TAKES) * P_SR;
     const long start = (long)(bar * (float)from), end = start + (long)(bar * (float)bars), len = (long)(P_SR / 8);
     uint32_t was[KL_N];
+    float wait[KL_N] = { 0 };
     long t = 0, in = 0;
     memset(z, 0, sizeof z);
     memset(e, 0, sizeof e);
@@ -44,7 +49,9 @@ static void listen(heard *h, int from, int bars)   /* from the snapshot's moment
     for (; t < end; t += 64) {
         sk_render(&c, b, 64);
         for (int l = 0; l < KL_N; l++) {
-            if (c.b.lane[l].hits != was[l] && t >= start && h->hits[l] < HITS)
+            const int struck = c.b.lane[l].late > 0 ? wait[l] > 0 && c.b.lane[l].togo[0] <= 0 : c.b.lane[l].hits != was[l];   /* when it sounds, not when it was due */
+            wait[l] = c.b.lane[l].togo[0];
+            if (struck && t >= start && h->hits[l] < HITS)
                 h->at[l][h->hits[l]++] = (uint32_t)(t - start);
             was[l] = c.b.lane[l].hits;
         }
@@ -142,15 +149,13 @@ int main(int argc, char **argv)
     memcpy(mem0, mem, sizeof mem);
     for (int lane = -1; lane < KL_N; lane++)
         for (int f = 0; f < (lane < 0 ? P_LEVEL : F_N); f++) {
-            int lo = 0, hi = 100, n = 11, v[24], bad[24], nb = 0, is;
+            int lo = 0, hi = 100, n = 11, v[24], is;
             char name[40];
             if (lane < 0 && f >= P_LEAN && f <= P_ROAM)
                 continue;                /* (what GENERATIVE does over minutes) */
             if (lane == 0 && f >= F_NEAR)
                 continue;                /* the kick is no train */
             if (lane >= 0 && f >= F_NEAR && take / TN_TAKES != TN_STATION)
-                continue;
-            if (at++ % parts != part)
                 continue;
             back();
             if (lane >= 0) {
@@ -162,10 +167,12 @@ int main(int argc, char **argv)
                     continue;
             } else {
                 is = tn_dial(&c, f);
-                if (f == P_TEMPO) lo = 60, hi = 180;
-                if (f == P_KEY) lo = -12, hi = 12;
+                lo = SK_PAR[f].lo;
+                hi = SK_PAR[f].hi;
                 snprintf(name, sizeof name, "%s", f <= P_BIG4 ? TN_BIG[take / TN_TAKES][f].name : P_NAME[f]);
             }
+            if ((argc > 4 && argv[4][0] != '-' && !strstr(argv[4], name)) || at++ % parts != part)
+                continue;                /* argv[4]: only these, "ECHO,LOW NEAR" */
             if (hi - lo + 1 <= 18)
                 n = hi - lo + 1;
             for (int i = 0; i < n; i++) {
@@ -175,28 +182,22 @@ int main(int argc, char **argv)
                 listen(&h[i], 1, 4);
             }
             knobs++;
-            for (int i = 0; i + 1 < n; i++, pairs++)
-                if (differ(&h[i], &h[i + 1], 0) < 3 && !moved(&h[i], &h[i + 1]))
-                    bad[nb++] = i;
-            if (nb) {
-                int only = 0, was = -2;
-                printf("%-18s", name);
-                for (int i = 0; i < nb; i++) {
+            pairs += n - 1;
+            for (int i = 0; i + 1 < n;) {   /* how far can it go from here with nothing to hear? */
+                int j = i, k, heard_alone = 0;
+                while (j + 1 < n && differ(&h[i], &h[j + 1], 0) < 3 && !moved(&h[i], &h[j + 1]))
+                    j++;
+                k = j - i;
+                if (k && k * 5 >= n - 1) {
                     if (lane >= 0) {
-                        to(lane, f, v[bad[i]], 1), listen(&solo[0], 1, 4);
-                        to(lane, f, v[bad[i] + 1], 1), listen(&solo[1], 1, 4);
-                        is = differ(&solo[0], &solo[1], 0) >= 3;
-                    } else
-                        is = 0;
-                    only += is;
-                    if (bad[i] != was + 1)
-                        printf("%s%d", was >= -1 ? ", " : " ", v[bad[i]]);
-                    printf("%s%d", is ? "~" : "=", v[bad[i] + 1]);
-                    was = bad[i];
+                        to(lane, f, v[i], 1), listen(&solo[0], 1, 4);
+                        to(lane, f, v[j], 1), listen(&solo[1], 1, 4);
+                        heard_alone = differ(&solo[0], &solo[1], 0) >= 3;
+                    }
+                    printf("%-18s %s from %d to %d (%d..%d, stands at %d)\n", name, heard_alone ? "BURIED" : "DEAD", v[i], v[j], lo, hi, is);
+                    *(heard_alone ? &buried : &dead) += k;
                 }
-                buried += only;
-                dead += nb - only;
-                printf("   (of %d stretches %d dead =, %d buried ~)\n", n - 1, nb - only, only);
+                i = j > i ? j : i + 1;
             }
             {   /* a hand goes from where it is to the end that is further, and lets go */
                 float soon, late;
@@ -208,6 +209,8 @@ int main(int argc, char **argv)
                 to(lane, f, is, 0), listen(&far[0], 13, 4);
                 to(lane, f, is - lo > hi - is ? lo : hi, 0), listen(&far[1], 13, 4);
                 differ(&far[0], &far[1], &late);
+                if (argc > 5)
+                    printf("%-18s . %.2f dB in the hand, %.2f dB twelve bars after\n", name, soon, late);
                 if (soon > 0.05f && late < 0.5f * soon) {
                     fades++;
                     printf("%-18s fades: %.2f dB at first, %.2f dB twelve bars later\n", name, soon, late);
