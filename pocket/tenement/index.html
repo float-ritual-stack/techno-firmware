@@ -436,23 +436,33 @@ hand($("name"), { up: (f, lost) => { const d = f.x - f.x0; if (!lost && Math.abs
 /* where its plot is in it: off the glass's edges and off the buttons under it, which would take the finger; its two names go below */
 const plot = (w, h) => ({ x: 24 * U, y: 11 * U, w: w - 48 * U, h: h - 35 * U });
 const AXES = [null, [10, 11], [12, 13], [17, 19], [21, 20]];          // (the voice's: its tone and its push) fade and left, rate and depth, start and thin, late and near
+const RISE = .4, STAYS = .15;                               // how much of the plot's width the longest attack takes, and the longest hold
 function spot() {
   const [a, b] = section ? AXES[section].map((f) => ({ f, ...fieldOf(f) })) : [role(0), role(1)], idle = section === 1 ? b.v >= 100 : section === 2 && b.v <= 0;   // (an envelope or an LFO that does nothing yet: the dot waits in the middle)
-  const from = section === 1 && !idle ? .18 * (part(8) + part(9)) : 0;   // where the fade begins
   const at = (q) => clamp(place(q.v, q.lo, q.hi) + (L_?.fieldOff(q.f) ?? 0));   // (a loop that has it moves the dot)
-  return { a, b, idle, from, x: idle ? .5 : from + (1 - from) * at(a), y: idle ? .5 : at(b) };
+  const c = section === 1 ? { f: 8, ...fieldOf(8) } : null, peak = c ? RISE * at(c) : 0, from = c && !idle ? peak + STAYS * at({ f: 9, ...fieldOf(9) }) : 0;   // where it is all there, and where the fade begins
+  return { a, b, c, idle, peak, from, x: idle ? .5 : from + (1 - from) * at(a), y: idle ? .5 : at(b) };
 }
-const part = (f) => { const v = fieldOf(f); return place(v.v, v.lo, v.hi); };
 hand($("figure"), {
   down: (f) => {
-    if (L_.finding) { const [a, b] = [spot().a.f, spot().b.f], l = st[S.PICKED]; f.no = true; L_.found(l, !L_.has(l, a) && L_.has(l, b) ? b : a); return; }
-    const s = spot(), q = f.q = plot(f.box.width, f.box.height), dx = f.x - f.box.left - q.x - s.x * q.w, dy = f.y - f.box.top - q.y - (1 - s.y) * q.h, near = Math.hypot(dx, dy) < 34;
+    const s = spot(), q = f.q = plot(f.box.width, f.box.height), px = f.x - f.box.left - q.x - s.peak * q.w, py = f.y - f.box.top - q.y;
+    f.rise = !!s.c && Math.hypot(px, py) < 34 && Math.hypot(px, py) < Math.hypot(px + (s.peak - s.x) * q.w, py - (1 - s.y) * q.h);   // (the envelope's other dot, where its attack ends)
+    if (L_.finding) { const [a, b] = [s.a.f, s.b.f], l = st[S.PICKED]; f.no = true; L_.found(l, f.rise ? 8 : !L_.has(l, a) && L_.has(l, b) ? b : a); return; }
+    f.px = px;
+    const dx = f.x - f.box.left - q.x - s.x * q.w, dy = f.y - f.box.top - q.y - (1 - s.y) * q.h, near = Math.hypot(dx, dy) < 34;
     f.s = s; f.tab = section; f.dx = near ? dx : 0; f.dy = near ? dy : 0;   // (taken by the dot itself: no jump)
   },
   move: (f) => {
     if (f.no) return;
     if (f.tab !== section) { lift(f, true); return; }     // (another finger went to another tab)
     if (f.far < 6) return;
+    if (f.rise) {
+      const c = f.s.c, x = value((f.x - f.px - f.box.left - f.q.x) / f.q.w / RISE, c.lo, c.hi);
+      if (!f.ids) { f.ids = [10 + f.n]; touch(f.ids[0], st[S.PICKED], c.f); }
+      $("figure").classList.add("held");
+      if (x !== f.vx) act("pg_move", f.ids[0], f.vx = x);
+      return;
+    }
     const { a, b } = f.s, { from } = spot(), q = f.q,    // (where the fade begins may change as the envelope wakes)
       x = value(((f.x - f.dx - f.box.left - q.x) / q.w - from) / (1 - from), a.lo, a.hi);
     let y = value(1 - (f.y - f.dy - f.box.top - q.y) / q.h, b.lo, b.hi);
@@ -620,7 +630,7 @@ function write() {
     const e = kit.engine[lane(st[S.PICKED], L.CUT)], w = st[S.WHERE + 2 * section], n = st[S.WHERE + 2 * section + 1], of = `${w || "-"}/${n}`;
     put($("kind"), section === TRAIN ? (off(st[S.PICKED]) && !st[S.ALONE] ? "> Call it back" : "> Send it off") : section === 0 ? `> ${soft(kit.engines[e])} ${of}` : section === 1 ? `> ${w > 4 ? "Long ones" : "Short ones"} ${of}` : section === 2 ? `> Moves ${soft(fields[15]?.[1] ?? "")} ${of}` : `> For ${soft(kit.lanes[st[S.WHERE + 8]])} ${of}`);
     const p = spot(), named = (q) => `${soft(fields[q.f]?.[0] ?? "")}${p.idle ? "" : " " + soft(fields[q.f]?.[1] ?? "")}`;
-    $("figure").dataset.dot = [p.x.toFixed(3), p.y.toFixed(3), +p.idle];
+    $("figure").dataset.dot = [p.x.toFixed(3), p.y.toFixed(3), +p.idle]; $("figure").dataset.peak = p.c ? p.peak.toFixed(3) : "";
     put($("figure").firstChild, `\u2191 ${named(p.b)}`); put($("figure").lastChild, `\u2192 ${named(p.a)}`);
     const here = st[S.STEP] >= 0 ? st[S.STEP] % st[S.LENGTH] : -1;
     steps.forEach((i, k) => { pressed(i, bit(k)); i.className = `${bit(k) ? "on" : ""}${k === here ? " now" : ""}${k >= st[S.LENGTH] ? " out" : ""}`; });
@@ -775,15 +785,16 @@ function drawNoo(now) {
     const [x, y] = [p.a, p.b].map((q) => clamp(place(st[S.FIELD_NOW + q.f], q.lo, q.hi)));
     if (Math.abs(x - p.x) > .1 || Math.abs(y - p.y) > .1 || document.querySelector("#panel .moved")) { g.strokeStyle = ELSE; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(y), 9 * U, 0, TAU); g.stroke(); }
   }
+  if (p.c) { g.beginPath(); g.arc(X(p.peak), Y(1), 6.5 * U, 0, TAU); g.fillStyle = "#08070c"; g.fill(); g.lineWidth = 2.5; g.strokeStyle = p.idle ? "#f4efe48c" : "#f4efe4"; g.stroke(); }
   g.globalAlpha = p.idle ? .55 : 1; dot(X(p.x), Y(p.y), kit.hues[2]); g.globalAlpha = 1;
 }
 const dot = (x, y, c) => { g.beginPath(); g.arc(x, y, 9 * U, 0, TAU); g.fillStyle = c; g.fill(); g.lineWidth = 2; g.strokeStyle = "#f4efe4"; g.stroke(); g.beginPath(); g.arc(x, y, 2.5 * U, 0, TAU); g.fillStyle = "#08070c"; g.fill(); };
-function envelope(X, Y, color, p) {                         // a hit: it comes, stays, and fades to where the dot is
-  const a = .18 * part(8), r = fieldOf(11).v / 100;
+function envelope(X, Y, color, p) {                         // a hit, as parts/k_play.h does it: straight up from what is left of the last one, it stays, and fades to where the dot is
+  const r = p.y;
   g.strokeStyle = color; g.lineWidth = 3; g.beginPath();
   if (p.idle) { g.moveTo(X(0), Y(1)); g.lineTo(X(1), Y(1)); g.stroke(); return; }
-  g.moveTo(X(0), Y(a ? 0 : 1)); g.lineTo(X(a), Y(1)); g.lineTo(X(p.from), Y(1));
-  for (let k = 1; k <= 24; k++) g.lineTo(X(mix(p.from, p.x, k / 24)), Y(mix(r, 1, (Math.exp(-k / 5.3) - .0108) / .9892)));
+  g.moveTo(X(0), Y(r)); g.lineTo(X(p.peak), Y(1)); g.lineTo(X(p.from), Y(1));
+  for (let k = 1; k <= 24; k++) g.lineTo(X(mix(p.from, p.x, k / 24)), Y(mix(r, 1, Math.exp(-k / 24 / .145))));
   g.lineTo(X(1), Y(r)); g.stroke();
 }
 function wave(X, Y, l) {                                    // what the LFO does now, going past
