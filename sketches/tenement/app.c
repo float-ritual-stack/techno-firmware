@@ -1393,18 +1393,24 @@ static void draw_dials(void)
 }
 
 static float lit_of(int l) { return p_clamp(core.b.lane[l].lit, 0.0f, 1.0f); }
+#include "look.h"                        /* what a sound's own dials do to its pictures */
 
-static void draw_cut(const k_cut *k, int l, int32_t x, int32_t y, int32_t w, int32_t h, float dim)
+static void draw_cut(const k_cut *k, int l, int32_t x, int32_t y, int32_t w, int32_t h, float dim, uint16_t ground)
 {
     k_cell q;
     q.x = x; q.y = y; q.w = w; q.h = h;
+    {
+        uint8_t was[3] = { k->r, k->g, k->b }, c[3];
+        dyed(&looks_[l], was, c);
+        q.r = c[0]; q.g = c[1]; q.b = c[2];
+    }
     q.lit = lit_of(l);
-    q.weight = 0.5f;
-    q.dim = dim;
-    q.r = k->r; q.g = k->g; q.b = k->b;
+    q.weight = looks_[l].push;
+    q.dim = dim * (0.45f + 0.55f * looks_[l].level);
     q.seed = (uint32_t)(l * 16 + 3);
     q.ms = plat_ms();
     k_look(k->look, &q);
+    slits(l, x, y, w, h, ground);
 }
 
 /* the four dials' places, and the board (GENERATIVE and NOODLE draw it too). The middle of a dial is the take as it was written */
@@ -1423,7 +1429,8 @@ static void draw_gen(void)
         int32_t x = 2 + 79 * (l % 3), y = 57 * (l / 3), w;
         float in = is_shut(l) ? 0.0f : d->in;
         cv_rect(x, y, 78, 55, FAINT);
-        draw_cut(k, l, x + 3, y + 3, 72, 27, 0.25f + 0.75f * in);
+        draw_cut(k, l, x + 3, y + 3, 72, 27, 0.25f + 0.75f * in, FAINT);
+        edge_of(l, x, y, 78, 55, ink(k, (int)(80.0f * in * looks_[l].hit)));
         fit(x + 4, y + 30, 72, k->name, in > 0.5f ? PALE : RIM);
         if (is_shut(l))
             fit(x + 4, y + 41, 72, "OFF", WARN);
@@ -1626,7 +1633,7 @@ static void draw_voice(void)
     cv_begin(240, H_PIC, GROUND);
     draw_which();
     cv_rect(2, 17, 94, 94, FAINT);
-    draw_cut(k, core.picked, 8, 23, 82, 82, 1.0f);
+    draw_cut(k, core.picked, 8, 23, 82, 82, 1.0f, FAINT);
     cv_text(104, 16, &FONT_B, K_VOICE[k->voice].name, hue(M_NOO, 100));
     for (at = 0; at < n - 1 && all[at] != (is < 0 ? s->cut : is); at++) { }
     put_n(put_s(put_n(t, at + 1, 0), "/"), n, 0);
@@ -1832,15 +1839,21 @@ static void look_big(int l, int32_t x, int32_t y, int32_t w, int32_t h)
     k_cell q;
     q.x = x + 3; q.y = y + 5; q.w = w - 6; q.h = h - 10;
     q.lit = w > 120 ? 0.75f * on : on;   /* (a whole screen of it need not go white) */
-    q.weight = 0.5f;
-    q.dim = 0.12f + 0.88f * in;
+    q.weight = looks_[l].push;
+    q.dim = (0.12f + 0.88f * in) * (0.45f + 0.55f * looks_[l].level);
     q.r = (uint8_t)(k->r + (int)(lean * (float)(to->r - k->r)));
     q.g = (uint8_t)(k->g + (int)(lean * (float)(to->g - k->g)));
     q.b = (uint8_t)(k->b + (int)(lean * (float)(to->b - k->b)));
+    {
+        uint8_t c[3] = { q.r, q.g, q.b }, d[3];
+        dyed(&looks_[l], c, d);
+        q.r = d[0]; q.g = d[1]; q.b = d[2];
+    }
     q.seed = (uint32_t)(l * 16 + 3);
     q.ms = plat_ms();
     if (k->look != LK_DISC && k->look != LK_RING) {
         k_look(k->look, &q);
+        slits(l, x, y, w, h, RGB(8, 7, 10));
         return;
     }
     if (k->look == LK_DISC) {            /* the kit's own stops at 44 pixels: here it has as much room as there is, and rings that the hit pushes out */
@@ -1849,6 +1862,7 @@ static void look_big(int l, int32_t x, int32_t y, int32_t w, int32_t h)
             k_disc(cx, cy, n + (r - n) * i / 4, n + (r - n) * i / 4 - 1 - (int32_t)(2.0f * on), k_ink(&q, q.dim * (0.1f + 0.75f * on) * (1.0f - 0.18f * (float)i)));
         k_disc(cx, cy, n, 0, k_ink(&q, q.dim * (0.5f + 0.75f * q.lit)));
         k_disc(cx, cy, n * 3 / 4, n * 3 / 4 - 2, k_ink(&q, q.dim * 0.3f));
+        slits(l, x, y, w, h, RGB(8, 7, 10));
         return;
     }
     k_disc(cx, cy, 3 + r / 14, 0, k_ink(&q, q.dim * (0.6f + q.lit)));
@@ -1857,6 +1871,7 @@ static void look_big(int l, int32_t x, int32_t y, int32_t w, int32_t h)
         if (n > 4 + r / 14 && on > 0.02f)
             k_disc(cx, cy, n < r ? n : r, (n < r ? n : r) - 2, k_ink(&q, q.dim * (1.1f - 0.24f * (float)i) * (0.35f + 0.65f * on)));
     }
+    slits(l, x, y, w, h, RGB(8, 7, 10));
 }
 
 static void draw_bare(void)
@@ -1920,6 +1935,7 @@ void app_frame(void)
         return;
     if (ui.redraw && since(ui.drawn_at) < 16)
         return;                          /* (a spun knob asks more often than a screen can show) */
+    looks();
     if (ui.bare) {
         draw_bare();
         ui.redraw = 0;

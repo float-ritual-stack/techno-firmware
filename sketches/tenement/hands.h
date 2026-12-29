@@ -44,7 +44,10 @@ static int hd_page(hd_state *h)          /* a clean bar, + 1, or 0: there is non
     for (i = 0; i < HD_PAGES; i++)
         if (!h->used[i]) {
             h->used[i] = 1;
-            for (j = 0; j < HD_PT; j++) ((volatile int8_t *)h->s.pt[i])[j] = 0;
+            {
+                volatile int8_t *pt = h->s.pt[i];   /* (volatile: no memset, which the device has not) */
+                for (j = 0; j < HD_PT; j++) pt[j] = 0;
+            }
             return i + 1;
         }
     h->full = 1;

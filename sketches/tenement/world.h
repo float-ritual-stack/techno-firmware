@@ -7,8 +7,14 @@
 #define TN_WORLD_H
 
 static const uint8_t ALSO[TN_SCENES][3] = { { 60, 150, 190 }, { 255, 70, 120 }, { 255, 206, 120 }, { 150, 110, 240 }, { 110, 130, 150 }, { 255, 90, 160 }, { 255, 120, 80 }, { 230, 150, 90 }, { 255, 150, 70 } };
-static uint16_t of_scene(const uint8_t *h, float a)   /* so much of a colour over the ground */
+static uint16_t of_scene(const uint8_t *h, float a)   /* so much of a colour over the ground, as the sound it belongs to has it (look.h) */
 {
+    uint8_t d[3];
+    if (own_) {
+        dyed(own_, h, d);
+        h = d;
+        a *= 0.45f + 0.55f * own_->level;
+    }
     a = p_clamp(a, 0.0f, 1.0f);
     return RGB(10 + (int)(a * (float)(h[0] - 10)), 9 + (int)(a * (float)(h[1] - 9)), 13 + (int)(a * (float)(h[2] - 13)));
 }
@@ -27,8 +33,11 @@ static float by_chance(int a, int b)     /* 0..1, always the same for the same t
 }
 static void curve(float *was, int first, float x, float y, int w, uint16_t c)
 {
-    if (!first)
-        line((int32_t)was[0], (int32_t)was[1], (int32_t)x, (int32_t)y, w, c);
+    static float along;
+    float dx = x - was[0], dy = y - was[1];
+    along = first ? 0.0f : along + (dx < 0.0f ? -dx : dx) + (dy < 0.0f ? -dy : dy);
+    if (!first && !broken(along))
+        line((int32_t)was[0], (int32_t)was[1], (int32_t)x, (int32_t)y, thick(w), c);
     was[0] = x;
     was[1] = y;
 }
@@ -87,7 +96,11 @@ static void bears_see(br_see *s, const float *v, const float *lit, int out, uint
         static const uint8_t COLD[3] = { 122, 128, 146 }, HOT[3] = { 255, 74, 26 };
         c[k] = warm < 1.0f ? br_mix((float)COLD[k], (float)TN_HUE[TN_BEARS][k], warm) : br_mix((float)TN_HUE[TN_BEARS][k], (float)HOT[k], warm - 1.0f);
     }
-    s->ink = RGB((int)c[0], (int)c[1], (int)c[2]);
+    {
+        uint8_t hot[3] = { (uint8_t)c[0], (uint8_t)c[1], (uint8_t)c[2] }, to[3];
+        dyed(&looks_[KL_FLOOR], hot, to);
+        s->ink = RGB(to[0], to[1], to[2]);
+    }
 #ifdef BR_LIST
     bears_ink = (int)c[0] << 16 | (int)c[1] << 8 | (int)c[2];
 #endif
@@ -142,6 +155,7 @@ static void bars_of(const float *v, float y0, float w, float h, float kick, floa
     BAR(0, y0, w, h, of_scene(A, 0.13f * kick));
     for (i = 0; i < 16; i++) {
         x = each * (float)i;
+        whose(KL_AIR);
         BAR(x, y0, 1, h, of_scene(A, 0.09f + 0.13f * kick));
         if ((g = glow[KL_AIR][i]) > 0.03f) {   /* the noise */
             y = y0 + h * (float)i * (1.0f / 16.0f);
@@ -154,6 +168,7 @@ static void bars_of(const float *v, float y0, float w, float h, float kick, floa
                     BAR((float)(z >> 16) * w * (1.0f / 65536.0f), down, 2, 1, of_scene(A, 0.35f + 0.65f * g));
             }
         }
+        whose(KL_METAL);
         g = glow[KL_METAL][i];           /* the bars. The others lend them light */
         for (l = 0; l < 3; l++) {
             static const uint8_t LENDS[3] = { KL_FLOOR, KL_DUST, KL_VOICE };
@@ -172,13 +187,17 @@ static void bars_of(const float *v, float y0, float w, float h, float kick, floa
                 BAR(x + 1.0f + 0.9f * each * bent * wv(0.011f * (float)k + 0.4f * t), y, wide, 2, of_scene(A, g * (s + (1.0f - s) * g * g)));
             }
         }
+        whose(KL_DUST);
         if ((g = glow[KL_DUST][i]) > 0.05f)
             BAR(x + 0.25f * each, y0 + 0.05f * h, 0.5f * each, 5, of_scene(A, 0.3f + g));
+        whose(KL_VOICE);
         if ((g = glow[KL_VOICE][i]) > 0.05f)
             BAR(0, y0 + h * (0.14f + 0.011f * (float)i), w, 1, of_scene(B, 0.2f + g));
+        whose(KL_FLOOR);
         if ((g = glow[KL_FLOOR][i]) > 0.25f)
             BAR(x, y0 + h - 14.0f, each - 1.0f, 8, of_scene(A, g));
     }
+    whose(KL_LOW);
     g = lit_of(KL_LOW);                  /* the hum */
     for (i = 0; i <= 60; i++) {
         float u = (float)i * (1.0f / 60.0f);
@@ -238,19 +257,25 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
         bears(v, top, high);
         return;
     }
+    whose(-1);
     switch (scene) {
     case 0: {                            /* TIDE: where the water stands. DRIPS fall in it, PULL drags it about, FOG lies on it */
         float sea = y0 + h * (0.9f - 0.68f * v[0]);
         r = h * (0.17f + 0.02f * air);
+        whose(KL_VOICE);
         ball((int32_t)(w * 0.68f), (int32_t)(y0 + h * 0.3f), (int32_t)r, of_scene(A, (1.0f - 0.75f * v[3]) * (0.75f + 0.25f * voice)));
+        whose(KL_LOW);
         BAR(0, sea, w, y0 + h - sea, of_scene(B, 0.1f));
         for (k = 0, y = sea; y < y0 + h; k++, y += 7.0f + 0.4f * (float)k)
             for (i = 0; i < 12; i++) {
                 a = wv(0.13f * (float)k + 0.09f * (float)i + t * (0.05f + 0.16f * v[2]));
                 x = w * ((float)i + 0.5f * (float)(k & 1)) / 12.0f + 22.0f * v[2] * (wv(0.07f * (float)k - t * 0.11f) + kick * (0.5f - (float)i / 12.0f) * 2.0f);
                 n = x > w * 0.68f - r && x < w * 0.68f + r;
-                BAR(x, y + 2.0f * a, 6.0f + 7.0f * (a + 1.0f), 2, of_scene(n ? A : B, 0.3f + 0.35f * a * a + 0.35f * (n ? voice : low)));
+                whose(n ? KL_VOICE : KL_LOW);
+                if (!broken(x + 5.0f * (float)k))
+                    BAR(x, y + 2.0f * a, 6.0f + 7.0f * (a + 1.0f), thick(2), of_scene(n ? A : B, 0.3f + 0.35f * a * a + 0.35f * (n ? voice : low)));
             }
+        whose(KL_DUST);
         n = 1 + (int)(9.0f * v[1]);
         for (i = 0; i < n; i++) {
             a = t * (0.35f + 0.25f * by_chance(i, 3)) + by_chance(i, 1);
@@ -265,6 +290,7 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
                     BAR(x + r * wv(0.1f * (float)k), sea + 5.0f + 0.3f * r * wv(0.1f * (float)k + 0.25f), 3, 1, of_scene(A, 1.0f - (a - 0.6f) * 2.5f));
             }
         }
+        whose(KL_AIR);
         for (k = 0; k < (int)(13.0f * v[3]); k++) {
             y = y0 + h * (0.12f + 0.06f * (float)k);
             for (i = 0; i < 15; i++)
@@ -278,6 +304,7 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
     case 3: {                            /* a record: the THUMB on it, FLUFF, how WARPed it is, and a GROOVE that slips */
         float cx = w * 0.5f, cy = y0 + h * 0.52f, big_ = h * (w > 1.6f * h ? 0.9f : 0.5f), turn = t * (0.55f - 0.42f * v[0]);
         for (k = 0; k < 8; k++) {
+            whose(k > 5 ? KL_FLOOR : k & 1 ? KL_LOW : KL_VOICE);
             r = big_ * (1.0f - 0.1f * (float)k);
             for (i = 0; i <= 32; i++) {
                 float u = (float)i / 32.0f, s = wv(u), c = wv(u + 0.25f), away = u > 0.5f ? 1.0f - u : u;
@@ -287,11 +314,13 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
                 curve(was, i == 0, x, y, k == (int)(core.b.step & 7u) && low > 0.2f ? 2 : 1, of_scene(k > 5 ? B : A, 0.24f + 0.09f * (float)(k & 1) + 0.6f * (k == (int)(core.b.step & 7u) ? voice : 0.25f * kick)));
             }
         }
+        whose(KL_DUST);
         for (i = 0; i < (int)(90.0f * v[1]); i++) {
             a = by_chance(i, 1) + turn;
             r = big_ * (0.25f + 0.75f * by_chance(i, 2));
             BAR(cx + r * wv(a + 0.25f), cy + 0.5f * r * wv(a) + h * 0.17f * v[2] * wv(a + turn), 1.0f + 2.0f * dust, 1.0f + 2.0f * dust, of_scene(B, 0.6f + 0.4f * dust));
         }
+        whose(KL_FLOOR);
         ball((int32_t)cx, (int32_t)cy, 3 + (int32_t)(5.0f * kick), of_scene(A, 1.0f));
         r = h * (0.08f + 0.07f * v[0]);
         x = cx + big_ * (0.98f - 0.3f * v[0]);
@@ -305,6 +334,7 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
         float cx = w * (0.5f + 0.03f * wv(t * 0.05f)), cy = y0 + h * (0.5f + 0.16f * v[0]), end = 0.34f - 0.29f * v[3], roof;
         n = 2 + (int)(9.0f * v[1] + 0.5f);
         for (k = 0; k < n; k++) {
+            whose(k & 1 ? KL_LOW : KL_METAL);
             a = (float)k / (float)n;
             r = 1.0f + (end - 1.0f) * (1.0f - (1.0f - a) * (1.0f - a));
             roof = 0.5f * h * r * (1.0f - 0.55f * v[0]) * (1.0f - 0.12f * kick);
@@ -316,6 +346,7 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
         }
         for (k = 0; k < 4; k++)
             line((int32_t)(k & 1 ? w - 1.0f : 0.0f), (int32_t)(k & 2 ? y0 + h - 1.0f : cy - 0.5f * h * (1.0f - 0.55f * v[0])), (int32_t)(cx + (k & 1 ? 0.5f : -0.5f) * w * end), (int32_t)(cy + (k & 2 ? 0.5f : -0.5f + 0.27f * v[0]) * h * end), 1, of_scene(B, 0.5f));
+        whose(KL_VOICE);
         r = 0.42f * end;
         BAR(cx - w * r, cy - h * r * 0.8f, 2.0f * w * r, 1.8f * h * r, of_scene(A, 0.12f));
         BAR(cx - w * r * v[2], cy - h * r * 0.8f, 2.0f * w * r * v[2], 1.8f * h * r, of_scene(A, 0.6f + 0.4f * voice));
@@ -335,11 +366,14 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
                 many = n;
             x = w * 0.5f + ((float)col - 0.5f * (float)(many - 1)) * w / 5.6f;
             y = foot - (float)row * size * (1.0f - 0.35f * v[3]);
+            whose(LANE_OF[(col + 2 * row) % 5]);
             for (i = 0; i < 8; i++)      /* leaning: slice by slice */
-                BAR(x - 0.5f * broad + lean * 6.0f * ((float)i + 1.0f) / 8.0f + lean * 5.0f * (float)row, y - tall * ((float)i + 1.0f) / 8.0f, broad, tall / 8.0f + 1.0f,
+                if (!broken(2.0f * (float)i))
+                    BAR(x - 0.5f * broad + lean * 6.0f * ((float)i + 1.0f) / 8.0f + lean * 5.0f * (float)row, y - tall * ((float)i + 1.0f) / 8.0f, broad, tall / 8.0f + 1.0f,
                     of_scene((k * 7) % 3 ? A : B, (0.24f + 0.03f * (float)i + 0.6f * hit) * (1.0f - 0.45f * v[3])));
-            BAR(x - 0.5f * broad + lean * 6.0f + lean * 5.0f * (float)row, y - tall, broad, 2, of_scene(A, 0.95f - 0.4f * v[3]));
+            BAR(x - 0.5f * broad + lean * 6.0f + lean * 5.0f * (float)row, y - tall, broad, thick(2), of_scene(A, 0.95f - 0.4f * v[3]));
         }
+        whose(KL_AIR);
         for (i = 0; i < (int)(10.0f * v[3]); i++)   /* its own weather */
             BAR(w * 0.2f + w * 0.6f * by_chance(i, 1), y0 + h * 0.08f + (float)((int)(t * 40.0f + 90.0f * by_chance(i, 2)) % (int)(h * 0.4f)), 1, 6, of_scene(B, 0.6f));
         break;
@@ -350,14 +384,17 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
             a = (1.0f - v[1]) * (0.12f + 0.085f * (float)k);
             BAR(0, y0 + (land - y0) * (float)k / 9.0f, w, (land - y0) / 9.0f + 1.0f, of_scene(k > 5 ? B : A, 0.55f * a));
         }
+        whose(KL_AIR);
         for (i = 0; i < 26; i++)
             if (by_chance(i, 8) < v[1])
                 BAR(w * by_chance(i, 1), y0 + (land - y0) * by_chance(i, 2), 1 + (i & 1), 1 + (i & 1), of_scene(A, 0.35f + 0.5f * by_chance(i, (int)(t * 2.0f))));
+        whose(KL_LOW);
         BAR(0, land, w, y0 + h - land, of_scene(A, 0.07f));
         for (i = 0; i < 20; i++) {       /* the trees over there */
             a = h * 0.34f * near_ * (0.4f + 0.6f * by_chance(i, 5));
             BAR(w * (float)i / 20.0f, land - a, w / 20.0f - 1.0f, a, of_scene(A, 0.02f + 0.05f * v[3]));
         }
+        whose(KL_VOICE);
         for (k = 0; k < 5; k++) {        /* the skin: rings that the voice sends out */
             r = w * 0.42f * near_ * ((float)k + 1.0f) / 5.0f;
             for (i = 0; i <= 20; i++) {
@@ -367,7 +404,9 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
         }
         x = w * 0.7f;
         y = y0 + h * 0.34f;
+        whose(KL_FLOOR);
         ball((int32_t)x, (int32_t)y, (int32_t)(h * 0.09f * near_ + 2.0f + 2.0f * kick), of_scene(B, 0.9f));
+        whose(KL_DUST);
         n = 3 + (int)(75.0f * v[0]);
         for (i = 0; i < n; i++) {
             float speed = 0.2f + 0.5f * by_chance(i, 3);
@@ -386,11 +425,15 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
         for (k = 0, r = 1.0f; k < n; k++, r *= deep) {
             float hx = 0.5f * w * r, hy = 0.5f * h * r, tw = 0.08f * v[2] * (float)k * wv(t * 0.06f);
             float px[4] = { -hx, hx, hx, -hx }, py[4] = { -hy, -hy, hy, hy };
+            whose(k % KL_N);
             a = 0.75f - 0.55f * (float)k / (float)n + 0.5f * (k == (int)(core.b.step % (uint32_t)n) ? kick : 0.0f);
             for (i = 0; i < 4; i++) {
                 float qx = px[(i + 1) & 3], qy = py[(i + 1) & 3];
                 int j;
-                line((int32_t)(cx + px[i] - tw * py[i]), (int32_t)(cy + py[i] + tw * px[i]), (int32_t)(cx + qx - tw * qy), (int32_t)(cy + qy + tw * qx), 1, of_scene(k & 1 ? B : A, a));
+                was[0] = cx + px[i] - tw * py[i];
+                was[1] = cy + py[i] + tw * px[i];
+                for (j = 1; j <= 10; j++)   /* (in tenths, so that it can be broken) */
+                    curve(was, 0, cx + px[i] + (qx - px[i]) * 0.1f * (float)j - tw * (py[i] + (qy - py[i]) * 0.1f * (float)j), cy + py[i] + (qy - py[i]) * 0.1f * (float)j + tw * (px[i] + (qx - px[i]) * 0.1f * (float)j), 1, of_scene(k & 1 ? B : A, a));
                 for (j = 1; j < 5; j++) {        /* its tiles, as far as the next landing */
                     float mx = px[i] + (qx - px[i]) * (float)j / 5.0f, my = py[i] + (qy - py[i]) * (float)j / 5.0f;
                     if (k < 4)
@@ -398,7 +441,9 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
                 }
             }
         }
+        whose(KL_LOW);
         ball((int32_t)cx, (int32_t)cy, 2 + (int32_t)(6.0f * low), of_scene(B, 0.5f + 0.5f * low));
+        whose(KL_VOICE);
         for (i = 0; i < 1 + (int)(15.0f * v[1]); i++) {   /* drops, away from you and down */
             a = t * (0.45f + 0.3f * by_chance(i, 3)) + by_chance(i, 4);
             k = (int)a;
@@ -407,6 +452,7 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
             x = by_chance(i, k) - 0.5f;
             BAR(cx + w * x * r * r, cy - 0.5f * h * r * r, 1.0f + 4.0f * r, 2.0f + 8.0f * r, of_scene(A, 0.5f + 0.5f * voice));
         }
+        whose(KL_AIR);
         for (i = 0; i < (int)(46.0f * v[0]); i++) {
             a = t * (0.07f + 0.1f * by_chance(i, 7)) + by_chance(i, 8);
             k = (int)a;
@@ -414,6 +460,7 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
             r = 3.0f + 15.0f * a;
             BAR(w * by_chance(i, k) + 12.0f * wv(a + by_chance(i, 9)) - r, y0 + h * (1.0f - a), 2.0f * r, 2, of_scene(A, (0.5f + 0.4f * air) * (1.0f - a)));
         }
+        whose(KL_LOW);
         n = (int)(9.0f * v[3] + 0.4f);   /* the earth, cut through: its beds are lines, sagging where the shaft is hollow */
         for (k = 1; k <= n; k++) {
             r = h * 0.56f * v[3] * (float)k / (float)n;
@@ -429,6 +476,7 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
         break;
     }
     }
+    whose(-1);
 #undef BAR
 }
 #endif

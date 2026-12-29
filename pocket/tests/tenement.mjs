@@ -29,8 +29,8 @@ await page.waitForFunction(() => document.querySelector("#title")?.textContent);
 const early = await page.evaluate(() => { const b = document.querySelector("#fm").getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.id; });
 await go();
 check(early === "fm", "the FM-1 link can be tapped before the start");
-const ABOUT = 85, FIELD = ABOUT + 6 * 48;                    // web.c's (60 + F_N): checked below
-const S = () => page.evaluate(() => seen.st), L = (s, l, k) => s[ABOUT + 48 * l + k], text = (q) => page.textContent(q);
+const ABOUT = 85, EACH = 57, FIELD = ABOUT + 6 * EACH;                  // web.c's (60 + F_N): checked below
+const S = () => page.evaluate(() => seen.st), L = (s, l, k) => s[ABOUT + EACH * l + k], text = (q) => page.textContent(q);
 const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map((p, id) => ({ x: p.x, y: p.y, id: p.id ?? id })) });
 const at = async (q, x = .5, y = .5, id) => { const b = await page.locator(q).boundingBox(); return { x: b.x + x * b.width, y: b.y + y * b.height, id }; };
 const drag = async (q, a, b, n = 12) => { const p = await at(q, ...a), z = await at(q, ...b); await touch("touchStart", [p]); for (let k = 1; k <= n; k++) { await touch("touchMove", [{ x: p.x + (z.x - p.x) * k / n, y: p.y + (z.y - p.y) * k / n }]); await wait(16); } await touch("touchEnd", []); await wait(200); };
@@ -182,8 +182,8 @@ await page.tap("#song"); await wait(200); { await page.locator("#sheet .dials:nt
 { const mixer = page.locator("#sheet h3", { hasText: "Mixer" }); await page.tap("#song"); await wait(200); check(await mixer.isVisible(), "a mixer in the first scene"); await page.tap("#sheet header button");
   await page.tap("#title"); await page.tap(".room:nth-of-type(5) button:nth-child(2)"); await wait(200); if (await page.locator("#sheet header button").isVisible()) await page.tap("#sheet header button"); await page.waitForFunction(() => window.seen.st[8] === 17, null, { timeout: 12000 });
   await page.tap("#song"); await wait(200); check(await mixer.isVisible(), "and in BUNKER"); const three = "#sheet h3:text-is(\"Mixer\") + div .dial:nth-child"; const a = await S();
-  for (const k of [1, 2, 3]) await drag(`${three}(${k})`, [.5, .5], [.8, .5]); const b = await S(); check([0, 1, 2].every((k) => b[ABOUT + 48 * k + 39] > a[ABOUT + 48 * k + 39] + 10), "SPACE, WEIGHT and DEPTH turn");
-  await page.tap("#sheet .six button:nth-child(5)"); await wait(300); await page.tap("#sheet .six button:nth-child(5)"); await wait(1500); const c = await S(); check(c[5] === 0 && c[ABOUT + 48 * 4 + 38] === 2, "the one that was alone is still in front when the rest is back"); await shot("9-mixer"); await page.tap("#sheet header button"); }
+  for (const k of [1, 2, 3]) await drag(`${three}(${k})`, [.5, .5], [.8, .5]); const b = await S(); check([0, 1, 2].every((k) => b[ABOUT + EACH * k + 39] > a[ABOUT + EACH * k + 39] + 10), "SPACE, WEIGHT and DEPTH turn");
+  await page.tap("#sheet .six button:nth-child(5)"); await wait(300); await page.tap("#sheet .six button:nth-child(5)"); await wait(1500); const c = await S(); check(c[5] === 0 && c[ABOUT + EACH * 4 + 38] === 2, "the one that was alone is still in front when the rest is back"); await shot("9-mixer"); await page.tap("#sheet header button"); }
 // what they do by themselves: WANDER sends the patterns out, and at 0 every one is home again
 { await page.tap("#song"); await wait(200); const d = (k) => page.locator("#sheet h3", { hasText: "Habits" }).locator("xpath=following-sibling::div[1]").locator(`.dial:nth-child(${k})`), pull = async (k, by) => { await d(k).scrollIntoViewIfNeeded(); const b = await d(k).boundingBox(), x = b.x + b.width / 2, y = b.y + b.height / 2; await touch("touchStart", [{ x, y }]); for (let i = 1; i <= 12; i++) { await touch("touchMove", [{ x: x + by * i / 12, y }]); await wait(16); } await touch("touchEnd", []); await wait(200); };
   const a = await S(), gone = (s) => [0, 1, 2, 3, 4, 5].reduce((n, l) => n + L(s, l, 44), 0), dial = (s, l) => L(s, l, 39);
@@ -205,6 +205,16 @@ await page.tap("#song"); await wait(200); { await page.locator("#sheet .dials:nt
   await touch("touchStart", [{ x: 200, y: 300 }]); await touch("touchEnd", []); await wait(300); check(await page.isVisible("#modes") && await page.isHidden("#back"), "a tap anywhere: the rest is back"); await shot("9-back");
   await touch("touchStart", [await at("#cells button:nth-child(1)")]); await wait(600); await touch("touchEnd", []); await wait(200); await page.tap("#look"); await wait(500); await shot("9-picture-solo"); await touch("touchStart", [{ x: 200, y: 300 }]); await touch("touchEnd", []); await wait(300); check((await S())[5] === 1, "one alone has all of it; the tap that ends the picture touches nothing else"); await page.tap("#solo"); await wait(200);
 }
+{ // the other dials: each to be seen in every sound's picture, and none can break one, whatever it reads (a value under its lowest lost METAL its picture for good, 2026-12-29)
+  const r = await page.evaluate(async () => {
+    const [{ figure }, { Look }] = await Promise.all([import("./figures.js"), import("./look.js")]), c = document.createElement("canvas"); c.width = c.height = 160; const g = c.getContext("2d", { willReadFrequently: true }), at = [.4, .6, .5, .4, .5, .3, .6, .4];
+    const draw = (l, to) => { const look = new Look(); look.ease({ rate: .3, ...to }, 1); look.went = 40; g.clearRect(0, 0, 160, 160); figure(g, l, { v: at, lit: .3, now: 5000, n: 3, since: 300, rx: 74, ry: 74, big: false, u: 1, look }, 80, 80, [230, 120, 80], 1); return g.getImageData(0, 0, 160, 160).data; };
+    const least = {}; for (const [k, a, b] of [["tone", { tone: 0 }, { tone: 1 }], ["level", { level: 0 }, { level: 1 }], ["LFO", { depth: 0 }, { depth: 1 }], ["envelope", { left: 1 }, { left: 0, fade: .8 }]]) least[k] = Math.min(...[0, 1, 2, 3, 4, 5].map((l) => { const x = draw(l, a), y = draw(l, b); let n = 0; for (let i = 0; i < x.length; i += 4) n += Math.abs(x[i] - y[i]) + Math.abs(x[i + 1] - y[i + 1]) + Math.abs(x[i + 2] - y[i + 2]) + Math.abs(x[i + 3] - y[i + 3]) > 24; return n; }));
+    const k = new Look(), names = ["tone", "push", "long", "level", "depth", "rate", "shape", "attack", "hold", "fade", "left", "start", "lit"]; let whole = true;
+    for (const v of [.5, NaN, -9, undefined, 1e9, -Infinity, .5]) { k.ease(Object.fromEntries(names.map((n) => [n, v])), k.at + 16); whole &&= [...names, "went", "thick", "size", "far", "strong"].every((n) => Number.isFinite(k[n])); }
+    return { least, whole };
+  });
+  check(Object.values(r.least).every((n) => n > 60) && r.whole, `a look's dials are seen in all six (points that change, at least: ${Object.entries(r.least).map((e) => e.join(" ")).join(", ")}), and nothing it is given breaks it`); }
 { // six sounds, six pictures: each its own, each of its eight values to be seen in it, and all six drawn well inside a frame
   const r = await page.evaluate(async () => {
     const { figure } = await import("./figures.js"), c = Object.assign(document.createElement("canvas"), { width: 160, height: 160 }), g = c.getContext("2d", { willReadFrequently: true });

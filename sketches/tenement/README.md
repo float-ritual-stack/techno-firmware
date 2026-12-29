@@ -139,6 +139,7 @@ NOODLE and PERFORMANCE have REC and OCT as before: loops, UNDO, the take as it c
 
 `dials.h`: every scene names its own four (LOW TIDE has TIDE, DRIPS, PULL and FOG; BUNKER has PRESS, SLABS, HATCH and HALL), says what is at
 their two ends, and what each end does to the sixteen things a big dial can move (`A_CROWD` to `A_AIR` in `core.h`). Every take starts them where it
-wants them (`START`), and undo, KEEP and two taps on the phone go back there. `world.h` draws the eight places and `shapes.h` lf1m's
+wants them (`START`), and undo, KEEP and two taps on the phone go back there. `look.h` is what a sound's own dials do to every picture: tone its color, push how
+thick its lines are, level how strong, the LFO gaps that go along them, the envelope how long a hit stays on the edge of its cell. `world.h` draws the eight places and `shapes.h` lf1m's
 own pictures; the phone's are in `pocket/tenement/worlds.js` and `shapes.js`. A dial there is something in the picture: the water, the thumb, the door.
 SINE WALL has the toy's sixteen columns, each as bright as what is heard in it. SWEATBOX has SWEATBOX's bears (`parts/k_bears.h`, the same drawing).

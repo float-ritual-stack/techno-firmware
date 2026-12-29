@@ -91,6 +91,24 @@ The generator's newest source on float-box is the snapshot of 2026-11-09 in
 DEPARTURES is a board (`tenement/board.js`) in every mode but Performance; what it says comes from `sketches/tenement/board.h`. How many scenes and dials
 there are, and where a sound's numbers begin, the page asks the firmware (`ph_count`).
 
+The sounds' other dials change the pictures too, the same way everywhere (`tenement/look.js`; lf1m, 2026-12-29: "more dynamic but not so drastic that its
+flashy"). In a scene each thing belongs to a sound, and that sound's dials work on it (`whose()` in `worlds.js`, `HUES` in `shapes.js`).
+
+| Dial | What it does to a picture |
+| --- | --- |
+| Tone | Its color, up to 32 degrees round the wheel either way |
+| Push (drive, dirt, density) | How thick its lines are |
+| Length, level | How far it reaches; its size and how strong it is |
+| LFO | Depth breaks its lines into dashes, rate is how fast those go along, shape which dashes. At depth 0 they are whole |
+| Envelope | Attack and fade: its light comes up and goes as slowly. Hold and fade: outlines a hit leaves round it |
+| Start (pattern) | Turns it |
+| The rest of its voice | Its form, sound by sound (`figures.js`): the throat's tilt and lean, how fine the cloth is, where it fills from and with what, the cage's belts, the wind's dots |
+| Room, echo, lid, ring | The whole scene (`round_` in `index.html`): what it leaves behind it, how that drifts off, the dark that comes down from the top, the line at its edge |
+| The mixer's weight | Every line in a scene |
+
+A look follows its dials softly and never jumps, and a value that is no number changes nothing: one frame of a value under its lowest used to lose METAL's
+picture for good. New slots for it are at the end of a sound's numbers in `web.c` (`EACH`).
+
 Each of the six sounds has a kind of picture of its own (`tenement/figures.js`), drawn from its own eight values, so another preset is another shape. A key, a tape or a sound alone that no finger holds any more
 lets go by itself (`loose`). The page finds the core's orders by number (`DO`, `EV`, `S`): change `core.h`'s list and those follow by hand;
 `tests/tenement.mjs` fails when they don't.
