@@ -13,7 +13,7 @@
 @font-face { font-family: Grotesk; font-weight: 700; src: url(fonts/Grotesk.woff) format("woff"); font-display: swap; }
 @font-face { font-family: Draft; font-weight: 400; src: url(fonts/Draft.woff) format("woff"); font-display: swap; }
 /* 400 units (--u) wide, as lf1m's redesign of QUARTERS is: hairlines, heavy names, small monospaced words, square handles */
-:root { --u: min(100vw / 400, 100dvh / 664); --ground: #08070c; --pale: #f4efe4; --sand: #a29ba6; --rim: #3b3644; --up: #121018; --ac: #c4d670; --else: #ffa860; color-scheme: dark; }
+:root { --u: min(100vw / 400, 100dvh / 664); --ground: #08070c; --pale: #f4efe4; --sand: #a29ba6; --rim: #3b3644; --up: #121018; --ac: #c4d670; --else: #ffa860; --rec: #ff5a4d; color-scheme: dark; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--ground); }
 body { position: fixed; inset: 0; color: var(--pale); font: calc(12 * var(--u))/1.35 Draft, ui-monospace, monospace; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
@@ -28,6 +28,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #head b { font-size: calc(20 * var(--u)); display: flex; align-items: center; gap: calc(7 * var(--u)); }
 #head b svg { width: calc(17 * var(--u)); height: calc(19 * var(--u)); fill: currentColor; }
 #state { height: 100%; padding: 0 calc(16 * var(--u)); display: flex; align-items: center; gap: calc(8 * var(--u)); }
+:root:has(#roll:not([hidden])) #fm { visibility: hidden; }
 #fm { position: relative; z-index: 6; margin-left: auto; height: calc(28 * var(--u)); padding: 0 calc(10 * var(--u)); display: flex; align-items: center; box-shadow: inset 0 0 0 1px var(--sand); color: var(--pale); font-size: calc(11 * var(--u)); text-decoration: none; white-space: nowrap; } #solo:not([hidden]) + #fm, #loops:not([hidden]) ~ #fm { display: none; }
 #look { width: calc(44 * var(--u)); height: 100%; display: grid; place-items: center; }
 #look svg { width: calc(15 * var(--u)); height: calc(15 * var(--u)); fill: none; stroke: var(--sand); stroke-width: 1.6; }
@@ -74,7 +75,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #lanes button { height: calc(34 * var(--u)); text-align: center; font-size: calc(11 * var(--u)); color: var(--sand); border-bottom: 1px solid var(--rim); }
 #lanes [aria-pressed=true] { color: var(--ground); background: var(--ac); border-color: var(--ac); } #lanes .off { text-decoration: line-through; }
 #solo { margin-left: auto; height: calc(28 * var(--u)); padding: 0 calc(10 * var(--u)); font-size: calc(11 * var(--u)); color: var(--ground); background: var(--pale); white-space: nowrap; } #solo[hidden], #loops[hidden] { display: none; }
-#loops { position: relative; z-index: 6; margin-left: auto; height: calc(28 * var(--u)); padding: 0 calc(10 * var(--u)); font-size: calc(11 * var(--u)); color: var(--pale); box-shadow: inset 0 0 0 1px var(--sand); white-space: nowrap; } #loops[aria-pressed="true"] { color: var(--ground); background: var(--round, var(--sand)); box-shadow: none; }
+#loops { position: relative; z-index: 6; margin-left: auto; height: calc(28 * var(--u)); padding: 0 calc(10 * var(--u)); font-size: calc(11 * var(--u)); color: var(--pale); box-shadow: inset 0 0 0 1px var(--sand); white-space: nowrap; } #loops[aria-pressed="true"] { color: var(--ground); background: var(--round, var(--sand)); box-shadow: none; } #loops.rec { color: var(--ground); background: var(--rec); box-shadow: none; }
 #under #one[aria-pressed=true] { color: var(--ground); background: var(--pale); padding: 0 calc(6 * var(--u)); } #under #one[aria-pressed=true]::first-letter { color: inherit; }
 .six { display: grid; grid-template-columns: repeat(6, 1fr); margin: 0 calc(16 * var(--u)); } .six button { height: calc(38 * var(--u)); text-align: center; font-size: calc(11 * var(--u)); color: var(--sand); border: 1px solid var(--rim); border-width: 1px 0; } .six [aria-pressed=true] { color: var(--ground); background: var(--pale); }
 #figure { flex: 1; min-height: calc(90 * var(--u)); position: relative; cursor: crosshair; }
@@ -95,8 +96,31 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .pad { position: relative; touch-action: none; cursor: crosshair; } .pad span { position: absolute; font-size: calc(10.5 * var(--u)); color: var(--sand); padding: calc(6 * var(--u)); } .pad .x { right: 0; bottom: 0; } .pad .y { left: 0; top: 0; }
 #keys { display: grid; grid-template: repeat(2, calc(54 * var(--u))) / repeat(4, 1fr); gap: calc(6 * var(--u)); padding: calc(8 * var(--u)) calc(16 * var(--u)); touch-action: none; }
 #keys button { box-shadow: inset 0 0 0 1px var(--sand); touch-action: none; text-align: center; font-size: calc(12.5 * var(--u)); letter-spacing: -.03em; }
-#keys .down { background: var(--ac); color: var(--ground); box-shadow: none; }
-#per .row { padding-bottom: calc(6 * var(--u)); } #per .row .key { min-height: calc(32 * var(--u)); }
+#keys .down { background: var(--ac); color: var(--ground); box-shadow: none; } #keys .by { box-shadow: inset 0 0 0 calc(2 * var(--u)) var(--else); }
+/* the looper (loops.js): the eight loops, its one line of buttons, and the open loop over the whole page. The open view is HANDS' */
+.slots { flex: none; display: flex; gap: calc(4 * var(--u)); padding: 0 calc(16 * var(--u)); } .slots button { position: relative; flex: 1; min-width: 0; height: calc(44 * var(--u)); background: var(--up); color: var(--sand); overflow: hidden; text-align: center; white-space: nowrap; font-size: calc(11 * var(--u)); line-height: 1.3; }
+.slots b { display: block; font-size: calc(17 * var(--u)); } .slots span { font-size: calc(9 * var(--u)); display: block; letter-spacing: -.06em; } .slots i { position: absolute; left: 0; bottom: 0; height: calc(3 * var(--u)); background: var(--ac); width: 0; }
+.slots .none b { opacity: .45; } .slots .on { color: var(--ac); } .slots .cur { box-shadow: inset 0 0 0 calc(1.5 * var(--u)) var(--pale); color: var(--pale); } .slots .soon { animation: next .5s steps(2) infinite; } .slots .rec i { background: var(--rec); }
+@keyframes next { 50% { background: var(--rim); } }
+.two { position: relative; line-height: 1.25; } .two span, .two b { display: block; font-weight: 400; } .two span { font-size: calc(9.5 * var(--u)); color: var(--sand); white-space: pre; } .two i { position: absolute; left: 0; bottom: 0; height: calc(3 * var(--u)); width: 0; background: var(--ac); } .two[aria-pressed=true] span, .two:active span, .two.off span { color: inherit; } .key.off { color: #746c7c; }
+.key.rec { color: var(--rec); } .key.rec[aria-pressed=true] { background: var(--rec); color: var(--ground); }
+#loopline { flex: none; display: flex; gap: calc(5 * var(--u)); padding: calc(5 * var(--u)) calc(16 * var(--u)) calc(6 * var(--u)); } #loopline .key { min-width: 0; min-height: 0; height: calc(34 * var(--u)); padding: 0 calc(3 * var(--u)); overflow: hidden; } #loopline .rec { flex: .8; } #loopline .n { flex: none; width: calc(38 * var(--u)); font-size: calc(17 * var(--u)); } #loopline .n + .n { margin-left: calc(-5 * var(--u)); }
+#roll { grid-area: 1 / 1 / -1 / 2; z-index: 4; min-height: 0; overflow: hidden; background: var(--ground); display: flex; flex-direction: column; font-size: calc(11 * var(--u)); line-height: 1.3; }
+#roll button { text-align: center; white-space: nowrap; } #roll .bar { display: flex; gap: calc(5 * var(--u)); padding: 0 calc(12 * var(--u)); flex: none; }
+#roll .key { min-width: 0; min-height: 0; height: calc(36 * var(--u)); padding: 0 calc(3 * var(--u)); overflow: hidden; }
+#roll .slots { padding: calc(8 * var(--u)) calc(12 * var(--u)) 0; } #about { margin-top: calc(6 * var(--u)); } #roll #about .key { height: calc(38 * var(--u)); }
+#pick { flex: none; padding: calc(6 * var(--u)) calc(12 * var(--u)) 0; } #pick > div { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: calc(4 * var(--u)); } #pick p { margin: calc(5 * var(--u)) 0 0; color: var(--sand); min-height: 2.6em; }
+#go { margin-top: calc(6 * var(--u)); } #roll #go .key { height: calc(40 * var(--u)); } #erase[aria-pressed=true] { background: var(--pale); }
+#ltip { flex: none; height: calc(18 * var(--u)); line-height: calc(18 * var(--u)); padding: 0 calc(12 * var(--u)); color: var(--ac); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: calc(10.5 * var(--u)); }
+#roll header { flex: none; padding: calc(2 * var(--u)) calc(12 * var(--u)) calc(6 * var(--u)); display: flex; align-items: baseline; justify-content: space-between; gap: calc(8 * var(--u)); } #lname { font-size: calc(22 * var(--u)); white-space: nowrap; } #lwait { color: var(--sand); font-size: calc(10.5 * var(--u)); cursor: default; } #lwait.tap { color: var(--ac); cursor: pointer; }
+#rows { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; touch-action: pan-y; border-top: 1px solid var(--rim); }
+#rows > p { padding: calc(24 * var(--u)); color: var(--sand); text-align: center; text-wrap: balance; font-size: calc(13 * var(--u)); margin: 0; }
+.ribbon { border-bottom: 1px solid var(--rim); overflow: hidden; position: relative; } .ribbon .line { display: flex; height: calc(48 * var(--u)); touch-action: pan-y; background: var(--ground); }
+#roll .ribbon .who { width: calc(78 * var(--u)); padding: calc(8 * var(--u)) 0 0 calc(12 * var(--u)); text-align: left; flex: none; overflow: hidden; } .ribbon .who span { display: block; color: var(--sand); font-size: calc(9.5 * var(--u)); }
+.ribbon canvas { flex: 1; min-width: 0; height: 100%; display: block; } .ribbon .x { width: calc(40 * var(--u)); flex: none; color: var(--sand); font-size: calc(17 * var(--u)); }
+.ribbon.away .who, .ribbon.away canvas { opacity: .4; } .ribbon.wide { background: var(--up); } .ribbon.wide .line { height: calc(150 * var(--u)); background: var(--up); } .ribbon.wide canvas { touch-action: none; } .ribbon.lit { box-shadow: inset calc(4 * var(--u)) 0 0 var(--else); }
+.edit { padding: 0 calc(12 * var(--u)) calc(10 * var(--u)); } .edit .three { display: grid; grid-template-columns: repeat(3, 1fr); gap: calc(14 * var(--u)); height: calc(42 * var(--u)); } #roll .edit .bar { padding: calc(4 * var(--u)) 0 0; }
+#roll #foot { padding: calc(6 * var(--u)) calc(12 * var(--u)) calc(8 * var(--u)); border-top: 1px solid var(--rim); }
 /* the scene, and its four takes */
 #scene { grid-area: scene; margin: 0 calc(16 * var(--u)); border-top: 1px solid var(--pale); }
 #scene > div { display: flex; align-items: center; height: calc(46 * var(--u)); }
@@ -132,13 +156,14 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
   body { grid-template: "head stage" auto "modes stage" auto "scene stage" auto "side stage" minmax(0, 1fr) "bar stage" auto / calc(380 * var(--u)) minmax(0, 1fr); }
   #side { grid-area: side; display: block; overflow: hidden; padding: calc(6 * var(--u)) calc(16 * var(--u)); } #side p { margin: 0 0 calc(12 * var(--u)); color: var(--sand); } #side h3 { font-weight: 400; font-size: calc(11 * var(--u)); color: var(--sand); margin: calc(14 * var(--u)) 0 calc(4 * var(--u)); }
   #modes { grid-template-columns: 1fr 1fr; } #modes button { height: calc(44 * var(--u)); font-size: calc(13 * var(--u)); } #scene { margin-top: calc(16 * var(--u)); }
+  #roll { grid-column: 2; border-left: 1px solid var(--rim); }
   #stage { border-left: 1px solid var(--rim); } #sheet { grid-area: 1 / 1 / 5 / 2; } #tab .big { font-size: calc(30 * var(--u)); } #cells .big { font-size: calc(22 * var(--u)); } #cells .cap { font-size: calc(12 * var(--u)); }
 }
 /* just the picture: nothing else is there, and a tap anywhere brings the rest back */
 body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start, #anew, script) { display: none; }
 .bare #stage { position: absolute; inset: 0; border: 0; } .bare #stage > :not(canvas) { display: none; }
 #back { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; } #back:focus-visible { outline-offset: -3px; animation: seen 2.5s forwards; } @keyframes seen { 60% { outline-color: var(--sand); } to { outline-color: transparent; } }
-@media (prefers-reduced-motion: reduce) { #word { transition: none; } #takes .soon { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #word { transition: none; } #takes .soon { animation: none; } .slots .soon { animation: none; background: var(--rim); } }
 </style>
 </head>
 <body>
@@ -150,12 +175,18 @@ body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start
   <section class="mode" id="noo" hidden><div id="lanes" role="group" aria-label="Which sound"></div><div id="figure" class="touch"><span class="y"></span><span class="x"></span></div>
     <div id="secs" role="group" aria-label="Which part of it"></div><div id="flip"><button id="prev" aria-label="The preset before"><svg viewBox="0 0 12 18"><path d="M10 1L2 9L10 17"/></svg></button><div id="name"><div class="big"></div></div><button id="next" aria-label="The next preset"><svg viewBox="0 0 12 18"><path d="M2 1L10 9L2 17"/></svg></button></div>
     <div id="under"><button id="kind"></button><button id="one">Solo</button><button id="throw">~ Throw it</button><button id="mine">+ Make it mine</button></div><div id="panel"></div></section>
-  <section class="mode" id="per" hidden><div id="pads"></div><div id="keys"></div><div class="row" id="speeds"></div></section>
+  <section class="mode" id="per" hidden><div id="pads"></div><div id="keys"></div></section>
   <div id="word" role="status"></div>
 </main>
 <section id="scene"><div><button id="title" class="big" aria-label="Scene"></button><button class="step" id="sprev" aria-label="The scene before"><svg viewBox="0 0 12 18"><path d="M10 1L2 9L10 17"/></svg></button><button class="step" id="snext" aria-label="The next scene"><svg viewBox="0 0 12 18"><path d="M2 1L10 9L2 17"/></svg></button></div><div id="takes"></div></section>
 <aside id="side"></aside>
 <nav id="bar"><button id="undo">UNDO</button><button id="fresh">FRESH</button><button id="keepit">KEEP</button><button id="clock" aria-label="The bar. Tap: everything that is off comes back; again: all six play"><canvas></canvas></button><button id="song"><span class="big">SOUND</span><span class="cap"></span></button><button id="stop" aria-label="Stop or go on"></button></nav>
+<section id="roll" aria-label="The open loop" hidden>
+  <div id="lslots"></div><div id="about" class="bar" role="group" aria-label="About the loop that is open"></div><div id="pick" hidden></div>
+  <div id="go" class="bar"><button id="lrec" class="key rec">&#9679; Rec</button><button id="erase" class="key">Erase</button><button id="find" class="key">Find</button><button id="lundo" class="key">Undo</button><button id="shut" class="key">Play</button></div>
+  <div id="ltip" role="status"></div><header><b id="lname" class="big"></b><button id="lwait"></button></header><div id="rows"></div>
+  <div id="foot" class="bar"><button id="copy" class="key">Copy</button><button id="last" class="key">Catch last</button><button id="lkeep" class="key">Keep</button><button id="clear" class="key">Clear</button></div>
+</section>
 <section id="sheet" hidden></section>
 <button id="back" aria-label="Show the controls again" hidden></button>
 <button id="start"><strong class="big">TENEMENT</strong><span>Every toy under one roof. Four ways to be in it: leave it alone, lean on it, take it apart, or play it.</span><em>Start</em></button>
@@ -166,14 +197,16 @@ import { board, row, line } from "./board.js?b={{BUILD}}";
 import { shaped, SHAPED, OPENS } from "./shapes.js?b={{BUILD}}";
 import { figure, thrown as thrownOff } from "./figures.js?b={{BUILD}}";
 import { Look } from "./look.js?b={{BUILD}}";
+import { looper } from "./loops.js?b={{BUILD}}";
+import { session } from "./session.js?b={{BUILD}}";
 const BUILD = "{{BUILD}}", KEY = "tenement-pocket";
 const $ = (id) => document.getElementById(id), stage = $("stage"), canvas = $("c"), g = canvas.getContext("2d"), sheet = $("sheet"), word = $("word");
 const el = (tag, text = "", props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
 /* the firmware's own numbers: core.h's orders, modes.h's events, web.c's state */
-const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, HOLD: 14, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, SPEED: 20, LOOSE: 21, THROW: 22, STAY: 23, BACK: 24, AGAIN: 25, GO_ON: 26, SHIFT: 27 };
-const EV = { GEN: 1, TAB: 2, REC: 9 }, GEN = 0, TAB = 1, NOO = 2, PER = 3;
-const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, LOOPED: 11, SPEED: 12, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, AT: 22, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46, SET: 48, TIME_NOW: 52, FIELD_NOW: 60 };
-const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, FROM: 34, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39, AT: 40, HIT: 41, HERE: 42, NEAR: 43, ASTRAY: 44, HOLDS: 45, GOES: 46, ATTACK: 47, HOLD: 48, FADE: 49, LEFT: 50, RATE: 51, DEPTH: 52, SHAPE: 53, START: 54 };
+const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, THROW: 22, STAY: 23, BACK: 24, AGAIN: 25 };
+const EV = { GEN: 1 }, GEN = 0, TAB = 1, NOO = 2, PER = 3;
+const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46, SET: 48, TIME_NOW: 52, FIELD_NOW: 60 };
+const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, FROM: 34, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39, AT: 40, HIT: 41, HERE: 42, NEAR: 43, ASTRAY: 44, HOLDS: 45, ATTACK: 47, HOLD: 48, FADE: 49, LEFT: 50, RATE: 51, DEPTH: 52, SHAPE: 53, START: 54 };
 let ABOUT, EACH, FIELD, WAS;                                 // where they are in it: web.c says (learn)
 const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN", "TRAIN"], TRAIN = 4, NAME = 22, OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16], [12, 13, 14, 15], [17, 18, 19, 24], [20, 21, 22, 23]];   // (a train, at DEPARTURES only: near, late, its name, stuck)
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)), mix = (a, b, w) => a + (b - a) * w, TAU = 2 * Math.PI;
@@ -182,17 +215,25 @@ const css = (n) => "#" + n.toString(16).padStart(6, "0");
 let kept = {};
 try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* a page that may not keep anything */ }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* the same */ } };
-let ac, node, st = null, names = ["", "", "", ""], fields = [], tapes = [null, null], own = null, kit = null, says = [], playing = false, open = null, section = 0;
+let ac, node, st = null, names = ["", "", "", ""], fields = [], own = null, kit = null, says = [], playing = false, open = null, section = 0;
 const lane = (l, k) => st[ABOUT + EACH * l + k], fieldOf = (f) => ({ v: st[FIELD + 3 * f], lo: st[FIELD + 3 * f + 1], hi: st[FIELD + 3 * f + 2] });
 const mode = () => kit.states[st[S.STATE]].mode, coming = () => (st[S.LAND] >= 0 ? st[S.LAND] : st[S.NAME]);
 
-/* the loops made in PERFORMANCE go on in the other modes, unless they are told to wait there */
-const loopsGo = () => mode() === PER || !!lane(0, L.GOES), goesRound = (k) => !!(st[S.LOOPED] >> k & 1) && loopsGo(), setAt = (k) => st[(goesRound(k) ? S.DIAL : S.SET) + k];
-/* a dial a finger drags, by d from where it was: one that goes round goes round there, up or down by as much */
+const log = session({ name: "TENEMENT", key: KEY, build: BUILD });
+/* the looper (loops.js): L_. What a finger moves on one of the four big dials, on a sound's dial or on a held key goes through it, in every mode,
+   so a loop can have it. Where a loop has a dial, that is where a finger finds it */
+const ROOM = 6, KEYS = 7, GROUP = [0, 0, 2, 3, 1, 1, 4, 5];   // (a key's row in a loop)
+let L_ = null, byLoops = false;                              // byLoops: the last thing done was theirs, so UNDO begins there
+const goesRound = (k) => !!L_ && Math.abs(L_.off(k)) > .4, setAt = (k) => st[(goesRound(k) ? S.DIAL : S.SET) + k];
+const touch = (id, l, f) => { if (!L_.rec && !L_.erase) byLoops = false; L_.touch(id, l, f); };
+/* one of the four, dragged by d from where it was */
 function push(f, i, k, from, d) {
-  if (goesRound(k)) { const n = Math.round(d), was = (f.by ??= [])[i] ?? 0; if (n !== was) { f.by[i] = n; order(DO.SHIFT, k, n - was); } return; }
-  const n = Math.round(clamp(from + d, 0, 100)); if (n !== (f.v ??= [])[i]) order(DO.DIAL, k, f.v[i] = n);
+  const n = Math.round(clamp(from + d, 0, 100)), id = 10 * (i + 1) + f.n; if (n === (f.v ??= [])[i]) return;
+  if (f.v[i] === undefined) { touch(id, ROOM, k); (f.ids ??= []).push(id); }
+  act("pg_move", id, f.v[i] = n);
 }
+const letIt = (f) => { for (const id of f.ids ?? []) act("pg_off", id); f.ids = []; };
+const key = (k, down) => { if (down && !L_.rec && !L_.erase) byLoops = false; L_.key(k, down); };
 
 /* DEPARTURES: every sound but the kick is a train, and its row on the board is the sound (board.js) */
 const station = () => st[S.NAME] >> 2 === kit.station, train = (l) => soft(says[l]?.[0] ?? kit.lanes[l]);
@@ -201,9 +242,9 @@ const sandy = () => { const c = parseInt(kit.sceneHues[kit.station].slice(1), 16
 
 /* ---- what is asked goes to the worklet; it saves by itself a little later */
 let keepTimer = 0;
-const call = (...m) => node?.port.postMessage([m]);
+const send = (...m) => node?.port.postMessage(m), call = (...m) => send(m);
 const act = (...m) => { if (!playing) return; call(...m); clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
-const order = (what, a = 0, b = 0) => act("ph_do", what, a, b);
+const order = (what, a = 0, b = 0) => { if (![DO.EVENT, DO.PICK, DO.ALONE, DO.MUTE, DO.ALL, DO.STOP].includes(what)) byLoops = false; act("ph_do", what, a, b); };
 let wordTimer = 0;
 function say(t, ms = 1800, top = false) {                   // where there is a line for it, it goes there and covers nothing
   const quiet = playing && !open && [GEN, NOO].includes(mode()) && document.querySelector(mode() === GEN ? "#gen .dials" : "#panel .dials");
@@ -227,7 +268,8 @@ function hand(node_, h) {
   node_.addEventListener("pointerdown", (e) => {
     if (!playing || (e.pointerType === "mouse" && e.button)) return;
     e.preventDefault();
-    const f = { h, id: e.pointerId, on: e.currentTarget, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), far: 0, box: e.currentTarget.getBoundingClientRect() };
+    let n = 0; while ([...fingers.values()].some((f) => f.n === n && f.id !== e.pointerId)) n++;   // (the number the engine knows it by)
+    const f = { h, n, id: e.pointerId, on: e.currentTarget, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), far: 0, box: e.currentTarget.getBoundingClientRect() };
     try { f.on.setPointerCapture(e.pointerId); } catch { /* it goes on without */ }
     if (fingers.has(e.pointerId)) lift(fingers.get(e.pointerId), true);
     fingers.set(e.pointerId, f);
@@ -244,7 +286,8 @@ addEventListener("blur", gone); document.addEventListener("visibilitychange", ()
 document.addEventListener("gesturestart", (e) => e.preventDefault()); document.addEventListener("contextmenu", (e) => e.preventDefault());
 
 /* a slider: read() gives { v, lo, hi, name, text, say, now }, put(v) asks. Where something else moves it (now: an LFO, a loop, the wandering, a
-   big dial), a thin outline says how far it has been lately and where it is, as the rings of the FM-1's dials do. A drag moves it from where it is: a finger set down changes nothing */
+   big dial), a thin outline says how far it has been lately and where it is, as the rings of the FM-1's dials do. A drag moves it from where it is: a finger set down changes nothing.
+   off: how far a loop has it, of its whole way: a finger takes it on from there. h: what to do as a finger comes (false: not this one) and goes; put knows the finger too */
 const sliders = new Set();
 function went(w, name, set, now) {                          // how far it has been from where it was set, in the last few seconds (a scene's dials lean on a sound a little all the time: standing still and near by, that is not worth an outline)
   const t = performance.now(); now = clamp(now);
@@ -253,34 +296,35 @@ function went(w, name, set, now) {                          // how far it has be
   const lo = Math.min(now, mix(w.lo, now, f)), hi = Math.max(now, mix(w.hi, now, f));
   return { name, set, now, lo, hi, t, on: hi - lo > .015 || set - lo > .1 || hi - set > .1 };
 }
-function dial(read, put) {
+function dial(read, put, h = {}) {
   const d = el("div", "", { className: "dial", tabIndex: 0 }), n = el("span"), t = el("b");
   d.setAttribute("role", "slider"); d.append(n, t, el("i"));
   let hold = null, way = null;
   const tell = (f) => { const g_ = d.closest(".dials"), t = soft(f.r.say); if (g_) tip(g_, t); else say(t, 2600, true); };
   d.sync = () => {
     if (!d.isConnected) { sliders.delete(d); return; }
-    const r = read(), x = hold ?? place(r.v, r.lo, r.hi), was = d.was ?? {};
+    const r = read(), x = hold ?? clamp(place(r.v, r.lo, r.hi) + (r.off ?? 0)), was = d.was ?? {};
     if (was.x !== x) d.style.setProperty("--at", clamp(x) * 100);
     if (was.n !== r.name) { n.textContent = soft(r.name); d.ariaLabel = soft(r.name); }
     if (was.t !== r.text) { t.textContent = soft(r.text); d.ariaValueText = r.text; d.ariaValueNow = r.v; d.ariaValueMin = r.lo; d.ariaValueMax = r.hi; }
-    way = went(way, r.name, place(r.v, r.lo, r.hi), place(r.now ?? r.v, r.lo, r.hi));
+    way = went(way, `${r.name}${r.of ?? ""}`, place(r.v, r.lo, r.hi), place(r.now ?? r.v, r.lo, r.hi));
     d.classList.toggle("moved", way.on);
     if (way.on) for (const k of ["lo", "hi", "now"]) d.style.setProperty("--" + k, (100 * way[k]).toFixed(1));
     d.was = { x, n: r.name, t: r.text };
   };
   hand(d, {
-    down: (f) => { const r = read(); f.from = place(r.v, r.lo, r.hi); f.r = r; },
-    move: (f) => { if (f.far < 4) return; hold = clamp(f.from + (f.x - f.x0) / f.box.width); const v = value(hold, f.r.lo, f.r.hi); if (v !== f.v) { f.v = v; put(v); if (f.r.say) tell(f); } },
-    up: (f) => { setTimeout(() => { hold = null; }, 120); if (f.r.say) tell(f); },
+    down: (f) => { const r = read(); f.from = clamp(place(r.v, r.lo, r.hi) + (r.off ?? 0)); f.r = r; f.no = h.down?.(f) === false; },
+    move: (f) => { if (f.no || f.far < 4) return; hold = clamp(f.from + (f.x - f.x0) / f.box.width); const v = value(hold, f.r.lo, f.r.hi); if (v !== f.v) { f.v = v; put(v, f); if (f.r.say) tell(f); } },
+    up: (f) => { if (f.no) return; h.up?.(f); setTimeout(() => { hold = null; }, 120); if (f.r.say) tell(f); },
   });
-  d.onkeydown = (e) => { const s = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!s) return; e.preventDefault(); e.stopPropagation(); const r = read(); let v = value(place(r.v, r.lo, r.hi) + s * .02, r.lo, r.hi); if (v === r.v) v += s; put(clamp(v, r.lo, r.hi)); };
+  d.onkeydown = (e) => { const s = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!s) return; e.preventDefault(); e.stopPropagation(); const r = read(), f = { n: 9, r }; if (h.down?.(f) === false) return; let v = value(clamp(place(r.v, r.lo, r.hi) + (r.off ?? 0)) + s * .02, r.lo, r.hi); if (v === r.v) v += s; put(clamp(v, r.lo, r.hi), f); h.up?.(f); };
   sliders.add(d);
   return d;
 }
 const minded = () => lane(3, L.MIX) + Math.abs(lane(5, L.HOLDS)) * (100 - 2 * lane(3, L.MIX));   // REACT as TWO MINDS has it just now (turns.h)
 const all = (p, at, name, now) => dial(() => ({ v: at(), now: now?.(), lo: kit.ends[p][0], hi: kit.ends[p][1], name: name ?? kit.dials[p], text: own.text(16, p, at()), say: kit.says[p] }), (v) => order(DO.DIAL, p, v));
-const field = (f) => dial(() => ({ ...fieldOf(f), now: st[S.FIELD_NOW + f], name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[2] }), (v) => order(DO.FIELD, f, v));
+const field = (f) => dial(() => ({ ...fieldOf(f), of: st[S.PICKED], now: st[S.FIELD_NOW + f], name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[2], off: L_?.fieldOff(f) }), (v, g_) => act("pg_move", 10 + g_.n, v),
+  { down: (g_) => { if (L_.found(st[S.PICKED], f)) return false; touch(10 + g_.n, st[S.PICKED], f); }, up: (g_) => act("pg_off", 10 + g_.n) });
 const pressed = (b, on) => { if (b.ariaPressed !== String(!!on)) b.ariaPressed = String(!!on); return b; };
 
 /* ---- the four modes' own hands */
@@ -291,11 +335,10 @@ function tapped(l) {                                        // a sound off or on
   const only = st[S.ALONE], was = st[S.MUTE] >> l & 1, away = lane(l, L.AWAY);
   order(DO.MUTE, l); say(only ? "The rest again" : l && station() ? `${train(l)} ${was ? "is coming back" : away ? "is on its way" : "is leaving. Tap: back"}` : `${soft(kit.lanes[l])} ${was ? "is back" : away ? "comes in" : "is off. Tap: back"}`, 1300, true);
 }
-$("loops").onclick = () => { const on = !lane(0, L.GOES); order(DO.GO_ON, on ? 1 : 0); say(on ? "Your loops go on in every mode" : "Your loops wait in Performance. The dials stay here", 2000, true); };
+$("loops").onclick = () => { if (L_.rec || L_.erase) { L_.recOff(); return; } const on = !!L_.waits; L_.wait(!on); say(on ? "Your loops go on, in every mode" : "Your loops wait. Tap: on again", 2000, true); };
 $("solo").onclick = () => solo(st[S.ALONE] - 1, false);
 $("one").onclick = () => solo(st[S.PICKED], !st[S.ALONE]);
 const ELSE = "#ffa860";                                      // (what something else moves: --else)
-let drawing = 0;                                            // fingers on the two pads: the tape runs from the first to the last
 function build() {
   for (let m = 0; m < 4; m++) { const b = el("button", soft(kit.modes[m]), { onclick: () => { order(DO.EVENT, EV.GEN + m); openSheet(null); } }); b.style.setProperty("--hue", kit.hues[m]); $("modes").append(b); }
   for (let l = 0; l < 6; l++) {
@@ -307,16 +350,16 @@ function build() {
       up: (f, lost) => { if (!f.alone && !lost && f.far < 14) tapped(l); },
     });
     /* a tap: this one. Again: alone; at DEPARTURES its train leaves, or comes back, and alone is a press that stays */
-    const pick = () => { if (l !== st[S.PICKED]) { order(DO.PICK, l); if (lane(l, L.AWAY)) say(`${soft(kit.lanes[l])} waits. Turn a dial and it comes in`, 1800, true); } else if (l && station() && !st[S.ALONE]) tapped(l); else solo(l, st[S.ALONE] !== l + 1); };
+    const pick = () => { if (L_.found(l, null)) return; if (l !== st[S.PICKED]) { order(DO.PICK, l); if (lane(l, L.AWAY)) say(`${soft(kit.lanes[l])} waits. Turn a dial and it comes in`, 1800, true); } else if (l && station() && !st[S.ALONE]) tapped(l); else solo(l, st[S.ALONE] !== l + 1); };
     const b = el("button", soft(kit.lanes[l]), { onclick: (e) => { if (!e.detail) pick(); } }); chips.push(b); $("lanes").append(b);
-    hand(b, { down: (f) => { f.timer = setTimeout(() => { if (f.far < 14) { f.alone = true; if (l !== st[S.PICKED]) order(DO.PICK, l); solo(l, st[S.ALONE] !== l + 1); } }, 420); }, up: (f, lost) => { if (!f.alone && !lost && f.far < 14) pick(); } });
+    hand(b, { down: (f) => { f.timer = setTimeout(() => { if (f.far < 14 && !L_.finding) { f.alone = true; if (l !== st[S.PICKED]) order(DO.PICK, l); solo(l, st[S.ALONE] !== l + 1); } }, 420); }, up: (f, lost) => { if (!f.alone && !lost && f.far < 14) pick(); } });
   }
   $("gen").querySelector(".dials").append(...[0, 1, 2, 3].map((k) => all(4 + k, () => st[S.WEATHER + k], k === 3 ? "SOUNDS FROM" : undefined)));
   const grip = el("div", "", { id: "grip", className: "touch" }); $("tab").append(grip);
   hand(grip, {                                              // the place itself: across is one of its dials, up another (worlds.js)
-    down: (f) => { f.s = st[S.NAME] >> 2; f.from = [0, 2].map((i) => st[S.SET + GRIP[f.s][i]]); f.v = []; },
+    down: (f) => { f.s = st[S.NAME] >> 2; f.from = [0, 2].map((i) => setAt(GRIP[f.s][i])); f.v = []; },
     move: (f) => { if (f.far < 6 || f.s !== st[S.NAME] >> 2) return; const q = GRIP[f.s]; [(f.x - f.x0) / f.box.width, (f.y0 - f.y) / f.box.height].forEach((d, i) => { if (Math.abs(d) > .04) (f.go ??= [])[i] = true; if (f.go?.[i]) push(f, i, q[2 * i], f.from[i], 115 * d * q[2 * i + 1]); }); },
-    up: (f, lost) => { if (f.far < 6 && !lost) { const q = GRIP[st[S.NAME] >> 2]; say(`Across: ${soft(kit.dials[q[0]])}. Up and down: ${soft(kit.dials[q[2]])}`, 2400); } },
+    up: (f, lost) => { letIt(f); if (f.far < 6 && !lost) { const q = GRIP[st[S.NAME] >> 2]; say(`Across: ${soft(kit.dials[q[0]])}. Up and down: ${soft(kit.dials[q[2]])}`, 2400); } },
   });
   for (let k = 0; k < 4; k++) {
     const b = el("div", "", { className: "band touch", tabIndex: 0, ariaLabel: soft(kit.dials[k]) }), v = el("b", "", { className: "n" }), e = el("div", "", { className: "ends cap" });
@@ -324,15 +367,15 @@ function build() {
     b.lo = el("span"); b.hi = el("span"); e.append(b.lo, b.hi);
     b.n = el("span", "", { className: "big" }); b.append(b.n, v, e); b.v = v; bands.push(b); $("tab").append(b);
     hand(b, {
-      down: (f) => { f.from = st[S.SET + k]; if (performance.now() - (b.tapped ?? -1e9) < 320) { const r = goesRound(k); order(DO.MIDDLE, k); f.done = true; say(`${soft(kit.dials[k])}: ${r ? "its loop is gone, " : ""}back where it starts`, 1300); } },
+      down: (f) => { f.from = setAt(k); if (performance.now() - (b.tapped ?? -1e9) < 320) { order(DO.MIDDLE, k); f.done = true; say(`${soft(kit.dials[k])}: back where it starts${goesRound(k) ? ", and its loop goes on from there" : ""}`, 1600); } },
       move: (f) => { if (f.done || f.far < 4) return; push(f, 0, k, f.from, 112 * (f.x - f.x0) / f.box.width); },
-      up: (f) => { b.tapped = f.far < 6 && !f.done ? performance.now() : undefined; if (f.far < 6 && !f.done) say(soft(kit.says[k]), 2400); },
+      up: (f) => { letIt(f); b.tapped = f.far < 6 && !f.done ? performance.now() : undefined; if (f.far < 6 && !f.done) say(soft(kit.says[k]), 2400); },
     });
-    b.onkeydown = (ev) => { const s = { ArrowRight: 4, ArrowLeft: -4 }[ev.key]; if (s) { ev.preventDefault(); ev.stopPropagation(); if (goesRound(k)) order(DO.SHIFT, k, s); else order(DO.DIAL, k, clamp(Math.round(st[S.DIAL + k]) + s, 0, 100)); } };
+    b.onkeydown = (ev) => { const s = { ArrowRight: 4, ArrowLeft: -4 }[ev.key]; if (s) { ev.preventDefault(); ev.stopPropagation(); const f = { n: 9 }; push(f, 0, k, Math.round(st[S.DIAL + k]), s); letIt(f); } };
   }
   /* the two scenes with one of lf1m's own pictures (shapes.js): its name, and a tap goes to the place it was before, and back */
   $("tab").append(below, el("button", "", { id: "swap", hidden: true, onclick: () => { const s = st[S.NAME] >> 2; kept.looks = { ...kept.looks, [s]: !drawn(s) }; keep(); say(drawn(s) ? "Yours, from the SVG generator" : "The scene's own picture", 1600); } }));
-  SECTION.forEach((s, k) => $("secs").append(el("button", soft(s), { onclick: () => { section = k; panel(); } })));
+  SECTION.forEach((s, k) => $("secs").append(el("button", soft(s), { onclick: () => { section = k; call("note", "tab", soft(s)); panel(); } })));
   for (let p = 0; p < 2; p++) {
     const d = el("div", "", { className: "pad" });
     d.ny = el("span", "", { className: "y" }); d.nx = el("span", "", { className: "x" }); d.append(d.ny, d.nx); pads.push(d); $("pads").append(d);
@@ -340,17 +383,17 @@ function build() {
     const put = (f) => {
       const late = clamp(1 - (performance.now() - f.t0) / 340) ** 2, to = [clamp((f.x - f.box.left - 8) / (f.box.width - 16)), clamp(1 - (f.y - f.box.top - 8) / (f.box.height - 16))];
       f.off ??= f.from.map((v, i) => v - 100 * to[i]);
-      to.forEach((v, i) => { const n = Math.round(clamp(100 * v + late * f.off[i], 0, 100)); if (n !== f.v[i]) order(DO.DIAL, 2 * p + i, f.v[i] = n); });
+      to.forEach((v, i) => { const n = Math.round(clamp(100 * v + late * f.off[i], 0, 100)); if (n !== f.v[i]) act("pg_move", 10 * (i + 1) + f.n, f.v[i] = n); });
     };
     const come = (f) => { if (fingers.get(f.id) !== f || performance.now() - f.t0 > 400) return; put(f); requestAnimationFrame(() => come(f)); };
     hand(d, {
-      down: (f) => { if ([...fingers.values()].some((o) => o !== f && o.on === d)) { f.idle = true; return; } if (!drawing++) order(DO.EVENT, EV.REC); f.t0 = performance.now(); f.from = [0, 1].map((i) => Math.round(st[S.DIAL + 2 * p + i])); f.v = []; come(f); },
+      down: (f) => { if ([...fingers.values()].some((o) => o !== f && o.on === d)) { f.idle = true; return; } if (L_.finding) { f.idle = true; L_.found(ROOM, !L_.has(ROOM, 2 * p) && L_.has(ROOM, 2 * p + 1) ? 2 * p + 1 : 2 * p); return; } for (const i of [0, 1]) touch(10 * (i + 1) + f.n, ROOM, 2 * p + i); f.wrote = L_.rec || L_.erase; f.t0 = performance.now(); f.stood = [0, 1].map((i) => st[S.SET + 2 * p + i]); f.from = [0, 1].map((i) => Math.round(st[S.DIAL + 2 * p + i])); f.v = []; come(f); },
       move: (f) => { if (!f.idle) put(f); },
       up: (f, lost) => {
         if (f.idle) return;
-        const now = performance.now(), tap = !lost && f.far < 10 && now - f.t0 < 240;
-        if (tap) f.from.forEach((v, i) => order(DO.DIAL, 2 * p + i, v));   // (a tap leaves it where it was)
-        if (!--drawing) { order(DO.EVENT, EV.REC); if (f.far > 14 && now - f.t0 > 300) say("Round it goes. Tap the pad: it stays put", 1800); }
+        act("pg_off", 10 + f.n); act("pg_off", 20 + f.n);
+        const now = performance.now(), tap = !lost && !f.wrote && f.far < 10 && now - f.t0 < 240;
+        if (tap) f.stood.forEach((v, i) => order(DO.DIAL, 2 * p + i, v));   // (a tap leaves it where it was)
         if (tap && now - (d.tapped ?? -1e9) < 420) { order(DO.MIDDLE, 2 * p); order(DO.MIDDLE, 2 * p + 1); d.tapped = undefined; say("Both back where they start, as it was made", 1500); }
         else d.tapped = tap ? now : undefined;
       },
@@ -358,12 +401,12 @@ function build() {
   }
   for (let k = 0; k < 8; k++) {
     const b = el("button", kit.holds[k], { className: "big" }); holds.push(b); $("keys").append(b);
-    hand(b, { down: () => { order(DO.HOLD, k, 1); say(soft(kit.holdSays[k]), 1500, true); }, up: () => { if (![...fingers.values()].some((o) => o.on === b)) order(DO.HOLD, k, 0); } });
-    b.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); downKeys.set(e.key.toLowerCase(), k); order(DO.HOLD, k, 1); } };   // (let go below, wherever the focus is by then)
+    hand(b, { down: (f) => { if (L_.found(KEYS, GROUP[k])) { f.no = true; return; } key(k, 1); say(soft(kit.holdSays[k]), 1500, true); }, up: (f) => { if (!f.no && ![...fingers.values()].some((o) => o.on === b)) key(k, 0); } });
+    b.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); downKeys.set(e.key.toLowerCase(), k); key(k, 1); } };   // (let go below, wherever the focus is by then)
   }
-  ["1/4", "1/2", "1x"].forEach((s, k) => $("speeds").append(el("button", s, { className: "key", onclick: () => { order(DO.SPEED, k); say(`The loops go at ${s === "1x" ? "your speed" : s + " of your speed"}`); } })));
-  $("speeds").append(el("button", "No loops", { className: "key", onclick: () => { order(DO.LOOSE); say("Loops gone. The dials stay where they were"); } }));
-  $("speeds").lastChild.style.flex = 2;
+  L_ = looper({ $, el, put, pressed, soft, hand, dial, send, act, says: (t, ms) => say(t, ms, true), done: (v = true) => { byLoops = v; }, play: () => { if (![NOO, PER].includes(mode())) order(DO.EVENT, EV.GEN + PER); },
+    kit: { size: (k) => own.ex.pg_size(k), holds: kit.holds, lanes: [...kit.lanes, "ROOM", "KEYS"], big: (f) => kit.dials[f], field: (f) => fields[f]?.[0] ?? "" } });
+  $("per").append(L_.strip());
   for (let k = 0; k < 4; k++) $("takes").append(el("button", "", { onclick: () => take((coming() & ~3) + k) }));
   panel(); called(); side = whereabouts($("side"));
 }
@@ -396,26 +439,30 @@ const AXES = [null, [10, 11], [12, 13], [17, 19], [21, 20]];          // (the vo
 function spot() {
   const [a, b] = section ? AXES[section].map((f) => ({ f, ...fieldOf(f) })) : [role(0), role(1)], idle = section === 1 ? b.v >= 100 : section === 2 && b.v <= 0;   // (an envelope or an LFO that does nothing yet: the dot waits in the middle)
   const from = section === 1 && !idle ? .18 * (part(8) + part(9)) : 0;   // where the fade begins
-  return { a, b, idle, from, x: idle ? .5 : from + (1 - from) * place(a.v, a.lo, a.hi), y: idle ? .5 : place(b.v, b.lo, b.hi) };
+  const at = (q) => clamp(place(q.v, q.lo, q.hi) + (L_?.fieldOff(q.f) ?? 0));   // (a loop that has it moves the dot)
+  return { a, b, idle, from, x: idle ? .5 : from + (1 - from) * at(a), y: idle ? .5 : at(b) };
 }
 const part = (f) => { const v = fieldOf(f); return place(v.v, v.lo, v.hi); };
 hand($("figure"), {
   down: (f) => {
+    if (L_.finding) { const [a, b] = [spot().a.f, spot().b.f], l = st[S.PICKED]; f.no = true; L_.found(l, !L_.has(l, a) && L_.has(l, b) ? b : a); return; }
     const s = spot(), q = f.q = plot(f.box.width, f.box.height), dx = f.x - f.box.left - q.x - s.x * q.w, dy = f.y - f.box.top - q.y - (1 - s.y) * q.h, near = Math.hypot(dx, dy) < 34;
     f.s = s; f.tab = section; f.dx = near ? dx : 0; f.dy = near ? dy : 0;   // (taken by the dot itself: no jump)
   },
   move: (f) => {
+    if (f.no) return;
     if (f.tab !== section) { lift(f, true); return; }     // (another finger went to another tab)
     if (f.far < 6) return;
     const { a, b } = f.s, { from } = spot(), q = f.q,    // (where the fade begins may change as the envelope wakes)
       x = value(((f.x - f.dx - f.box.left - q.x) / q.w - from) / (1 - from), a.lo, a.hi);
     let y = value(1 - (f.y - f.dy - f.box.top - q.y) / q.h, b.lo, b.hi);
     if (section === 1) y = Math.min(y, 95); else if (section === 2) y = Math.max(y, 5);   // (a finger on it never turns it off)
+    if (!f.ids) { f.ids = [10 + f.n, 20 + f.n]; f.ids.forEach((id, i) => touch(id, st[S.PICKED], [a, b][i].f)); }
     $("figure").classList.add("held");
-    if (x !== f.vx) order(DO.FIELD, a.f, f.vx = x);
-    if (y !== f.vy) order(DO.FIELD, b.f, f.vy = y);       // (after the other: that one may have woken it)
+    if (x !== f.vx) act("pg_move", 10 + f.n, f.vx = x);
+    if (y !== f.vy) act("pg_move", 20 + f.n, f.vy = y);       // (after the other: that one may have woken it)
   },
-  up: (f, lost) => { $("figure").classList.remove("held"); if (f.far < 6 && !lost) order(DO.NOTE, [-12, -7, -5, 0, 3, 5, 7, 12][Math.min(7, Math.floor(8 * (f.x - f.box.left) / f.box.width))]); },
+  up: (f, lost) => { letIt(f); $("figure").classList.remove("held"); if (f.far < 6 && !lost && !f.no) order(DO.NOTE, [-12, -7, -5, 0, 3, 5, 7, 12][Math.min(7, Math.floor(8 * (f.x - f.box.left) / f.box.width))]); },
 });
 function role(to) {                                         // the prop that is this voice's tone (0) or push (1)
   const e = kit.engine[lane(st[S.PICKED], L.CUT)]; let f = own.ex.ph_role(e, to);
@@ -459,14 +506,13 @@ $("stop").onclick = () => { if (!playing) { start(); return; } order(DO.STOP, 0,
 /* where it is, as the firmware's own table of states has it, and where it has been; a wide window keeps it in sight */
 function whereabouts(into) {
   const now = el("p"), map = el("div", "", { className: "map" }), was = el("ol", "", { className: "was" }), boxes = [];
-  for (let m = 0; m < 4; m++) { const c = el("div", soft(kit.modes[m])); c.style.setProperty("--h", kit.hues[m]); kit.states.forEach((s, i) => { if (s.mode !== m || i === kit.states.length - 1) return; const b = el("span", soft(s.name)); boxes[i] = b; c.append(b); }); map.append(c); }
-  boxes[kit.states.length - 1] = boxes[kit.states.length - 2];
+  for (let m = 0; m < 4; m++) { const c = el("div", soft(kit.modes[m])); c.style.setProperty("--h", kit.hues[m]); kit.states.forEach((s, i) => { if (s.mode !== m || m === PER && !boxes.every((_, q) => kit.states[q].mode !== PER)) return; const b = el("span", soft(s.name)); boxes[i] = b; c.append(b); }); map.append(c); }
   into.append(now, map, el("h3", "From, what did it, to: newest first"), was);
   let seen = "";
   return () => {
-    const s = kit.states[st[S.STATE]], moves = s.moves | (st[S.LOOPED] && loopsGo() ? 4 : 0), sig = `${st[S.STATE]},${st[S.WAS_N]},${moves}`;
+    const s = kit.states[st[S.STATE]], moves = s.moves & ~4 | (L_?.ready && L_.sounds() ? 4 : 0), sig = `${st[S.STATE]},${st[S.WAS_N]},${moves}`;
     if (sig === seen) return;
-    seen = sig; now.textContent = `${soft(kit.modes[s.mode])}. ${soft(s.say)}. ${moves ? "Moving by itself: " + [[1, "the sounds"], [2, "the four dials"], [4, "your loops"], [8, "the tape"]].filter(([b]) => moves & b).map(([, t]) => t).join(", ") + "." : s.mode === NOO ? "" : "Nothing moves by itself but the LFOs."}`;
+    seen = sig; now.textContent = `${soft(kit.modes[s.mode])}. ${soft(s.say)}. ${moves ? "Moving by itself: " + [[1, "the sounds"], [2, "the four dials"], [4, "your loops"]].filter(([b]) => moves & b).map(([, t]) => t).join(", ") + "." : s.mode === NOO ? "" : "Nothing moves by itself but the LFOs."}`;
     boxes.forEach((b) => b.classList.remove("on")); boxes[st[S.STATE]].classList.add("on");
     was.replaceChildren(...Array.from({ length: 16 }, (_, i) => [...st.subarray(WAS + 3 * i, WAS + 3 * i + 3)]).filter((w) => w[0] >= 0).map(([a, e, b]) => { const li = el("li"), one = (k) => { const x = el("b", soft(kit.states[k].name)); x.style.setProperty("--h", kit.hues[kit.states[k].mode]); return x; }; li.append(one(a), el("span", soft(kit.events[e])), one(b)); return li; }));
     if (!was.children.length) was.append(el("li", "Nowhere yet"));
@@ -474,6 +520,7 @@ function whereabouts(into) {
 }
 function openSheet(what) {
   open = what; sheet.hidden = what === null; sheet.replaceChildren(); sheet.scrollTop = 0; sheet.sync = () => {};
+  call("note", "sheet", what);
   if (what === null) return;
   const h = el("header"), title = (t) => { h.append(el("h2", t, { className: "big" }), el("button", "Close", { onclick: () => openSheet(null) })); sheet.append(h); };
   if (what === "scenes") {
@@ -492,6 +539,7 @@ function openSheet(what) {
     d.append(...[0, 1, 2, 3, 4, 5].map((l) => all(22 + l, () => lane(l, L.LEVEL), undefined, () => lane(l, L.LEVEL_NOW)))); e.append(...[3, 4, 5, 6].map((k) => all(15 + k, () => st[S.TIME + k], undefined, () => st[S.TIME_NOW + k]))); t.append(...[0, 1, 2].map((k) => all(15 + k, () => st[S.TIME + k])));
     const r = el("div", "", { className: "row" });
     r.append(el("button", "Start fresh", { className: "key", onclick: anew }));
+    if (loopsKept()) r.append(el("button", "Empty every loop", { className: "key", onclick: () => { emptied(true); openSheet(null); } })); else if (kept.setsBefore) r.append(el("button", "Bring the loops back", { className: "key", onclick: () => { emptied(false); openSheet(null); } }));
     if (kept.before) r.append(el("button", "Bring back the one before", { className: "key", onclick: back }));
     const six = el("div", "", { className: "six" }), its = kit.lanes.map((n, l) => el("button", soft(n), { onclick: () => solo(l, st[S.ALONE] !== l + 1) })); six.append(...its);
     const m = el("div"), md = el("div", "", { className: "dials" }), front = el("p", "", { className: "cap" });   /* the mixer */
@@ -510,7 +558,7 @@ function openSheet(what) {
       put(front, thin ? "Only the kick and the low play. Space and depth are heard once more comes in." : l === undefined ? "Nobody is in front. The one you turn, or solo, comes to the front." : `In front: ${soft(kit.lanes[l])}. The one you turn, or solo, comes to the front.`);
     };
     sheet.sync();
-    sheet.append(el("h3", "How loud"), d, el("h3", "Solo"), six, m, el("h3", "Room and lid"), e, el("h3", "Time"), t, r);
+    sheet.append(el("h3", "How loud"), d, el("h3", "Solo"), six, m, el("h3", "Room and lid"), e, el("h3", "Time"), t, r, log.part(el, (w) => say(w, 2500, true)));
     const a = el("div"); a.append(el("a", "All the toys", { href: "../../toys/" }), el("a", "The FM-1 version", { href: "../../sketch/tenement/" })); sheet.append(a);
   } else {
     title("Where it is"); sheet.sync = whereabouts(sheet);
@@ -542,12 +590,17 @@ function write() {
   for (const [a, b] of staying) { pressed(a, !!stands()); pressed(b, !!rounds()); }
   put($("undo"), goesOn() ? "BACK" : "UNDO"); put($("fresh"), goesOn() && goneBack() ? "AHEAD" : "FRESH");
   $("solo").hidden = !st[S.ALONE]; if (st[S.ALONE]) put($("solo"), `Solo: ${soft(kit.lanes[st[S.ALONE] - 1])}  \u00d7`);
-  $("loops").hidden = !st[S.LOOPED] || m === PER || !!st[S.ALONE];   // (a solo is the more pressing thing to get out of)
-  if (!$("loops").hidden) { put($("loops"), loopsGo() ? "Loops on" : "Loops wait"); pressed($("loops"), loopsGo()); }
+  if (L_?.ready) {
+    const own_ = m === PER ? $("per") : m === NOO ? $("noo") : null; if (own_ && L_.line.parentNode !== own_) { own_.append(L_.line); measure(); }
+    const b = $("loops"), busy = L_.rec || L_.erase; b.hidden = L_.open || !busy && (!L_.any() || !!st[S.ALONE]);   // (a solo is the more pressing thing to get out of)
+    if (busy) $("solo").hidden = true;
+    if (!b.hidden) { put(b, L_.rec ? `\u25cf Loop ${L_.cur + 1}` : L_.erase ? "Erasing  \u00d7" : L_.waits ? "Loops wait" : "Loops on"); b.classList.toggle("rec", !!busy); pressed(b, !busy && !L_.waits); }
+    L_.write();
+  }
   pressed($("one"), !!st[S.ALONE]);
   big($("title"), kit.scenes[name >> 2], 35, 340);
   [...$("takes").children].forEach((b, k) => { put(b, soft(kit.takes[(name & ~3) + k])); pressed(b, k === (name & 3) && st[S.LAND] < 0); b.classList.toggle("soon", st[S.LAND] >= 0 && k === (name & 3)); });
-  put($("song").lastChild, `${Math.round(st[S.BPM])} BPM`); $("stop").classList.toggle("still", !!st[S.STOPPED]); $("undo").classList.toggle("off", !(goesOn() ? more() : st[S.HAD]));
+  put($("song").lastChild, `${Math.round(st[S.BPM])} BPM`); $("stop").classList.toggle("still", !!st[S.STOPPED]); $("undo").classList.toggle("off", !(goesOn() ? more() : st[S.HAD] || L_?.steps));
   if (m === GEN) cells.forEach((c, l) => {
     const kin = lane(l, L.KIN), lean = lane(l, L.LEAN), on = lane(l, L.IN);
     if (there) { put(c.n, says[l]?.[0] ?? ""); put(c.w, `, ${says[l]?.[1] ?? ""}`); fitted.delete(c.n); return; }
@@ -572,7 +625,7 @@ function write() {
     const here = st[S.STEP] >= 0 ? st[S.STEP] % st[S.LENGTH] : -1;
     steps.forEach((i, k) => { pressed(i, bit(k)); i.className = `${bit(k) ? "on" : ""}${k === here ? " now" : ""}${k >= st[S.LENGTH] ? " out" : ""}`; });
   }
-  if (m === PER) { holds.forEach((b, k) => b.classList.toggle("down", !!(st[S.HELD] >> k & 1))); [...$("speeds").children].forEach((b, k) => { if (k < 3) pressed(b, k === st[S.SPEED]); }); }
+  if (m === PER && L_?.ready) holds.forEach((b, k) => { b.classList.toggle("down", !!(L_.held >> k & 1)); b.classList.toggle("by", !!(L_.held >> k & 1) && !(L_.mine >> k & 1)); });
   for (const d of sliders) d.sync();
   sheet.sync?.(); if ($("side").offsetParent) side();
 }
@@ -740,20 +793,22 @@ function wave(X, Y, l) {                                    // what the LFO does
   g.stroke();
 }
 const trail = new Float32Array(160);
-/* a pad's loop runs from its start's color to its end's: time is a gradient, as lf1m had it in QUARTERS */
+/* where a pad's dot has been lately, from the oldest's color to the newest's: time is a gradient, as lf1m had it in QUARTERS */
+const been = [[], []], LATELY = 2600;
 const TIME = [[255, 118, 96], [255, 176, 84], [204, 178, 255], [98, 226, 214]], timed = Array.from({ length: 16 }, (_, k) => { const x = k / 15 * 2.999, i = Math.floor(x); return `rgb(${TIME[i].map((c, q) => Math.round(mix(c, TIME[i + 1][q], x - i)))})`; });
 function drawPer(now) {
   spots.pads.forEach((b, p) => {
-    const X = (v) => b.x + 8 * U + (b.w - 16 * U) * v, Y = (v) => b.y + b.h - 8 * U - (b.h - 16 * U) * v, x = X(st[S.DIAL + 2 * p] / 100), y = Y(st[S.DIAL + 2 * p + 1] / 100), t = tapes[p];
+    const X = (v) => b.x + 8 * U + (b.w - 16 * U) * v, Y = (v) => b.y + b.h - 8 * U - (b.h - 16 * U) * v, x = X(st[S.DIAL + 2 * p] / 100), y = Y(st[S.DIAL + 2 * p + 1] / 100), t = been[p];
+    t.push([now, st[S.DIAL + 2 * p] / 100, st[S.DIAL + 2 * p + 1] / 100]); while (now - t[0][0] > LATELY) t.shift();
     // rings of what plays, around the dot
     g.save(); g.beginPath(); g.rect(b.x, b.y, b.w, b.h); g.clip(); g.lineWidth = 1.2;
     for (let l = p ? 3 : 0; l < (p ? 6 : 3); l++) { const lit = off(l) ? 0 : lane(l, L.LIT) * clamp(lane(l, L.OUT) * 2); g.strokeStyle = tint(l); for (let k = 0; k < 4; k++) { g.globalAlpha = clamp(lit * 1.3 - k * .17) * .9; if (g.globalAlpha < .02) continue; const r = (18 + 27 * (l % 3) + 7 * k + 22 * lit) * U; g.strokeRect(x - r, y - r, 2 * r, 2 * r); } }
     g.restore(); g.globalAlpha = 1;
-    g.strokeStyle = st[S.LOOPED] >> 2 * p & 3 ? kit.hues[3] : "#a29ba6"; g.lineWidth = 1; g.strokeRect(b.x + .5, b.y + .5, b.w - 1, b.h - 1);
+    g.strokeStyle = goesRound(2 * p) || goesRound(2 * p + 1) ? kit.hues[3] : "#a29ba6"; g.lineWidth = 1; g.strokeRect(b.x + .5, b.y + .5, b.w - 1, b.h - 1);
     g.strokeStyle = "#3b3644"; g.beginPath(); g.moveTo(X(.5), b.y + 8 * U); g.lineTo(X(.5), b.y + b.h - 8 * U); g.moveTo(b.x + 8 * U, Y(.5)); g.lineTo(b.x + b.w - 8 * U, Y(.5)); g.stroke();
-    if (t) { const n = t.length / 2; g.lineWidth = 3 * U; g.lineJoin = g.lineCap = "round"; for (let k = 0; k < 16; k++) { g.strokeStyle = timed[k]; g.beginPath(); const a = Math.floor(k * (n - 1) / 16), z = Math.floor((k + 1) * (n - 1) / 16); for (let i = a; i <= z; i++) g[i > a ? "lineTo" : "moveTo"](X(t[2 * i]), Y(t[2 * i + 1])); g.stroke(); } }
-    const f = [...fingers.values()].find((o) => o.on === pads[p] && !o.idle);
-    if (f) { (f.path ??= []).push([st[S.DIAL + 2 * p] / 100, st[S.DIAL + 2 * p + 1] / 100]); if (f.path.length > 400) f.path.shift(); g.strokeStyle = "#f4efe4"; g.lineWidth = 2; g.beginPath(); f.path.forEach(([a, c], i) => g[i ? "lineTo" : "moveTo"](X(a), Y(c))); g.stroke(); }
+    g.lineWidth = 3 * U; g.lineJoin = g.lineCap = "round";
+    for (let k = 0, i = 1; k < 16; k++) { const until = now - LATELY * (1 - (k + 1) / 16); g.strokeStyle = timed[k]; g.globalAlpha = .25 + .05 * k; g.beginPath(); g.moveTo(X(t[i - 1][1]), Y(t[i - 1][2])); for (; i < t.length && t[i][0] <= until; i++) g.lineTo(X(t[i][1]), Y(t[i][2])); g.stroke(); }
+    g.globalAlpha = 1;
     dot(x, y, kit.hues[3]);
   });
 }
@@ -774,6 +829,7 @@ function draw(now) {
   slow = dt > 40 && dt < 400 ? slow + 1 : Math.max(0, slow - .25); if (slow > 40 && quality > .5) { quality -= .25; slow = 0; measure(); }
   g.setTransform(ratio, 0, 0, ratio, 0, 0); g.clearRect(0, 0, W, H);
   lookAt(now);
+  if (L_?.open) { L_.draw(); return; }
   if (bare) { drawBare(now); return; }
   [drawGen, drawTab, drawNoo, drawPer][mode()](now); drawClock();
 }
@@ -781,11 +837,16 @@ function draw(now) {
 /* ---- undo, and a clean slate with the way back: what was is kept beside it, a reload long too */
 let since = null, moving = null;
 const b64 = (a) => { let s = ""; for (const x of a) s += String.fromCharCode(x); return btoa(s); }, bytes = (s) => (s ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) : null);
-$("undo").onclick = () => { if (!playing) return; if (goesOn() && more()) { order(DO.BACK, 1); say("As it was before this, and it stays. Again: further", 2200); return; } if (kept.before && since === st[S.WAS_N] && !st[S.HAD]) { back(); return; } if (goesOn()) { say(goneBack() ? "That is as far back as it goes" : "Nothing to go back to yet"); return; } if (!st[S.HAD]) { say("Nothing to undo"); return; } order(DO.UNDO); say("As it was before you started on it. Again: put it back"); };
-function over(store, words, stash, fresh = false) { if (moving) return; gone(); openSheet(null); clearTimeout(keepTimer); moving = { store, words, stash }; call("over", bytes(store), true, DO.STOP, fresh); }
+$("undo").onclick = () => { if (!playing) return; if (goesOn() && more()) { order(DO.BACK, 1); say("As it was before this, and it stays. Again: further", 2200); return; } if (!goesOn() && byLoops && L_.steps) { L_.undo(); return; } if (kept.before && since === st[S.WAS_N] && !st[S.HAD]) { back(); return; } if (goesOn()) { say(goneBack() ? "That is as far back as it goes" : "Nothing to go back to yet"); return; } if (!st[S.HAD]) { if (L_.steps) L_.undo(); else say("Nothing to undo"); return; } order(DO.UNDO); say("As it was before you started on it. Again: put it back"); };
+function over(store, words, stash, fresh = false) { if (moving) return; gone(); openSheet(null); clearTimeout(keepTimer); moving = { store, words, stash }; L_.view(false); call("over", bytes(store), true, DO.STOP, fresh, fresh || !!kept.wait); }
 function arrived(was) { const m = moving; moving = null; if (!m) return; if (m.stash && was) kept.before = b64(was); if (m.store) kept.store = m.store; keep(); since = 0; say(m.words, 3500); }
-function anew() { over(null, "A clean slate. What you kept is still there, and Undo brings the rest back", true, true); }
+function anew() { over(null, loopsKept() ? "A clean slate. Your loops wait: the button at the top. Undo brings the rest back" : "A clean slate. What you kept is still there, and Undo brings the rest back", true, true); }
 function back() { over(kept.before, "As it was before", true); }
+/* the loops are kept a scene at a time, beside all else: a clean slate leaves them, and has them wait. The first time, those made on the page HANDS come along */
+try { kept.sets ??= JSON.parse(localStorage.getItem("tenement-hands"))?.sets ?? {}; } catch { kept.sets = {}; }
+const loopsKept = () => Object.keys(kept.sets).length > 0, sets = () => Object.fromEntries(Object.entries(kept.sets).map(([s, b]) => [s, bytes(b)]));
+function keepLoops(d) { if (d.set) kept.sets[d.scene] = b64(d.set); else delete kept.sets[d.scene]; kept.wait = !!d.wait; keep(); }
+function emptied(all) { if (all) { kept.setsBefore = kept.sets; kept.sets = {}; } else { kept.sets = kept.setsBefore; delete kept.setsBefore; } keep(); call("sets", sets(), !!L_.waits); say(all ? "Every loop of every scene is empty. The way back is where this button was" : "Your loops are back", 2600, true); }
 $("fresh").onclick = () => { if (!playing) return; if (goesOn() && goneBack()) { order(DO.BACK, -1); say(goneBack() > 2 ? "One ahead" : "Where you were", 1500); } else anew(); };
 /* it opens clean, as the FM-1 does when it is switched on, with a person's presets and takes in it. Where they left off is one button away */
 let clean = true, other = false;                            // other: what the second button does, where it isn't to start clean
@@ -797,7 +858,7 @@ addEventListener("keydown", (e) => {
   if (e.metaKey || e.ctrlKey || e.altKey || !st) return;
   const k = e.key.toLowerCase();
   if (k === "escape" && bare) show(false);
-  else if (k === "escape") openSheet(null);
+  else if (k === "escape") { if (L_.open) L_.view(false); else openSheet(null); }
   else if (k === "v") show(!bare);
   else if (k === " " && (e.target === document.body || !e.target.matches("button, a, [role=slider]"))) { e.preventDefault(); $("stop").click(); }
   else if (!playing || e.repeat) return;
@@ -805,10 +866,10 @@ addEventListener("keydown", (e) => {
   else if (k === "z") $("undo").click();
   else if (k === "arrowleft" || k === "arrowright") scene(k === "arrowright" ? 1 : -1);
   else if (k === "arrowup" || k === "arrowdown") take((coming() & ~3) + ((coming() + (k === "arrowdown" ? 1 : -1)) & 3));
-  else if (HELD.includes(k) && mode() === PER) { downKeys.set(k, HELD.indexOf(k)); order(DO.HOLD, HELD.indexOf(k), 1); }
+  else if (HELD.includes(k) && mode() === PER) { downKeys.set(k, HELD.indexOf(k)); key(HELD.indexOf(k), 1); }
 });
-addEventListener("keyup", (e) => { const k = e.key.toLowerCase(), h = downKeys.get(k); if (downKeys.delete(k)) order(DO.HOLD, h, 0); });
-const letGo = () => { for (const k of downKeys.values()) order(DO.HOLD, k, 0); downKeys.clear(); };
+addEventListener("keyup", (e) => { const k = e.key.toLowerCase(), h = downKeys.get(k); if (downKeys.delete(k)) key(h, 0); });
+const letGo = () => { for (const k of downKeys.values()) key(k, 0); downKeys.clear(); };
 addEventListener("blur", letGo);
 
 /* ---- its sound: the firmware itself, in a worklet. A second one of it, silent, on the page for the words and for the picture before the start */
@@ -862,16 +923,19 @@ async function begins() {
     late.catch(() => {});
     const mod = await within(wasm);
     await within(ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`));
-    node = new AudioWorkletNode(ac, "pocket", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, store: bytes(kept.store), fresh: clean } });
+    const from = { store: bytes(kept.store), fresh: clean, sets: sets(), wait: clean || !!kept.wait };
+    node = new AudioWorkletNode(ac, "pocket", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, ...from } }); log.begins(from, ac.sampleRate);
     if (clean && kept.store) { kept.before = kept.store; keep(); since = 0; }   // (Undo, first thing, brings it back)
     await new Promise((res, no) => {
       node.onprocessorerror = () => { quit(); halt("The sound broke. Tap to go on"); offer("Start clean", false); no(new Error("the sound broke")); };
       setTimeout(no, 8000, new Error("no sound came"));
       woke.then(() => { awoke = true; if (heard) res(); }, no);
       node.port.onmessage = ({ data: d }) => {
-        told = performance.now();
+        told = performance.now(); log.add(d);
         if (d.over) { arrived(d.before); return; }
-        st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.tapes) tapes = d.tapes; if (d.board) says = d.board;
+        if ("set" in d) keepLoops(d);
+        L_.took(d); if (!d.st) return;
+        st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.board) says = d.board;
         loose();
         if (d.store && !moving) { kept.store = b64(d.store); clean = false; keep(); }
         if (!document.hidden) write();
@@ -883,17 +947,15 @@ async function begins() {
     up();
   } catch (e) { console.error(e); quit(); em.textContent = "It didn't start. Tap to try again"; }
 }
-/* nothing stays held that no finger holds: a key, a tape that runs, a sound that is alone because it was pressed */
+/* nothing stays held that no finger holds */
 let stray = 0;
 function loose() {
-  const held = [...fingers.values()].some((f) => holds.includes(f.on)) || downKeys.size, taping = kit.states[st[S.STATE]].moves & 8;
-  stray = (st[S.HELD] && !held) || (taping && !drawing) || (!taping && drawing) ? stray + 1 : 0;
+  const held = [...fingers.values()].some((f) => holds.includes(f.on)) || downKeys.size;
+  stray = L_.mine && !held ? stray + 1 : 0;
   if (stray < 9) return;
-  stray = 0; if (!held) for (let k = 0; k < 8; k++) if (st[S.HELD] >> k & 1) order(DO.HOLD, k, 0);
-  if (taping && !drawing) order(DO.EVENT, EV.REC);
-  if (!taping && drawing) { drawing = 0; for (const f of fingers.values()) if (pads.includes(f.on)) f.idle = true; if (mode() === PER) say("That's 35 seconds, all it can hold. Round it goes"); }
+  stray = 0; for (let k = 0; k < 8; k++) if (L_.mine >> k & 1) key(k, 0);
 }
-function halt(words) { if (!playing) return; gone(); letGo(); playing = false; drawing = 0; $("start").hidden = false; $("start").querySelector("em").textContent = words; $("start").querySelector("span").textContent = "It's all as you left it."; }
+function halt(words) { if (!playing) return; gone(); letGo(); L_.view(false); playing = false; $("start").hidden = false; $("start").querySelector("em").textContent = words; $("start").querySelector("span").textContent = "It's all as you left it."; }
 setInterval(() => { if (playing && !document.hidden && performance.now() - told > 2500 && performance.now() - shown > 2500) halt("The sound stopped. Tap to go on"); }, 500);
 document.addEventListener("visibilitychange", () => { shown = performance.now(); if (!document.hidden && playing) awake(); });
 function up() { playing = true; $("anew").hidden = true; $("start").hidden = true; awake(); }

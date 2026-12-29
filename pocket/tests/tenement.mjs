@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: MPL-2.0
 // TENEMENT's phone page in a phone-sized browser, with real touches, several at once.   node pocket/tests/tenement.mjs URL [shots folder]
 import { createRequire } from "node:module";
-import { execSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { execFileSync, execSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 const require = createRequire(import.meta.url);
 let pw;
 try { pw = require("playwright"); } catch { pw = require(execSync("npm root -g").toString().trim() + "/playwright"); }
@@ -19,7 +21,7 @@ page.on("response", (r) => r.status() >= 400 && !r.url().endsWith("favicon.ico")
 await page.addInitScript(() => {
   const N = AudioWorkletNode;
   window.AudioWorkletNode = class extends N { constructor(c, ...a) { super(c, ...a); window.port = this.port; window.seen = { st: null, keeps: 0 };
-    this.port.addEventListener("message", ({ data: d }) => { if (d.st) seen.st = Array.from(d.st); if (d.names) seen.names = d.names; if (d.tapes) seen.tapes = d.tapes.map((t) => (t ? t.length / 2 : 0)); if (d.store) seen.keeps++; });
+    this.port.addEventListener("message", ({ data: d }) => { if (d.st) seen.st = Array.from(d.st); if (d.names) seen.names = d.names; if (d.lp) { seen.lp = Array.from(d.lp); seen.steps = d.steps; } if (d.rows) seen.rows = d.rows.map((r) => ({ ...r, line: r.line && Array.from(r.line) })); if (d.q && d.st) { seen.q = d.q; seen.past = [...(seen.past ?? []).slice(-60), [d.q, Array.from(d.st)]]; } if (d.store) seen.keeps++; });
     const an = new AnalyserNode(c, { fftSize: 32768 }); this.connect(an); window.level = () => { const b = new Float32Array(32768); an.getFloatTimeDomainData(b); return [Math.sqrt(b.reduce((s, x) => s + x * x, 0) / b.length), Math.max(...b.map(Math.abs))]; }; } };
 });
 const wait = (ms) => page.waitForTimeout(ms), shot = (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
@@ -149,31 +151,42 @@ await page.tap("#secs button:nth-child(1)"); await wait(200);
   const now = seen_.map((e) => e.now); check(seen_.every((e) => e.on && e.at === seen_[0].at) && Math.max(...now) - Math.min(...now) > 15, `an LFO on a dial: an outline goes ${Math.min(...now)} to ${Math.max(...now)}, the handle stays at ${seen_[0].at.toFixed(1)}`);
   await page.evaluate(() => port.postMessage([["ph_do", 4, 13, 0]])); await wait(4000); const rest = []; for (let k = 0; k < 8; k++) { rest.push((await look()).now); await wait(250); } check(Math.max(...rest) - Math.min(...rest) < 1.5, `the LFO off: it rests where the big dials have it (${rest[0]})`); }
 await mode(3); check(await where() === "Open", "Performance");
-{ // a loop drawn in each pad
+const LP = () => page.evaluate(() => seen.lp), R = () => page.evaluate(() => seen.rows), loopOf = (s, k, i = s[5]) => s[40 + 14 * i + k], hasRow = (r, lane, f) => r.find((q) => q.lane === lane && (f === undefined || q.f === f)), way = (r) => r?.line?.filter((v) => Math.abs(v) > 2).length ?? 0;
+const goes = async (k, n = 85) => { const v = []; for (let i = 0; i < n; i++) { v.push((await S())[k]); await wait(110); } return Math.max(...v) - Math.min(...v); }, chip = page.locator("#loops");
+{ // one loop, layer over layer: both pads, one after the other, then a key
+  check(await page.locator("#per .slots button").count() === 8 && !(await chip.isVisible()), "eight empty loops in Performance, and no button for them at the top");
+  await page.tap("#loopline .rec"); await wait(250); check((await LP())[7] === 1 && /Loop 1/.test(await chip.textContent()), "Rec: loop 1 is written, and the top of the page says so");
   for (const p of [1, 2]) {
-    const c = (k) => at(`.pad:nth-child(${p})`, .5 + .3 * Math.cos(k), .5 + .3 * Math.sin(k)); await touch("touchStart", [await c(0)]); for (let k = 1; k <= 45; k++) { await touch("touchMove", [await c(k * .14)]); await wait(14); } if (p === 1) { await shot("4-drawing"); check(await where() === "Tapes", "a finger in a pad: the tape runs"); } await touch("touchEnd", []); await wait(300);
+    const c = (k) => at(`.pad:nth-child(${p})`, .5 + .3 * Math.cos(k), .5 + .3 * Math.sin(k)); await touch("touchStart", [await c(0)]); for (let k = 1; k <= 45; k++) { await touch("touchMove", [await c(k * .14)]); await wait(14); } if (p === 1) await shot("4-drawing"); await touch("touchEnd", []); await wait(300);
   }
-  const a = await S(); check(await where() !== "Tapes" && a[11] === 15, `lifted, both go round (${await page.evaluate(() => seen.tapes)} points)`);
-  const xs = []; for (let k = 0; k < 30; k++) { xs.push((await S())[18]); await wait(100); } check(Math.max(...xs) - Math.min(...xs) > 30, `and the dial moves with it (${Math.round(Math.min(...xs))} to ${Math.round(Math.max(...xs))})`); await shot("5-loops");
+  await touch("touchStart", [await at("#keys button:nth-child(1)")]); await wait(400); await touch("touchEnd", []); await wait(500);
+  const r = await R(); check([0, 1, 2, 3].every((f) => way(hasRow(r, 6, f)) > 5) && hasRow(r, 7, 0)?.taps.length === 1, `two pads and a key are ${r.length} layers of it`);
+  await page.tap("#loopline .rec"); await wait(300); const far = [await goes(18, 30), await goes(20, 30)]; check((await LP())[7] === 0 && far.every((d) => d > 25), `let go, it goes round (${far.map(Math.round)})`); await shot("5-loops");
 }
-{ const two = [await at("#keys button:nth-child(1)", .5, .5, 0), await at("#keys button:nth-child(4)", .5, .5, 1)]; await touch("touchStart", [two[0]]); await wait(80); await touch("touchStart", two); await wait(200); const a = await S(); await shot("6-two-held"); await touch("touchEnd", [two[1]]); await wait(200); const b = await S(); await touch("touchEnd", []); await wait(200); const c = await S(); check(a[3] === 9 && (b[3] === 1 || b[3] === 8) && c[3] === 0, `two keys held at once, let go one by one (${a[3]}, ${b[3]}, ${c[3]})`); }
-{ await touch("touchStart", [await at("#keys button:nth-child(3)")]); await wait(200); const a = await S(); await touch("touchCancel", []); await wait(300); check(a[3] === 4 && (await S())[3] === 0, "a finger the phone takes away: its key is let go"); }
-{ await page.evaluate(() => port.postMessage([["ph_do", 14, 2, 1]])); await wait(1500); check((await S())[3] === 0, "a key held by no finger lets go by itself"); }
-{ await page.focus("#keys button:nth-child(2)"); await page.keyboard.down("Enter"); await wait(1500); const a = await S(); await page.focus("#keys button:nth-child(5)"); await page.keyboard.up("Enter"); await wait(300); check(a[3] === 2 && (await S())[3] === 0, "a key held from a keyboard stays held, and lets go wherever the focus is"); await page.evaluate(() => document.activeElement.blur()); }
-{ const tap = async () => { await touch("touchStart", [await at(".pad:nth-child(1)", .06, .94)]); await wait(50); await touch("touchEnd", []); }, was = await S(); await tap(); await wait(700); const a = await S();
-  check((a[11] & 3) === 0 && (a[11] & 12) === 12 && Math.hypot(a[18] - was[18], a[19] - was[19]) < 14, `a tap in a pad's corner: it stays where it was, the other goes on (${[18, 19].map((k) => `${Math.round(was[k])} to ${Math.round(a[k])}`)})`);
-  await touch("touchStart", [await at(".pad:nth-child(1)", .06, .94)]); const way = []; for (let k = 0; k < 9; k++) { way.push(Math.round((await S())[18])); await wait(70); } await touch("touchEnd", []); await wait(300);
-  check(way.some((v) => v > way.at(-1) + 3 && v < a[18] - 3) && way.at(-1) < 8, `a finger that stays: the dot comes to it, it doesn't jump (${way.join(" ")})`);
-  await wait(500); await tap(); await wait(90); await tap(); await wait(400); const b = await S(); check(Math.abs(b[48] - starts[0]) < 2 && Math.abs(b[49] - starts[1]) < 2, `two taps: both dials back where they start (${Math.round(b[48])}, ${Math.round(b[49])})`); }
+{ // Noodle's envelope and LFO, their presets and what the LFO moves
+  await mode(2); await page.tap("#lanes button:nth-child(2)"); await wait(300); await page.tap("#secs button:nth-child(2)"); await wait(300); await page.tap("#loopline .rec"); await wait(200);
+  await drag("#panel .dial:nth-child(3)", [.3, .5], [.9, .5]); const u = await S(); await wait(200); await page.tap("#secs button:nth-child(3)"); await wait(300); const name = await text("#name"); await page.tap("#next"); await wait(700);
+  await drag("#panel .dial:nth-child(1)", [.5, .5], [.8, .5]); await page.tap("#kind"); await wait(700); await shot("5-noodle-rec"); const r = await R();
+  check(way(hasRow(r, 1, 10)) > 3, "the envelope's Fade is a layer"); check(way(hasRow(r, 1, 12)) > 3, "the LFO's Rate is a layer"); check(way(hasRow(r, 1, 15)) > 3, "what the LFO moves is a layer: a flip"); check(hasRow(r, 6, 0) && await text("#name") !== name, `over the pads, which are as they were (${r.length} rows; ${name} to ${await text("#name")})`);
+  await page.tap("#loopline .rec"); await wait(200); await page.tap("#which"); await wait(700); check(await page.isVisible("#roll") && !(await page.evaluate(() => { const b = document.querySelector("#fm"); return getComputedStyle(b).visibility !== "hidden"; })), "the open loop, with nothing over it"); await shot("5-open");
+  const n = (await R()).length; await page.locator("#rows .ribbon button").last().scrollIntoViewIfNeeded(); await page.locator('#rows .ribbon button:text-is("\u00d7")').last().tap(); await wait(400); check((await R()).length === n - 1, "a tap on its cross: a row is gone"); await page.tap("#lundo"); await wait(400); check((await R()).length === n, "Undo: it is back"); await page.tap("#shut"); await wait(300); await mode(3);
+}
+{ const two = [await at("#keys button:nth-child(1)", .5, .5, 0), await at("#keys button:nth-child(4)", .5, .5, 1)]; await touch("touchStart", [two[0]]); await wait(80); await touch("touchStart", two); await wait(200); const a = await LP(); await shot("6-two-held"); await touch("touchEnd", [two[1]]); await wait(200); const b = await LP(); await touch("touchEnd", []); await wait(200); const c = await LP(); check(a[15] === 9 && (b[15] === 1 || b[15] === 8) && c[15] === 0, `two keys held at once, let go one by one (${a[15]}, ${b[15]}, ${c[15]})`); }
+{ await touch("touchStart", [await at("#keys button:nth-child(3)")]); await wait(200); const a = await LP(); await touch("touchCancel", []); await wait(300); check(a[15] === 4 && (await LP())[15] === 0, "a finger the phone takes away: its key is let go"); }
+{ await page.evaluate(() => port.postMessage([["pg_key", 2, 1]])); await wait(1500); check((await LP())[15] === 0, "a key held by no finger lets go by itself"); }
+{ await page.focus("#keys button:nth-child(2)"); await page.keyboard.down("Enter"); await wait(1500); const a = await LP(); await page.focus("#keys button:nth-child(5)"); await page.keyboard.up("Enter"); await wait(300); check(a[15] === 2 && (await LP())[15] === 0, "a key held from a keyboard stays held, and lets go wherever the focus is"); await page.evaluate(() => document.activeElement.blur()); }
 { // the loops go on in the other modes, and the button at the top makes them wait
-  const goes = async (k = 20) => { const v = []; for (let n = 0; n < 40; n++) { v.push((await S())[k]); await wait(120); } return Math.max(...v) - Math.min(...v); }, chip = page.locator("#loops");
-  await touch("touchStart", [await at(".pad:nth-child(2)", .2, .2)]); for (let k = 1; k <= 40; k++) { await touch("touchMove", [await at(".pad:nth-child(2)", .2 + .6 * k / 40, .2 + .6 * k / 40)]); await wait(14); } await touch("touchEnd", []); await wait(300);
-  check(!(await chip.isVisible()), "in Performance no button for the loops");
-  for (const m of [0, 1, 2]) { await mode(m); await wait(300); const far = await goes(); check(await chip.isVisible() && await chip.textContent() === "Loops on" && far > 20, `mode ${m}: the loop goes on (by ${Math.round(far)})`); await shot(`6-loops-in-${m}`); }
-  await mode(1); const was = await S(); await drag(".band:nth-of-type(4)", [.6, .5], [.4, .5]); await wait(200); const then = await S(); check(then[11] === was[11], "a hand on a dial that goes round: its loop stays");
-  await page.tap("#loops"); await wait(400); const still = await goes(); check(await chip.textContent() === "Loops wait" && still < 1, `the button: they wait (${still.toFixed(1)})`); await shot("6-loops-wait");
-  await page.tap("#loops"); await wait(400); check(await goes() > 10, "and again: they go on"); await mode(3); }
-await page.tap("#speeds .key:nth-child(4)"); await wait(300); check((await S())[11] === 0, "no loops");
+  for (const m of [0, 1, 2]) { await mode(m); await wait(300); const far = await goes(20); check(await chip.isVisible() && await chip.textContent() === "Loops on" && far > 15, `mode ${m}: the loop goes on (by ${Math.round(far)})`); await shot(`6-loops-in-${m}`); }
+  await mode(1); await drag(".band:nth-of-type(4)", [.6, .5], [.4, .5]); await wait(300); check(loopOf(await LP(), 9, 0) === 1 && hasRow(await R(), 6, 2), "a hand on a dial that goes round: its loop stays");
+  await page.tap("#loops"); await wait(2500); const still = await goes(20); check(await chip.textContent() === "Loops wait" && still < 1, `the button: they wait (${still.toFixed(1)})`); await shot("6-loops-wait");
+  await page.tap("#loops"); await wait(400); check(await goes(20) > 10, "and again: they go on"); await mode(3); }
+{ // the session: shared as a file, and played again by tools/session.mjs to the same numbers
+  await page.evaluate(() => { navigator.canShare = () => true; navigator.share = async ({ files }) => { window.shared = [files[0].name, await files[0].text()]; }; });
+  await page.tap("#song"); await wait(200); const b = page.locator('#sheet button:text-is("Share this session")'); await b.scrollIntoViewIfNeeded(); await wait(200); await shot("6-session"); const [q, had] = await page.evaluate(() => seen.past.at(-2)); await b.tap(); await wait(300); await page.tap("#sheet header button");
+  const [name, t] = await page.evaluate(() => window.shared), file = join(mkdtempSync(join(tmpdir(), "tenement-")), name); writeFileSync(file, t); if (shots) writeFileSync(`${shots}/session.txt`, t);
+  const site = process.env.SITE ?? "build/pocket/site", got = JSON.parse(execFileSync("node", ["tools/session.mjs", file, "--site", site, "--state", String(q)], { maxBuffer: 1 << 28 })); const off = had.filter((v, k) => Math.abs(v - got[k]) > 1e-6 * Math.max(1, Math.abs(v))).length;
+  check(/^tenement-session-.*\.txt$/.test(name) && !off && had.length === got.length, `the session, ${Math.round(t.length / 1024)} KB, plays again the same: ${off} of ${had.length} numbers differ after ${q} blocks`); }
+{ const n = (await LP())[5]; await page.tap("#song"); await wait(200); const e = page.locator('#sheet button:text-is("Empty every loop")'); await e.scrollIntoViewIfNeeded(); await e.tap(); await wait(500); check(!loopOf(await LP(), 6, n), "every loop emptied"); if (await page.locator("#sheet header button").isVisible()) await page.tap("#sheet header button"); await wait(200); }
 { const was = await text("#title"); await page.tap("#snext"); await wait(1500); const a = await S(), t = await text("#title"); await page.tap("#takes button:nth-child(3)"); await wait(1500); const b = await S(); check(t !== was && b[8] === a[8] + 2, `the next scene, ${t}, and its third take`); }
 await page.tap("#title"); await wait(200); check(await page.locator(".room button").count() === 36, "all 36 takes on one sheet"); await shot("7-scenes"); await page.tap("#sheet header button");
 await page.tap("#state"); await wait(200); const been = await page.locator(".was li").count(); check(been >= 5, `where it has been: ${been} moves`); await shot("8-where"); await page.tap("#sheet header button");

@@ -3,7 +3,7 @@
  * Which of them it is says which sound; its eight values, that preset's, are its form, so a dial that is turned bends it; how loud it is now is
  * its light, and each hit runs through it in its own way.
  *   KICK   an eclipse: a disc, and rays that stand off it      LOW    a throat of wire, a wave going down it
- *   DUST   a cloth of triangles, tiles lighting as they fall    VOICE  a line wound round a ring, over and under
+ *   DUST   a cloth of triangles, tiles lighting as they fall    VOICE  a head of seeds, small open rings, a ripple through them
  *   METAL  a cage in a cage, its echoes flying off it           AIR    a field of dots, a wind over it
  * f: { v: the values, in the order tone, push, length, then the rest (0..1), lit, now (ms), n: hits so far, since (ms) the last one, rx, ry: half its
  * room, big: one alone or up close, look: its other dials (look.js), or none }. Everything is lines and squares in a few strokes each: six at once have to run on a phone */
@@ -11,7 +11,6 @@ const { sin, cos, min, max, abs, floor, PI } = Math, TAU = 2 * PI;
 const clamp = (v, l = 0, h = 1) => min(h, max(l, v)), mix = (a, b, t) => a + t * (b - a);
 const hash = (a, b = 0) => { let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 7, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 let g;
-const gcd = (a, b) => b ? gcd(b, a % b) : a, apart = (n, m) => { while (gcd(n, m) > 1) n++; return n; };
 const path = (p, close) => { g.moveTo(p[0], p[1]); for (let k = 2; k < p.length; k += 2) g.lineTo(p[k], p[k + 1]); if (close) g.closePath(); };
 const stroke = (a, w, dashed) => { g.globalAlpha = dim * clamp(a); g.lineWidth = w * k_.thick; if (dashed) k_.dash(g, u_); g.stroke(); if (dashed) k_.solid(g); };
 const fill = (a) => { g.globalAlpha = dim * clamp(a); g.fill(); };
@@ -73,23 +72,18 @@ function cloth(f) {
   const was = g.fillStyle; g.fillStyle = "#f4efe4"; g.beginPath(); lit.forEach((t) => path(t, true)); fill(.35 + .65 * hot); g.fillStyle = was;
 }
 
-function winding(f) {
-  const [tone, push, length, a, b, c, d, e] = f.v, R = min(f.rx, f.ry), long = 3 + floor(4 * a), round = apart(9 + floor(20 * tone), long), n = min(1100, long * (f.big ? 130 : 90) + 8 * round), spin = f.now * .00016 + k_.round, hole = mix(.62, .34, push), fat = 1 - hole, lean = mix(.25, 1.1, b), run = f.since / 700, pts = [];
-  const cl = cos(lean), sl = sin(lean), ct = cos(spin), st = sin(spin);
-  for (let k = 0; k <= n; k++) {                            // a line that goes round the ring LONG times while it goes round its body ROUND times
-    const t = k / n * TAU, u = long * t, w = round * t + spin * 6, body = fat * (.5 + .14 * sin(3 * u) * c), r = hole + fat * .5 + body * cos(w) * mix(.6, 1, length), x = r * cos(u), y = r * sin(u), z = body * sin(w) * mix(.65, 1.35, e), x1 = x * ct - y * st, y1 = x * st + y * ct;
-    pts.push(R * x1, R * (y1 * cl - z * sl) * mix(.92, 1, d), y1 * sl + z * cl);
+function seeds(f) {                                         // lf1m's METATRON 13-NODE LATTICE: rings at the golden angle, none of them quite shut
+  const [tone, push, length, a, b, c, d, e] = f.v, ry = f.ry * .96, rx = min(f.rx * .96, ry * 1.4), n = (f.big ? 1.6 : 1) * mix(48, 120, tone), many = floor(n), turn = 2.39996323 + .018 * (a - .4), spin = f.now * .00003 + k_.round, bunch = mix(.4, .66, d), step = Math.sqrt(rx * ry) * 1.6 / Math.sqrt(n);
+  const shut = mix(.3, .9, length), face = TAU * .75 * b + f.now * .00022, twist = TAU * mix(.1, 1.3, c), front = f.since / 900, near = [[], [], []], arms = [], hot = [];
+  for (let k = 1; k <= many; k++) {
+    const q = k / n, r = q ** bunch, t = k * turn + spin, w = front < 1.3 ? r - front * 1.15 : 9, run = Math.exp(-w * w * 110) * clamp(1.3 - front), one = k_.wave(r * 2);
+    const x = rx * .93 * r * cos(t), y = ry * .93 * r * sin(t), z = step * mix(.3, .48, push) * mix(.6, 1, r) * (.35 + .65 * one) * (1 + .5 * run) * clamp((n - k) / 3 + .2), open = TAU * clamp(shut + .5 * run + .1 * f.lit, 0, 1) / 2, way = face + twist * r;
+    (run > .4 ? hot : k % 21 % 3 === 0 ? arms : near[min(2, floor(3 * r))]).push(x, y, z, way - open, way + open);
   }
-  for (let q = 0; q < 3; q++) {
-    g.beginPath(); let on = false;
-    for (let k = 0; k < n; k++) { const z = pts[3 * k + 2]; if ((z < -.25 ? 0 : z < .25 ? 1 : 2) !== q) { on = false; continue; } if (!on) g.moveTo(pts[3 * k], pts[3 * k + 1]); on = true; g.lineTo(pts[3 * k + 3], pts[3 * k + 4]); }
-    stroke([mix(.08, .5, d), mix(.35, .65, d), .8][q] + .3 * f.lit, .9 + .25 * q + .6 * f.lit * mix(.4, 1, e), true);
-  }
-  if (run < 1) {                                            // each hit runs along it
-    const from = floor(n * hash(f.n, 5)), many = floor(n * .16), was = g.strokeStyle; g.beginPath();
-    for (let k = 0; k < many; k++) { const i = (from + floor(run * n * .5) + k) % n; g.moveTo(pts[3 * i], pts[3 * i + 1]); g.lineTo(pts[3 * i + 3], pts[3 * i + 4]); }
-    g.strokeStyle = "#f4efe4"; stroke(1 - run, 2); g.strokeStyle = was;
-  }
+  const rings = (l, s = 1) => { g.beginPath(); for (let k = 0; k < l.length; k += 5) { g.moveTo(l[k] + s * l[k + 2] * cos(l[k + 3]), l[k + 1] + s * l[k + 2] * sin(l[k + 3])); g.arc(l[k], l[k + 1], s * l[k + 2], l[k + 3], l[k + 4]); } };
+  near.forEach((l, k) => { rings(l); stroke(.55 + .17 * k + .25 * f.lit, 1.4 + .2 * k); });
+  const was = g.strokeStyle; g.strokeStyle = other; rings(arms, mix(.8, 1.3, e)); stroke(mix(.45, 1, e), mix(1, 2.4, e));   // every third arm of the twenty-one, as there
+  g.strokeStyle = "#f4efe4"; rings(hot); stroke(.55 + .35 * clamp(1.3 - front), 1.5); g.strokeStyle = was;   // each hit goes outward, shutting them as it passes
 }
 
 function cage(f) {
@@ -125,7 +119,7 @@ function wind(f) {
   three.forEach((l, q) => { g.beginPath(); for (let k = 0; k < l.length; k += 3) kind(l[k], l[k + 1], l[k + 2]); fill([.6, .8, 1][q] + .2 * f.lit); });
 }
 
-const DRAW = [eclipse, throat, cloth, winding, cage, wind];
+const DRAW = [eclipse, throat, cloth, seeds, cage, wind];
 /* the second color of each, that its own (the preset's) runs into: with it, no two of them look alike in a scene of one color */
 const ELSE = [[255, 62, 110], [138, 98, 255], [255, 205, 112], [80, 226, 208], [190, 244, 92], [140, 184, 255]];
 

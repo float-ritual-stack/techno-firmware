@@ -991,11 +991,27 @@ static void tape_done(sk_core *c)
     }
 }
 
+#ifdef TN_HANDS
+static float hd_big(const hd_state *h, int f);
+static int hd_writes(const sk_core *c);
+static void hd_stamp(sk_core *c, int l, int f, float v);
+static void hd_flip(sk_core *c, int l, const tn_sound *was, int from, int to);
+#define HD_WAS tn_sound was; tn_copy(&was, s, sizeof was)
+#define HD_FLIP(from, to) hd_flip(c, c->picked, &was, from, to)
+#else
+#define HD_WAS (void)0
+#define HD_FLIP(from, to) (void)0
+#endif
 static void settle_dials(sk_core *c)     /* where they are now is where they stand */
 {
     int i;
     for (i = 0; i < 4; i++) {
-        c->p[i] = (int16_t)(p_clamp(c->dial[i], 0.0f, 100.0f) + 0.5f);
+        float v = c->dial[i];
+#ifdef TN_HANDS
+        if (hd_big(&c->hands, i) != 0.0f)   /* what a loop adds is the loop's: it is not where the dial stands */
+            v = (float)c->p[i] + c->sway[i];
+#endif
+        c->p[i] = (int16_t)(p_clamp(v, 0.0f, 100.0f) + 0.5f);
         c->sway[i] = 0.0f;
     }
 }
@@ -1269,6 +1285,12 @@ void tn_do(sk_core *c, int what, int a, int b)
         enter(c, EV_TURN);
         tn_ends(s, a, &lo, &hi);
         b = lim(b, lo, hi);
+#ifdef TN_HANDS
+        if (hd_writes(c) && a != F_STUCK) {
+            hd_stamp(c, c->picked, a, (float)b);
+            break;
+        }
+#endif
         if (b == tn_field(s, a))
             break;
         wake(s, a, b);
@@ -1300,11 +1322,14 @@ void tn_do(sk_core *c, int what, int a, int b)
         break;
     case O_ENV: {
         const tn_env *e = a >= 100 ? &c->own_env[lim(a - 100, 0, TN_OWN - 1)] : &TN_ENV[lim(a, 0, TN_ENVS - 1)].e;
+        HD_WAS;
         enter(c, EV_TURN);
         s->env.attack = e->attack; s->env.hold = e->hold; s->env.fade = e->fade; s->env.floor = e->floor;
+        HD_FLIP(F_ATTACK, F_FLOOR);
         break;
     }
-    case O_LFO:
+    case O_LFO: {
+        HD_WAS;
         enter(c, EV_TURN);
         if (a >= 100) {
             const tn_lfo *w = &c->own_lfo[lim(a - 100, 0, TN_OWN - 1)];
@@ -1313,8 +1338,10 @@ void tn_do(sk_core *c, int what, int a, int b)
             const tn_lfo_preset *w = &TN_LFO[lim(a, 0, TN_LFOS - 1)];
             s->lfo.rate = w->rate; s->lfo.depth = w->depth; s->lfo.shape = w->shape;
         }
+        HD_FLIP(F_RATE, F_SHAPE);
         flood_in(c, c->picked, 2.0f);
         break;
+    }
     case O_PHRASE:
         enter(c, EV_TURN);
         s->phrase = (int16_t)lim(a, 0, K_PHRASES - 1);

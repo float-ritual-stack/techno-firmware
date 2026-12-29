@@ -99,8 +99,9 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 <section id="sheet" hidden></section>
 <button id="start"><b class="big">Hands</b><span>Play TENEMENT's dials and keys. It remembers what your hands did and goes on doing it, layer over layer.</span><em>Tap to start</em></button>
 <button id="anew" hidden>Start clean</button>
-<script>
+<script type="module">
 "use strict";
+import { session } from "./session.js?b={{BUILD}}";
 const BUILD = "{{BUILD}}", KEY = "tenement-hands", $ = (id) => document.getElementById(id);
 const el = (t, text = "", o = {}) => Object.assign(document.createElement(t), { textContent: text }, o);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), soft = (s) => (s ? s[0] + s.slice(1).toLowerCase().replace(/\b(k?)hz$/, "$1Hz") : ""), hex = (n) => "#" + n.toString(16).padStart(6, "0");
@@ -125,6 +126,7 @@ const far = (lo, hi) => hi - lo > 400;
 const place = (v, lo, hi) => (hi <= lo ? 0 : far(lo, hi) ? Math.log1p((v - lo) / 30) / Math.log1p((hi - lo) / 30) : (v - lo) / (hi - lo));
 const value = (x, lo, hi) => (far(lo, hi) ? lo + 30 * Math.expm1(clamp(x) * Math.log1p((hi - lo) / 30)) : lo + clamp(x) * (hi - lo));
 
+const log = session({ name: "HANDS", key: KEY, build: BUILD });
 /* ---- fingers. Each has a number the engine knows it by; one the phone has lost is let go of */
 const fingers = new Map();
 function hand(on, h) {
@@ -188,7 +190,7 @@ const played = (l, f) => ({ down: (q) => { if (found(l, f)) return false; send([
 const field = (f) => dial(() => { const k = FIELD + DIAL * f, l = st[S.PICKED]; return { v: st[k], lo: st[k + 1], hi: st[k + 2], off: st[k + 4], name: soft(fields[f]?.[0]), text: soft(fields[f]?.[1]), say: (v) => soft(own.text(8, f, Math.round(v), l)), has: rows.some((r) => r.lane === l && r.now === f) }; }, played(lane, f));
 
 /* ---- what never changes */
-const PADS = [[0, 1], [2, 3]], SECS = ["Voice", "Shape", "Movement"], IN = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16, 17, 18, 19], [12, 13, 14, 15]];
+const PADS = [[0, 1], [2, 3]], SECS = ["Voice", "Envelope", "LFO"], IN = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16, 17, 18, 19], [12, 13, 14, 15]];
 const slots = [], about = [], lanes = [], pads = [], holds = [];
 function build() {
   for (let i = 0; i < 8; i++) { const b = el("button"); b.append(el("b", String(i + 1), { className: "big" }), el("span"), el("i")); b.onclick = () => slot(i); slots.push(b); $("slots").append(b); }
@@ -201,7 +203,7 @@ function build() {
     hand(p, { down: (f) => { if (finding) { f.no = true; found(ROOM, rows.some((r) => r.lane === ROOM && r.f === x) || !rows.some((r) => r.lane === ROOM && r.f === y) ? x : y); return; } send(["mark"], ["pg_touch", 10 + f.n, ROOM, x], ["pg_touch", 20 + f.n, ROOM, y]); to(f); say(`${soft(bigs[x][0])}: ${soft(bigs[x][1])} to ${bigs[x][2].toLowerCase()}.  ${soft(bigs[y][0])}: ${soft(bigs[y][1])} to ${bigs[y][2].toLowerCase()}`); }, move: (f) => { if (!f.no) to(f); }, up: (f) => { if (!f.no) send(["pg_off", 10 + f.n], ["pg_off", 20 + f.n]); } });
     pads.push(p); $("pads").append(p);
   });
-  SECS.forEach((s, k) => $("secs").append(el("button", s, { onclick: () => { section = k; stage(); } })));
+  SECS.forEach((s, k) => $("secs").append(el("button", s, { onclick: () => { section = k; call("note", "tab", s); stage(); } })));
   for (let k = 0; k < 8; k++) { const b = el("button", soft(kit.holds[k])); hand(b, { down: (f) => { if (found(KEYS, GROUP[k])) { f.no = true; return; } send(["mark"], ["pg_key", k, 1]); }, up: (f) => { if (!f.no) call("pg_key", k, 0); } }); holds.push(b); $("keys").append(b); }
   $("scene").onclick = sheet;
   $("stop").onclick = () => call("pg_do", O.STOP, 0, st[S.STOPPED] ? 0 : 1);
@@ -263,7 +265,7 @@ function stage() {
   write(); measure();
 }
 function view(open) {
-  $("roll").hidden = !open; $("play").hidden = open; $("head").hidden = open; put($("open"), open ? "Play" : "Open");
+  call("note", "loops", open ? "open" : "shut"); $("roll").hidden = !open; $("play").hidden = open; $("head").hidden = open; put($("open"), open ? "Play" : "Open");
   call("pg_set", HS.PIN, open ? 1 : 0);                    // (the loop you look at isn't sent away by the order)
   document.body.classList.toggle("open", open); if (!open) lit = -1;
   rowsNow(); write(); measure();
@@ -449,6 +451,7 @@ function sheet() {
   box.append(el("h3", "How it goes", { className: "big" }));
   for (const [b, t] of [["Rec", "goes round and round. A dial you haven't used yet gets its own layer. One that is there already is played over only while you touch it."], ["Your hand", "always wins. Let go, and the loop has it again."], ["Catch hands", "makes a new loop of what you just did, though you weren't recording. − and + set how many bars it takes."], ["Catch last", "keeps the round that has just gone by, Mutate's doing included."], ["Erase", "held, with a dial or a key held too, wipes what goes by."], ["Find", "and then a dial, a key or a sound: its row in the open loop."], ["Lift", "takes one row out into a loop that comes once when you tap it."], ["Loops", "stay with the scene they were made in, also when the page is closed."]]) { const p = el("p"); p.append(el("b", b + " "), t); box.append(p); }
   const end = el("p"); end.append(el("button", "Empty every loop", { className: "key", onclick: () => { if (kept.sets) kept.before = kept.sets; kept.sets = {}; store(); call("empty"); box.hidden = true; } })); end.firstChild.style.padding = "0 14px"; box.append(end);
+  box.append(log.part(el, (w) => { box.hidden = true; say(w); }));
   const a = el("p"); a.append(el("a", "All the toys", { href: "../../toys/" }), el("a", "TENEMENT", { href: "../tenement/" })); box.append(a);
   box.hidden = false; box.scrollTop = 0;
 }
@@ -483,12 +486,13 @@ async function begins() {
     const mod = await within(wasm);
     await within(ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`));
     if (fresh) { if (kept.sets) kept.before = kept.sets; delete kept.sets; delete kept.scene; delete kept.still; store(); fresh = false; }
-    node = new AudioWorkletNode(ac, "hands", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, sets: Object.fromEntries(Object.entries(kept.sets ?? {}).map(([s, b]) => [s, unb64(b)])), scene: kept.scene, still: !!kept.still } });
+    const from = { sets: Object.fromEntries(Object.entries(kept.sets ?? {}).map(([s, b]) => [s, unb64(b)])), scene: kept.scene, still: !!kept.still };
+    node = new AudioWorkletNode(ac, "hands", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, ...from } }); log.begins(from, ac.sampleRate);
     await new Promise((res, no) => {
       node.onprocessorerror = () => { quit(); halt("The sound broke. Tap to go on"); $("anew").hidden = false; no(new Error("the sound broke")); };
       setTimeout(no, 8000, new Error("no sound came"));
       woke.then(() => { awoke = true; if (heard) res(); }, no);
-      node.port.onmessage = ({ data: d }) => { told = performance.now(); took(d); if (d.st) { if (!document.hidden) write(); heard = true; if (awoke) res(); } };
+      node.port.onmessage = ({ data: d }) => { told = performance.now(); log.add(d); took(d); if (d.st) { if (!document.hidden) write(); heard = true; if (awoke) res(); } };
       node.connect(ac.destination);
     });
     ac.onstatechange = () => { if (ac?.state !== "running") halt("Go on"); };   // a call, or the phone stopped it

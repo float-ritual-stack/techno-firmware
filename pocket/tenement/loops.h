@@ -1,0 +1,124 @@
+/* SPDX-License-Identifier: MPL-2.0 */
+/* The looper (sketches/tenement/hands.h) as a page asks for it: pg_* functions, one set of them for TENEMENT's page (web.c) and HANDS' (page.c).
+ * Whoever includes this says what LOOPS_CORE is, how a function is exported (OUT), and has mine() and FLABEL. */
+#ifndef PH_LOOPS_H
+#define PH_LOOPS_H
+#define LC LOOPS_CORE
+enum { HEAD = 40, LOOP = 14, DIAL = 5, ROW = 14 };   /* the numbers of all of it; of a loop; of a dial of the sound in hand; of a layer or a press */
+static struct {
+    float st[HEAD + HD_LOOPS * LOOP + F_N * DIAL + HD_LAYERS];
+    int32_t row[(HD_LAYERS + HD_TAPS) * ROW];
+    int8_t line[HD_BARS * HD_PT];
+} lp;
+static const char *const LOOP_KEYS[HG_N] = { "KICK KEYS", "STUTTER", "LID DOWN", "WASH", "BONES", "THROW" };
+
+void OUT(pg_touch)(int id, int lane, int f) { hd_touch(&LC, id, lane, f); }
+void OUT(pg_move)(int id, float v) { hd_move(&LC, id, v); }
+void OUT(pg_off)(int id) { hd_lift_off(&LC, id); }
+void OUT(pg_key)(int k, int down) { hd_key(&LC, k, down); }
+void OUT(pg_pick)(int l) { hd_pick(&LC, l); }
+void OUT(pg_fire)(int l) { hd_fire(&LC, l); }
+void OUT(pg_bars)(int n) { hd_bars(&LC, n); }
+void OUT(pg_wipe)(int y, int a, int b) { hd_wipe(&LC, y, a, b); }
+void OUT(pg_draw)(int y, int from, int to, float a, float b) { hd_draw(&LC, y, from, to, a, b); }
+int OUT(pg_tap_add)(int y, int a, int b, int v) { return hd_tap_add(&LC, y, a, b, v); }
+void OUT(pg_tap_off)(int t) { hd_tap_off(&LC, t); }
+void OUT(pg_edit)(int y, int what, int v) { hd_edit(&LC, y, what, v); }
+void OUT(pg_set)(int what, int v) { hd_set_to(&LC, what, v); LC.hands.rev++; }
+int OUT(pg_copy)(void) { return hd_copy(&LC); }
+int OUT(pg_lift)(int y) { return hd_lift(&LC, y); }
+void OUT(pg_keep)(void) { hd_keep(&LC); }
+int OUT(pg_last)(void) { return hd_last(&LC); }
+int OUT(pg_grab)(int bars) { return hd_grab(&LC, bars); }
+
+/* what is kept: a scene's loops, as bytes. The page puts them back where pg_kept said they are, and says so */
+uint8_t *OUT(pg_kept)(void) { return (uint8_t *)hd_kept(&LC); }
+int OUT(pg_kept_n)(void) { return (int)sizeof(hd_set); }
+int OUT(pg_kept_at)(int what) { return what ? (int)__builtin_offsetof(hd_set, loop) : (int)__builtin_offsetof(hd_set, chain); }
+int OUT(pg_back)(int all) { int ok = hd_back(&LC, all); LC.hands.rev++; return ok; }
+int OUT(pg_scene)(void) { return LC.hand.name / TN_TAKES; }
+uint32_t OUT(pg_rev)(void) { return LC.hands.rev; }
+
+int OUT(pg_size)(int what)               /* 0 all the numbers, then how they are laid out */
+{
+    static const int16_t N[] = { sizeof lp.st / sizeof lp.st[0], HEAD, LOOP, HD_LOOPS, DIAL, F_N, HD_LAYERS, ROW, HD_PT };
+    return what >= 0 && what < (int)(sizeof N / sizeof N[0]) ? N[what] : 0;
+}
+static const char *loop_layer(int a)     /* what a layer moves */
+{
+    const hd_layer *y = &LC.hands.s.layer[a < 0 ? 0 : a >= HD_LAYERS ? HD_LAYERS - 1 : a];
+    const int f = hd_target(&LC, (int)(y - LC.hands.s.layer));
+    return y->lane == HD_KEY ? LOOP_KEYS[y->f < HG_N ? y->f : 0] : y->lane == HD_BIG ? TN_BIG[LC.hand.name / TN_TAKES][y->f & 3].name
+        : y->f >= K_PROPS ? FLABEL[y->f - K_PROPS] : f >= 0 ? tn_prop_of(K_CUT[tn_heard(&LC, y->lane)->cut].voice, f)->label : tn_prop_of(y->voice, y->f)->label;
+}
+
+float *OUT(pg_state)(void)
+{
+    const hd_state *h = &LC.hands;
+    const uint32_t step = LC.b.step ? LC.b.step - 1u : 0u;
+    float *s = lp.st;
+    int i, k, n;
+    s[0] = LC.stopped; s[1] = (float)(step & 63u); s[2] = LC.hand.name; s[3] = LC.land < 0 ? -1.0f : (float)(LC.land & 63);
+    s[4] = h->s.main; s[5] = h->s.cur; s[6] = h->queue; s[7] = h->rec; s[8] = h->erase; s[9] = h->s.chain; s[10] = h->s.rounds; s[11] = h->s.wait;
+    s[12] = LC.still; s[13] = h->full; s[14] = TN_HELD(&LC); s[15] = h->by_hand; s[16] = (float)(h->rev & 0xFFFFFu); s[17] = LC.picked; s[18] = LC.mute; s[19] = LC.b.bpm;
+    s[20] = 0.0f;                        /* how many bars back CATCH HANDS has something: 0 nothing */
+    for (n = 0, i = 0; i < HD_LOG && (uint32_t)i < h->log_n; i++) {
+        const uint32_t ago = h->now - h->log[(h->log_n - 1u - (uint32_t)i) % HD_LOG].at;
+        if (ago > HD_BARS * HD_PT) break;
+        n = (int)ago / HD_PT + 1;
+    }
+    s[20] = (float)n;
+    for (i = 0; i < 4; i++) { s[21 + i] = LC.p[i]; s[25 + i] = LC.dial[i]; }
+    for (i = 0; i < KL_N; i++) s[29 + i] = LC.b.lane[i].lit;
+    for (i = 0; i < 4; i++) {            /* how far hands and loops have each of the four */
+        s[35 + i] = 0.0f;
+        for (k = 0; k < HD_OUTS; k++) if (h->out[k].used && h->out[k].lane == HD_BIG && h->out[k].f == i) s[35 + i] = 100.0f * h->out[k].now;
+    }
+    for (s = lp.st + HEAD, i = 0; i < HD_LOOPS; i++, s += LOOP) {
+        const hd_loop *o = &h->s.loop[i];
+        const int all = hd_period(&LC, i);
+        const uint32_t been = step - h->play[i].begun;
+        s[0] = o->kind; s[1] = o->bars; s[2] = o->speed; s[3] = o->mutate; s[4] = o->often; s[5] = o->rest;
+        for (k = n = 0; k < HD_LAYERS; k++) n += h->s.layer[k].on && h->s.layer[k].loop == i;
+        s[6] = (float)n; s[7] = h->play[i].on; s[8] = h->play[i].fire; s[9] = (float)hd_sounds(&LC, i);
+        s[10] = (2.0f * (float)(been % (uint32_t)(all / 2)) + h->in) / (float)all;   /* how far round, 0..1 */
+        s[11] = (float)all; s[12] = (float)(been / (uint32_t)(all / 2) & 1023u); s[13] = 0.0f;
+    }
+    for (i = 0; i < F_N; i++, s += DIAL) {
+        int lo, hi;
+        tn_ends(mine(), i, &lo, &hi);
+        s[0] = (float)tn_field(mine(), i); s[1] = (float)lo; s[2] = (float)hi; s[3] = tn_field_live(&LC, i); s[4] = 0.0f;   /* and how far hands and loops have it, of its whole way */
+        for (k = 0; k < HD_OUTS; k++) if (h->out[k].used && h->out[k].lane == LC.picked && h->out[k].f == i) s[4] = h->out[k].now;
+    }
+    for (i = 0; i < HD_LAYERS; i++) s[i] = h->is[i];
+    return lp.st;
+}
+/* the rows of the open loop: its layers, 0 id lane f lock smooth rest amount shift asleep voice; then its presses, 1 id layer from length which */
+int32_t *OUT(pg_rows)(void) { return lp.row; }
+int OUT(pg_rows_n)(void)
+{
+    const hd_state *h = &LC.hands;
+    int i, a, n, k = 0;
+    int32_t *r = lp.row;
+    for (i = 0; i < HD_LAYERS; i++) {
+        const hd_layer *y = &h->s.layer[i];
+        if (!y->on || y->loop != h->s.cur) continue;
+        r[0] = 0; r[1] = i; r[2] = y->lane; r[3] = y->f; r[4] = y->lock; r[5] = y->smooth; r[6] = y->rest; r[7] = y->amount; r[8] = y->shift;
+        r[9] = hd_target(&LC, i) < 0; r[10] = hd_target(&LC, i);
+        r += ROW; k++;
+    }
+    for (i = 0; i < HD_TAPS; i++) {
+        const hd_tap *q = &h->s.tap[i];
+        if (!q->layer || h->s.layer[q->layer - 1].loop != h->s.cur || !hd_tap_at(&LC, i, &a, &n)) continue;
+        r[0] = 1; r[1] = i; r[2] = q->layer - 1; r[3] = a; r[4] = n; r[5] = q->v;
+        r += ROW; k++;
+    }
+    return k;
+}
+int8_t *OUT(pg_line)(int y)              /* a layer as it is written and edited, a number a point, -127..127 */
+{
+    int i;
+    for (i = 0; i < LC.hands.s.loop[LC.hands.s.cur].bars * HD_PT; i++) lp.line[i] = (int8_t)(127.0f * hd_line_at(&LC, y, i));
+    return lp.line;
+}
+#endif
