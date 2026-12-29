@@ -149,6 +149,7 @@ struct sk_core {
     float drown;
     float mix[KL_N], far[KL_N];          /* the mixer: how far each sound is turned up or down by it, dB; and how much further into the room, octaves of send */
     uint32_t mix_bar;                    /* the last bar it looked at */
+    float hush;                          /* bars since a hand was on the one in front, from 8 down: how far the rest makes way for it */
     uint8_t lead, stay, quick, led[KL_N];   /* who is in front, + 1, or 0: nobody; for so many bars yet; a hand has just put it there; bars since each was */
     uint8_t dry;                         /* bars that tones have played with no low sound under them */
     p_rng dice;

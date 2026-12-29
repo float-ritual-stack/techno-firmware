@@ -16,7 +16,7 @@ typedef struct {                         /* how it is read */
     float trim;                          /* 0..1: this much of it is gone, the least of it first */
     uint32_t add, cut;                   /* bit i: a hit by hand, or one taken out, at place i of the loop */
 } k_how;
-typedef struct { char c; uint8_t at; int8_t note; uint8_t hold; uint32_t lap; } k_read_t;   /* c '.': nothing. hold: 16ths */
+typedef struct { char c; uint8_t at; int8_t note; uint8_t hold; uint32_t lap; float part; } k_read_t;   /* c '.': nothing. hold: 16ths. part: 0..1, of the one that THIN takes next */
 
 static const k_phrase K_PHRASE[] = {
     { "FOUR", "X...x...x...x...", KL_FLOOR, 1, { 0 } },
@@ -105,6 +105,7 @@ static inline void k_read(const k_phrase *p, const k_how *h, uint32_t n, k_read_
     o->at = (uint8_t)i;
     o->note = 0;
     o->hold = 0;
+    o->part = 1.0f;
     o->c = c = k_written(p, len, h, i);
     if (!k_is_hit(c)) {
         o->c = '.';
@@ -124,6 +125,8 @@ static inline void k_read(const k_phrase *p, const k_how *h, uint32_t n, k_read_
         o->c = '.';
         return;
     }
+    w = (float)hits * (1.0f - h->trim) - (float)over;
+    o->part = w < 1.0f ? w : 1.0f;       /* (it goes quieter before it goes: a dial with no steps in it) */
     o->note = p->note[(o->lap * (uint32_t)hits + (uint32_t)before) % p->nn];
     for (o->hold = 1; i + o->hold < loop && k_written(p, len, h, i + o->hold) == '-'; o->hold++)
         ;

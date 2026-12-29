@@ -67,6 +67,8 @@ struct k_band {
     void (*more)(k_band *b, const k_env *e);   /* or 0: what a toy hangs under the floor. It adds to ml and mr, and has the floor drowned in e->wet */
     void *of;                            /* whose it is, for more() */
     const float (*bar)[16];              /* or 0: k_env's */
+    float say, tell;                     /* how much goes into the echo and into the room, times what the lanes send; say 0: as they send it */
+    uint8_t fades;                       /* a hit that THIN takes goes quieter first */
 };
 
 /* by name, so that a toy reads like a list and survives a new line in the tables. -1: no such thing */
@@ -166,6 +168,7 @@ static inline void k_band_tick(k_band *b)
                 if (o.c != '.') {
                     k_hit h = { o.c == 'X' ? 1.15f : o.c == 'o' ? 0.5f : 1.0f, 43.6535f * k_semis(n ? (float)o.note + b->key : 0.0f),
                                 (float)o.hold * len + 300.0f, (uint8_t)(read & 15u), o.c == '~', o.c == 'X', l->hits++ };
+                    if (b->fades) h.vel *= o.part;
                     k_lane_strike(b, l, v, &e, &h, n);
                 }
             }
@@ -181,7 +184,7 @@ static inline void k_band_tick(k_band *b)
                     dw = (k_shape_tick(&l->env) - w) * (1.0f / (float)K_TICK);
                     for (i = 0; i < K_TICK; i++) { w += dw; tl[i] *= w; tr[i] *= w; if (hiss) b->hin[i] *= w; }   /* (hin: only by the lane that put it there) */
                 }
-                if (hiss) for (i = 0; i < K_TICK; i++) b->hin[i] *= g;
+                if (hiss) for (i = 0; i < K_TICK; i++) { b->hin[i] *= g; if (b->fades) ein[i] += 0.2f * send * b->hin[i]; }
                 if (!n && b->ghost) for (i = 0; i < K_TICK; i++) b->under[i] = 0.5f * (tl[i] + tr[i]) * l->gain * l->amp;
                 for (i = 0; i < K_TICK; i++) {
                     tl[i] *= g; tr[i] *= g;
@@ -207,6 +210,7 @@ static inline void k_band_tick(k_band *b)
     }
     b->duck *= 0.9949f;
     b->step += (uint32_t)hit;
+    if (b->say > 0.0f) for (i = 0; i < K_TICK; i++) { ein[i] *= b->say; rin[i] *= b->tell; }
     k_space_run(&b->space, ein, rin, ml, mr, 0.5f * b->room, 0.9f * b->room, K_TICK);
     if (b->lid > 0.0f) {                 /* (the floor is in the middle, the same in both) */
         p_svf_set(&b->lid_k, b->lid, b->lid_q);
