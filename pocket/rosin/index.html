@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>ROSIN</title>
+<meta name="claude:search" content="ROSIN, a groove machine with a crank: turn it with a finger and it runs, let go and it coasts down to a crawl">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#140d0a">
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<style>
+@font-face { font-family: Rosin; font-weight: 600; src: url(fonts/BarlowSemiCondensed-600.woff2) format("woff2"); }
+@font-face { font-family: Rosin; font-weight: 700; src: url(fonts/BarlowSemiCondensed-700.woff2) format("woff2"); }
+:root { --ground: #140d0a; --pale: #faecd0; --sand: #bca07e; --rim: #4a3524; --faint: #281c13; --rosin: #e28e28; --lift: #1d140e; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; background: var(--ground); color: var(--pale); overflow: hidden; overscroll-behavior: none; }
+body { font: 600 16px/1.3 Rosin, "Arial Narrow", sans-serif; display: flex; flex-direction: column; height: 100dvh; user-select: none; -webkit-user-select: none; touch-action: manipulation;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; -webkit-touch-callout: none; }
+button:focus-visible, input:focus-visible, a:focus-visible { outline: 2px solid var(--pale); outline-offset: 2px; }
+header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 12px 16px 0; position: relative; z-index: 2; }
+#speed { font-size: 34px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+#speed small { font-size: 15px; color: var(--sand); margin-left: 5px; }
+#says { color: var(--sand); margin-top: 5px; min-height: 1.3em; }
+.top { display: flex; gap: 8px; flex: none; }
+.top a { display: flex; align-items: center; height: 44px; padding: 0 8px; color: inherit; text-decoration: none; white-space: nowrap; }
+.top button, #under button { border: 1px solid var(--rim); border-radius: 4px; }
+.top button { min-width: 62px; height: 44px; padding: 0 10px; }
+main { position: relative; flex: 1; min-height: 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; cursor: grab; }
+#under { padding: 8px 16px 14px; display: grid; gap: 8px; position: relative; z-index: 2; }
+#under > div { display: grid; gap: 8px; grid-auto-flow: column; grid-auto-columns: 1fr; }
+#lanes button { height: 50px; position: relative; overflow: hidden; }
+#lanes button::after { content: ""; position: absolute; inset: auto 0 0 0; height: 4px; background: var(--rosin); opacity: var(--lit, .25); }
+#lanes .out { color: var(--sand); border-style: dashed; text-decoration: line-through; }
+#lanes .out::after { opacity: 0; }
+#skins { gap: 4px !important; }
+#skins button { height: 44px; font-size: 14px; color: var(--sand); border-color: transparent; min-width: 0; }
+#skins .on { color: var(--ground); background: var(--rosin); }
+#hands button { height: 54px; }
+#hands #full { background: var(--rosin); border-color: var(--rosin); color: var(--ground); font-size: 19px; font-weight: 700; }
+#hands #full.down, .top .on { background: var(--pale); border-color: var(--pale); color: var(--ground); }
+#panel { position: absolute; inset: 0; z-index: 3; overflow: auto; overscroll-behavior: contain; background: var(--lift); padding: 4px 24px 24px; }
+#panel h2 { font-size: 20px; margin: 20px 0 2px; }
+#panel label { display: block; padding: 8px 0 0; }
+#panel label span { display: flex; justify-content: space-between; gap: 12px; }
+#panel output { color: var(--sand); font-variant-numeric: tabular-nums; }
+#panel small { display: block; font-size: 14px; color: var(--sand); }
+#panel p { margin: 2px 0 8px; color: var(--sand); }
+.slide { position: relative; }
+.slide i { position: absolute; top: 9px; width: 2px; height: 26px; margin-left: -1px; background: var(--pale); pointer-events: none; }
+input[type=range] { appearance: none; -webkit-appearance: none; width: 100%; height: 44px; margin: 0; background: linear-gradient(var(--rim), var(--rim)) center / 100% 4px no-repeat; touch-action: pan-y; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: var(--rosin); border: 0; }
+input[type=range]::-moz-range-thumb { width: 26px; height: 26px; border: 0; border-radius: 50%; background: var(--rosin); }
+#pins { display: grid; grid-template-columns: repeat(8, 1fr); gap: 6px; }
+#pins button { height: 56px; border: 1px solid var(--rim); border-radius: 4px; display: flex; align-items: flex-end; justify-content: center; padding-bottom: 6px; }
+#pins button:nth-child(4n+1) { border-color: var(--sand); }
+#pins b { width: 8px; background: var(--rosin); height: calc(2px + var(--w) * 10px); }
+#start { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; text-align: center; padding: 24px; background: rgba(20, 13, 10, .74); }
+#start strong { font-size: 76px; line-height: 1; font-weight: 700; }
+#start span { font-size: 19px; max-width: 17em; text-wrap: balance; }
+#start em { font-style: normal; margin-top: 14px; padding: 14px 30px; background: var(--rosin); color: var(--ground); border-radius: 4px; font-size: 20px; font-weight: 700; }
+[hidden] { display: none !important; }
+@media (orientation: landscape) and (max-height: 560px) {
+  body { display: grid; grid-template-columns: 1fr 340px; grid-template-rows: auto 1fr; }
+  header { grid-column: 2; grid-row: 1; flex-wrap: wrap; } main { grid-column: 1; grid-row: 1 / 3; } #under { grid-column: 2; grid-row: 2; align-content: end; }
+  #speed { font-size: 26px; } #lanes button, #hands button { height: 46px; } #hands button, #hands #full { font-size: 15px; white-space: nowrap; padding: 0 2px; } #skins button { font-size: 12px; padding: 0; } #start strong { font-size: 52px; }
+}
+@media (min-width: 900px) and (min-height: 561px) { #under { width: 560px; margin: 0 auto; } #panel { padding-inline: calc(50% - 280px); } }
+</style>
+</head>
+<body>
+<header>
+  <div><div id="speed">63<small>BPM</small></div><div id="says" role="status"></div></div>
+  <div class="top"><a href="../../sketch/rosin/" aria-label="The FM-1 version">FM-1 &rsaquo;</a><button id="sound" aria-expanded="false" aria-controls="panel">Sound</button><button id="stop">Stop</button></div>
+</header>
+<main>
+  <canvas id="c" role="img" aria-label="A heavy wheel with a crank under two strings. Turn it clockwise with a finger to crank it; hold it still to slow it down."></canvas>
+  <div id="panel" hidden></div>
+  <button id="start"><strong>ROSIN</strong><span>A heavy wheel in a cellar, and you are the motor. Turn the crank and it runs. Let go and it coasts down to a crawl.</span><em>Start</em></button>
+</main>
+<div id="under">
+  <div id="lanes"></div>
+  <div id="skins"></div>
+  <div id="hands"><button id="full">Hold: flat out</button><button id="home">This is home</button><button id="fresh">Fresh</button></div>
+</div>
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id), BUILD = "{{BUILD}}";
+const DO = { PUSH: 0, PIN: 1, BRAKE: 2, STOP: 3, MUTE: 4, WEIGHT: 6 };      // core.h's orders
+const S = { PH: 0, E: 2, SP: 3, JERK: 4, BPM: 5, RUN: 6, RATE: 7, ALONE: 8, NUDGES: 9, LOUD: 10, STOPPED: 11, MUTE: 12, SKIN: 13, PINNED: 14, BRAKE: 15, SECOND: 16, BAD: 17, CLIPS: 18, LANE: 20, BARK: 24, RIM: 56, DIAL: 72 };   // web.c's ph_state
+const LURCH = 2, HOLD = 0, SOMEONE = 11, HEAVY = 8, PER_TURN = 16;          // dials; and how many clicks of the crank a turn of the finger is
+const LANES = ["Kick", "Strings", "Rattle", "Pipe"];
+let ac, node, st, own, N = 36, told = 0, playing = false, starting = false, mute = 0, keepTimer = 0, said = "", saidAt = -9e9;
+const kept = (() => { try { return JSON.parse(localStorage.getItem("rosin-pocket")) || {}; } catch { return {}; } })();
+const b64 = (u) => btoa(String.fromCharCode(...u)), bytes = (s) => { try { return s ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) : null; } catch { return null; } };
+const call = (...m) => node?.port.postMessage([m]);
+const say = (s) => { said = s; saidAt = performance.now(); };
+const later = () => { clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
+
+/* ---- what is on the page */
+const el = (tag, text, more) => Object.assign(document.createElement(tag), { textContent: text ?? "" }, more);
+const text = (...a) => { const p = own.ph_text(...a), b = new Uint8Array(own.memory.buffer); let s = ""; for (let i = p; b[i]; i++) s += String.fromCharCode(b[i]); return s; };
+const sentence = (s) => s.replace(/\.\s+THE WHITE KEYS.*/, "").toLowerCase().replace(/(^|\.\s+)([a-z])/g, (_, a, b) => a + b.toUpperCase());
+LANES.forEach((name, k) => { const b = el("button", name); b.onclick = () => { if (!node) return; mute ^= 1 << k; call("ph_do", DO.MUTE, mute, 0); later(); }; $("lanes").append(b); });
+const rows = [];
+function build() {
+  for (let k = 0; k < 5; k++) { const b = el("button", sentence(text(3, k))); b.onclick = () => { call("ph_wear", k); later(); }; $("skins").append(b); }
+  const p = $("panel"), seen = new Set();
+  p.append(el("h2", "Where it rattles"), el("p", "The pins round the rim, from the kick's first. A long one rattles even at a crawl, a short one only when it runs."));
+  const pins = el("div", "", { id: "pins" });
+  for (let i = 0; i < 16; i++) { const b = el("button"); b.append(el("b")); b.onclick = () => { if (!st) return; const w = (st[S.RIM + i] + 4) % 5; st[S.RIM + i] = w; call("ph_do", DO.WEIGHT, i, w); later(); }; pins.append(b); }
+  p.append(pins);
+  for (let g = 0; g < own.ph_pages(); g++) {
+    const ids = [0, 1, 2, 3].map((k) => own.ph_page(g, k)).filter((id) => id >= 0 && !seen.has(id));
+    if (!ids.length) continue;
+    p.append(el("h2", sentence(text(4, g))));
+    for (const id of ids) {
+      seen.add(id);
+      const l = el("label"), head = el("span", sentence(text(0, id, 0))), o = el("output"), s = el("div", "", { className: "slide" }), r = el("input", "", { type: "range", min: own.ph_lo(id), max: own.ph_hi(id), step: 1 }), drift = el("i", "", { hidden: true });
+      head.append(o); s.append(r, drift); l.append(head, el("small", sentence(text(2, id, 0))), s); p.append(l);
+      r.oninput = () => { call("ph_dial", id, +r.value); o.value = text(1, id, +r.value); row.hand = performance.now(); later(); };
+      const row = { id, r, o, drift, hand: -9e9, was: NaN }; rows.push(row);
+    }
+  }
+}
+function paint() {                                                          // the words and buttons, when the sound has told something new
+  const now = performance.now(), touching = [...fingers.values()].some((f) => f.crank);
+  mute = st[S.MUTE];
+  [...$("lanes").children].forEach((b, k) => { const out = mute >> k & 1, a = st[S.LANE + k]; b.classList.toggle("out", !!out); b.ariaPressed = !out; b.style.setProperty("--lit", k === 1 ? Math.min(1, .2 + 5 * st[S.LOUD]).toFixed(2) : a < 0 ? .2 : Math.max(.2, 1 - a / 350).toFixed(2)); });
+  [...$("skins").children].forEach((b, k) => { b.classList.toggle("on", k === st[S.SKIN]); b.ariaPressed = k === st[S.SKIN]; });
+  $("speed").firstChild.textContent = Math.round(st[S.BPM] * st[S.RUN]);
+  $("stop").textContent = st[S.STOPPED] ? "Go" : "Stop";
+  const n = st[S.ALONE];
+  $("says").textContent = !playing ? "" : now - saidAt < 2600 ? said : st[S.STOPPED] ? "Stopped" : st[S.PINNED] ? "Flat out" : st[S.BRAKE] ? "A hand on the rim" : touching ? "You are cranking" : st[S.NUDGES] > 0 ? "Somebody is at the crank" :
+    st[S.DIAL + HOLD] ? "Kept turning" : st[S.DIAL + SOMEONE] && n > 0 && n <= 4 && st[S.E] < .35 ? `Somebody is coming: ${n} ${n === 1 ? "turn" : "turns"}` : st[S.SP] > .06 ? "Coasting" : "Crawling. Turn the crank";
+  if ($("panel").hidden) return;
+  [...$("pins").children].forEach((b, i) => { const w = st[S.RIM + i]; b.style.setProperty("--w", w); b.ariaLabel = `Place ${i + 1} of 16: ${["never", "only flat out", "when cranked", "easily", "always"][w]}`; });
+  for (const q of rows) {
+    const v = st[S.DIAL + q.id], lean = st[S.DIAL + N + q.id], lo = +q.r.min, hi = +q.r.max;
+    if (now - q.hand > 400 && v !== q.was) { q.was = v; q.r.value = v; q.o.value = text(1, q.id, v); }
+    q.drift.hidden = Math.abs(lean) < .01 * (hi - lo);
+    if (!q.drift.hidden) q.drift.style.left = `calc(13px + (100% - 26px) * ${Math.min(1, Math.max(0, (v + lean - lo) / (hi - lo))).toFixed(3)})`;
+  }
+}
+function panel(on) { $("panel").hidden = !on; $("sound").classList.toggle("on", on); $("sound").ariaExpanded = on; if (on && st) paint(); }
+$("sound").onclick = () => panel($("panel").hidden);
+$("stop").onclick = () => { if (!playing) start(); else call("ph_do", DO.STOP, st[S.STOPPED] ? 0 : 1, 0); };
+$("home").onclick = () => { if (!node) return; call("ph_home"); say("This is home now. It drifts on from here"); later(); };
+$("fresh").onclick = () => { if (!node) return; call("ph_fresh"); say("All of it as it came"); later(); };
+
+/* ---- hands. A finger that goes round turns the crank; one that rests on the wheel holds it back; two or more push together */
+const fingers = new Map(), cv = $("c"), full = $("full");
+let W = 0, H = 0, px = 1, cx = 0, cy = 0, R = 0, phase = 0, handle = null, owed = 0, brake = false, spun = -9e9;
+const where = (e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
+const wrap = (a) => a - Math.round(a);                                      // turns
+const turnOf = (x, y) => Math.atan2(x - cx, cy - y) / (2 * Math.PI);
+const setBrake = (on) => { if (on !== brake) { brake = on; call("ph_do", DO.BRAKE, +on, 0); } };
+const push = (n) => { owed += n; const k = Math.trunc(owed); if (k) { owed -= k; call("ph_do", DO.PUSH, Math.max(-12, Math.min(12, k)), 0); } };
+cv.onpointerdown = (e) => {
+  if (!playing) return;
+  const [x, y] = where(e);
+  try { cv.setPointerCapture(e.pointerId); } catch { /* it is gone already */ }
+  fingers.set(e.pointerId, { crank: true, a: turnOf(x, y), at: performance.now(), moved: performance.now(), near: Math.hypot(x - cx, y - cy) < R * .16 });
+};
+cv.onpointermove = (e) => {
+  const f = fingers.get(e.pointerId);
+  if (!f?.crank) return;
+  const [x, y] = where(e), a = turnOf(x, y), d = wrap(a - f.a);
+  if (Math.hypot(x - cx, y - cy) < R * .16) { f.near = true; return; }      // over the axle a hair is half a turn
+  if (f.near) { f.near = false; f.a = a; return; }
+  if (Math.abs(d) < .004) return;
+  f.a = a; f.moved = performance.now(); spun = f.moved; handle = a;
+  setBrake(false);
+  push(d * PER_TURN);
+};
+const lift = (id) => { const f = fingers.get(id); if (!f) return; fingers.delete(id); if (f.full && ![...fingers.values()].some((q) => q.full)) { full.classList.remove("down"); call("ph_do", DO.PIN, 0, 0); } if (![...fingers.values()].some((q) => q.crank)) { setBrake(false); owed = 0; } };
+const letGo = () => { for (const id of [...fingers.keys()]) lift(id); };
+const pin = (id) => { if (!playing || fingers.has(id)) return; fingers.set(id, { full: true }); full.classList.add("down"); call("ph_do", DO.PIN, 1, 0); };
+full.onpointerdown = (e) => { try { full.setPointerCapture(e.pointerId); } catch { /* gone */ } pin(e.pointerId); };
+for (const t of [cv, full]) { t.oncontextmenu = (e) => e.preventDefault(); t.onlostpointercapture = (e) => lift(e.pointerId); }
+addEventListener("pointerup", (e) => lift(e.pointerId));
+addEventListener("pointercancel", (e) => lift(e.pointerId));
+addEventListener("touchend", (e) => { if (!e.touches.length) for (const id of [...fingers.keys()]) if (typeof id === "number") lift(id); });   // a finger the browser forgot to report
+addEventListener("blur", letGo);
+cv.addEventListener("wheel", (e) => { e.preventDefault(); if (playing) { spun = performance.now(); push(Math.max(-3, Math.min(3, e.deltaY / 40))); } }, { passive: false });
+addEventListener("keydown", (e) => {
+  if (e.metaKey || e.ctrlKey || e.altKey || /INPUT|BUTTON/.test(e.target.tagName) && e.target !== full) return;
+  if (e.code === "Space" && playing) { e.preventDefault(); if (!e.repeat) pin("space"); }
+  if (e.key === "ArrowRight" || e.key === "ArrowUp") { spun = performance.now(); push(1); }
+  if (e.key === "ArrowLeft" || e.key === "ArrowDown") push(-1);
+});
+addEventListener("keyup", (e) => { if (e.code === "Space") lift("space"); });
+setInterval(() => {                                                         // a hand that rests on it
+  const c = [...fingers.values()].filter((f) => f.crank);
+  if (c.length && !brake && c.every((f) => performance.now() - f.moved > 380)) setBrake(true);
+}, 60);
+
+/* ---- the picture: the wheel as it sounds */
+const g = cv.getContext("2d"), still = matchMedia("(prefers-reduced-motion: reduce)");
+new ResizeObserver(() => { px = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * px; cv.height = H * px; }).observe(cv);
+const mix = (a, b, t) => { t = Math.min(1, Math.max(0, t)); return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(",")})`; };
+const COLD = [74, 53, 36], HOT = [226, 142, 40], LIT = [255, 236, 190], WOOD = [38, 23, 15], WARM = [78, 42, 16], PALE = "#faecd0", TAU = 2 * Math.PI;
+const sparks = [];
+let then = 0, sagged = 0, lastDog = 1e9, thump = 0, swing = [0, 0];
+const ago = (i, dt) => { if (st[i] >= 0) st[i] += dt * 1000; return st[i] < 0 ? 1e9 : st[i]; };
+function draw(t) {
+  requestAnimationFrame(draw);
+  const dt = Math.min(.1, (t - then) / 1000); then = t;
+  if (!st || !W || document.hidden) return;
+  const sp = st[S.SP], turns = st[S.BPM] / 240 * st[S.RATE] * st[S.RUN];
+  phase += turns * dt + wrap(st[S.PH] - phase) * Math.min(1, dt * 9);       // the sound's own wheel, seen between two of its messages
+  st[S.PH] += turns * dt;
+  const kick = Math.max(0, 1 - ago(S.LANE, dt) / 260), dogAge = ago(S.LANE + 2, dt), dog = Math.max(0, 1 - dogAge / 220), pipe = Math.max(0, 1 - ago(S.LANE + 3, dt) / 1100);
+  const kOut = mute & 1, sOut = mute & 2, dOut = mute & 4, head = Math.min(96, H * .2);
+  R = Math.min(W * .39, (H - head) * .42);
+  const off = .16 * R * st[S.DIAL + LURCH] / 100, hv = (phase - st[S.DIAL + HEAVY] / 16) * TAU;
+  thump += (kick * kick * 4 - thump) * Math.min(1, dt * 40);
+  const ax = W / 2, ay = head + (H - head) * .5 + 4 + (still.matches ? 0 : thump);
+  cx = ax; cy = ay;
+  const wx = ax + off * Math.sin(hv), wy = ay - off * Math.cos(hv);         // its middle, which is not where the axle is
+  g.setTransform(px, 0, 0, px, 0, 0);
+  g.clearRect(0, 0, W, H);
+  const glow = g.createRadialGradient(ax, ay, R * .3, ax, ay, R * 1.9);     // what light there is comes from the wheel
+  glow.addColorStop(0, `rgba(226,142,40,${.05 + .2 * sp + .1 * kick})`); glow.addColorStop(1, "rgba(226,142,40,0)");
+  g.fillStyle = glow; g.fillRect(0, 0, W, H);
+  g.fillStyle = mix(WOOD, HOT, pipe * pipe * .9); g.fillRect(W - 19, 0, 7, H);   // the pipe down the wall
+  g.fillStyle = "rgba(20,13,10,.7)"; for (let y = 40; y < H; y += 150) g.fillRect(W - 22, y, 13, 3);
+  g.save(); g.translate(wx, wy);
+  g.fillStyle = mix(COLD, HOT, .15 + .85 * sp); g.beginPath(); g.arc(0, 0, R, 0, TAU); g.fill();
+  g.fillStyle = mix(WOOD, WARM, .8 * sp + .4 * kick); g.beginPath(); g.arc(0, 0, R - 7 - 3 * sp, 0, TAU); g.fill();
+  g.strokeStyle = "rgba(20,13,10,.45)"; g.lineWidth = 1.5; for (const k of [.36, .52, .71, .86]) { g.beginPath(); g.arc(0, 0, R * k, 0, TAU); g.stroke(); }
+  const blur = still.matches ? 0 : Math.min(6, Math.round(turns * 9));      // the spokes, and where they just were
+  for (let i = 0; i < 5; i++) for (let j = blur; j >= 0; j--) {
+    const a = (phase + i / 5 - j * .012 * (1 + sp)) * TAU;
+    g.strokeStyle = j ? `rgba(226,142,40,${.13 * (1 - j / (blur + 1))})` : mix(COLD, HOT, .25 + .5 * sp);
+    g.lineWidth = j ? 7 : 5; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.sin(a) * (R - 10), -Math.cos(a) * (R - 10)); g.stroke();
+  }
+  g.lineCap = "round";
+  for (let i = 0; i < 16; i++) {                                            // the pins, each as long as it is easily set off
+    const a = (phase - i / 16) * TAU, sn = Math.sin(a), cs = Math.cos(a), w = st[S.RIM + i];
+    const lit = Math.max(0, 1 - ago(S.BARK + 2 * i, dt) / 320, 1 - ago(S.BARK + 2 * i + 1, dt) / 200);
+    if (w) { const len = 3 + R * .035 * w + 9 * lit; g.strokeStyle = dOut ? "#4a3524" : mix(COLD, LIT, .4 + .6 * lit); g.lineWidth = 4 + 2 * lit; g.beginPath(); g.moveTo(sn * R, -cs * R); g.lineTo(sn * (R + len), -cs * (R + len)); g.stroke(); }
+    if (!(i & 3)) { g.fillStyle = kOut ? "#4a3524" : PALE; g.beginPath(); g.arc(sn * (R - 19), -cs * (R - 19), 4.5, 0, TAU); g.fill(); }
+  }
+  g.restore();
+  g.fillStyle = kOut ? "#4a3524" : mix(COLD, LIT, .22 + .78 * kick); g.beginPath(); g.arc(ax, ay, R * (.19 + .17 * kick * kick), 0, TAU); g.fill();
+  const held = [...fingers.values()].find((f) => f.crank), arm = held || t - spun < 160 ? handle ?? phase : null;   // the crank goes with a finger, and when that lets go the wheel takes it along
+  swing[0] += wrap((arm ?? phase) - swing[0]) * Math.min(1, dt * (arm === null ? 7 : 30)) + (arm === null ? turns * dt : 0);
+  const a = swing[0] * TAU, hx = ax + Math.sin(a) * R * .64, hy = ay - Math.cos(a) * R * .64, big = Math.max(17, R * .13) * (held ? 1.18 : 1);
+  g.strokeStyle = mix(HOT, LIT, .35); g.lineWidth = Math.max(9, R * .07); g.beginPath(); g.moveTo(ax, ay); g.lineTo(hx, hy); g.stroke();
+  g.fillStyle = mix(HOT, LIT, held ? .8 : st[S.JERK]); g.beginPath(); g.arc(hx, hy, big, 0, TAU); g.fill();
+  g.strokeStyle = "rgba(20,13,10,.55)"; g.lineWidth = 2; g.beginPath(); g.arc(hx, hy, big * .55, 0, TAU); g.stroke();
+  g.fillStyle = "#140d0a"; g.beginPath(); g.arc(ax, ay, R * .06, 0, TAU); g.fill();
+  const top = wy - R - 7;                                                   // the two strings on its rim: they swing as loud as they are
+  g.lineJoin = "round";
+  for (let j = 0; j < 2; j++) {
+    const amp = sOut ? 0 : Math.min(17, 2.5 + 95 * st[S.LOUD]) * (j ? .8 : 1), base = top - 4 - 12 * j - 8 * dog, k = j ? .026 + st[S.SECOND] * .0011 : .021, f = t * (j ? .067 : .049);
+    g.strokeStyle = sOut ? "#4a3524" : j ? "#bca07e" : PALE; g.lineWidth = j ? 1.6 : 2.6; g.beginPath();
+    for (let x = 0; x <= W; x += 4) { const far = Math.abs(x - wx) / (W / 2), y = base + 20 * far * far + (still.matches ? .4 : 1) * amp * Math.sin(x * k + f) * Math.max(0, 1.12 - far); x ? g.lineTo(x, y) : g.moveTo(x, y); }
+    g.stroke();
+  }
+  if (dogAge < lastDog - 5 && !dOut && !still.matches) for (let i = 0; i < 9 + 14 * sp; i++) { const v = 90 + 260 * Math.random() * (.4 + sp), q = (Math.random() - .35) * 1.7; sparks.push([wx, top, Math.sin(q) * v, -Math.cos(q) * v * .55, .35 + .5 * Math.random(), 0]); }
+  lastDog = dogAge;
+  for (let i = sparks.length - 1; i >= 0; i--) { const q = sparks[i], x = q[0], y = q[1]; q[5] += dt; if (q[5] > q[4]) { sparks.splice(i, 1); continue; } q[3] += 620 * dt; q[0] += q[2] * dt; q[1] += q[3] * dt; g.strokeStyle = mix(LIT, HOT, q[5] / q[4]); g.globalAlpha = 1 - q[5] / q[4]; g.lineWidth = 2; g.beginPath(); g.moveTo(x, y); g.lineTo(q[0], q[1]); g.stroke(); g.globalAlpha = 1; }
+}
+requestAnimationFrame(draw);
+
+/* ---- its sound */
+const wasm = fetch(`app.wasm?b=${BUILD}`).then((r) => { if (!r.ok) throw new Error("app.wasm " + r.status); return r.arrayBuffer(); }).then((b) => WebAssembly.compile(b));
+wasm.then((mod) => {                                                        // the page's own copy, silent: the words, and the picture before it plays
+  const stub = new Proxy({}, { get: () => () => 0 }), ex = own = new WebAssembly.Instance(mod, { wasi_snapshot_preview1: stub, env: stub }).exports, had = bytes(kept.store);
+  if (ex._initialize) ex._initialize();
+  if (had) { new Uint8Array(ex.memory.buffer, ex.web_store(0), had.length).set(had); ex.web_store_set_len(0, had.length); }
+  ex.web_boot(); N = ex.ph_dials(); build();
+  let was = 0;
+  (function early(t) { if (playing) return; if (t - was > 30) { const n = Math.min(12, Math.round((t - was) * 44.1 / 128)); was = t; for (let k = 0; k < n; k++) ex.web_render(128); st = new Float32Array(ex.memory.buffer, ex.ph_state(), ex.ph_state_n()).slice(); paint(); } requestAnimationFrame(early); })(0);
+}).catch((e) => { console.error(e); $("start").querySelector("span").textContent = "It didn't load. Check the connection and open it again."; });
+const awake = async () => { try { await navigator.wakeLock?.request("screen"); } catch { /* the phone would rather sleep */ } };
+const quit = () => { const a = ac; ac = undefined; if (node) node.port.onmessage = node.onprocessorerror = null; node = undefined; if (a) { a.onstatechange = null; a.close().catch(() => {}); } };
+let shown = 0;
+async function start() { if (starting) return; starting = true; try { await begins(); } finally { starting = false; } }
+async function begins() {
+  if (ac) {                                                                 // it stood still: on it goes. Or, when the phone won't have that, another one from what was kept
+    const from = performance.now();
+    ac.resume().catch(() => {});
+    while (performance.now() - from < 1000) { await new Promise((r) => setTimeout(r, 50)); if (told > from) { up(); return; } }
+    quit();
+  }
+  if (navigator.audioSession) try { navigator.audioSession.type = "playback"; } catch { /* an older Safari */ }   // heard with the ringer off
+  const em = $("start").querySelector("em");
+  em.textContent = "Starting";
+  ac = new AudioContext({ sampleRate: 44100, latencyHint: "interactive" });
+  const woke = ac.resume();                                                 // within the tap
+  let heard = false, awoke = false;
+  try {
+    const late = new Promise((_, no) => setTimeout(no, 15000, new Error("it didn't load"))), within = (p) => Promise.race([p, late]);
+    late.catch(() => {});
+    const mod = await within(wasm);
+    await within(ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`));
+    node = new AudioWorkletNode(ac, "pocket", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, store: bytes(kept.store) } });
+    await new Promise((res, no) => {
+      node.onprocessorerror = () => { quit(); halt("The sound broke. Tap to go on"); no(new Error("the sound broke")); };
+      setTimeout(no, 8000, new Error("no sound came"));
+      woke.then(() => { awoke = true; if (heard) res(); }, no);
+      node.port.onmessage = ({ data: d }) => {
+        told = performance.now();
+        if (d.store) { kept.store = b64(d.store); try { localStorage.setItem("rosin-pocket", JSON.stringify(kept)); } catch { /* a page that may not keep anything */ } }
+        if (d.st) { st = d.st; if (!document.hidden) paint(); }
+        heard = true; if (awoke) res();
+      };
+      node.connect(ac.destination);
+    });
+    ac.onstatechange = () => { if (ac?.state !== "running") halt("Go on"); };   // a call, or the phone stopped it
+    up();
+  } catch (e) { console.error(e); quit(); em.textContent = "It didn't start. Tap to try again"; }
+}
+function halt(words) { if (!playing) return; letGo(); playing = false; $("start").hidden = false; $("start").querySelector("em").textContent = words; $("start").querySelector("span").textContent = "It's all as you left it."; }
+setInterval(() => { if (playing && !document.hidden && performance.now() - told > 2500 && performance.now() - shown > 2500) halt("The sound stopped. Tap to go on"); }, 500);
+document.addEventListener("visibilitychange", () => { shown = performance.now(); if (document.hidden) letGo(); else if (playing) awake(); });
+function up() { playing = true; $("start").hidden = true; awake(); }
+$("start").onclick = start;
+</script>
+</body>
+</html>
