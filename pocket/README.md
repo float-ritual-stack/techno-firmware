@@ -78,6 +78,12 @@ where it was set and shows a thin outline: how far it has been lately, and where
 Every phone page has a link to the toy's FM-1 page at its top, and `tools/way_back.py` puts a button to the phone page and to the coffee table at the
 top of the FM-1 page. SCAB's phone page is its own (`sketches/scab/page/`); `pocket/build.sh scab` and `pocket/publish.sh scab` take it from there.
 
+Two places wear lf1m's own pictures (`tenement/shapes.js`), from the SVG generator EP0CH (svg-generation-of-fun): LOW TIDE has 36 / AMBER TIDE, SINE WALL
+has 08 / MOIRÉ INTERFERENCE. The geometry, cells and palettes are the generator's, redrawn on the canvas: it writes finished SVGs, and here the four dials
+bend the picture and the six sounds move it. Which piece goes with which scene is Claude's choice (2026-12-26). Its name, top left in Coffee table, swaps it
+for the picture that place had before. The generator's newest source on float-box is the snapshot of 2026-11-09 in
+`~/float-2-overflow/scratch/svg-banner-suite/textslots/work/src`; the GitHub repo stops two days earlier, before most of its families.
+
 Each of the six sounds has a kind of picture of its own (`tenement/figures.js`), drawn from its own eight values, so another preset is another shape. A key, a tape or a sound alone that no finger holds any more
 lets go by itself (`loose`). The page finds the core's orders by number (`DO`, `EV`, `S`): change `core.h`'s list and those follow by hand;
 `tests/tenement.mjs` fails when they don't.

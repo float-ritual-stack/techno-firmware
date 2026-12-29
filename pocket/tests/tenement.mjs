@@ -56,6 +56,19 @@ await shot("2-coffee-table");
     await shot(`2-place-${s + 1}`); await page.tap("#snext"); await wait(2600);
   }
   check(names.size === 32 && looks.size === 8 && (await S())[8] >> 2 === first, `eight places: ${names.size} dials with names of their own, ${looks.size} pictures`); starts = (await S()).slice(48, 52).map(Math.round); }
+{ // the two scenes with a picture from lf1m's SVG generator: it moves, each big dial bends it, and its name goes to the one before and back
+  const look = () => page.evaluate(() => { const c = document.getElementById("c"), t = document.createElement("canvas"); t.width = t.height = 24; const g = t.getContext("2d", { willReadFrequently: true }); g.drawImage(c, 0, 0, c.width, c.height * .55, 0, 0, 24, 24); return Array.from(g.getImageData(0, 0, 24, 24).data); });
+  const apart = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length, still = async () => { const n = []; for (let k = 0; k < 4; k++) { n.push(await look()); await wait(130); } return n[0].map((_, i) => n.reduce((s, a) => s + a[i], 0) / 4); };
+  const to = async (n) => { for (let k = 0; k < 8 && (await S())[8] >> 2 !== n; k++) { await page.tap("#snext"); await wait(2600); } }, first = (await S())[8] >> 2;
+  for (const n of [0, 1]) {
+    await to(n); const name = await text("#swap"), was = [0, 1, 2, 3].map((k) => 48 + k), at0 = await S(), a = await look(); await wait(700); const moves = apart(a, await look()), bends = [];
+    for (let k = 0; k < 4; k++) { const two = []; for (const v of [4, 96]) { await page.evaluate(([k, v]) => port.postMessage([["ph_do", 1, k, v]]), [k, v]); await wait(500); two.push(await still()); } bends.push(apart(...two)); await page.evaluate(([k, v]) => port.postMessage([["ph_do", 1, k, v]]), [k, Math.round(at0[was[k]])]); }
+    check(/^(36|08) \/ /.test(name) && moves > .5 && Math.min(...bends) > 1.2, `${name}: it moves (${moves.toFixed(1)}), and each dial bends it (${bends.map((b) => b.toFixed(1)).join(", ")})`);
+    const mine = await still(); await page.tap("#swap"); await wait(200); const plain = await text("#swap"), other = await still(); await page.tap("#swap"); await wait(200);
+    check(plain === "AS IT WAS" && apart(mine, other) > 3 && await text("#swap") === name, "a tap on its name: the picture before, and back");
+  }
+  await to(2); check(!await page.isVisible("#swap"), "a scene without one has no name there"); await to(first); starts = (await S()).slice(48, 52).map(Math.round);
+}
 await mode(2); check(await where() === "Listens", "Noodle");
 await page.tap("#lanes button:nth-child(4)"); await wait(250);
 check((await S())[2] === 3, "a sound picked");
