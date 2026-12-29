@@ -452,7 +452,7 @@ function whereabouts(into) {
   };
 }
 function openSheet(what) {
-  open = what; sheet.hidden = what === null; sheet.replaceChildren(); sheet.sync = () => {};
+  open = what; sheet.hidden = what === null; sheet.replaceChildren(); sheet.scrollTop = 0; sheet.sync = () => {};
   if (what === null) return;
   const h = el("header"), title = (t) => { h.append(el("h2", t, { className: "big" }), el("button", "Close", { onclick: () => openSheet(null) })); sheet.append(h); };
   if (what === "scenes") {
