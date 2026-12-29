@@ -126,6 +126,7 @@ typedef struct {
     uint8_t same;                        /* changes since it was another sound */
     int8_t dial;                         /* one of the scene's dials has it in, 1, or out, -1, for as long as it stands there */
     uint8_t kept;                        /* a hand brought it in: no dial takes it out */
+    uint8_t rests;                       /* GENERATIVE: a hand put it out for now, so many bars ago, + 1; 0: no hand did */
     int16_t from;                        /* the take it came from */
     int16_t kin;                         /* the cut it leans toward, or -1: it leans by itself */
     float in, turn, lean, len;           /* how far in it is; its round of leaning, 0..1; how far it leans now, 0..1; that round, bars */
@@ -348,6 +349,7 @@ enum {
     O_AGAIN,                             /* a: 1 the last 8 bars go round, 0 on from here, 2 the other */
     O_LOOP_SET,                          /* HS_ a, b */
     O_LOOP_EDIT,                         /* a = layer * 8 + HE_, b */
+    O_OUT,                               /* sound a: b 1 out for now, and it comes back by itself (GENERATIVE; elsewhere it is off), 2 off until a hand has it back */
     O_N
 };
 void tn_do(sk_core *c, int what, int a, int b);

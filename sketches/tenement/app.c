@@ -131,6 +131,8 @@ static struct {
     uint32_t rec_at;                     /* the same, REC's, where it is STAY and AGAIN */
     uint32_t home_at;                    /* when HOME went down; 0: up, or done */
     uint32_t black_at[6];                /* when each of the sounds' keys went down; 0: up, or done */
+    uint32_t out_at;                     /* when a key put a sound out for now (GENERATIVE), 0: long ago; and which: again, and it is off */
+    uint8_t out;
     uint8_t black_was[6];                /* what it was then: 1 in hand already, 2 alone already */
     int8_t held[16];                     /* what each white key has down in PERFORMANCE */
     char note[56];
@@ -1167,6 +1169,24 @@ static void solo(int l, int on)
     note(on ? "SOLO: " : "THE REST AGAIN", on ? LANE[l] : "");
 }
 
+#define OUT_MS 2800u                     /* so long the note is about it */
+static int out_again(int k) { return ui.out_at && ui.out == k && since(ui.out_at) < OUT_MS && tn_mode(&core) == M_GEN && !core.alone; }
+static int out_by_hand(int k)            /* GENERATIVE: out for now, as the machine does it; again, while the note says so: off until a hand has it back */
+{
+    const char *name = station() && k ? board_name(k) : LANE[k];
+    const int again = out_again(k);
+    ui.out_at = 0;
+    if (tn_mode(&core) != M_GEN || core.alone || (!again && is_off(k)))
+        return 0;
+    ask(O_OUT, k, again ? 2 : 1);
+    note(name, again ? ": OFF UNTIL YOU PRESS IT" : ": OUT FOR NOW. AGAIN: OFF");
+    if (!again) {
+        ui.out = (uint8_t)k;
+        ui.out_at = plat_ms() | 1u;
+    }
+    return 1;
+}
+
 static void black_up(int k)              /* a sound's key let go before it was a hold */
 {
     int was = ui.black_was[k];
@@ -1180,7 +1200,7 @@ static void black_up(int k)              /* a sound's key let go before it was a
     } else if (core.alone) {
         ask(O_ALONE, k, 2);
         note("THE REST AGAIN", "");
-    } else {
+    } else if (!out_by_hand(k)) {
         ask(O_MUTE, k, 0);
         if (station() && k)
             note(board_name(k), core.mute >> k & 1 ? " IS COMING BACK" : is_away(k) ? " IS COMING IN" : " IS LEAVING");
@@ -1211,7 +1231,8 @@ static void black(int k)
                 note("SOLO: ", LANE[k]);
         }
     } else if (k == 6) {
-        note(core.mute || core.alone ? "WHAT YOU PUT OUT IS BACK" : "ALL SIX ARE IN", "");
+        for (l = 0; l < KL_N && !core.d[l].rests; l++) { }
+        note(core.mute || core.alone || l < KL_N ? "WHAT YOU PUT OUT IS BACK" : "ALL SIX ARE IN", "");
         ask(O_ALL, 0, 0);
     } else if (k == 7) {
         note(core.alone ? "THE REST AGAIN" : LANE[l], core.alone ? "" : core.mute >> l & 1 ? ": BACK" : is_away(l) ? ": IN" : ": OFF");
@@ -1286,7 +1307,7 @@ const char *web_labels(void)
         b = put_s(put_white(put_who(b, 'w', i, (m == M_GEN || m == M_TAB) && i < 12 ? (i == (coming() / 4 < 8 ? coming() / 4 : 7) || i == 8 + (coming() & 3) ? 2 : 1) : 1), i), "\n");
     for (i = 0; i < 11; i++) {
         b = put_who(b, 'k', i, i < 6 ? (m == M_NOO ? (core.picked == i ? 2 : 1) : is_off(i) ? 1 : 2) : i == 8 && core.alone ? 2 : 1);
-        b = i < 6 ? put_s(put_s(b, LANE[i]), core.alone ? (core.alone == i + 1 ? "|SOLO" : "") : m == M_NOO ? (core.picked != i ? "" : station() ? (core.mute >> i & 1 ? "|BACK" : is_away(i) ? "|IN" : "|OFF") : "|SOLO?") : core.mute >> i & 1 ? "|BACK" : is_away(i) ? "|IN" : "|OFF") : put_s(b, REST[i - 6]);
+        b = i < 6 ? put_s(put_s(b, LANE[i]), core.alone ? (core.alone == i + 1 ? "|SOLO" : "") : m == M_NOO ? (core.picked != i ? "" : station() ? (core.mute >> i & 1 ? "|BACK" : is_away(i) ? "|IN" : "|OFF") : "|SOLO?") : core.mute >> i & 1 ? "|BACK" : out_again(i) ? "|OFF" : is_away(i) ? "|IN" : m == M_GEN ? "|FOR NOW" : "|OFF") : put_s(b, REST[i - 6]);
         *b++ = '\n';
     }
     for (i = 0; i < 14; i++)
@@ -1725,7 +1746,7 @@ static void draw_gen(void)
         if (is_shut(l))
             fit(x + 4, y + 41, 72, "OFF", WARN);
         else if (!d->on || in < 1.0f)
-            fit(x + 4, y + 41, 72, d->on ? "COMING IN" : d->wants ? "CHANGING" : in > 0.0f ? "GOING" : "AWAY", hue(M_GEN, 80));
+            fit(x + 4, y + 41, 72, d->on ? "COMING IN" : d->wants ? "CHANGING" : in > 0.0f ? "GOING" : "FOR NOW", hue(M_GEN, 80));
         else if (d->kin >= 0 && d->lean > 0.04f)
             fit(x + 4, y + 41, 72, K_CUT[d->kin].name, ink(&K_CUT[d->kin], 30 + (int)(110.0f * d->lean) > 100 ? 100 : 30 + (int)(110.0f * d->lean)));
         w = (int32_t)(78.0f * d->lean);  /* how far it has come toward that one */
@@ -2486,6 +2507,7 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "lfo")) *got = tn_lfo_is(named(1));
     else if (!strcmp(what, "held")) *got = TN_HELD(&core);
     else if (!strcmp(what, "mute")) *got = core.mute;
+    else if (!strcmp(what, "out")) *got = (core.d[0].rests > 0) | (core.d[1].rests > 0) << 1 | (core.d[2].rests > 0) << 2 | (core.d[3].rests > 0) << 3 | (core.d[4].rests > 0) << 4 | (core.d[5].rests > 0) << 5;
     else if (!strcmp(what, "alone")) *got = core.alone;
     else if (!strcmp(what, "waits")) *got = core.hand.waits;
     else if (!strcmp(what, "plays")) for (*got = p = 0; p < KL_N; p++) *got |= tn_plays(&core, p) ? 1 << p : 0;

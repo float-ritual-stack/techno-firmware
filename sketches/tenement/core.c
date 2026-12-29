@@ -715,6 +715,7 @@ static void play(sk_core *c, int l, int on)   /* a sound comes in or goes out; o
     d->on = (uint8_t)on;
     d->wants = 0;
     d->since = 0;
+    d->rests = 0;
     if (tn_mode(c) != M_GEN)
         c->hand.waits = (int16_t)(on ? c->hand.waits & ~(1 << l) : c->hand.waits | 1 << l);
 }
@@ -743,6 +744,7 @@ static void calm(sk_core *c, int now)    /* no weather: the take, and nothing el
         d->has = d->same = 0;
         d->on = !(c->hand.waits >> l & 1);
         d->wants = d->since = d->kept = 0;
+        d->rests = !l && !d->on;         /* (the kick is in nobody's turn: out, it has its own way back) */
         d->dial = 0;
         d->in = now ? (float)d->on : d->in;
         d->lean = 0.0f;
@@ -773,8 +775,10 @@ static void settle(sk_core *c)
     for (l = 0; l < KL_N; l++) {
         tn_drift *d = &c->d[l];
         as_heard(c, l, &c->hand.s[l]);
+        const uint8_t rests = d->rests;
         d->has = 0;
         play(c, l, d->on || (d->wants && d->in > 0.0f));
+        d->rests = d->on ? 0 : rests;    /* (it waits for a tap now; in GENERATIVE it goes on from there) */
         d->lean = 0.0f;
         round_of(c, l);
     }
@@ -826,14 +830,17 @@ static int goes(sk_core *c)
     return who;
 }
 static int dry_for(const sk_core *c) { return is_simmer(tn_heard(c, 0)->cut) ? 40 : 24; }   /* bars the tones may go on with no low under them (SIMMER has some of its own) */
-static int comes(sk_core *c)             /* who comes: whoever has been away longest, sooner into an empty place. One that a hand put out stays out */
+#define REST_LEAST 8                     /* bars a sound that a hand put out for now is out, whoever's turn it is; */
+#define REST_MOST 32                     /* and after these it is its turn */
+static int naps(const sk_core *c, int l) { return c->d[l].rests && c->d[l].rests <= REST_LEAST; }
+static int comes(sk_core *c, int asked)  /* who comes: whoever has been away longest, sooner into an empty place. One that a hand put out stays out; for now: a while. asked: that one too */
 {
     int l, who = 0;
     float most = -99.0f, w;
-    if (c->dry >= dry_for(c) && !c->d[KL_LOW].on && !c->d[KL_LOW].wants && !(c->mute >> KL_LOW & 1))
+    if (c->dry >= dry_for(c) && !c->d[KL_LOW].on && !c->d[KL_LOW].wants && !(c->mute >> KL_LOW & 1) && (asked || !naps(c, KL_LOW)))
         return KL_LOW;
     for (l = 1; l < KL_N; l++) {
-        if (c->d[l].on || c->d[l].wants || c->mute >> l & 1 || floods(c, l))
+        if (c->d[l].on || c->d[l].wants || c->mute >> l & 1 || floods(c, l) || (!asked && naps(c, l)))
             continue;
         w = 2.0f * (float)c->d[l].since - (PAIR[l] && heard(c, PAIR[l]) ? 7.0f : 0.0f) + 2.0f * p_rndf(&c->dice);
         if (w > most) { most = w; who = l; }
@@ -881,12 +888,12 @@ static int trade(sk_core *c, int floor)
     int l, who = -1;
     float most = -1.0f, w;
     c->turns += !floor;
-    if (!floor && playing(c) < how_many(c) && c->turns & 1u && (l = comes(c)) && renew(c, l)) {
+    if (!floor && playing(c) < how_many(c) && c->turns & 1u && (l = comes(c, 0)) && renew(c, l)) {
         play(c, l, 1);
         who = l;
     } else {
         for (l = 0; l < (floor ? KL_DUST : KL_N); l++) {
-            if (c->mute >> l & 1 || (l && !c->d[l].on) || (floods(c, l) && (floor || c->sea[l] < 0.3f)))
+            if (c->mute >> l & 1 || !c->d[l].on || (floods(c, l) && (floor || c->sea[l] < 0.3f)))
                 continue;
             w = 2.0f * (float)c->d[l].same + 2.0f * p_rndf(&c->dice);
             if (w > most) { most = w; who = l; }
@@ -921,7 +928,7 @@ static void line(sk_core *c, int asked)
     }
     /* lf1m, 2026-12-26: "just meandering with dissonant tones and no low end". The low can be out, and not for long: it comes back by itself, and
      * the one that has been here longest makes room for it */
-    if (c->dry >= dry_for(c) && !asked && comes(c) == KL_LOW) {
+    if (c->dry >= dry_for(c) && !asked && comes(c, 0) == KL_LOW) {
         c->anchor = KL_LOW;
         l = n >= most ? goes(c) : 0;
         if (l)
@@ -937,7 +944,7 @@ static void line(sk_core *c, int asked)
     if (!asked && c->p[P_ROAM] && c->hand.name / TN_TAKES != TN_WALL && ++c->turns % 4u == 0 && trade(c, 1))   /* (SINE WALL's kick and hum stay, as the toy's did) */
         return;
     c->less = n >= most ? 1 : n <= least ? 0 : c->less;
-    l = c->less ? goes(c) : comes(c);
+    l = c->less ? goes(c) : comes(c, 0);
     if (!l)
         return;
     if (c->less) {
@@ -948,15 +955,64 @@ static void line(sk_core *c, int asked)
         play(c, l, 0);
         n--;
     } else {
+        const int by_hand = c->d[l].rests;   /* (what a hand put out for now is what comes back) */
         play(c, l, 0);
         c->backs++;
-        if (c->p[P_ROAM] && !(c->backs & 1u))
+        if (c->p[P_ROAM] && !(c->backs & 1u) && !by_hand)
             c->d[l].wants = 1;
         else
             c->d[l].on = 1;
         n++;
     }
     c->rest = n <= least || n >= most;
+}
+
+/* lf1m, 2026-12-29: "is it possible to set 'off for now' myself?" A sound that a hand put out for now is out as if the weather had taken it, and comes
+ * back in its turn (comes), but not at once. Its turn may never come, with CHANGES at nothing, or for one that floods, which has none: so after
+ * REST_MOST bars it is back at the next 8-bar line, and where that is one too many, the one that has been here longest makes room. The kick is back at
+ * the first such line after REST_LEAST, on the one. STAY and AGAIN hold all of it where it is */
+static void put_out(sk_core *c, int l, int good)   /* good: until a hand has it back */
+{
+    c->mine |= (uint8_t)(1u << l);
+    c->woke &= (uint8_t)~(1u << l);
+    if (good || tn_mode(c) != M_GEN) {
+        if (c->d[l].rests)
+            play(c, l, 1);               /* (as one that was switched off while it played) */
+        c->mute |= (uint8_t)(1u << l);
+        return;
+    }
+    play(c, l, 0);
+    c->d[l].rests = 1;
+    c->d[l].dial = 0;
+    if (!tn_station(c) || !l)            /* a hand is answered now; only a train leaves slowly */
+        c->d[l].in = 0.0f;
+    if (c->lead == l + 1)
+        c->lead = 0;
+    if (c->anchor == l)
+        hold_on(c);
+}
+static void rested(sk_core *c)           /* a bar has gone by */
+{
+    int l;
+    for (l = 0; l < KL_N; l++)
+        c->d[l].rests += c->d[l].rests && c->d[l].rests < 250;
+}
+static int is_due(sk_core *c)            /* at an 8-bar line: one of them, the longest first. 0: nobody */
+{
+    int l, who = 0;
+    for (l = 1; l < KL_N; l++)
+        if (c->d[l].rests > REST_MOST && !(c->mute >> l & 1) && (!who || c->d[l].rests > c->d[who].rests))
+            who = l;
+    if (!who)
+        return 0;
+    l = !floods(c, who) && playing(c) >= how_many(c) ? goes(c) : 0;
+    if (l)
+        play(c, l, 0);
+    play(c, who, 1);
+    if (floods(c, who))
+        flood_in(c, who, 0.5f);
+    c->rest = 1;
+    return 1;
 }
 
 /* ---------------------------------------------------------------- modes --- */
@@ -1020,12 +1076,16 @@ static void enter(sk_core *c, int event)
         settle_dials(c);
     if (is == M_GEN && was != M_GEN) {
         int i;
-        uint8_t now[KL_N];               /* (with what the dials had brought in, or sent out) */
-        for (i = 0; i < KL_N; i++)
+        uint8_t now[KL_N], rests[KL_N];  /* (with what the dials had brought in, or sent out) */
+        for (i = 0; i < KL_N; i++) {
             now[i] = (uint8_t)(c->d[i].dial ? c->d[i].dial > 0 : c->d[i].on);
+            rests[i] = c->d[i].rests;
+        }
         calm(c, 0);
-        for (i = 0; i < KL_N; i++)
+        for (i = 0; i < KL_N; i++) {
             c->d[i].on = now[i];
+            c->d[i].rests = (uint8_t)(now[i] ? 0 : rests[i] ? rests[i] : !i);
+        }
         hold_on(c);
         c->last_line = c->b.step / 128u;
         c->laps = 0;
@@ -1129,7 +1189,9 @@ static void put_dial(sk_core *c, int p, int v)
 static void flaps(sk_core *c, int n);
 static void land(sk_core *c, int name)   /* a take, now */
 {
-    int i;
+    int i, fresh = 0;
+    for (i = 0; i < KL_N; i++)           /* (put out for now while the take was on its way: it is about this one) */
+        fresh |= (c->d[i].rests == 1) << i;
     tn_load(c, &c->hand, name & 63, name >> 6 & 1);
     c->snap = 63u;
     c->bpm_to = (float)c->hand.bpm;
@@ -1152,6 +1214,9 @@ static void land(sk_core *c, int name)   /* a take, now */
     }
     turn_home(c);
     calm(c, 1);
+    for (i = 0; i < KL_N; i++)
+        if (fresh >> i & 1 && tn_mode(c) == M_GEN)
+            put_out(c, i, 0);
     for (i = 0; i < KL_N; i++)
         c->away[i] = c->mute >> i & 1 ? 1.0f : 0.0f;
     anew(c);
@@ -1351,9 +1416,18 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         a = lim(a, 0, KL_N - 1) + 1;
         c->alone = (uint8_t)(b == 2 || (!b && c->alone == a) ? 0 : a);
         break;
+    case O_OUT:
+        if (!c->alone && (b == 1 || b == 2)) {
+            put_out(c, lim(a, 0, KL_N - 1), b == 2);
+            flaps(c, 9);
+        }
+        break;
     case O_ALL:
-        for (i = 1; i < KL_N && !c->mute && !c->alone; i++)
-            bring(c, i);
+        for (lo = i = 0; i < KL_N; i++)
+            lo |= c->d[i].rests;
+        for (i = 0; i < KL_N; i++)
+            if (c->d[i].rests || (i && !lo && !c->mute && !c->alone))
+                bring(c, i);
         c->mute = c->woke = c->alone = 0;
         break;
     case O_HOLD:
@@ -1789,7 +1863,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         n->level = lev;
     }
     c->snap = 0;
-    b->ghost = c->alone > 1 || c->mute & 1u ? 2 : 1;   /* the kick is off or somebody else is alone: what lives by it lives on */
+    b->ghost = c->alone > 1 || c->mute & 1u || (!c->alone && !tn_plays(c, 0)) ? 2 : 1;   /* the kick is off or somebody else is alone: what lives by it lives on */
     lid = (float)c->hand.lid - 34.0f * sink - 12.0f * (far > 0.0f ? far : 0.0f);
     lid -= (c->p[P_DEPTH] > 50 ? 0.4f : 0.3f) * (float)(c->p[P_DEPTH] - 50);   /* DEPTH: what is further off is duller, */
     lid = p_clamp(lid, 4.0f, 100.0f);
@@ -2019,12 +2093,22 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
     }
     if (q->mode == M_GEN && c->count && !c->stopped && c->b.step % 4u == 1u) {   /* HOW MANY was turned: on the next beat */
         int n = playing(c);
-        l = n > c->p[P_FULL] ? goes(c) : n < c->p[P_FULL] ? comes(c) : 0;
+        l = n > c->p[P_FULL] ? goes(c) : n < c->p[P_FULL] ? comes(c, 0) : 0;
+        if (!l && n < c->p[P_FULL])
+            l = comes(c, 1);
         if (l)
             play(c, l, n < c->p[P_FULL]);
         else
             c->count = 0;
         c->rest = 1;
+    }
+    if (q->mode == M_GEN && !stands && !c->again) {
+        if (c->b.step / 16u != c->mix_bar)
+            rested(c);
+        if (c->d[0].rests > REST_LEAST && !c->stopped && c->b.step % 128u == 0u) {
+            play(c, 0, 1);
+            c->d[0].in = 1.0f;           /* on the one, all of it */
+        }
     }
     turns(c, by);
     strays(c, by);
@@ -2034,7 +2118,8 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
         if (at != c->last_line && q->moves & MV_WEATHER) {
             int every = c->p[P_OFTEN] ? 1 + (100 - c->p[P_OFTEN]) / 15 : 0;
             c->last_line = at;
-            if (c->soon || (every && !c->still && !c->again && at % (uint32_t)every == 0u))
+            if (!c->soon && !c->still && !c->again && is_due(c)) { }   /* (one thing at a line) */
+            else if (c->soon || (every && !c->still && !c->again && at % (uint32_t)every == 0u))
                 line(c, c->soon);
             c->soon = 0;
         } else if (c->soon && c->b.step % 16u == 0u) {   /* asked for: from the next one on */

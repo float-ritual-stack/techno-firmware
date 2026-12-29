@@ -232,7 +232,7 @@ PH_EXPORT const float *ph_state(void)
         o[32] = h->level;
         o[33] = core.b.lane[i].level;
         o[34] = d->has ? (float)d->from : -1.0f;
-        o[35] = is_away(i);
+        o[35] = (float)(is_away(i) ? d->rests ? 2 : 1 : 0);   /* 2: a hand put it out for now */
         o[36] = h->lfo.to;
         o[37] = tn_live(&core, P_LEVEL + i);
         o[38] = core.lead == i + 1 ? 2.0f : 1.0f;   /* the mixer: this one is in front */
