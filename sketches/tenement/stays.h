@@ -24,14 +24,14 @@ static void write_down(const sk_core *c, tn_mark *m)
     for (i = 0; i < KL_N; i++) { m->flood[i] = c->b.step - c->flood[i]; m->led[i] = c->led[i]; }
     for (i = 0; i < 4; i++) { m->sway[i] = c->sway[i]; m->p[i] = c->p[i]; }
     m->mute = c->mute; m->anchor = c->anchor; m->less = c->less; m->rest = c->rest; m->rounds = c->rounds; m->backs = c->backs;
-    m->lead = c->lead; m->stay = c->stay; m->dry = c->dry;
+    m->lead = c->lead; m->stay = c->stay; m->dry = c->dry; m->turns = c->turns;
 }
 static void counts_back(sk_core *c, const tn_mark *m)   /* who is next, and how long that is yet */
 {
     int i;
     for (i = 0; i < KL_N; i++) put8(&c->led[i], m->led[i]);   /* (or the compiler calls memmove, and the FM-1 has none) */
     c->anchor = m->anchor; c->less = m->less; c->rest = m->rest; c->rounds = m->rounds; c->backs = m->backs;
-    c->lead = m->lead; c->stay = m->stay; c->dry = m->dry;
+    c->lead = m->lead; c->stay = m->stay; c->dry = m->dry; c->turns = m->turns;
     c->turn = m->turn;
     c->last_line = c->b.step / 128u;
     c->stray_bar = c->mix_bar = c->b.step / 16u;

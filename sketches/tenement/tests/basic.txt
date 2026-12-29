@@ -567,3 +567,59 @@ expect still 0
 tap SAVE
 wait 300
 expect clips 0
+tap HOME
+wait 200
+tap HOME
+wait 200
+tap HOME
+wait 200
+expect mode 3
+tap REC
+wait 200
+turn K1 20
+wait 300
+turn K2 -20
+wait 300
+turn K1 -30
+wait 500
+tap REC
+wait 1500
+# they go on in GENERATIVE; GLO, and again: they wait
+expect round 3
+tap HOME
+wait 200
+expect mode 0
+expect round 3
+wait 300
+shot loops_gen.png
+tap GLO
+wait 100
+expect goes_on 1
+tap GLO
+wait 200
+expect goes_on 0
+expect round 0
+shot loops_wait.png
+tap HOME
+wait 400
+shot loops_wait_gen.png
+tap GLO
+wait 100
+tap GLO
+wait 100
+expect goes_on 1
+expect round 3
+tap HOME
+wait 100
+tap HOME
+wait 300
+expect mode 1
+shot loops_tab.png
+tap HOME
+wait 200
+tap HOME
+wait 300
+expect mode 3
+expect looped 3
+expect wide 0
+expect clips 0

@@ -125,6 +125,7 @@ typedef struct {
     tn_sound got;                        /* a sound that came from another take: in the place of the take's own */
     uint8_t has, on, wants;              /* it has one; it plays; it goes out and comes back as something else */
     uint8_t since;                       /* lines since it came or went */
+    uint8_t same;                        /* changes since it was another sound */
     int8_t dial;                         /* one of the scene's dials has it in, 1, or out, -1, for as long as it stands there */
     uint8_t kept;                        /* a hand brought it in: no dial takes it out */
     int16_t from;                        /* the take it came from */
@@ -140,7 +141,7 @@ typedef struct {                         /* all of it at one moment, to come bac
     float sway[4];
     tn_turn turn;
     int16_t p[4];
-    uint8_t mute, anchor, less, rest, rounds, backs, lead, stay, led[KL_N], dry;
+    uint8_t mute, anchor, less, rest, rounds, backs, lead, stay, led[KL_N], dry, turns;
 } tn_mark;
 #define TN_MARKS 8                       /* how many of them BACK can go through */
 #define TN_AGAIN 128u                    /* 16ths AGAIN goes round: 8 bars */
@@ -170,13 +171,14 @@ struct sk_core {
     tn_drift d[KL_N];
     int8_t tape[4][TN_TAPE], reel[4][TN_TAPE];
     uint16_t reel_n, tape_n[4], reel_in; /* reel_in: points at a reel's start in which a dial only came to the finger (the phone page's pads); not a part of the loop */
-    uint8_t touched, looped, tape_speed;
+    uint8_t touched, looped, tape_speed, goes_on;   /* goes_on: the loops go round in every mode, not in PERFORMANCE alone */
     float tape_at[4], tape_off[4], tape_bars[4];
     uint32_t ctl, quiet, last_line, was_n, look;
     tn_was was[TN_WAS];
     float gain, walls_was;
     uint8_t snap;                        /* lanes whose values are to jump, not glide: a new cut */
     uint8_t count;                       /* HOW MANY was turned, and it is not that many yet */
+    uint8_t turns;                       /* changes so far, of those that may bring another sound */
     uint8_t less, rest, anchor, rounds, backs;   /* GENERATIVE: it is taking away; lines to leave it alone; the sound that holds still; turns and returns so far */
     kx_kick kick;                        /* the floor, with what THUMP's SIMMER has and the kit's kick has not */
     kv_rumble under;
@@ -230,10 +232,15 @@ enum {
     O_STAY,                              /* a: 1 nothing changes by itself any more, 0 it may again, 2 the other */
     O_BACK,                              /* a: 1 to how it was before this, further each time; -1 the other way */
     O_AGAIN,                             /* a: 1 the last 8 bars go round, 0 on from here, 2 the other */
+    O_GO_ON,                             /* a: 1 the loops go on outside PERFORMANCE, 0 they wait there, 2 the other */
+    O_SHIFT,                             /* big dial a, b further: one that goes round goes round there */
     O_N
 };
 void tn_do(sk_core *c, int what, int a, int b);
 void tn_try(sk_core *c, int p);
+/* what moves by itself now: the state's own, and the loops where they go on */
+static inline int tn_moves(const sk_core *c) { return TN_STATE[c->state].moves | (c->goes_on && c->looped ? MV_LOOPS : 0); }
+static inline int tn_round(const sk_core *c, int p) { return p <= P_BIG4 && c->looped >> p & 1 && tn_moves(c) & MV_LOOPS; }   /* this dial goes round */
 #define tn_station(c) ((c)->hand.name / TN_TAKES == TN_STATION)
 void tn_caught(const sk_core *c, tn_take *t);   /* what is heard, all of it, as a take: KEEP's */
 int tn_can_back(const sk_core *c);       /* there is something further back */
