@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 // TENEMENT's firmware in an AudioWorklet, for the page beside it. The page's messages are calls to web.c's ph_* functions, made between two
 // quanta; what it draws from goes back some thirty times a second, the words and the loops' lines only when they have changed.
-const EVERY = 11, FIELDS = 25, ABOUT = 96, EACH = 48;
+const EVERY = 11;
 class Pocket extends AudioWorkletProcessor {
   constructor({ processorOptions: { module, store, fresh } }) {
     super();
     const stub = new Proxy({}, { get: () => () => 0 });
     const ex = this.ex = new WebAssembly.Instance(module, { wasi_snapshot_preview1: stub, env: stub }).exports;
     if (ex._initialize) ex._initialize();
+    [this.FIELDS, this.ABOUT, this.EACH, this.station] = [9, 13, 14, 16].map((k) => ex.ph_count(k));
     if (store) {
       new Uint8Array(ex.memory.buffer, ex.web_store(0), store.length).set(store);
       ex.web_store_set_len(0, store.length);
@@ -27,7 +28,7 @@ class Pocket extends AudioWorkletProcessor {
       }
     };
   }
-  anew() { this.words = ""; this.tapes = ""; }
+  anew() { this.words = ""; this.tapes = ""; this.board = ""; }
   text(...a) {
     const p = this.ex.ph_text(...a), b = new Uint8Array(this.ex.memory.buffer);
     let s = "";
@@ -49,7 +50,7 @@ class Pocket extends AudioWorkletProcessor {
     this.keep = true;                                       // and what is here now is what is kept
   }
   tell() {
-    const ex = this.ex, f = (p, n) => new Float32Array(ex.memory.buffer, p, n).slice(), m = { st: f(ex.ph_state(), ex.ph_state_n()) }, s = m.st;
+    const { ex, FIELDS, ABOUT, EACH } = this, f = (p, n) => new Float32Array(ex.memory.buffer, p, n).slice(), m = { st: f(ex.ph_state(), ex.ph_state_n()) }, s = m.st;
     const fields = s.subarray(s.length - 48 - 3 * FIELDS, s.length - 48), words = [s[2], s[ABOUT + EACH * s[2]], s[37], s[39], s[41], s[43], s[45], ...fields].join();
     if (words !== this.words) {
       this.words = words;
@@ -58,6 +59,10 @@ class Pocket extends AudioWorkletProcessor {
     }
     const tapes = `${s[11]},${s[47]},${Array.from({ length: 2 }, (_, p) => f(ex.ph_tape(p), 6))}`;
     if (tapes !== this.tapes) { this.tapes = tapes; m.tapes = [0, 1].map((p) => (s[11] >> 2 * p & 3 ? f(ex.ph_tape(p), 2 * ex.ph_count(15)) : null)); }
+    if (s[8] >> 2 === this.station) {                       // what the station's board says
+      const board = [0, 1, 2, 3, 4, 5].map((l) => [this.text(19, l, 0), this.text(19, l, 1)]);
+      if (board.join() !== this.board) { this.board = board.join(); m.board = board; }
+    }
     if (this.keep && ex.ph_keep()) {
       this.keep = false;
       m.store = new Uint8Array(ex.memory.buffer, ex.web_store(0), ex.web_store_len(0)).slice();

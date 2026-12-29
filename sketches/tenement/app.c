@@ -18,7 +18,7 @@
 #include "fastmath.h"
 #include "k_look.h"
 
-#define SET_MAGIC 0x344E4554u            /* "TEN4" */
+#define SET_MAGIC 0x354E4554u            /* "TEN5" */
 
 static sk_core core;                     /* the audio interrupt's; the main loop only reads it */
 static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
@@ -37,7 +37,7 @@ static uint8_t asked;                    /* the audio side has not answered yet:
 typedef struct {
     uint32_t add, off;
     int16_t v[K_PROPS], attack, hold, fade;
-    uint8_t cut, phrase, floor, rate, depth, shape, to, level, turn, loop, trim, spare[3];
+    uint8_t cut, phrase, floor, rate, depth, shape, to, level, turn, loop, trim, near, late, stuck;
 } small_sound;
 typedef struct { small_sound s[KL_N]; int16_t bpm; int8_t key, swing, room, echo, lid, ring, name, waits, big[4]; } small_take;
 static struct {
@@ -87,7 +87,7 @@ static const char *const FSAY[F_N - K_PROPS] = {
     "HOW SLOWLY EACH HIT COMES IN", "HOW LONG IT STAYS FULL", "HOW LONG IT TAKES TO GO", "WHAT IS LEFT AFTER.  100: NO ENVELOPE AT ALL",
     "HOW LONG ONE ROUND IS, ON THE CLOCK", "HOW FAR IT MOVES.  0: NOT AT ALL", "THE WAY IT MOVES", "WHAT IT MOVES: ANY OF ITS OWN DIALS",
     "HOW LOUD THIS SOUND IS", "WHERE IN ITS PATTERN IT STARTS", "GO ROUND AFTER THIS MANY 16THS", "LEAVES THE WEAK HITS OUT",
-    "", "", "", "", 0 };                 /* (a habit says its own: TN_HABIT) */
+    "HOW CLOSE IT STANDS.  0: FAR DOWN THE LINE", "HOW FAR BEHIND THE CLOCK ITS HITS COME", "ITS VOWELS ARE ITS HITS", "GOES ROUND ON FEWER AND FEWER LETTERS", 0 };   /* (a habit says its own: TN_HABIT) */
 static const char *const ROLE_LABEL[3] = { "TONE", "PUSH", "LENGTH" };
 static const char *const SHAPE[SH_N] = { "SINE", "FALLS", "RISES", "STEPS", "WANDERS", "SQUARE", "FLOODS" };
 static const char *const RATE[TN_RATES] = { "1/16", "1/8", "3/16", "1 BEAT", "3/8", "HALF", "1 BAR", "2 BARS", "4 BARS", "8 BARS", "26 BARS", "34 BARS", "40 BARS", "56 BARS" };
@@ -157,7 +157,7 @@ static void pack(small_take *t, const tn_take *f)
         o->cut = (uint8_t)s->cut; o->phrase = (uint8_t)s->phrase;
         o->rate = (uint8_t)s->lfo.rate; o->depth = (uint8_t)s->lfo.depth; o->shape = (uint8_t)s->lfo.shape; o->to = (uint8_t)s->lfo.to;
         o->level = (uint8_t)s->level; o->turn = (uint8_t)s->turn; o->loop = (uint8_t)s->loop; o->trim = (uint8_t)s->trim;
-        o->spare[2] = (uint8_t)(s->habit << 4);   /* (0 in what was kept before there were habits) */
+        o->near = (uint8_t)s->near; o->late = (uint8_t)s->late; o->stuck = (uint8_t)(s->stuck | s->habit << 4);   /* (no habit in what was kept before there were any) */
     }
     t->bpm = f->bpm; t->key = (int8_t)f->key; t->swing = (int8_t)f->swing; t->room = (int8_t)f->room; t->echo = (int8_t)f->echo;
     t->lid = (int8_t)f->lid; t->ring = (int8_t)f->ring; t->name = (int8_t)f->name; t->waits = (int8_t)f->waits;
@@ -179,7 +179,8 @@ static void unpack(tn_take *f, const small_take *t)
         s->lfo.rate = (int16_t)within(o->rate, 0, TN_RATES - 1); s->lfo.depth = o->depth;
         s->lfo.shape = (int16_t)within(o->shape, 0, SH_N - 1); s->lfo.to = (int16_t)within(o->to, 0, TO_N + K_PROPS - 1);
         s->level = o->level; s->turn = o->turn; s->loop = o->loop; s->trim = o->trim;
-        s->habit = (int16_t)within(o->spare[2] >> 4, 0, TN_HABITS - 1);
+        s->near = (int16_t)within(o->near, 0, 100); s->late = (int16_t)within(o->late, 0, 100); s->stuck = (int16_t)within(o->stuck & 15, 0, 6);
+        s->habit = (int16_t)within(o->stuck >> 4, 0, TN_HABITS - 1);
     }
     f->bpm = (int16_t)within(t->bpm, 70, 150); f->key = t->key; f->swing = t->swing; f->room = t->room; f->echo = t->echo;
     f->lid = t->lid; f->ring = t->ring; f->name = (int16_t)within(t->name, 0, TN_SCENES * TN_TAKES - 1); f->waits = t->waits & 62;
@@ -333,13 +334,17 @@ static int engine_of(const tn_sound *s) { return K_CUT[s->cut].voice; }
 static int is_shut(int l) { return core.alone ? core.alone != l + 1 : core.mute >> l & 1; }   /* a hand put it out */
 static int is_away(int l) { return !core.alone && (!tn_plays(&core, l) || tn_ebbs(&core, l)); }   /* the take has it, and does not play it now */
 static int is_off(int l) { return is_shut(l) || is_away(l); }
+static int station(void) { return tn_station(&core); }   /* DEPARTURES: each sound but the kick is a train */
+static int a_train(void) { return station() && core.picked != KL_FLOOR; }
 static int one_sound(int page) { return page == PG_NOO || (page >= PG_VOICE && page <= PG_SEQ); }   /* a page about the one in hand */
 
 static int id_of(int page, int k)        /* the dial under knob k there; a role is one of the voice's props */
 {
     int id = PAGE[page].k[k], r;
-    if (id < D_ROLE)
+    if (id < D_ROLE && !(page == PG_NOO && a_train()))
         return id;
+    if (page == PG_NOO && a_train())
+        return D_FIELD + F_NEAR + k;     /* (NEAR, LATE, NAME, STUCK; its voice's own dials are on EDIT) */
     r = tn_role(engine_of(mine()), id - D_ROLE);
     return D_FIELD + (r < 0 ? -1 - r : r);
 }
@@ -392,6 +397,11 @@ static char *put_value(char *b, int id, int v)
     case F_HABIT: return put_s(b, TN_HABIT[within(v, 0, TN_HABITS - 1)].name);
     case F_TURN: return put_s(put_n(b, v, 0), "/16");
     case F_LOOP: return v ? put_s(put_n(b, v, 0), "/16") : put_s(b, "ITS OWN");
+    case F_NAME: return put_s(b, K_PHRASE[k_phrase_first(KL_N) + within(v, 0, TN_NAMES - 1)].name);
+    case F_STUCK: {
+        static const char *const ON[7] = { "FREE", "7 LETTERS", "5 LETTERS", "4 LETTERS", "3 LETTERS", "2 LETTERS", "1 LETTER" };
+        return put_s(b, ON[within(v, 0, 6)]);
+    }
     default: return put_s(put_n(b, v, 0), "%");
     }
 }
@@ -739,8 +749,8 @@ static void button(int b)
             ask(O_THROW, 0, 0);
             note(LANE[core.picked], ": THROWN.  OCT- TAKES IT BACK");
         } else {
-            uint32_t r = plat_ms() * 2654435761u >> 27;
-            take((int)(r == (uint32_t)core.hand.name ? (r + 5u) & 31u : r));
+            uint32_t r = (plat_ms() * 2654435761u >> 16) % (TN_SCENES * TN_TAKES);
+            take((int)(r == (uint32_t)core.hand.name ? (r + 5u) % (TN_SCENES * TN_TAKES) : r));
         }
         break;
     case B_SAVE:
@@ -770,6 +780,8 @@ static void home_key(int down)
         app_say("JUST THE PICTURE.", "HOME ENDS IT");
     }
 }
+
+#include "board.h"
 
 static const int8_t PENTA[16] = { -12, -9, -7, -5, -2, 0, 3, 5, 7, 10, 12, 15, 17, 19, 22, 24 };
 
@@ -809,7 +821,9 @@ static void white(int k, int down)
         }
         return;
     }
-    if (k < 8)
+    if (k == 7 && scene >= 7)            /* the last key has two: again, and it is the other */
+        take((15 - scene) * TN_TAKES);
+    else if (k < 8)
         take(k * TN_TAKES + (k == scene ? coming() & 3 : 0));
     else if (m == M_TAB) {
         ask(O_MIDDLE, k - 12, 0);
@@ -824,7 +838,7 @@ static void white(int k, int down)
         ask(O_CALM, 0, 0);
         note("BACK TO THE TAKE, AND OFF AGAIN", "");
     } else
-        take((scene * TN_TAKES + 4 * (1 + (int)(plat_ms() % 7u)) + (int)(plat_ms() / 7u % 4u)) % (TN_SCENES * TN_TAKES));
+        take((scene * TN_TAKES + 4 * (1 + (int)(plat_ms() % (TN_SCENES - 1u))) + (int)(plat_ms() / 7u % 4u)) % (TN_SCENES * TN_TAKES));
 }
 
 static void solo(int l, int on)
@@ -839,15 +853,19 @@ static void black_up(int k)              /* a sound's key let go before it was a
     if (!ui.black_at[k])
         return;
     ui.black_at[k] = 0;
-    if (tn_mode(&core) == M_NOO) {
+    if (tn_mode(&core) == M_NOO && !station()) {
         if (was & 1)
             solo(k, !(was & 2));
+    } else if (tn_mode(&core) == M_NOO && !(was & 1)) {   /* (a train is taken in hand first, and sent off with the next) */
     } else if (core.alone) {
         ask(O_ALONE, k, 2);
         note("THE REST AGAIN", "");
     } else {
         ask(O_MUTE, k, 0);
-        note(LANE[k], core.mute >> k & 1 ? ": BACK" : is_away(k) ? ": IN" : ": OFF");
+        if (station() && k)
+            note(board_name(k), core.mute >> k & 1 ? " IS COMING BACK" : is_away(k) ? " IS COMING IN" : " IS LEAVING");
+        else
+            note(LANE[k], core.mute >> k & 1 ? ": BACK" : is_away(k) ? ": IN" : ": OFF");
     }
 }
 
@@ -913,7 +931,7 @@ static char *put_white(char *b, int k)   /* two lines on a key: what it does now
     if (k >= 8 && k < 12)
         return put_s(put_n(put_s(b, "TAKE "), k - 7, 0), "|");
     if (k < 8) {
-        const char *s = m == M_PER ? HOLD[k] : TN_SCENE[k];
+        const char *s = m == M_PER ? HOLD[k] : TN_SCENE[k == 7 && scene == 7 ? TN_STATION : k];
         while (*s) {
             *b++ = *s == ' ' ? '|' : *s;
             s++;
@@ -921,7 +939,6 @@ static char *put_white(char *b, int k)   /* two lines on a key: what it does now
         *b = 0;
         return b;
     }
-    (void)scene;
     return m == M_PER ? put_s(b, LOOP[k - 12]) : m == M_TAB ? put_s(put_s(b, label(k - 12)), "|START") : put_s(b, GEN[k - 12]);
 }
 
@@ -933,10 +950,10 @@ const char *web_labels(void)
     char *b = all, t[48];
     int i, m = tn_mode(&core), own = one_sound(ui.page) && ui.page != PG_NOO && !(plat_buttons() >> B_SEL & 1u);
     for (i = 0; i < 16; i++)
-        b = put_s(put_white(put_who(b, 'w', i, (m == M_GEN || m == M_TAB) && i < 12 ? (i == coming() / 4 || i == 8 + (coming() & 3) ? 2 : 1) : 1), i), "\n");
+        b = put_s(put_white(put_who(b, 'w', i, (m == M_GEN || m == M_TAB) && i < 12 ? (i == (coming() / 4 < 8 ? coming() / 4 : 7) || i == 8 + (coming() & 3) ? 2 : 1) : 1), i), "\n");
     for (i = 0; i < 11; i++) {
         b = put_who(b, 'k', i, i < 6 ? (m == M_NOO ? (core.picked == i ? 2 : 1) : is_off(i) ? 1 : 2) : i == 8 && core.alone ? 2 : 1);
-        b = i < 6 ? put_s(put_s(b, LANE[i]), core.alone ? (core.alone == i + 1 ? "|SOLO" : "") : m == M_NOO ? (core.picked == i ? "|SOLO?" : "") : core.mute >> i & 1 ? "|BACK" : is_away(i) ? "|IN" : "|OFF") : put_s(b, REST[i - 6]);
+        b = i < 6 ? put_s(put_s(b, LANE[i]), core.alone ? (core.alone == i + 1 ? "|SOLO" : "") : m == M_NOO ? (core.picked != i ? "" : station() ? (core.mute >> i & 1 ? "|BACK" : is_away(i) ? "|IN" : "|OFF") : "|SOLO?") : core.mute >> i & 1 ? "|BACK" : is_away(i) ? "|IN" : "|OFF") : put_s(b, REST[i - 6]);
         *b++ = '\n';
     }
     for (i = 0; i < 14; i++)
@@ -977,7 +994,7 @@ static void lights(void)
                 const tn_sound *q = mine();
                 k_how how = { 0, 0, 0.0f, q->off, q->add };
                 k_read_t o;
-                k_read(&K_PHRASE[q->phrase], &how, (uint32_t)k, &o);
+                k_read_in(&K_PHRASE[q->phrase], core.picked, &how, (uint32_t)k, &o);
                 on = (o.c != '.') != (s % 16 == k);
             }
         } else if (k >= 8 && k < 12)
@@ -985,7 +1002,7 @@ static void lights(void)
         else if (m == M_PER)
             on = k < 8 ? core.held >> k & 1 : k < 15 ? core.tape_speed == k - 12 && core.looped : 0;
         else
-            on = k < 8 && now / 4 == k;
+            on = k < 8 && (now / 4 == k || (k == 7 && now / 4 > 7 && plat_ms() / 125u & 1u));   /* (the ninth scene: the eighth key, winking) */
         if (on)
             keys |= 1u << WHITE[k];
         else
@@ -1187,7 +1204,7 @@ static void draw_line(void)              /* under the picture: what is being tur
         if (core.stopped)
             s = "STOPPED.  PLAY STARTS IT";
         else if (id >= D_FIELD ? core.mute >> core.picked & 1 || (core.alone && core.alone != core.picked + 1) : id >= P_LEVEL && core.mute >> (id - P_LEVEL) & 1)
-            s = "NOT HEARD: IT IS OFF (BLACK KEYS)";
+            s = station() ? "IT HAS LEFT.  ITS KEY CALLS IT BACK" : "NOT HEARD: IT IS OFF (BLACK KEYS)";
         else if (id >= D_FIELD && id < D_FIELD + F_LEVEL && !mine()->level)
             s = "NOT HEARD: ITS LEVEL IS AT NOTHING";
         else if (ui.edge)
@@ -1203,8 +1220,9 @@ static void draw_line(void)              /* under the picture: what is being tur
         cv_text(X0, 0, &FONT_XS, t, PALE);
         cv_text(X0, 15, &FONT_T, s ? s : says(id), s ? WARN : SAND);
     } else {
-        cv_text(X0, 2, &FONT_T, one_sound(ui.page) && is_away(core.picked) ? "THIS SOUND WAITS.  TURN A DIAL: IT COMES IN" : TRY[ui.page][0], SAND);
-        cv_text(X0, 15, &FONT_T, TRY[ui.page][1], SAND);
+        cv_text(X0, 2, &FONT_T, one_sound(ui.page) && is_away(core.picked) ? "THIS SOUND WAITS.  TURN A DIAL: IT COMES IN" :
+                station() && ui.page == PG_NOO ? "SELECT: WHICH TRAIN   ITS KEY AGAIN: IT LEAVES" : TRY[ui.page][0], SAND);
+        cv_text(X0, 15, &FONT_T, station() && ui.page == PG_NOO ? "HOLD ITS KEY: SOLO   EDIT: ITS VOICE" : TRY[ui.page][1], SAND);
     }
     cv_blit(0, Y_LINE);
 }
@@ -1273,7 +1291,7 @@ static void draw_dials(void)
         v = dial(id);
         ends(id, &lo, &hi);
         at = (int)(135.0f * p_clamp((float)(v - lo) / (float)(hi - lo), 0.0f, 1.0f) + 0.5f);
-        s = PAGE[ui.page].k[k] >= D_ROLE ? ROLE_LABEL[PAGE[ui.page].k[k] - D_ROLE] : label(id);
+        s = PAGE[ui.page].k[k] >= D_ROLE && !a_train() ? ROLE_LABEL[PAGE[ui.page].k[k] - D_ROLE] : label(id);
         cv_text(cx - text_w(&FONT_T, s) / 2, 0, &FONT_T, s, hot ? PALE : SAND);
         for (i = 0; i <= 135; i++)
             for (r = 20; r <= 26; r++)
@@ -1285,7 +1303,10 @@ static void draw_dials(void)
                 dial_dot(cx, 28, i, 31, 1, WARN);
             dial_dot(cx, 28, ui.way[k].at, 24, 5, WARN);
         }
-        put_value(t, id, v);
+        if (id == D_FIELD + F_NAME)      /* (its row says it, and the line over the dial) */
+            put_n(put_s(put_n(t, v + 1, 0), "/"), TN_NAMES, 0);
+        else
+            put_value(t, id, v);
         cv_text(within(cx - text_w(&FONT_T, t) / 2, 1, 239 - text_w(&FONT_T, t)), 48, &FONT_T, t, PALE);
     }
     cv_blit(0, Y_DIAL);
@@ -1306,12 +1327,17 @@ static void draw_cut(const k_cut *k, int l, int32_t x, int32_t y, int32_t w, int
     k_look(k->look, &q);
 }
 
-/* GENERATIVE: the six of them, each on its way from one sound to another */
+/* the four dials' places, and the board (GENERATIVE and NOODLE draw it too). The middle of a dial is the take as it was written */
+#include "world.h"
+
+/* GENERATIVE: the six of them, each on its way from one sound to another. In DEPARTURES, the board */
 static void draw_gen(void)
 {
     int l;
     cv_begin(240, H_PIC, GROUND);
-    for (l = 0; l < KL_N; l++) {
+    for (l = 0; l < KL_N && station(); l++)
+        board_row(l, 19 * l, 19, 240, 0);
+    for (l = station() ? KL_N : 0; l < KL_N; l++) {
         const tn_drift *d = &core.d[l];
         const k_cut *k = &K_CUT[tn_heard(&core, l)->cut];
         int32_t x = 2 + 79 * (l % 3), y = 57 * (l / 3), w;
@@ -1332,9 +1358,7 @@ static void draw_gen(void)
     cv_blit(0, Y_PIC);
 }
 
-/* COFFEE TABLE: the place, with its four dials in it (world.h). The middle is the take as it was written */
-#include "world.h"
-
+/* COFFEE TABLE: the place, with its four dials in it (world.h) */
 static void dials_now(float *v)          /* the four, 0..1, as they are heard */
 {
     int i;
@@ -1354,7 +1378,8 @@ static void draw_tab(void)
     for (i = 0; i < 4; i++) {
         const tn_big *q = big(i);
         int32_t x = 4 + 59 * i, now = x + (int32_t)(54.0f * v[i]), set = x + 54 * core.p[i] / 100, hot = ui.turned == i;
-        cv_text(x + 28 - text_w(&FONT_B, q->name) / 2, 113, &FONT_B, q->name, hot ? PALE : SAND);
+        const felucca_font_t *f = text_w(&FONT_B, q->name) > 57 ? &FONT_XS : &FONT_B;
+        cv_text(x + 28 - text_w(f, q->name) / 2, 113, f, q->name, hot ? PALE : SAND);
         cv_rect(x, 134, 55, 5, FAINT);
         cv_rect(x, 134, now - x + 1, 5, of_scene(hues, hot ? 1.0f : 0.6f));
         cv_rect(x + 54 * core.hand.big[i] / 100, 140, 1, 3, RIM);   /* where it starts */
@@ -1384,7 +1409,7 @@ static void draw_strip(int l, int32_t x, int32_t y, int32_t cw, int32_t h, int f
     float lit = lit_of(l);
     for (i = 0; i < n; i++) {
         int here = at >= 0 && at == i;
-        k_read(&K_PHRASE[s->phrase], &how, base + (uint32_t)(from + i), &o);
+        k_read_in(&K_PHRASE[s->phrase], l, &how, base + (uint32_t)(from + i), &o);
         if (o.c == '.')
             cv_rect(x + i * cw, y + h - 3, cw - 1, 2, here ? SAND : i % 4 ? RGB(44, 40, 48) : RIM);
         else {
@@ -1402,6 +1427,10 @@ static void draw_noo(void)
     for (l = 0; l < KL_N; l++) {
         int32_t y = 19 * l, on = core.picked == l;
         const k_cut *k = &K_CUT[core.hand.s[l].cut];
+        if (station()) {
+            board_row(l, y, 19, 240, on);
+            continue;
+        }
         if (on) {
             cv_rect(0, y, 240, 18, RGB(46, 42, 56));
             cv_rect(0, y, 3, 18, hue(M_NOO, 100));
@@ -1650,14 +1679,16 @@ static void draw_was(void)               /* the machine's own diary: every state
 static void draw_keys(void)
 {
     static const char *const SAYS[M_N][4] = {
-        { "WHITE 1-8  THE SCENES", "9-12  THE TAKES", "13 CHANGE NOW   14 STAY SO", "15 AS THE TAKE   16 FAR AWAY" },
-        { "WHITE 1-8  THE SCENES", "9-12  THE TAKES", "13-16  A DIAL BACK TO THE MIDDLE", "" },
+        { "WHITE 1-8  SCENES, 8 AGAIN: A NINTH", "9-12  THE TAKES", "13 CHANGE NOW   14 STAY SO", "15 AS THE TAKE   16 FAR AWAY" },
+        { "WHITE 1-8  SCENES, 8 AGAIN: A NINTH", "9-12  THE TAKES", "13-16  A DIAL BACK TO THE MIDDLE", "" },
         { "WHITE  PLAY THE SOUND IN HAND", "ON SEQ: ITS STEPS, ON AND OFF", "BLACK 1-6  THAT SOUND IN HAND", "AGAIN: SOLO   8 OFF" },
         { "WHITE 1-8  HOLD: SEE THE SCREEN", "9-12  THE TAKES", "13-15 LOOP SPEED   16 NO LOOPS", "REC, TURN, REC: A LOOP" } };
     int i, m = tn_mode(&core);
     cv_begin(240, 240 - Y_PIC, GROUND);
     for (i = 0; i < 4; i++)
         cv_text(X0, 15 * i, &FONT_XS, SAYS[m][i], PALE);
+    if (station())
+        cv_text(X0, 47, &FONT_T, "BLACK 1-6: A TRAIN LEAVES, OR COMES BACK", WARN);
     cv_text(X0, 62, &FONT_XS, m == M_NOO ? "BLACK 7 ALL BACK   10, 11 MODES" : "BLACK 1-6 OFF, ON.  HOLD: SOLO   7 ALL", PALE);
     cv_text(X0, 79, &FONT_XS, "HOME, AND HOME AGAIN: NEXT MODE", hue(m, 100));
     for (i = 0; i < 14; i++) {
@@ -1717,6 +1748,9 @@ static void draw_bare(void)
             float v[4];
             dials_now(v);
             world(core.hand.name / TN_TAKES, v, -120 * half, 240, 240);
+        } else if (station()) {
+            for (l = 0; l < KL_N; l++)
+                board_row(l, 40 * l - 120 * half, 40, 240, 0);
         } else if (core.alone)
             look_big(core.alone - 1, 0, -120 * half, 240, 240);
         else
@@ -1817,6 +1851,15 @@ static int too_wide(void)
                 }
             }
         }
+    for (i = F_NEAR; i <= F_STUCK; i++) {   /* a train's */
+        WIDE(&FONT_T, label(D_FIELD + i), 59);
+        WIDE(&FONT_T, says(D_FIELD + i), 230);
+        ends(D_FIELD + i, &lo, &hi);
+        for (m = lo; i != F_NAME && m <= hi; m++) {
+            put_value(t, D_FIELD + i, m);
+            WIDE(&FONT_T, t, 60);
+        }
+    }
     for (i = 0; i < K_CUTS; i++) {       /* every voice's props, through its first cut */
         if (i && K_CUT[i].voice == K_CUT[i - 1].voice)
             continue;
@@ -1846,7 +1889,7 @@ static int too_wide(void)
         const tn_big *q = &TN_BIG[i / 4][i & 3];
         WIDE(&FONT_T, q->lo, 56);
         WIDE(&FONT_T, q->hi, 56);
-        WIDE(&FONT_B, q->name, 57);
+        WIDE(&FONT_XS, q->name, 57);
         WIDE(&FONT_T, q->say, 230);
     }
     for (i = 0; i < 14; i++) {

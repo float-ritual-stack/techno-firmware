@@ -5,8 +5,8 @@
  * press does to that, is the firmware's own table (modes.h): the page asks for an event and draws the state that comes of it. */
 #define PH_EXPORT __attribute__((used, visibility("default")))
 
-#define ABOUT 96                         /* numbers about all of it, */
-#define EACH 48                          /* then these many a sound (the page's L names them), */
+#define ABOUT (60 + F_N)                 /* numbers about all of it (the last of them: the fields as they are heard), */
+#define EACH 48                          /* then these many a sound (the page's L names them; the page and its worklet ask for all three, ph_count), */
 #define FIELDS (3 * F_N)                 /* then the picked sound's fields: where each is, its lowest and its highest, */
 #define PH_N (ABOUT + KL_N * EACH + FIELDS + 3 * TN_WAS)   /* and the diary, newest first: from, event, to */
 #define TAPE_POINTS 160
@@ -60,7 +60,7 @@ PH_EXPORT void ph_fresh(void)
 /* what never changes, for the page to ask once */
 PH_EXPORT int ph_count(int what)
 {
-    static const int16_t N[] = { K_CUTS, KV_N, K_PHRASES, TN_SCENES, TN_TAKES, ST_N, EV_N, M_N, TN_HOLDS, F_N, P_ALL, KL_N, TN_WAS, ABOUT, EACH, TAPE_POINTS };
+    static const int16_t N[] = { K_CUTS, KV_N, K_PHRASES, TN_SCENES, TN_TAKES, ST_N, EV_N, M_N, TN_HOLDS, F_N, P_ALL, KL_N, TN_WAS, ABOUT, EACH, TAPE_POINTS, TN_STATION };
     return what >= 0 && what < (int)(sizeof N / sizeof N[0]) ? N[what] : 0;
 }
 PH_EXPORT int ph_engine(int cut) { return K_CUT[cut].voice; }
@@ -93,13 +93,14 @@ PH_EXPORT const char *ph_text(int kind, int a, int b)
     case 9: s = b ? TN_HOLD_SAY[a] : TN_HOLD[a]; break;
     case 10: s = b ? says(a) : label(a); break;   /* (the first four are the scene's that plays) */
     case 11: s = a > P_BIG4 ? "" : b ? big(a)->hi : big(a)->lo; break;
-    case 18: { const tn_big *q = &TN_BIG[(a >> 2) & 7][a & 3]; s = b == 0 ? q->name : b == 1 ? q->lo : b == 2 ? q->hi : q->say; break; }   /* (a: scene * 4 + dial) */
+    case 18: { const tn_big *q = &TN_BIG[within(a >> 2, 0, TN_SCENES - 1)][a & 3]; s = b == 0 ? q->name : b == 1 ? q->lo : b == 2 ? q->hi : q->say; break; }   /* (a: scene * 4 + dial) */
+    case 19: s = b ? board_says(t, a) : board_name(a); break;   /* a row of the station's board */
     case 12: s = label(D_FIELD + a); break;
     case 13: put_value(t, D_FIELD + a, dial(D_FIELD + a)); break;
     case 14: s = says(D_FIELD + a); break;
     case 15: s = preset_name(t, SECTION[a]); break;
     case 17: s = voice_name(t, a); break;
-    case 19: s = b ? TN_REACT[a].say : TN_REACT[a].name; break;   /* (a: scene) */
+    case 21: s = b ? TN_REACT[a].say : TN_REACT[a].name; break;   /* (a: scene) */
     case 16: put_value(t, a, b); break;  /* a dial of all of it, at b */
     default: break;
     }
@@ -135,7 +136,7 @@ static void bar_of(int lane, float *s)
         s[k] = 0.0f;
         if (l->cut < 0)
             continue;
-        k_read(&K_PHRASE[l->phrase], &l->how, from + (uint32_t)k, &r);
+        k_read_in(&K_PHRASE[l->phrase], lane, &l->how, from + (uint32_t)k, &r);
         s[k] = r.c == '.' ? 0.0f : r.c == 'o' ? 1.0f : r.c == 'X' ? 3.0f : 2.0f;
     }
 }
@@ -231,8 +232,13 @@ PH_EXPORT const float *ph_state(void)
         o[36] = h->lfo.to;
         o[37] = tn_live(&core, P_LEVEL + i);
         o[38] = core.lead == i + 1 ? 2.0f : 1.0f;   /* the mixer: this one is in front */
-        o[39] = (float)core.p[P_SPACE + i];   /* and REACT, WANDER, LINGER */
-        o[40] = (float)tn_astray(&core, i);
+        n = 0;                           /* the station's board: which letter it is at, does that one sound, how much of the row stands, how near it is */
+        o[40] = (float)board_letter(i, &n);
+        o[41] = (float)n;
+        o[42] = board_here(i);
+        o[43] = core.near[i];
+        o[39] = (float)core.p[P_SPACE + i];   /* SPACE, WEIGHT, DEPTH, REACT, WANDER, LINGER */
+        o[44] = (float)tn_astray(&core, i);
     }
     s += ABOUT + KL_N * EACH;
     for (i = 0; i < F_N; i++) {

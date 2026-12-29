@@ -57,9 +57,9 @@ static const tn_flood FLOOD[] = {
 
 /* DEPARTURES: how near each train is, how late, and whether it is stuck, as the take has them (web/departures is where it is from) */
 static const uint8_t TRAIN[TN_TAKES][KL_N][3] = {
-    { { 100, 0, 0 }, { 94, 0, 0 }, { 92, 6, 0 }, { 84, 12, 0 }, { 78, 0, 0 }, { 66, 0, 0 } },
-    { { 100, 0, 0 }, { 88, 26, 0 }, { 70, 58, 0 }, { 60, 76, 0 }, { 84, 42, 0 }, { 58, 60, 0 } },
-    { { 100, 0, 0 }, { 92, 0, 0 }, { 76, 20, 0 }, { 90, 34, 0 }, { 62, 50, 0 }, { 52, 0, 0 } },
+    { { 100, 0, 0 }, { 94, 0, 0 }, { 92, 6, 0 }, { 84, 12, 0 }, { 78, 0, 0 }, { 76, 0, 0 } },
+    { { 100, 0, 0 }, { 96, 26, 0 }, { 74, 58, 0 }, { 70, 76, 0 }, { 84, 42, 0 }, { 78, 60, 0 } },
+    { { 100, 0, 0 }, { 92, 0, 0 }, { 76, 20, 0 }, { 90, 34, 0 }, { 68, 50, 0 }, { 70, 0, 0 } },
     { { 100, 0, 0 }, { 60, 0, 0 }, { 42, 30, 0 }, { 46, 18, 0 }, { 34, 66, 0 }, { 56, 0, 0 } },
 };
 
@@ -202,20 +202,20 @@ static const tn_room ROOM[TN_SCENES] = {
             { "BIG DUCT", "KNOCK 14", 30, 0, 0, 0, 0, 0 }, { "WHITE WALL", "HALF A BAR", 84, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
     { 118, {
         { "FIRST TRAIN", 0, 13, 26, 40, 84, 14, {
-            { "SIMMER", "FOUR", 72, 0, 0, 0, 0, 0 }, { "TRACK BED", "THE POOL", 74, 0, 0, 0, 0, 0 },
-            { "PUDDLES", "WET CLOTH", 72, 0, 0, 0, 0, 0 }, { "TANNOY", "UNDERPASS", 86, 0, 0, 0, 0, 0 },
-            { "RAILS", "CAR PARK", 60, 0, 0, 0, 0, 0 }, { "PLATFORM HUM", "THE SEA", 90, 0, 0, 0, 0, 0 } } },
+            { "SIMMER", "FOUR", 72, 0, 0, 0, 0, 0 }, { "TRACK BED", "THE POOL", 96, 0, 0, TO_LEVEL, 0, 0 },
+            { "PUDDLES", "WET CLOTH", 72, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "UNDERPASS", 86, 0, 0, TO_LEVEL, 0, 0 },
+            { "RAILS", "CAR PARK", 60, 0, 0, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "THE SEA", 90, 0, 0, TO_LEVEL, 0, 0 } } },
         { "SIGNAL FAILURE", 0, 16, 40, 56, 72, 22, {
-            { "SIMMER", "LEAN", 70, 0, 0, 0, 0, 0 }, { "TRACK BED", "LOW BLOW", 76, 0, W_TIDE, TO_TONE, 0, 20 },
-            { "PUDDLES", "NIGHT BUS", 80, 0, 0, 0, -10, 10 }, { "STATION BELL", "QUARRY", 88, 0, 0, 0, 0, 0 },
-            { "RAILS", "BOILER ROOM", 62, 0, 0, 0, 0, 0 }, { "PLATFORM HUM", "SMOKING AREA", 90, 0, W_TIDE, TO_TONE, 0, 0 } } },
+            { "SIMMER", "LEAN", 70, 0, 0, 0, 0, 0 }, { "TRACK BED", "LOW BLOW", 98, 0, W_TIDE, TO_TONE, 0, 20 },
+            { "PUDDLES", "NIGHT BUS", 80, 0, 0, TO_LEVEL, -10, 10 }, { "STATION BELL", "QUARRY", 88, 0, 0, TO_LEVEL, 0, 0 },
+            { "RAILS", "BOILER ROOM", 62, 0, 0, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "SMOKING AREA", 96, 0, W_TIDE, TO_TONE, 0, 0 } } },
         { "MIND THE GAP", 0, 13, 38, 60, 78, 18, {
-            { "SIMMER", "FOUR", 70, 0, 0, 0, 0, 0 }, { "TRACK BED", "CAR PARK", 72, 0, 0, 0, 0, 0 },
-            { "PUDDLES", "AFTERS", 74, 0, 0, 0, 0, 0 }, { "TANNOY", "NOWHERE", 80, 0, 0, 0, 0, 0 },
-            { "RAILS", "KEBAB", 64, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "DEAD AIR", 88, 0, 0, 0, 0, 0 } } },
+            { "SIMMER", "FOUR", 70, 0, 0, 0, 0, 0 }, { "TRACK BED", "CAR PARK", 94, 0, 0, TO_LEVEL, 0, 0 },
+            { "PUDDLES", "AFTERS", 74, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "NOWHERE", 80, 0, 0, TO_LEVEL, 0, 0 },
+            { "RAILS", "KEBAB", 64, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "DEAD AIR", 88, 0, 0, TO_LEVEL, 0, 0 } } },
         { "LAST TRAIN", 0, 10, 58, 66, 66, 20, {
-            { "SIMMER", "HALF TIME", 74, 0, 0, 0, 0, 0 }, { "TRACK BED", "THE SEA", 86, 0, 0, 0, -10, 20 },
-            { "PUDDLES", "COAT CHECK", 96, 0, 0, 0, 0, 20 }, { "STATION BELL", "DEAD AIR", 96, 0, 0, 0, 0, 10 },
-            { "RAILS", "PIPE ORGAN", 72, 0, 0, 0, 0, 20 }, { "PLATFORM HUM", "THE LONG WAY", 96, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
+            { "SIMMER", "HALF TIME", 74, 0, 0, 0, 0, 0 }, { "TRACK BED", "THE SEA", 100, 0, 0, TO_LEVEL, -10, 20 },
+            { "PUDDLES", "COAT CHECK", 96, 0, 0, TO_LEVEL, 0, 20 }, { "STATION BELL", "DEAD AIR", 96, 0, 0, TO_LEVEL, 0, 10 },
+            { "RAILS", "PIPE ORGAN", 72, 0, 0, TO_LEVEL, 0, 20 }, { "PLATFORM HUM", "THE LONG WAY", 96, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
 };
 #endif
