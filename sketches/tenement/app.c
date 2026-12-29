@@ -2199,7 +2199,7 @@ static void look_big(int l, int32_t x, int32_t y, int32_t w, int32_t h)
     if (k->look == LK_DISC) {            /* the kit's own stops at 44 pixels: here it has as much room as there is, and rings that the hit pushes out */
         n = (int32_t)((float)r * (0.34f + 0.42f * on));
         for (i = 4; i > 0; i--)
-            k_disc(cx, cy, n + (r - n) * i / 4, n + (r - n) * i / 4 - 1 - (int32_t)(2.0f * on), k_ink(&q, q.dim * (0.1f + 0.75f * on) * (1.0f - 0.18f * (float)i)));
+            k_disc(cx, cy, n + (r - n) * i / 4, n + (r - n) * i / 4 - 1 - (int32_t)(2.0f * on + 2.0f * looks_[l].push), k_ink(&q, q.dim * (0.1f + 0.75f * on) * (1.0f - 0.18f * (float)i)));
         k_disc(cx, cy, n, 0, k_ink(&q, q.dim * (0.5f + 0.75f * q.lit)));
         k_disc(cx, cy, n * 3 / 4, n * 3 / 4 - 2, k_ink(&q, q.dim * 0.3f));
         slits(l, x, y, w, h, RGB(8, 7, 10));
@@ -2209,7 +2209,7 @@ static void look_big(int l, int32_t x, int32_t y, int32_t w, int32_t h)
     for (i = 0; i < 4; i++) {            /* rings that run out as it fades */
         n = 4 + r / 14 + (int32_t)((float)r * (1.0f - on * on)) - i * r / 5;
         if (n > 4 + r / 14 && on > 0.02f)
-            k_disc(cx, cy, n < r ? n : r, (n < r ? n : r) - 2, k_ink(&q, q.dim * (1.1f - 0.24f * (float)i) * (0.35f + 0.65f * on)));
+            k_disc(cx, cy, n < r ? n : r, (n < r ? n : r) - 1 - (int32_t)(2.9f * looks_[l].push), k_ink(&q, q.dim * (1.1f - 0.24f * (float)i) * (0.35f + 0.65f * on)));
     }
     slits(l, x, y, w, h, RGB(8, 7, 10));
 }

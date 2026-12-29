@@ -24,7 +24,7 @@ static void hoop(float cx, float cy, float r, float flat, float slant, float wob
     end = end > go_.rows ? go_.rows : end;
     for (; j <= end; j += 2) {
         float d, x1, x0, a;
-        if (broken((float)j))
+        if (broken((float)j - cy))        /* (from its middle: the screen is drawn in two halves) */
             continue;
         y = ((float)j - cy) / flat;
         d = y < 0.0f ? -y : y;
@@ -361,6 +361,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
                     face(p, of_scene(HUES[k], a * dim + 0.55f * hit));
                 }
             }
+        whose(KL_AIR);
         for (i = 0; i < (int)(12.0f * v[3]); i++)   /* its own weather */
             BAR(w * by_chance(i, 1), y0 + (float)((int)(t * 40.0f + 240.0f * by_chance(i, 2)) % (int)h), 1, 6, of_scene(HUES[2], 0.8f));
         break;
