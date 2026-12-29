@@ -74,7 +74,7 @@ function cloth(f) {
 
 let rung = 0, rungAt = 0;                                   // how much of the band still rings, eased
 function seeds(f) {                                         // lf1m's METATRON 13-NODE LATTICE: rings at the golden angle, none of them quite shut
-  const [tone, push, length, a, b, c, d, e] = f.v, ry = f.ry * .96, rx = min(f.rx * .96, ry * 1.4), n = f.big ? 134 : 84, many = n, turn = 2.39996323 + .018 * (a - .4), spin = f.now * .00003 + k_.round, bunch = mix(.4, .66, d), step = Math.sqrt(rx * ry) * 1.6 / Math.sqrt(n);
+  const [tone, push, length, a, b, c, d, e] = f.v, ry = f.ry * .96, rx = min(f.rx * .96, ry * 1.4), n = floor(clamp((Math.sqrt(rx * ry) * 1.6 / (12.5 * (f.u ?? 1))) ** 2, 58, 134)), many = n, turn = 2.39996323 + .018 * (a - .4), spin = f.now * .00003 + k_.round, bunch = mix(.4, .66, d), step = Math.sqrt(rx * ry) * 1.6 / Math.sqrt(n), pen = min(1, step / 12) / k_.thick;
   const shut = mix(.42, .9, length), face = TAU * .75 * b + f.now * .00022, twist = TAU * mix(.1, 1.3, c), front = f.since / 900, near = [[], [], []], arms = [], hot = [], band = Array.from({ length: 8 }, () => []), at = mix(.16, .9, tone), lift = push * push * (3 - 2 * push);
   if (f.now !== rungAt) { rung += (Math.exp(-f.since / (250 + 1500 * push)) - rung) * clamp((f.now - rungAt) / 110); rungAt = f.now; }
   for (let k = 1; k <= many; k++) {
@@ -84,10 +84,10 @@ function seeds(f) {                                         // lf1m's METATRON 1
     if (up > .06) band[min(7, floor(8 * up))].push(x, y, z, way - open, way + open);
   }
   const rings = (l, s = 1) => { g.beginPath(); for (let k = 0; k < l.length; k += 5) { g.moveTo(l[k] + s * l[k + 2] * cos(l[k + 3]), l[k + 1] + s * l[k + 2] * sin(l[k + 3])); g.arc(l[k], l[k + 1], s * l[k + 2], l[k + 3], l[k + 4]); } };
-  near.forEach((l, k) => { rings(l); stroke(.7 + .12 * k + .2 * f.lit, (1.6 + .2 * k) / k_.thick); });
-  const was = g.strokeStyle; g.strokeStyle = other; rings(arms, mix(1, 1.25, e)); stroke(mix(.75, 1, e), mix(1.6, 2.4, e) / k_.thick);   // every third arm of the twenty-one, as there
-  g.strokeStyle = was; band.forEach((l, k) => { if (l.length) { rings(l); stroke((k + 1) / 8, (1.6 + 2.6 * (k + 1) / 8) / k_.thick); } });   // push (a filter's RESO): the rings where TONE is stand out and go on ringing; the others stay as they are
-  g.strokeStyle = "#f4efe4"; rings(hot); stroke(.55 + .35 * clamp(1.3 - front), 1.6 / k_.thick); g.strokeStyle = was;   // each hit goes outward, shutting them as it passes
+  near.forEach((l, k) => { rings(l); stroke(.7 + .12 * k + .2 * f.lit, (1.6 + .2 * k) * pen); });
+  const was = g.strokeStyle; g.strokeStyle = other; rings(arms, mix(1, 1.25, e)); stroke(mix(.75, 1, e), mix(1.6, 2.2, e) * pen);   // every third arm of the twenty-one, as there
+  g.strokeStyle = was; band.forEach((l, k) => { if (l.length) { rings(l); stroke((k + 1) / 8, (1.6 + 1.3 * (k + 1) / 8) * pen); } });   // push (a filter's RESO): the rings where TONE is stand out and go on ringing; the others stay as they are
+  g.strokeStyle = "#f4efe4"; rings(hot); stroke(.55 + .35 * clamp(1.3 - front), 1.6 * pen); g.strokeStyle = was;   // each hit goes outward, shutting them as it passes
 }
 
 function cage(f) {
