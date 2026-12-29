@@ -720,6 +720,8 @@ void tn_try(sk_core *c, int p)
         c->backs = c->soon = 1;
     if (p >= P_REACT && p <= P_MINDS)
         land(c, 4 * TN_TAKES + 2);
+    if (p == P_MINDS)
+        c->turn.bars = 200;              /* (it sets out within a bar, as when a hand turns it up: at rest it would sit out half the check) */
     if (p >= P_SPACE && p <= P_DEPTH)
         land(c, 4 * TN_TAKES + 2);       /* a take with enough in it to mix: LOW TIDE opens nearly empty */
 }
