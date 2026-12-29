@@ -210,7 +210,7 @@ static const tn_room ROOM[TN_SCENES] = {
             { "PUDDLES", "NIGHT BUS", 80, 0, 0, TO_LEVEL, -10, 10 }, { "STATION BELL", "QUARRY", 88, 0, 0, TO_LEVEL, 0, 0 },
             { "RAILS", "LOW BLOW", 62, 0, 0, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "SMOKING AREA", 96, 0, W_TIDE, TO_TONE, 0, 0 } } },
         { "MIND THE GAP", 0, 13, 38, 60, 78, 18, {
-            { "SIMMER", "FOUR", 70, 0, 0, 0, 0, 0 }, { "TRACK BED", "CAR PARK", 94, 0, 0, TO_LEVEL, 0, 0 },
+            { "SIMMER", "FOUR", 63, 0, 0, 0, 0, 0 }, { "TRACK BED", "PIPE ORGAN", 100, 0, W_TIDE, TO_LEVEL, 0, 0 },
             { "PUDDLES", "AFTERS", 74, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "NOWHERE", 80, 0, 0, TO_LEVEL, 0, 0 },
             { "RAILS", "KEBAB", 64, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "DEAD AIR", 88, 0, 0, TO_LEVEL, 0, 0 } } },
         { "LAST TRAIN", 0, 10, 58, 66, 66, 20, {

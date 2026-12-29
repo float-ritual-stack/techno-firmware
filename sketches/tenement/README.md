@@ -58,6 +58,11 @@ into the room (1 dB, in one take).
 **Just the picture.** Hold HOME: six windows, each with its sound's own look, and no words; a sound that is solo has the whole screen. Every knob and
 key still plays. HOME again, or a button with a page of its own, brings the dials back. On the phone: the four corners at the top, and a tap.
 
+**The scene's other picture.** In COFFEE TABLE with just the picture, SELECT changes the place for lf1m's own drawing of it, from the SVG generator, and
+back: 36 / AMBER TIDE for LOW TIDE, 08 / MOIRE for SINE WALL, 47 / SIDE A for PLATTER, 43 / THE CANOPY for BUNKER, 45 / VEGA for WOE, 35 / VIOLET SKYLINE
+for NOCTURNAL, 46 / PHOSPHOR TUNNEL for BASEMENT. Each scene remembers its own, the small window above the dials shows it too, and SAVE keeps the choice.
+SWEATBOX has its bears, and there SELECT walks the pages as it does elsewhere.
+
 **The thin ring round a dial** is there when something else moves it (an LFO, one of the four dials, the wandering, a loop): the ring is how far it has
 been lately, its dot where it is now; the dial itself stays where it was set.
 
@@ -89,6 +94,6 @@ It saves at flash 0xC0000. Its phone version is `pocket/tenement/`, the same cor
 
 `dials.h`: every scene names its own four (LOW TIDE has TIDE, DRIPS, PULL and FOG; BUNKER has PRESS, SLABS, HATCH and HALL), says what is at
 their two ends, and what each end does to the sixteen things a big dial can move (`A_CROWD` to `A_AIR` in `core.h`). Every take starts them where it
-wants them (`START`), and undo, KEEP and two taps on the phone go back there. `world.h` draws the eight places; the phone's are in
-`pocket/tenement/worlds.js`. A dial there is something in the picture: the water, the thumb, the door.
+wants them (`START`), and undo, KEEP and two taps on the phone go back there. `world.h` draws the eight places and `shapes.h` lf1m's
+own pictures; the phone's are in `pocket/tenement/worlds.js` and `shapes.js`. A dial there is something in the picture: the water, the thumb, the door.
 SINE WALL has the toy's sixteen columns, each as bright as what is heard in it. SWEATBOX has SWEATBOX's bears (`parts/k_bears.h`, the same drawing).
