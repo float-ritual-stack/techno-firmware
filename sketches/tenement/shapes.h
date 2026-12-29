@@ -24,6 +24,8 @@ static void hoop(float cx, float cy, float r, float flat, float slant, float wob
     end = end > go_.rows ? go_.rows : end;
     for (; j <= end; j += 2) {
         float d, x1, x0, a;
+        if (broken((float)j))
+            continue;
         y = ((float)j - cy) / flat;
         d = y < 0.0f ? -y : y;
         x1 = p_sqrt(above0(r * r - d * d));
@@ -32,8 +34,8 @@ static void hoop(float cx, float cy, float r, float flat, float slant, float wob
         a = slant * y;
         if (wob > 0.0f)
             a += wob * wv(0.031f * y + at);
-        BAR(cx + x0 + a, j, x1 - x0 + 1.0f, 1, c);
-        BAR(cx - x1 + a, j, x1 - x0 + 1.0f, 1, c);
+        BAR(cx + x0 + a, j, x1 - x0 + 1.0f, thick(1), c);
+        BAR(cx - x1 + a, j, x1 - x0 + 1.0f, thick(1), c);
     }
 }
 static void plate(float cx, float cy, float r, float flat, float slant, uint16_t c)   /* the same, filled */
@@ -97,13 +99,16 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
     }
     go_.rows = high < 240 ? (int)high : 120;
     t = go_.t;
+    whose(-1);
     switch (scene) {
     case 0: {                            /* 36 / AMBER TIDE: TIDE, DRIPS, PULL, FOG */
         static const uint8_t YEL[3] = { 255, 255, 85 }, RED_[3] = { 255, 85, 85 }, BRN[3] = { 170, 85, 0 }, WHT[3] = { 255, 255, 255 };
         float sea = y0 + (float)((int)(h * (0.93f - 0.8f * v[0]) / 4.0f) * 4), mx = w * 0.62f, my = y0 + h * 0.3f, mr = h * 0.17f * (1.0f + 0.08f * kick);
+        whose(KL_AIR);
         for (i = 0; i < 26; i++)         /* the stars */
             if ((y = y0 + h * 0.6f * by_chance(i, 2)) < sea - 4.0f)
                 BAR(w * by_chance(i, 1), y, 2, 2, of_scene(WHT, 0.28f * (1.0f - 0.8f * v[3]) + (by_chance(i, (int)(t * 5.0f)) < dust ? 0.6f : 0.0f)));
+        whose(KL_VOICE);
         for (k = 0; k < (int)(2.0f * mr / 4.0f); k++) {   /* the moon, in half blocks */
             a = ((float)k + 0.5f) * 4.0f - mr;
             n = (int)(p_sqrt(above0(mr * mr - a * a)) / 5.0f) * 5;
@@ -112,6 +117,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
                 BAR(mx - (float)n, my + a - 2.0f, 2 * n, 4, of_scene(RED_, 1.0f - 0.35f * v[3]));
             }
         }
+        whose(KL_METAL);
         BAR(0, sea, w, 1.0f + 2.0f * metal, of_scene(BRN, 1.0f));
         for (k = 0; (y = sea + 7.0f + 9.0f * (float)k) < y0 + h + 6.0f; k++) {   /* the swells */
             float up = (1.0f + 7.0f * v[2]) * (1.0f + 0.05f * (float)k) + 4.0f * low, way = k & 1 ? 1.0f : -1.0f, on = k & 1 ? 0.45f + 0.5f * kick : 0.65f + 0.35f * low;
@@ -121,10 +127,12 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
                 x = 5.0f * (float)i;
                 a = (float)((int)((y + up * wv((0.03f + 0.007f * (float)(k % 7)) * (float)i + by_chance(k, 11) + way * (go_.sway + 0.25f * v[2] * kick)) + 64.0f) / 4.0f) * 4 - 64);
                 n = x > mx - mr * 0.75f - 1.6f * (float)k && x < mx + mr * 0.75f + 1.6f * (float)k;
-                if (a >= sea)
+                whose(n ? KL_VOICE : k & 1 ? KL_LOW : KL_METAL);
+                if (a >= sea && !broken(x + 7.0f * (float)k))
                     BAR(x, a, 5, 3, n ? of_scene(WHT, 0.4f + 0.4f * voice) : of_scene(k & 1 ? YEL : BRN, on));
             }
         }
+        whose(KL_DUST);
         n = 1 + (int)(26.0f * v[1]);
         for (i = 0; i < n; i++) {        /* the rain */
             a = t * (0.4f + 0.35f * by_chance(i, 3)) + by_chance(i, 1);
@@ -141,6 +149,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
                 BAR(x + 60.0f * (a - 1.0f), r, 5, 1, of_scene(WHT, 1.0f - 3.6f * (a - 1.0f)));
             }
         }
+        whose(KL_AIR);
         if (v[3] > 0.03f)
             for (k = -9; k <= 9; k++) {  /* the fog, thickest at the water: a dither */
                 a = v[3] * 1.35f * (1.0f - (float)(k < 0 ? -k : k) / (1.0f + 9.0f * v[3]));
@@ -155,7 +164,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
     }
     case 1: {                            /* 08 / MOIRE: BARS, BEND, EDGE, GAP */
         static const uint8_t PNK[3] = { 255, 79, 163 }, TEA[3] = { 57, 213, 208 }, VIO[3] = { 138, 108, 255 };
-        float gap = 26.0f - 18.5f * v[0], bent = 0.03f + 0.5f * v[1] + 0.05f * wv(go_.turn), thick = 4.0f - 3.0f * v[2], far = w * 0.5f + h * bent, cx = w * (0.5f + 0.1f * v[1]), cy = y0 + 0.5f * h, cx2 = cx - w * 0.3f * v[1], hard = 0.4f + 0.45f * v[2];
+        float gap = 26.0f - 18.5f * v[0], bent = 0.03f + 0.5f * v[1] + 0.05f * wv(go_.turn), wide_ = 4.0f - 3.0f * v[2], far = w * 0.5f + h * bent, cx = w * (0.5f + 0.1f * v[1]), cy = y0 + 0.5f * h, cx2 = cx - w * 0.3f * v[1], hard = 0.4f + 0.45f * v[2];
         float hole = (h < 240.0f ? 0.42f : 0.36f) * h * v[3] * (0.8f + 0.3f * kick) + 3.0f * kick;
         int32_t j;
         for (i = 0; i < 16; i++) {       /* the columns that play, behind it */
@@ -165,15 +174,18 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
         }
         for (k = 0; k < 2; k++) {        /* two sets of lines that disagree, a row at a time */
             float lean = k ? -0.85f * bent : bent, every = gap * (k ? 1.04f - 0.08f * v[1] : 1.0f);
-            uint16_t c = of_scene(k ? TEA : PNK, hard + (k ? 0.45f * air : 0.45f * metal));
+            uint16_t c;
+            whose(k ? KL_AIR : KL_METAL);
+            c = of_scene(k ? TEA : PNK, hard + (k ? 0.45f * air : 0.45f * metal));
             for (j = 0; j < go_.rows; j += 2) {
                 x = w * 0.5f + lean * ((float)j - cy);
                 x -= every * (float)(int)((x + far) / every);
                 for (; x < w; x += every)
                     if (x > -4.0f)
-                        BAR(x, j, thick, 2, c);
+                        BAR(x, j, wide_, 2, c);
             }
         }
+        whose(KL_VOICE);
         if (v[1] > 0.08f)
             for (k = 0; k < 2; k++) {    /* and rings going out from two places */
                 float every = gap * 1.9f, off = every * wv(0.0f);
@@ -182,16 +194,19 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
                 for (r = off; r < 0.62f * w; r += every)
                     hoop(k ? cx2 : cx, k ? cy + 12.0f * wv(go_.turn) : cy, r, 1.0f, 0.0f, 0.0f, 0.0f, of_scene(k ? TEA : PNK, (0.35f + 0.6f * voice) * p_clamp(2.5f * v[1], 0.0f, 1.0f)));
             }
+        whose(KL_DUST);
         for (i = 0; i < 5; i++) {
             a = go_.turn * (2.0f + 3.0f * by_chance(i, 5)) + by_chance(i, 1);
             r = h * (0.2f + 0.25f * by_chance(i, 2));
             ball((int32_t)(cx + r * wv(a + 0.25f)), (int32_t)(cy + r * wv(a)), 2 + (int32_t)(4.0f * dust), of_scene(VIO, 0.8f));
         }
+        whose(-1);
         if (hole > 2.0f) {
             plate(cx, cy, hole, 1.0f, 0.0f, RGB(10, 9, 13));
             hoop(cx, cy, hole, 1.0f, 0.0f, 0.0f, 0.0f, RGB(233, 228, 218));
             hoop(cx, cy, hole * (1.2f + 0.15f * kick), 1.0f, 0.0f, 0.0f, 0.0f, of_scene(TEA, 0.6f));
         }
+        whose(KL_LOW);
         for (i = 0; i <= 40; i++) {      /* the hum */
             a = (float)i * 0.025f;
             curve(was, i == 0, a * w, cy + h * (0.03f + 0.25f * v[1]) * wv(a * (1.0f + v[1]) + 0.05f * t), low > 0.7f ? 2 : 1, of_scene(TEA, 0.15f + 0.85f * low));
@@ -203,7 +218,9 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
         float cx = w * 0.45f, cy = y0 + h * 0.52f, big_ = h < 240.0f ? h * 0.8f : h * 0.44f, flat = (h < 240.0f ? 0.58f : 1.0f) * (1.0f - 0.5f * v[2]) * (1.0f + 0.12f * v[2] * wv(go_.spin)), slant = v[2] * (0.35f + 0.25f * wv(go_.spin + 0.2f)), px, py;
         for (i = 0; i < 48; i++) {       /* the side's own wave, behind it */
             a = h * 0.3f * (0.1f + 0.5f * low + 0.4f * voice) * (0.4f + 0.6f * by_chance(i, 5));
+            whose(KL_LOW);
             BAR(5 * i, cy - a, 3, 2.0f * a, of_scene(BLU, 0.5f));
+            whose(KL_FLOOR);
             a *= 0.45f + 0.5f * kick;
             BAR(5 * i, cy - a, 3, 2.0f * a, of_scene(LAB, 0.6f));
         }
@@ -213,6 +230,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
             if (k == 5)
                 continue;
             n = k == 1 + step % 10;
+            whose(n ? KL_VOICE : KL_LOW);
             hoop(cx, cy, r, flat, slant, 9.0f * v[3] * v[3] * (1.0f + voice), 0.13f * (float)k + go_.spin, n && voice + low > 0.2f ? of_scene(YEL, 0.35f + 0.65f * p_clamp(voice + 0.6f * low, 0.0f, 1.0f)) : of_scene(SHN, k ? 0.2f + 0.12f * (float)(k & 1) + 0.2f * air : 0.5f));
         }
         for (k = 0; k < 2; k++)          /* the light on it, which stays where it is */
@@ -220,6 +238,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
                 r = big_ * (0.4f + 0.065f * (float)i) * (k ? -1.0f : 1.0f);
                 BAR(cx + 0.62f * r - 7.0f + slant * 0.78f * r, cy + 0.78f * r * flat, 14, 1, of_scene(SHN, 0.55f));
             }
+        whose(KL_FLOOR);
         r = big_ * (0.33f + 0.02f * kick);
         plate(cx, cy, r, flat, slant, of_scene(LAB, 0.95f));
         for (k = 0; k < 2; k++)
@@ -229,6 +248,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
                 BAR(cx + r * (0.76f - 0.22f * (float)k) * wv(a + 0.25f) + slant * y - 2.0f, cy + y * flat - 1.0f, 4, 2, RGB(246, 217, 212));
             }
         ball((int32_t)cx, (int32_t)cy, 3, RGB(10, 9, 13));
+        whose(KL_DUST);
         n = (int)(110.0f * v[1]);
         for (i = 0; i < n; i++) {
             a = by_chance(i, 1) + go_.spin;
@@ -236,6 +256,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
             y = r * wv(a);
             BAR(cx + r * wv(a + 0.25f) + slant * y, cy + y * flat, 1.0f + 3.0f * by_chance(i, 4) + 2.0f * dust, 1.0f + 1.6f * dust, of_scene(SHN, 0.65f + 0.35f * dust));
         }
+        whose(-1);
         px = w * 0.9f;                   /* the arm. The thumb is on it */
         py = y0 + h * 0.1f;
         x = cx + big_ * (0.93f - 0.5f * v[0]);
@@ -268,6 +289,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
                     p[2 * i + 1] = cy + (e < 0.0f ? e * roof : e) * (h < 240.0f ? 0.6f : 1.0f);
                 }
                 a = (0.85f - 0.45f * p_clamp(u, 0.0f, 1.0f)) * (0.7f + 0.3f * kick) + 0.4f * (ring >= 0 && ring == step / 2 % ((int)many + 1) ? metal : 0.0f);
+                whose(ring & 1 ? KL_LOW : KL_METAL);
                 face(p, s ? of_scene(ring & 1 ? VIO : PNK, a) : RGB(10, 9, 13));
                 e = r / 9.0f;            /* its teeth, bitten out of the edge of each */
                 if (r > end + 1.0f && e > 2.0f)
@@ -279,6 +301,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
                         }
             }
         }
+        whose(KL_VOICE);
         for (k = 0; k < 4; k++) {        /* the end of it, and the light there */
             r = end * (0.95f - 0.17f * (float)k);
             a = h < 240.0f ? 0.6f : 1.0f;
@@ -311,6 +334,9 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
                 r = R * size * 0.8f;
                 if (y + 1.2f * r < 0.0f || y - 1.2f * r > (float)go_.rows)
                     continue;
+                whose(LANE_OF[(unsigned)(col + 2 * row + 50) % 5u]);
+                if (broken(4.0f * (float)(row + col)))
+                    r *= 0.8f;
                 hit = lit_of(LANE_OF[(unsigned)(col + 2 * row + 50) % 5u]) * (by_chance(col, row + 9 * (int)(core.b.step >> 2)) < 0.5f ? 1.0f : 0.25f);
                 k = d2 < 2.9f * R * R * (1.0f + v[1]) ? 3 : (X + Y) < -50.0f ? 0 : (X + Y) < 70.0f ? 1 : 2;
                 dim = (0.72f - 0.3f * p_clamp(d2 / 26000.0f, 0.0f, 1.0f)) * (1.0f - 0.68f * sulk);
@@ -345,9 +371,11 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
         int far, tops[40];
         for (k = 0; k < 8; k++)          /* the last of the light */
             BAR(0, y0 + room * (0.4f + 0.075f * (float)k), w, room * 0.075f + 1.0f, of_scene(DEE, (1.0f - v[1]) * 0.07f * (float)(k + 1)));
+        whose(KL_AIR);
         for (i = 0; i < 44; i++)
             if (by_chance(i, 8) < v[1])
                 BAR(w * by_chance(i, 1), y0 + room * by_chance(i, 2), 1 + (i & 1), 1 + (i & 1), of_scene(i % 3 ? WHT : BLU, 0.45f + (by_chance(i, (int)(t * 4.0f)) < air ? 0.5f : 0.0f)));
+        whose(KL_FLOOR);
         for (k = 0; k < (int)(mr * 0.5f); k++) {
             a = ((float)k + 0.5f) * 4.0f - mr;
             n = (int)(p_sqrt(above0(mr * mr - a * a)) / 4.0f) * 4;
@@ -356,6 +384,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
         }
         for (i = 0; i < 40; i++)
             tops[i] = (int)shore;
+        whose(KL_VOICE);
         for (far = 0; far < 3; far++) {  /* the town, the nearest last */
             for (i = 0, k = -far; k < 40; i++) {   /* (cells of 6 by 6) */
                 int broad = 2 + (int)((2.0f + 5.0f * by_chance(i, 20 + far)) * (0.4f + 0.6f * near_)), top_, q;
@@ -385,17 +414,19 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
             }
         }
         BAR(0, shore, w, y0 + h - shore, RGB(10, 5, 18));
+        whose(KL_LOW);
         BAR(0, shore, w, 1, of_scene(PNK, 0.4f + 0.6f * low));
         for (k = 1; (y = shore + 4.0f * (float)k) < y0 + h; k++) {   /* and the water it stands in */
             float shake = (0.6f + 5.0f * v[2]) * (0.25f + voice + 0.5f * low) * wv(0.2f * (float)k - 2.0f * go_.sway), up = shore - 4.0f * (float)k * (2.4f - 1.2f * v[2]);
             for (i = 0; i < 40; i++) {
                 n = i + (int)(shake + 40.0f) - 40;
                 n = n < 0 ? 0 : n > 39 ? 39 : n;
-                if ((float)tops[n] < up)
+                if ((float)tops[n] < up && !broken(6.0f * (float)i + 5.0f * (float)k))
                     BAR(6 * i, y, 6, 1 + (k & 1), of_scene(DEE, p_clamp(0.3f + 0.5f * v[2] - 0.02f * (float)k + 0.3f * voice, 0.12f, 1.0f)));
             }
             BAR(mx - mr * (0.4f + 0.6f * by_chance(k, 1)) + 5.0f * shake, y + 2.0f, mr * (0.9f + 0.9f * by_chance(k, 2)), 1, of_scene(PNK, 0.4f + 0.5f * voice));
         }
+        whose(KL_DUST);
         n = 2 + (int)(64.0f * v[0]);
         for (i = 0; i < n; i++) {        /* and what flies */
             float speed = 0.05f + 0.13f * by_chance(i, 3);
@@ -421,6 +452,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
             BAR(cx + broad * 0.2f * (float)i, cy - half, 1, 2.0f * half, of_scene(GRN, 0.1f + 0.2f * metal));
             BAR(cx - broad, cy + half * 0.2f * (float)i, 2.0f * broad, 1, of_scene(GRN, 0.1f + 0.2f * metal));
         }
+        whose(KL_VOICE);
         all = turns * 30;
         head = (int)((go_.beam - (float)(int)go_.beam) * (float)all);
         for (k = v[0] > 0.12f ? 0 : 1; k < 2; k++)   /* first what the glass keeps of it, then the beam */
@@ -435,6 +467,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
                 if (k && i == head)
                     ball((int32_t)x, (int32_t)y, 2 + (int32_t)(3.0f * kick), of_scene(HOT, 1.0f));
             }
+        whose(KL_DUST);
         n = 1 + (int)(24.0f * v[1]);
         for (i = 0; i < n; i++) {        /* light runs off it */
             a = go_.leak * (0.4f + 0.35f * by_chance(i, 3)) + by_chance(i, 4);
@@ -450,6 +483,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
                 a = above0(a);
                 BAR(cx - broad + 2.0f * broad * (float)i / 30.0f, cy + half - a, 2.0f * broad / 30.0f, a, of_scene(CYA, 0.22f + 0.3f * voice));
             }
+        whose(KL_LOW);
         n = (int)(11.0f * v[3]);
         for (k = 0; k < n; k++)          /* what is over it: beds of lines */
             for (i = 0; i < 24; i++)
@@ -457,6 +491,7 @@ static void shape_of(int scene, const float *v, int32_t top, int32_t wide, int32
         break;
     }
     }
+    whose(-1);
 }
 #undef BAR
 #endif
