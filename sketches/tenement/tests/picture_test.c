@@ -115,6 +115,37 @@ static int only_struck(int voice, int p)
     return 1;
 }
 
+static void announced(void)              /* DEPARTURES: the announcer is heard now and then, whatever TANNOY, TRAFFIC and the mode say */
+{
+    static const int IN[2] = { 32, 34 };   /* the two takes that have one */
+    int i, m, d, k, most = 0, quiet = 1, some = 1, bar = (int)(4.0f * 60.0f / 118.0f * P_SR / (float)TN_CTL);
+    for (i = 0; i < 2; i++)
+        for (m = EV_GEN; m <= EV_NOO; m += EV_NOO - EV_GEN)
+            for (d = 0; d < 4; d++) {
+                uint32_t was, all;
+                int gap = 0;
+                fresh();
+                tn_do(&c, O_TAKE, IN[i], 0);
+                go(700);
+                tn_do(&c, O_EVENT, m, 0);
+                tn_do(&c, O_DIAL, d & 1 ? P_BIG4 : P_BIG, d & 2 ? 100 : 40);
+                tn_do(&c, O_ALL, 0, 0);
+                go(10 * bar);
+                all = c.b.lane[KL_VOICE].hits;
+                for (k = 0; k < 8; k++) {
+                    was = c.b.lane[KL_VOICE].hits;
+                    go(bar);
+                    gap += c.b.lane[KL_VOICE].hits - was < 2u;
+                }
+                all = c.b.lane[KL_VOICE].hits - all;
+                most = (int)all > most ? (int)all : most;
+                quiet &= gap >= 2;
+                some &= all > 0;
+            }
+    printf("    at most %d syllables in eight bars\n", most);
+    check(most <= 14 && quiet && some, "DEPARTURES: the announcer says its name and leaves a gap, with every dial and in both modes");
+}
+
 static void stays(void)                  /* STAY, BACK, AGAIN, KEEP */
 {
     int i, ok;
@@ -750,6 +781,7 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
         }
         check(ok && !broken, "habits, REACT, WANDER, LINGER and TWO MINDS thrown about: never over full, never broken");
     }
+    announced();
     stays();
     check(!broken, "and no sample anywhere was broken");
     printf(bad ? "the machine: %d FAILED\n" : "the machine: ok\n", bad);

@@ -64,7 +64,7 @@ static __attribute__((noinline)) void strays(sk_core *c, float by)   /* by: bars
     for (l = KL_DUST; l < KL_N; l++) {
         t = &c->stray[l];
         const uint32_t is = (uint32_t)(tn_heard(c, l)->phrase * 64 + tn_heard(c, l)->loop) ^ tn_heard(c, l)->add * 31u ^ tn_heard(c, l)->off * 17u;
-        if (!w || is != t->is || c->b.lane[l].stuck) {   /* another pattern, or a hand in this one: that is home now */
+        if (!w || is != t->is || c->b.lane[l].stuck || c->b.lane[l].every) {   /* another pattern, or a hand in this one: that is home now */
             if (t->n || t->x > 0.0f) go_home(t);
             t->is = is;
             if (!w) t->bars = 200;       /* (turned up, it sets out within a bar) */

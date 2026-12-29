@@ -25,7 +25,7 @@ static int busy_one(const sk_core *c)
 {
     static const uint8_t BUSY[4] = { KL_DUST, KL_VOICE, KL_METAL, KL_LOW };
     int i;
-    for (i = 0; i < 4 && !(c->alone ? c->alone == BUSY[i] + 1 : tn_plays(c, BUSY[i]) && !(c->mute >> BUSY[i] & 1)); i++) { }
+    for (i = 0; i < 4 && (speaks(tn_heard(c, BUSY[i])) || !(c->alone ? c->alone == BUSY[i] + 1 : tn_plays(c, BUSY[i]) && !(c->mute >> BUSY[i] & 1))); i++) { }   /* (an announcer is given no more to say) */
     return i < 4 ? BUSY[i] : KL_N;
 }
 static float fewer(float crowd, int l, int busy) { return crowd < 0.0f ? -crowd * (l == KL_LOW ? 0.55f : l && l < KL_AIR ? 0.8f : 0.0f) : l >= KL_DUST && l < KL_AIR && l != busy ? 0.6f * crowd : 0.0f; }

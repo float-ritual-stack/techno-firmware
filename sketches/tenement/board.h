@@ -20,7 +20,10 @@ static int board_letter(int l, int *hit) /* the letter it is at now, or -1; hit:
         *hit = 1;
         return (int)(n / 4u % 4u);
     }
-    k_read_in(&K_PHRASE[q->phrase], l, &q->how, q->stuck ? q->from + (n - q->from) % q->stuck : n, &o);
+    if (!k_lane_read(q, l, n, &o)) {     /* (between two announcements) */
+        *hit = 0;
+        return -1;
+    }
     *hit = k_is_hit(k_written(&K_PHRASE[q->phrase], k_length(&K_PHRASE[q->phrase]), &q->how, o.at));
     return o.at < BOARD_CELLS && core.b.step ? o.at : -1;
 }

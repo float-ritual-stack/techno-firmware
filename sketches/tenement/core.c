@@ -83,6 +83,8 @@ void tn_copy(void *to, const void *from, uint32_t bytes)
 }
 
 static int lim(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+/* an announcer: a throat that speaks, and does not hum */
+static int speaks(const tn_sound *s) { return K_CUT[s->cut].voice == KV_THROAT && s->v[KQ_APART] < 50; }
 #include "turns.h"
 const char *tn_take_name(int name) { return ROOM[lim(name / TN_TAKES, 0, TN_SCENES - 1)].take[name & 3].name; }
 int tn_scene_bpm(int scene) { return ROOM[lim(scene, 0, TN_SCENES - 1)].bpm; }
@@ -1434,6 +1436,29 @@ static int letters(const tn_sound *s)    /* STUCK: on how many. (Never as many a
 
 static float further(const sk_core *c, int a);
 
+/* it says its name once and then leaves the hall to the rest, in whole bars from the one it came in on: every four, every eight with little of
+ * TANNOY, every two with all of it or with a hand on it; and never for more than half the time. lf1m, 2026-12-29: "its possible to get to a spot
+ * where the voice sounds like its trying top fill in as a 1/16th high-hat and its a lil much". (It went round without a stop, and the echo, three
+ * 16ths off, filled in between its letters, which are two: so the echo has only the last thing it says.) */
+static void announce(sk_core *c, int l, const tn_sound *s, float in)
+{
+    k_lane *n = &c->b.lane[l];
+    const k_phrase *p = &K_PHRASE[s->phrase];
+    const uint32_t step = c->b.step, loop = (uint32_t)(s->loop ? s->loop : l == KL_LOW && k_is_name(p) ? 16 : k_length(p)) << k_spells(p, l);
+    const int hand = c->alone == l + 1 || (c->lead == l + 1 && c->hush > 0.0f);
+    uint32_t every = hand ? 32u : !tn_station(c) ? 64u : c->dial[3] < 25.0f ? 128u : c->dial[3] < 85.0f ? 64u : 32u;
+    if (!speaks(s)) {
+        n->every = 0;
+        return;
+    }
+    while (every < 2u * loop)
+        every *= 2u;
+    if (!n->every || in < 0.25f)         /* it comes in: on the next bar once it can be heard, and not a word before */
+        n->since = (step | 15u) + 1u, n->every = every, n->says_for = loop;
+    else if ((int32_t)(step - n->since) >= 0 && (step - n->since) % n->every >= n->says_for)   /* (never in the middle of a word) */
+        n->every = every, n->says_for = loop;
+}
+
 static void hear(sk_core *c)             /* every TN_CTL samples: the layers, one on the other, into the band */
 {
     static const float UP[KL_N] = { 0.95f, 1.0f, 1.45f, 1.9f, 3.0f, 0.85f };
@@ -1590,6 +1615,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         n->how.trim = less;
         n->late = 0.95f * p_clamp(0.01f * (float)s->late + aim[A_LATE] * LATER[l], 0.0f, 1.0f);
         n->stuck = s->stuck ? (uint32_t)letters(s) << k_spells(&K_PHRASE[s->phrase], l) : 0u;
+        announce(c, l, s, c->alone == l + 1 ? 1.0f : d->in * (1.0f - c->away[l]));
         n->twice = tn_station(c) && k->voice == KV_METAL ? 7500.0f / b->bpm : 0.0f;   /* a train goes over a joint with both its wheels */
         v = p_clamp(0.01f * (float)s->near + aim[A_NEAR], 0.0f, 1.0f);
         if (tn_station(c))               /* gone, or not there yet: off down the line */
@@ -1834,7 +1860,7 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
         if (l <= KL_LOW)
             to = 2.5f * weight + (tn_station(c) && l && l + 1 == c->lead ? 2.0f * space : 0.0f);
         else {
-            to = l + 1 == c->lead ? 2.0f * space : (c->lead ? -4.0f : tn_station(c) ? -3.0f : -1.5f) * space * (0.4f + 0.6f * space) + (wall && !c->lead ? 1.5f : 0.0f);
+            to = l + 1 == c->lead ? (c->b.lane[l].every ? 0.8f : 2.0f) * space : (c->lead ? -4.0f : tn_station(c) ? -3.0f : -1.5f) * space * (0.4f + 0.6f * space) + (wall && !c->lead ? 1.5f : 0.0f);
             to -= 4.0f * weight + (sinks && l >= KL_VOICE ? 1.5f : 0.0f);
             far = l + 1 == c->lead ? -0.5f : c->lead ? 0.8f : wall ? 0.0f : 0.4f;
             far += (depth < 1.0f ? 1.5f : l + 1 == c->lead ? 0.8f : 1.7f) * (depth - 1.0f);

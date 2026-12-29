@@ -52,6 +52,7 @@ typedef struct {
     void *at;
     float late, twice, shut;
     uint32_t stuck, from;                /* from: the 16th of its last hit, where it sticks */
+    uint32_t says_for, every, since;     /* somebody who speaks: its phrase once, so many 16ths of it, every so many from `since`. every 0: it goes round and round */
     k_hit wait[2];                       /* hits on their way: the late one, the second knock */
     float togo[2];                       /* samples until each, 0: there is none */
     float far_l, far_r, far_h, far_k, far_was;
@@ -146,6 +147,29 @@ static inline float k_shape_tick(k_shape *s)   /* a tick further: where it is at
 
 /* four hands: each opens the sound a little more or less. Its note and how hard it is hit are the same */
 static const float K_HAND[KW_HANDS] = { 1.0f, 1.3f, 0.8f, 1.12f };
+
+/* what a lane plays at a 16th. 0: it has said it, and leaves room till the next time */
+static inline int k_lane_read(const k_lane *l, int n, uint32_t read, k_read_t *o)
+{
+    uint32_t at = read;
+    if (l->every) {
+        at = (read - l->since) % l->every;
+        if ((int32_t)(read - l->since) < 0 || at >= l->says_for) { o->c = '.'; o->at = 255; o->hold = 0; o->vowel = 0; return 0; }
+        if (l->stuck) at = l->from + at % l->stuck;
+    } else if (l->stuck)
+        at = l->from + (read - l->from) % l->stuck;
+    k_read_in(&K_PHRASE[l->phrase], n, &l->how, at, o);
+    return 1;
+}
+
+/* the last of what it says this time: that one the echo gets */
+static __attribute__((noinline)) int k_lane_last(const k_lane *l, int n, uint32_t read)
+{
+    k_read_t t;
+    while (k_lane_read(l, n, ++read, &t))
+        if (t.c != '.') return 0;
+    return 1;
+}
 
 static __attribute__((noinline)) void k_lane_say(k_lane *l, const k_hit *h)   /* a hit with something of its own, or the one after it */
 {
@@ -306,12 +330,13 @@ static inline void k_band_tick(k_band *b)
             for (i = 0; i < K_TICK; i++) tl[i] = tr[i] = 0.0f;
             if (hit && l->next == l->cut) {
                 k_read_t o;
-                k_read_in(&K_PHRASE[l->phrase], n, &l->how, l->stuck ? l->from + (read - l->from) % l->stuck : read, &o);
+                k_lane_read(l, n, read, &o);
                 if (o.c != '.') {
-                    if (!l->stuck) l->from = read;
+                    if (!l->stuck) l->from = l->every ? (read - l->since) % l->every : read;
                     k_hit h = { o.c == 'X' ? 1.15f : o.c == 'o' ? 0.5f : 1.0f, 43.6535f * k_semis(n ? (float)o.note + b->key : 0.0f),
                                 (float)o.hold * len + 300.0f, (uint8_t)(read & 15u), o.c == '~', o.c == 'X', l->hits++, 43.6535f * k_semis(b->key), o.vowel, 0, 0, 0 };
                     if (b->fades || k_is_name(&K_PHRASE[l->phrase])) h.vel *= o.part;
+                    if (l->every && !k_lane_last(l, n, read)) h.echo = KW_X(0.125f);
                     if (!l->when.rule || k_lane_ask(b, l, n, read, &o, (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, len, &h)) {
                         if (b->about) k_lane_about(b, l, n, read, &h);
                         k_lane_hit(b, l, v, &e, &h, n, len);
