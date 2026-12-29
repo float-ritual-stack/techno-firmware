@@ -1513,6 +1513,10 @@ static float lfo_now(sk_core *c, const tn_sound *s, int l)   /* as deep as its D
     return c->due_lfo[l] = deep * wave(w->shape, at, lap, l);
 }
 
+#ifdef TN_HANDS
+#include "hands.h"
+#endif
+
 static float level_of(float v) { v *= 1.0f / 70.0f; return v * v; }
 static float lid_of(float v) { return 130.0f * p_exp2(0.066f * v); }   /* 130 Hz .. 12.6 kHz */
 
@@ -1596,7 +1600,12 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     busy = busy_one(c);
     for (l = 0; l < KL_N; l++) {
         tn_drift *d = &c->d[l];
+#ifdef TN_HANDS
+        tn_sound own;
+        const tn_sound *s = hd_sound(c, l, tn_heard(c, l), &own);
+#else
         const tn_sound *s = tn_heard(c, l);
+#endif
         const k_cut *k = &K_CUT[s->cut], *kin = d->kin >= 0 ? &K_CUT[d->kin] : k;
         k_lane *n = &b->lane[l];
         const int8_t *role = ROLE[k->voice];
@@ -1810,9 +1819,9 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     }
     b->swing = 0.01f * p_clamp((float)c->hand.swing + 20.0f * aim[A_SWING], 0.0f, 45.0f);
     b->key = (float)(c->hand.key + (int)(100.0f * aim[A_KEY] + (aim[A_KEY] < 0.0f ? -0.5f : 0.5f)));   /* (whole semitones) */
-    if (c->again == 1 && !(c->held & 48u))
+    if (c->again == 1 && !(TN_HELD(c) & 48u))
         b->loop_at = c->again_at;
-    b->loop_n = c->held & 16u ? 2u : c->held & 32u ? 4u : c->again == 1 ? TN_AGAIN : 0u;
+    b->loop_n = TN_HELD(c) & 16u ? 2u : TN_HELD(c) & 32u ? 4u : c->again == 1 ? TN_AGAIN : 0u;
     room = melt + 0.6f * far;            /* the tiles, only when they have moved: it is a dear sum */
     if (room - c->walls_was > 0.02f || room - c->walls_was < -0.02f) {
         c->walls_was = room;
@@ -2034,6 +2043,9 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
     }
     if (anew_line)
         lap_begins(c);
+#ifdef TN_HANDS
+    hd_look(c, by);
+#endif
     /* the dials */
     for (i = 0; i < 4; i++) {
         float to = 0.0f, v = (float)c->p[i];
@@ -2061,6 +2073,9 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
             if (c->tape_at[i] > 0.94f)   /* its end leans into its start */
                 v += (c->tape_at[i] - 0.94f) * (1.0f / 0.06f) * ((float)c->tape[i][0] + c->tape_off[i] - v);
         }
+#ifdef TN_HANDS
+        v += hd_big(&c->hands, i);
+#endif
         c->dial[i] += 0.12f * (p_clamp(v, 0.0f, 100.0f) - c->dial[i]);
     }
     if (q->moves & MV_TAPE && c->touched) {
@@ -2072,7 +2087,7 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
         }
     }
     for (i = 0; i < TN_HOLDS; i++) {     /* the lid takes its time, the rest is as quick as it can be without a click */
-        x = c->held >> i & 1u ? 1.0f : 0.0f;
+        x = TN_HELD(c) >> i & 1u ? 1.0f : 0.0f;
         c->hold[i] += (i == 2 ? 0.02f : 0.2f) * (x - c->hold[i]);
         c->hold[i] = p_tidy(c->hold[i]);
     }
@@ -2106,6 +2121,9 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
         c->dial[i] = (float)c->p[i];
     c->b.bpm = (float)c->hand.bpm;
     c->bpm_to = 0.0f;
+#ifdef TN_HANDS
+    hd_init(c);
+#endif
     hear(c);
 }
 
