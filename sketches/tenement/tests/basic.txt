@@ -175,7 +175,7 @@ turn ALGO 1
 wait 100
 turn ALGO -1
 wait 200
-expect f0 20
+expect f0 32
 tap EDIT
 wait 100
 expect page 6
@@ -252,11 +252,16 @@ expect state 7
 expect held 0
 tap ARP
 wait 1500
+expect scene 9
+# (the key that takes any of the 36 lands on DEPARTURES here: on to a scene that stands still)
+turn PRESET 1
+wait 4000
+expect scene 1
 shot per_take.png
 tap SAVE
 wait 200
 expect keeps 1
-expect plays 7
+expect plays 15
 tap SEL
 wait 100
 tap SEL
@@ -299,7 +304,7 @@ wait 300
 # what was in and what waited comes back as it was kept, not as the first take opens
 reboot
 wait 1500
-expect plays 7
+expect plays 15
 expect owns 1
 expect keeps 1
 expect sound 1
@@ -381,4 +386,62 @@ tapkey 10
 wait 1500
 expect alone 0
 expect front 5
+expect clips 0
+# DEPARTURES, the ninth: white key 8 again. Its board in every mode; a train leaves, comes back, runs late, takes another name, gets stuck
+tap HOME
+wait 100
+tap HOME
+wait 300
+tap HOME
+wait 300
+expect mode 0
+wait 800
+tapkey w7
+wait 1500
+expect scene 8
+tapkey w7
+wait 3000
+expect scene 9
+expect take 1
+tap HOME
+wait 200
+expect mode 1
+wait 3000
+tapkey b2
+wait 1200
+wait 9000
+tapkey b2
+wait 500
+tap HOME
+wait 200
+expect mode 2
+tapkey b3
+wait 1500
+turn K2 40
+wait 100
+turn K3 3
+wait 200
+wait 1000
+turn K4 3
+wait 1000
+tapkey b3
+wait 700
+expect mute 8
+tapkey b3
+wait 200
+expect mute 0
+key b3 down
+wait 600
+key b3 up
+wait 200
+expect alone 4
+tapkey b3
+wait 200
+expect alone 0
+press HOME
+wait 700
+release HOME
+wait 200
+tapkey w7
+wait 1000
 expect clips 0

@@ -833,7 +833,7 @@ static void white(int k, int down)
         ask(O_CALM, 0, 0);
         note("BACK TO THE TAKE, AND OFF AGAIN", "");
     } else
-        take((scene * TN_TAKES + 4 * (1 + (int)(plat_ms() % 7u)) + (int)(plat_ms() / 7u % 4u)) % (TN_SCENES * TN_TAKES));
+        take((scene * TN_TAKES + 4 * (1 + (int)(plat_ms() % (TN_SCENES - 1u))) + (int)(plat_ms() / 7u % 4u)) % (TN_SCENES * TN_TAKES));
 }
 
 static void solo(int l, int on)

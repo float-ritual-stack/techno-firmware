@@ -10,7 +10,7 @@
 enum { KQ_TUNE, KQ_LENGTH, KQ_SPEAKER, KQ_DRIVE, KQ_SIZE, KQ_GLIDE, KQ_BREATH, KQ_APART };
 typedef struct {
     uint32_t p[3], nz;
-    float hz, to, e, d, at, t, amp, f[2], ft[2], left;
+    float hz, to, e, d, at, t, amp, f[2], ft[2], left, last;
     p_svf a, b, c, o;
     p_svf_k ka, kb, kc, ko;
     uint8_t on;
@@ -42,7 +42,7 @@ static void kv_throat_strike(void *s, const float *v, const k_env *e, const k_hi
 static int kv_throat_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_throat *q = (kv_throat *)s;
-    float apart = 0.01f * v[KQ_APART], air = v[KQ_BREATH] * (0.004f + 0.0001f * v[KQ_BREATH]), g, up, x, y, drive = 0.8f * p_exp2(0.047f * v[KQ_DRIVE]), bend, tick = (float)n / P_SR;
+    float apart = 0.01f * v[KQ_APART], air = v[KQ_BREATH] * (0.004f + 0.0001f * v[KQ_BREATH]), g, up, x, y, z, drive = 0.8f * p_exp2(0.047f * v[KQ_DRIVE]), bend, tick = (float)n / P_SR;
     float three = p_clamp(2.0f * apart, 0.0f, 1.0f), lev;
     uint32_t i, j, inc[3], many = apart > 0.0f ? 3u : 1u;
     if (!q->on)
@@ -72,10 +72,12 @@ static int kv_throat_run(void *s, const float *v, const k_env *e, float *l, floa
             y *= y; y *= y; y *= y;
             x += (2.0f * y - 0.25f) * (j ? three * 0.7f : 1.0f);
         }
-        x += air * p_noise(&q->nz);
+        z = air * p_noise(&q->nz);
+        x += z;
         y = p_svf_run(&q->a, &q->ka, x).bp + 0.7f * p_svf_run(&q->b, &q->kb, x).bp + 0.22f * p_svf_run(&q->c, &q->kc, x).bp;
         q->at += up * (1.0f - q->at);
-        y = p_soft(drive * p_svf_run(&q->o, &q->ko, y).bp * q->e * q->at * q->amp) * lev;
+        y = p_soft(drive * p_svf_run(&q->o, &q->ko, y).bp * q->e * q->at * q->amp) * lev + 0.1f * (z - q->last) * q->e * q->at * q->amp;   /* (some of the breath is heard past the loudspeaker) */
+        q->last = z;
         q->e *= q->d;
         l[i] += y;
         r[i] += y;

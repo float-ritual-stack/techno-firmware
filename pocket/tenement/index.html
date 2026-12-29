@@ -161,7 +161,7 @@ body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start
 <script type="module">
 import { world, GRIP } from "./worlds.js?b={{BUILD}}";
 import { board, row, line } from "./board.js?b={{BUILD}}";
-import { shaped, SHAPED } from "./shapes.js?b={{BUILD}}";
+import { shaped, SHAPED, OPENS } from "./shapes.js?b={{BUILD}}";
 import { figure, thrown as thrownOff } from "./figures.js?b={{BUILD}}";
 const BUILD = "{{BUILD}}", KEY = "tenement-pocket";
 const $ = (id) => document.getElementById(id), stage = $("stage"), canvas = $("c"), g = canvas.getContext("2d"), sheet = $("sheet"), word = $("word");
@@ -316,7 +316,7 @@ function build() {
     b.onkeydown = (ev) => { const s = { ArrowRight: 4, ArrowLeft: -4 }[ev.key]; if (s) { ev.preventDefault(); ev.stopPropagation(); order(DO.DIAL, k, clamp(Math.round(st[S.DIAL + k]) + s, 0, 100)); } };
   }
   /* the two scenes with one of lf1m's own pictures (shapes.js): its name, and a tap goes to the place it was before, and back */
-  $("tab").append(el("button", "", { id: "swap", hidden: true, onclick: () => { kept.plain = !kept.plain; keep(); say(kept.plain ? "The picture it had before" : "Yours, from the SVG generator", 1600); } }));
+  $("tab").append(el("button", "", { id: "swap", hidden: true, onclick: () => { const s = st[S.NAME] >> 2; kept.looks = { ...kept.looks, [s]: !drawn(s) }; keep(); say(drawn(s) ? "Yours, from the SVG generator" : "The scene's own picture", 1600); } }));
   SECTION.forEach((s, k) => $("secs").append(el("button", soft(s), { onclick: () => { section = k; panel(); } })));
   for (let p = 0; p < 2; p++) {
     const d = el("div", "", { className: "pad" });
@@ -616,13 +616,14 @@ function drawGen(now) {
 }
 /* COFFEE TABLE: the place the scene is, with its four dials in it (worlds.js), and the four themselves over its foot */
 const dials4 = new Float32Array(4).fill(.5);
+const drawn = (s) => !!SHAPED[s] && (kept.looks?.[s] ?? (OPENS.includes(s) && !kept.plain));   // whether a scene shows lf1m's picture (kept.plain: how a page from before kept it)
 function place4(now, x, y, w, h, clear) {
   const s = st[S.NAME] >> 2, c = parseInt(kit.sceneHues[s].slice(1), 16);
   for (let k = 0; k < 4; k++) dials4[k] += .3 * (clamp(st[S.DIAL + k] / 100) - dials4[k]);
-  const yours = SHAPED[s], b = $("swap"), t = yours ? (kept.plain ? "AS IT WAS" : yours) : "";
+  const yours = drawn(s), b = $("swap"), t = SHAPED[s] ? (yours ? SHAPED[s] : OPENS.includes(s) ? "AS IT WAS" : `SEE ${SHAPED[s]}`) : "";
   if (b.textContent !== t) { b.textContent = t; b.hidden = !t; b.ariaLabel = t && `Picture: ${soft(t)}. Change it`; }
   const p = { v: dials4, lit: [0, 1, 2, 3, 4, 5].map((l) => (off(l) ? 0 : clamp(lane(l, L.LIT)) * clamp(2 * lane(l, L.IN)))), step: Math.max(0, st[S.STEP]), now, x, y, w, h, u: U, a: [c >> 16, c >> 8 & 255, c & 255], clear, fine: ratio, bears };
-  if (s === kit.station) board(g, p, rows(), p.a, bare ? "bare" : "tab"); else (yours && !kept.plain ? shaped : world)(g, s, p);
+  if (s === kit.station) board(g, p, rows(), p.a, bare ? "bare" : "tab"); else (yours ? shaped : world)(g, s, p);
 }
 function bears(v, lit, now, ceil) {                         // the firmware's own drawing of them, from the silent copy: its lines, not its pixels
   if (!own) return [[], 0, [0, 0, 0]];
