@@ -241,8 +241,8 @@ static const k_cut K_CUT[] = {
     { "GARBAGE BAGS", "SWEATBOX", KV_STRINGS, KL_AIR, LK_STRING, SWEAT_, -181, { 12, 2, 260, 9, 900, 1500, 45, 100 } },
     { "LONG NOTES", "NOCTURNAL", KV_HUM, KL_AIR, LK_STRING, NOCT_, -246, { 19, 0, 0, 3, 16, 500, 2000, 100 } },
     /* no lane's: what a toy asks for by name. In no lane's own row, so what picks from one picks as it did */
-    { "TANNOY", "DEPARTURES", KV_THROAT, KL_N, LK_BLOCKS, STATION_, -154, { 12, 420, 1050, 50, 100, 50, 25, 0 } },
-    { "PLATFORM HUM", "DEPARTURES", KV_THROAT, KL_N, LK_STRING, STATION_, -278, { 24, 1600, 620, 14, 92, 420, 12, 70 } },
+    { "TANNOY", "DEPARTURES", KV_THROAT, KL_N, LK_BLOCKS, STATION_, -176, { 12, 420, 1050, 50, 100, 50, 25, 0 } },
+    { "PLATFORM HUM", "DEPARTURES", KV_THROAT, KL_N, LK_STRING, STATION_, -283, { 24, 1600, 620, 14, 92, 420, 12, 70 } },
 };
 #define K_CUTS ((int)(sizeof K_CUT / sizeof K_CUT[0]))
 

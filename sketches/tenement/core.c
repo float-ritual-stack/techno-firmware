@@ -434,7 +434,7 @@ const tn_bend TN_BEND[TN_BENDS] = {
     { "FULL WALL", { 46, { 2800, 11, 20, 100, 0, 0, 0, 30 } } },
     { "COLD ROOM", { 49, { 12, 5, 340, 22, 1800, 2600, 60, 140 } } },   /* bends BOWED */
     /* DEPARTURES' own (web/departures) */
-    { "TRACK BED", { 7, { 0, 170, 230, 26, 40, 24, 4, 25 } } },
+    { "TRACK BED", { 7, { 0, 190, 620, 30, 30, 24, 4, 25 } } },
     { "PUDDLES", { 31, { 1500, 90, 3, 20, 24, 10, 6, 60 } } },
     { "RAILS", { 43, { 10, 620, 130, 0, 14, 40, 70, 60 } } },
     { "STATION BELL", { 38, { 36, 2000, 60, 276, 0, 0, 20, 40 } } },
@@ -1263,6 +1263,7 @@ static const uint8_t MORE[3][6] = { { 7, 14, 3, 9, 1, 13 }, { 10, 5, 13, 2, 15, 
 
 /* how much of the DELAYS each takes: the low keeps to the bar, nearly */
 static const float LATER[KL_N] = { 0.0f, 0.35f, 0.7f, 1.0f, 0.85f, 1.0f };
+static const float TOP[KL_N] = { 9000.0f, 2400.0f, 9000.0f, 4200.0f, 5000.0f, 2600.0f };   /* where each has its brightest, and the way down the line begins to take it, Hz */
 static int letters(const tn_sound *s)    /* STUCK: on how many. (Never as many as it has: that would be nothing new) */
 {
     static const uint8_t L[7] = { 0, 7, 5, 4, 3, 2, 1 };
@@ -1330,6 +1331,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         oct[TO_TONE] = -1.5f * sink * (l ? 1.0f : 0.3f) - 0.4f * (far > 0.0f ? far : 0.0f) + (to == TO_TONE ? 2.2f * lfo : 0.0f);
         oct[TO_PUSH] = 0.5f * sink + 1.3f * aim[A_PUSH] + (to == TO_PUSH ? 1.8f * lfo : 0.0f);
         oct[TO_LENGTH] = (l ? 1.7f : 0.9f) * melt + (l == KL_VOICE || l == KL_METAL ? 1.3f * aim[A_RING] : 0.0f) + (to == TO_LENGTH ? 1.8f * lfo : 0.0f);
+        if (tn_station(c) && (l == KL_VOICE || l == KL_METAL))
+            oct[TO_LENGTH] += 0.018f * ((float)c->hand.ring - 18.0f);
         if (k->voice == KV_WALL)         /* noise that floods opens as it comes, 600 HZ and up */
             oct[TO_TONE] -= 2.2f * (1.0f - sea);
         st = fall;
@@ -1391,12 +1394,11 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         n->late = 0.95f * p_clamp(0.01f * (float)s->late + aim[A_LATE] * LATER[l], 0.0f, 1.0f);
         n->stuck = s->stuck ? (uint32_t)letters(s) << k_spells(&K_PHRASE[s->phrase], l) : 0u;
         n->twice = tn_station(c) && k->voice == KV_METAL ? 7500.0f / b->bpm : 0.0f;   /* a train goes over a joint with both its wheels */
-        v = 0.01f * (float)s->near + aim[A_NEAR];
-        v = p_clamp(v, 0.0f, 1.0f);
+        v = p_clamp(0.01f * (float)s->near + aim[A_NEAR], 0.0f, 1.0f);
         if (tn_station(c))               /* gone, or not there yet: off down the line */
             v = l ? (0.12f + 0.88f * v) * (1.0f - 0.9f * (1.0f - d->in > c->away[l] && c->alone != l + 1 ? 1.0f - d->in : c->away[l])) : 1.0f;
         c->near[l] = fresh ? v : c->near[l] + 0.12f * (v - c->near[l]);
-        n->shut = c->near[l] < 0.99f ? 170.0f * p_exp2(6.4f * p_exp2(0.6f * lg2(c->near[l] + 0.001f))) : 0.0f;
+        n->shut = c->near[l] < 0.99f ? TOP[l] * p_exp2(-5.0f * (1.0f - c->near[l])) : 0.0f;
         n->when.rule = TN_RULE(s->habit);
         n->how.turn = s->turn;
         n->how.loop = s->loop;
@@ -1442,9 +1444,13 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             c->live[F_LEVEL] = c->loud[l];
         n->send = p_exp2(1.8f * far + 0.9f * melt + 1.2f * aim[A_ECHO] + c->far[l]) * (1.0f + 2.2f * h[3] + 2.5f * h[7]);
         if (c->near[l] < 0.99f) {        /* further off: fainter, and more of what is left is the station's */
-            lev *= 0.3f + 0.7f * c->near[l];
-            n->send *= (1.5f - 0.5f * c->near[l]) / (0.4f + 0.6f * c->near[l]);
+            lev *= p_exp2(-2.6f * (1.0f - c->near[l]));
+            n->send *= p_exp2(2.0f * (1.0f - c->near[l]));
         }
+        if (tn_station(c) && l == KL_AIR)
+            lev *= 1.6f;                 /* the hall is what the station is: it is not a carpet here */
+        if (tn_station(c) && l == KL_VOICE)   /* TANNOY, all the way back: not a word */
+            lev *= p_clamp(0.08f * c->dial[3], 0.0f, 1.0f);
         if (tn_station(c) && l && !c->alone)
             lev *= 1.0f - c->away[l] * c->away[l];
         else
@@ -1476,6 +1482,11 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     room += h[7] * (100.0f - room);
     c->walls[1] = room;
     b->again = (float)(int)(0.85f * room) * 0.01f;   /* (in steps: its corner is worked out again at each) */
+    if (tn_station(c)) {                 /* a hall: ROOM and ECHO are also how much goes out into it, not only how long it stays */
+        b->say = 4.5f * p_exp2((c->walls[1] < 50.0f ? 0.08f : 0.04f) * (c->walls[1] - 50.0f)) / (0.6f + 0.01f * c->walls[0]);
+        b->tell = 1.7f * p_exp2(0.02f * (c->walls[0] - 40.0f));
+    } else
+        b->say = 0.0f;
     b->swing = 0.01f * p_clamp((float)c->hand.swing + 20.0f * aim[A_SWING], 0.0f, 45.0f);
     b->key = (float)(c->hand.key + (int)(100.0f * aim[A_KEY] + (aim[A_KEY] < 0.0f ? -0.5f : 0.5f)));   /* (whole semitones) */
     b->loop_n = c->held & 16u ? 2u : c->held & 32u ? 4u : 0u;
@@ -1602,9 +1613,9 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
     for (l = 0; l < KL_N; l++) {
         float to = 0.0f, far = 0.0f;
         if (l <= KL_LOW)
-            to = 2.5f * weight;
+            to = 2.5f * weight + (tn_station(c) && l && l + 1 == c->lead ? 2.0f * space : 0.0f);
         else {
-            to = l + 1 == c->lead ? 2.0f * space : (c->lead ? -4.0f : -1.5f) * space * (0.4f + 0.6f * space) + (wall && !c->lead ? 1.5f : 0.0f);
+            to = l + 1 == c->lead ? 2.0f * space : (c->lead ? -4.0f : tn_station(c) ? -3.0f : -1.5f) * space * (0.4f + 0.6f * space) + (wall && !c->lead ? 1.5f : 0.0f);
             to -= 2.5f * weight + (sinks && l >= KL_VOICE ? 1.5f : 0.0f);
             far = l + 1 == c->lead ? -0.5f : c->lead ? 0.8f : wall ? 0.0f : 0.4f;
             far += (depth < 1.0f ? 1.5f : l + 1 == c->lead ? 0.8f : 1.7f) * (depth - 1.0f);
