@@ -85,6 +85,21 @@ SCAB, that it goes back to where it was by itself; OFFCUTS, that things are take
 
 It saves at flash 0xC0000. Its phone version is `pocket/tenement/`, the same core.
 
+## Habits: what a pattern does by itself
+
+All off as it comes: with REACT and WANDER at 0 and every HABIT at AS WRITTEN it sounds as it did, to the sample. On the FM-1: SEL until the page HABITS.
+On the phone: SONG, Habits; a sound's own habit is in NOODLE, Pattern. They work in every mode, and are kept with the rest (what was kept before them still loads).
+
+| Dial | What it does |
+| --- | --- |
+| WANDER | the four small sounds stray from their patterns: one hit left out, moved by a 16th or added, one sound a bar at most. Then the changes come off one by one and it is home, exactly. The kick and the low never stray, nor does a hit on a beat or an accent. A step written by hand, or another pattern, is the new home |
+| LINGER | how long each change stays: from a bar or two to over fifty, in lengths that do not line up |
+| REACT | sounds mind each other, by the scene (`reacts.h`): most let a hit ring as long as the gap before the next one; SWEATBOX's kick sets the pipes shaking, and they settle when it is muted; NOCTURNAL's insects draw in while the tabla plays; BASEMENT's drips grow with the wait |
+| HABIT | of one sound (`habits.h`): some of its hits, by a rule that counts laps, are given to the echo, thrown into the room, moved, or left out |
+
+`parts/k_when.h` has the rules (which lap, which hit, what the others did), each hit has its own echo and room (`k_hit`), and `strays.h` the straying.
+`tests/echo.c` renders one habit against the pattern as written; `tests/played.c` plays a take by a list of orders and prints who strays.
+
 ## The scenes' own four dials
 
 `dials.h`: every scene names its own four (LOW TIDE has TIDE, DRIPS, PULL and FOG; BUNKER has PRESS, SLABS, HATCH and HALL), says what is at
