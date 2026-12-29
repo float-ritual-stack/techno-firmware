@@ -130,6 +130,18 @@ typedef struct {
     float in, turn, lean, len;           /* how far in it is; its round of leaning, 0..1; how far it leans now, 0..1; that round, bars */
 } tn_drift;
 
+typedef struct {                         /* all of it at one moment, to come back to (stays.h) */
+    tn_take hand;
+    tn_drift d[KL_N];
+    tn_stray stray[KL_N];
+    uint32_t flood[KL_N], step, dice;    /* flood: how far each was in its round */
+    float sway[4];
+    int16_t p[4];
+    uint8_t mute, anchor, less, rest, rounds, backs, lead, stay, led[KL_N], dry;
+} tn_mark;
+#define TN_MARKS 8                       /* how many of them BACK can go through */
+#define TN_AGAIN 128u                    /* 16ths AGAIN goes round: 8 bars */
+
 struct sk_core {
     k_band b;
     k_tile tile;
@@ -185,6 +197,12 @@ struct sk_core {
     uint8_t lead, stay, quick, led[KL_N];   /* who is in front, + 1, or 0: nobody; for so many bars yet; a hand has just put it there; bars since each was */
     uint8_t dry;                         /* bars that tones have played with no low sound under them */
     p_rng dice;
+    tn_mark marks[TN_MARKS + 1];         /* a ring: the newest is at mark_at - 1, and the one at mark_at is the next to be written */
+    uint8_t mark_at, mark_n, went, back_to;   /* went: which of them it stands on, 1 the newest, 0: here and now; back_to: the one on its way, on the next beat */
+    uint8_t still, still_was;            /* STAY; and what that was before BACK */
+    tn_mark lap[2];                      /* AGAIN: how these 8 bars began, and the ones before */
+    uint8_t laps, again, mine;  /* laps: how many of them there are; again: 1 it goes round, 2 it will at the next bar; mine: bits, sounds a hand has had since */
+    uint32_t again_at, again_lap, lined; /* the 16th it goes round from; the lap it is in; the last 8-bar line it saw */
 };
 
 /* what a hand asks. All of it is done in the audio interrupt, between two blocks */
@@ -204,11 +222,16 @@ enum {
     O_CALM, O_NOW,                       /* the weather gone, the take as it is; the next change at the next line */
     O_SPEED, O_LOOSE,                    /* the tapes' speed: 0 1/4, 1 1/2, 2 1; the tapes gone, the dials stay */
     O_THROW,                             /* the picked sound: another relative, bent a little */
+    O_STAY,                              /* a: 1 nothing changes by itself any more, 0 it may again, 2 the other */
+    O_BACK,                              /* a: 1 to how it was before this, further each time; -1 the other way */
+    O_AGAIN,                             /* a: 1 the last 8 bars go round, 0 on from here, 2 the other */
     O_N
 };
 void tn_do(sk_core *c, int what, int a, int b);
 void tn_try(sk_core *c, int p);
 #define tn_station(c) ((c)->hand.name / TN_TAKES == TN_STATION)
+void tn_caught(const sk_core *c, tn_take *t);   /* what is heard, all of it, as a take: KEEP's */
+int tn_can_back(const sk_core *c);       /* there is something further back */
 int tn_ebbs(const sk_core *c, int l);    /* it FLOODS, and is out just now */
 int tn_astray(const sk_core *c, int l);  /* how many changes from its own pattern it is */
 int tn_plays(const sk_core *c, int l);   /* it is in, or on its way in; what a hand put out counts as in */

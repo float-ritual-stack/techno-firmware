@@ -115,7 +115,124 @@ static int only_struck(int voice, int p)
     return 1;
 }
 
-int main(void)
+static void stays(void)                  /* STAY, BACK, AGAIN, KEEP */
+{
+    int i, ok;
+    float most;
+    const int bar = (int)(P_SR * 240.0f / 120.0f / (float)TN_CTL);
+    static tn_take was, kept;
+    static tn_drift d0[KL_N];
+    static uint32_t adds[4][32];
+    int l, laps, moved = 0, still = 1, plays, went, same = 1, other = 0;
+    fresh();
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    tn_do(&c, O_DIAL, P_OFTEN, 100);
+    tn_do(&c, O_DIAL, P_WANDER, 100);
+    tn_do(&c, O_DIAL, P_LINGER, 0);
+    go(30 * bar);
+    tn_do(&c, O_STAY, 1, 0);
+    go(6 * bar);                     /* (what was half done gets there) */
+    for (l = 0; l < KL_N; l++) d0[l] = c.d[l];
+    for (i = 0; i < 60; i++) {
+        go(bar);
+        for (l = 0; l < KL_N; l++)
+            still &= d0[l].in == c.d[l].in && d0[l].lean == c.d[l].lean && d0[l].has == c.d[l].has && !memcmp(&d0[l].got, &c.d[l].got, sizeof c.d[l].got);
+    }
+    tn_do(&c, O_STAY, 0, 0);
+    for (i = 0; i < 40; i++) {
+        go(bar);
+        for (l = 0; l < KL_N; l++)
+            moved |= d0[l].in != c.d[l].in;
+    }
+    check(still, "STAY: for 60 bars nothing comes, goes or leans by itself");
+    check(moved, "let go of, it does again");
+
+    for (plays = l = 0; l < KL_N; l++) plays |= tn_plays(&c, l) << l;
+    went = c.mark_n;
+    check(went > 2 && tn_can_back(&c), "there is a way back");
+    tn_do(&c, O_BACK, 1, 0);
+    go(bar);
+    check(c.went == 2 && c.still, "BACK: one further, and it stays there");
+    tn_do(&c, O_BACK, 1, 0);
+    go(bar);
+    check(c.went == 3, "and one further");
+    tn_do(&c, O_BACK, -1, 0);
+    tn_do(&c, O_BACK, -1, 0);
+    go(bar);
+    for (i = l = 0; l < KL_N; l++) i |= tn_plays(&c, l) << l;
+    check(!c.went && !c.still && i == plays, "the other way leads home, and there it goes on by itself");
+
+    fresh();                         /* a hand wrecks it */
+    tn_do(&c, O_EVENT, EV_NOO, 0);
+    go(9 * bar);
+    was = c.hand;
+    tn_do(&c, O_EVENT, EV_TAB, 0);
+    go(bar);
+    tn_do(&c, O_TAKE, 13, 0);
+    go(2 * bar);
+    tn_do(&c, O_BACK, 1, 0);
+    go(bar);
+    check(!memcmp(&was.s, &c.hand.s, sizeof was.s) && was.bpm == c.hand.bpm, "another take, and BACK: what was there is there");
+
+    fresh();                         /* AGAIN: the same changes at the same places, three times round */
+    tn_do(&c, O_EVENT, EV_GEN, 0);
+    tn_do(&c, O_DIAL, P_OFTEN, 100);
+    tn_do(&c, O_DIAL, P_WANDER, 100);
+    tn_do(&c, O_DIAL, P_LINGER, 0);
+    while (c.b.step < 128u * 9u + 100u) go(1);
+    tn_do(&c, O_AGAIN, 1, 0);
+    for (laps = 0; laps < 4; laps++) {
+        while (c.b.step < 128u * (uint32_t)(10 + laps) + 8u) go(1);
+        for (i = 0; i < 7; i++) {
+            while (c.b.step < 128u * (uint32_t)(10 + laps) + 8u + 16u * (uint32_t)i) go(1);
+            for (l = 0; l < 4; l++) adds[laps][i * 4 + l] = c.stray[2 + l].add ^ c.stray[2 + l].cut * 3u ^ (uint32_t)tn_plays(&c, 2 + l) << 31;
+        }
+    }
+    for (laps = 1; laps < 4; laps++) same &= !memcmp(adds[0], adds[laps], 28 * sizeof adds[0][0]);
+    for (i = 4; i < 28; i++) other |= adds[0][i] != adds[0][i - 4];
+    check(same && other, "AGAIN: what changes in the 8 bars changes at the same place, four times round");
+    check(c.b.loop_n == 128u && c.b.loop_at == 128u * 9u, "and the patterns go round with it");
+    tn_do(&c, O_CUT, c.hand.s[KL_DUST].cut, 0);
+    tn_do(&c, O_AGAIN, 0, 0);
+    go(4);
+    check(!c.b.loop_n && !c.again, "let go of, it goes on");
+
+    go(20 * bar);                    /* KEEP: as heard */
+    tn_caught(&c, &kept);
+    for (ok = 1, l = 1; l < KL_N; l++) {
+        const tn_sound *h = tn_heard(&c, l);
+        ok &= (kept.s[l].add & c.stray[l].add) == c.stray[l].add && (kept.s[l].off & c.stray[l].cut) == c.stray[l].cut && kept.s[l].phrase == h->phrase;
+        ok &= (!tn_plays(&c, l)) == (kept.waits >> l & 1) || c.d[l].in >= 0.5f;
+    }
+    check(ok, "KEEP: what is heard, walks and all, is in the take");
+    {                                /* all of it thrown about */
+        uint32_t r = 99u;
+        for (most = 0.0f, i = 0; i < 4000; i++) {
+            float p;
+            r = r * 1664525u + 1013904223u;
+            switch (r >> 28) {
+            case 0: tn_do(&c, O_STAY, 2, 0); break;
+            case 1: case 2: tn_do(&c, O_BACK, 1, 0); break;
+            case 3: tn_do(&c, O_BACK, -1, 0); break;
+            case 4: tn_do(&c, O_AGAIN, 2, 0); break;
+            case 5: tn_do(&c, O_EVENT, EV_GEN + (int)(r >> 20) % 4, 0); break;
+            case 6: tn_do(&c, O_TAKE, (int)(r >> 20) % (TN_SCENES * TN_TAKES), 0); break;
+            case 7: tn_do(&c, O_UNDO, 0, 0); break;
+            case 8: tn_do(&c, O_NOW, 0, 0); break;
+            case 9: tn_do(&c, O_DIAL, (int)(r >> 20) % P_TEMPO, (int)(r >> 12) % 101); break;
+            case 10: tn_do(&c, O_STOP, 0, (int)(r >> 20) & 1); break;
+            default: break;
+            }
+            (void)tn_can_back(&c);
+            p = go(1 + (int)(r >> 8) % 60);
+            most = p > most ? p : most;
+        }
+        tn_do(&c, O_STOP, 0, 0);
+        check(!broken && most <= 1.0f && most > 0.05f, "STAY, BACK, AGAIN, takes, modes and stops thrown about: never over full, never broken");
+    }
+}
+
+int main(int argc, char **argv)          /* (anything: only STAY and what goes with it, which takes a minute) */
 {
     int s, e, i, n, ok = 1, modes = 1, seen = 0;
     float least = 9.0f, most;
@@ -123,6 +240,11 @@ int main(void)
     uint8_t list[TN_MANY];
     tn_take was;
 
+    (void)argv;
+    if (argc > 1) {
+        stays();
+        return bad != 0;
+    }
     for (s = 0; s < ST_N; s++) {         /* the table: every way out leads somewhere, a mode's event leads to that mode, all can be reached */
         for (e = 0; e < EV_N; e++)
             ok &= tn_next(s, e) < ST_N;
@@ -547,6 +669,7 @@ int main(void)
         }
         check(ok && !broken, "habits, REACT, WANDER and LINGER thrown about: never over full, never broken");
     }
+    stays();
     check(!broken, "and no sample anywhere was broken");
     printf(bad ? "the machine: %d FAILED\n" : "the machine: ok\n", bad);
     return bad != 0;

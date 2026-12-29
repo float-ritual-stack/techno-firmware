@@ -10,7 +10,7 @@ Which of the four you are in is one variable in one table, and it is always on t
 | NOODLE | one sound at a time: its voice, envelope, LFO, pattern | only its own LFO |
 | PERFORMANCE | keys that do something while they are held, and dials that go round | the loops you recorded |
 
-HOME goes home, and from home to the next one (or hold SEL and turn SELECT). Leaving GENERATIVE keeps what you were hearing: it becomes the take in your hands (OCT- goes back).
+HOME goes home, and from home to the next one (or hold SEL and turn SELECT). Leaving GENERATIVE keeps what you were hearing: it becomes the take in your hands (in NOODLE and PERFORMANCE OCT- goes back).
 
 **Presets have presets.** PRESET is the scene and ALGO the take in it. On a page about one sound the same two knobs are that page's: EDIT, the
 generator and its presets; ENV, short or long and which; LFO, what it moves and how; SEQ, whose patterns and which. Hold SEL there and they are
@@ -104,6 +104,20 @@ On the phone: SONG, Habits; a sound's own habit is in NOODLE, Pattern. They work
 
 `parts/k_when.h` has the rules (which lap, which hit, what the others did), each hit has its own echo and room (`k_hit`), and `strays.h` the straying.
 `tests/echo.c` renders one habit against the pattern as written; `tests/played.c` plays a take by a list of orders and prints who strays.
+
+## Stay, back, again, keep: when it is good as it is
+
+For leaving it on. In GENERATIVE and COFFEE TABLE, the two modes that go on by themselves (`stays.h`):
+
+| | FM-1 | Phone | What it does |
+| --- | --- | --- | --- |
+| STAY | REC | Stay like this | nothing comes, goes, leans, strays or steps to the front by itself any more. The hits, LFOs, habits and loops go on, and so does every hand. Again: let go |
+| BACK | OCT- | BACK | to how it was before this, on the next beat; again: further, up to eight. It stays there (STAY). All of it is written down at every 8-bar line, and before a take or a dial changes it, if it is another thing than the last time |
+| AHEAD | OCT+ | AHEAD | the other way, home to where you were. With nowhere to go ahead to it is the take as it came (phone: FRESH) |
+| AGAIN | hold REC | The last 8 bars again | they go round, and what changed by itself in them changes again at the same place. What a hand does meanwhile is kept. The clock runs on: LFOs and dial loops keep their own length |
+| KEEP | SAVE | KEEP | what you hear, walks and all, goes in the place of the take |
+
+NOODLE and PERFORMANCE have REC and OCT as before: loops, UNDO, the take as it came. Nothing of this is saved but KEEP. Left alone it changes no sample.
 
 ## The scenes' own four dials
 

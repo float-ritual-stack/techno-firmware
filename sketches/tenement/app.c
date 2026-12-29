@@ -11,7 +11,10 @@
  *                        HOLD one, in any mode: SOLO, and again: all back. In NOODLE a tap on the one in hand does it too, and then
  *                        the solo goes along with whichever sound is taken in hand
  *   WHITE KEYS           what the mode says: lights() and white()
- *   REC                  PERFORMANCE: the dials you turn go round.  OCT- takes back.  OCT+ the take as it came.  ARP throws.  SAVE keeps
+ *   REC                  NOODLE, PERFORMANCE: the dials you turn go round.  OCT- takes back.  OCT+ the take as it came
+ *                        GENERATIVE, COFFEE TABLE: STAY, nothing changes by itself.  HOLD it: AGAIN, the last 8 bars go round.  OCT- BACK, to how
+ *                        it was before this, further each time.  OCT+ the other way; gone back nowhere: the take as it came (stays.h)
+ *   ARP throws.  SAVE keeps what you hear
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes orders, app_render does them at its block's start.
  * The words, the dials' drawing and the order ring are sketches/quarters/app.c's. */
 #include "app.h"
@@ -111,13 +114,14 @@ static const tn_big *big(int i) { return &TN_BIG[core.hand.name / TN_TAKES][i]; 
 static const uint8_t HUE[M_N][3] = { { 196, 214, 112 }, { 255, 176, 84 }, { 204, 178, 255 }, { 255, 118, 96 } };   /* moss, amber, lilac, coral */
 
 static struct {
-    int32_t page, turned, mode, state;
+    int32_t page, turned, mode, state, held_by;
     uint32_t turned_at, note_at, drawn_at, spun_at, btn, keys, save_at;
     int save_page;                       /* the page SAVE was let go on, and the last order given before that */
     uint32_t save_order;
     uint8_t redraw, edge, saving, used, stay;   /* used: SEL was held for something, so its letting go is not a tap */
     uint8_t bare;                        /* just the picture; the page it lies over is still ui.page, and the knobs are that one's */
     uint32_t named_at;                   /* when SELECT changed the picture: its name is on it a while */
+    uint32_t rec_at;                     /* the same, REC's, where it is STAY and AGAIN */
     uint32_t home_at;                    /* when HOME went down; 0: up, or done */
     uint32_t black_at[6];                /* when each of the sounds' keys went down; 0: up, or done */
     uint8_t black_was[6];                /* what it was then: 1 in hand already, 2 alone already */
@@ -634,6 +638,7 @@ static void keep(void)                   /* SAVE, let go soon: on a sound's own 
         set.lfo[k].rate = (uint8_t)s->lfo.rate; set.lfo[k].depth = (uint8_t)s->lfo.depth; set.lfo[k].shape = (uint8_t)s->lfo.shape;
         set.owns_lfo = (uint8_t)(k + 1);
     } else {
+        static tn_take heard;
         int name = core.hand.name;
         for (k = 0; k < set.keeps && kept[k].name != name; k++) { }
         if (k >= KEEPS) {                /* the one kept longest ago makes room */
@@ -642,9 +647,8 @@ static void keep(void)                   /* SAVE, let go soon: on a sound's own 
             core.kept[kept[k].name] = 0;
         }
         core.kept[name] = 0;
-        pack(&set.kept[k], &core.hand);
-        for (i = 0; i < 4; i++)          /* and it starts from where the dials are now */
-            set.kept[k].big[i] = (int8_t)core.p[i];
+        tn_caught(&core, &heard);        /* as it is heard, and it starts from where the dials are now */
+        pack(&set.kept[k], &heard);
         unpack(&kept[k], &set.kept[k]);
         core.kept[name] = &kept[k];
         if (k >= set.keeps)
@@ -699,6 +703,32 @@ static void save_key(int down)
     }
 }
 
+static int stays(void) { return tn_mode(&core) <= M_TAB; }   /* the modes that go on by themselves: there REC and the OCTs hold on to what you hear */
+
+static void still(void)
+{
+    ask(O_STAY, 2, 0);
+    note(core.still ? "IT MAY CHANGE BY ITSELF AGAIN" : "STAY: NOTHING CHANGES BY ITSELF", "");
+}
+
+static void rec_key(int down)
+{
+    if (!ui.rec_at)
+        return;
+    if (!down) {
+        ui.rec_at = 0;
+        if (core.again) {
+            ask(O_AGAIN, 0, 0);
+            note("ON FROM HERE", "");
+        } else
+            still();
+    } else if (since(ui.rec_at) > 500) {
+        ui.rec_at = 0;
+        ask(O_AGAIN, 2, 0);
+        note(core.again ? "ON FROM HERE" : "AGAIN: THE LAST 8 BARS GO ROUND", "");
+    }
+}
+
 static void button(int b)
 {
     int m = tn_mode(&core);
@@ -730,12 +760,22 @@ static void button(int b)
         note(core.stopped ? "PLAYING" : "STOPPED", "");
         break;
     case B_REC:
+        if (stays()) {
+            ui.rec_at = plat_ms() | 1u;  /* (a tap or a hold: rec_key) */
+            break;
+        }
         event(EV_REC);
         if (m != M_PER)
             note("PERFORMANCE: TURN A DIAL, THEN REC", "");
         break;
     case B_OCTDN:
-        if (!core.had)
+        if (stays()) {
+            if (tn_can_back(&core)) {
+                ask(O_BACK, 1, 0);
+                note("BACK, AND IT STAYS.  OCT+: FORWARD", "");
+            } else
+                note(core.went ? "THAT IS AS FAR BACK AS IT GOES" : "NOTHING TO GO BACK TO YET", "");
+        } else if (!core.had)
             note("NOTHING TO UNDO", "");
         else {
             ask(O_UNDO, 0, 0);
@@ -743,8 +783,13 @@ static void button(int b)
         }
         break;
     case B_OCTUP:
+        if (stays() && core.went) {
+            ask(O_BACK, -1, 0);
+            note(core.went > 2 ? "ONE FORWARD" : "WHERE YOU WERE", "");
+            break;
+        }
         ask(O_TAKE, core.hand.name, 1);
-        note("THE TAKE AS IT CAME.  OCT-: UNDO", "");
+        note(stays() ? "THE TAKE AS IT CAME.  OCT-: BACK" : "THE TAKE AS IT CAME.  OCT-: UNDO", "");
         break;
     case B_ARP:
         if (m == M_NOO) {
@@ -834,8 +879,7 @@ static void white(int k, int down)
         ask(O_NOW, 0, 0);
         note("SOMETHING CHANGES ON THE NEXT BAR", "");
     } else if (k == 13) {
-        event(EV_TAB);
-        note("STAY LIKE THIS.  COFFEE TABLE", "");
+        still();
     } else if (k == 14) {
         ask(O_CALM, 0, 0);
         note("BACK TO THE TAKE, AND OFF AGAIN", "");
@@ -912,6 +956,10 @@ static const char *btn_says(int i)
     static const char *const SAYS[14] = { "LEVELS", "SCREEN", "VOICE", "SHAPE", "MOVES", "STEPS", "ROOM", "TIME", "STOP", "LOOP", "UNDO", "FRESH", "THROW", "KEEP" };
     if (BTN_AT[i] == B_HOME && !ui.bare && (ui.page == tn_mode(&core) || plat_buttons() >> B_SEL & 1u))
         return "MODE";                   /* (from home it goes to the next one) */
+    if (stays() && BTN_AT[i] == B_REC)
+        return core.again ? "GO ON" : core.still ? "LET GO" : "STAY";
+    if (stays() && (BTN_AT[i] == B_OCTDN || (BTN_AT[i] == B_OCTUP && core.went)))
+        return BTN_AT[i] == B_OCTDN ? "BACK" : "AHEAD";
     return BTN_AT[i] == B_PLAY && core.stopped ? "START" : BTN_AT[i] == B_REC && TN_STATE[core.state].moves & MV_TAPE ? "ROUND" : SAYS[i];
 }
 
@@ -941,7 +989,7 @@ static char *put_white(char *b, int k)   /* two lines on a key: what it does now
         *b = 0;
         return b;
     }
-    return m == M_PER ? put_s(b, LOOP[k - 12]) : m == M_TAB ? put_s(put_s(b, label(k - 12)), "|START") : put_s(b, GEN[k - 12]);
+    return m == M_PER ? put_s(b, LOOP[k - 12]) : m == M_TAB ? put_s(put_s(b, label(k - 12)), "|START") : put_s(b, k == 13 && core.still ? "LET|GO" : GEN[k - 12]);
 }
 
 [[clang::export_name("web_labels")]] const char *web_labels(void);   /* (the host build takes __attribute__ away: plat_host.c) */
@@ -989,6 +1037,8 @@ static void lights(void)
         lit |= 1u << B_PLAY;
     if (TN_STATE[core.state].moves & MV_TAPE && (core.touched || blink))
         lit |= 1u << B_REC;
+    if (m <= M_TAB && (core.again ? blink : core.still))
+        lit |= 1u << B_REC;
     for (k = 0; k < 16; k++) {
         int on = 0;
         if (m == M_NOO) {
@@ -1004,7 +1054,7 @@ static void lights(void)
         else if (m == M_PER)
             on = k < 8 ? core.held >> k & 1 : k < 15 ? core.tape_speed == k - 12 && core.looped : 0;
         else
-            on = k < 8 && (now / 4 == k || (k == 7 && now / 4 > 7 && plat_ms() / 125u & 1u));   /* (the ninth scene: the eighth key, winking) */
+            on = (k == 13 && m == M_GEN && core.still) || (k < 8 && (now / 4 == k || (k == 7 && now / 4 > 7 && plat_ms() / 125u & 1u)));   /* (the ninth scene: the eighth key, winking) */
         if (on)
             keys |= 1u << WHITE[k];
         else
@@ -1047,6 +1097,7 @@ static void input(void)
         go(ui.page == PG_SEL ? PG_SEL2 : ui.page == PG_SEL2 ? PG_MIX : ui.page == PG_MIX ? PG_HAB : ui.page == PG_HAB ? PG_WAS : ui.page == PG_WAS ? PG_KEYS : ui.page == PG_KEYS ? m : PG_SEL);
     save_key((int)(btn >> B_SAVE & 1u));
     home_key((int)(btn >> B_HOME & 1u));
+    rec_key((int)(btn >> B_REC & 1u));
     for (k = 0; k < 16; k++)
         if ((down | up) >> WHITE[k] & 1u)
             white(k, (int)(down >> WHITE[k] & 1u));
@@ -1139,7 +1190,9 @@ static void draw_head(void)
         x = text_w(&FONT_B, TN_MODE[m]) + 9;
         cv_rect(X0, 0, x, 16, hue(m, 100));
         cv_text(X0 + 5, 0, &FONT_B, TN_MODE[m], GROUND);
-        cv_text(X0 + x + 7, 3, &FONT_T, q->name, q->moves & MV_TAPE ? RED : hue(m, 100));
+        if (m <= M_TAB && core.went && !core.again)
+            put_n(put_s(t, "BACK "), core.went - 1, 0);
+        cv_text(X0 + x + 7, 3, &FONT_T, m > M_TAB ? q->name : core.again ? "AGAIN" : core.went ? t : core.still ? "STAYS" : q->name, q->moves & MV_TAPE ? RED : hue(m, 100));
     } else {
         x = text_w(&FONT_XS, SECT[g->sect]) + 8;
         cv_rect(X0, 1, x, 15, hue(m, 100));
@@ -1704,8 +1757,8 @@ static void draw_was(void)               /* the machine's own diary: every state
 static void draw_keys(void)
 {
     static const char *const SAYS[M_N][4] = {
-        { "WHITE 1-8  SCENES, 8 AGAIN: A NINTH", "9-12  THE TAKES", "13 CHANGE NOW   14 STAY SO", "15 AS THE TAKE   16 FAR AWAY" },
-        { "WHITE 1-8  SCENES, 8 AGAIN: A NINTH", "9-12  THE TAKES", "13-16  A DIAL BACK TO THE MIDDLE", "" },
+        { "WHITE 1-8  SCENES, 8 AGAIN: A NINTH", "9-12  THE TAKES", "13 CHANGE NOW   14 STAY", "15 AS THE TAKE   16 FAR AWAY" },
+        { "WHITE 1-8  SCENES, 8 AGAIN: A NINTH", "9-12  THE TAKES", "13-16  A DIAL BACK TO THE MIDDLE", "REC STAY   HOLD REC: 8 BARS AGAIN" },
         { "WHITE  PLAY THE SOUND IN HAND", "ON SEQ: ITS STEPS, ON AND OFF", "BLACK 1-6  THAT SOUND IN HAND", "AGAIN: SOLO   8 OFF" },
         { "WHITE 1-8  HOLD: SEE THE SCREEN", "9-12  THE TAKES", "13-15 LOOP SPEED   16 NO LOOPS", "REC, TURN, REC: A LOOP" } };
     int i, m = tn_mode(&core);
@@ -1804,8 +1857,9 @@ void app_frame(void)
 {
     input();
     ann_tick(plat_ms());
-    if (core.state != ui.state) {
+    if (core.state != ui.state || ui.held_by != (core.still | core.again << 1 | core.went << 3)) {
         ui.state = core.state;
+        ui.held_by = core.still | core.again << 1 | core.went << 3;
         ui.redraw = 1;
     }
     if (asked && since(asked_at) > 40) {
@@ -1948,6 +2002,9 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "mode")) *got = tn_mode(&core);
     else if (!strcmp(what, "state")) *got = core.state;
     else if (!strcmp(what, "page")) *got = ui.page + 1;
+    else if (!strcmp(what, "still")) *got = core.still;
+    else if (!strcmp(what, "again")) *got = core.again;
+    else if (!strcmp(what, "went")) *got = core.went;
     else if (!strcmp(what, "bare")) *got = ui.bare;
     else if (!strcmp(what, "drawn")) *got = drawn();
     else if (!strcmp(what, "looks")) *got = set.looks[0] | set.looks[1] << 8;

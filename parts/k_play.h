@@ -19,7 +19,8 @@
  *   b.lane[l].stuck        it says the same few 16ths over and over, from its last hit on, and is where it would have been when stuck is 0 again
  *   b.lane[l].shut         a low-pass over it, Hz: how far off it is. 0: none
  *   b.lane[l].when.rule    or 0: which of its hits are played otherwise, and how (k_when.h): thrown at the echo, only in the room, left to the echo
- *   b.loop_n, b.loop_at    the patterns go round these 16ths alone, and are where they would have been when loop_n is 0 again
+ *   b.loop_n, b.loop_at    the patterns go round these 16ths alone, and are where they would have been when loop_n is 0 again.
+ *                          Under a bar that is a stutter, and every hit is as written; from a bar on the hits have their habits (when) as ever
  *   b.swing                every other 16th this much of one late (0.1 leans, 0.33 is a triplet)
  * Hits land on a tick of K_TICK samples, so up to 0.7 ms late, the same for every lane. */
 #ifndef K_PLAY_H
@@ -195,7 +196,7 @@ static __attribute__((noinline)) int k_lane_ask(k_band *b, k_lane *l, int n, uin
     float lift = 1.0f;
     int i;
     m.step = b->step; m.lap = o->lap; m.cut = l->cut; m.phrase = l->phrase;
-    m.held = b->loop_n || l->stuck; m.heard = l->level > 0.01f;
+    m.held = (b->loop_n && b->loop_n < 16u) || l->stuck; m.heard = l->level > 0.01f;
     m.len = len; m.room = b->room; m.x = 1.0f; m.back = 0.0f;
     m.next = 0;
     if (l->when.rule && l->when.rule->stands && !m.held && l->late <= 0.0f && send * l->peak > 0.001f && 1.5f * len < (float)(KR_ECHO - 2u) && b->swing * len < 0.012f * P_SR && b->swing * len > -0.012f * P_SR

@@ -64,13 +64,14 @@ static __attribute__((noinline)) void strays(sk_core *c, float by)   /* by: bars
     c->stray_bar = c->b.step / 16u;
     for (l = KL_DUST; l < KL_N; l++) {
         t = &c->stray[l];
-        const uint32_t is = (uint32_t)(c->b.lane[l].phrase * 64 + tn_heard(c, l)->loop) ^ tn_heard(c, l)->add * 31u ^ tn_heard(c, l)->off * 17u;
+        const uint32_t is = (uint32_t)(tn_heard(c, l)->phrase * 64 + tn_heard(c, l)->loop) ^ tn_heard(c, l)->add * 31u ^ tn_heard(c, l)->off * 17u;
         if (!w || is != t->is || c->b.lane[l].stuck) {   /* another pattern, or a hand in this one: that is home now */
             if (t->n || t->x > 0.0f) go_home(t);
             t->is = is;
             if (!w) t->bars = 200;       /* (turned up, it sets out within a bar) */
             continue;
         }
+        if (c->b.lane[l].phrase != tn_heard(c, l)->phrase) continue;   /* (it is only just being put in) */
         t->x += p_clamp((float)t->n / (float)most - t->x, -0.35f * by, 0.35f * by);
         if (!t->n && t->x < 0.0005f) t->x = 0.0f;
         if (!now) continue;
@@ -78,7 +79,7 @@ static __attribute__((noinline)) void strays(sk_core *c, float by)   /* by: bars
         over = t->bars - STAYS[stays + PLACES_ON[l]];
         if (over > most_over && tn_plays(c, l) && c->b.lane[l].level > 0.01f) { most_over = over; next = l; }
     }
-    if (!next) return;                   /* else: the one that has waited longest */
+    if (!next || (c->still && !c->again)) return;   /* else: the one that has waited longest. (STAY: nobody sets out, and nobody comes home) */
     t = &c->stray[next];
     if (!t->n) {
         t->back = 0;

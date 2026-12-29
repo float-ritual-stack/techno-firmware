@@ -710,21 +710,26 @@ static void calm(sk_core *c, int now)    /* no weather: the take, and nothing el
 
 /* where the bit of weather that is left goes when a person takes over: into the take. Nothing jumps, and it is theirs.
  * What is out waits in the take, as loud as it was, for a tap; what is on its way goes on there */
+static void as_heard(const sk_core *c, int l, tn_sound *s)   /* the sound that plays there, as far as it leans */
+{
+    const tn_drift *d = &c->d[l];
+    int i;
+    if (d->has)
+        tn_copy(s, &d->got, sizeof *s);
+    if (d->lean > 0.0f)
+        for (i = 0; i < K_PROPS; i++) {
+            float v = between(tn_prop(s, i), (float)s->v[i], (float)(d->kin >= 0 ? K_CUT[d->kin].v[i] : s->v[i]), d->lean);
+            s->v[i] = (int16_t)(v + (v < 0.0f ? -0.5f : 0.5f));
+        }
+    if (d->lean > 0.5f && d->kin >= 0)
+        s->cut = d->kin;                 /* (nearer to that one now: its name, its look, its level) */
+}
 static void settle(sk_core *c)
 {
-    int l, i;
+    int l;
     for (l = 0; l < KL_N; l++) {
         tn_drift *d = &c->d[l];
-        tn_sound *s = &c->hand.s[l];
-        if (d->has)
-            tn_copy(s, &d->got, sizeof *s);
-        if (d->lean > 0.0f)
-            for (i = 0; i < K_PROPS; i++) {
-                float v = c->shown[l][i];
-                s->v[i] = (int16_t)(v + (v < 0.0f ? -0.5f : 0.5f));
-            }
-        if (d->lean > 0.5f && d->kin >= 0)
-            s->cut = d->kin;             /* (nearer to that one now: its name, its look, its level) */
+        as_heard(c, l, &c->hand.s[l]);
         d->has = 0;
         play(c, l, d->on || (d->wants && d->in > 0.0f));
         d->lean = 0.0f;
@@ -848,6 +853,9 @@ static void note_before(sk_core *c)
     c->had = 1;
 }
 static void in_front(sk_core *c, int l);
+static void remember(sk_core *c);
+static void anew(sk_core *c);
+static void elsewhere(sk_core *c);
 static float bar(const sk_core *c) { return P_SR * 240.0f / c->b.bpm; }
 
 static void tape_done(sk_core *c)
@@ -897,6 +905,7 @@ static void enter(sk_core *c, int event)
         note_before(c);
         settle(c);
         settle_dials(c);
+        c->laps = 0;                     /* (what goes round goes on: as it is now) */
     } else if (TN_STATE[from].moves & MV_SWAY && is != M_GEN)
         settle_dials(c);
     if (is == M_GEN && was != M_GEN) {
@@ -909,7 +918,10 @@ static void enter(sk_core *c, int event)
             c->d[i].on = now[i];
         hold_on(c);
         c->last_line = c->b.step / 128u;
+        c->laps = 0;
     }
+    if ((to == ST_TWEAKS && from == ST_LISTENS) || (to == ST_NUDGED && from != ST_NUDGED))
+        remember(c);
     if (to == ST_TWEAKS && from == ST_LISTENS)
         note_before(c);                  /* one undo a fiddle, not one a detent */
     if (is != M_PER) {
@@ -974,6 +986,7 @@ static void bring(sk_core *c, int l)     /* a hand wants it: now */
     c->d[l].dial = 0;
     c->d[l].kept = 1;
     c->d[l].in = 1.0f;
+    c->mine |= (uint8_t)(1u << l);
 }
 
 static void put_dial(sk_core *c, int p, int v)
@@ -1036,6 +1049,8 @@ static void land(sk_core *c, int name)   /* a take, now */
     calm(c, 1);
     for (i = 0; i < KL_N; i++)
         c->away[i] = c->mute >> i & 1 ? 1.0f : 0.0f;
+    anew(c);
+    elsewhere(c);
     flaps(c, 9);
 }
 
@@ -1078,6 +1093,8 @@ static void flaps(sk_core *c, int n)     /* the board turns: so many cards in tr
     c->flap_was = 99.0f;
 }
 
+#include "stays.h"
+
 void tn_do(sk_core *c, int what, int a, int b)
 {
     tn_sound *s = &c->hand.s[c->picked];
@@ -1106,7 +1123,7 @@ void tn_do(sk_core *c, int what, int a, int b)
         if (a < 0 || a >= TN_SCENES * TN_TAKES)
             break;
         if (c->land < 0)
-            note_before(c);              /* (several on the way: back to where it was before the first) */
+            remember(c), note_before(c); /* (several on the way: back to where it was before the first) */
         c->land = (int16_t)(a + (b ? 64 : 0));
         if (c->stopped || tn_mode(c) == M_NOO)
             land(c, c->land);
@@ -1217,7 +1234,7 @@ void tn_do(sk_core *c, int what, int a, int b)
         if (a < 0 || a >= TN_HOLDS || tn_mode(c) != M_PER)
             break;
         if (b && (a == 4 || a == 5) && !(c->held & 48u))
-            c->b.loop_at = a == 4 ? c->b.step & ~1u : c->b.step & ~3u;
+            c->b.loop_at = again_from(c) & (a == 4 ? ~1u : ~3u);
         c->held = (uint8_t)(b ? c->held | 1u << a : c->held & ~(1u << a));
         enter(c, c->held ? EV_HOLD : EV_FREE);
         break;
@@ -1237,6 +1254,8 @@ void tn_do(sk_core *c, int what, int a, int b)
         c->bpm_to = (float)c->hand.bpm;
         c->snap = 63u;
         calm(c, 1);
+        anew(c);
+        elsewhere(c);
         break;
     }
     case O_STOP:
@@ -1255,8 +1274,11 @@ void tn_do(sk_core *c, int what, int a, int b)
         c->looped &= (uint8_t)~(1u << a);
         c->p[a] = c->hand.big[a];
         break;
-    case O_CALM: calm(c, 1); break;
-    case O_NOW: c->soon = 1; break;
+    case O_CALM: remember(c); calm(c, 1); anew(c); break;
+    case O_NOW: again(c, 0); c->soon = 1; break;
+    case O_STAY: hold_still(c, a == 2 ? !c->still : a != 0); break;
+    case O_BACK: if (a) back(c, a < 0 ? -1 : 1); break;
+    case O_AGAIN: again(c, a == 2 ? !c->again : a != 0); break;
     case O_SPEED: c->tape_speed = (uint8_t)lim(a, 0, 2); break;
     case O_LOOSE:
         settle_dials(c);
@@ -1617,7 +1639,9 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         b->say = 0.0f;
     b->swing = 0.01f * p_clamp((float)c->hand.swing + 20.0f * aim[A_SWING], 0.0f, 45.0f);
     b->key = (float)(c->hand.key + (int)(100.0f * aim[A_KEY] + (aim[A_KEY] < 0.0f ? -0.5f : 0.5f)));   /* (whole semitones) */
-    b->loop_n = c->held & 16u ? 2u : c->held & 32u ? 4u : 0u;
+    if (c->again == 1 && !(c->held & 48u))
+        b->loop_at = c->again_at;
+    b->loop_n = c->held & 16u ? 2u : c->held & 32u ? 4u : c->again == 1 ? TN_AGAIN : 0u;
     room = melt + 0.6f * far;            /* the tiles, only when they have moved: it is a dear sum */
     if (room - c->walls_was > 0.02f || room - c->walls_was < -0.02f) {
         c->walls_was = room;
@@ -1733,7 +1757,7 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
         c->dry = (uint8_t)(tones(c) && c->d[KL_LOW].in < 0.3f && !(c->mute >> KL_LOW & 1) ? c->dry + (c->dry < 250) : 0);
         c->stay -= c->stay > 0;
         c->quick -= c->quick > 0;
-        if (tn_mode(c) <= M_TAB && !c->alone && !wall && (!c->stay || (c->lead > KL_DUST && !heard(c, c->lead - 1))))
+        if (tn_mode(c) <= M_TAB && !c->alone && !wall && !c->still && (!c->stay || (c->lead > KL_DUST && !heard(c, c->lead - 1))))
             next_front(c);
         if (wall && !c->stay)
             c->lead = 0;
@@ -1760,12 +1784,15 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
 {
     const tn_state *q = &TN_STATE[c->state];
     float by = c->stopped ? 0.0f : (float)TN_CTL / bar(c), x;
-    int l, i;
+    const int stands = c->still && !c->again;   /* (AGAIN: what changed in those bars does, whatever STAY says) */
+    int l, i, anew_line = 0;
     if (q->quiet && ++c->quiet >= (uint32_t)q->quiet * ((uint32_t)P_SR / TN_CTL))
         enter(c, EV_QUIET);
     q = &TN_STATE[c->state];
     if (q->mode != M_GEN)
         swaps(c);
+    if (!c->stopped)
+        anew_line = lines(c);
     /* sounds that come and go: over four bars, in any mode, so that nothing is cut off when the mode changes */
     for (l = 0; l < KL_N; l++) {
         tn_drift *d = &c->d[l];
@@ -1782,12 +1809,12 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
         }
         x = c->mute >> l & 1 ? 0.25f * by : -2.0f * by;   /* a train that is sent off takes four bars to go, and half a one to come back */
         c->away[l] = p_clamp(c->away[l] + x, 0.0f, 1.0f);
-        if (q->mode == M_GEN && q->moves & MV_WEATHER) {
+        if (q->mode == M_GEN && q->moves & MV_WEATHER && !stands) {
             d->turn += by / d->len;
             if (d->turn >= 1.0f)
                 round_of(c, l);
         }
-        if (q->mode == M_GEN) {
+        if (q->mode == M_GEN && !stands) {
             x = 0.5f - 0.5f * p_sin((uint32_t)(d->turn * 4294900000.0f) + 0x40000000u);   /* out, and back */
             x *= 0.01f * (float)c->p[P_LEAN] * (l && l != c->anchor && !(floods(c, l) && l != KL_METAL && l != KL_VOICE) ? 1.0f : 0.0f);   /* (the floor and the one that holds still are as they were written) */
             d->lean += 0.02f * (x - d->lean);
@@ -1809,7 +1836,7 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
         if (at != c->last_line) {
             int every = c->p[P_OFTEN] ? 1 + (100 - c->p[P_OFTEN]) / 15 : 0;
             c->last_line = at;
-            if (c->soon || (every && at % (uint32_t)every == 0u))
+            if (c->soon || (every && !c->still && !c->again && at % (uint32_t)every == 0u))
                 line(c, c->soon);
             c->soon = 0;
         } else if (c->soon && c->b.step % 16u == 1u) {   /* asked for: at the next bar */
@@ -1817,6 +1844,8 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
             c->soon = 0;
         }
     }
+    if (anew_line)
+        lap_begins(c);
     /* the dials */
     for (i = 0; i < 4; i++) {
         float to = 0.0f, v = (float)c->p[i];
@@ -1825,7 +1854,7 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
             c->push[i] -= 1.0f;
         if (q->moves & MV_SWAY)          /* two slow waves that never fall together, some 40 and 90 bars long */
             to = (q->mode == M_GEN ? 14.0f : 18.0f) * (0.6f * p_sin((uint32_t)i * 0x31000000u + (c->b.step << 21) / (uint32_t)(5 + i)) + 0.4f * p_sin((uint32_t)i * 0x57000000u + c->b.step * (1234567u + 211111u * (uint32_t)i)));
-        if (q->moves & MV_SWAY || q->mode == M_GEN)
+        if ((q->moves & MV_SWAY || q->mode == M_GEN) && !c->still && !c->again)
             c->sway[i] += (q->moves & MV_SWAY ? 0.0006f : 0.0f) * (to - c->sway[i]);
         v += c->sway[i];
         if (c->looped >> i & 1u && q->moves & MV_LOOPS && c->tape_n[i]) {
@@ -1932,6 +1961,8 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
             /* a take lands a moment before the beat, so that its own first hits are there on it; a tempo only on the one */
             if (c->land >= 0 && (c->b.step & 3u) == 0u && c->b.due < 7.0f * (float)K_TICK)
                 land(c, c->land);
+            if (c->back_to && (c->b.step & 3u) == 0u && c->b.due < 7.0f * (float)K_TICK)
+                go_back(c);
             if (c->bpm_to > 0.0f && (c->stopped || ((c->b.step & 15u) == 0u && c->b.due < 1.5f * (float)K_TICK))) {
                 c->b.bpm = c->bpm_to;
                 c->bpm_to = 0.0f;
