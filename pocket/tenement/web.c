@@ -102,6 +102,7 @@ PH_EXPORT const char *ph_text(int kind, int a, int b)
     case 17: s = voice_name(t, a); break;
     case 21: s = b ? TN_REACT[a].say : TN_REACT[a].name; break;   /* (a: scene) */
     case 16: put_value(t, a, b); break;  /* a dial of all of it, at b */
+    case 22: put_unit(t, tn_turn_stays(a), 0, "BARS"); break;   /* how long TWO MINDS stays, with LINGER at a */
     default: break;
     }
     if (s && s != t)
@@ -239,7 +240,7 @@ PH_EXPORT const float *ph_state(void)
         o[43] = core.near[i];
         o[39] = (float)core.p[P_SPACE + i];   /* SPACE, WEIGHT, DEPTH, REACT, WANDER, LINGER */
         o[44] = (float)tn_astray(&core, i);
-        o[45] = (float)(i == 0 ? core.still : i == 1 ? core.again : i == 2 ? core.went : i == 3 ? tn_can_back(&core) : 0);   /* (nobody's own: STAY, AGAIN, how far BACK, is there more) */
+        o[45] = (float)(i == 0 ? core.still : i == 1 ? core.again : i == 2 ? core.went : i == 3 ? tn_can_back(&core) : i == 4 ? core.p[P_MINDS] : tn_turned(&core));   /* (nobody's own: STAY, AGAIN, how far BACK, is there more; TWO MINDS, and where it is) */
     }
     s += ABOUT + KL_N * EACH;
     for (i = 0; i < F_N; i++) {

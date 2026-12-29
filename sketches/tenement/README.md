@@ -102,14 +102,15 @@ It saves at flash 0xC0000. Its phone version is `pocket/tenement/`, the same cor
 
 ## Habits: what a pattern does by itself
 
-All off as it comes: with REACT and WANDER at 0 and every HABIT at AS WRITTEN it sounds as it did, to the sample. On the FM-1: SEL until the page HABITS.
-On the phone: SONG, Habits; a sound's own habit is in NOODLE, Pattern. They work in every mode, and are kept with the rest (what was kept before them still loads).
+All off as it comes: with REACT, WANDER and TWO MINDS at 0 and every HABIT at AS WRITTEN it sounds as it did, to the sample. On the FM-1: SEL until the two pages HABITS.
+On the phone: SOUND, Habits; a sound's own habit is in NOODLE, Pattern. They work in every mode, and are kept with the rest (what was kept before them still loads).
 
 | Dial | What it does |
 | --- | --- |
 | WANDER | the four small sounds stray from their patterns: one hit left out, moved by a 16th or added, one sound a bar at most. Then the changes come off one by one and it is home, exactly. The kick and the low never stray, nor does a hit on a beat or an accent. A step written by hand, or another pattern, is the new home |
-| LINGER | how long each change stays: from a bar or two to over fifty, in lengths that do not line up |
+| LINGER | how long each change stays before the next. It says so in bars, the shortest and the longest of the sounds: 1-3 all the way down, 7-13 as it comes, 37-53 all the way up; the lengths do not line up |
 | REACT | sounds mind each other, by the scene (`reacts.h`): most let a hit ring as long as the gap before the next one; SWEATBOX's kick sets the pipes shaking, and they settle when it is muted; NOCTURNAL's insects draw in while the tabla plays; BASEMENT's drips grow with the wait |
+| TWO MINDS | the whole of it drifts, over eight bars, to another state of itself, stays there a while and drifts home (`turns.h`). Over there REACT is at its other end (from 0: SWEATBOX's kick sets the pipes shaking) and the density is another: thinner the first time, fuller the next, in GENERATIVE and COFFEE TABLE also by a sound. The dial is how far off that state is, LINGER how long it stays at each end (21 bars as it comes). The take and the dials are never written to; STAY holds it where it is, a new take begins at home, and KEEP keeps the density it has just then, but not the REACT |
 | HABIT | of one sound (`habits.h`): some of its hits, by a rule that counts laps, are given to the echo, thrown into the room, moved, or left out |
 
 `parts/k_when.h` has the rules (which lap, which hit, what the others did), each hit has its own echo and room (`k_hit`), and `strays.h` the straying.

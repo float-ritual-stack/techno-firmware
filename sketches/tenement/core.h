@@ -12,7 +12,7 @@
  * The six sounds, the clock, the echo and the room are the kit's band (parts/k_play.h). */
 #ifndef CORE_H
 #define CORE_H
-#define SK_DEEP 27
+#define SK_DEEP 28
 #define KB_LINE 1150u   /* the basement (k_tile.h) stays at its own size here: shorter lines, 30 KB of the pool left over */
 #include "sk.h"
 #include "k_play.h"
@@ -31,6 +31,7 @@ enum {
     P_SPACE, P_WEIGHT, P_DEPTH,          /* the mixer's */
     P_REACT,                             /* how much the sounds mind each other: what that is, is the scene's (reacts.h). 0: not at all */
     P_WANDER, P_LINGER,                  /* how far a pattern goes from home before it turns back, 0: it stays; and how long each idea stays (strays.h) */
+    P_MINDS,                             /* how far off its other state is, that it goes to and comes home from. 0: there is none (turns.h) */
     P_TEMPO, P_KEY, P_SWING,             /* from here on they are the take's */
     P_ROOM, P_ECHO, P_LID, P_RING,
     P_LEVEL,                             /* six of them */
@@ -45,7 +46,7 @@ typedef struct {
     int16_t v[K_PROPS];
     tn_env env;
     tn_lfo lfo;
-    int16_t level, turn, loop, trim;     /* 70 is as it was made; 16ths; 16ths, 0 its own; % */
+    int16_t level, turn, loop, trim;     /* 70 is as it was made; 16ths; 16ths, 0 its own; %, and under 0 it gives back what the big dials take (tn_caught) */
     int16_t near, late, stuck;           /* a train (DEPARTURES): %, 100 is here; % of a 16th; 0 it moves, 1..6 on ever fewer letters */
     int16_t habit;                       /* TN_HABIT's: 0, as written */
     uint32_t add, off;                   /* steps put in and taken out by hand */
@@ -111,6 +112,7 @@ typedef struct {                         /* a sound's walk from its pattern and 
     uint8_t n, back, bars, from[4], to[4];   /* how many changes; on its way home; bars since the last; each: the 16th that goes, the one that comes, 99: none */
     float x, go[3];                      /* how far the sound leans with it, 0..1; which way: TONE, PUSH, LENGTH */
 } tn_stray;
+typedef struct { float x; uint8_t bars, to, full; } tn_turn;   /* how far to its other state it is, 0..1; bars it has been there, or home; where to, 1 away; that one is fuller, or thinner */
 
 #define TN_CTL 128u                      /* samples between two looks at the values */
 #define TN_POINT 12u                     /* looks to a point of a tape: 28.7 a second */
@@ -136,6 +138,7 @@ typedef struct {                         /* all of it at one moment, to come bac
     tn_stray stray[KL_N];
     uint32_t flood[KL_N], step, dice;    /* flood: how far each was in its round */
     float sway[4];
+    tn_turn turn;
     int16_t p[4];
     uint8_t mute, anchor, less, rest, rounds, backs, lead, stay, led[KL_N], dry;
 } tn_mark;
@@ -151,7 +154,7 @@ struct sk_core {
     tn_env own_env[TN_OWN];
     tn_lfo own_lfo[TN_OWN];
     uint8_t owns, owns_env, owns_lfo;
-    int16_t p[SK_DEEP], p_before[4];     /* the dials that are not the take's (the first fourteen); where the big four were before */
+    int16_t p[SK_DEEP], p_before[4];     /* the dials that are not the take's (the first fifteen); where the big four were before */
     volatile uint8_t state, stopped, had, picked;
     uint8_t held, mute, alone, soon;     /* bits: keys held; sounds off; the one that is alone + 1 (SOLO: it goes along with what NOODLE has in hand); something changes at the next line */
     int16_t land;                        /* a take on its way, or -1 */
@@ -183,6 +186,7 @@ struct sk_core {
     float own_len[KL_N], own_push[KL_N]; /* octaves this hit is longer, and pushed harder, than its sound is */
     tn_stray stray[KL_N];
     uint32_t stray_bar;
+    tn_turn turn;                        /* TWO MINDS */
     uint32_t kicked, spoke;              /* the 16th the last heard kick, and the last heard voice, were at */
     int kick_is;
     float away[KL_N], near[KL_N];        /* trains: how far gone each is, 0..1, and how near it sounds */
@@ -235,6 +239,9 @@ void tn_caught(const sk_core *c, tn_take *t);   /* what is heard, all of it, as 
 int tn_can_back(const sk_core *c);       /* there is something further back */
 int tn_ebbs(const sk_core *c, int l);    /* it FLOODS, and is out just now */
 int tn_astray(const sk_core *c, int l);  /* how many changes from its own pattern it is */
+int tn_lingers(int linger, int most);    /* LINGER in bars: how long a change of WANDER's stays, the shortest and the longest of the sounds */
+int tn_turn_stays(int linger);           /* and how long TWO MINDS stays at each end */
+float tn_turned(const sk_core *c);       /* how far to its other state it is: -1 the thinner one, 1 the fuller */
 int tn_plays(const sk_core *c, int l);   /* it is in, or on its way in; what a hand put out counts as in */
 
 int tn_presets(const sk_core *c, int engine, uint8_t *list);   /* all of a voice's, in their order; list holds TN_MANY */

@@ -267,6 +267,7 @@ function dial(read, put) {
   sliders.add(d);
   return d;
 }
+const minded = () => lane(3, L.MIX) + Math.abs(lane(5, L.HOLDS)) * (100 - 2 * lane(3, L.MIX));   // REACT as TWO MINDS has it just now (turns.h)
 const all = (p, at, name, now) => dial(() => ({ v: at(), now: now?.(), lo: kit.ends[p][0], hi: kit.ends[p][1], name: name ?? kit.dials[p], text: own.text(16, p, at()), say: kit.says[p] }), (v) => order(DO.DIAL, p, v));
 const field = (f) => dial(() => ({ ...fieldOf(f), now: st[S.FIELD_NOW + f], name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[2] }), (v) => order(DO.FIELD, f, v));
 const pressed = (b, on) => { if (b.ariaPressed !== String(!!on)) b.ariaPressed = String(!!on); return b; };
@@ -476,20 +477,22 @@ function openSheet(what) {
   } else if (what === "sound") {
     title("Sound");
     const d = el("div", "", { className: "dials" }), e = el("div", "", { className: "dials" }), t = el("div", "", { className: "dials" });
-    d.append(...[0, 1, 2, 3, 4, 5].map((l) => all(21 + l, () => lane(l, L.LEVEL), undefined, () => lane(l, L.LEVEL_NOW)))); e.append(...[3, 4, 5, 6].map((k) => all(14 + k, () => st[S.TIME + k], undefined, () => st[S.TIME_NOW + k]))); t.append(...[0, 1, 2].map((k) => all(14 + k, () => st[S.TIME + k])));
+    d.append(...[0, 1, 2, 3, 4, 5].map((l) => all(22 + l, () => lane(l, L.LEVEL), undefined, () => lane(l, L.LEVEL_NOW)))); e.append(...[3, 4, 5, 6].map((k) => all(15 + k, () => st[S.TIME + k], undefined, () => st[S.TIME_NOW + k]))); t.append(...[0, 1, 2].map((k) => all(15 + k, () => st[S.TIME + k])));
     const r = el("div", "", { className: "row" });
     r.append(el("button", "Start fresh", { className: "key", onclick: anew }));
     if (kept.before) r.append(el("button", "Bring back the one before", { className: "key", onclick: back }));
     const six = el("div", "", { className: "six" }), its = kit.lanes.map((n, l) => el("button", soft(n), { onclick: () => solo(l, st[S.ALONE] !== l + 1) })); six.append(...its);
     const m = el("div"), md = el("div", "", { className: "dials" }), front = el("p", "", { className: "cap" });   /* the mixer */
     md.append(...[0, 1, 2].map((k) => all(8 + k, () => lane(k, L.MIX)))); m.append(el("h3", "Mixer"), md, front);
-    const hd = el("div", "", { className: "dials" }), far = el("p", "", { className: "cap" });   /* what they do by themselves: off as it comes */
-    hd.append(...[4, 5].map((k) => all(8 + k, () => lane(k, L.MIX))), dial(() => { const r = kit.reacts[st[S.NAME] >> 2], v = lane(3, L.MIX); return { v, lo: 0, hi: 100, name: r[0], text: own.text(16, 11, v), say: r[1] }; }, (v) => order(DO.DIAL, 11, v)));
-    m.append(el("h3", "Habits"), hd, far);
+    const hd = el("div", "", { className: "dials" }), far = el("p", "", { className: "cap" }), turn = el("p", "", { className: "cap" });   /* what they do by themselves: off as it comes */
+    hd.append(...[4, 5].map((k) => all(8 + k, () => lane(k, L.MIX))), dial(() => { const r = kit.reacts[st[S.NAME] >> 2], v = lane(3, L.MIX); return { v, now: minded(), lo: 0, hi: 100, name: r[0], text: own.text(16, 11, v), say: r[1] }; }, (v) => order(DO.DIAL, 11, v)), all(14, () => lane(4, L.HOLDS), undefined, () => 100 * Math.abs(lane(5, L.HOLDS))));
+    m.append(el("h3", "Habits"), hd, turn, far);
     sheet.sync = () => {
       its.forEach((b, l) => pressed(b, st[S.ALONE] === l + 1));
       const l = [0, 1, 2, 3, 4, 5].find((k) => lane(k, L.FRONT) === 2);
       const gone = [2, 3, 4, 5].filter((k) => lane(k, L.ASTRAY) > 0);
+      const t = lane(5, L.HOLDS), own_ = soft(kit.reacts[st[S.NAME] >> 2][0]);   /* (which side TWO MINDS is on) */
+      put(turn, (!lane(4, L.HOLDS) ? "Two minds is off: it keeps to the one state." : 100 * Math.abs(t) < .02 * lane(4, L.HOLDS) ? stands() && !rounds() ? "It is home, and stays there: Stay like this is on." : "It is home. In a while it drifts to its other state." : `It is ${100 * Math.abs(t) > .95 * lane(4, L.HOLDS) ? "in" : stands() && !rounds() ? "held on its way to" : "on its way through"} its other state: ${t < 0 ? "thinner" : "fuller"}, and ${own_} at ${Math.round(minded())}.`) + (lane(4, L.HOLDS) ? ` With Linger there, it stays ${soft(own.text(22, lane(5, L.MIX), 0)).toLowerCase()} each time.` : ""));
       put(far, !lane(4, L.MIX) ? `Wander is off: every pattern stays as it is. ${soft(kit.reacts[st[S.NAME] >> 2][0])}: ${soft(kit.reacts[st[S.NAME] >> 2][1]).toLowerCase()}.` : gone.length ? `Away from their patterns: ${gone.map((k) => `${soft(kit.lanes[k])} by ${lane(k, L.ASTRAY)}`).join(", ")}. They come home by themselves.` : "Every pattern is home.");
       const thin = [2, 3, 4, 5].every((k) => off(k) || lane(k, L.OUT) < .1);
       put(front, thin ? "Only the kick and the low play. Space and depth are heard once more comes in." : l === undefined ? "Nobody is in front. The one you turn, or solo, comes to the front." : `In front: ${soft(kit.lanes[l])}. The one you turn, or solo, comes to the front.`);
