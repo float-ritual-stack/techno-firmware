@@ -68,7 +68,7 @@ function cloth(f) {
       if (k_.depth) (tri.w = k_.wave(i / across, j / down));
     }
   }
-  g.beginPath(); full.forEach((t) => path(small(t, t.w ?? 1, style === 2 ? .62 : 1), true)); if (style === 1) { g.save(); g.clip(); g.beginPath(); const gap = 5 * u_, run = f.now * .004 % gap; for (let q = -f.rx - 2 * f.ry; q < f.rx; q += gap) { g.moveTo(q + run, f.ry); g.lineTo(q + run + 2 * f.ry, -f.ry); } stroke(.8 + .2 * f.lit, 1.7); g.restore(); } else fill(mix(.4, .62, tone) + .3 * f.lit);
+  g.beginPath(); full.forEach((t) => path(small(t, t.w ?? 1, style === 2 ? .62 : 1), true)); if (style === 1) { g.save(); g.clip(); g.beginPath(); const gap = mix(6.5, 3.8, tone) * u_, run = f.now * .004 % gap; for (let q = -f.rx - 2 * f.ry; q < f.rx; q += gap) { g.moveTo(q + run, f.ry); g.lineTo(q + run + 2 * f.ry, -f.ry); } stroke(.8 + .2 * f.lit, 1.7); g.restore(); } else fill(mix(.4, .62, tone) + .3 * f.lit);
   g.beginPath(); out.forEach((t) => path(small(t, t.w ?? 1, 1), true)); stroke(.7 + .3 * f.lit, 1.2);
   const was = g.fillStyle; g.fillStyle = "#f4efe4"; g.beginPath(); lit.forEach((t) => path(t, true)); fill(.35 + .65 * hot); g.fillStyle = was;
 }
