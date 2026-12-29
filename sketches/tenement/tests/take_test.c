@@ -243,9 +243,60 @@ static void hands(void)
     check(let, "what was turned is in front for some bars, and then it is mixed as it is written");
 }
 
+static void jobs_do(void)                /* JOBS, and each sound's own ECHO and ROOM: on top of the take, and at 0 nothing at all */
+{
+    static tn_take was;
+    uint64_t bare;
+    int t, l, moved = 0, none = 1, turned = 1, pipes = 1, alone = 1, sent = 1;
+    for (t = 0; t < TAKES; t++) {
+        open_take(t, M_NOO); was = c.hand;
+        tn_do(&c, O_DIAL, P_JOBS, 100); bars(4.0f);
+        moved += !same(&was, &c.hand, sizeof was);
+        if (tn_station(&c)) continue;
+        pipes &= c.b.lane[KL_METAL].to_echo == 1.0f && c.b.lane[KL_METAL].to_room == 1.0f;
+        tn_do(&c, O_ALONE, KL_VOICE, 1); bars(8.0f);
+        alone &= fabsf(c.b.lane[KL_VOICE].to_echo - 1.0f) < 0.02f && fabsf(c.b.lane[KL_VOICE].to_room - 1.0f) < 0.02f;
+        tn_do(&c, O_DIAL, P_JOBS, 0); tn_do(&c, O_ALONE, KL_VOICE, 0); bars(1.0f);
+        for (l = 0; l < KL_N; l++) none &= fabsf(c.b.lane[l].to_echo - 1.0f) < 1e-3f && fabsf(c.b.lane[l].to_room - 1.0f) < 1e-3f;
+    }
+    check(!moved, "JOBS all the way up writes nothing in the take");
+    check(none, "at 0 every sound sends what it sent");
+    check(pipes, "METAL's echo and room are its own at any JOBS");
+    check(alone, "a sound by itself has all of its echo and room");
+    for (t = 3; t < TAKES; t += 11) {
+        open_take(t, M_NOO); tn_do(&c, O_DIAL, P_JOBS, 0); bars(4.0f); bare = sum;
+        open_take(t, M_NOO); tn_do(&c, O_DIAL, P_JOBS, 0); tn_do(&c, O_PICK, KL_VOICE, 0); tn_do(&c, O_FIELD, F_ECHO, 0); tn_do(&c, O_FIELD, F_ROOM, 0); bars(4.0f);
+        turned &= bare == sum;
+        tn_do(&c, O_FIELD, F_ECHO, -100); tn_do(&c, O_FIELD, F_ROOM, 100); bars(2.0f);
+        sent &= c.b.lane[KL_VOICE].to_echo < 0.01f && fabsf(c.b.lane[KL_VOICE].to_room - 4.0f) < 0.05f && fabsf(c.b.lane[KL_AIR].to_echo - 1.0f) < 1e-3f;
+        tn_do(&c, O_DIAL, P_JOBS, 50);
+    }
+    check(turned, "ECHO and ROOM at 0: bit for bit as written");
+    check(sent, "turned, they are that sound's and nobody else's");
+    {                                    /* two that would start together take turns: only in GENERATIVE, never METAL, never the same one twice in a row, and never in the take */
+        int lets = 0, pipe = 0, noodle = 0, mode, i;
+        moved = 0;
+        for (mode = 0; mode < 2; mode++)
+            for (t = 4; t < TAKES; t += 5) {
+                open_take(t, mode ? M_NOO : M_GEN); was = c.hand;
+                tn_do(&c, O_DIAL, P_JOBS, 100);
+                for (i = 0; i < 16 * 16; i++) {
+                    bars(0.0625f);
+                    sk_render(&c, out, TN_CTL); sk_render(&c, out, TN_CTL);
+                    pipe += c.lets[KL_METAL] != 0;
+                    for (l = 0; l < KL_N; l++) *(mode ? &noodle : &lets) += c.let_step == c.b.step && c.lets[l];
+                }
+                moved += !same(&was, &c.hand, sizeof was);
+            }
+        check(lets > 20 && !pipe, "in GENERATIVE two that clash take turns, and METAL gives way to nobody");
+        check(!noodle, "in NOODLE a pattern plays as it is written");
+        check(!moved, "and none of it is written in the take");
+    }
+}
+
 int main(int argc, char **argv)
 {
-    static void (*const PART[])(void) = { nothing_on, metal, loops_off, modes, one_dial, undo, hands };
+    static void (*const PART[])(void) = { nothing_on, metal, loops_off, modes, one_dial, undo, hands, jobs_do };
     int i, only = argc > 1 ? atoi(argv[1]) : -1;
     for (i = 0; i < (int)(sizeof PART / sizeof PART[0]); i++)
         if (only < 0 || only == i) PART[i]();

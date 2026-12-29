@@ -55,7 +55,11 @@ static struct {
     tn_env env[TN_OWN];
     struct { uint8_t rate, depth, shape, spare; } lfo[TN_OWN];
     int8_t more[4];                      /* REACT, WANDER, LINGER, TWO MINDS: put at the end, so that what was kept before them is still read */
+    int8_t jobs, spare[3];               /* and later still: JOBS, */
+    int8_t sends[1 + KEEPS][KL_N][2];    /* and each sound's ECHO and ROOM: the take in hand's, then those of what was kept */
 } set;
+#define SET_2 ((int)__builtin_offsetof(__typeof__(set), jobs))   /* how long it was before those, and before that */
+#define SET_1 ((int)__builtin_offsetof(__typeof__(set), more))
 typedef char set_fits[sizeof set <= PLAT_STORE_MAX ? 1 : -1];
 static tn_take kept[KEEPS];              /* and as the core reads them */
 
@@ -65,7 +69,7 @@ enum { S_HOME, S_EDIT, S_ENV, S_LFO, S_SEQ, S_SEL, S_FX, S_GLO, NSECT };
 static const char *const SECT[NSECT] = { "HOME", "EDIT", "ENV", "LFO", "SEQ", "SEL", "FX", "GLO" };
 static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_EDIT, B_ENV, B_LFO, B_SEQ, B_SEL, B_FX, B_GLO };
 typedef struct { uint8_t sect; const char *name; int16_t k[4]; } page_t;   /* -1: no dial */
-enum { PG_GEN, PG_TAB, PG_NOO, PG_PER, PG_VOICE, PG_VOICE2, PG_ENV, PG_LFO, PG_SEQ, PG_SEL, PG_SEL2, PG_MIX, PG_HAB, PG_HAB2, PG_FX, PG_GLO, PG_WAS, PG_KEYS, PG_LOOP, NPAGE };
+enum { PG_GEN, PG_TAB, PG_NOO, PG_PER, PG_VOICE, PG_VOICE2, PG_ENV, PG_LFO, PG_SEQ, PG_SEL, PG_SEL2, PG_MIX, PG_HAB, PG_HAB2, PG_FX, PG_GLO, PG_WAS, PG_KEYS, PG_LOOP, PG_FX2, NPAGE };
 static const page_t PAGE[NPAGE] = {
     { S_HOME, "GENERATIVE", { P_LEAN, P_OFTEN, P_FULL, P_ROAM } },
     { S_HOME, "COFFEE TABLE", { P_BIG, P_BIG2, P_BIG3, P_BIG4 } },
@@ -78,7 +82,7 @@ static const page_t PAGE[NPAGE] = {
     { S_SEQ, "ITS PATTERN", { D_FIELD + F_TURN, D_FIELD + F_LOOP, D_FIELD + F_TRIM, D_FIELD + F_LEVEL } },
     { S_SEL, "HOW LOUD", { P_LEVEL, P_LEVEL + 1, P_LEVEL + 2, P_LEVEL + 3 } },
     { S_SEL, "HOW LOUD", { P_LEVEL + 4, P_LEVEL + 5, -1, -1 } },
-    { S_SEL, "THE MIXER", { P_SPACE, P_WEIGHT, P_DEPTH, -1 } },
+    { S_SEL, "THE MIXER", { P_SPACE, P_WEIGHT, P_DEPTH, P_JOBS } },
     { S_SEL, "HABITS", { P_WANDER, P_LINGER, P_REACT, D_FIELD + F_HABIT } },
     { S_SEL, "HABITS", { P_MINDS, P_LINGER, -1, -1 } },
     { S_FX, "ROOM AND LID", { P_ROOM, P_ECHO, P_LID, P_RING } },
@@ -86,16 +90,18 @@ static const page_t PAGE[NPAGE] = {
     { S_HOME, "WHERE IT HAS BEEN", { -1, -1, -1, -1 } },
     { S_HOME, "THE KEYS", { -1, -1, -1, -1 } },
     { S_SEQ, "THE LOOP", { -1, -1, -1, -1 } },   /* (its knobs are its own: loop_turn) */
+    { S_FX, "ITS ECHO AND ROOM", { D_FIELD + F_ECHO, D_FIELD + F_ROOM, -1, -1 } },   /* FX again: the picked sound's share of both */
 };
 static const char *const LANE[KL_N] = { "KICK", "LOW", "DUST", "VOICE", "METAL", "AIR" };
 static const char *const LABEL[P_ALL] = { 0, 0, 0, 0, "LEAN", "OFTEN", "HOW MANY", "FROM", "SPACE", "WEIGHT", "DEPTH", 0, "WANDER", "LINGER", "TWO MINDS", "TEMPO", "KEY", "SWING", "ROOM", "ECHO", "LID", "RING",
-                                          "KICK", "LOW", "DUST", "VOICE", "METAL", "AIR" };
-static const char *const FLABEL[F_N - K_PROPS] = { "ATTACK", "HOLD", "FADE", "LEFT", "RATE", "DEPTH", "SHAPE", "MOVES", "LEVEL", "START", "LOOP", "THIN", "NEAR", "LATE", "NAME", "STUCK", "HABIT" };
+                                          "KICK", "LOW", "DUST", "VOICE", "METAL", "AIR", "JOBS" };
+static const char *const FLABEL[F_N - K_PROPS] = { "ATTACK", "HOLD", "FADE", "LEFT", "RATE", "DEPTH", "SHAPE", "MOVES", "LEVEL", "START", "LOOP", "THIN", "NEAR", "LATE", "NAME", "STUCK", "HABIT", "ECHO", "ROOM" };
 static const char *const FSAY[F_N - K_PROPS] = {
     "HOW SLOWLY EACH HIT COMES IN", "HOW LONG IT STAYS FULL", "HOW LONG IT TAKES TO GO", "WHAT IS LEFT AFTER.  100: NO ENVELOPE AT ALL",
     "HOW LONG ONE ROUND IS, ON THE CLOCK", "HOW FAR IT MOVES.  0: NOT AT ALL", "THE WAY IT MOVES", "WHAT IT MOVES: ANY OF ITS OWN DIALS",
     "HOW LOUD THIS SOUND IS", "WHERE IN ITS PATTERN IT STARTS", "GO ROUND AFTER THIS MANY 16THS", "LEAVES THE WEAK HITS OUT",
-    "HOW CLOSE IT STANDS.  0: FAR DOWN THE LINE", "HOW FAR BEHIND THE CLOCK ITS HITS COME", "ITS VOWELS ARE ITS HITS", "GOES ROUND ON FEWER AND FEWER LETTERS", 0 };   /* (a habit says its own: TN_HABIT) */
+    "HOW CLOSE IT STANDS.  0: FAR DOWN THE LINE", "HOW FAR BEHIND THE CLOCK ITS HITS COME", "ITS VOWELS ARE ITS HITS", "GOES ROUND ON FEWER AND FEWER LETTERS", 0,
+    "ITS OWN SHARE OF THE ECHO.  0: AS IT WAS MADE", "ITS OWN SHARE OF THE ROOM.  0: AS IT WAS MADE" };   /* (a habit says its own: TN_HABIT) */
 static const char *const ROLE_LABEL[3] = { "TONE", "PUSH", "LENGTH" };
 static const char *const SHAPE[SH_N] = { "SINE", "FALLS", "RISES", "STEPS", "WANDERS", "SQUARE", "FLOODS" };
 static const char *const RATE[TN_RATES] = { "1/16", "1/8", "3/16", "1 BEAT", "3/8", "HALF", "1 BAR", "2 BARS", "4 BARS", "8 BARS", "26 BARS", "34 BARS", "40 BARS", "56 BARS" };
@@ -164,12 +170,13 @@ static void ask(int what, int a, int b)  /* from the main loop */
     asked = 1;
 }
 
-static void pack(small_take *t, const tn_take *f)
+static void pack(small_take *t, int8_t sends[KL_N][2], const tn_take *f)
 {
     int i, l;
     for (l = 0; l < KL_N; l++) {
         small_sound *o = &t->s[l];
         const tn_sound *s = &f->s[l];
+        sends[l][0] = (int8_t)s->echo; sends[l][1] = (int8_t)s->room;
         for (i = 0; i < K_PROPS; i++)
             o->v[i] = s->v[i];
         o->add = s->add; o->off = s->off;
@@ -185,12 +192,13 @@ static void pack(small_take *t, const tn_take *f)
         t->big[i] = (int8_t)f->big[i];
 }
 
-static void unpack(tn_take *f, const small_take *t)
+static void unpack(tn_take *f, const small_take *t, int8_t sends[KL_N][2])
 {
     int i, l;
     for (l = 0; l < KL_N; l++) {
         const small_sound *o = &t->s[l];
         tn_sound *s = &f->s[l];
+        s->echo = (int16_t)within(sends[l][0], -100, 100); s->room = (int16_t)within(sends[l][1], -100, 100);
         for (i = 0; i < K_PROPS; i++)
             s->v[i] = o->v[i];
         s->add = o->add; s->off = o->off;
@@ -225,8 +233,8 @@ static void owns_in(void)                /* a person's presets, from the store's
 
 void app_init(void)
 {
-    const int size = plat_store_size(OBJ_SETTINGS), old = size == (int)(sizeof set - sizeof set.more);
-    int i, ok = (old || size == (int)sizeof set) && plat_store_load(OBJ_SETTINGS, &set, (uint32_t)size) == size && set.magic == SET_MAGIC;
+    const int size = plat_store_size(OBJ_SETTINGS), old = size == SET_1, older = old || size == SET_2;
+    int i, ok = (older || size == (int)sizeof set) && plat_store_load(OBJ_SETTINGS, &set, (uint32_t)size) == size && set.magic == SET_MAGIC;
     sk_init(&core, 1u, sk_mem);
 #ifndef TN_ROOMY
     core.hands.undo = &loops_before;
@@ -238,14 +246,15 @@ void app_init(void)
     owns_in();
     set.keeps = (uint8_t)within(set.keeps, 0, KEEPS);
     for (i = 0; i < set.keeps; i++) {
-        unpack(&kept[i], &set.kept[i]);
+        unpack(&kept[i], &set.kept[i], set.sends[1 + i]);
         core.kept[kept[i].name] = &kept[i];
     }
     for (i = 0; i < P_TEMPO; i++)
         core.p[i] = (int16_t)within(i < P_REACT ? set.p[i] : old ? SK_PAR[i].def : set.more[i - P_REACT], SK_PAR[i].lo, SK_PAR[i].hi);
     for (i = 0; i < 4; i++)
         core.dial[i] = (float)core.p[i];
-    unpack(&core.hand, &set.hand);
+    core.p[P_JOBS] = (int16_t)(older ? SK_PAR[P_JOBS].def : within(set.jobs, 0, 100));
+    unpack(&core.hand, &set.hand, set.sends[0]);
     tn_do(&core, O_CALM, 0, 0);         /* who plays and who waits, as it was kept */
     core.b.bpm = (float)core.hand.bpm;
     core.snap = 63u;
@@ -256,7 +265,8 @@ static int save(void)
 {
     int i;
     set.magic = SET_MAGIC;
-    pack(&set.hand, &core.hand);
+    pack(&set.hand, set.sends[0], &core.hand);
+    set.jobs = (int8_t)core.p[P_JOBS];
     for (i = 0; i < P_TEMPO; i++)
         *(i < P_REACT ? &set.p[i] : &set.more[i - P_REACT]) = (int8_t)core.p[i];
     set.mode = tn_mode(&core);
@@ -393,7 +403,7 @@ static void ends(int id, int *lo, int *hi)
 /* a dial as the looper knows it: its sound * 64 + its field; one of the big four: HD_BIG * 64 + which. -1: no loop has it */
 static int hand_of(int id)
 {
-    return id < 0 || id == D_FIELD + F_STUCK ? -1 : id <= P_BIG4 ? HD_BIG * 64 + id : id >= D_FIELD ? core.picked * 64 + id - D_FIELD : id >= P_LEVEL ? (id - P_LEVEL) * 64 + F_LEVEL : -1;
+    return id < 0 || id == D_FIELD + F_STUCK ? -1 : id <= P_BIG4 ? HD_BIG * 64 + id : id >= D_FIELD ? core.picked * 64 + id - D_FIELD : P_IS_LEVEL(id) ? (id - P_LEVEL) * 64 + F_LEVEL : -1;
 }
 static int hand_on(int id)               /* which of the looper's hands is on it, or -1 */
 {
@@ -450,7 +460,7 @@ static char *put_value(char *b, int id, int v)
             return put_s(b, FROM[within(v, 0, 2)]);
         if (id == P_OFTEN && !v)
             return put_s(b, "NEVER");
-        if ((id >= P_LEVEL || id == P_REACT || id == P_WANDER || id == P_MINDS) && !v)
+        if ((id >= P_LEVEL || id == P_REACT || id == P_WANDER || id == P_MINDS) && !v)   /* (JOBS too) */
             return put_s(b, "OFF");
         if (id == P_LINGER && ui.page != PG_HAB2)   /* (the sounds differ, so that they don't all change together) */
             b = put_s(put_n(b, tn_lingers(v, 0), 0), "-");
@@ -473,6 +483,7 @@ static char *put_value(char *b, int id, int v)
         static const char *const ON[7] = { "FREE", "7 LETTERS", "5 LETTERS", "4 LETTERS", "3 LETTERS", "2 LETTERS", "1 LETTER" };
         return put_s(b, ON[within(v, 0, 6)]);
     }
+    case F_ECHO: case F_ROOM: if (v == -100) return put_s(b, "NONE"); if (!v) return put_s(b, "AS MADE"); if (v > 0) *b++ = '+'; return put_s(put_n(b, v, 0), "%");
     default: return put_s(put_n(b, v, 0), "%");
     }
 }
@@ -884,8 +895,8 @@ static void keep(void)                   /* SAVE, let go soon: on a sound's own 
         }
         core.kept[name] = 0;
         tn_caught(&core, &heard);        /* as it is heard, and it starts from where the dials are now */
-        pack(&set.kept[k], &heard);
-        unpack(&kept[k], &set.kept[k]);
+        pack(&set.kept[k], set.sends[1 + k], &heard);
+        unpack(&kept[k], &set.kept[k], set.sends[1 + k]);
         core.kept[name] = &kept[k];
         if (k >= set.keeps)
             set.keeps = (uint8_t)(k + 1);
@@ -1010,7 +1021,7 @@ static void button(int b)
         }
         go(b == B_ENV ? PG_ENV : b == B_LFO ? PG_LFO : b == B_SEQ ? PG_SEQ : ui.page == PG_VOICE ? PG_VOICE2 : PG_VOICE);
         break;
-    case B_FX: go(PG_FX); break;
+    case B_FX: go(ui.page == PG_FX ? PG_FX2 : PG_FX); break;
     case B_GLO:
         on = ui.page == PG_GLO ? core.hands.s.wait != 0 : -1;
         go(PG_GLO);
@@ -1432,12 +1443,12 @@ static void input(void)
             loop_row(by);
         } else if (m == M_NOO) {
             pick((core.picked + by + KL_N) % KL_N);
-            if (!one_sound(ui.page))
+            if (!one_sound(ui.page) && ui.page != PG_FX2)
                 go(PG_NOO);
         } else {                         /* this mode's screen, the levels, the room, the time, and the two to read */
-            static const uint8_t ROUND[10] = { 0, PG_SEL, PG_SEL2, PG_MIX, PG_HAB, PG_HAB2, PG_FX, PG_GLO, PG_WAS, PG_KEYS };
-            for (k = 9; k > 0 && ROUND[k] != ui.page; k--) { }
-            k = (k + by + 10) % 10;
+            static const uint8_t ROUND[11] = { 0, PG_SEL, PG_SEL2, PG_MIX, PG_HAB, PG_HAB2, PG_FX, PG_FX2, PG_GLO, PG_WAS, PG_KEYS };
+            for (k = 10; k > 0 && ROUND[k] != ui.page; k--) { }
+            k = (k + by + 11) % 11;
             go(k ? ROUND[k] : m);
         }
     }
@@ -1577,7 +1588,8 @@ static void draw_line(void)              /* under the picture: what is being tur
         { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" },
         { "PRESET: SHORT OR LONG   ALGO: WHICH", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: WHAT IT MOVES   ALGO: HOW", "SAVE: MAKE THIS ONE OF YOURS" },
         { "KEYS: STEPS ON AND OFF", "PRESET: WHOSE PATTERNS   ALGO: WHICH" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: THE OTHER TWO" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: WHAT ELSE THERE IS" }, { "THE ONE YOU TURN COMES TO THE FRONT", "PLAYING BY ITSELF, IT MOVES ON, SLOWLY" }, { "ALL OFF AS IT COMES.  THE PICTURE: HOW FAR", "HABIT IS THE PICKED SOUND'S.  NOODLE PICKS" }, { "IT DRIFTS TO THE ONE, HOME, TO THE OTHER", "LINGER: HOW LONG IT STAYS.  REC: STAY HERE" },
-        { "THE KICK STAYS OUTSIDE THE LID", "" }, { "", "GLO AGAIN: THE LOOPS WAIT" }, { "", "" }, { "", "" }, { "", "" } };
+        { "THE KICK STAYS OUTSIDE THE LID", "FX AGAIN: EACH SOUND'S OWN SHARE" }, { "", "GLO AGAIN: THE LOOPS WAIT" }, { "", "" }, { "", "" }, { "", "" },
+        { "THE PICKED SOUND'S.  NOODLE PICKS", "TOP BAR: ECHO   UNDER IT: ROOM" } };
     char t[72];
     int id = ui.turned;
     cv_begin(240, Y_DIAL - Y_LINE, GROUND);
@@ -1586,7 +1598,7 @@ static void draw_line(void)              /* under the picture: what is being tur
         put_value(put_s(put_s(t, label(id)), "  "), id, dial_heard(id));
         if (core.stopped)
             s = "STOPPED.  PLAY STARTS IT";
-        else if (id >= D_FIELD ? core.mute >> core.picked & 1 || (core.alone && core.alone != core.picked + 1) : id >= P_LEVEL && core.mute >> (id - P_LEVEL) & 1)
+        else if (id >= D_FIELD ? core.mute >> core.picked & 1 || (core.alone && core.alone != core.picked + 1) : P_IS_LEVEL(id) && core.mute >> (id - P_LEVEL) & 1)
             s = station() ? "IT HAS LEFT.  ITS KEY CALLS IT BACK" : id >= D_FIELD ? "IT IS OFF.  TURN ON, AND IT COMES BACK" : "NOT HEARD: IT IS OFF (BLACK KEYS)";
         else if (id >= D_FIELD && id < D_FIELD + F_LEVEL && !mine()->level)
             s = "NOT HEARD: ITS LEVEL IS AT NOTHING";
@@ -1596,7 +1608,7 @@ static void draw_line(void)              /* under the picture: what is being tur
             s = core.hands.rec ? "RECORDED.  SEQ: ITS LINE" : "YOURS WHILE YOU TURN IT.  SEQ: ITS LINE";
         else if ((id == P_SPACE || id == P_DEPTH) && !small_ones())
             s = "HEARD ONCE MORE THAN KICK AND LOW PLAYS";
-        else if ((id == P_WANDER || id == P_REACT || id == P_MINDS) && !small_ones())
+        else if ((id == P_WANDER || id == P_REACT || id == P_MINDS || id == P_JOBS) && !small_ones())
             s = "HEARD ONCE MORE THAN KICK AND LOW PLAYS";
         else if (id == P_LINGER && !core.p[P_WANDER] && !core.p[P_MINDS])
             s = "NOT HEARD WHILE WANDER AND TWO MINDS ARE OFF";
@@ -2067,6 +2079,18 @@ static void draw_loud(void)
         const k_cut *k = &K_CUT[s->cut];
         int32_t y = 19 * l, w = 130 * s->level / 100;
         fit(X0, y + 2, 80, k->name, is_off(l) ? RIM : PALE);
+        if (ui.page == PG_FX2) {         /* its share of the echo, and of the room: the middle is as it was made */
+            int i;
+            for (i = 0; i < 2; i++) {
+                w = 65 * (i ? s->room : s->echo) / 100;
+                cv_rect(94, y + 3 + 7 * i, 130, 5, FAINT);
+                cv_rect(w < 0 ? 159 + w : 159, y + 3 + 7 * i, w < 0 ? -w : w, 5, ink(k, 90));
+                cv_rect(159, y + 2 + 7 * i, 1, 7, SAND);
+            }
+            if (l == core.picked)
+                cv_rect(228, y + 4, 6, 9, PALE);
+            continue;
+        }
         cv_rect(94, y + 3, 130, 11, FAINT);
         cv_rect(94, y + 3, (int32_t)((float)w * lit_of(l)), 11, ink(k, 90));
         cv_rect(94 + w, y + 1, 2, 15, is_off(l) ? RIM : PALE);
@@ -2398,7 +2422,7 @@ void app_frame(void)
     case PG_LOOP: draw_loop(); break;
     default: draw_loud(); break;
     }
-    if (ui.page != PG_TAB && ui.page != PG_PER && ui.page < PG_WAS) {
+    if (ui.page != PG_TAB && ui.page != PG_PER && (ui.page < PG_WAS || ui.page == PG_FX2)) {
         int moved = look_ways();
         if (ui.redraw)
             draw_line();

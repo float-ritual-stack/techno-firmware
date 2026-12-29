@@ -13,7 +13,7 @@ class Hands extends AudioWorkletProcessor {
     [this.STAY, this.PT] = [17, 20].map((k) => ex.pg_count(k));
     this.setN = ex.pg_kept_n(); this.OFF = ex.pg_kept_at(2);
     this.sets = new Map();                                   // a scene's loops, as they were when it was left
-    for (const [s, b] of Object.entries(sets ?? {})) if (b.length === this.setN) this.sets.set(+s, b);
+    for (const [s, b] of Object.entries(sets ?? {})) if (ex.pg_fits(b.length)) this.sets.set(+s, b);
     this.scene = ex.pg_scene();
     if (this.sets.has(scene)) { this.put(this.sets.get(scene)); ex.pg_back(1); this.scene = ex.pg_scene(); }
     if (still !== false) ex.pg_do(this.STAY, still ? 1 : 0, 0);
@@ -22,7 +22,7 @@ class Hands extends AudioWorkletProcessor {
     this.port.onmessage = ({ data }) => { this.log.push([this.q, data]); for (const m of data) if (m[0] !== "note") this.call(m); };
   }
   bytes() { return new Uint8Array(this.ex.memory.buffer); }
-  put(b) { this.bytes().set(b, this.ex.pg_kept()); }
+  put(b) { this.bytes().set(b, this.ex.pg_kept()); this.ex.pg_fit(b.length); }
   take() { const p = this.ex.pg_kept(); return this.bytes().slice(p, p + this.setN); }
   same(a) {                                                  // the loops, not which one is open or how the dials stand
     const b = this.take(), from = this.ex.pg_kept_at(1), at = this.ex.pg_kept_at(0);

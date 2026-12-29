@@ -29,7 +29,7 @@ static char *put_unit(char *b, int v, int dec, const char *unit)   /* (app.c's) 
     return unit[0] ? put_s(put_s(b, unit[0] == '%' ? "" : " "), unit) : b;
 }
 static const char *const LANE[KL_N + 2] = { "KICK", "LOW", "DUST", "VOICE", "METAL", "AIR", "ROOM", "KEYS" };
-static const char *const FLABEL[F_N - K_PROPS] = { "ATTACK", "HOLD", "FADE", "LEFT", "RATE", "DEPTH", "SHAPE", "MOVES", "LEVEL", "START", "LOOP", "THIN", "NEAR", "LATE", "NAME", "STUCK", "HABIT" };
+static const char *const FLABEL[F_N - K_PROPS] = { "ATTACK", "HOLD", "FADE", "LEFT", "RATE", "DEPTH", "SHAPE", "MOVES", "LEVEL", "START", "LOOP", "THIN", "NEAR", "LATE", "NAME", "STUCK", "HABIT", "ECHO", "ROOM" };
 static const char *const RATE[TN_RATES] = { "1/16", "1/8", "3/16", "1 BEAT", "3/8", "HALF", "1 BAR", "2 BARS", "4 BARS", "8 BARS", "26 BARS", "34 BARS", "40 BARS", "56 BARS" };
 static const char *const SHAPE[SH_N] = { "SINE", "FALLS", "RISES", "STEPS", "WANDERS", "SQUARE", "FLOODS" };
 static const tn_sound *mine(void) { static tn_sound now; tn_now(&c, c.picked, &now); return &now; }

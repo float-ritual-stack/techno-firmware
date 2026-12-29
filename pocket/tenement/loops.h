@@ -35,6 +35,19 @@ int OUT(pg_grab)(int bars) { return hd_grab(&LC, bars); }
 uint8_t *OUT(pg_kept)(void) { return (uint8_t *)hd_kept(&LC); }
 int OUT(pg_kept_n)(void) { return (int)sizeof(hd_set); }
 int OUT(pg_kept_at)(int what) { return what == 2 ? (int)__builtin_offsetof(hd_set, off) : what ? (int)__builtin_offsetof(hd_set, loop) : (int)__builtin_offsetof(hd_set, chain); }
+/* bytes just put there that are n long: kept before a sound had its own share of echo and room, they have to be moved apart (0: as written). 1: it can be read */
+int OUT(pg_fits)(int n) { return n == (int)sizeof(hd_set) || n == (int)(sizeof(hd_set) - 4 * KL_N); }
+void OUT(pg_fit)(int n)
+{
+    uint8_t *b = (uint8_t *)&LC.hands.s;
+    int i, l, to = (int)sizeof(hd_set) - 1, from = n - 1;
+    if (n != (int)(sizeof(hd_set) - 4 * KL_N)) return;
+    for (l = KL_N - 1; l >= 0; l--) {
+        const int gap = (int)(__builtin_offsetof(hd_set, hand) + sizeof(tn_sound) * (uint32_t)l + __builtin_offsetof(tn_sound, echo));
+        while (to >= gap + 4) b[to--] = b[from--];
+        for (i = 0; i < 4; i++) b[to--] = 0;
+    }
+}
 int OUT(pg_back)(int all) { int ok = hd_back(&LC, all); LC.hands.rev++; return ok; }
 /* the sounds that were off and a hand's move has brought back since that was last asked: bits. And a step back, with which were off then */
 int OUT(pg_woke)(void) { return LC.woke & ~LC.mute; }

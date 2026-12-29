@@ -19,7 +19,7 @@ class Pocket extends AudioWorkletProcessor {
     ex.web_boot();
     if (fresh) ex.ph_fresh();
     this.beat = 0;
-    [this.N, this.HEAD, this.LOOP, this.LOOPS, , , , this.ROW, this.PT] = Array.from({ length: 9 }, (_, k) => ex.pg_size(k));
+    [this.N, this.HEAD, this.LOOP, this.LOOPS, , this.FIELDS, , this.ROW, this.PT] = Array.from({ length: 9 }, (_, k) => ex.pg_size(k));
     this.setN = ex.pg_kept_n(); this.OFF = ex.pg_kept_at(2); this.back = []; this.saveIn = 0; this.lines = 0;
     this.shelf(sets);
     this.anew();
@@ -40,13 +40,13 @@ class Pocket extends AudioWorkletProcessor {
   }
   anew() { this.words = ""; this.board = ""; this.rev = -1; }
   /* the loops of every scene, as bytes: the one that plays has its own in the engine, the rest are here */
-  shelf(sets) { this.sets = new Map(); for (const [s, b] of Object.entries(sets ?? {})) if (b.length === this.setN) this.sets.set(+s, b); }
+  shelf(sets) { this.sets = new Map(); for (const [s, b] of Object.entries(sets ?? {})) if (this.ex.pg_fits(b.length)) this.sets.set(+s, b); }
   bytes() { return new Uint8Array(this.ex.memory.buffer); }
-  put(b) { this.bytes().set(b ?? new Uint8Array(this.setN), this.ex.pg_kept()); this.ex.pg_back(0); this.rev = -1; }
+  put(b) { this.bytes().set(b ?? new Uint8Array(this.setN), this.ex.pg_kept()); if (b) this.ex.pg_fit(b.length); this.ex.pg_back(0); this.rev = -1; }
   take() { const p = this.ex.pg_kept(); return this.bytes().slice(p, p + this.setN); }
   lay(wait) { this.put(this.sets.get(this.scene)); this.back = []; this.ex.pg_set(WAIT, wait ? 1 : 0); }
   numbers() { return new Float32Array(this.ex.memory.buffer, this.ex.pg_state(), this.N); }
-  moves() { this.ex.pg_state(); const s = this.numbers(), at = this.HEAD + this.LOOP * this.LOOPS; return Array.from({ length: 25 }, (_, f) => Math.round(127 * s[at + 5 * f + 4])); }   // how far the loops have each dial of the sound in hand
+  moves() { this.ex.pg_state(); const s = this.numbers(), at = this.HEAD + this.LOOP * this.LOOPS; return Array.from({ length: this.FIELDS }, (_, f) => Math.round(127 * s[at + 5 * f + 4])); }   // how far the loops have each dial of the sound in hand
   any() { const s = this.numbers(); for (let i = 0; i < this.LOOPS; i++) if (s[this.HEAD + this.LOOP * i + 6]) return true; return false; }
   same(a) {                                                 // the loops, not which one is open or how the dials stand
     const b = this.take(), from = this.ex.pg_kept_at(1), at = this.ex.pg_kept_at(0);

@@ -31,7 +31,7 @@ await page.waitForFunction(() => document.querySelector("#title")?.textContent);
 const early = await page.evaluate(() => { const b = document.querySelector("#fm").getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.id; });
 await go();
 check(early === "fm", "the FM-1 link can be tapped before the start");
-const ABOUT = 85, EACH = 57, FIELD = ABOUT + 6 * EACH;                  // web.c's (60 + F_N): checked below
+const ABOUT = 87, EACH = 57, FIELD = ABOUT + 6 * EACH;                  // web.c's (60 + F_N): checked below
 const S = () => page.evaluate(() => seen.st), L = (s, l, k) => s[ABOUT + EACH * l + k], text = (q) => page.textContent(q);
 const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map((p, id) => ({ x: p.x, y: p.y, id: p.id ?? id })) });
 const at = async (q, x = .5, y = .5, id) => { const b = await page.locator(q).boundingBox(); return { x: b.x + x * b.width, y: b.y + y * b.height, id }; };
@@ -131,7 +131,7 @@ await page.tap("#secs button:nth-child(1)"); await wait(200);
     for (const to of [[.75, .35], [.4, .6]]) {
       const a = await S(), from = (await page.getAttribute("#figure", "data-dot")).split(",").map(Number); await drag("#figure", [q.x + q.w * from[0], q.y + q.h * (1 - from[1])], to); await wait(250);
       const b = await S(), p = await page.evaluate(() => { const [x, y] = document.querySelector("#figure").dataset.dot.split(",").map(Number), q = { x, y }, d = document.querySelectorAll("#panel .dial span"); return { x: q.x, y: q.y, both: [...d].map((e) => e.textContent), says: document.querySelector("#figure").textContent }; });
-      const moved = Array.from({ length: 25 }, (_, i) => i).filter((i) => F(a, i) !== F(b, i)), seen_ = p.says.match(/[\u2191\u2192] [A-Za-z ]+/g).map((t) => t.slice(2).trim());
+      const moved = Array.from({ length: 27 }, (_, i) => i).filter((i) => F(a, i) !== F(b, i)), seen_ = p.says.match(/[\u2191\u2192] [A-Za-z ]+/g).map((t) => t.slice(2).trim());
       check(moved.length === 2 && Math.abs(q.x + q.w * p.x - to[0]) < .08 && Math.abs(q.y + q.h * (1 - p.y) - to[1]) < .12 && (to[0] !== .75 || !(k === 1 || k === 2) || from[2] === 1) && seen_.every((t) => p.both.some((d) => t.startsWith(d))), `the dot on its ${names[k]}${from[2] ? ", from nothing" : ""}: ${p.says}`);
     }
     await shot(`3-dot-${k + 1}`);

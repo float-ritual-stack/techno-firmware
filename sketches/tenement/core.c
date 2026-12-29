@@ -37,6 +37,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "ring", "%", "HOW MUCH THE LID SINGS AT ITS EDGE", 0, 100, 20, 0, 0, 0, 0 },
     LEVEL_("kick.level", "HOW LOUD THE KICK IS"), LEVEL_("low.level", "HOW LOUD THE LOW SOUND IS"), LEVEL_("dust.level", "HOW LOUD THE HATS AND DUST ARE"),
     LEVEL_("voice.level", "HOW LOUD THE VOICE IS"), LEVEL_("metal.level", "HOW LOUD THE METAL IS"), LEVEL_("air.level", "HOW LOUD THE LONG SOUND IS"),
+    { "jobs", "%", "HOW MUCH EACH KEEPS TO ITS OWN PLACE.  LEFT: OFF", 0, 100, 50, 0, 0, 0, 0 },
 };
 
 const uint16_t TN_RATE[TN_RATES] = { 1, 2, 3, 4, 6, 8, 16, 32, 64, 128, 416, 544, 640, 896 };   /* (the last four are SINE WALL's: 26, 34, 40 and 56 bars) */
@@ -372,7 +373,7 @@ static void line_in(tn_sound *s, const tn_line *q)   /* (its sound is one of the
     s->level = q->level;
     s->turn = s->loop = s->trim = 0;
     s->near = 100;
-    s->late = s->stuck = s->habit = 0;
+    s->late = s->stuck = s->habit = s->echo = s->room = 0;
     s->add = s->off = 0;
 }
 
@@ -455,6 +456,8 @@ static int16_t *field(tn_sound *s, int f)
     case F_NAME: return &s->phrase;      /* (tn_field and O_FIELD count its names from 0) */
     case F_STUCK: return &s->stuck;
     case F_HABIT: return &s->habit;
+    case F_ECHO: return &s->echo;
+    case F_ROOM: return &s->room;
     default: return &s->trim;
     }
 }
@@ -512,12 +515,12 @@ static int to_at(const tn_sound *s)
 int tn_field(const tn_sound *s, int f) { return f == F_TO ? to_at(s) : f == F_NAME ? lim(s->phrase - k_phrase_first(KL_N), 0, TN_NAMES - 1) : f == F_TRIM && s->trim < 0 ? 0 : *field((tn_sound *)(uintptr_t)s, f); }
 void tn_ends(const tn_sound *s, int f, int *lo, int *hi)
 {
-    static const int16_t HI[F_N - K_PROPS] = { 2000, 2000, 6000, 100, TN_RATES - 1, 100, SH_N - 1, TO_N - 1, 100, 31, 32, 100, 100, 100, TN_NAMES - 1, 6, TN_HABITS - 1 };
+    static const int16_t HI[F_N - K_PROPS] = { 2000, 2000, 6000, 100, TN_RATES - 1, 100, SH_N - 1, TO_N - 1, 100, 31, 32, 100, 100, 100, TN_NAMES - 1, 6, TN_HABITS - 1, 100, 100 };
     static const int16_t SHAPE[KL_N][3] = { { 400, 500, 1500 }, { 1000, 500, 2500 }, { 150, 200, 800 }, { 500, 800, 3000 }, { 500, 800, 3000 }, { 2000, 2000, 4000 } };
     int l = K_CUT[s->cut].lane < KL_N ? K_CUT[s->cut].lane : s->v[KQ_APART] ? KL_AIR : KL_VOICE;          /* (an envelope is as long as its sound is: past the next hit, a longer one is the same one) */
     if (f == F_ATTACK || f == F_HOLD || f == F_FADE)
         l = tn_field(s, f) > SHAPE[l][f - F_ATTACK] ? KL_AIR : l;   /* a preset that is longer */
-    *lo = f < K_PROPS ? tn_prop(s, f)->lo : 0;
+    *lo = f < K_PROPS ? tn_prop(s, f)->lo : f == F_ECHO || f == F_ROOM ? -100 : 0;
     *hi = f < K_PROPS ? tn_prop(s, f)->hi : f <= F_FADE ? SHAPE[l][f - F_ATTACK] : f == F_TO ? tn_tos(voice_of(s)) - 1 : HI[f - K_PROPS];
     if (f < K_PROPS) {
         const int v = s->v[f];
@@ -738,7 +741,7 @@ void tn_try(sk_core *c, int p)
         land(c, 4 * TN_TAKES + 2);
     if (p == P_MINDS)
         c->turn.bars = 200;              /* (it sets out within a bar, as when a hand turns it up: at rest it would sit out half the check) */
-    if (p >= P_SPACE && p <= P_DEPTH)
+    if ((p >= P_SPACE && p <= P_DEPTH) || p == P_JOBS)
         land(c, 4 * TN_TAKES + 2);       /* a take with enough in it to mix: LOW TIDE opens nearly empty */
 }
 
@@ -803,22 +806,46 @@ static void arrive(sk_core *c)           /* a person has taken over: all of it s
     }
 }
 
+#include "jobs.h"
+
+static void one_of(const sk_core *c, tn_sound *s, int from, int l)   /* that place's sound in another take: as a person kept it, or as it came */
+{
+    if (c->kept[from])
+        tn_copy(s, &c->kept[from]->s[l], sizeof *s);
+    else
+        one_in(s, from, l);
+}
+#define LISTENS 6                        /* how many it listens to before it brings one in (JOBS) */
 static void fetch(sk_core *c, int l)     /* another sound for that place, from where ROAM lets it look */
 {
     tn_drift *d = &c->d[l];
-    int from = c->hand.name, tries;
-    tn_take t;
-    if (c->p[P_ROAM] == 1)
-        from = (from & ~3) + (int)(p_rndf(&c->dice) * 4.0f);
-    else if (c->p[P_ROAM] == 2)
-        from = (int)(p_rndf(&c->dice) * (float)(TN_SCENES * TN_TAKES));
-    for (tries = 0; tries < 2 && from == d->from; tries++)
-        from = (from & ~3) + ((from + 1) & 3);
+    int from = c->hand.name, tries, i, best = -1;
+    float least = 0.0f, w;
+    tn_sound s;
+    for (i = 0; i < (c->p[P_JOBS] && c->p[P_ROAM] ? LISTENS : 1); i++) {
+        from = c->hand.name;
+        if (c->p[P_ROAM] == 1)
+            from = (from & ~3) + (int)(p_rndf(&c->dice) * 4.0f);
+        else if (c->p[P_ROAM] == 2)
+            from = (int)(p_rndf(&c->dice) * (float)(TN_SCENES * TN_TAKES));
+        for (tries = 0; tries < 2 && from == d->from; tries++)
+            from = (from & ~3) + ((from + 1) & 3);
+        if (!c->p[P_JOBS])
+            continue;
+        if (from == c->hand.name)
+            tn_copy(&s, &c->hand.s[l], sizeof s);
+        else
+            one_of(c, &s, from, l);
+        w = clash(c, l, &s, s.turn);
+        if (best < 0 || w < least) { best = from; least = w; }
+    }
+    if (best >= 0)
+        from = best;
     if (!c->p[P_ROAM] || from == c->hand.name)
         d->has = 0;
     else {
-        tn_load(c, &t, from, 0);
-        tn_copy(&d->got, &t.s[l], sizeof d->got);
+        one_of(c, &d->got, from, l);
+        sits(c, l, &d->got);
         d->has = 1;
     }
     d->from = (int16_t)from;
@@ -844,6 +871,8 @@ static int goes(sk_core *c)
         if (!heard(c, l) || floods(c, l) || (l == c->anchor && n > 1))
             continue;
         w = 2.0f * (float)c->d[l].since + (PAIR[l] && heard(c, PAIR[l]) ? 5.0f : 0.0f) + 2.0f * p_rndf(&c->dice);
+        if (c->p[P_JOBS])
+            w += 3.0f * jobs(c) * clash(c, l, tn_heard(c, l), tn_heard(c, l)->turn);
         if (w > most) { most = w; who = l; }
     }
     return who;
@@ -862,6 +891,8 @@ static int comes(sk_core *c, int asked)  /* who comes: whoever has been away lon
         if (c->d[l].on || c->d[l].wants || c->mute >> l & 1 || floods(c, l) || (!asked && naps(c, l)))
             continue;
         w = 2.0f * (float)c->d[l].since - (PAIR[l] && heard(c, PAIR[l]) ? 7.0f : 0.0f) + 2.0f * p_rndf(&c->dice);
+        if (c->p[P_JOBS])
+            w -= 3.0f * jobs(c) * clash(c, l, tn_heard(c, l), tn_heard(c, l)->turn);
         if (w > most) { most = w; who = l; }
     }
     return who;
@@ -873,13 +904,11 @@ static int renew(sk_core *c, int l)
 {
     tn_drift *d = &c->d[l];
     tn_sound s;
-    int from, tries, is = tn_heard(c, l)->cut;
+    float least = 0.0f, w;
+    int from, tries, is = tn_heard(c, l)->cut, n = 0, best = -1;
     for (tries = 0; tries < 16; tries++) {
         from = c->p[P_ROAM] == 1 ? (c->hand.name & ~3) + (int)(p_rndf(&c->dice) * 4.0f) : (int)(p_rndf(&c->dice) * (float)(TN_SCENES * TN_TAKES));
-        if (c->kept[from])
-            tn_copy(&s, &c->kept[from]->s[l], sizeof s);
-        else
-            one_in(&s, from, l);
+        one_of(c, &s, from, l);
         if (s.cut == is || s.level < 20 || (s.lfo.shape == SH_FLOODS && s.lfo.depth >= 50))   /* (one that floods might not be there for minutes) */
             continue;
         if (!l || tn_station(c)) {       /* (and a train its name) */
@@ -887,16 +916,25 @@ static int renew(sk_core *c, int l)
             s.phrase = was->phrase; s.turn = was->turn; s.loop = was->loop; s.trim = was->trim; s.habit = was->habit;
             s.add = was->add; s.off = was->off; s.near = was->near; s.late = was->late; s.stuck = was->stuck;
         }
-        tn_copy(&d->got, &s, sizeof s);
-        d->has = 1;
-        d->from = (int16_t)from;
-        d->since = d->same = d->held = 0;
-        d->wants = 0;
-        c->snap |= (uint8_t)(1u << l);
-        round_of(c, l);
-        return 1;
+        w = c->p[P_JOBS] ? clash(c, l, &s, s.turn) : 0.0f;
+        if (best < 0 || w < least) {     /* (the first one there is, or of a few the one that lies over the others least) */
+            best = from; least = w;
+            tn_copy(&d->got, &s, sizeof s);
+        }
+        if (++n >= (c->p[P_JOBS] && l ? LISTENS : 1))
+            break;
     }
-    return 0;
+    if (best < 0)
+        return 0;
+    if (l)
+        sits(c, l, &d->got);
+    d->has = 1;
+    d->from = (int16_t)best;
+    d->since = d->same = d->held = 0;
+    d->wants = 0;
+    c->snap |= (uint8_t)(1u << l);
+    round_of(c, l);
+    return 1;
 }
 
 /* lf1m, 2026-12-29: "sounds from anywhere, and hitting change a few times, i would expect red line to change to bunker or something eventually".
@@ -1132,7 +1170,7 @@ float tn_live(const sk_core *c, int p)
         return 100.0f * away(c);
     if (p == P_FULL)
         return (float)(tn_mode(c) == M_GEN ? how_many(c) : c->p[p]);
-    return p >= P_LEVEL && p < P_ALL ? c->loud[p - P_LEVEL] : (float)tn_dial(c, p);
+    return P_IS_LEVEL(p) ? c->loud[p - P_LEVEL] : (float)tn_dial(c, p);
 }
 float tn_field_live(const sk_core *c, int f)   /* (of the sound in hand) */
 {
@@ -1142,8 +1180,8 @@ float tn_field_live(const sk_core *c, int f)   /* (of the sound in hand) */
 int tn_dial(const sk_core *c, int p)
 {
     const tn_take *t = &c->hand;
-    if (p >= P_LEVEL)
-        return p < P_ALL ? tn_heard(c, p - P_LEVEL)->level : 0;
+    if (P_IS_LEVEL(p))
+        return tn_heard(c, p - P_LEVEL)->level;
     switch (p) {
     case P_TEMPO: return t->bpm;
     case P_KEY: return t->key;
@@ -1182,7 +1220,7 @@ static void put_dial(sk_core *c, int p, int v)
 {
     tn_take *t = &c->hand;
     v = lim(v, SK_PAR[p].lo, SK_PAR[p].hi);
-    if (p >= P_LEVEL) {
+    if (P_IS_LEVEL(p)) {
         bring(c, p - P_LEVEL);
         t->s[p - P_LEVEL].level = (int16_t)v;
         if (c->d[p - P_LEVEL].has)
@@ -1330,11 +1368,11 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
     }
     if ((what == O_FIELD || (what >= O_CUT && what <= O_NOTE) || what == O_THROW) && !(what == O_NOTE && c->mute >> c->picked & 1))   /* (a note is no wish to have it back: it stays off) */
         wake_up(c, c->picked), bring(c, c->picked);   /* a hand on a sound that waits, or is off: it would hear nothing of what it does */
-    if (what == O_DIAL && a >= P_LEVEL && a < P_ALL)
+    if (what == O_DIAL && P_IS_LEVEL(a))
         wake_up(c, a - P_LEVEL);
     if ((what >= O_FIELD && what <= O_STEP) || what == O_THROW)
         in_front(c, c->picked);
-    if ((what == O_DIAL && a >= P_LEVEL && a < P_ALL) || (what == O_ALONE && b != 2))
+    if ((what == O_DIAL && P_IS_LEVEL(a)) || (what == O_ALONE && b != 2))
         in_front(c, what == O_DIAL ? a - P_LEVEL : lim(a, 0, KL_N - 1));
     switch (what) {
     case O_EVENT:
@@ -1716,6 +1754,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     c->talk += (v0 > c->talk ? 0.02f : 0.0014f) * (v0 - c->talk);
     minds = react == RE_YIELDS ? 0.01f * much * (2.0f * c->talk - 1.0f) : 0.0f;   /* over 0: the dust holds back; under: it has the place to itself */
     busy = busy_one(c);
+    jobs_look(c);
     for (l = 0; l < KL_N; l++) {
         tn_drift *d = &c->d[l];
         tn_sound own, at;
@@ -1896,6 +1935,10 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         if (l == mine)
             c->live[F_LEVEL] = c->loud[l];
         n->send = p_exp2(1.8f * far + 0.9f * melt + 1.2f * aim[A_ECHO] + c->far[l] + (l <= KL_LOW && c->hand.echo > 40 ? 0.035f * (float)(c->hand.echo - 40) : 0.0f)) * (1.0f + 2.2f * h[3] + 2.5f * h[7]);
+        shares(c, l, s, &more, &less);
+        n->to_echo = fresh ? more : n->to_echo + 0.12f * (more - n->to_echo);
+        n->to_room = fresh ? less : n->to_room + 0.12f * (less - n->to_room);
+        lev *= gives(c, l, s->cut);
         if (l == KL_DUST && minds != 0.0f)
             n->send *= p_exp2(-1.2f * minds);
         if (c->near[l] < 0.99f) {        /* further off: fainter, and more of what is left is the station's */
@@ -1956,6 +1999,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         c->walls_was = room;
         k_tile_set(&c->tile, 46.0f + 22.0f * room, 900.0f * p_exp2(1.5f * room), 1.0f, 2600.0f, 0.18f, 0.6f);
     }
+    by_turns(c);
 }
 
 /* how much further a hand, or its loop, has the scene's dials pull at one thing than they did when the take opened */
