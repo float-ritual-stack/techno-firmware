@@ -45,8 +45,15 @@ step back a few dB, over two bars or so (0.55 dB a beat at the most), and it mov
 front within a beat, and still is when the rest comes back. In NOODLE and PERFORMANCE only a hand moves it, and in SINE WALL too, whose sounds have the toy's own way
 to come and go (`FLOOD`): with the dials in the middle and no hand on anything, it is mixed as it was written. SPACE is how far the others step
 back, WEIGHT the low against the rest, DEPTH how much room there is and how far into it, and how dull, the ones behind are. On the phone it is in Sound.
+Under a hand the others also make way, some 7 dB for four bars, and come back over four more.
 Who plays, and when, is not its business. What was measured and left out: a high-pass on the small sounds (they hold next to nothing down there) and one
 into the room (1 dB, in one take).
+
+**Every knob is heard, with all the rest playing.** (2026-12-29, after lf1m: "been a few times have been trying to adjust a sound but nothing seems to
+be changing until i solo it".) Each knob was turned in fifths of its way with all six sounds on, and what moved was listened for during the turn and
+twelve bars after. Dials have no flat ends (`ENDS`, `FAR` in `core.c`); an envelope longer than its sound lengthens the sound (`wake`); THIN fades a hit
+out before it takes it; ECHO is how much goes into the echo as well as how often it comes round. In GENERATIVE the sound a hand was last on holds still:
+the weather neither leans it nor takes it out first. Still hard to hear: most of the drowned low's dials (RUMBLE), under the kick, and ECHO in DOOR SHUT.
 
 **Just the picture.** Hold HOME: six windows, each with its sound's own look, and no words; a sound that is solo has the whole screen. Every knob and
 key still plays. HOME again, or a button with a page of its own, brings the dials back. On the phone: the four corners at the top, and a tap.

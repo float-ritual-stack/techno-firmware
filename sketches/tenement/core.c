@@ -179,12 +179,12 @@ static const int16_t FAR[][4] = {
 /* and ends of dials where nothing more was heard, in any scene, with the sound alone: they are not on the dial. { voice, dial, from, to } (a sound
  * that is out there already keeps what it has) */
 static const int16_t ENDS[][4] = {
-    { KV_KICK, KK_TONE, 1400, 6000 }, { KV_KICK, KK_DRIVE, 10, 48 }, { KV_KICK, KK_HOLD, 0, 260 }, { KV_KICK, KK_CLICK, 0, 170 },
+    { KV_KICK, KK_TONE, 1400, 6000 }, { KV_KICK, KK_DRIVE, 10, 40 }, { KV_KICK, KK_HOLD, 0, 260 }, { KV_KICK, KK_CLICK, 0, 170 },
     { KV_BASS, KB_DRIVE, 5, 60 }, { KV_BASS, KB_TONE, 60, 1400 }, { KV_MURK, KM_DRIVE, 5, 40 },
-    { KV_RUMBLE, KU_GRIT, 5, 100 }, { KV_RUMBLE, KU_BACK, 20, 420 }, { KV_RUMBLE, KU_TONE, 50, 360 },
-    { KV_GRAIN, KG_NARROW, 5, 140 }, { KV_DRIP, KD_RESO, 5, 92 }, { KV_DRIP, KD_LENGTH, 20, 1230 }, { KV_DRIP, KD_FALL, 5, 620 }, { KV_PING, KP_METAL, 0, 140 },
-    { KV_METAL, KT_WITH, 260, 3700 }, { KV_METAL, KT_RATTLE, 0, 160 }, { KV_HUM, KH_DRIVE, 10, 48 },
-    { KV_WALL, KW_RESO, 5, 52 }, { KV_WALL, KW_GRIT, 0, 50 }, { KV_WALL, KW_SOFT, 0, 260 }, { KV_WALL, KW_THIN, 120, 4000 }, { KV_STRINGS, KS_TONE, 80, 3700 },
+    { KV_RUMBLE, KU_GRIT, 5, 62 }, { KV_RUMBLE, KU_BACK, 20, 420 }, { KV_RUMBLE, KU_TONE, 50, 260 }, { KV_RUMBLE, KU_WIDTH, 5, 50 },
+    { KV_GRAIN, KG_NARROW, 5, 140 }, { KV_DRIP, KD_RESO, 5, 92 }, { KV_DRIP, KD_LENGTH, 20, 1230 }, { KV_DRIP, KD_FALL, 5, 500 }, { KV_PING, KP_METAL, 0, 140 },
+    { KV_METAL, KT_WITH, 260, 2400 }, { KV_METAL, KT_RATTLE, 0, 160 }, { KV_HUM, KH_DRIVE, 10, 38 },
+    { KV_WALL, KW_RESO, 5, 38 }, { KV_WALL, KW_GRIT, 0, 50 }, { KV_WALL, KW_SOFT, 0, 260 }, { KV_WALL, KW_THIN, 120, 4000 }, { KV_STRINGS, KS_TONE, 80, 3700 },
 };
 static float reach(int voice, int i, float v, float made)
 {
@@ -953,11 +953,11 @@ static void wake(tn_sound *s, int f, int to)
         s->env.floor = 0;
     }
     if (f >= F_ATTACK && f <= F_FADE) {  /* a shape longer than its sound shapes nothing: the sound gets as long */
-        const int i = ROLE[voice_of(s)][TO_LENGTH];
-        const k_prop *q = tn_prop(s, i < 0 ? 0 : i);
+        const int j = ROLE[voice_of(s)][TO_LENGTH];
+        const k_prop *q = tn_prop(s, j < 0 ? 0 : j);
         const int ms = (f == F_ATTACK ? 2 * to : s->env.attack) + (f == F_HOLD ? 2 * to : s->env.hold) + (f == F_FADE ? to : s->env.fade);
-        if (i >= 0 && q->unit[0] == 'M' && s->v[i] < ms)
-            s->v[i] = (int16_t)lim(ms, q->lo, q->hi);
+        if (j >= 0 && q->unit[0] == 'M' && s->v[j] < ms)
+            s->v[j] = (int16_t)lim(ms, q->lo, q->hi);
     }
     if ((f == F_RATE || f == F_SHAPE || f == F_TO) && !s->lfo.depth)
         s->lfo.depth = 70;
@@ -1284,7 +1284,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             fall = 0.0f;
         c->sea[l] = sea;
         /* the four dials, on what every voice has: a tone, a push, a length. (The kick keeps most of its edge: under water its DROP was not heard) */
-        oct[TO_TONE] = -1.5f * sink * (l ? 1.0f : 0.3f) - 0.4f * (far > 0.0f ? far : 0.0f) + (to == TO_TONE ? 2.2f * lfo : 0.0f);
+        oct[TO_TONE] = -1.5f * sink * (l ? 1.0f : 0.3f) - 0.4f * (far > 0.0f ? far : 0.0f) + (to == TO_TONE ? (l ? 2.2f : 1.6f) * lfo : 0.0f);
         oct[TO_PUSH] = 0.5f * sink + 1.3f * aim[A_PUSH] + (to == TO_PUSH ? 1.8f * lfo : 0.0f);
         oct[TO_LENGTH] = (l ? 1.7f : 0.9f) * melt + (l == KL_VOICE || l == KL_METAL ? 1.3f * aim[A_RING] : 0.0f) + (to == TO_LENGTH ? 1.8f * lfo : 0.0f);
         if (k->voice == KV_WALL)         /* noise that floods opens as it comes, 600 HZ and up */
@@ -1339,7 +1339,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             } else
                 n->v[KD_BRIGHT] += (by_hits == KD_BRIGHT ? 1.0f : 0.12f) * 300.0f * v;   /* (by hits, nothing above was smoothed) */
         }
-        if (k->voice == KV_METAL && n->v[KT_WITH] > (float)k->v[KT_WITH])   /* harder than it was made: all of it rings already, so it is the blow that is heard */
+        if (k->voice == KV_METAL && to != TO_TONE && to != TO_N + KT_WITH && n->v[KT_WITH] > (float)k->v[KT_WITH])   /* harder than it was made: all of it rings already, so it is the blow that is heard */
             n->v[KT_HAND] += (by_hits == KT_HAND ? 1.0f : 0.12f) * 90.0f * (1.0f - (float)k->v[KT_WITH] / n->v[KT_WITH]);
         /* its pattern */
         less = crowd < 0.0f ? -crowd * (l == KL_LOW ? 0.55f : l && l < KL_AIR ? 0.8f : 0.0f) : l >= KL_DUST && l < KL_AIR && l != busy ? 0.6f * crowd : 0.0f;
@@ -1387,7 +1387,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         c->loud[l] = p_clamp(70.0f * p_sqrt(lev / plain), (float)SK_PAR[P_LEVEL + l].lo, (float)SK_PAR[P_LEVEL + l].hi);
         if (l == mine)
             c->live[F_LEVEL] = c->loud[l];
-        n->send = p_exp2(1.8f * far + 0.9f * melt + 1.2f * aim[A_ECHO] + c->far[l]) * (1.0f + 2.2f * h[3] + 2.5f * h[7]);
+        n->send = p_exp2(1.8f * far + 0.9f * melt + 1.2f * aim[A_ECHO] + c->far[l] + (l <= KL_LOW && c->hand.echo > 40 ? 0.035f * (float)(c->hand.echo - 40) : 0.0f)) * (1.0f + 2.2f * h[3] + 2.5f * h[7]);
         if (c->alone ? c->alone != l + 1 : c->mute >> l & 1)
             lev = 0.0f;
         if (!c->alone)
@@ -1415,7 +1415,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     c->walls[0] = p_clamp(100.0f * far_off(0.01f * room), 0.0f, 100.0f);
     room = p_clamp(98.0f * p_sqrt(0.01f * (float)c->hand.echo) + 14.0f * melt + 34.0f * aim[A_ECHO], 0.0f, 98.0f);
     fall = 0.000104f * room * room;      /* ECHO is how much goes into it, and with that how long it goes round */
-    b->say = 13.0f * fall / (1.0f + 0.35f * fall);
+    b->say = 16.0f * fall / (1.0f + 0.2f * fall);
     b->tell = 1.0f;
     room += h[7] * (100.0f - room);
     c->walls[1] = 0.0104f * room * room;
