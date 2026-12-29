@@ -273,6 +273,11 @@ expect page 12
 tap SEL
 wait 100
 expect page 13
+turn K2 60
+wait 100
+shot habits2.png
+turn K2 -60
+wait 100
 shot habits.png
 tap SEL
 wait 100

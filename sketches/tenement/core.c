@@ -26,7 +26,7 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "depth", "%", "HOW FAR INTO THE ROOM THE ONES BEHIND ARE", 0, 100, 50, 0, 0, 0, 0 },
     { "react", "%", "HOW MUCH THE SOUNDS MIND EACH OTHER.  EVERY SCENE HAS ITS OWN WAY", 0, 100, 0, 0, 0, 0, 0 },
     { "wander", "%", "PATTERNS STRAY, THEN COME HOME.  LEFT: OFF", 0, 100, 0, 0, 0, 0, 0 },
-    { "linger", "%", "WANDER, TWO MINDS: HOW LONG EACH STAYS", 0, 100, 40, 0, 1 + P_WANDER, 0, 100 },
+    { "linger", "BARS", "HOW LONG EACH CHANGE STAYS BEFORE THE NEXT", 0, 100, 40, 0, 1 + P_WANDER, 0, 100 },
     { "minds", "%", "IT DRIFTS TO ANOTHER STATE AND BACK.  LEFT: OFF", 0, 100, 0, 0, 0, 0, 0 },
     { "tempo", "BPM", "HOW FAST IT GOES", 70, 150, 116, 0, 0, 0, 0 },
     { "key", "ST", "ALL BUT THE KICK, HIGHER OR LOWER", -12, 12, 0, 0, 0, 0, 0 },

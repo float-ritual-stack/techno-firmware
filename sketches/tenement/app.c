@@ -368,7 +368,7 @@ static void ends(int id, int *lo, int *hi)
     *hi = SK_PAR[id].hi;
 }
 static const char *label(int id) { return id <= P_BIG4 ? big(id)->name : id == P_REACT ? TN_REACT[core.hand.name / TN_TAKES].name : id < D_FIELD ? LABEL[id] : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->label : FLABEL[id - D_FIELD - K_PROPS]; }
-static const char *says(int id) { return id <= P_BIG4 ? big(id)->say : id == P_REACT ? TN_REACT[core.hand.name / TN_TAKES].say : id == D_FIELD + F_HABIT ? TN_HABIT[within(mine()->habit, 0, TN_HABITS - 1)].say : id < D_FIELD ? SK_PAR[id].say : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->say : FSAY[id - D_FIELD - K_PROPS]; }
+static const char *says(int id) { return id <= P_BIG4 ? big(id)->say : id == P_REACT ? TN_REACT[core.hand.name / TN_TAKES].say : id == P_LINGER && ui.page == PG_HAB2 ? "HOW LONG IT STAYS HERE, AND OVER THERE" : id == D_FIELD + F_HABIT ? TN_HABIT[within(mine()->habit, 0, TN_HABITS - 1)].say : id < D_FIELD ? SK_PAR[id].say : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->say : FSAY[id - D_FIELD - K_PROPS]; }
 
 static char *put_unit(char *b, int v, int dec, const char *unit)
 {
@@ -392,6 +392,10 @@ static char *put_value(char *b, int id, int v)
             return put_s(b, "NEVER");
         if ((id >= P_LEVEL || id == P_REACT || id == P_WANDER || id == P_MINDS) && !v)
             return put_s(b, "OFF");
+        if (id == P_LINGER && ui.page != PG_HAB2)   /* (the sounds differ, so that they don't all change together) */
+            b = put_s(put_n(b, tn_lingers(v, 0), 0), "-");
+        if (id == P_LINGER)
+            v = ui.page == PG_HAB2 ? tn_turn_stays(v) : tn_lingers(v, 1);
         return put_unit(b, v, 0, SK_PAR[id].unit);
     }
     if (f < K_PROPS)

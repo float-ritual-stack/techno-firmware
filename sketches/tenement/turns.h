@@ -13,6 +13,9 @@
 #define TN_FULL 0.45f
 static const uint8_t STAYS[13] = { 1, 2, 3, 5, 7, 11, 13, 17, 23, 29, 37, 43, 53 };   /* bars: LINGER, here and in strays.h */
 
+int tn_lingers(int linger, int most) { return STAYS[linger * 10 / 100 + (most ? 2 : 0)]; }   /* (2: the most of PLACES_ON, strays.h) */
+int tn_turn_stays(int linger) { return tn_lingers(linger, 1) + 8; }
+
 static float away(const sk_core *c) { return 0.01f * (float)c->p[P_MINDS] * c->turn.x * c->turn.x * (3.0f - 2.0f * c->turn.x); }   /* 0 home .. 1 */
 static float reacts(const sk_core *c) { return (float)c->p[P_REACT] + away(c) * (float)(100 - 2 * c->p[P_REACT]); }   /* the dial, as it is just now */
 static float crowds(const sk_core *c) { return away(c) * (c->turn.full ? TN_FULL : -TN_THIN); }
@@ -56,7 +59,7 @@ static void turns(sk_core *c, float by)  /* by: bars since the last look. Before
     t->x = p_clamp(t->x + (t->to ? 0.125f : -0.125f) * by, 0.0f, 1.0f);
     if (c->b.step / 16u == c->stray_bar || t->x != (t->to ? 1.0f : 0.0f))
         return;
-    if (++t->bars <= STAYS[c->p[P_LINGER] * 10 / 100 + 2] + 8)
+    if (++t->bars <= tn_turn_stays(c->p[P_LINGER]))
         return;
     t->bars = 0;
     t->to ^= 1u;

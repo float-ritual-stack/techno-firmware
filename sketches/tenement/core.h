@@ -239,6 +239,8 @@ void tn_caught(const sk_core *c, tn_take *t);   /* what is heard, all of it, as 
 int tn_can_back(const sk_core *c);       /* there is something further back */
 int tn_ebbs(const sk_core *c, int l);    /* it FLOODS, and is out just now */
 int tn_astray(const sk_core *c, int l);  /* how many changes from its own pattern it is */
+int tn_lingers(int linger, int most);    /* LINGER in bars: how long a change of WANDER's stays, the shortest and the longest of the sounds */
+int tn_turn_stays(int linger);           /* and how long TWO MINDS stays at each end */
 float tn_turned(const sk_core *c);       /* how far to its other state it is: -1 the thinner one, 1 the fuller */
 int tn_plays(const sk_core *c, int l);   /* it is in, or on its way in; what a hand put out counts as in */
 

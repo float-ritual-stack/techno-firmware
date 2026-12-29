@@ -102,6 +102,7 @@ PH_EXPORT const char *ph_text(int kind, int a, int b)
     case 17: s = voice_name(t, a); break;
     case 21: s = b ? TN_REACT[a].say : TN_REACT[a].name; break;   /* (a: scene) */
     case 16: put_value(t, a, b); break;  /* a dial of all of it, at b */
+    case 22: put_unit(t, tn_turn_stays(a), 0, "BARS"); break;   /* how long TWO MINDS stays, with LINGER at a */
     default: break;
     }
     if (s && s != t)
