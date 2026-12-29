@@ -6,7 +6,7 @@
 #define PH_EXPORT __attribute__((used, visibility("default")))
 
 #define ABOUT (60 + F_N)                 /* numbers about all of it (the last of them: the fields as they are heard), */
-#define EACH 48                          /* then these many a sound (the page's L names them; the page and its worklet ask for all three, ph_count), */
+#define EACH 57                          /* then these many a sound (the page's L names them; the page and its worklet ask for all three, ph_count), */
 #define FIELDS (3 * F_N)                 /* then the picked sound's fields: where each is, its lowest and its highest, */
 #define PH_N (ABOUT + KL_N * EACH + FIELDS + 3 * TN_WAS)   /* and the diary, newest first: from, event, to */
 #define TAPE_POINTS 160
@@ -240,6 +240,14 @@ PH_EXPORT const float *ph_state(void)
         o[43] = core.near[i];
         o[39] = (float)core.p[P_SPACE + i];   /* SPACE, WEIGHT, DEPTH, REACT, WANDER, LINGER */
         o[44] = (float)tn_astray(&core, i);
+        o[47] = (float)h->env.attack;    /* what its picture is drawn from, besides (look.js) */
+        o[48] = (float)h->env.hold;
+        o[49] = (float)h->env.fade;
+        o[50] = (float)h->env.floor;
+        o[51] = (float)h->lfo.rate;
+        o[52] = (float)h->lfo.depth;
+        o[53] = (float)h->lfo.shape;
+        o[54] = (float)h->turn;
         o[45] = (float)(i == 0 ? core.still : i == 1 ? core.again : i == 2 ? core.went : i == 3 ? tn_can_back(&core) : i == 4 ? core.p[P_MINDS] : tn_turned(&core));   /* (nobody's own: STAY, AGAIN, how far BACK, is there more; TWO MINDS, and where it is) */
     }
     ph.st[ABOUT + 46] = core.goes_on;    /* (nobody's own either: the loops go on in every mode) */
