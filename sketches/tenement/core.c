@@ -305,12 +305,9 @@ static const int16_t ENDS[][4] = {
     { KV_METAL, KT_WITH, 260, 2400 }, { KV_METAL, KT_RATTLE, 0, 160 }, { KV_HUM, KH_DRIVE, 10, 38 },
     { KV_WALL, KW_RESO, 5, 38 }, { KV_WALL, KW_GRIT, 0, 50 }, { KV_WALL, KW_SOFT, 0, 260 }, { KV_WALL, KW_THIN, 120, 4000 }, { KV_STRINGS, KS_TONE, 80, 3700 },
 };
-/* of those, the ones that turn a sound to brass or to a hiss (lf1m, 2026-12-29: "its really easy for metal to end up in some harsh lands"): over where it
+/* of those, the ones that turn METAL to brass and hiss (lf1m, 2026-12-29: "its really easy for metal to end up in some harsh lands"): over where it
  * stands, such a dial goes on in the kit's own steps, and what is left to that end comes late, at the end of its way */
-static int brazen(int voice, int i)
-{
-    return voice == KV_METAL ? i == KT_RATTLE || i == KT_HAND : voice == KV_PING ? i == KP_METAL : voice == KV_DRIP ? i == KD_RESO : voice == KV_BASS && i == KB_CORNER;
-}
+static int brazen(int voice, int i) { return voice == KV_METAL && (i == KT_RATTLE || i == KT_HAND); }
 static float reach(int voice, int i, float v, float made)
 {
     uint32_t k;
@@ -1663,7 +1660,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     melt = p_clamp(aim[A_MELT], -1.1f, 1.1f);
     sink = p_clamp(aim[A_SINK], -1.1f, 1.2f);
     far = p_clamp(aim[A_FAR], -1.1f, 1.1f);
-    push = aim[A_PUSH] > 0.0f ? aim[A_PUSH] * (0.4f + 0.6f * p_clamp(0.9f * aim[A_PUSH], 0.0f, 1.0f)) : aim[A_PUSH];   /* (it is on every sound at once: most of it comes late) */
+    push = aim[A_PUSH] > 0.0f ? aim[A_PUSH] * (0.4f + 0.6f * p_clamp(0.9f * aim[A_PUSH], 0.0f, 1.0f)) : aim[A_PUSH];   /* (METAL's: most of it comes late, or HEAT alone turns it to brass) */
     heavy = p_clamp(aim[A_HEAVY] + (sink > 0.0f ? 0.5f * sink : 0.0f), -1.2f, 1.5f);   /* (what goes under gets heavier, not only duller) */
     if (c->lfo_step != b->step) {
         c->lfo_step = b->step;
@@ -1717,7 +1714,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         c->sea[l] = sea;
         /* the four dials, on what every voice has: a tone, a push, a length. (The kick keeps most of its edge: under water its DROP was not heard) */
         oct[TO_TONE] = -1.5f * sink * (l ? 1.0f : 0.3f) - 0.4f * (far > 0.0f ? far : 0.0f) + (to == TO_TONE ? (l ? 2.2f : 1.6f) * lfo : 0.0f);
-        oct[TO_PUSH] = (l ? 0.0f : 0.3f * sink) + (k->voice == KV_METAL ? 0.8f : 1.3f) * push + (to == TO_PUSH ? 1.8f * lfo : 0.0f);
+        oct[TO_PUSH] = (k->voice == KV_METAL ? 0.8f * push : 0.5f * sink + 1.3f * aim[A_PUSH]) + (to == TO_PUSH ? 1.8f * lfo : 0.0f);
         oct[TO_LENGTH] = (l ? 1.7f : 0.9f) * melt + (l == KL_VOICE || l == KL_METAL ? 1.3f * aim[A_RING] : 0.0f) + (to == TO_LENGTH ? 1.8f * lfo : 0.0f);
         if (react != RE_GAPS && react != RE_WAITS)
             c->own_len[l] = c->own_push[l] = 0.0f;
