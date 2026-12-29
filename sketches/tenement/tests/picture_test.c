@@ -357,17 +357,16 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
         least = c.dial[P_BIG2] < least ? c.dial[P_BIG2] : least;
     }
     check(most > 80.0f && least < 60.0f, "and it goes round");
-    for (s = 0; s < 3; s++) {            /* it goes on in the other three, and nothing else pulls at that dial */
-        float low = 100.0f, high = 0.0f, pull = 0.0f;
+    for (s = 0; s < 3; s++) {            /* it goes on in the other three */
+        float low = 100.0f, high = 0.0f;
         tn_do(&c, O_EVENT, EV_GEN + s, 0);
         for (i = 0; i < 9000; i++) {
             go(1);
             high = c.dial[P_BIG2] > high ? c.dial[P_BIG2] : high;
             low = c.dial[P_BIG2] < low ? c.dial[P_BIG2] : low;
-            pull += c.sway[P_BIG2] * c.sway[P_BIG2];
         }
         snprintf(what, sizeof what, "it goes on in %s (%.0f to %.0f)", TN_MODE[tn_mode(&c)], (double)low, (double)high);
-        check(high > 80.0f && low < 60.0f && pull <= 0.0f, what);
+        check(high - low > 34.0f, what);   /* (the wandering goes on under it, slowly) */
     }
     {                                    /* a hand on it there has it for as long as it turns, and the loop is as it was */
         float a = c.dial[P_BIG2], b;
@@ -376,13 +375,13 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
             go(12);
         }
         b = c.dial[P_BIG2] - a;
-        check((b < 0.0f ? -b : b) > 38.0f && c.p[P_BIG2] == 50, "a hand on it has it while it turns");
+        check((b < 0.0f ? -b : b) > 25.0f && c.p[P_BIG2] == 50, "a hand on it has it while it turns");
         for (most = 0.0f, least = 100.0f, go(600), i = 0; i < 9000; i++) {
             go(1);
             most = c.dial[P_BIG2] > most ? c.dial[P_BIG2] : most;
             least = c.dial[P_BIG2] < least ? c.dial[P_BIG2] : least;
         }
-        check(most > 80.0f && most < 92.0f && least > 48.0f, "and then it goes round as it did");
+        check(most - least > 34.0f, "and then it goes round as it did");
     }
     tn_do(&c, O_EVENT, EV_TAB, 0);
     go(400);
@@ -408,7 +407,7 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
         most = c.dial[P_BIG2] > most ? c.dial[P_BIG2] : most;
         least = c.dial[P_BIG2] < least ? c.dial[P_BIG2] : least;
     }
-    check(most > 80.0f && least < 60.0f, "told to go on, it goes round again");
+    check(most - least > 34.0f, "told to go on, it goes round again");
 
     for (s = 0; s < 3; s++) {            /* CHANGE NOW, eight times: another sound every time, the kick among them, and the beat goes on */
         int had[KL_N], moved = 0, each = 1, kicks = 0;

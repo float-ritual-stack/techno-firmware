@@ -84,8 +84,10 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 
 | Where | What |
 | --- | --- |
-| `modes.h` | the machine: eleven states, ten events, where each leads, and what may move by itself in each. Included by the core, the app, the phone page and the test |
+| `modes.h` | the machine: nine states, nine events, where each leads, and what may move by itself in each. Included by the core, the app, the phone page and the test |
 | `core.c`, `core.h` | the layers a value goes through: the take in hand, the weather, the four dials, the LFO, a held key. The takes, the loops, undo, the diary |
+| `hands.h` | the looper |
+| `tests/hands_test.c` | the looper, without a page or a screen |
 | `scenes.h` | the 36 takes, by the kit's names for its cuts and phrases |
 | `app.c` | the FM-1: its first comment lists every knob and key |
 | `tests/picture_test.c` | every state with every event; the diary; undo to the byte; every preset of every voice sounds; loops; what an LFO does to each hit |
@@ -129,11 +131,11 @@ For leaving it on. In GENERATIVE and COFFEE TABLE, the two modes that go on by t
 | AGAIN | hold REC | The last 8 bars again | they go round, and what changed by itself in them changes again at the same place. What a hand does meanwhile is kept. The clock runs on: LFOs and dial loops keep their own length |
 | KEEP | SAVE | KEEP | what you hear, walks and all, goes in the place of the take |
 
-**Your loops go on.** What you recorded in PERFORMANCE keeps going round in the other three modes, so GENERATIVE can change the sounds under a slow loop.
-A dial that goes round is left alone by the wandering, and a hand on it moves the whole round up or down. FM-1: GLO, and GLO again, makes them wait in
-PERFORMANCE (the dials stay where they are); again, and they go on. Phone: "Loops on" at the top, there while you have any. It is on after a start.
+**Your loops go on.** What your hands did goes round in every mode, so GENERATIVE can change the sounds under a slow loop. A loop moves a dial from
+where it stands, so the dial can still wander under it; a hand on it has it for as long as it turns. FM-1: GLO, and GLO again, makes them all wait; again, and they go round. Phone: "Loops on" at the top, there
+while you have any. All of the looper, and what each button does to it: [pocket/hands/README.md](../../pocket/hands/README.md).
 
-NOODLE and PERFORMANCE have REC and OCT as before: loops, UNDO, the take as it came. Nothing of this is saved but KEEP. Left alone it changes no sample.
+In NOODLE and PERFORMANCE REC and OCT are the looper's, UNDO and the take as it came. Nothing of this is saved but KEEP. Left alone it changes no sample.
 
 ## The scenes' own four dials
 
