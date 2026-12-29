@@ -971,46 +971,20 @@ static void anew(sk_core *c);
 static void elsewhere(sk_core *c);
 static float bar(const sk_core *c) { return P_SR * 240.0f / c->b.bpm; }
 
-static void tape_done(sk_core *c)
-{
-    int i, n = c->reel_n, in = n > 2 * c->reel_in ? c->reel_in : 0;
-    if (n < 8 || !c->touched)
-        return;
-    n -= in;
-    for (i = 0; i < 4; i++) {
-        float bars;
-        if (!(c->touched >> i & 1u))
-            continue;
-        tn_copy(c->tape[i], c->reel[i] + in, (uint32_t)n);
-        c->tape_n[i] = (uint16_t)n;
-        bars = (float)(n + in) * (float)(TN_CTL * TN_POINT) / bar(c);
-        c->tape_bars[i] = (float)(int)(bars + 0.5f) < 1.0f ? 1.0f : (float)(int)(bars + 0.5f);   /* whole bars: it stays with the groove */
-        c->tape_at[i] = 0.0f;
-        c->tape_off[i] = 0.0f;
-        c->looped |= (uint8_t)(1u << i);
-    }
-}
-
-#ifdef TN_HANDS
-static float hd_big(const hd_state *h, int f);
+static float hd_big(const hd_state *h, int f);   /* (hands.h) */
 static int hd_writes(const sk_core *c);
+static void hd_mark(sk_core *c, int first, int whole);
 static void hd_stamp(sk_core *c, int l, int f, float v);
 static void hd_flip(sk_core *c, int l, const tn_sound *was, int from, int to);
 #define HD_WAS tn_sound was; tn_copy(&was, s, sizeof was)
 #define HD_FLIP(from, to) hd_flip(c, c->picked, &was, from, to)
-#else
-#define HD_WAS (void)0
-#define HD_FLIP(from, to) (void)0
-#endif
 static void settle_dials(sk_core *c)     /* where they are now is where they stand */
 {
     int i;
     for (i = 0; i < 4; i++) {
         float v = c->dial[i];
-#ifdef TN_HANDS
         if (hd_big(&c->hands, i) != 0.0f)   /* what a loop adds is the loop's: it is not where the dial stands */
             v = (float)c->p[i] + c->sway[i];
-#endif
         c->p[i] = (int16_t)(p_clamp(v, 0.0f, 100.0f) + 0.5f);
         c->sway[i] = 0.0f;
     }
@@ -1053,18 +1027,6 @@ static void enter(sk_core *c, int event)
         remember(c);
     if (to == ST_TWEAKS && from == ST_LISTENS)
         note_before(c);                  /* one undo a fiddle, not one a detent */
-    if (is != M_PER) {
-        c->held = 0;
-        if (was == M_PER && c->looped && !c->goes_on)
-            settle_dials(c);
-    }
-    if (TN_STATE[to].moves & MV_TAPE && !(TN_STATE[from].moves & MV_TAPE)) {
-        c->reel_n = 0;
-        c->touched = 0;
-        c->look = 0;
-    }
-    if (TN_STATE[from].moves & MV_TAPE && !(TN_STATE[to].moves & MV_TAPE))
-        tape_done(c);
 }
 
 /* --------------------------------------------------------------- orders --- */
@@ -1143,16 +1105,7 @@ static void put_dial(sk_core *c, int p, int v)
     case P_ECHO: t->echo = (int16_t)v; break;
     case P_LID: t->lid = (int16_t)v; break;
     case P_RING: t->ring = (int16_t)v; break;
-    default:
-        if (tn_round(c, p)) {
-            if (!(TN_STATE[c->state].moves & MV_TAPE)) {   /* a dial that goes round: the hand moves the whole round */
-                c->tape_off[p] = p_clamp(c->tape_off[p] + (float)(v - c->p[p]), -100.0f, 100.0f);
-                break;
-            }
-            c->looped &= (uint8_t)~(1u << p);
-        }
-        c->p[p] = (int16_t)v;
-        break;
+    default: c->p[p] = (int16_t)v; break;
     }
 }
 
@@ -1166,9 +1119,8 @@ static void land(sk_core *c, int name)   /* a take, now */
     c->land = -1;
     c->lead = 0;                         /* a new place: nobody is in front yet */
     c->stay = 2;
-    for (i = 0; i < 4; i++)              /* its dials are where it has them; one that goes round, or is under a finger that records, goes on */
-        if (!((c->looped | (TN_STATE[c->state].moves & MV_TAPE ? c->touched : 0)) >> i & 1))
-            c->p[i] = c->hand.big[i];
+    for (i = 0; i < 4; i++)              /* its dials are where it has them. (What a loop or a finger does to one is as far from there) */
+        c->p[i] = c->hand.big[i];
     for (i = 0; i < KL_N; i++)           /* and its habits count from here */
         k_when_reset(&c->b.lane[i].when);
     for (i = 0; i < KL_N; i++) {
@@ -1262,8 +1214,6 @@ void tn_do(sk_core *c, int what, int a, int b)
             in_front(c, c->lead ? c->lead - 1 : c->picked);
         put_dial(c, a, b);
         c->count |= a == P_FULL;
-        if (a <= P_BIG4 && TN_STATE[c->state].moves & MV_TAPE)
-            c->touched |= (uint8_t)(1u << a);
         break;
     case O_TAKE:
         if (a < 0 || a >= TN_SCENES * TN_TAKES)
@@ -1285,12 +1235,10 @@ void tn_do(sk_core *c, int what, int a, int b)
         enter(c, EV_TURN);
         tn_ends(s, a, &lo, &hi);
         b = lim(b, lo, hi);
-#ifdef TN_HANDS
         if (hd_writes(c) && a != F_STUCK) {
             hd_stamp(c, c->picked, a, (float)b);
             break;
         }
-#endif
         if (b == tn_field(s, a))
             break;
         wake(s, a, b);
@@ -1388,12 +1336,10 @@ void tn_do(sk_core *c, int what, int a, int b)
         c->mute = c->alone = 0;
         break;
     case O_HOLD:
-        if (a < 0 || a >= TN_HOLDS || tn_mode(c) != M_PER)
+        if (a < 0 || a >= TN_HOLDS)
             break;
-        if (b && (a == 4 || a == 5) && !(c->held & 48u))
-            c->b.loop_at = again_from(c) & (a == 4 ? ~1u : ~3u);
-        c->held = (uint8_t)(b ? c->held | 1u << a : c->held & ~(1u << a));
-        enter(c, c->held ? EV_HOLD : EV_FREE);
+        hd_key(c, a, b);
+        enter(c, c->hands.by_hand ? EV_HOLD : EV_FREE);
         break;
     case O_UNDO: {
         tn_take t;
@@ -1428,7 +1374,6 @@ void tn_do(sk_core *c, int what, int a, int b)
         if (a < 0 || a > 3)
             break;
         enter(c, EV_TURN);
-        c->looped &= (uint8_t)~(1u << a);
         c->p[a] = c->hand.big[a];
         break;
     case O_CALM: remember(c); turn_home(c); calm(c, 1); anew(c); break;
@@ -1436,27 +1381,12 @@ void tn_do(sk_core *c, int what, int a, int b)
     case O_STAY: hold_still(c, a == 2 ? !c->still : a != 0); break;
     case O_BACK: if (a) back(c, a < 0 ? -1 : 1); break;
     case O_AGAIN: again(c, a == 2 ? !c->again : a != 0); break;
-    case O_GO_ON:
-        i = tn_moves(c) & MV_LOOPS;
-        c->goes_on = (uint8_t)(a == 2 ? !c->goes_on : a != 0);
-        if (i && !(tn_moves(c) & MV_LOOPS))
-            settle_dials(c);             /* they wait: the dials stay where they are */
-        break;
-    case O_SHIFT:
-        if (a < 0 || a > P_BIG4)
-            break;
-        if (!tn_round(c, a) || TN_STATE[c->state].moves & MV_TAPE) {
-            tn_do(c, O_DIAL, a, c->p[a] + b);
-            break;
-        }
-        enter(c, EV_TURN);
-        c->tape_off[a] = p_clamp(c->tape_off[a] + (float)b, -100.0f, 100.0f);
-        c->p[a] = (int16_t)lim(c->p[a] + b, 0, 100);   /* (the number goes along) */
-        break;
-    case O_SPEED: c->tape_speed = (uint8_t)lim(a, 0, 2); break;
-    case O_LOOSE:
-        settle_dials(c);
-        c->looped = 0;
+    case O_HAND: hd_knob(c, a >> 6, a & 63, b); break;
+    case O_LOOP: hd_ask(c, a, b); break;
+    case O_LOOP_SET: hd_set_to(c, a, b); break;
+    case O_LOOP_EDIT:
+        hd_mark(c, 1, 0);
+        hd_edit(c, a >> 3, a & 7, b);
         break;
     case O_THROW:
         enter(c, EV_TURN);
@@ -1540,9 +1470,7 @@ static float lfo_now(sk_core *c, const tn_sound *s, int l)   /* as deep as its D
     return c->due_lfo[l] = deep * wave(w->shape, at, lap, l);
 }
 
-#ifdef TN_HANDS
 #include "hands.h"
-#endif
 
 static float level_of(float v) { v *= 1.0f / 70.0f; return v * v; }
 static float lid_of(float v) { return 130.0f * p_exp2(0.066f * v); }   /* 130 Hz .. 12.6 kHz */
@@ -1627,12 +1555,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     busy = busy_one(c);
     for (l = 0; l < KL_N; l++) {
         tn_drift *d = &c->d[l];
-#ifdef TN_HANDS
         tn_sound own;
         const tn_sound *s = hd_sound(c, l, tn_heard(c, l), &own);
-#else
-        const tn_sound *s = tn_heard(c, l);
-#endif
         const k_cut *k = &K_CUT[s->cut], *kin = d->kin >= 0 ? &K_CUT[d->kin] : k;
         k_lane *n = &b->lane[l];
         const int8_t *role = ROLE[k->voice];
@@ -2070,9 +1994,7 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
     }
     if (anew_line)
         lap_begins(c);
-#ifdef TN_HANDS
     hd_look(c, by);
-#endif
     /* the dials */
     for (i = 0; i < 4; i++) {
         float to = 0.0f, v = (float)c->p[i];
@@ -2083,35 +2005,8 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
             to = (q->mode == M_GEN ? 14.0f : 18.0f) * (0.6f * p_sin((uint32_t)i * 0x31000000u + (c->b.step << 21) / (uint32_t)(5 + i)) + 0.4f * p_sin((uint32_t)i * 0x57000000u + c->b.step * (1234567u + 211111u * (uint32_t)i)));
         if ((q->moves & MV_SWAY || q->mode == M_GEN) && !c->still && !c->again)
             c->sway[i] += (q->moves & MV_SWAY ? 0.0006f : 0.0f) * (to - c->sway[i]);
-        if (tn_round(c, i))              /* one hand at a time: a loop's dial does not wander as well */
-            c->sway[i] = 0.0f;
-        v += c->sway[i];
-        if (tn_round(c, i) && c->tape_n[i]) {
-            static const float SPEED[3] = { 0.25f, 0.5f, 1.0f };
-            float at, f;
-            int n = c->tape_n[i], j;
-            c->tape_at[i] += by / c->tape_bars[i] * SPEED[c->tape_speed];
-            if (c->tape_at[i] >= 1.0f)
-                c->tape_at[i] -= 1.0f;
-            at = c->tape_at[i] * (float)(n - 1);
-            j = (int)at;
-            f = at - (float)j;
-            v = (float)c->tape[i][j] + f * (float)(c->tape[i][j + 1 < n ? j + 1 : j] - c->tape[i][j]) + c->tape_off[i];
-            if (c->tape_at[i] > 0.94f)   /* its end leans into its start */
-                v += (c->tape_at[i] - 0.94f) * (1.0f / 0.06f) * ((float)c->tape[i][0] + c->tape_off[i] - v);
-        }
-#ifdef TN_HANDS
-        v += hd_big(&c->hands, i);
-#endif
+        v += c->sway[i] + hd_big(&c->hands, i);
         c->dial[i] += 0.12f * (p_clamp(v, 0.0f, 100.0f) - c->dial[i]);
-    }
-    if (q->moves & MV_TAPE && c->touched) {
-        if (c->look++ % TN_POINT == 0) {
-            for (i = 0; i < 4; i++)
-                c->reel[i][c->reel_n] = (int8_t)c->p[i];
-            if (++c->reel_n >= TN_TAPE)
-                enter(c, EV_REC);        /* full: it goes round */
-        }
     }
     for (i = 0; i < TN_HOLDS; i++) {     /* the lid takes its time, the rest is as quick as it can be without a click */
         x = TN_HELD(c) >> i & 1u ? 1.0f : 0.0f;
@@ -2140,17 +2035,13 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
         c->b.lane[i].hold_gain = 1;
     for (i = 0; i < SK_DEEP; i++)
         c->p[i] = SK_PAR[i].def;
-    c->tape_speed = 2;
-    c->goes_on = 1;
     c->state = ST_ROAMS;
     land(c, 0);
     for (i = 0; i < 4; i++)
         c->dial[i] = (float)c->p[i];
     c->b.bpm = (float)c->hand.bpm;
     c->bpm_to = 0.0f;
-#ifdef TN_HANDS
     hd_init(c);
-#endif
     hear(c);
 }
 

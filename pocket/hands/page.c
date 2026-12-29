@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* TENEMENT with the looper for the hands (sketches/tenement/hands.h, built in by TN_HANDS), as a small wasm for worklet.js: the core alone, without the
+/* TENEMENT with the looper for the hands (sketches/tenement/hands.h), as a small wasm for worklet.js: the core alone, without the
  * FM-1's screens. The page asks through pg_*; what it draws from is in pg_state, pg_rows and pg_line. */
 #include "core.h"
 

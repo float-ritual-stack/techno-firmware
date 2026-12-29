@@ -32,7 +32,7 @@ mkdir -p "$B" "$SITE/fonts"
 cp -pr "build/sketch/$N/." "$B/"
 rm -rf "$B/build"
 cp -p "pocket/$N"/*.[ch] "$B/"
-MORE=; [ "$N" != tenement ] || MORE=', "-DTN_HANDS"'      # (the looper: the FM-1's build goes without it so far)
+MORE=; [ "$N" != tenement ] || MORE=', "-DTN_ROOMY"'      # (the looper's full size: core.h)
 printf '\nweb_cflags = ["-DAPP_WEB=1"%s]\n' "$MORE" >> "$B/fm1.toml"
 "$PY" fm1-base/tools/build.py "$B" --web > "$B/web.log" 2>&1 || { tail -40 "$B/web.log"; exit 1; }
 cp "$B/build/emu/app.wasm" pocket/"$N"/*.js pocket/"$N"/index.html "$SITE/"

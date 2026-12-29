@@ -224,32 +224,131 @@ tap GLO
 wait 100
 shot glo.png
 # performance
-tap REC
-wait 200
+tap HOME
+wait 100
+tap HOME
+wait 100
+expect page 4
 expect mode 3
-expect state 9
+expect lines 0
+shot per.png
+# SEQ: the loop, open, with nothing in it
+tap SEQ
+wait 200
+expect page 19
+shot loop_empty.png
+tap SEQ
+wait 100
+expect page 4
+# REC: two dials, layer over layer, and a held key
+tap REC
+wait 100
+expect rec 1
 turn K1 20
 wait 300
 turn K2 -20
 wait 300
 turn K1 -30
 wait 500
+expect lines 2
+expect round 3
 shot rec.png
-tap REC
-wait 300
-expect state 7
-expect looped 3
-wait 1500
-shot looped.png
 key 0 down
 wait 300
-expect state 8
 expect held 1
 shot hold.png
 key 0 up
 wait 100
-expect state 7
 expect held 0
+expect lines 3
+tap REC
+wait 300
+expect rec 0
+expect round 3
+wait 1500
+shot looped.png
+# OCT-: as it was before REC; OCT+: put back
+tap OCT-
+wait 200
+expect lines 0
+tap OCT+
+wait 200
+expect lines 3
+# a dial that goes round, turned by hand: it is the hand's meanwhile, and SEQ opens its line
+turn K2 5
+wait 100
+tap SEQ
+wait 200
+expect page 19
+expect row 2
+shot loop_row.png
+turn K1 -10
+wait 200
+turn K2 8
+wait 200
+shot loop_line.png
+# rest it, and lift it out into the next loop, to come once
+tapkey w11
+wait 100
+shot loop_rest.png
+tapkey w11
+wait 100
+tap ARP
+wait 300
+expect lines 2
+tapkey w1
+wait 100
+expect loop 2
+expect lines 1
+expect kind 2
+shot loop_two.png
+tapkey w1
+wait 200
+tapkey w0
+wait 200
+expect loop 1
+# the loop itself: how long, how fast, how freely, what then
+turn K1 1
+wait 100
+expect bars 6
+turn K1 -1
+wait 100
+expect bars 4
+tapkey w12
+wait 100
+expect speed 0
+turn K2 2
+wait 100
+expect speed 2
+turn K3 10
+wait 100
+turn K4 1
+wait 100
+shot loop_whole.png
+turn K4 -1
+wait 100
+turn K3 -40
+wait 100
+tapkey w9
+wait 100
+expect kind 1
+tapkey w8
+wait 100
+expect kind 0
+# a line gone, and back
+turn SELECT 1
+wait 100
+tapkey w15
+wait 200
+expect lines 1
+tap OCT-
+wait 200
+expect lines 2
+shot loop_back.png
+expect wide 0
+tap HOME
+wait 200
+expect page 4
 tap ARP
 wait 1500
 expect scene 9
@@ -261,7 +360,7 @@ shot per_take.png
 tap SAVE
 wait 200
 expect keeps 1
-expect plays 15
+expect plays 11
 tap SEL
 wait 100
 tap SEL
@@ -326,7 +425,7 @@ wait 300
 # what was in and what waited comes back as it was kept, not as the first take opens
 reboot
 wait 1500
-expect plays 15
+expect plays 11
 expect owns 1
 expect keeps 1
 expect sound 1
@@ -584,7 +683,7 @@ turn K1 -30
 wait 500
 tap REC
 wait 1500
-# they go on in GENERATIVE; GLO, and again: they wait
+# they go round in GENERATIVE; GLO, and again: they wait
 expect round 3
 tap HOME
 wait 200
@@ -594,10 +693,10 @@ wait 300
 shot loops_gen.png
 tap GLO
 wait 100
-expect goes_on 1
+expect waiting 0
 tap GLO
 wait 200
-expect goes_on 0
+expect waiting 1
 expect round 0
 shot loops_wait.png
 tap HOME
@@ -607,7 +706,7 @@ tap GLO
 wait 100
 tap GLO
 wait 100
-expect goes_on 1
+expect waiting 0
 expect round 3
 tap HOME
 wait 100
@@ -620,6 +719,46 @@ wait 200
 tap HOME
 wait 300
 expect mode 3
-expect looped 3
+expect round 3
+# held, REC catches the bars just played, REC lit or not
+tap SEQ
+wait 100
+tapkey w15
+wait 200
+expect lines 0
+tap SEQ
+wait 100
+turn K3 15
+wait 200
+turn K3 -25
+wait 500
+press REC
+wait 700
+release REC
+wait 200
+expect rec 0
+shot caught.png
+# NOODLE: its own dials too, while REC is lit; SEQ is the pattern, and again the loop
+tap ENV
+wait 200
+expect mode 2
+tap REC
+wait 200
+expect rec 1
+turn K1 12
+wait 400
+turn K2 12
+wait 400
+shot noo_rec.png
+tap SEQ
+wait 200
+expect page 19
+shot noo_loop.png
+tap REC
+wait 200
+expect rec 0
+tap HOME
+wait 200
+expect page 3
 expect wide 0
 expect clips 0

@@ -114,7 +114,6 @@ static void go_back(sk_core *c)          /* it is the beat */
     for (i = 0; i < 4; i++) {
         c->p[i] = m->p[i];
         c->sway[i] = m->sway[i];
-        c->tape_off[i] = 0.0f;
     }
     c->mute = m->mute;
     counts_back(c, m);
