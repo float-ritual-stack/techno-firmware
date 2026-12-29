@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=overlays-content">
+<meta name="theme-color" content="#0c1513">
+<title>Departures</title>
+<style>
+@font-face { font-family: Sign; font-weight: 600; src: url(data:font/woff2;base64,@FONT@) format('woff2'); }
+* { box-sizing: border-box; margin: 0; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; background: #0c1513; color: #ece6d6; font: 600 16px/1.2 Sign, sans-serif; overflow: hidden; overscroll-behavior: none; }
+body { position: fixed; inset: 0; --top: env(safe-area-inset-top, 0px); -webkit-user-select: none; user-select: none; }
+#board { position: absolute; inset: 0; touch-action: none; display: block; }
+#head { position: absolute; top: env(safe-area-inset-top, 0px); left: max(12px, calc(50vw - 326px)); right: 80px; padding-top: 14px; pointer-events: none; }
+h1 { font-size: 30px; line-height: 1; letter-spacing: -.01em; }
+#hint { font-size: 15px; color: #a9a593; margin-top: 6px; min-height: 18px; white-space: nowrap; }
+#chips { display: none; position: absolute; top: calc(env(safe-area-inset-top, 0px) + 14px); left: max(8px, calc(50vw - 330px)); right: max(8px, calc(50vw - 330px)); gap: 5px; }
+#chips button { flex: 1; min-width: 0; padding: 0; height: 46px; font-size: 15px; }
+.typing #chips { display: flex; } .typing #head { visibility: hidden; }
+#name { position: fixed; top: 0; left: 0; width: 1px; height: 1px; opacity: 0; font-size: 16px; border: 0; padding: 0; }
+#foot { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 8px; padding: 9px 8px calc(9px + env(safe-area-inset-bottom, 0px)); background: #0a100f; }
+button, #foot a { font: inherit; color: #ece6d6; background: #1d2322; border: 1px solid #36403d; border-radius: 6px; height: 46px; padding: 0 18px; display: flex; align-items: center; justify-content: center; text-decoration: none; cursor: pointer; touch-action: manipulation; white-space: nowrap; }
+#type { background: #ece6d6; border-color: #ece6d6; color: #17191a; flex: 0 1 190px; padding: 0; }
+button[aria-pressed=true] { background: #f5ab35; border-color: #f5ab35; color: #17191a; }
+button:active { transform: translateY(1px); } :focus-visible { outline: 2px solid #f5ab35; outline-offset: 2px; }
+</style>
+</head>
+<body>
+<canvas id="board" role="img" aria-label="A split-flap station board. Each train is a sound, and the vowels in its name are the rhythm. Keys 1 to 6 call or send off the train on that row; space is the kick."></canvas>
+<div id="head"><h1>Departures</h1><p id="hint">Every train is a sound</p></div>
+<div id="chips"></div>
+<input id="name" maxlength="16" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="go" aria-label="Where to?">
+<div id="foot"><a href="../toys/">Toys</a><button id="type">Where to?</button><button id="last">Last train</button></div>
+<script>
+@SCRIPT@
+</script>
+</body>
+</html>
