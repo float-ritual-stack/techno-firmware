@@ -167,7 +167,17 @@ export function world(g, scene, p) {
     }
     for (let i = 0; i < 1 + 26 * v[1]; i++) { const f = t * (.4 + .3 * chance(i, 3)) + chance(i, 4), k = Math.floor(f), r = 1 - (f - k), x = cx + w * (chance(i, k) - .5) * r * r, y = cy - h * .5 * r * r; line(A, .5 + .5 * voice, .8 + 2.4 * r, () => { g.moveTo(x, y); g.lineTo(x, y + (3 + 22 * r) * u); }); }
     for (let i = 0; i < 34 * v[0]; i++) { const f = t * (.05 + .08 * chance(i, 7)) + chance(i, 8), k = Math.floor(f), a = f - k; glow(A, (.13 + .12 * air) * (1 - a) * Math.min(1, 6 * a), w * chance(i, k) + 30 * u * sin(a + chance(i, 9)), h * (1.05 - a), (22 + 80 * a) * u); }
-    const down = h * .55 * v[3] * clear * v[3] + 34 * u * v[3];    // the earth, in its layers
-    for (let y = 0, k = 0; y < down; k++, y += 17 * u) { for (let i = -1; i < 9; i++) { const x = w * (i + .5 * (k & 1) + .3 * chance(k, i + 9)) / 8, b = w / 8 - 3 * u; g.fillStyle = "#0b0908"; g.fillRect(x, y, w / 8, 17 * u); fill(B, .16 + .2 * chance(i + 9, k) + .14 * kick, x, y + 1.5 * u + 2 * u * sin(.1 * i + .3 * k), b, 14 * u); } }
+    const down = h * clear * .62 * v[3] ** 1.3, beds = Math.round(3 + 11 * v[3]);   // the earth over it, cut through: its beds are lines too, sagging where the shaft is hollow, and the shaft shows through them
+    if (down > 6 * u) {
+      const bed = (k, x) => { const q = k / beds, d = (x - cx) / w; return down * q ** .85 + (3 + 13 * q) * u * (sin(.9 * d + .37 * k) + .45 * sin(2.3 * d - .21 * k)) + down * .16 * q * q * Math.exp(-14 * d * d) * (1 + .5 * kick); };
+      const trace = (k) => { for (let i = 0; i <= 48; i++) g[i ? "lineTo" : "moveTo"](w * i / 48, bed(k, w * i / 48)); };
+      g.beginPath(); trace(beds); g.lineTo(w, 0); g.lineTo(0, 0); g.closePath(); g.fillStyle = fall([10, 8, 9], .92, [16, 11, 9], .5, 0, down); g.fill();
+      for (let k = 1; k <= beds; k++) {
+        const q = k / beds, last = k === beds; g.setLineDash([[], [14 * u, 7 * u], [], [2 * u, 7 * u]][last ? 0 : k & 3]);
+        line(last || k % 4 === 2 ? B : A, last ? .8 + .2 * kick : .14 + .3 * q * q + .3 * low * (k % 4 === 2), last ? 1.8 : 1.1, () => trace(k)); g.setLineDash([]);
+        if (k % 3 === 1) line(B, .16 + .3 * q, 1, () => { const n = Math.ceil(w / (15 * u)); for (let i = 0; i < n; i++) if (chance(i, k) < .7) { const x = w * (i + chance(k, i)) / n, y = bed(k, x), y0 = bed(k - 1, x), m = (y - y0) * (.35 + .4 * chance(i, k + 5)); g.moveTo(x, y - 2 * u); g.lineTo(x - m * .5, y - 2 * u - m); } });   // hatched, as a section is
+        if (k % 3 === 2) line(A, .2 + .3 * q, 1, () => { const n = Math.ceil(w / (46 * u)); for (let i = 0; i < n; i++) { const x = w * (i + chance(k, i + 3)) / n, r = Math.max(0, Math.min(5 * u, .3 * (bed(k, x) - bed(k - 1, x)))) * (.6 + .6 * chance(i, k)), y = (bed(k, x) + bed(k - 1, x)) / 2; g.moveTo(x + 1.6 * r, y); g.ellipse(x, y, 1.6 * r, r, 0, 0, TAU); } });   // and its stones
+      }
+    }
   }
 }
