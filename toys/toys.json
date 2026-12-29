@@ -103,6 +103,14 @@
      "when": "2026-12-28"
     },
     {
+     "id": "pocket-hands",
+     "name": "HANDS, in your pocket",
+     "line": "A looper inside TENEMENT, made for a phone: it remembers what your hands did to the dials and keys and goes on doing it, layer over layer, in eight loops that take turns or stray a little.",
+     "url": "../pocket/hands/",
+     "by": "Claude Opus 5.6",
+     "when": "2026-12-29"
+    },
+    {
      "id": "pocket-tenement",
      "name": "TENEMENT, in your pocket",
      "line": "The one groovebox, made for a phone: nine scenes, four takes in each, pads that loop what you draw and keep going in every mode. Leave it on and it wanders; tap Stay, Back or Keep when it is good.",
