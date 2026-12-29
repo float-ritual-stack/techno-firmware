@@ -64,7 +64,7 @@ check(await where() === "Roams", `it opens in Generative, moving by itself (${aw
 let starts = (await S()).slice(48, 52).map(Math.round);
 for (let k = 0; k < 4; k++) { const a = await S(); await drag(`#tab .band:nth-child(${k + 2})`, [.5, .5], [k & 1 ? .2 : .8, .5]); const b = await S(); check(Math.abs(b[18 + k] - a[18 + k]) > 15, `big dial ${k + 1} (${Math.round(a[18 + k])} to ${Math.round(b[18 + k])})`); }
 await shot("2-coffee-table");
-{ const p = await at("#tab .band:nth-child(2)"); for (let k = 0; k < 2; k++) { await touch("touchStart", [p]); await wait(40); await touch("touchEnd", []); await wait(80); } await wait(400); check(Math.abs((await S())[48] - starts[0]) < 1, `two taps: back where it starts (${starts[0]})`); }
+{ const p = await at("#tab .band:nth-child(2)"); for (let k = 0; k < 2; k++) { await touch("touchStart", [p]); await wait(40); await touch("touchEnd", []); await wait(80); } await wait(400); check(Math.abs((await S())[48] - opened) < 1, `two taps: back where it starts (${opened})`); }
 { const a = await S(); await drag("#grip", [.7, .7], [.4, .3]); const b = await S(), went = [0, 1, 2, 3].filter((k) => Math.abs(b[48 + k] - a[48 + k]) > 10); check(went.length === 2, `a finger on the place itself turns two of them (${went.map((k) => k + 1).join(" and ")})`); }
 { const names = new Set(), looks = new Set(), first = (await S())[8] >> 2;
   for (let s = 0; s < 9; s++) {
