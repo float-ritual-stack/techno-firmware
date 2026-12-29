@@ -13,7 +13,7 @@
  * The six sounds, the clock, the echo and the room are the kit's band (parts/k_play.h). */
 #ifndef CORE_H
 #define CORE_H
-#define SK_DEEP 28
+#define SK_DEEP 29
 #define KB_LINE 1150u   /* the basement (k_tile.h) stays at its own size here: shorter lines, 30 KB of the pool left over */
 #include "sk.h"
 #include "k_play.h"
@@ -36,8 +36,10 @@ enum {
     P_TEMPO, P_KEY, P_SWING,             /* from here on they are the take's */
     P_ROOM, P_ECHO, P_LID, P_RING,
     P_LEVEL,                             /* six of them */
-    P_ALL = P_LEVEL + KL_N
+    P_JOBS = P_LEVEL + KL_N,             /* the mixer's fourth: how much each keeps to its own place (jobs.h). 0: not at all. (At the end: what was shared before it still counts right) */
+    P_ALL
 };
+#define P_IS_LEVEL(p) ((p) >= P_LEVEL && (p) < P_LEVEL + KL_N)
 typedef char tn_all_there[P_ALL == SK_DEEP ? 1 : -1];
 
 typedef struct { int16_t attack, hold, fade, floor; } tn_env;        /* ms, ms, ms, %: 100 is none at all */
@@ -50,12 +52,13 @@ typedef struct {
     int16_t level, turn, loop, trim;     /* 70 is as it was made; 16ths; 16ths, 0 its own; %, and under 0 it gives back what the big dials take (tn_caught) */
     int16_t near, late, stuck;           /* a train (DEPARTURES): %, 100 is here; % of a 16th; 0 it moves, 1..6 on ever fewer letters */
     int16_t habit;                       /* TN_HABIT's: 0, as written */
+    int16_t echo, room;                  /* its own share of each, %, more or less than it sends anyway: 0, as written; -100 none, 100 four times as much */
     uint32_t add, off;                   /* steps put in and taken out by hand */
 } tn_sound;
 typedef struct { tn_sound s[KL_N]; int16_t bpm, key, swing, room, echo, lid, ring, name, big[4], waits; } tn_take;   /* name: scene * 4 + take; big: where its four dials start; waits: bits, the sounds it has and doesn't play yet */
 
 /* the fields of a sound, for tn_do(O_FIELD) and the dials */
-enum { F_V0, F_ATTACK = K_PROPS, F_HOLD, F_FADE, F_FLOOR, F_RATE, F_DEPTH, F_SHAPE, F_TO, F_LEVEL, F_TURN, F_LOOP, F_TRIM, F_NEAR, F_LATE, F_NAME, F_STUCK, F_HABIT, F_N };   /* F_NAME: which of the kit's names its pattern is */
+enum { F_V0, F_ATTACK = K_PROPS, F_HOLD, F_FADE, F_FLOOR, F_RATE, F_DEPTH, F_SHAPE, F_TO, F_LEVEL, F_TURN, F_LOOP, F_TRIM, F_NEAR, F_LATE, F_NAME, F_STUCK, F_HABIT, F_ECHO, F_ROOM, F_N };   /* F_NAME: which of the kit's names its pattern is */
 enum { TO_TONE, TO_PUSH, TO_LENGTH, TO_LEVEL, TO_PITCH, TO_N };   /* what an LFO moves, as the takes have it; TO_N + a prop: that one of the voice's */
 /* F_TO as a dial: the voice's own props in their order, then LEVEL. How many there are, and the name of one */
 int tn_tos(int voice);
@@ -282,6 +285,11 @@ struct sk_core {
     int8_t many;                         /* a dial that is about how much there is: 1 one more plays, -1 one fewer */
     float drown;
     float mix[KL_N], far[KL_N];          /* the mixer: how far each sound is turned up or down by it, dB; and how much further into the room, octaves of send */
+    float throng, gave[KL_N];            /* JOBS: how many small sounds there are, 0 one, 1 three; how lately each was struck, 0..1 */
+    uint32_t gave_hits[KL_N];
+    uint8_t gave_to[KL_N];
+    uint32_t lets[KL_N], let_step;       /* GENERATIVE: which of its places each leaves empty on the next 16th, because another starts there */
+    uint8_t let_last;                    /* who did so the last time it could: a bit each */
     uint32_t mix_bar;                    /* the last bar it looked at */
     float hush;                          /* bars since a hand was on the one in front, from 8 down: how far the rest makes way for it */
     uint8_t lead, stay, quick, led[KL_N];   /* who is in front, + 1, or 0: nobody; for so many bars yet; a hand has just put it there; bars since each was */

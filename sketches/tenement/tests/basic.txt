@@ -220,6 +220,16 @@ shot undo.png
 tap FX
 wait 100
 shot fx.png
+tap FX
+wait 200
+expect page 20
+turn K1 -20
+turn K2 12
+wait 300
+shot fx_own.png
+tap FX
+wait 200
+expect page 15
 tap GLO
 wait 100
 shot glo.png

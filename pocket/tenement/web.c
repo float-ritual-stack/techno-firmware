@@ -208,6 +208,7 @@ PH_EXPORT const float *ph_state(void)
     s[44] = (float)n;
     s[45] = K_PHRASE[m->phrase].lane;
     s[46] = core.soon;
+    s[47] = core.p[P_JOBS];
     for (i = 0; i < 4; i++)              /* where the four big dials were set, and where the rest of them are now with what moves them */
         s[48 + i] = (float)tn_dial(&core, i);   /* (with what has drifted, as a finger finds it) */
     for (i = 0; i < 7; i++)

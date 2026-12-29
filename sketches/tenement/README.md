@@ -65,6 +65,13 @@ Where only a hand moves the front (NOODLE, PERFORMANCE) they stay 3 dB or so bac
 Who plays, and when, is not its business. What was measured and left out: a high-pass on the small sounds (they hold next to nothing down there) and one
 into the room (1 dB, in one take).
 
+**JOBS** (`jobs.h`; the mixer's fourth dial). Dust, voice, metal and air "all tend towards the higher sounds --but not feeling defined like if they are a
+lead, pad, stab, perc, snare, hat type sound" (lf1m, 2026-12-29). Each cut has a job there (tick, hit, stab, lead, bed) and the octaves it was measured
+to be strongest in. A job has its own share of the one echo and the one room, a bed dips while something is struck where it lies, and GENERATIVE listens
+before it brings something in: of six it could bring, the one that covers least. Two that would start on the same 16th in the same octaves take turns
+there, in GENERATIVE only, never the same one twice in a row. The fewer sounds there are, the less of all this. METAL's sound and sends are left alone.
+At 0 it is all off, to the bit. Each sound also has an ECHO and a ROOM of its own (FX again; on the phone under Envelope), on top of what it sends anyway.
+
 **Every knob is heard, with all the rest playing.** (2026-12-29, after lf1m: "been a few times have been trying to adjust a sound but nothing seems to
 be changing until i solo it".) Each knob was turned in fifths of its way with all six sounds on, and what moved was listened for during the turn and
 twelve bars after. Dials have no flat ends (`ENDS`, `FAR` in `core.c`); an envelope longer than its sound lengthens the sound (`wake`); THIN fades a hit
@@ -113,7 +120,7 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | `tests/knobs.c` | every knob of a scene, turned with everything in it playing: is it heard, and does it stay when the hand has gone |
 | `tests/basic.txt` | the host simulator's script, with the screens |
 
-SEL walks two pages of levels, the mixer, then WHERE IT HAS BEEN (every state the machine was in and what moved it, newest first), then the keys, then home.
+SEL walks two pages of levels, the mixer (SPACE, WEIGHT, DEPTH, JOBS), the habits, the echo and the room, each sound's own share of them, then WHERE IT HAS BEEN (every state the machine was in and what moved it, newest first), then the keys, then home.
 
 What came from where: QUARTERS, the dials that loop what a hand did; SMEAR, the hats from the tiled room; SINE WALL, PLATTER, SWEATBOX, WOE,
 NOCTURNAL and GNOMON, the cuts and phrases (through `parts/`); THUMP, the kick's own page; COFFEE TABLE MODE, the four dials and the wandering;

@@ -12,6 +12,7 @@
  * and what a bigger toy wants of it (sketches/tenement). Left alone, each is as if it were not there, to the bit:
  *   b.lane[l].env          a second envelope over a sound, struck with it: attack, hold, fade, and what is left (floor 1: none)
  *   b.lane[l].send         how much of it goes to the echo and the room, times what a lane sends anyway
+ *   b.lane[l].to_echo, .to_room   times that, for the one and for the other. 1: as it sends
  *   b.lane[l].poke         a hit by hand, on the next tick: how hard; poke_note: semitones over the key
  *   b.lane[l].hold_gain    1: gain is yours to set (the cut's own db is not read), so that one cut can become another
  *   b.tile                 a k_tile of yours: HISS is heard in it, as SMEAR's hats are
@@ -47,6 +48,7 @@ typedef struct {
     uint32_t hits;
     k_shape env;
     float send, poke, poke_note;
+    float to_echo, to_room;              /* times send: a share of its own of the one and of the other */
     uint8_t hold_gain;
     const k_voice *as;                   /* or 0: a toy's own voice in the place of the cut's, with the same props; its state is at `at` */
     void *at;
@@ -119,7 +121,7 @@ static inline void k_band_init(k_band *b, float *mem)
     k_lowroom_init(&b->low, mem + KR_SPACE_FLOATS);
     b->bpm = 122.0f; b->room = 0.35f; b->key = 0.0f; b->again = 0.5f;
     b->at = K_TICK;
-    for (l = 0; l < KL_N; l++) { b->lane[l].cut = b->lane[l].next = -1; b->lane[l].level = b->lane[l].now = b->lane[l].send = b->lane[l].env.floor = b->lane[l].env.now = 1.0f; }
+    for (l = 0; l < KL_N; l++) { b->lane[l].cut = b->lane[l].next = -1; b->lane[l].level = b->lane[l].now = b->lane[l].send = b->lane[l].to_echo = b->lane[l].to_room = b->lane[l].env.floor = b->lane[l].env.now = 1.0f; }
 }
 
 static inline void k_lane_swap(k_lane *l, int floor)   /* the old one has faded out: the new one, from nothing */
@@ -185,7 +187,7 @@ static __attribute__((noinline)) void k_lane_say(k_lane *l, const k_hit *h)   /*
 /* a tick of such a lane: what it plays, what it sends to the echo and what to the room, each by itself. Joined by straight lines, so nothing jumps;
  * what is sent is held under 1 however much of it there is: the echo and the room get a louder hit, not another setting.
  * hin: what a hat gives the tile, already as loud as it is, or 0 */
-static __attribute__((noinline)) float k_lane_own(k_band *b, k_lane *l, float g, float send, int n, float *hin)
+static __attribute__((noinline)) float k_lane_own(k_band *b, k_lane *l, float g, float send, float room, int n, float *hin)
 {
     const float much = b->say > 0.0f ? b->say : 1.0f;   /* (all that goes into the echo is made so many times louder at the end: held under 1 as it will be) */
     float d[3], x, y, top = 0.0f;
@@ -201,9 +203,9 @@ static __attribute__((noinline)) float k_lane_own(k_band *b, k_lane *l, float g,
         y = k_abs(b->tl[i]) > k_abs(b->tr[i]) ? k_abs(b->tl[i]) : k_abs(b->tr[i]);
         top = y > top ? y : top;
         if (!n) b->floor[i] = x * l->say[0];
-        b->ein[i] += p_soft(much * 0.4f * send * l->say[1] * x) / much; b->rin[i] += p_soft(0.35f * send * l->say[2] * x);
+        b->ein[i] += p_soft(much * 0.4f * send * l->say[1] * x) / much; b->rin[i] += p_soft(0.35f * room * l->say[2] * x);
         if (hin) {                       /* (its walls are its room. As a rule none of it goes further: only what this hit has over the others) */
-            b->ein[i] += p_soft(much * 0.4f * send * (l->say[1] - 1.0f) * hin[i]) / much; b->rin[i] += p_soft(0.35f * send * (l->say[2] - 1.0f) * hin[i]);
+            b->ein[i] += p_soft(much * 0.4f * send * (l->say[1] - 1.0f) * hin[i]) / much; b->rin[i] += p_soft(0.35f * room * (l->say[2] - 1.0f) * hin[i]);
             hin[i] *= l->say[0];
         }
     }
@@ -337,7 +339,7 @@ static inline void k_band_tick(k_band *b)
                                 (float)o.hold * len + 300.0f, (uint8_t)(read & 15u), o.c == '~', o.c == 'X', l->hits++, 43.6535f * k_semis(b->key), o.vowel, 0, 0, 0 };
                     if (b->fades || k_is_name(&K_PHRASE[l->phrase])) h.vel *= o.part;
                     if (l->every && !k_lane_last(l, n, read)) h.echo = KW_X(0.125f);
-                    if (!l->when.rule || k_lane_ask(b, l, n, read, &o, (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, len, &h)) {
+                    if (!l->when.rule || k_lane_ask(b, l, n, read, &o, (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send * l->to_echo, len, &h)) {
                         if (b->about) k_lane_about(b, l, n, read, &h);
                         k_lane_hit(b, l, v, &e, &h, n, len);
                     }
@@ -356,7 +358,8 @@ static inline void k_band_tick(k_band *b)
             if (l->says) e.open = l->say[3];
             hiss = v->run == kv_hiss_run && b->tile;
             if (hiss ? kv_hiss_in(&l->s, tl, tr, b->hin, K_TICK) : v->run(l->as ? l->at : &l->s, l->next == l->cut ? l->v : l->was, &e, tl, tr, K_TICK)) {
-                float g = l->gain * l->amp * l->now * (n ? 1.0f - 0.3f * b->duck : 1.0f), send = (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, w = l->env.now, dw;
+                float g = l->gain * l->amp * l->now * (n ? 1.0f - 0.3f * b->duck : 1.0f), send = (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, w = l->env.now, dw, room = send * l->to_room;
+                send *= l->to_echo;
                 if (l->env.floor < 1.0f || w < 0.999f) {   /* (joined by straight lines: a tick is 0.7 ms) */
                     dw = (k_shape_tick(&l->env) - w) * (1.0f / (float)K_TICK);
                     for (i = 0; i < K_TICK; i++) { w += dw; tl[i] *= w; tr[i] *= w; if (hiss) b->hin[i] *= w; }   /* (hin: only by the lane that put it there) */
@@ -367,7 +370,7 @@ static inline void k_band_tick(k_band *b)
                 } else l->far_was = 0.0f;
                 if (hiss) for (i = 0; i < K_TICK; i++) { b->hin[i] *= g; if (b->fades) ein[i] += 0.2f * send * b->hin[i]; }
                 if (!n && b->ghost) for (i = 0; i < K_TICK; i++) b->under[i] = 0.5f * (tl[i] + tr[i]) * l->gain * l->amp;
-                if (l->says) top = k_lane_own(b, l, g, send, n, hiss ? b->hin : 0);
+                if (l->says) top = k_lane_own(b, l, g, send, room, n, hiss ? b->hin : 0);
                 else for (i = 0; i < K_TICK; i++) {
                     tl[i] *= g; tr[i] *= g;
                     x = k_abs(tl[i]) > k_abs(tr[i]) ? k_abs(tl[i]) : k_abs(tr[i]);
@@ -375,7 +378,7 @@ static inline void k_band_tick(k_band *b)
                     ml[i] += tl[i]; mr[i] += tr[i];
                     x = 0.5f * (tl[i] + tr[i]);
                     if (!n) b->floor[i] = x;
-                    ein[i] += 0.4f * send * x; rin[i] += 0.35f * send * x;
+                    ein[i] += 0.4f * send * x; rin[i] += 0.35f * room * x;
                 }
             } else if (l->env.floor < 1.0f)
                 k_shape_tick(&l->env);   /* the sound is over, its envelope is not: or the next hit would find it still up */

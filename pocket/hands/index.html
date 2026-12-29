@@ -108,7 +108,7 @@ const BUILD = "{{BUILD}}", KEY = "tenement-hands", $ = (id) => document.getEleme
 const el = (t, text = "", o = {}) => Object.assign(document.createElement(t), { textContent: text }, o);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), soft = (s) => (s ? s[0] + s.slice(1).toLowerCase().replace(/\b(k?)hz$/, "$1Hz") : ""), hex = (n) => "#" + n.toString(16).padStart(6, "0");
 const pressed = (b, on) => { if (b.ariaPressed !== String(!!on)) b.ariaPressed = String(!!on); return b; }, put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
-const HEAD = 40, LOOP = 14, DIAL = 5, FIELD = HEAD + 8 * LOOP, IS = FIELD + 25 * DIAL, PT = 32;      // page.c's numbers: checked as it starts
+const HEAD = 40, LOOP = 14, DIAL = 5, FIELD = HEAD + 8 * LOOP, IS = FIELD + 27 * DIAL, PT = 32;      // page.c's numbers: checked as it starts
 const S = { STOPPED: 0, NAME: 2, LAND: 3, MAIN: 4, CUR: 5, QUEUE: 6, REC: 7, ERASE: 8, CHAIN: 9, ROUNDS: 10, WAIT: 11, STILL: 12, FULL: 13, HELD: 14, BY: 15, PICKED: 17, MUTE: 18, LOG: 20, SET: 21, LIVE: 25, LIT: 29 };
 const L = { KIND: 0, BARS: 1, SPEED: 2, MUTATE: 3, OFTEN: 4, REST: 5, ANY: 6, ON: 7, FIRE: 8, SOUNDS: 9, AT: 10, LONG: 11, ROUND: 12, SLIDE: 13 };
 const HS = { SPEED: 0, MUTATE: 1, REC: 2, CHAIN: 3, ROUNDS: 4, WAIT: 5, ERASE: 6, KIND: 7, OFTEN: 8, REST: 9, PIN: 10, SPEEDS: 11, SLIDE: 12 }, HE = { AMOUNT: 0, SHIFT: 1, SMOOTH: 2, LOCK: 3, REST: 4 };
@@ -475,7 +475,7 @@ wasm.then((mod) => {                                         // one of its own f
   const ex = new WebAssembly.Instance(mod, {}).exports, list = (n, f) => Array.from({ length: n }, (_, k) => f(k));
   ex.pg_init(1);
   const text = (...a) => { if (a.length > 3) { if (st && ex.pg_scene() !== st[S.NAME] >> 2) { ex.pg_do(ex.pg_count(18), st[S.NAME], 1); ex.pg_render(128); } ex.pg_do(O.PICK, a.pop(), 0); } const p = ex.pg_text(...a, 0), b = new Uint8Array(ex.memory.buffer); let s = ""; for (let i = p; b[i]; i++) s += String.fromCharCode(b[i]); return s; };
-  if ([1, 2, 4, 5].map((k) => ex.pg_count(k)).join() !== [HEAD, LOOP, DIAL, 25].join()) throw new Error("page.c's numbers are others");
+  if ([1, 2, 4, 5].map((k) => ex.pg_count(k)).join() !== [HEAD, LOOP, DIAL, 27].join()) throw new Error("page.c's numbers are others");
   own = { ex, text }; O = { STOP: ex.pg_count(16), STAY: ex.pg_count(17), TAKE: ex.pg_count(18), PICK: ex.pg_count(22) };
   kit = { scenes: list(9, (k) => text(1, k)), takes: list(36, (k) => text(2, k)), holds: list(8, (k) => text(3, k)), lanes: list(8, (k) => text(0, k)), hues: list(9, (k) => hex(ex.pg_hue(k))) };
   build(); if (kept.sets && Object.keys(kept.sets).length) $("anew").hidden = false;
