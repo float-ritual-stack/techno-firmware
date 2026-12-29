@@ -24,14 +24,8 @@ PH_EXPORT void ph_do(int what, int a, int b)          /* core.h's orders */
 /* PRESET (kind 1) and ALGO (0) on a page about one sound, a detent on or back: the app's own wheels */
 PH_EXPORT void ph_wheel(int section, int kind, int by)
 {
-    tn_sound *s = &core.hand.s[core.picked], was, now;
     ui.page = SECTION[within(section, 0, 3)];
-    if (core.hands.rec) {                /* the next one is the one after what is heard, which the loop may have put there */
-        hd_heard(&core, core.picked, &now);
-        was = *s; *s = now;
-    }
     wheel(kind != 0, by < 0 ? -1 : 1);   /* (it only asks: the core does it later) */
-    if (core.hands.rec) *s = was;
 }
 
 /* SAVE: on a section, what the sound in hand has there becomes a preset of yours; section 4: the take, in the place of the one it came from */
@@ -86,14 +80,14 @@ static const char *text_of(int kind, int a, int b);
 /* the values and the presets of the sound in hand are said as they are heard: a loop may have them */
 PH_EXPORT const char *ph_text(int kind, int a, int b)
 {
-    tn_sound *s = &core.hand.s[core.picked], was, now;
+    tn_sound now;
     const char *t;
-    if (kind != 13 && kind != 15)
+    if (kind != 13)
         return text_of(kind, a, b);
     hd_heard(&core, core.picked, &now);
-    was = *s; *s = now;
+    seen = &now;
     t = text_of(kind, a, b);
-    *s = was;
+    seen = 0;
     return t;
 }
 static const char *text_of(int kind, int a, int b)
@@ -124,6 +118,13 @@ static const char *text_of(int kind, int a, int b)
     case 21: s = b ? TN_REACT[a].say : TN_REACT[a].name; break;   /* (a: scene) */
     case 16: put_value(t, a, b); break;  /* a dial of all of it, at b */
     case 23: s = loop_layer(a); break;   /* what a layer of a loop moves */
+    case 20: {                           /* what a preset in a loop is called */
+        tn_sound own;
+        a = within(a, 0, HD_SIGNS - 1);
+        hd_sign_is(&core, a, &own);
+        s = preset_of(t, SECTION[core.hands.s.sign[a].part & 3], &own);
+        break;
+    }
     case 22: put_unit(t, tn_turn_stays(a), 0, "BARS"); break;   /* how long TWO MINDS stays, with LINGER at a */
     default: break;
     }
@@ -163,7 +164,7 @@ PH_EXPORT int ph_state_n(void) { return PH_N; }
 PH_EXPORT const float *ph_state(void)
 {
     float *s = ph.st;
-    const tn_sound *m = mine();
+    const tn_sound *m = mine(), *nm = named(1);
     uint8_t all[TN_MANY];
     uint32_t bits = steps_of(m);
     int i, k, n;
@@ -190,13 +191,13 @@ PH_EXPORT const float *ph_state(void)
     for (i = 0; i < 7; i++)
         s[30 + i] = (float)tn_dial(&core, P_TEMPO + i);
     n = tn_presets(&core, engine_of(m), all);
-    k = tn_preset_is(&core, m);
+    k = tn_preset_is(&core, nm);
     for (i = 0; i < n - 1 && all[i] != k; i++) { }
     s[37] = k < 0 ? 0.0f : (float)(i + 1);
     s[38] = (float)n;
-    s[39] = (float)(tn_env_is(m) + 1);
+    s[39] = (float)(tn_env_is(nm) + 1);
     s[40] = (float)(TN_ENVS + core.owns_env);
-    s[41] = (float)(tn_lfo_is(m) + 1);
+    s[41] = (float)(tn_lfo_is(nm) + 1);
     s[42] = (float)(TN_LFOS + core.owns_lfo);
     for (i = k = n = 0; i < K_PHRASES; i++)
         if (K_PHRASE[i].lane == K_PHRASE[m->phrase].lane) {
@@ -217,7 +218,7 @@ PH_EXPORT const float *ph_state(void)
         const tn_sound *h = tn_heard(&core, i);
         const tn_drift *d = &core.d[i];
         float *o = s + ABOUT + EACH * i;
-        o[0] = core.hand.s[i].cut;
+        o[0] = tn_mine(&core, i)->cut;
         o[1] = h->cut;
         o[2] = d->kin;
         o[3] = d->lean;

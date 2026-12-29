@@ -22,7 +22,7 @@ page.on("response", (r) => r.status() >= 400 && !r.url().endsWith("favicon.ico")
 await page.addInitScript(() => {
   const N = AudioWorkletNode;
   window.AudioWorkletNode = class extends N { constructor(c, ...a) { super(c, ...a); window.port = this.port; window.seen = { rows: [], keeps: 0 };
-    this.port.addEventListener("message", ({ data: d }) => { if (d.st) { seen.st = Array.from(d.st); seen.past = [...(seen.past ?? []).slice(-60), [d.q, seen.st]]; } if (d.rows) seen.rows = d.rows.map((r) => ({ ...r, line: r.line && Array.from(r.line) })); if (d.store) seen.keeps++; });
+    this.port.addEventListener("message", ({ data: d }) => { if (d.st) { seen.st = Array.from(d.st); seen.past = [...(seen.past ?? []).slice(-60), [d.q, seen.st]]; } if (d.signs) seen.signs = d.signs; if (d.rows) seen.rows = d.rows.map((r) => ({ ...r, line: r.line && Array.from(r.line) })); if (d.store) seen.keeps++; });
     const an = new AnalyserNode(c, { fftSize: 32768 }); this.connect(an); window.level = () => { const b = new Float32Array(32768); an.getFloatTimeDomainData(b); return [Math.sqrt(b.reduce((s, x) => s + x * x, 0) / b.length), b.reduce((s, x) => Math.max(s, Math.abs(x)), 0)]; }; } };
 });
 const wait = (ms) => page.waitForTimeout(ms), shot = (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
@@ -134,6 +134,19 @@ await page.tap("#scene"); await page.locator(".takes").nth(0).locator("button").
   const got = JSON.parse(execFileSync("node", ["tools/session.mjs", file, "--site", process.env.SITE ?? "build/pocket/site", "--state", String(q)], { maxBuffer: 1 << 28 })), off = had.filter((v, k) => Math.abs(v - got[k]) > 1e-6 * Math.max(1, Math.abs(v))).length;
   check(/^hands-session-/.test(name) && !off && had.length === got.length, `the session, ${Math.round(t.length / 1024)} KB, plays again the same: ${off} of ${had.length} numbers differ after ${q} blocks`); }
 await page.reload(); await page.waitForFunction(() => !document.querySelector("#anew").hidden); await page.tap("#anew"); await page.waitForFunction(() => document.getElementById("start").hidden); await wait(400); s = await S(); check(s[2] === 0 && !loop(s, 6), "start clean: empty");
+{ // presets while it records: each holds from where it was picked to the next
+  const M = () => page.evaluate(() => seen.signs ?? []), name = () => page.textContent("#flip b");
+  await about(1, "2"); await page.tap("#lanes button:nth-child(5)"); await wait(150); const was = await name(); await page.tap("#rec"); await until((q) => loop(q, 10) > .1 && loop(q, 10) < .2); await page.tap("#pnext"); await wait(300); const one = await name();
+  await until((q) => loop(q, 10) > .55 && loop(q, 10) < .7); await page.tap("#pnext"); await wait(300); const two = await name(); await page.tap("#rec"); await wait(300);
+  let m = await M(); check(m.length === 2 && m[0].at < m[1].at && was !== one && one !== two, `two presets, two places (${m.map((q) => `${q.name} at ${q.at}`)})`);
+  const heard = []; for (let k = 0; k < 40; k++) { heard.push([loop(await S(), 10), await name()]); await wait(110); }
+  const off = heard.filter(([x, n]) => { const p = 64 * x, by = p >= m[1].at || p < m[0].at ? two : one, near = Math.min(...m.map((q) => Math.abs(p - q.at)), 64 - p + 0, p); return near > 6 && n !== by; }); check(!off.length && new Set(heard.map((q) => q[1])).size === 2, `they stick: every round, each in its place, and the last over the end (${off.length} of ${heard.length} wrong; ${[...new Set(heard.map((q) => q[1]))]})`);
+  await page.tap("#secs button:nth-child(3)"); await page.tap("#rec"); await page.tap("#pnext"); await wait(300); await page.tap("#rec"); await wait(200); check((await M()).length === 3, "an LFO's too");
+  await page.tap("#open"); await wait(400); check(await page.locator(".presets").count() === 1 && await page.locator(".ribbon").count() === 1 && /cut/.test(await page.textContent(".presets .who")), "opened: one row for all of them, and it cuts"); await shot("p1-presets"); await page.tap(".presets .who"); await wait(300); await shot("p2-presets-open");
+  await page.tap('.presets .key:text-is("1 bar")'); await wait(300); check(loop(await S(), 13) === 2 && /glide 1 bar/.test(await page.textContent(".presets .who")), "or it glides, a bar long"); await page.tap("#undo"); await wait(300); check(loop(await S(), 13) === 0, "undo: a cut");
+  await page.locator(".presets .one button").nth(0).tap(); await wait(400); check((await M()).length === 2, "one deleted"); await page.tap(".presets .x"); await wait(400); check((await M()).length === 0 && await page.locator(".presets").count() === 0, "all deleted"); await page.tap("#undo"); await wait(400); check((await M()).length === 2, "undo: back"); 
+  await page.tap("#about button:nth-child(2)"); await page.tap('#pick .key:text-is("1/4")'); await page.tap('#pick .key:text-is("All 8")'); await wait(300); s = await S(); check([...Array(8).keys()].every((i) => loop(s, 2, i) === 0), "all eight at 1/4 at once"); await page.tap('#pick .key:text-is("2x")'); await wait(300); await shot("p3-speeds"); s = await S(); check([...Array(8).keys()].every((i) => loop(s, 2, i) === 3), "and on to 2x together");
+  await page.tap("#undo"); await wait(300); s = await S(); check([...Array(8).keys()].every((i) => loop(s, 2, i) === 0), "one undo for the eight"); await page.tap("#open"); await shot("p4-play"); }
 check(!errors.length, `no errors ${errors.slice(0, 4).join("\n")}`);
 await browser.close();
 console.log(bad ? `${bad} FAILED` : "all well");

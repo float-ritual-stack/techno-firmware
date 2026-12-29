@@ -11,7 +11,7 @@ class Hands extends AudioWorkletProcessor {
     this.lr = ex.pg_init(1);
     [this.N, this.HEAD, this.LOOP, this.LOOPS, this.DIAL, this.FIELDS, this.LAYERS, this.ROW] = Array.from({ length: 8 }, (_, k) => ex.pg_count(k));
     [this.STAY, this.PT] = [17, 20].map((k) => ex.pg_count(k));
-    this.setN = ex.pg_kept_n();
+    this.setN = ex.pg_kept_n(); this.OFF = ex.pg_kept_at(2);
     this.sets = new Map();                                   // a scene's loops, as they were when it was left
     for (const [s, b] of Object.entries(sets ?? {})) if (b.length === this.setN) this.sets.set(+s, b);
     this.scene = ex.pg_scene();
@@ -32,12 +32,14 @@ class Hands extends AudioWorkletProcessor {
   }
   call([f, ...a]) {
     const ex = this.ex;
-    if (f === "mark") { if (!this.back.length || !this.same(this.back.at(-1))) { this.back.push(this.take()); if (this.back.length > STEPS) this.back.shift(); } }   // (before a gesture)
+    if (f === "mark") { const top = this.back.at(-1); if (!top || !this.same(top) || top[this.OFF] !== this.take()[this.OFF]) { this.back.push(this.take()); if (this.back.length > STEPS) this.back.shift(); } }   // (before a gesture)
     else if (f === "undo") {
-      while (this.back.length && this.same(this.back.at(-1))) this.back.pop();
+      const woke = ex.pg_woke();                             // sounds that were off, and a hand on their dials has brought back: a step too
+      while (this.back.length && this.same(this.back.at(-1)) && !(this.back.at(-1)[this.OFF] & woke)) this.back.pop();
       const b = this.back.pop();
       if (b) { this.put(b); ex.pg_back(0); }
-      this.port.postMessage({ undone: !!b });
+      ex.pg_doze(b ? b[this.OFF] : 255);
+      this.port.postMessage({ undone: !!b || !!woke });
     } else if (f === "empty") { this.sets.clear(); this.back = []; this.put(new Uint8Array(this.setN)); ex.pg_back(0); this.port.postMessage({ emptied: true }); }
     else if (f === "save") this.saveIn ||= 1;
     else {
@@ -65,21 +67,23 @@ class Hands extends AudioWorkletProcessor {
   tell() {
     const { ex } = this;
     this.moved();
-    const st = new Float32Array(ex.memory.buffer, ex.pg_state(), this.N).slice(), m = { st, undo: this.back.length };
-    const at = this.HEAD + this.LOOPS * this.LOOP, words = [st[2], st[17], ...Array.from({ length: this.FIELDS }, (_, k) => st.subarray(at + this.DIAL * k, at + this.DIAL * k + 3).join())].join();
+    const st = new Float32Array(ex.memory.buffer, ex.pg_state(), this.N).slice(), m = { st, undo: this.back.length || (ex.pg_woke() ? 1 : 0) };
+    const at = this.HEAD + this.LOOPS * this.LOOP, presets = [0, 1, 2].map((k) => this.text(9, k, 0)), words = [st[2], st[17], ...presets, ...Array.from({ length: this.FIELDS }, (_, k) => [...st.subarray(at + this.DIAL * k, at + this.DIAL * k + 3), Math.round(127 * st[at + this.DIAL * k + 4])].join())].join();
     if (words !== this.words) {
       this.words = words;
       m.fields = Array.from({ length: this.FIELDS }, (_, k) => [this.text(7, k, 0), this.text(8, k, st[at + this.DIAL * k])]);
+      m.presets = presets;
       m.bigs = [0, 1, 2, 3].map((k) => [0, 1, 2, 3].map((q) => this.text(5, k, q)));
     }
     const rev = ex.pg_rev() + st[5] * 1e7 + st[2] * 1e8;
     if (rev !== this.rev && ++this.lines >= 3) {              // the rows of the loop that is open
       this.lines = 0; this.rev = rev; this.saveIn ||= 40;
-      const n = ex.pg_rows_n(), r = new Int32Array(ex.memory.buffer, ex.pg_rows(), n * this.ROW), rows = [], taps = [], points = this.PT * st[this.HEAD + this.LOOP * st[5] + 1];
-      for (let i = 0; i < n; i++) (r[i * this.ROW] ? taps : rows).push(r.slice(i * this.ROW, (i + 1) * this.ROW));
+      const n = ex.pg_rows_n(), r = new Int32Array(ex.memory.buffer, ex.pg_rows(), n * this.ROW), rows = [], taps = [], signs = [], points = this.PT * st[this.HEAD + this.LOOP * st[5] + 1];
+      for (let i = 0; i < n; i++) [rows, taps, signs][r[i * this.ROW]].push(r.slice(i * this.ROW, (i + 1) * this.ROW));
       m.rows = rows.map((q) => ({ id: q[1], lane: q[2], f: q[3], lock: q[4], smooth: q[5], rest: q[6], amount: q[7], shift: q[8], asleep: q[9], now: q[10], name: this.text(6, q[1], 0),
         line: q[2] === 7 ? null : (() => { const p = ex.pg_line(q[1]); return new Int8Array(ex.memory.buffer, p, points).slice(); })(),
         taps: taps.filter((t) => t[2] === q[1]).map((t) => ({ id: t[1], a: t[3], n: t[4], v: t[5] })) }));
+      m.signs = signs.map((q) => ({ id: q[1], lane: q[2], part: q[3], at: q[4], on: q[5], name: this.text(10, q[1], 0) }));   // the presets put in
       m.open = st[5];
     }
     if (this.saveIn && !--this.saveIn) { m.store = this.take(); m.scene = this.scene; m.still = !!st[12]; }

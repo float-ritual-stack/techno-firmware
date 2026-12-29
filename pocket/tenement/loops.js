@@ -4,17 +4,17 @@
 // The page gives it its own hands, dials and words, and asks it for: took (what the worklet tells), write, draw, and the touches.
 const HEAD = 40, LOOP = 14, DIAL = 5, FIELD = HEAD + 8 * LOOP, IS = FIELD + 25 * DIAL, PT = 32;      // loops.h's numbers: checked as it starts
 const S = { NAME: 2, MAIN: 4, CUR: 5, QUEUE: 6, REC: 7, ERASE: 8, CHAIN: 9, ROUNDS: 10, WAIT: 11, FULL: 13, HELD: 14, BY: 15, PICKED: 17, LOG: 20, OFF: 35 };
-const L = { KIND: 0, BARS: 1, SPEED: 2, MUTATE: 3, OFTEN: 4, REST: 5, ANY: 6, ON: 7, FIRE: 8, SOUNDS: 9, AT: 10, LONG: 11, ROUND: 12 };
-const HS = { SPEED: 0, MUTATE: 1, REC: 2, CHAIN: 3, ROUNDS: 4, WAIT: 5, ERASE: 6, KIND: 7, OFTEN: 8, REST: 9, PIN: 10 }, HE = { AMOUNT: 0, SHIFT: 1, SMOOTH: 2, LOCK: 3, REST: 4 };
+const L = { KIND: 0, BARS: 1, SPEED: 2, MUTATE: 3, OFTEN: 4, REST: 5, ANY: 6, ON: 7, FIRE: 8, SOUNDS: 9, AT: 10, LONG: 11, ROUND: 12, SLIDE: 13 };
+const HS = { SPEED: 0, MUTATE: 1, REC: 2, CHAIN: 3, ROUNDS: 4, WAIT: 5, ERASE: 6, KIND: 7, OFTEN: 8, REST: 9, PIN: 10, SPEEDS: 11, SLIDE: 12 }, HE = { AMOUNT: 0, SHIFT: 1, SMOOTH: 2, LOCK: 3, REST: 4 };
 const NEXT = 0, UNDER = 1, ONCE = 2, ROOM = 6, KEYS = 7, SPEED = ["1/4", "1/2", "1x", "2x"], GROUP = [0, 0, 2, 3, 1, 1, 4, 5];   // a key's row
 const barsOf = (n) => `${+n.toFixed(2)} bar${n === 1 ? "" : "s"}`, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const drop = (id) => `.ribbon[data-id="${id}"]`;
 
 /* $, el, put, pressed, soft: the page's small helpers. hand, dial: how a finger and a slider work there. send: messages for the worklet, act: one that
-   changes the sound (so it is kept). says: a line of words. kit: names. done: the last thing done was the loops'. play: the page is to be seen, for FIND */
-export function looper({ $, el, put, pressed, soft, hand, dial, send, act, says, kit, done, play }) {
+   changes the sound (so it is kept). says: a line of words. kit: names. done: the last thing done was the loops'. presets: signs.js's row. play: the page is to be seen, for FIND */
+export function looper({ $, el, put, pressed, soft, hand, dial, send, act, says, kit, done, play, presets }) {
   if ([1, 2, 4, 5].map((k) => kit.size(k)).join() !== [HEAD, LOOP, DIAL, 25].join()) throw new Error("loops.h's numbers are others");
-  let st = null, rows = [], steps = 0, choose = null, finding = false, wide = -1, lit = -1, grabBars = 4, eraser = false, trail = new Map(), open = false, tipTimer = 0;
+  let st = null, rows = [], signs = [], sawSigns = new Set(), every = false, steps = 0, choose = null, finding = false, wide = -1, lit = -1, grabBars = 4, eraser = false, trail = new Map(), open = false, tipTimer = 0;
   const call = (...m) => send(m), change = (...m) => { done(); send(["mark"], m); };   // (change: a step UNDO can take back)
   const loop = (k, i = st[S.CUR]) => st[HEAD + LOOP * i + k], cur = () => st[S.CUR], realBars = (i = cur()) => loop(L.LONG, i) / PT;
   const say = (t, ms = 3200) => { if (!open) { says(t, ms); return; } put($("ltip"), t); clearTimeout(tipTimer); tipTimer = setTimeout(() => put($("ltip"), ""), ms); };
@@ -81,7 +81,10 @@ function chooser() {
   if (!choose) return;
   const line = el("div"), p = el("p"), choice = (list, is, set, words) => { for (const [v, t] of list) { const b = el("button", t, { className: "key", onclick: () => set(v) }); b.sync = () => pressed(b, is() === v); line.append(b); } p.sync = () => put(p, words()); };
   if (choose === "bars") choice([1, 2, 3, 4, 5, 6, 7, 8, 12, 16].map((n) => [n, String(n)]), () => loop(L.BARS), (n) => change("pg_bars", n), () => `Loop ${cur() + 1} is ${barsOf(loop(L.BARS))} long. Longer: what is there goes on into the new bars. Shorter: the rest is kept for later.`);
-  if (choose === "speed") choice(SPEED.map((t, k) => [k, t]), () => loop(L.SPEED), (k) => change("pg_set", HS.SPEED, k), () => `At ${SPEED[loop(L.SPEED)]} its ${barsOf(loop(L.BARS))} take ${barsOf(realBars())} to go round. Dials slow down with it. Held keys stay as short as you played them.`);
+  if (choose === "speed") {
+    choice(SPEED.map((t, k) => [k, t]), () => loop(L.SPEED), (k) => change("pg_set", every ? HS.SPEEDS : HS.SPEED, k), () => every ? `All 8 loops at ${SPEED[loop(L.SPEED)]}. Tap All 8 again to change loop ${cur() + 1} alone.` : `At ${SPEED[loop(L.SPEED)]} its ${barsOf(loop(L.BARS))} take ${barsOf(realBars())} to go round. Dials slow down with it. Held keys stay as short as you played them.`);
+    const b = el("button", "All 8", { className: "key", onclick: () => { every = !every; if (every) change("pg_set", HS.SPEEDS, loop(L.SPEED)); write(); } }); b.sync = () => pressed(b, every); line.append(b);
+  }
   if (choose === "kind") {
     choice([[NEXT, "Next"], [UNDER, "Under"], [ONCE, "Once"]], () => loop(L.KIND), (k) => change("pg_set", HS.KIND, k), () => SAYS[loop(L.KIND)]() + (loop(L.KIND) === ONCE && loop(L.OFTEN) ? ` And by itself every ${loop(L.OFTEN)} turns.` : ""));
     for (const [n, t] of [[0, "By hand"], [2, "Every 2"], [4, "Every 4"], [8, "Every 8"]]) { const b = el("button", t, { className: "key", onclick: () => change("pg_set", HS.OFTEN, n) }); b.sync = () => { b.hidden = loop(L.KIND) !== ONCE; pressed(b, loop(L.OFTEN) === n); }; line.append(b); }
@@ -106,21 +109,24 @@ function view(on) {
 }
 
 /* ---- the open loop: a row for each thing that moves */
-const rowNodes = new Map();
+const rowNodes = new Map(), signRow = presets({ el, put, pressed, soft, lanes: kit.lanes, now: () => ({ bars: loop(L.BARS), at: loop(L.AT), sounds: loop(L.SOUNDS), slide: loop(L.SLIDE) }), turned: () => rowsNow(),
+  way: (k) => change("pg_set", HS.SLIDE, k), off: (ids) => { done(); send(["mark"], ...ids.map((i) => ["pg_sign_off", i])); say("Gone. Undo brings it back"); } });
 function rowsNow() {
   const box = $("rows");
   if (!open) return;
   const list = [...rows].sort((a, b) => (b.lane === KEYS) - (a.lane === KEYS) || (b.lane === ROOM) - (a.lane === ROOM) || a.lane - b.lane || a.f - b.f);
   for (const [id, n] of rowNodes) { const r = rows.find((q) => q.id === id); if (!r || r.lane !== n.r.lane || r.f !== n.r.f || n.wide !== (wide === id)) { n.remove(); rowNodes.delete(id); } }
-  box.querySelector("p")?.remove();
-  if (!list.length) box.append(el("p", `Nothing in loop ${cur() + 1} yet. Press Rec, then Play, and move a dial or hold a key. Each one you move gets a row here.`));
+  box.querySelector(":scope > p")?.remove();
+  const first = signs.length ? 1 : 0;                       // the presets' row is the first of them
+  if (first) { signRow.fill(signs); if (box.firstChild !== signRow) box.prepend(signRow); signRow.sync(); } else { signRow?.remove(); signRow?.open(false); }
+  if (!list.length && !first) box.append(el("p", `Nothing in loop ${cur() + 1} yet. Press Rec, then Play, and move a dial, hold a key or pick a preset. Each one gets a row here.`));
   list.forEach((r, k) => {
     let n = rowNodes.get(r.id);
     if (!n) { n = ribbon(r); rowNodes.set(r.id, n); }
     n.r = r;
     put(n.name, soft(r.name)); put(n.sub, `${soft(kit.lanes[r.lane])}${r.asleep ? ", asleep" : r.rest ? ", off" : r.lock ? ", locked" : ""}`);
     n.classList.toggle("away", !!(r.rest || r.asleep)); n.classList.toggle("lit", lit === r.id);
-    if (box.children[k] !== n) box.insertBefore(n, box.children[k] ?? null);
+    if (box.children[k + first] !== n) box.insertBefore(n, box.children[k + first] ?? null);
   });
   measure();
 }
@@ -206,6 +212,7 @@ let frames = 0;
 function draw() {
   if (!open || !st) return;
   if (frames++ % 60 === 0) { colour = Object.fromEntries(["ac", "pale", "sand", "rim", "rec"].map((k) => [k, css("--" + k)])); measure(); }
+  if (signs.length) signRow.move();
   for (const n of rowNodes.values()) { const y = n.offsetTop - $("rows").scrollTop - $("rows").offsetTop; if (y < $("rows").clientHeight && y > -n.offsetHeight) drawRow(n); }
 }
 
@@ -235,6 +242,7 @@ function write() {
   for (const n of $("pick").querySelectorAll("*")) if (!n.classList.contains("dial")) n.sync?.();
   put($("lname"), `Loop ${i + 1}`);
   put($("lwait"), st[S.WAIT] ? "Loops wait. Tap: on" : meet() || (loop(L.SPEED) === 2 ? barsOf(loop(L.BARS)) : `${barsOf(loop(L.BARS))} at ${SPEED[loop(L.SPEED)]}: ${barsOf(realBars())} round`)); $("lwait").classList.toggle("tap", !!st[S.WAIT]);
+  signRow.sync();
   for (const n of $("rows").querySelectorAll(".edit .key")) n.sync?.();
 }
 function took(d) {                                          // from the worklet
@@ -246,7 +254,7 @@ function took(d) {                                          // from the worklet
   }
   if (!d.lp) return;
   const was = st; st = d.lp; steps = d.steps;
-  if (d.rows) { rows = d.rows; rowsNow(); }
+  if (d.rows) { const n = signs.length; rows = d.rows; signs = d.signs; rowsNow(); if (signs.length > n && st[S.REC]) say(`${soft(signs.reduce((a, b) => (sawSigns.has(b.id) ? a : b)).name)} is in loop ${cur() + 1} from here`); sawSigns = new Set(signs.map((q) => q.id)); }
   if (was && (was[S.CUR] !== st[S.CUR] || was[S.NAME] >> 2 !== st[S.NAME] >> 2)) { trail.clear(); if (was[S.NAME] >> 2 !== st[S.NAME] >> 2) wide = -1; }
   const at = loop(L.AT);
   for (const r of rows) { let T = trail.get(r.id); if (!T || (T.length && at < T.at(-1)[0])) trail.set(r.id, T = []); T.push([at, st[IS + r.id]]); }

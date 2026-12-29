@@ -198,6 +198,7 @@ import { shaped, SHAPED, OPENS } from "./shapes.js?b={{BUILD}}";
 import { figure, thrown as thrownOff } from "./figures.js?b={{BUILD}}";
 import { Look } from "./look.js?b={{BUILD}}";
 import { looper } from "./loops.js?b={{BUILD}}";
+import { presets } from "./signs.js?b={{BUILD}}";
 import { session } from "./session.js?b={{BUILD}}";
 const BUILD = "{{BUILD}}", KEY = "tenement-pocket";
 const $ = (id) => document.getElementById(id), stage = $("stage"), canvas = $("c"), g = canvas.getContext("2d"), sheet = $("sheet"), word = $("word");
@@ -244,7 +245,8 @@ const sandy = () => { const c = parseInt(kit.sceneHues[kit.station].slice(1), 16
 let keepTimer = 0;
 const send = (...m) => node?.port.postMessage(m), call = (...m) => send(m);
 const act = (...m) => { if (!playing) return; call(...m); clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
-const order = (what, a = 0, b = 0) => { if (![DO.EVENT, DO.PICK, DO.ALONE, DO.MUTE, DO.ALL, DO.STOP].includes(what)) byLoops = false; act("ph_do", what, a, b); };
+const order = (what, a = 0, b = 0) => { if (![DO.EVENT, DO.PICK, DO.ALONE, DO.MUTE, DO.ALL, DO.STOP].includes(what)) byLoops = false; if (L_?.rec && [DO.FIELD, DO.STEP, DO.THROW].includes(what)) into(); act("ph_do", what, a, b); };
+const into = () => { if (L_?.rec) { byLoops = true; send(["mark"]); } };   // while REC is lit a preset, a step, a choice goes into the loop: a step UNDO can take back
 let wordTimer = 0;
 function say(t, ms = 1800, top = false) {                   // where there is a line for it, it goes there and covers nothing
   const quiet = playing && !open && [GEN, NOO].includes(mode()) && document.querySelector(mode() === GEN ? "#gen .dials" : "#panel .dials");
@@ -350,7 +352,7 @@ function build() {
       up: (f, lost) => { if (!f.alone && !lost && f.far < 14) tapped(l); },
     });
     /* a tap: this one. Again: alone; at DEPARTURES its train leaves, or comes back, and alone is a press that stays */
-    const pick = () => { if (L_.found(l, null)) return; if (l !== st[S.PICKED]) { order(DO.PICK, l); if (lane(l, L.AWAY)) say(`${soft(kit.lanes[l])} waits. Turn a dial and it comes in`, 1800, true); } else if (l && station() && !st[S.ALONE]) tapped(l); else solo(l, st[S.ALONE] !== l + 1); };
+    const pick = () => { if (L_.found(l, null)) return; if (l !== st[S.PICKED]) { order(DO.PICK, l); if (st[S.MUTE] >> l & 1) say(`${soft(kit.lanes[l])} is off. Turn a dial and it comes back`, 1800, true); else if (lane(l, L.AWAY)) say(`${soft(kit.lanes[l])} waits. Turn a dial and it comes in`, 1800, true); } else if (l && station() && !st[S.ALONE]) tapped(l); else solo(l, st[S.ALONE] !== l + 1); };
     const b = el("button", soft(kit.lanes[l]), { onclick: (e) => { if (!e.detail) pick(); } }); chips.push(b); $("lanes").append(b);
     hand(b, { down: (f) => { f.timer = setTimeout(() => { if (f.far < 14 && !L_.finding) { f.alone = true; if (l !== st[S.PICKED]) order(DO.PICK, l); solo(l, st[S.ALONE] !== l + 1); } }, 420); }, up: (f, lost) => { if (!f.alone && !lost && f.far < 14) pick(); } });
   }
@@ -404,7 +406,7 @@ function build() {
     hand(b, { down: (f) => { if (L_.found(KEYS, GROUP[k])) { f.no = true; return; } key(k, 1); say(soft(kit.holdSays[k]), 1500, true); }, up: (f) => { if (!f.no && ![...fingers.values()].some((o) => o.on === b)) key(k, 0); } });
     b.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); downKeys.set(e.key.toLowerCase(), k); key(k, 1); } };   // (let go below, wherever the focus is by then)
   }
-  L_ = looper({ $, el, put, pressed, soft, hand, dial, send, act, says: (t, ms) => say(t, ms, true), done: (v = true) => { byLoops = v; }, play: () => { if (![NOO, PER].includes(mode())) order(DO.EVENT, EV.GEN + PER); },
+  L_ = looper({ presets, $, el, put, pressed, soft, hand, dial, send, act, says: (t, ms) => say(t, ms, true), done: (v = true) => { byLoops = v; }, play: () => { if (![NOO, PER].includes(mode())) order(DO.EVENT, EV.GEN + PER); },
     kit: { size: (k) => own.ex.pg_size(k), holds: kit.holds, lanes: [...kit.lanes, "ROOM", "KEYS"], big: (f) => kit.dials[f], field: (f) => fields[f]?.[0] ?? "" } });
   $("per").append(L_.strip());
   for (let k = 0; k < 4; k++) $("takes").append(el("button", "", { onclick: () => take((coming() & ~3) + k) }));
@@ -426,7 +428,7 @@ hand($("title"), { up: (f, lost) => { const d = f.x - f.x0; if (lost) return; if
 $("title").onclick = (e) => { if (!e.detail) openSheet("scenes"); };
 
 /* NOODLE: one part of one sound, its presets, its values */
-const flip = (by, kind = 0) => { if (section === TRAIN) { if (kind) tapped(st[S.PICKED]); else { const { v, hi } = fieldOf(NAME); order(DO.FIELD, NAME, (v + by + hi + 1) % (hi + 1)); } return; } act("ph_wheel", section, kind, by); };
+const flip = (by, kind = 0) => { if (section === TRAIN) { if (kind) tapped(st[S.PICKED]); else { const { v, hi } = fieldOf(NAME); order(DO.FIELD, NAME, (v + by + hi + 1) % (hi + 1)); } return; } into(); act("ph_wheel", section, kind, by); };
 $("prev").onclick = () => flip(-1); $("next").onclick = () => flip(1);
 $("kind").onclick = () => flip(1, 1);
 $("throw").onclick = () => { order(DO.THROW); say("Another of its kind, bent a little. Undo brings it back"); };
@@ -946,6 +948,7 @@ async function begins() {
         if (d.over) { arrived(d.before); return; }
         if ("set" in d) keepLoops(d);
         L_.took(d); if (!d.st) return;
+        if (st && fingers.size) for (let l = 0; l < 6; l++) if (st[S.MUTE] >> l & 1 && !(d.st[S.MUTE] >> l & 1) && st[S.PICKED] === l && !st[S.ALONE] && [NOO, PER].includes(mode())) say(`${soft(kit.lanes[l])} is back on. Undo: off again`, 2000, true);
         st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.board) says = d.board;
         loose();
         if (d.store && !moving) { kept.store = b64(d.store); clean = false; keep(); }

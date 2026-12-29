@@ -9,8 +9,10 @@ randomly; noodle dials and held keys too; "full screen/maximized loop view"; "sh
 | On the page | What |
 | --- | --- |
 | Rec | goes round and round. A dial not used yet gets a layer; one that has one is played over only while it is touched |
+| ‹ a preset › with Rec lit | put into the loop at that moment, with every value of that part of the sound. It holds until the next one; the last holds over the loop's end. In the open loop all of them are one row: tap it to delete one, or to choose how they change over: cut, glide over a beat, over a bar, or all the way to the next. What has no way between two values (another kind of voice, an LFO's shape) switches |
+| A choice (LFO's Shape, Moves) with Rec lit | stays where it was put; only sweeps go round |
 | The numbers | eight loops. Tap: that one next, on the bar |
-| bars, speed | 1 to 16 bars; 1/4, 1/2, 1 or 2 times. Held keys stay as short as they were played, whatever the speed |
+| bars, speed | 1 to 16 bars; 1/4, 1/2, 1 or 2 times, for this loop or all eight at once (All 8). Held keys stay as short as they were played, whatever the speed |
 | Next, Under, Once | takes turns; goes on under the others; comes when its number is tapped, or every so many turns, and leaves |
 | Stay, In order, Wander | what the Next loops do after 1, 2, 4 or 8 rounds |
 | Mutate | how far each move strays, always from what was made. Keep: this variation is the original now |
@@ -19,7 +21,7 @@ randomly; noodle dials and held keys too; "full screen/maximized loop view"; "sh
 | Find | then touch a dial, a key or a sound: its row |
 | Open | a row for each thing that moves. Swipe left or ×: gone. Tap: large, to draw, wipe, turn down or upside down, shift, smooth, lock, switch off, lift out |
 
-A hand always wins over a loop; let go, and the loop has it again. A loop stays with the scene it was made in. It is all kept in the browser.
+A dial turned on a sound that is off brings the sound back; a loop never does. A hand always wins over a loop; let go, and the loop has it again. A loop stays with the scene it was made in. It is all kept in the browser.
 Undo goes back 16 steps. When a sound is swapped its dial's move goes to the dial that matches, or sleeps until the sound is back.
 
 `hands.h` (in `sketches/tenement`) is the looper: 32 points a bar, no malloc, no libm, the same for any block size. `page.c` is the page's way in, `worklet.js`
@@ -38,6 +40,7 @@ The same looper with smaller tables (the pages are built with `-DTN_ROOMY`), in 
 | things recorded, in all loops together | 72 | 40 |
 | bars of movement | 512 | 192 |
 | held presses | 192 | 96 |
+| presets in loops | 96 | 40 |
 | what Catch last remembers | 1024 movements | 384 |
 | Undo | 16 steps, the page's own | one, there and back (in the pool) |
 
@@ -50,7 +53,8 @@ The same looper with smaller tables (the pages are built with `-DTN_ROOMY`), in 
 | SEQ, just after turning a dial that goes round | its own line, in any mode |
 | GLO, and again | all of them wait, or go round |
 
-On THE LOOP, SELECT walks down the lines; the first place is the loop itself.
+On THE LOOP, SELECT walks down the lines; the first place is the loop itself. A preset picked while REC is lit is a line too: there knob 1 is GLIDE (CUT, 1 BEAT, 1 BAR, ALL) for every preset in the loop, and white 16 deletes that one.
+A dial turned on a sound that is off brings it back.
 
 | | the loop itself | a line |
 | --- | --- | --- |
@@ -58,7 +62,7 @@ On THE LOOP, SELECT walks down the lines; the first place is the loop itself.
 | white 1 to 8 | the loops. A ONCE loop's key, when it is open: it comes on the next bar | the same |
 | white 9, 10, 11 | goes round, UNDER, ONCE | the same |
 | white 12 | KEEP: this variation is the original now | it rests, or moves again |
-| white 13, 14, 15 | speed 1/4, 1/2, 1 | the same |
+| white 13, 14, 15 | speed 1/4, 1/2, 1. The same key again: all eight loops | the same |
 | white 16 | empty the loop | delete the line |
 | ARP | | lift it out, into a loop of its own that comes ONCE |
 

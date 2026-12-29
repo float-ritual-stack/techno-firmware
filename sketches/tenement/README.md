@@ -132,7 +132,7 @@ For leaving it on. In GENERATIVE and COFFEE TABLE, the two modes that go on by t
 | KEEP | SAVE | KEEP | what you hear, walks and all, goes in the place of the take |
 
 **Your loops go on.** What your hands did goes round in every mode, so GENERATIVE can change the sounds under a slow loop. A loop moves a dial from
-where it stands, so the dial can still wander under it; a hand on it has it for as long as it turns. FM-1: GLO, and GLO again, makes them all wait; again, and they go round. Phone: "Loops on" at the top, there
+where it stands, so the dial can still wander under it; a hand on it has it for as long as it turns. A preset picked while REC is lit stays in the loop at that place, cut or gliding to the next. FM-1: GLO, and GLO again, makes them all wait; again, and they go round. Phone: "Loops on" at the top, there
 while you have any. All of the looper, and what each button does to it: [pocket/hands/README.md](../../pocket/hands/README.md).
 
 In NOODLE and PERFORMANCE REC and OCT are the looper's, UNDO and the take as it came. Nothing of this is saved but KEEP. Left alone it changes no sample.

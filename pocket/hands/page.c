@@ -32,10 +32,41 @@ static const char *const LANE[KL_N + 2] = { "KICK", "LOW", "DUST", "VOICE", "MET
 static const char *const FLABEL[F_N - K_PROPS] = { "ATTACK", "HOLD", "FADE", "LEFT", "RATE", "DEPTH", "SHAPE", "MOVES", "LEVEL", "START", "LOOP", "THIN", "NEAR", "LATE", "NAME", "STUCK", "HABIT" };
 static const char *const RATE[TN_RATES] = { "1/16", "1/8", "3/16", "1 BEAT", "3/8", "HALF", "1 BAR", "2 BARS", "4 BARS", "8 BARS", "26 BARS", "34 BARS", "40 BARS", "56 BARS" };
 static const char *const SHAPE[SH_N] = { "SINE", "FALLS", "RISES", "STEPS", "WANDERS", "SQUARE", "FLOODS" };
-static const tn_sound *mine(void) { return &c.hand.s[c.picked]; }
+static const tn_sound *mine(void) { return tn_mine(&c, c.picked); }
 static int voice(int lane) { return K_CUT[tn_heard(&c, lane)->cut].voice; }
 #define LOOPS_CORE c
 #include "loops.h"
+
+static const char *preset_of(int part, const tn_sound *s)   /* what a sound has for its voice (0), its envelope, its LFO, its pattern */
+{
+    const int i = part == SG_VOICE ? tn_preset_is(&c, s) : part == SG_ENV ? tn_env_is(s) : part == SG_LFO ? tn_lfo_is(s) : s->phrase;
+    return i < 0 ? "BENT BY HAND" : part == SG_ENV ? TN_ENV[i].name : part == SG_LFO ? TN_LFO[i].name : part == SG_PHRASE ? K_PHRASE[i].name : i >= 200 ? TN_BEND[i - 200].name : K_CUT[i].name;
+}
+static int kinds(int k, int by) { do k = (k + by + KV_N) % KV_N; while ((c.picked == KL_FLOOR) != (k == KV_KICK)); return k; }   /* the kick's place is for kicks, and only for them */
+void OUT(pg_wheel)(int part, int by)     /* the next preset of the sound in hand; past the last of its kind of voice, the next kind */
+{
+    tn_sound s;
+    uint8_t all[TN_MANY];
+    int i, at, n;
+    by = by < 0 ? -1 : 1;
+    hd_named(&c, c.picked, 0, &s);
+    if (part == SG_ENV || part == SG_LFO) {
+        n = part == SG_ENV ? TN_ENVS : TN_LFOS;
+        i = part == SG_ENV ? tn_env_is(&s) : tn_lfo_is(&s);
+        tn_do(&c, part == SG_ENV ? O_ENV : O_LFO, i < 0 ? 0 : (i + by + n) % n, 0);
+        return;
+    }
+    i = tn_preset_is(&c, &s);
+    if (i < 0) i = s.cut;
+    n = tn_presets(&c, K_CUT[s.cut].voice, all);
+    for (at = 0; at < n - 1 && all[at] != i; at++) { }
+    at += by;
+    if (at < 0 || at >= n) {
+        n = tn_presets(&c, kinds(K_CUT[s.cut].voice, by), all);
+        at = by > 0 ? 0 : n - 1;
+    }
+    tn_do(&c, O_CUT, all[at], 0);
+}
 
 float *OUT(pg_init)(uint32_t seed) { sk_init(&c, seed, mem); return lr; }
 void OUT(pg_render)(uint32_t n) { sk_render(&c, lr, n > 128u ? 128u : n); }
@@ -74,6 +105,8 @@ const char *OUT(pg_text)(int kind, int a, int b)
         default: put_s(put_n(t, b, 0), "%"); return text;
         }
         break;
+    case 9: { tn_sound own; hd_named(&c, c.picked, 1, &own); s = preset_of(a, &own); break; }   /* the preset of the sound in hand, a part of it */
+    case 10: { tn_sound own; a = within(a, 0, HD_SIGNS - 1); hd_sign_is(&c, a, &own); s = preset_of(c.hands.s.sign[a].part & 3, &own); break; }   /* and of one in a loop */
     default: break;
     }
     put_s(t, s ? s : "");

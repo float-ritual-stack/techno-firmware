@@ -19,6 +19,12 @@ static void start(sk_core *c, float *m, int take) { memset(m, 0, sizeof ma); sk_
 static int pages(const sk_core *c) { int i, n = 0; for (i = 0; i < HD_PAGES; i++) n += c->hands.used[i]; return n; }
 static int layers(const sk_core *c, int loop) { int i, n = 0; for (i = 0; i < HD_LAYERS; i++) n += c->hands.s.layer[i].on && c->hands.s.layer[i].loop == loop; return n; }
 static float kat(const sk_core *c, int l) { int all = hd_period(c, l), r = (int)(2u * (c->b.step - 1u - c->hands.play[l].begun)) % all; return (float)(r < 0 ? r + all : r) + 2.0f * c->hands.in; }
+static int signs(const sk_core *c, int loop) { int i, n = 0; for (i = 0; i < HD_SIGNS; i++) n += c->hands.s.sign[i].on == loop + 1; return n; }
+static const tn_sound *called(const sk_core *c) { static tn_sound t; hd_named(c, c->picked, 0, &t); return &t; }
+static int env_is(const sk_core *c) { return tn_env_is(called(c)); }
+static int lfo_is(const sk_core *c) { return tn_lfo_is(called(c)); }
+static int cut_is(const sk_core *c) { return tn_preset_is(c, called(c)); }
+static void upto(sk_core *c, float at) { while (c->hands.play[c->hands.s.cur].at >= at) on(c, 64); while (c->hands.play[c->hands.s.cur].at < at) on(c, 64); }   /* to that point of the open loop, the next time */
 static int taps(const sk_core *c, int loop) { int i, n = 0; for (i = 0; i < HD_TAPS; i++) n += c->hands.s.tap[i].layer && c->hands.s.layer[c->hands.s.tap[i].layer - 1].loop == loop; return n; }
 static float near(float x, float y) { return x > y ? x - y : y - x; }
 
@@ -139,15 +145,70 @@ int main(int argc, char **argv)     /* 1: all but the long mix at the end; 2: on
     start(&b, mb, 8); { hd_set *s = hd_kept(&a); memcpy(&b.hands.s, s, sizeof *s); OK(hd_back(&b, 1) == 1 && layers(&b, 0) == 2 && pages(&b) == pages(&a) && b.hand.name == a.hand.name, "kept"); bars(&b, 5);
       for (i = 0; i < (int)sizeof b.hands.s; i++) ((uint8_t *)&b.hands.s)[i] = (uint8_t)(i * 2654435761u >> 13); b.hands.s.magic = HD_MAGIC; hd_back(&b, 1); bars(&b, 4); b.hands.s.magic = 1; hd_back(&b, 1); OK(!layers(&b, 0), "nonsense"); bars(&b, 1); }
 
-    /* a preset flipped, and what the LFO moves, while REC is lit: from there to the loop's end, and the dials themselves stay. Without REC, CATCH HANDS has them */
+    /* a preset flipped, and what the LFO moves, while REC is lit: they stay where they were put, round after round, and make no row; a way beside them goes round. A choice this loop has already is written into it */
     start(&a, ma, 0); hd_bars(&a, 2); hd_set_to(&a, HS_REC, 1); tn_do(&a, O_PICK, KL_VOICE, 0); while (kat(&a, 0) < 30.0f || kat(&a, 0) > 34.0f) on(&a, 64);
-    { tn_sound was = a.hand.s[KL_VOICE], own; int n = tn_tos(K_CUT[was.cut].voice), to = (tn_field(&was, F_TO) + 1) % n, ok;
-      tn_do(&a, O_LFO, 3, 0); tn_do(&a, O_FIELD, F_TO, to); tn_do(&a, O_ENV, 5, 0); bars(&a, 0.5f); hd_heard(&a, KL_VOICE, &own);
-      ok = own.lfo.rate == TN_LFO[3].rate && own.lfo.depth == TN_LFO[3].depth && own.lfo.shape == TN_LFO[3].shape && tn_field(&own, F_TO) == to && own.env.attack - TN_ENV[5].e.attack < 9;
-      OK(ok, "a flip: rate %d %d depth %d %d shape %d %d to %d %d", own.lfo.rate, TN_LFO[3].rate, own.lfo.depth, TN_LFO[3].depth, own.lfo.shape, TN_LFO[3].shape, tn_field(&own, F_TO), to);
-      OK(!memcmp(&was.lfo, &a.hand.s[KL_VOICE].lfo, sizeof was.lfo) && layers(&a, 0) >= 4, "a flip moved the dial itself, or made %d rows", layers(&a, 0));
-      hd_set_to(&a, HS_REC, 0); while (kat(&a, 0) < 8.0f || kat(&a, 0) > 24.0f) on(&a, 64); hd_heard(&a, KL_VOICE, &own); OK(own.lfo.rate == was.lfo.rate && own.lfo.shape == was.lfo.shape, "the next round begins as it was: %d %d", own.lfo.rate, was.lfo.rate); }
-    start(&a, ma, 0); tn_do(&a, O_PICK, KL_VOICE, 0); bars(&a, 1); { tn_lfo was = a.hand.s[KL_VOICE].lfo; tn_do(&a, O_LFO, 3, 0); bars(&a, 1); i = hd_grab(&a, 4); OK(i >= 0 && layers(&a, i) >= 1 && a.hand.s[KL_VOICE].lfo.rate == was.rate, "a flip caught: loop %d", i); }
+    { tn_sound was = a.hand.s[KL_VOICE], own; int n = tn_tos(K_CUT[was.cut].voice), to = (tn_field(&was, F_TO) + 1) % n;
+      tn_do(&a, O_LFO, 3, 0); tn_do(&a, O_FIELD, F_TO, to); tn_do(&a, O_ENV, 5, 0);
+      hd_touch(&a, 3, KL_VOICE, F_SHAPE); hd_move(&a, 3, (float)((TN_LFO[3].shape + 1) % 5)); bars(&a, 0.25f); hd_lift_off(&a, 3);
+      OK(!layers(&a, 0), "a choice made %d rows", layers(&a, 0));
+      hd_touch(&a, 1, KL_VOICE, F_LEVEL); for (i = 0; i < 8; i++) { hd_move(&a, 1, 40.0f + 5.0f * (float)i); on(&a, six(&a)); } hd_lift_off(&a, 1);
+      OK(layers(&a, 0) == 1 && a.hand.s[KL_VOICE].level == was.level, "a way: %d rows, the dial at %d, was %d", layers(&a, 0), a.hand.s[KL_VOICE].level, was.level);
+      bars(&a, 5); hd_heard(&a, KL_VOICE, &own);
+      OK(own.lfo.rate == TN_LFO[3].rate && own.lfo.shape == (TN_LFO[3].shape + 1) % 5 && tn_field(&own, F_TO) == to && own.env.attack == TN_ENV[5].e.attack, "rounds later: rate %d %d, shape %d, to %d %d", own.lfo.rate, TN_LFO[3].rate, own.lfo.shape, tn_field(&own, F_TO), to);
+      hd_set_to(&a, HS_REC, 0); }
+    start(&a, ma, 0); tn_do(&a, O_PICK, KL_VOICE, 0); bars(&a, 1);
+    { int was = tn_field(&a.hand.s[KL_VOICE], F_TO), n = tn_tos(K_CUT[a.hand.s[KL_VOICE].cut].voice), q; tn_do(&a, O_FIELD, F_TO, (was + 1) % n); bars(&a, 0.5f); tn_do(&a, O_FIELD, F_TO, (was + 2) % n); bars(&a, 0.5f); i = hd_grab(&a, 2);
+      OK(i >= 0 && layers(&a, i) == 1 && tn_field(&a.hand.s[KL_VOICE], F_TO) == was, "choices caught: loop %d", i);
+      hd_set_to(&a, HS_REC, 1); bars(&a, 0.5f); tn_do(&a, O_FIELD, F_TO, (was + 1) % n); q = tn_field(&a.hand.s[KL_VOICE], F_TO); OK(layers(&a, i) == 1 && q == was, "into the row that is there: %d, was %d", q, was); }
+    /* a sound that is off: a hand on one of its dials has it back, a loop does not; and a step back has it off */
+    start(&a, ma, 0); a.hands.undo = &before; hd_set_to(&a, HS_REC, 1); hd_touch(&a, 1, KL_DUST, F_LEVEL); for (i = 0; i < 8; i++) { hd_move(&a, 1, 40.0f + 5.0f * (float)i); on(&a, six(&a)); } hd_lift_off(&a, 1); hd_set_to(&a, HS_REC, 0);
+    tn_do(&a, O_MUTE, KL_DUST, 0); if (!(a.mute >> KL_DUST & 1)) tn_do(&a, O_MUTE, KL_DUST, 0);
+    bars(&a, 9); OK(a.mute >> KL_DUST & 1, "a loop switched a sound on");
+    { int v = a.hand.s[KL_DUST].level; hd_touch(&a, 1, KL_DUST, F_V0); on(&a, 512); OK(a.mute >> KL_DUST & 1, "a finger that has not moved"); hd_move(&a, 1, (float)(tn_field(&a.hand.s[KL_DUST], F_V0) + 3)); on(&a, 512); hd_lift_off(&a, 1);
+      OK(!(a.mute >> KL_DUST & 1) && a.d[KL_DUST].on, "a hand on its dial left it off");
+      hd_ask(&a, HO_BACK, 1); OK(a.mute >> KL_DUST & 1 && a.hand.s[KL_DUST].level == v, "a step back left it on"); hd_ask(&a, HO_BACK, -1); OK(!(a.mute >> KL_DUST & 1), "ahead again");
+      tn_do(&a, O_MUTE, KL_DUST, 0); tn_do(&a, O_DIAL, P_LEVEL + KL_DUST, 50); OK(!(a.mute >> KL_DUST & 1), "its level left it off"); tn_do(&a, O_UNDO, 0, 0); OK(a.mute >> KL_DUST & 1, "UNDO left it on"); }
+    a.hands.undo = 0;
+    hd_set_to(&a, HS_SPEEDS, 0); for (i = j = 0; i < HD_LOOPS; i++) j += a.hands.s.loop[i].speed != 0; OK(!j, "%d loops at another speed", j);
+    start(&a, ma, 0); tn_do(&a, O_PICK, KL_VOICE, 0); bars(&a, 1); { tn_do(&a, O_LFO, 3, 0); bars(&a, 1); i = hd_grab(&a, 4); OK(i >= 0 && signs(&a, i) == 1, "a preset caught: loop %d, %d of them", i, i < 0 ? 0 : signs(&a, i)); bars(&a, 6); OK(lfo_is(&a) == 3, "caught, and it is called %d", lfo_is(&a)); }
+
+    /* presets while REC is lit. One: every value of it, exactly, and it stays so, over the loop's end too. Two: turn and turn about, each from where it was pressed */
+    start(&a, ma, 0); a.hands.undo = &before; hd_bars(&a, 2); tn_do(&a, O_PICK, KL_VOICE, 0); hd_set_to(&a, HS_REC, 1);
+    { tn_sound was = a.hand.s[KL_VOICE], t; int c0 = -1, c1 = -1, far = -1; float x;
+      for (k = 0; k < K_CUTS; k++) { if (K_CUT[k].lane != KL_VOICE) continue; if (K_CUT[k].voice != K_CUT[was.cut].voice) { far = k; continue; } if (c0 < 0) c0 = k; else if (c1 < 0) c1 = k; }
+      upto(&a, 8.0f); tn_do(&a, O_ENV, 5, 0); OK(signs(&a, 0) == 1 && !layers(&a, 0), "one press: %d presets, %d rows", signs(&a, 0), layers(&a, 0)); OK(!memcmp(&a.hand.s[KL_VOICE], &was, sizeof was), "the sound itself was changed");
+      for (i = 0; i < 12; i++) { bars(&a, 0.5f); OK(env_is(&a) == 5, "half bar %d: it is called %d", i, env_is(&a)); }
+      upto(&a, 40.0f); tn_do(&a, O_ENV, 2, 0); hd_set_to(&a, HS_REC, 0); OK(signs(&a, 0) == 2, "two: %d", signs(&a, 0));
+      for (i = 0; i < 3; i++) { upto(&a, 20.0f); OK(env_is(&a) == 5, "round %d, the first: %d", i, env_is(&a)); upto(&a, 50.0f); OK(env_is(&a) == 2, "round %d, the second: %d", i, env_is(&a)); upto(&a, 4.0f); OK(env_is(&a) == 2, "round %d, over the end: %d", i, env_is(&a)); }
+      /* on the way from one to the other */
+      hd_ask(&a, HO_PICK, 0); hd_set_to(&a, HS_SLIDE, SL_BAR); { float u = (float)TN_ENV[5].e.fade, v = (float)TN_ENV[2].e.fade, lo = u < v ? u : v, hi = u < v ? v : u, m, n;
+        upto(&a, 41.0f); m = (float)tn_mine(&a, KL_VOICE)->env.fade; OK(near(m, u) < 0.2f * (hi - lo), "a bar's way, begun: %f of %f..%f", m, u, v);
+        upto(&a, 56.0f); n = (float)tn_mine(&a, KL_VOICE)->env.fade; OK(n > lo && n < hi, "halfway: %f of %f..%f", n, u, v); OK(env_is(&a) == 2, "on its way it is called %d", env_is(&a));
+        upto(&a, 7.5f); OK(near((float)tn_mine(&a, KL_VOICE)->env.fade, v) < 25.0f, "a bar later it is there: %f, %d", v, tn_mine(&a, KL_VOICE)->env.fade);
+        hd_set_to(&a, HS_SLIDE, SL_BEAT); upto(&a, 50.0f); OK((float)tn_mine(&a, KL_VOICE)->env.fade == v, "a beat later it is there");
+        hd_set_to(&a, HS_SLIDE, SL_ALL); upto(&a, 9.0f); OK(near((float)tn_mine(&a, KL_VOICE)->env.fade, u) < 0.2f * (hi - lo), "all the way: at its first it is the first"); upto(&a, 24.0f); m = (float)tn_mine(&a, KL_VOICE)->env.fade; OK(m > lo && m < hi, "and between them between them: %f", m); upto(&a, 39.0f); OK(near((float)tn_mine(&a, KL_VOICE)->env.fade, v) < 0.2f * (hi - lo), "it gets there as the second comes");
+        hd_set_to(&a, HS_SLIDE, SL_CUT); upto(&a, 38.0f); OK((float)tn_mine(&a, KL_VOICE)->env.fade == u, "cut: it waits"); }
+      /* a hand after it: on top until the next one. REC: into the preset, for good */
+      upto(&a, 44.0f); hd_touch(&a, 1, KL_VOICE, F_ATTACK); hd_move(&a, 1, (float)TN_ENV[2].e.attack + 90.0f); on(&a, 1024); hd_lift_off(&a, 1); on(&a, 1024); OK(env_is(&a) == -1, "a hand moved it, and it is still called %d", env_is(&a)); upto(&a, 20.0f); OK(env_is(&a) == 5, "the next one: %d", env_is(&a)); upto(&a, 44.0f); OK(env_is(&a) == 2, "and it, again: %d", env_is(&a));
+      hd_set_to(&a, HS_REC, 1); tn_do(&a, O_FIELD, F_FLOOR, 77); hd_set_to(&a, HS_REC, 0); upto(&a, 20.0f); upto(&a, 44.0f); hd_heard(&a, KL_VOICE, &t); OK(t.env.floor == 77 || layers(&a, 0), "a hand in REC is not kept: %d", t.env.floor);
+      /* taken out one by one, back, ahead */
+      i = signs(&a, 0); for (k = 0; k < HD_SIGNS && !a.hands.s.sign[k].on; k++) { }
+      hd_ask(&a, HO_SIGN, k); OK(signs(&a, 0) == i - 1, "one out: %d", signs(&a, 0)); hd_ask(&a, HO_BACK, 1); OK(signs(&a, 0) == i, "back: %d", signs(&a, 0)); hd_ask(&a, HO_BACK, -1); OK(signs(&a, 0) == i - 1, "ahead: %d", signs(&a, 0)); hd_ask(&a, HO_BACK, 1);
+      /* a copy, a longer loop, an empty one */
+      i = hd_copy(&a); OK(i > 0 && signs(&a, i) == signs(&a, 0) && signs(&a, 0) == 2, "a copy: loop %d", i); hd_pick(&a, 0); hd_bars(&a, 4); OK(signs(&a, 0) == 4, "twice as long: %d", signs(&a, 0)); upto(&a, 2.0f); upto(&a, 74.0f); OK(env_is(&a) == 5, "its second half: %d", env_is(&a));
+      { static hd_set kept; memcpy(&kept, &a.hands.s, sizeof kept); start(&b, mb, 0); memcpy(&b.hands.s, &kept, sizeof kept); hd_back(&b, 1); OK(signs(&b, 0) == 4, "kept and read again: %d", signs(&b, 0)); bars(&b, 3); kept.sign[0].on = 200; kept.sign[1].lane = 99; kept.sign[2].at = -5; kept.sign[3].cut = 9999; memcpy(&b.hands.s, &kept, sizeof kept); hd_back(&b, 1); bars(&b, 5); }
+      hd_ask(&a, HO_WIPE, -1); OK(!signs(&a, 0), "empty: %d", signs(&a, 0)); for (i = 1; i < HD_LOOPS; i++) { hd_pick(&a, i); hd_wipe(&a, -1, 0, 0); } bars(&a, 9); OK(!a.hands.wears[KL_VOICE] && a.hand.s[KL_VOICE].env.fade == was.env.fade, "nothing left of them, and the sound isn't as it was");
+      /* voices, the LFO, a pattern; another kind of voice is a cut whatever the way */
+      if (c0 >= 0 && far >= 0) { hd_pick(&a, 0); hd_bars(&a, 2); hd_set_to(&a, HS_SLIDE, SL_ALL); hd_set_to(&a, HS_REC, 1); upto(&a, 8.0f); tn_do(&a, O_CUT, c0, 0); upto(&a, 40.0f); tn_do(&a, O_CUT, far, 0); tn_do(&a, O_LFO, 3, 0); hd_set_to(&a, HS_REC, 0); OK(signs(&a, 0) == 3, "voices: %d", signs(&a, 0));
+        for (i = 0; i < 2; i++) { upto(&a, 30.0f); OK(tn_mine(&a, KL_VOICE)->cut == c0 && cut_is(&a) == c0, "a voice: %d, called %d", c0, cut_is(&a)); upto(&a, 60.0f); OK(tn_mine(&a, KL_VOICE)->cut == far && cut_is(&a) == far && lfo_is(&a) == 3, "another kind: %d, called %d", far, cut_is(&a)); } }
+      if (c1 >= 0) { hd_wipe(&a, -1, 0, 0); hd_set_to(&a, HS_REC, 1); upto(&a, 8.0f); tn_do(&a, O_CUT, c0, 0); upto(&a, 40.0f); tn_do(&a, O_CUT, c1, 0); hd_set_to(&a, HS_REC, 0); for (x = 0, k = -1, i = 0; i < K_PROPS; i++) if (near(K_CUT[c0].v[i], K_CUT[c1].v[i]) > x) x = near(K_CUT[c0].v[i], K_CUT[c1].v[i]), k = i; upto(&a, 24.0f); i = tn_mine(&a, KL_VOICE)->v[k]; OK(i != K_CUT[c0].v[k] && i != K_CUT[c1].v[k], "one kind, all the way, halfway: %d of %d..%d", i, K_CUT[c0].v[k], K_CUT[c1].v[k]); }
+      /* the loops wait: the sound is as it was; and a row rides on top of a preset */
+      hd_set_to(&a, HS_WAIT, 1); bars(&a, 1); OK(!memcmp(tn_mine(&a, KL_VOICE), &a.hand.s[KL_VOICE], sizeof was), "they wait, and it still wears one"); hd_set_to(&a, HS_WAIT, 0); bars(&a, 1);
+      hd_wipe(&a, -1, 0, 0); hd_set_to(&a, HS_SLIDE, SL_CUT); hd_set_to(&a, HS_REC, 1); upto(&a, 2.0f); tn_do(&a, O_ENV, 5, 0); upto(&a, 20.0f); hd_touch(&a, 1, KL_VOICE, F_FADE); for (i = 0; i < 8; i++) { hd_move(&a, 1, 300.0f + 90.0f * (float)i); on(&a, six(&a)); } hd_lift_off(&a, 1); hd_set_to(&a, HS_REC, 0); OK(layers(&a, 0) == 1 && signs(&a, 0) == 1, "a row on a preset: %d, %d", layers(&a, 0), signs(&a, 0));
+      upto(&a, 10.0f); hd_heard(&a, KL_VOICE, &t); i = t.env.fade; upto(&a, 34.0f); hd_heard(&a, KL_VOICE, &t); OK(t.env.fade != i, "the row does nothing on it: %d", i); }
+    a.hands.undo = 0;
+    /* no room for another: it says so */
+    start(&a, ma, 0); hd_bars(&a, 16); hd_set_to(&a, HS_REC, 1); for (i = 0; i < 6 * HD_SIGNS / 5 && !a.hands.full; i++) { tn_do(&a, O_PICK, i % 6, 0); tn_do(&a, O_ENV, i % 5, 0); tn_do(&a, O_LFO, i % 5, 0); on(&a, 3 * six(&a)); } OK(a.hands.full && signs(&a, 0) == HD_SIGNS, "full of presets: %d", signs(&a, 0));
 
     /* full: it says so and stays whole */
     start(&a, ma, 0); for (k = 0; k < HD_LOOPS; k++) { hd_pick(&a, k); if (k) { to_bar(&a); on(&a, 256); } hd_bars(&a, 16); hd_set_to(&a, HS_REC, 1); for (i = 0; i < 12; i++) { hd_touch(&a, 1, i % 6, i < 6 ? F_LEVEL : F_TRIM); hd_move(&a, 1, 40.0f + (float)i); on(&a, six(&a)); hd_lift_off(&a, 1); } hd_set_to(&a, HS_REC, 0); }
