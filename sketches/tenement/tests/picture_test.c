@@ -647,6 +647,53 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
         least = go(700);
         check(most > 0.05f && least < 0.003f, "REACT in SWEATBOX: with the kick out the pipes settle");
     }
+    {                                    /* TWO MINDS: over to the thinner state, home, over to the fuller one, home; and SWEATBOX's pipes with it */
+        int bar = (int)(P_SR * 240.0f / 124.0f / (float)TN_CTL), side[2] = { 0, 0 }, homes = 0, was_home = 1, in[2] = { 0, 0 }, held = 1, l;
+        float jump = 0.0f, last = 0.0f, x, shook = 0.0f, home_shook = 1.0f;
+        fresh();
+        tn_do(&c, O_EVENT, EV_TAB, 0);
+        tn_do(&c, O_TAKE, 8, 0);
+        go(2 * bar);
+        c.b.bpm = (float)c.hand.bpm;
+        tn_do(&c, O_DIAL, P_LINGER, 0);
+        tn_do(&c, O_DIAL, P_MINDS, 100);
+        was = c.hand;
+        for (i = 0; i < 90 * bar; i++) {
+            go(1);
+            x = tn_turned(&c);
+            jump = fabsf(x - last) > jump ? fabsf(x - last) : jump;
+            last = x;
+            if (x < -0.99f) side[0] = 1;
+            if (x > 0.99f && side[0]) side[1] = 1;
+            homes += x == 0.0f && !was_home;
+            was_home = x == 0.0f;
+            shook = c.shiver > shook ? c.shiver : shook;
+            home_shook = homes && x == 0.0f && c.shiver < home_shook ? c.shiver : home_shook;
+            for (l = 0; l < KL_N && fabsf(x) > 0.99f; l++) in[x > 0.0f] |= c.d[l].dial > 0 ? 1 << l : c.d[l].dial < 0 ? 64 << l : 0;
+        }
+        check(side[0] && side[1] && homes >= 2 && jump < 0.01f, "TWO MINDS: to the thinner state, home, to the fuller one, home, and never a jump");
+        check(shook > 0.9f && home_shook == 0.0f, "in SWEATBOX the pipes shake over there, and rest at home");
+        check(!in[0] && in[1] && in[1] < 64 && !memcmp(&was.s, &c.hand.s, sizeof was.s) && !c.p[P_REACT] && was.waits == c.hand.waits, "the fuller one has one more sound, the thinner one keeps its low and its hats, and neither the take nor REACT is touched");
+        while (fabsf(tn_turned(&c)) < 0.3f || fabsf(tn_turned(&c)) > 0.6f) go(1);
+        tn_do(&c, O_STAY, 1, 0);
+        x = tn_turned(&c);
+        for (i = 0; i < 60 * bar; i++) { go(1); held &= tn_turned(&c) == x; }
+        check(held, "STAY holds it halfway");
+        tn_do(&c, O_STAY, 0, 0);
+        while (tn_turned(&c) > -0.99f) go(1);
+        tn_caught(&c, &was);
+        for (l = i = 0; l < KL_N; l++) i += was.s[l].trim > c.hand.s[l].trim;
+        check(i >= 3, "KEEP keeps the thinner one as thin as it is heard");
+        tn_do(&c, O_TAKE, 9, 0);
+        go(bar);
+        x = tn_turned(&c);
+        tn_do(&c, O_BACK, 1, 0);
+        go(bar);
+        check(x == 0.0f && tn_turned(&c) < -0.99f, "another take begins at home, and BACK is back in the other state");
+        tn_do(&c, O_DIAL, P_MINDS, 0);
+        go(4);
+        check(tn_turned(&c) == 0.0f && tn_live(&c, P_REACT) == 0.0f, "turned off it is home at once");
+    }
     {                                    /* every habit, REACT and WANDER thrown about fast, in every scene: nothing breaks, nothing runs away, OCT- finds what was there */
         uint32_t r = 7u;
         for (ok = 1, s = 0; s < TN_SCENES; s++) {
@@ -660,14 +707,14 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
                 float p;
                 r = r * 1664525u + 1013904223u;
                 if (r >> 30) tn_do(&c, O_PICK, 1 + (int)(r >> 20) % 5, 0), tn_do(&c, O_FIELD, F_HABIT, (int)(r >> 16) % TN_HABITS);
-                else tn_do(&c, O_DIAL, P_REACT + (int)(r >> 20) % 3, (int)(r >> 12) % 101);
+                else tn_do(&c, O_DIAL, P_REACT + (int)(r >> 20) % 4, (int)(r >> 12) % 101);
                 p = go(8);
                 most = p > most ? p : most;
             }
             ok &= most <= 1.0f && most > 0.05f;
             printf("    %s: peak %.2f\n", tn_take_name(s * TN_TAKES), (double)most);
         }
-        check(ok && !broken, "habits, REACT, WANDER and LINGER thrown about: never over full, never broken");
+        check(ok && !broken, "habits, REACT, WANDER, LINGER and TWO MINDS thrown about: never over full, never broken");
     }
     stays();
     check(!broken, "and no sample anywhere was broken");

@@ -239,7 +239,7 @@ PH_EXPORT const float *ph_state(void)
         o[43] = core.near[i];
         o[39] = (float)core.p[P_SPACE + i];   /* SPACE, WEIGHT, DEPTH, REACT, WANDER, LINGER */
         o[44] = (float)tn_astray(&core, i);
-        o[45] = (float)(i == 0 ? core.still : i == 1 ? core.again : i == 2 ? core.went : i == 3 ? tn_can_back(&core) : 0);   /* (nobody's own: STAY, AGAIN, how far BACK, is there more) */
+        o[45] = (float)(i == 0 ? core.still : i == 1 ? core.again : i == 2 ? core.went : i == 3 ? tn_can_back(&core) : i == 4 ? core.p[P_MINDS] : tn_turned(&core));   /* (nobody's own: STAY, AGAIN, how far BACK, is there more; TWO MINDS, and where it is) */
     }
     s += ABOUT + KL_N * EACH;
     for (i = 0; i < F_N; i++) {

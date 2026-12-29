@@ -10,7 +10,6 @@
  * and no two sounds change in the same bar. */
 #ifndef TN_STRAYS_H
 #define TN_STRAYS_H
-static const uint8_t STAYS[13] = { 1, 2, 3, 5, 7, 11, 13, 17, 23, 29, 37, 43, 53 };   /* bars */
 static const uint8_t PLACES_ON[KL_N] = { 0, 0, 0, 1, 2, 1 };
 
 static void go_home(tn_stray *t) { int i; t->n = t->back = t->bars = 0; t->add = t->cut = 0; t->x = 0.0f; for (i = 0; i < 3; i++) t->go[i] = 0.0f; }

@@ -51,7 +51,7 @@ static struct {
     struct { int16_t v[K_PROPS]; uint8_t cut, spare; } own[TN_OWN];
     tn_env env[TN_OWN];
     struct { uint8_t rate, depth, shape, spare; } lfo[TN_OWN];
-    int8_t more[4];                      /* REACT, WANDER, LINGER: put at the end, so that what was kept before them is still read */
+    int8_t more[4];                      /* REACT, WANDER, LINGER, TWO MINDS: put at the end, so that what was kept before them is still read */
 } set;
 typedef char set_fits[sizeof set <= PLAT_STORE_MAX ? 1 : -1];
 static tn_take kept[KEEPS];              /* and as the core reads them */
@@ -62,7 +62,7 @@ enum { S_HOME, S_EDIT, S_ENV, S_LFO, S_SEQ, S_SEL, S_FX, S_GLO, NSECT };
 static const char *const SECT[NSECT] = { "HOME", "EDIT", "ENV", "LFO", "SEQ", "SEL", "FX", "GLO" };
 static const uint8_t SECT_BTN[NSECT] = { B_HOME, B_EDIT, B_ENV, B_LFO, B_SEQ, B_SEL, B_FX, B_GLO };
 typedef struct { uint8_t sect; const char *name; int16_t k[4]; } page_t;   /* -1: no dial */
-enum { PG_GEN, PG_TAB, PG_NOO, PG_PER, PG_VOICE, PG_VOICE2, PG_ENV, PG_LFO, PG_SEQ, PG_SEL, PG_SEL2, PG_MIX, PG_HAB, PG_FX, PG_GLO, PG_WAS, PG_KEYS, NPAGE };
+enum { PG_GEN, PG_TAB, PG_NOO, PG_PER, PG_VOICE, PG_VOICE2, PG_ENV, PG_LFO, PG_SEQ, PG_SEL, PG_SEL2, PG_MIX, PG_HAB, PG_HAB2, PG_FX, PG_GLO, PG_WAS, PG_KEYS, NPAGE };
 static const page_t PAGE[NPAGE] = {
     { S_HOME, "GENERATIVE", { P_LEAN, P_OFTEN, P_FULL, P_ROAM } },
     { S_HOME, "COFFEE TABLE", { P_BIG, P_BIG2, P_BIG3, P_BIG4 } },
@@ -77,13 +77,14 @@ static const page_t PAGE[NPAGE] = {
     { S_SEL, "HOW LOUD", { P_LEVEL + 4, P_LEVEL + 5, -1, -1 } },
     { S_SEL, "THE MIXER", { P_SPACE, P_WEIGHT, P_DEPTH, -1 } },
     { S_SEL, "HABITS", { P_WANDER, P_LINGER, P_REACT, D_FIELD + F_HABIT } },
+    { S_SEL, "HABITS", { P_MINDS, P_LINGER, -1, -1 } },
     { S_FX, "ROOM AND LID", { P_ROOM, P_ECHO, P_LID, P_RING } },
     { S_GLO, "TIME", { P_TEMPO, P_KEY, P_SWING, -1 } },
     { S_HOME, "WHERE IT HAS BEEN", { -1, -1, -1, -1 } },
     { S_HOME, "THE KEYS", { -1, -1, -1, -1 } },
 };
 static const char *const LANE[KL_N] = { "KICK", "LOW", "DUST", "VOICE", "METAL", "AIR" };
-static const char *const LABEL[P_ALL] = { 0, 0, 0, 0, "LEAN", "OFTEN", "HOW MANY", "FROM", "SPACE", "WEIGHT", "DEPTH", 0, "WANDER", "LINGER", "TEMPO", "KEY", "SWING", "ROOM", "ECHO", "LID", "RING",
+static const char *const LABEL[P_ALL] = { 0, 0, 0, 0, "LEAN", "OFTEN", "HOW MANY", "FROM", "SPACE", "WEIGHT", "DEPTH", 0, "WANDER", "LINGER", "TWO MINDS", "TEMPO", "KEY", "SWING", "ROOM", "ECHO", "LID", "RING",
                                           "KICK", "LOW", "DUST", "VOICE", "METAL", "AIR" };
 static const char *const FLABEL[F_N - K_PROPS] = { "ATTACK", "HOLD", "FADE", "LEFT", "RATE", "DEPTH", "SHAPE", "MOVES", "LEVEL", "START", "LOOP", "THIN", "NEAR", "LATE", "NAME", "STUCK", "HABIT" };
 static const char *const FSAY[F_N - K_PROPS] = {
@@ -389,7 +390,7 @@ static char *put_value(char *b, int id, int v)
             return put_s(b, FROM[within(v, 0, 2)]);
         if (id == P_OFTEN && !v)
             return put_s(b, "NEVER");
-        if ((id >= P_LEVEL || id == P_REACT || id == P_WANDER) && !v)
+        if ((id >= P_LEVEL || id == P_REACT || id == P_WANDER || id == P_MINDS) && !v)
             return put_s(b, "OFF");
         return put_unit(b, v, 0, SK_PAR[id].unit);
     }
@@ -1094,7 +1095,7 @@ static void input(void)
     if ((hit | off) >> B_SEL & 1u)
         ui.redraw = 1;
     if (off >> B_SEL & 1u && !ui.used)
-        go(ui.page == PG_SEL ? PG_SEL2 : ui.page == PG_SEL2 ? PG_MIX : ui.page == PG_MIX ? PG_HAB : ui.page == PG_HAB ? PG_WAS : ui.page == PG_WAS ? PG_KEYS : ui.page == PG_KEYS ? m : PG_SEL);
+        go(ui.page == PG_SEL ? PG_SEL2 : ui.page == PG_SEL2 ? PG_MIX : ui.page == PG_MIX ? PG_HAB : ui.page == PG_HAB ? PG_HAB2 : ui.page == PG_HAB2 ? PG_WAS : ui.page == PG_WAS ? PG_KEYS : ui.page == PG_KEYS ? m : PG_SEL);
     save_key((int)(btn >> B_SAVE & 1u));
     home_key((int)(btn >> B_HOME & 1u));
     rec_key((int)(btn >> B_REC & 1u));
@@ -1118,9 +1119,9 @@ static void input(void)
             if (!one_sound(ui.page))
                 go(PG_NOO);
         } else {                         /* this mode's screen, the levels, the room, the time, and the two to read */
-            static const uint8_t ROUND[9] = { 0, PG_SEL, PG_SEL2, PG_MIX, PG_HAB, PG_FX, PG_GLO, PG_WAS, PG_KEYS };
-            for (k = 8; k > 0 && ROUND[k] != ui.page; k--) { }
-            k = (k + by + 9) % 9;
+            static const uint8_t ROUND[10] = { 0, PG_SEL, PG_SEL2, PG_MIX, PG_HAB, PG_HAB2, PG_FX, PG_GLO, PG_WAS, PG_KEYS };
+            for (k = 9; k > 0 && ROUND[k] != ui.page; k--) { }
+            k = (k + by + 10) % 10;
             go(k ? ROUND[k] : m);
         }
     }
@@ -1198,9 +1199,9 @@ static void draw_head(void)
         cv_rect(X0, 1, x, 15, hue(m, 100));
         cv_text(X0 + 4, 1, &FONT_XS, SECT[g->sect], GROUND);
         cv_text(X0 + x + 7, 1, &FONT_XS, g->name, PALE);
-        s = ui.page == PG_VOICE ? "1/2" : ui.page == PG_VOICE2 ? "2/2" : ui.page < PG_SEL || ui.page > PG_HAB ? "" : 0;
+        s = ui.page == PG_VOICE ? "1/2" : ui.page == PG_VOICE2 ? "2/2" : ui.page < PG_SEL || ui.page > PG_HAB2 ? "" : 0;
         if (!s) {                        /* (the mixer is a third page where there is one) */
-            put_s(put_n(put_s(put_n(t, ui.page - PG_SEL + 1, 0), "/"), 4, 0), "");
+            put_s(put_n(put_s(put_n(t, ui.page - PG_SEL + 1, 0), "/"), 5, 0), "");
             s = t;
         }
         cv_text(X0 + x + 13 + text_w(&FONT_XS, g->name), 2, &FONT_T, s, SAND);
@@ -1249,7 +1250,7 @@ static void draw_line(void)              /* under the picture: what is being tur
         { "SELECT: WHICH SOUND   BLACK KEY TWICE: SOLO", "EDIT VOICE  ENV SHAPE  LFO MOVES  SEQ STEPS" }, { "", "" },
         { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: THE GENERATOR   ALGO: ITS PRESETS", "SAVE: MAKE THIS ONE OF YOURS" },
         { "PRESET: SHORT OR LONG   ALGO: WHICH", "SAVE: MAKE THIS ONE OF YOURS" }, { "PRESET: WHAT IT MOVES   ALGO: HOW", "SAVE: MAKE THIS ONE OF YOURS" },
-        { "KEYS: STEPS ON AND OFF", "PRESET: WHOSE PATTERNS   ALGO: WHICH" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: THE OTHER TWO" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: WHAT ELSE THERE IS" }, { "THE ONE YOU TURN COMES TO THE FRONT", "PLAYING BY ITSELF, IT MOVES ON, SLOWLY" }, { "ALL OFF AS IT COMES.  THE PICTURE: HOW FAR", "HABIT IS THE PICKED SOUND'S.  NOODLE PICKS" },
+        { "KEYS: STEPS ON AND OFF", "PRESET: WHOSE PATTERNS   ALGO: WHICH" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: THE OTHER TWO" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: WHAT ELSE THERE IS" }, { "THE ONE YOU TURN COMES TO THE FRONT", "PLAYING BY ITSELF, IT MOVES ON, SLOWLY" }, { "ALL OFF AS IT COMES.  THE PICTURE: HOW FAR", "HABIT IS THE PICKED SOUND'S.  NOODLE PICKS" }, { "IT DRIFTS TO THE ONE, HOME, TO THE OTHER", "LINGER: HOW LONG IT STAYS.  REC: STAY HERE" },
         { "THE KICK STAYS OUTSIDE THE LID", "" }, { "", "" }, { "", "" }, { "", "" } };
     char t[72];
     int id = ui.turned;
@@ -1267,10 +1268,10 @@ static void draw_line(void)              /* under the picture: what is being tur
             s = "THAT IS AS FAR AS IT GOES";
         else if ((id == P_SPACE || id == P_DEPTH) && !small_ones())
             s = "HEARD ONCE MORE THAN KICK AND LOW PLAYS";
-        else if ((id == P_WANDER || id == P_REACT) && !small_ones())
+        else if ((id == P_WANDER || id == P_REACT || id == P_MINDS) && !small_ones())
             s = "HEARD ONCE MORE THAN KICK AND LOW PLAYS";
-        else if (id == P_LINGER && !core.p[P_WANDER])
-            s = "NOT HEARD WHILE WANDER IS OFF";
+        else if (id == P_LINGER && !core.p[P_WANDER] && !core.p[P_MINDS])
+            s = "NOT HEARD WHILE WANDER AND TWO MINDS ARE OFF";
         else if (id == P_ROAM && !core.p[P_OFTEN])
             s = "NOT HEARD WHILE OFTEN IS NEVER";
         cv_text(X0, 0, &FONT_XS, t, PALE);
@@ -1730,6 +1731,24 @@ static void draw_loud(void)
     cv_blit(0, Y_PIC);
 }
 
+static void draw_turn(void)              /* TWO MINDS: home in the middle, its thinner state to the left, its fuller one to the right, and where it is */
+{
+    const uint16_t on = hue(tn_mode(&core), 100);
+    const float at = tn_turned(&core);
+    const int32_t far = core.p[P_MINDS], x = 120 + (int32_t)(88.0f * at + (at < 0.0f ? -0.5f : 0.5f));
+    const char *s = !far ? "OFF: IT KEEPS TO THE ONE" : core.still && !core.again ? "HELD WHERE IT IS" : core.turn.to ? core.turn.x < 1.0f ? "ON ITS WAY THERE" : "THERE FOR A WHILE" : core.turn.x > 0.0f ? "ON ITS WAY HOME" : "HOME FOR A WHILE";
+    cv_begin(240, H_PIC, GROUND);
+    cv_text(X0, 20, &FONT_T, "THINNER", at < 0.0f ? on : RIM);
+    cv_text(120 - text_w(&FONT_T, "HOME") / 2, 20, &FONT_T, "HOME", at == 0.0f ? on : RIM);
+    cv_text(232 - text_w(&FONT_T, "FULLER"), 20, &FONT_T, "FULLER", at > 0.0f ? on : RIM);
+    cv_rect(32, 50, 177, 1, RIM);
+    cv_rect(120 - 88 * far / 100, 49, 176 * far / 100 + 1, 3, SAND);   /* as far as the dial lets it go */
+    cv_rect(120, 44, 1, 13, SAND);
+    cv_rect(x - 4, 42, 9, 17, far ? on : RIM);
+    cv_text(X0, 82, &FONT_T, s, far ? PALE : SAND);
+    cv_blit(0, Y_PIC);
+}
+
 static void draw_was(void)               /* the machine's own diary: every state it has been in, and what moved it */
 {
     int i, n = core.was_n < TN_WAS ? (int)core.was_n : TN_WAS;
@@ -1897,6 +1916,7 @@ void app_frame(void)
     case PG_SEQ: draw_seq(); break;
     case PG_WAS: if (ui.redraw) draw_was(); break;
     case PG_KEYS: if (ui.redraw) draw_keys(); break;
+    case PG_HAB2: draw_turn(); break;
     default: draw_loud(); break;
     }
     if (ui.page != PG_TAB && ui.page != PG_PER && ui.page < PG_WAS) {

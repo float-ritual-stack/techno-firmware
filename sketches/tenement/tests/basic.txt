@@ -65,7 +65,7 @@ wait 500
 release HOME
 wait 100
 expect bare 0
-expect page 14
+expect page 15
 tap HOME
 wait 200
 expect page 2
@@ -275,12 +275,25 @@ wait 100
 expect page 13
 shot habits.png
 tap SEL
+wait 100
+expect page 14
+turn K1 60
+wait 100
+expect minds 60
+wait 8000
+expect ways 1
+wait 32000
+shot minds.png
+turn K1 -60
 wait 200
-expect page 16
-shot was.png
+expect minds 0
 tap SEL
 wait 200
 expect page 17
+shot was.png
+tap SEL
+wait 200
+expect page 18
 shot keys.png
 tap SEL
 wait 100
