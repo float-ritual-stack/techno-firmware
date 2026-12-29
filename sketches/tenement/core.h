@@ -1,5 +1,5 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* TENEMENT: one building, and every toy has a room in it. Eight SCENES, four TAKES in each, six sounds in a take; every sound has presets
+/* TENEMENT: one building, and every toy has a room in it. Nine SCENES, four TAKES in each, six sounds in a take; every sound has presets
  * of its own for its voice, its envelope, its LFO and its pattern. Four modes, which are states of one machine (modes.h).
  *
  * What a value is, in layers, each on top of the last:
@@ -21,7 +21,7 @@
 
 #define SK_AUD_ALONE(c, p) tn_try((c), (p))   /* the renderer's audibility check: FROM is heard at the second return, so there it is next; the mixer's own, in a scene that has one */
 #define SK_TITLE "TENEMENT"
-#define SK_ABOUT "Every toy under one roof: eight scenes, four takes each, presets on every sound, and four modes to live in them."
+#define SK_ABOUT "Every toy under one roof: nine scenes, four takes each, presets on every sound, and four modes to live in them."
 #define SK_NK 4
 #define SK_MEM_FLOATS (K_BAND_FLOATS + KB_TILE_FLOATS)
 
@@ -44,12 +44,13 @@ typedef struct {
     tn_env env;
     tn_lfo lfo;
     int16_t level, turn, loop, trim;     /* 70 is as it was made; 16ths; 16ths, 0 its own; % */
+    int16_t near, late, stuck;           /* a train (DEPARTURES): %, 100 is here; % of a 16th; 0 it moves, 1..6 on ever fewer letters */
     uint32_t add, off;                   /* steps put in and taken out by hand */
 } tn_sound;
 typedef struct { tn_sound s[KL_N]; int16_t bpm, key, swing, room, echo, lid, ring, name, big[4], waits; } tn_take;   /* name: scene * 4 + take; big: where its four dials start; waits: bits, the sounds it has and doesn't play yet */
 
 /* the fields of a sound, for tn_do(O_FIELD) and the dials */
-enum { F_V0, F_ATTACK = K_PROPS, F_HOLD, F_FADE, F_FLOOR, F_RATE, F_DEPTH, F_SHAPE, F_TO, F_LEVEL, F_TURN, F_LOOP, F_TRIM, F_N };
+enum { F_V0, F_ATTACK = K_PROPS, F_HOLD, F_FADE, F_FLOOR, F_RATE, F_DEPTH, F_SHAPE, F_TO, F_LEVEL, F_TURN, F_LOOP, F_TRIM, F_NEAR, F_LATE, F_NAME, F_STUCK, F_N };   /* F_NAME: which of the kit's names its pattern is */
 enum { TO_TONE, TO_PUSH, TO_LENGTH, TO_LEVEL, TO_PITCH, TO_N };   /* what an LFO moves, as the takes have it; TO_N + a prop: that one of the voice's */
 /* F_TO as a dial: the voice's own props in their order, then LEVEL. How many there are, and the name of one */
 int tn_tos(int voice);
@@ -58,15 +59,17 @@ enum { SH_SINE, SH_FALLS, SH_RISES, SH_STEPS, SH_WANDERS, SH_SQUARE, SH_FLOODS, 
 #define TN_RATES 14
 extern const uint16_t TN_RATE[TN_RATES];  /* 16ths */
 
-#define TN_SCENES 8
+#define TN_SCENES 9
+#define TN_STATION 8                     /* DEPARTURES: its sounds are trains, which leave slowly, and NOODLE's four dials are one train's */
+#define TN_NAMES 18
 #define TN_TAKES 4
 
 extern const char *const TN_SCENE[TN_SCENES], *const TN_ABOUT[TN_SCENES];
 extern const uint8_t TN_HUE[TN_SCENES][3];
 
 /* what a big dial can pull at, -100..100 (more is further): the hits, the lengths, a lid, the distance; the drive, how the kick ducks the rest,
- * the swing, how long the struck things ring; the echo, everything going out of tune, semitones, the kick and the low; and four levels */
-enum { A_CROWD, A_MELT, A_SINK, A_FAR, A_PUSH, A_PUMP, A_SWING, A_RING, A_ECHO, A_WARP, A_KEY, A_HEAVY, A_DUST, A_VOICE, A_METAL, A_AIR, A_N };
+ * the swing, how long the struck things ring; the echo, everything going out of tune, semitones, the kick and the low; and four levels. Of trains: how many, how late, how near */
+enum { A_CROWD, A_MELT, A_SINK, A_FAR, A_PUSH, A_PUMP, A_SWING, A_RING, A_ECHO, A_WARP, A_KEY, A_HEAVY, A_DUST, A_VOICE, A_METAL, A_AIR, A_TRAINS, A_LATE, A_NEAR, A_N };
 typedef struct { const char *name, *lo, *hi, *say; int16_t to[2][A_N]; } tn_big;
 extern const tn_big TN_BIG[TN_SCENES][4];
 const char *tn_take_name(int name);
@@ -84,7 +87,7 @@ typedef struct { int16_t cut, v[K_PROPS]; } tn_voice;
 
 /* a voice's presets are the kit's cuts of it, then these, then a person's own. A preset's number: a cut's, 100 + own, 200 + bend */
 typedef struct { const char *name; tn_voice o; } tn_bend;
-#define TN_BENDS 24
+#define TN_BENDS 28
 extern const tn_bend TN_BEND[TN_BENDS];
 #define TN_MANY (K_CUTS + TN_BENDS + TN_OWN)
 
@@ -145,6 +148,11 @@ struct sk_core {
     kx_kick kick;                        /* the floor, with what THUMP's SIMMER has and the kit's kick has not */
     kv_rumble under;
     int kick_is;
+    float away[KL_N], near[KL_N];        /* trains: how far gone each is, 0..1, and how near it sounds */
+    kh_hiss flap;                        /* the board's cards */
+    float flap_was;
+    uint32_t flap_to;                    /* the 16th the last card falls on */
+    uint8_t flaps;
     int8_t many;                         /* a dial that is about how much there is: 1 one more plays, -1 one fewer */
     float drown;
     float mix[KL_N], far[KL_N];          /* the mixer: how far each sound is turned up or down by it, dB; and how much further into the room, octaves of send */
@@ -175,6 +183,7 @@ enum {
 };
 void tn_do(sk_core *c, int what, int a, int b);
 void tn_try(sk_core *c, int p);
+#define tn_station(c) ((c)->hand.name / TN_TAKES == TN_STATION)
 int tn_ebbs(const sk_core *c, int l);    /* it FLOODS, and is out just now */
 int tn_plays(const sk_core *c, int l);   /* it is in, or on its way in; what a hand put out counts as in */
 

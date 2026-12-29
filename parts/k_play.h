@@ -15,6 +15,9 @@
  *   b.lane[l].poke         a hit by hand, on the next tick: how hard; poke_note: semitones over the key
  *   b.lane[l].hold_gain    1: gain is yours to set (the cut's own db is not read), so that one cut can become another
  *   b.tile                 a k_tile of yours: HISS is heard in it, as SMEAR's hats are
+ *   b.lane[l].late         its hits come this much of a 16th behind (under 1); twice: each knocks again so many ms after, softer
+ *   b.lane[l].stuck        it says the same few 16ths over and over, from its last hit on, and is where it would have been when stuck is 0 again
+ *   b.lane[l].shut         a low-pass over it, Hz: how far off it is. 0: none
  *   b.loop_n, b.loop_at    the patterns go round these 16ths alone, and are where they would have been when loop_n is 0 again
  *   b.swing                every other 16th this much of one late (0.1 leans, 0.33 is a triplet)
  * Hits land on a tick of K_TICK samples, so up to 0.7 ms late, the same for every lane. */
@@ -44,6 +47,11 @@ typedef struct {
     uint8_t hold_gain;
     const k_voice *as;                   /* or 0: a toy's own voice in the place of the cut's, with the same props; its state is at `at` */
     void *at;
+    float late, twice, shut;
+    uint32_t stuck, from;                /* from: the 16th of its last hit, where it sticks */
+    k_hit wait[2];                       /* hits on their way: the late one, the second knock */
+    float togo[2];                       /* samples until each, 0: there is none */
+    float far_l, far_r, far_h, far_k, far_was;
 } k_lane;
 
 typedef struct k_band k_band;
@@ -131,6 +139,33 @@ static __attribute__((noinline)) void k_lane_strike(k_band *b, k_lane *l, const 
     if (!n && l->level > 0.0f) b->duck = 1.0f;
 }
 
+/* a hit, now, or as late as the lane is. (togo 0 is nothing on its way, so the soonest is a sample off) */
+static __attribute__((noinline)) void k_lane_hit(k_band *b, k_lane *l, const k_voice *v, const k_env *e, const k_hit *h, int n, float len)
+{
+    if (l->late > 0.0f) { l->wait[0] = *h; l->togo[0] = l->late * len + 1.0f; }
+    else k_lane_strike(b, l, v, e, h, n);
+    if (l->twice > 0.0f) { l->wait[1] = *h; l->wait[1].vel *= 0.42f; l->wait[1].n += 7u; l->togo[1] = l->late * len + 0.001f * P_SR * l->twice + 1.0f; }
+}
+
+static __attribute__((noinline)) void k_lane_far(k_lane *l, float *tl, float *tr)   /* off down the line */
+{
+    uint32_t i;
+    if (l->far_was <= 0.0f) { l->far_l = tl[0]; l->far_r = tr[0]; l->far_h = 0.0f; }   /* (it was here until now) */
+    if (l->shut != l->far_was) { l->far_was = l->shut; l->far_k = p_op_coef(l->shut); }
+    for (i = 0; i < K_TICK; i++) {
+        tl[i] = l->far_l += l->far_k * (tl[i] - l->far_l);
+        tr[i] = l->far_r += l->far_k * (tr[i] - l->far_r);
+    }
+    l->far_l = p_tidy(l->far_l); l->far_r = p_tidy(l->far_r);
+}
+
+static __attribute__((noinline)) void k_lane_far_one(k_lane *l, float *x)   /* the same for what goes through the tile */
+{
+    uint32_t i;
+    for (i = 0; i < K_TICK; i++) x[i] = l->far_h += l->far_k * (x[i] - l->far_h);
+    l->far_h = p_tidy(l->far_h);
+}
+
 static inline void k_band_tick(k_band *b)
 {
     static const float SEE[KL_N] = { 1.3f, 1.6f, 6.0f, 4.0f, 4.0f, 4.0f };
@@ -162,18 +197,24 @@ static inline void k_band_tick(k_band *b)
             for (i = 0; i < K_TICK; i++) tl[i] = tr[i] = 0.0f;
             if (hit && l->next == l->cut) {
                 k_read_t o;
-                k_read(&K_PHRASE[l->phrase], &l->how, read, &o);
+                k_read_in(&K_PHRASE[l->phrase], n, &l->how, l->stuck ? l->from + (read - l->from) % l->stuck : read, &o);
                 if (o.c != '.') {
+                    if (!l->stuck) l->from = read;
                     k_hit h = { o.c == 'X' ? 1.15f : o.c == 'o' ? 0.5f : 1.0f, 43.6535f * k_semis(n ? (float)o.note + b->key : 0.0f),
-                                (float)o.hold * len + 300.0f, (uint8_t)(read & 15u), o.c == '~', o.c == 'X', l->hits++ };
-                    k_lane_strike(b, l, v, &e, &h, n);
+                                (float)o.hold * len + 300.0f, (uint8_t)(read & 15u), o.c == '~', o.c == 'X', l->hits++, 43.6535f * k_semis(b->key), o.vowel };
+                    k_lane_hit(b, l, v, &e, &h, n, len);
                 }
             }
             if (l->poke > 0.0f && l->next == l->cut) {
-                k_hit h = { l->poke, 43.6535f * k_semis(n ? l->poke_note + b->key : 0.0f), 2.0f * len + 300.0f, (uint8_t)(read & 15u), 0, 0, l->hits++ };
+                k_hit h = { l->poke, 43.6535f * k_semis(n ? l->poke_note + b->key : 0.0f), 2.0f * len + 300.0f, (uint8_t)(read & 15u), 0, 0, l->hits++, 0.0f, 0 };
                 k_lane_strike(b, l, v, &e, &h, n);
             }
             l->poke = 0.0f;
+            for (i = 0; i < 2u; i++)
+                if (l->togo[i] > 0.0f && (l->togo[i] -= (float)K_TICK) <= 0.0f) {
+                    l->togo[i] = 0.0f;
+                    if (l->next == l->cut) k_lane_strike(b, l, v, &e, &l->wait[i], n);
+                }
             hiss = v->run == kv_hiss_run && b->tile;
             if (hiss ? kv_hiss_in(&l->s, tl, tr, b->hin, K_TICK) : v->run(l->as ? l->at : &l->s, l->next == l->cut ? l->v : l->was, &e, tl, tr, K_TICK)) {
                 float g = l->gain * l->amp * l->now * (n ? 1.0f - 0.3f * b->duck : 1.0f), send = (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, w = l->env.now, dw;
@@ -181,6 +222,10 @@ static inline void k_band_tick(k_band *b)
                     dw = (k_shape_tick(&l->env) - w) * (1.0f / (float)K_TICK);
                     for (i = 0; i < K_TICK; i++) { w += dw; tl[i] *= w; tr[i] *= w; if (hiss) b->hin[i] *= w; }   /* (hin: only by the lane that put it there) */
                 }
+                if (l->shut > 0.0f) {
+                    k_lane_far(l, tl, tr);
+                    if (hiss) k_lane_far_one(l, b->hin);
+                } else l->far_was = 0.0f;
                 if (hiss) for (i = 0; i < K_TICK; i++) b->hin[i] *= g;
                 if (!n && b->ghost) for (i = 0; i < K_TICK; i++) b->under[i] = 0.5f * (tl[i] + tr[i]) * l->gain * l->amp;
                 for (i = 0; i < K_TICK; i++) {

@@ -8,8 +8,9 @@
 #include "k_top.h"
 #include "k_air.h"
 #include "k_smear.h"
+#include "k_throat.h"
 
-enum { KV_KICK, KV_BASS, KV_RUBBER, KV_MURK, KV_RUMBLE, KV_GRAIN, KV_PING, KV_DRIP, KV_METAL, KV_BUZZ, KV_HUM, KV_WALL, KV_STRINGS, KV_HISS, KV_N };
+enum { KV_KICK, KV_BASS, KV_RUBBER, KV_MURK, KV_RUMBLE, KV_GRAIN, KV_PING, KV_DRIP, KV_METAL, KV_BUZZ, KV_HUM, KV_WALL, KV_STRINGS, KV_HISS, KV_THROAT, KV_N };
 
 #define TUNE_(d) { "TUNE", "ST", -24, 72, d, 0, "ITS NOTE, OVER THE KEY" }
 static const k_voice K_VOICE[KV_N] = {
@@ -139,11 +140,20 @@ static const k_voice K_VOICE[KV_N] = {
         { "METAL", "%", 0, 100, 25, 0, "FROM NOISE TO A THIN SHEET OF METAL" },
         { "GRAINS", "%", -100, 100, 0, 0, "LEFT: DROPS OF WATER.  RIGHT: IT BREAKS INTO GRAINS" },
         { "VARY", "%", 0, 200, 100, 0, "HOW DIFFERENT EACH HIT IS.  0: ALL ALIKE" } }, kv_hiss_strike, kv_hiss_run },
+    { "THROAT", "Something that opens and shuts, through a small loudspeaker", sizeof(kv_throat), {
+        TUNE_(12),
+        { "LENGTH", "MS", 60, 4000, 320, 0, "HOW LONG IT TAKES TO SHUT AGAIN" },
+        { "SPEAKER", "HZ", 200, 6000, 1050, 0, "THE LOUDSPEAKER: A TIN CAN, OR A WHOLE HALL" },
+        { "DRIVE", "", 5, 90, 30, 1, "HOW HARD IT IS PUSHED" },
+        { "SIZE", "%", 50, 180, 100, 0, "HOW BIG THE HEAD IS.  LEFT: A GIANT" },
+        { "GLIDE", "MS", 0, 900, 60, 0, "HOW SLOWLY ITS MOUTH MOVES" },
+        { "BREATH", "%", 0, 200, 25, 0, "THE AIR IN IT" },
+        { "APART", "%", 0, 100, 0, 0, "0: IT SPEAKS.  MORE: THREE OF THEM, HUMMING" } }, kv_throat_strike, kv_throat_run },
 };
 
 typedef union {                          /* room for any of them */
     uint32_t u;
-    kv_kick a; kv_bass b; kv_rubber c; kv_murk d; kv_rumble e; kv_grain f; kv_ping g; kv_drip h; kv_metal i; kv_buzz j; kv_hum k; kv_wall l; kv_strings m; kv_hiss n;
+    kv_kick a; kv_bass b; kv_rubber c; kv_murk d; kv_rumble e; kv_grain f; kv_ping g; kv_drip h; kv_metal i; kv_buzz j; kv_hum k; kv_wall l; kv_strings m; kv_hiss n; kv_throat o;
 } k_state;
 
 /* what a cut is for */
@@ -168,6 +178,7 @@ typedef struct {
 #define UNDER_ 226, 200, 156
 #define THUMP_ 255, 110, 90
 #define SMEAR_ 170, 232, 190
+#define STATION_ 255, 206, 72
 static const k_cut K_CUT[] = {
     /* the floor */
     { "HEARTBEAT", "SINE WALL", KV_KICK, KL_FLOOR, LK_BAR, SINE_, -73, { 64, 460, 130, 0, 400, 45, 2000, 10 } },
@@ -229,6 +240,9 @@ static const k_cut K_CUT[] = {
     { "REACH", "NOCTURNAL", KV_STRINGS, KL_AIR, LK_RAMP, NOCT_, -222, { 24, 4, 620, 10, 8, 180, 24, 70 } },
     { "GARBAGE BAGS", "SWEATBOX", KV_STRINGS, KL_AIR, LK_STRING, SWEAT_, -181, { 12, 2, 260, 9, 900, 1500, 45, 100 } },
     { "LONG NOTES", "NOCTURNAL", KV_HUM, KL_AIR, LK_STRING, NOCT_, -246, { 19, 0, 0, 3, 16, 500, 2000, 100 } },
+    /* no lane's: what a toy asks for by name. In no lane's own row, so what picks from one picks as it did */
+    { "TANNOY", "DEPARTURES", KV_THROAT, KL_N, LK_BLOCKS, STATION_, -154, { 12, 420, 1050, 50, 100, 50, 25, 0 } },
+    { "PLATFORM HUM", "DEPARTURES", KV_THROAT, KL_N, LK_STRING, STATION_, -278, { 24, 1600, 620, 14, 92, 420, 12, 70 } },
 };
 #define K_CUTS ((int)(sizeof K_CUT / sizeof K_CUT[0]))
 
