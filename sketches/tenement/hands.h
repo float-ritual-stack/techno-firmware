@@ -224,7 +224,7 @@ int hd_looped(const sk_core *c, int lane, int f)
 /* ------------------------------------------------- one step back, on the FM-1 --- */
 static void hd_over(hd_set *a, hd_set *b, int swap)   /* b into a, and a into b. (Words, and volatile: the FM-1 has no memcpy) */
 {
-    volatile uint32_t *x = (volatile uint32_t *)(void *)a, *y = (volatile uint32_t *)(void *)b;
+    volatile uint32_t *x = (uint32_t *)(void *)a, *y = (uint32_t *)(void *)b;
     uint32_t i;
     for (i = 0; i < sizeof *a / 4u; i++) { const uint32_t was = x[i]; x[i] = y[i]; if (swap) y[i] = was; }
 }
