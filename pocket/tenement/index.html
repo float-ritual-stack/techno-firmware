@@ -172,7 +172,7 @@ const EV = { GEN: 1, TAB: 2, REC: 9 }, GEN = 0, TAB = 1, NOO = 2, PER = 3;
 const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, LOOPED: 11, SPEED: 12, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, AT: 22, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46, SET: 48, TIME_NOW: 52, FIELD_NOW: 60 };
 const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39, AT: 40, HIT: 41, HERE: 42, NEAR: 43, ASTRAY: 44 };
 let ABOUT, EACH, FIELD, WAS;                                 // where they are in it: web.c says (learn)
-const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN", "TRAIN"], TRAIN = 4, NAME = 22, OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16], [12, 13, 14, 15], [17, 18, 19, 16, 24], [20, 21, 22, 23]];   // (a train, at DEPARTURES only: near, late, its name, stuck)
+const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN", "TRAIN"], TRAIN = 4, NAME = 22, OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16], [12, 13, 14, 15], [17, 18, 19, 24], [20, 21, 22, 23]];   // (a train, at DEPARTURES only: near, late, its name, stuck)
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)), mix = (a, b, w) => a + (b - a) * w, TAU = 2 * Math.PI;
 const soft = (s) => { s = s.toLowerCase().replace(/\bkhz\b/, "kHz").replace(/\bhz\b/, "Hz").replace(/\bbpm\b/, "BPM").replace(/\blfo/g, "LFO"); return s[0] ? s[0].toUpperCase() + s.slice(1) : s; };
 const css = (n) => "#" + n.toString(16).padStart(6, "0");

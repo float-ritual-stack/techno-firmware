@@ -489,6 +489,63 @@ int main(void)
     tn_do(&c, O_DIAL, P_LEVEL + KL_AIR, 60);
     ok &= c.lead == KL_AIR + 1;
     check(ok, "SINE WALL is mixed as it was written, until a hand puts one in front");
+    {                                    /* WANDER: patterns stray, the floor's never; at 0 each is home again, to the hit */
+        int l, far = 0, floor = 0, home = 1, bar = (int)(P_SR * 240.0f / 120.0f / (float)TN_CTL);
+        fresh();
+        tn_do(&c, O_EVENT, EV_NOO, 0);
+        was = c.hand;
+        for (l = 0; l < KL_N; l++)
+            home &= !tn_astray(&c, l);
+        tn_do(&c, O_DIAL, P_WANDER, 100);
+        tn_do(&c, O_DIAL, P_LINGER, 0);
+        for (i = 0; i < 40 * bar; i++) {
+            go(1);
+            for (l = 0; l < KL_N; l++)
+                far = tn_astray(&c, l) > far ? tn_astray(&c, l) : far;
+            floor |= tn_astray(&c, KL_FLOOR) | tn_astray(&c, KL_LOW);
+        }
+        tn_do(&c, O_DIAL, P_WANDER, 0);
+        go(12 * bar);
+        for (l = 0; l < KL_N; l++)
+            home &= !tn_astray(&c, l);
+        check(home && far > 1 && !floor && !memcmp(&was.s, &c.hand.s, sizeof was.s), "WANDER: patterns stray and come home; the kick and the low never leave, and the take is not touched");
+    }
+    {                                    /* the kick muted: SWEATBOX's pipes shake on what they had, and settle */
+        fresh();
+        tn_do(&c, O_EVENT, EV_NOO, 0);
+        tn_do(&c, O_TAKE, 8, 0);
+        go(700);
+        tn_do(&c, O_DIAL, P_REACT, 100);
+        go(3000);
+        c.mute = 62;
+        most = go(1500);
+        c.mute = 63;
+        go(10 * (int)(P_SR / (float)TN_CTL));
+        least = go(700);
+        check(most > 0.05f && least < 0.003f, "REACT in SWEATBOX: with the kick out the pipes settle");
+    }
+    {                                    /* every habit, REACT and WANDER thrown about fast, in every scene: nothing breaks, nothing runs away, OCT- finds what was there */
+        uint32_t r = 7u;
+        for (ok = 1, s = 0; s < TN_SCENES; s++) {
+            fresh();
+            tn_do(&c, O_EVENT, EV_NOO, 0);
+            tn_do(&c, O_TAKE, s * TN_TAKES, 0);
+            go(700);
+            tn_do(&c, O_DIAL, P_ROOM, 90);
+            tn_do(&c, O_DIAL, P_ECHO, 90);
+            for (most = 0.0f, i = 0; i < 700; i++) {
+                float p;
+                r = r * 1664525u + 1013904223u;
+                if (r >> 30) tn_do(&c, O_PICK, 1 + (int)(r >> 20) % 5, 0), tn_do(&c, O_FIELD, F_HABIT, (int)(r >> 16) % TN_HABITS);
+                else tn_do(&c, O_DIAL, P_REACT + (int)(r >> 20) % 3, (int)(r >> 12) % 101);
+                p = go(8);
+                most = p > most ? p : most;
+            }
+            ok &= most <= 1.0f && most > 0.05f;
+            printf("    %s: peak %.2f\n", tn_take_name(s * TN_TAKES), (double)most);
+        }
+        check(ok && !broken, "habits, REACT, WANDER and LINGER thrown about: never over full, never broken");
+    }
     check(!broken, "and no sample anywhere was broken");
     printf(bad ? "the machine: %d FAILED\n" : "the machine: ok\n", bad);
     return bad != 0;

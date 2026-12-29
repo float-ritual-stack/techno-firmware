@@ -115,7 +115,7 @@ await page.tap("#secs button:nth-child(1)"); await wait(200);
     for (const to of [[.75, .35], [.4, .6]]) {
       const a = await S(), from = (await page.getAttribute("#figure", "data-dot")).split(",").map(Number); await drag("#figure", [q.x + q.w * from[0], q.y + q.h * (1 - from[1])], to); await wait(250);
       const b = await S(), p = await page.evaluate(() => { const [x, y] = document.querySelector("#figure").dataset.dot.split(",").map(Number), q = { x, y }, d = document.querySelectorAll("#panel .dial span"); return { x: q.x, y: q.y, both: [...d].map((e) => e.textContent), says: document.querySelector("#figure").textContent }; });
-      const moved = Array.from({ length: 24 }, (_, i) => i).filter((i) => F(a, i) !== F(b, i)), seen_ = p.says.match(/[\u2191\u2192] [A-Za-z ]+/g).map((t) => t.slice(2).trim());
+      const moved = Array.from({ length: 25 }, (_, i) => i).filter((i) => F(a, i) !== F(b, i)), seen_ = p.says.match(/[\u2191\u2192] [A-Za-z ]+/g).map((t) => t.slice(2).trim());
       check(moved.length === 2 && Math.abs(q.x + q.w * p.x - to[0]) < .08 && Math.abs(q.y + q.h * (1 - p.y) - to[1]) < .12 && (to[0] !== .75 || !(k === 1 || k === 2) || from[2] === 1) && seen_.every((t) => p.both.some((d) => t.startsWith(d))), `the dot on its ${names[k]}${from[2] ? ", from nothing" : ""}: ${p.says}`);
     }
     await shot(`3-dot-${k + 1}`);
@@ -163,7 +163,7 @@ await page.tap("#song"); await wait(200); { await page.locator("#sheet .dials:nt
 // the mixer, in every scene; its three dials turn, and the one put alone is in front, and stays there
 { const mixer = page.locator("#sheet h3", { hasText: "Mixer" }); await page.tap("#song"); await wait(200); check(await mixer.isVisible(), "a mixer in the first scene"); await page.tap("#sheet header button");
   await page.tap("#title"); await page.tap(".room:nth-of-type(5) button:nth-child(2)"); await wait(200); if (await page.locator("#sheet header button").isVisible()) await page.tap("#sheet header button"); await page.waitForFunction(() => window.seen.st[8] === 17, null, { timeout: 12000 });
-  await page.tap("#song"); await wait(200); check(await mixer.isVisible(), "and in BUNKER"); const three = "#sheet div:has(> h3) .dial:nth-child"; const a = await S();
+  await page.tap("#song"); await wait(200); check(await mixer.isVisible(), "and in BUNKER"); const three = "#sheet h3:text-is(\"Mixer\") + div .dial:nth-child"; const a = await S();
   for (const k of [1, 2, 3]) await drag(`${three}(${k})`, [.5, .5], [.8, .5]); const b = await S(); check([0, 1, 2].every((k) => b[ABOUT + 48 * k + 39] > a[ABOUT + 48 * k + 39] + 10), "SPACE, WEIGHT and DEPTH turn");
   await page.tap("#sheet .six button:nth-child(5)"); await wait(300); await page.tap("#sheet .six button:nth-child(5)"); await wait(1500); const c = await S(); check(c[5] === 0 && c[ABOUT + 48 * 4 + 38] === 2, "the one that was alone is still in front when the rest is back"); await shot("9-mixer"); await page.tap("#sheet header button"); }
 // what they do by themselves: WANDER sends the patterns out, and at 0 every one is home again
