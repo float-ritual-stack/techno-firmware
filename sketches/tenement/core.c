@@ -632,7 +632,9 @@ int tn_by_hits(const tn_sound *s)        /* (the voices of dust, pings and drops
     return v == KV_GRAIN || v == KV_PING || v == KV_DRIP || (p >= 0 && (STRUCK[v] >> p & 1));
 }
 
-const tn_sound *tn_heard(const sk_core *c, int lane) { return c->d[lane].has ? &c->d[lane].got : &c->hand.s[lane]; }
+static const tn_sound *heard_bare(const sk_core *c, int lane) { return c->d[lane].has ? &c->d[lane].got : &c->hand.s[lane]; }   /* without what the loops' presets do */
+const tn_sound *tn_heard(const sk_core *c, int lane) { return c->hands.wears[lane] ? &c->hands.worn[lane] : heard_bare(c, lane); }
+const tn_sound *tn_mine(const sk_core *c, int lane) { return c->hands.wears[lane] ? &c->hands.worn[lane] : &c->hand.s[lane]; }
 
 /* -------------------------------------------------------------- weather --- */
 static float lg2(float x)                /* x > 0; close enough to morph by: within 0.01 */
@@ -964,6 +966,7 @@ static void note_before(sk_core *c)
     tn_copy(&c->before, &c->hand, sizeof c->hand);
     for (i = 0; i < 4; i++)
         c->p_before[i] = c->p[i];
+    c->woke = 0;
     c->had = 1;
 }
 static void in_front(sk_core *c, int l);
@@ -975,9 +978,13 @@ static float hd_big(const hd_state *h, int f);   /* (hands.h) */
 static int hd_writes(const sk_core *c);
 static void hd_mark(sk_core *c, int first, int whole);
 static void hd_stamp(sk_core *c, int l, int f, float v);
-static void hd_flip(sk_core *c, int l, const tn_sound *was, int from, int to);
-#define HD_WAS tn_sound was; tn_copy(&was, s, sizeof was)
-#define HD_FLIP(from, to) hd_flip(c, c->picked, &was, from, to)
+static int hd_find(const sk_core *c, int loop, int lane, int f);
+static int hd_choice(const tn_sound *s, int f);
+static void hd_note(hd_state *h, int lane, int f, int voice, float base, float v);
+static void hd_adopt(sk_core *c, int l);
+static void hd_wear(sk_core *c);
+static void hd_press(sk_core *c, int l, int part, const tn_sound *t);
+static void hd_bend(sk_core *c, int l, const tn_sound *was, int whole);
 static void settle_dials(sk_core *c)     /* where they are now is where they stand */
 {
     int i;
@@ -1053,7 +1060,7 @@ float tn_live(const sk_core *c, int p)
 }
 float tn_field_live(const sk_core *c, int f)   /* (of the sound in hand; while it wanders as another kind of voice, that one's values say nothing about these dials) */
 {
-    const tn_sound *s = &c->hand.s[c->picked];
+    const tn_sound *s = tn_mine(c, c->picked);
     return f < K_PROPS && K_CUT[tn_heard(c, c->picked)->cut].voice != K_CUT[s->cut].voice ? (float)tn_field(s, f) : c->live[f];
 }
 
@@ -1084,6 +1091,16 @@ static void bring(sk_core *c, int l)     /* a hand wants it: now */
     c->d[l].kept = 1;
     c->d[l].in = 1.0f;
     c->mine |= (uint8_t)(1u << l);
+}
+
+static void wake_up(sk_core *c, int l)  /* a hand on a dial of a sound that is switched off: it is on again, or nobody would hear what the hand does */
+{
+    if (!(c->mute >> l & 1))
+        return;
+    hd_mark(c, 1, !hd_writes(c));        /* (while it records, a step back is about the loop, and the dials stand) */
+    c->mute &= (uint8_t)~(1u << l);
+    c->woke |= (uint8_t)(1u << l);
+    bring(c, l);
 }
 
 static void put_dial(sk_core *c, int p, int v)
@@ -1191,12 +1208,40 @@ static void flaps(sk_core *c, int n)     /* the board turns: so many cards in tr
 #include "strays.h"
 #include "stays.h"
 
-void tn_do(sk_core *c, int what, int a, int b)
+static void preset_in(const sk_core *c, tn_sound *s, int part, int a)   /* a preset's values, and nothing else */
 {
-    tn_sound *s = &c->hand.s[c->picked];
+    int i;
+    if (part == SG_VOICE) {
+        if (a >= 200 ? a - 200 < TN_BENDS : a >= 100 && a - 100 < c->owns) {
+            const tn_voice *o = a >= 200 ? &TN_BEND[a - 200].o : &c->own[a - 100];
+            cut_in(s, o->cut);
+            for (i = 0; i < K_PROPS; i++)
+                s->v[i] = o->v[i];
+        } else if (a >= 0 && a < K_CUTS)
+            cut_in(s, a);
+    } else if (part == SG_ENV) {
+        const tn_env *e = a >= 100 ? &c->own_env[lim(a - 100, 0, TN_OWN - 1)] : &TN_ENV[lim(a, 0, TN_ENVS - 1)].e;
+        s->env.attack = e->attack; s->env.hold = e->hold; s->env.fade = e->fade; s->env.floor = e->floor;
+    } else if (part == SG_LFO && a >= 100) {
+        const tn_lfo *w = &c->own_lfo[lim(a - 100, 0, TN_OWN - 1)];
+        s->lfo.rate = w->rate; s->lfo.depth = w->depth; s->lfo.shape = w->shape;
+    } else if (part == SG_LFO) {
+        const tn_lfo_preset *w = &TN_LFO[lim(a, 0, TN_LFOS - 1)];
+        s->lfo.rate = w->rate; s->lfo.depth = w->depth; s->lfo.shape = w->shape;
+    } else {
+        s->phrase = (int16_t)lim(a, 0, K_PHRASES - 1);
+        s->add = s->off = 0;
+        s->turn = s->loop = 0;
+    }
+}
+
+static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the sound in hand */
+{
     int i, lo, hi;
     if (what == O_FIELD || (what >= O_CUT && what <= O_NOTE) || what == O_THROW)
-        bring(c, c->picked), c->mute &= (uint8_t)(tn_station(c) ? ~(1u << c->picked) : 255u);   /* (a train that has left is called back) a hand on a sound that waits: it would hear nothing of what it does */
+        wake_up(c, c->picked), bring(c, c->picked);   /* a hand on a sound that waits, or is off: it would hear nothing of what it does */
+    if (what == O_DIAL && a >= P_LEVEL && a < P_ALL)
+        wake_up(c, a - P_LEVEL);
     if ((what >= O_FIELD && what <= O_STEP) || what == O_THROW)
         in_front(c, c->picked);
     if ((what == O_DIAL && a >= P_LEVEL && a < P_ALL) || (what == O_ALONE && b != 2))
@@ -1235,12 +1280,14 @@ void tn_do(sk_core *c, int what, int a, int b)
         enter(c, EV_TURN);
         tn_ends(s, a, &lo, &hi);
         b = lim(b, lo, hi);
-        if (hd_writes(c) && a != F_STUCK) {
+        if (hd_writes(c) && a != F_STUCK && (!hd_choice(s, a) || hd_find(c, c->hands.s.cur, c->picked, a) >= 0)) {   /* (a choice stays where it is put, unless this loop has it already) */
             hd_stamp(c, c->picked, a, (float)b);
             break;
         }
         if (b == tn_field(s, a))
             break;
+        if (hd_choice(s, a))
+            hd_note(&c->hands, c->picked, a, voice_of(s), (float)tn_field(s, a), (float)b);
         wake(s, a, b);
         if (a == F_TO) {
             i = to_prop(voice_of(s), b);
@@ -1259,43 +1306,16 @@ void tn_do(sk_core *c, int what, int a, int b)
         break;
     case O_CUT:
         enter(c, EV_TURN);
-        if (a >= 200 ? a - 200 < TN_BENDS : a >= 100 && a - 100 < c->owns) {
-            const tn_voice *o = a >= 200 ? &TN_BEND[a - 200].o : &c->own[a - 100];
-            cut_in(s, o->cut);
-            for (i = 0; i < K_PROPS; i++)
-                s->v[i] = o->v[i];
-        } else if (a >= 0 && a < K_CUTS)
-            cut_in(s, a);
+        preset_in(c, s, SG_VOICE, a);
         c->snap |= (uint8_t)(1u << c->picked);
         break;
-    case O_ENV: {
-        const tn_env *e = a >= 100 ? &c->own_env[lim(a - 100, 0, TN_OWN - 1)] : &TN_ENV[lim(a, 0, TN_ENVS - 1)].e;
-        HD_WAS;
+    case O_ENV: enter(c, EV_TURN); preset_in(c, s, SG_ENV, a); break;
+    case O_LFO:
         enter(c, EV_TURN);
-        s->env.attack = e->attack; s->env.hold = e->hold; s->env.fade = e->fade; s->env.floor = e->floor;
-        HD_FLIP(F_ATTACK, F_FLOOR);
-        break;
-    }
-    case O_LFO: {
-        HD_WAS;
-        enter(c, EV_TURN);
-        if (a >= 100) {
-            const tn_lfo *w = &c->own_lfo[lim(a - 100, 0, TN_OWN - 1)];
-            s->lfo.rate = w->rate; s->lfo.depth = w->depth; s->lfo.shape = w->shape;
-        } else {
-            const tn_lfo_preset *w = &TN_LFO[lim(a, 0, TN_LFOS - 1)];
-            s->lfo.rate = w->rate; s->lfo.depth = w->depth; s->lfo.shape = w->shape;
-        }
-        HD_FLIP(F_RATE, F_SHAPE);
+        preset_in(c, s, SG_LFO, a);
         flood_in(c, c->picked, 2.0f);
         break;
-    }
-    case O_PHRASE:
-        enter(c, EV_TURN);
-        s->phrase = (int16_t)lim(a, 0, K_PHRASES - 1);
-        s->add = s->off = 0;
-        s->turn = s->loop = 0;
-        break;
+    case O_PHRASE: enter(c, EV_TURN); preset_in(c, s, SG_PHRASE, a); break;
     case O_STEP:
         if (a < 0 || a > 31)
             break;
@@ -1316,6 +1336,7 @@ void tn_do(sk_core *c, int what, int a, int b)
         break;
     case O_MUTE:
         a = lim(a, 0, KL_N - 1);
+        c->woke &= (uint8_t)~(1u << a);
         if (!c->alone) {
             if (c->mute >> a & 1 || !tn_plays(c, a) || tn_ebbs(c, a)) {   /* it was off, or it waits: here it is */
                 c->mute &= (uint8_t)~(1u << a);
@@ -1333,7 +1354,7 @@ void tn_do(sk_core *c, int what, int a, int b)
     case O_ALL:
         for (i = 1; i < KL_N && !c->mute && !c->alone; i++)
             bring(c, i);
-        c->mute = c->alone = 0;
+        c->mute = c->woke = c->alone = 0;
         break;
     case O_HOLD:
         if (a < 0 || a >= TN_HOLDS)
@@ -1343,6 +1364,7 @@ void tn_do(sk_core *c, int what, int a, int b)
         break;
     case O_UNDO: {
         tn_take t;
+        c->mute ^= c->woke;              /* (and again: put back) */
         if (!c->had)
             break;
         tn_copy(&t, &c->hand, sizeof t);
@@ -1356,6 +1378,8 @@ void tn_do(sk_core *c, int what, int a, int b)
         c->land = -1;
         c->bpm_to = (float)c->hand.bpm;
         c->snap = 63u;
+        for (i = 0; i < KL_N; i++)
+            c->hands.bent[i] = 0;
         calm(c, 1);
         anew(c);
         elsewhere(c);
@@ -1401,6 +1425,32 @@ void tn_do(sk_core *c, int what, int a, int b)
         break;
     default: break;
     }
+}
+/* a sound can be the take's, or that with presets in it that a loop puts there. A preset while REC is lit goes into the loop; anything else a hand changes is
+ * changed in both, and stands until the loop puts the next one in */
+void tn_do(sk_core *c, int what, int a, int b)
+{
+    const int l = c->picked, part = what == O_CUT || what == O_THROW ? SG_VOICE : what == O_ENV ? SG_ENV : what == O_LFO ? SG_LFO : what == O_PHRASE ? SG_PHRASE : -1;
+    tn_sound was;
+    if (part >= 0 || what == O_FIELD || what == O_STEP) {
+        if (part >= 0)
+            enter(c, EV_TURN), hd_adopt(c, l);
+        if (part >= 0 && what != O_THROW)
+            hd_note(&c->hands, l, F_N + part, 0, 0.0f, (float)a);   /* (CATCH HANDS knows of it) */
+        if (part >= 0 && hd_writes(c)) {
+            hd_mark(c, 1, 0);
+            tn_copy(&was, tn_mine(c, l), sizeof was);
+            do_it(c, &was, what, a, b);
+            hd_press(c, l, part, &was);
+        } else if (c->hands.wears[l]) {
+            tn_copy(&was, &c->hands.worn[l], sizeof was);
+            do_it(c, &c->hands.worn[l], what, a, b);
+            hd_bend(c, l, &was, part);
+        } else
+            do_it(c, &c->hand.s[l], what, a, b);
+    } else
+        do_it(c, &c->hand.s[l], what, a, b);
+    hd_wear(c);
 }
 
 /* --------------------------------------------------------- what is heard --- */

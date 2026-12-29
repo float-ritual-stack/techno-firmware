@@ -350,7 +350,14 @@ static void note(const char *a, const char *b)
 }
 
 /* ----------------------------------------------------------------- what is --- */
-static const tn_sound *mine(void) { return &core.hand.s[core.picked]; }
+static const tn_sound *seen;             /* (the page's: another sound to say in words) */
+static const tn_sound *mine(void) { return seen ? seen : tn_mine(&core, core.picked); }
+static const tn_sound *named(int moved)  /* for the names of its presets */
+{
+    static tn_sound own;
+    hd_named(&core, core.picked, moved, &own);
+    return &own;
+}
 static int engine_of(const tn_sound *s) { return K_CUT[s->cut].voice; }
 static int is_shut(int l) { return core.alone ? core.alone != l + 1 : core.mute >> l & 1; }   /* a hand put it out */
 static int is_away(int l) { return !core.alone && (!tn_plays(&core, l) || tn_ebbs(&core, l)); }   /* the take has it, and does not play it now */
@@ -412,6 +419,8 @@ static int loop_has(int l)               /* so many lines */
     int i, n = 0;
     for (i = 0; i < HD_LAYERS; i++)
         n += core.hands.s.layer[i].on && core.hands.s.layer[i].loop == l;
+    for (i = 0; i < HD_SIGNS; i++)
+        n += core.hands.s.sign[i].on == l + 1;
     return n;
 }
 static int loops_any(void) { int l, n = 0; for (l = 0; l < HD_LOOPS; l++) n += loop_has(l); return n; }
@@ -482,9 +491,8 @@ static const char *voice_name(char *t, int i)
     return t;
 }
 
-static const char *preset_name(char *t, int page)   /* what the page's preset is called now; "BENT" when a hand has been at it */
+static const char *preset_of(char *t, int page, const tn_sound *s)   /* what that page's preset is called; "BENT" when a hand has been at it */
 {
-    const tn_sound *s = mine();
     int i;
     if (page == PG_ENV) {
         i = tn_env_is(s);
@@ -512,6 +520,7 @@ static const char *preset_name(char *t, int page)   /* what the page's preset is
         return K_PHRASE[s->phrase].name;
     return voice_name(t, tn_preset_is(&core, s));
 }
+static const char *preset_name(char *t, int page) { return preset_of(t, page, named(1)); }
 
 /* ------------------------------------------------------------------- hands --- */
 static void go(int page)
@@ -582,20 +591,33 @@ static int row_is(void)                  /* the layer SELECT is on, or -1: the l
     int y = ui.row - 1;
     return y >= 0 && y < HD_LAYERS && core.hands.s.layer[y].on && core.hands.s.layer[y].loop == core.hands.s.cur ? y : -1;
 }
+static int sign_is(void)                 /* or the preset it is on, or -1 */
+{
+    int i = ui.row - 1 - HD_LAYERS;
+    return i >= 0 && i < HD_SIGNS && core.hands.s.sign[i].on == core.hands.s.cur + 1 ? i : -1;
+}
 static int loop_places(int y) { return y >= 0 && core.hands.s.layer[y].lane == HD_KEY ? hd_period(&core, core.hands.s.cur) : HD_PT * loop_open()->bars; }
-static const char *const LOOP_KNOB[2][4] = { { "BARS", "SPEED", "MUTATE", "AFTER" }, { "AMOUNT", "LATER", "SMOOTH", "LOCK" } };
+static const char *const LOOP_KNOB[3][4] = { { "BARS", "SPEED", "MUTATE", "AFTER" }, { "AMOUNT", "LATER", "SMOOTH", "LOCK" }, { "GLIDE", "-", "-", "-" } };
+static const char *const GLIDES[4] = { "CUT", "1 BEAT", "1 BAR", "ALL" };
+static int loop_what(void) { return sign_is() >= 0 ? 2 : row_is() >= 0; }
 static const char *loop_says(int k)
 {
-    static const char *const SAY[2][4] = {
+    static const char *const SAY[3][4] = {
         { "HOW LONG IT IS.  SHORTER: THE REST IS KEPT", "HOW FAST ITS DIALS GO ROUND", "HOW FREELY IT IS PLAYED AGAIN", "THEN: THIS ONE, THE NEXT, OR ANY" },
-        { "HOW FAR IT GOES.  UNDER 0: UPSIDE DOWN", "IT COMES SO MANY 16THS LATER", "ROUNDS ITS CORNERS OFF", "MUTATE LEAVES THIS ONE ALONE" } };
-    return SAY[row_is() >= 0][k];
+        { "HOW FAR IT GOES.  UNDER 0: UPSIDE DOWN", "IT COMES SO MANY 16THS LATER", "ROUNDS ITS CORNERS OFF", "MUTATE LEAVES THIS ONE ALONE" },
+        { "HOW IT GETS FROM ONE PRESET TO THE NEXT", "", "", "" } };
+    return SAY[loop_what()][k];
 }
 static char *loop_value(char *b, int k, float *at)   /* what a knob of THE LOOP is at, in words, and 0..1 */
 {
     const hd_loop *o = loop_open();
     int y = row_is(), i;
     const hd_layer *z = &core.hands.s.layer[y < 0 ? 0 : y];
+    if (sign_is() >= 0) {
+        i = k ? 0 : core.hands.s.slide[core.hands.s.cur] & 3;
+        *at = (float)i / 3.0f;
+        return put_s(b, k ? "-" : GLIDES[i]);
+    }
     if (y < 0) switch (k) {
         case 0: *at = (float)(o->bars - 1) / 15.0f; return put_s(put_n(b, o->bars, 0), o->bars == 1 ? " BAR" : " BARS");
         case 1: *at = (float)o->speed / 3.0f; return put_s(b, SPEEDS[o->speed & 3]);
@@ -620,6 +642,11 @@ static void loop_turn(int k, int32_t e)
     ui.turned_at = plat_ms();
     ui.redraw = 1;
     ui.edge = 0;
+    if (sign_is() >= 0) {
+        if (!k)
+            ask(O_LOOP_SET, HS_SLIDE, within(core.hands.s.slide[core.hands.s.cur] + by, 0, 3));
+        return;
+    }
     if (y < 0) {
         if (k == 0) {
             for (i = 0; i < 7 && LONG[i] < o->bars; i++) { }
@@ -642,12 +669,12 @@ static void loop_turn(int k, int32_t e)
 }
 static void loop_row(int by)             /* SELECT: the loop itself, and down through its lines */
 {
-    int y = row_is(), i = y;
+    int y = within(ui.row - 1, -1, HD_LAYERS + HD_SIGNS - 1), i = y;
     do {
         i += by;
-        if (i < -1) i = HD_LAYERS - 1;
-        if (i >= HD_LAYERS) i = -1;
-    } while (i >= 0 && !(core.hands.s.layer[i].on && core.hands.s.layer[i].loop == core.hands.s.cur));
+        if (i < -1) i = HD_LAYERS + HD_SIGNS - 1;
+        if (i >= HD_LAYERS + HD_SIGNS) i = -1;
+    } while (i >= 0 && !(i < HD_LAYERS ? core.hands.s.layer[i].on && core.hands.s.layer[i].loop == core.hands.s.cur : core.hands.s.sign[i - HD_LAYERS].on == core.hands.s.cur + 1));
     ui.row = i + 1;
     ui.turned = -1;
     ui.redraw = 1;
@@ -664,6 +691,12 @@ static char *row_name(char *b, int y)
         return put_s(b, big(z->f & 3)->name);
     b = put_s(put_s(b, LANE[z->lane % KL_N]), " ");
     return put_s(b, f < 0 ? "(ASLEEP)" : f < K_PROPS ? tn_prop(tn_heard(&core, z->lane % KL_N), f)->label : FLABEL[f - K_PROPS]);
+}
+static void speed_key(int v)             /* a speed; again, and all eight go at it */
+{
+    const int all = loop_open()->speed == v;
+    ask(O_LOOP_SET, all ? HS_SPEEDS : HS_SPEED, v);
+    note(all ? "ALL EIGHT LOOPS GO AT " : "THIS LOOP, AGAIN: ALL EIGHT.  IT GOES AT ", SPEEDS[v]);
 }
 static void loop_key(int k)              /* a white key on THE LOOP */
 {
@@ -683,7 +716,9 @@ static void loop_key(int k)              /* a white key on THE LOOP */
         ask(O_LOOP_SET, HS_KIND, k - 8);
         note(WHAT[k - 8], "");
     } else if (k == 11) {
-        if (y >= 0) {
+        if (sign_is() >= 0)
+            note("A PRESET: KEY 16 TAKES IT OUT", "");
+        else if (y >= 0) {
             note(core.hands.s.layer[y].rest ? "IT MOVES AGAIN" : "THIS ONE RESTS", "");
             ask(O_LOOP, HO_REST, y);
         } else {
@@ -691,8 +726,11 @@ static void loop_key(int k)              /* a white key on THE LOOP */
             note(loop_open()->mutate ? "KEPT: IT IS WRITTEN AS YOU HEARD IT" : "MUTATE IS OFF: IT IS AS WRITTEN", "");
         }
     } else if (k < 15) {
-        ask(O_LOOP_SET, HS_SPEED, k - 12);
-        note("THIS LOOP GOES AT ", SPEEDS[k - 12]);
+        speed_key(k - 12);
+    } else if (sign_is() >= 0) {
+        ask(O_LOOP, HO_SIGN, sign_is());
+        note("THAT PRESET IS OUT.  OCT- BRINGS IT BACK", "");
+        ui.row = 0;
     } else {
         ask(O_LOOP, HO_WIPE, y);
         note(y >= 0 ? "GONE.  OCT- BRINGS IT BACK" : "EMPTY.  OCT- BRINGS IT BACK", "");
@@ -736,7 +774,7 @@ static void pick(int l)
 
 static void wheel(int preset, int e)     /* PRESET (1) or ALGO (0), a detent */
 {
-    const tn_sound *s = mine();
+    const tn_sound *s = named(0);
     int sel = (int)(plat_buttons() >> B_SEL & 1u), i, n, now = coming();
     if (sel || !one_sound(ui.page) || ui.page == PG_NOO) {
         ui.used |= (uint8_t)sel;
@@ -1097,8 +1135,7 @@ static void white(int k, int down)
             if (ui.page != PG_PER)
                 note(TN_HOLD[k], "");
         } else if (k < 15) {
-            ask(O_LOOP_SET, HS_SPEED, k - 12);
-            note("THE LOOP GOES AT ", SPEEDS[k - 12]);
+            speed_key(k - 12);
         } else {
             ask(O_LOOP, HO_WIPE, -1);
             note("THE LOOP IS EMPTY.  OCT- BRINGS IT BACK", "");
@@ -1269,7 +1306,7 @@ const char *web_labels(void)
             b = put_value(put_s(put_s(b, label(id)), ": "), id, dial_now(id));
         else if (ui.page == PG_LOOP) {
             float at;
-            b = loop_value(put_s(put_s(b, LOOP_KNOB[row_is() >= 0][i]), ": "), i, &at);
+            b = loop_value(put_s(put_s(b, LOOP_KNOB[loop_what()][i]), ": "), i, &at);
         }
         *b++ = '\n';
     }
@@ -1529,7 +1566,7 @@ static void draw_line(void)              /* under the picture: what is being tur
         if (core.stopped)
             s = "STOPPED.  PLAY STARTS IT";
         else if (id >= D_FIELD ? core.mute >> core.picked & 1 || (core.alone && core.alone != core.picked + 1) : id >= P_LEVEL && core.mute >> (id - P_LEVEL) & 1)
-            s = station() ? "IT HAS LEFT.  ITS KEY CALLS IT BACK" : "NOT HEARD: IT IS OFF (BLACK KEYS)";
+            s = station() ? "IT HAS LEFT.  ITS KEY CALLS IT BACK" : id >= D_FIELD ? "IT IS OFF.  TURN ON, AND IT COMES BACK" : "NOT HEARD: IT IS OFF (BLACK KEYS)";
         else if (id >= D_FIELD && id < D_FIELD + F_LEVEL && !mine()->level)
             s = "NOT HEARD: ITS LEVEL IS AT NOTHING";
         else if (ui.edge)
@@ -1788,7 +1825,7 @@ static void draw_noo(void)
     cv_begin(240, H_PIC, GROUND);
     for (l = 0; l < KL_N; l++) {
         int32_t y = 19 * l, on = core.picked == l;
-        const k_cut *k = &K_CUT[core.hand.s[l].cut];
+        const k_cut *k = &K_CUT[tn_mine(&core, l)->cut];
         if (station()) {
             board_row(l, y, 19, 240, on);
             continue;
@@ -1884,7 +1921,7 @@ static void draw_voice(void)
     const k_cut *k = &K_CUT[s->cut];
     char t[24];
     uint8_t all[TN_MANY];
-    int i, is = tn_preset_is(&core, s), n = tn_presets(&core, k->voice, all), at, x = 104, y = 34;
+    int i, is = tn_preset_is(&core, named(1)), n = tn_presets(&core, k->voice, all), at, x = 104, y = 34;
     cv_begin(240, H_PIC, GROUND);
     draw_which();
     cv_rect(2, 17, 94, 94, FAINT);
@@ -2084,6 +2121,9 @@ static void draw_loop(void)
     for (i = 0; i < HD_LAYERS; i++)
         if (h->s.layer[i].on && h->s.layer[i].loop == cur)
             at = i == y ? j : at, j++;
+    for (i = 0; i < HD_SIGNS; i++)
+        if (h->s.sign[i].on == cur + 1)
+            at = i == sign_is() ? j : at, j++;
     if (at >= ROWS)
         first = at - ROWS + 1;
     if (n) {
@@ -2130,7 +2170,34 @@ static void draw_loop(void)
         }
         cv_rect(x + (int32_t)((float)w * h->play[cur].at / (float)(HD_PT * o->bars)), top, 1, 17, h->rec ? RED : PALE);
     }
-    cv_text(X0, 133, &FONT_T, ui.turned >= 0 && ui.turned < 4 ? loop_says(ui.turned) : y >= 0 ? "12 REST   16 DELETE IT   ARP: LIFT IT OUT" : "SELECT: ITS LINES   KEYS 1-8: THE LOOPS", ui.turned >= 0 ? PALE : SAND);
+    for (i = 0; i < HD_SIGNS; i++) {     /* and the presets that were put in: where, and what they are called */
+        static const uint8_t PAGE_OF[SG_N] = { PG_VOICE, PG_ENV, PG_LFO, PG_SEQ };
+        static const char *const PART[SG_N] = { " VOICE", " ENVELOPE", " LFO", " PATTERN" };
+        const hd_sign *z = &h->s.sign[i];
+        const int32_t top = 36 + 19 * (j - first), all = HD_PT * o->bars;
+        const int here = i == sign_is();
+        char u[24];
+        const char *is;
+        tn_sound own;
+        int32_t x;
+        if (z->on != cur + 1 || j++ < first || top > 36 + 19 * (ROWS - 1))
+            continue;
+        cv_rect(2, top, 236, 17, here ? RIM : FAINT);
+        if (here)
+            cv_rect(2, top, 2, 17, PALE);
+        put_s(put_s(t, LANE[z->lane]), PART[z->part]);
+        fit(6, top + 2, 90, t, here ? PALE : SAND);
+        hd_sign_is(&core, i, &own);
+        is = preset_of(u, PAGE_OF[z->part], &own);
+        x = 98 + z->at * 138 / all;
+        if (z->at < all) {
+            cv_rect(x, top + 1, 2, 15, hue(M_PER, core.hands.by[z->lane][z->part] == i ? 100 : 50));
+            x = x + 5 + text_w(&FONT_T, is) > 236 ? x - 3 - text_w(&FONT_T, is) : x + 5;
+        }
+        cv_text(within(x, 98, 236), top + 3, &FONT_T, is, here ? PALE : SAND);
+        cv_rect(98 + (int32_t)(138.0f * h->play[cur].at / (float)all), top, 1, 17, h->rec ? RED : PALE);
+    }
+    cv_text(X0, 133, &FONT_T, ui.turned >= 0 && ui.turned < 4 ? loop_says(ui.turned) : sign_is() >= 0 ? "A PRESET, FROM THERE ON   16 TAKES IT OUT" : y >= 0 ? "12 REST   16 DELETE IT   ARP: LIFT IT OUT" : "SELECT: ITS LINES   KEYS 1-8: THE LOOPS", ui.turned >= 0 ? PALE : SAND);
     cv_blit(0, Y_PIC);
     if (!ui.redraw)
         return;
@@ -2138,7 +2205,7 @@ static void draw_loop(void)
     for (k = 0; k < 4; k++) {
         float v = 0.0f;
         loop_value(t, k, &v);
-        one_dial(k, LOOP_KNOB[y >= 0][k], t, (int)(135.0f * p_clamp(v, 0.0f, 1.0f) + 0.5f), ui.turned == k, hue(M_PER, 100));
+        one_dial(k, LOOP_KNOB[loop_what()][k], t, (int)(135.0f * p_clamp(v, 0.0f, 1.0f) + 0.5f), ui.turned == k, hue(M_PER, 100));
     }
     cv_blit(0, Y_DIAL);
 }
@@ -2415,8 +2482,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "picked")) *got = core.picked + 1;
     else if (!strcmp(what, "cut")) *got = mine()->cut;
     else if (!strcmp(what, "phrase")) *got = mine()->phrase;
-    else if (!strcmp(what, "env")) *got = tn_env_is(mine());
-    else if (!strcmp(what, "lfo")) *got = tn_lfo_is(mine());
+    else if (!strcmp(what, "env")) *got = tn_env_is(named(1));
+    else if (!strcmp(what, "lfo")) *got = tn_lfo_is(named(1));
     else if (!strcmp(what, "held")) *got = TN_HELD(&core);
     else if (!strcmp(what, "mute")) *got = core.mute;
     else if (!strcmp(what, "alone")) *got = core.alone;

@@ -150,25 +150,29 @@ typedef struct {                         /* all of it at one moment, to come bac
 #define HD_PAGES 512                     /* bars of dials, for all of them: 16 KB */
 #define HD_TAPS 192                      /* presses of the held keys, for all of them */
 #define HD_LOG 1024
+#define HD_SIGNS 96                      /* presets put in, for all of them */
 #else
 #define HD_LAYERS 40
 #define HD_PAGES 192
 #define HD_TAPS 96
 #define HD_LOG 384
+#define HD_SIGNS 40
 #endif
 #define HD_LOOPS 8
 #define HD_BARS 16
 #define HD_PT 32                         /* points a bar */
 #define HD_OUTS 40
 #define HD_HANDS 6
-#define HD_MAGIC 0x32444E48u             /* "HND2" */
+#define HD_MAGIC 0x33444E48u             /* "HND3" */
 enum { HD_BIG = KL_N, HD_KEY };          /* what a layer is about: a sound's dial (its F_), one of the big four, or a group of keys */
 enum { HG_FLOOR, HG_STUT, HG_LID, HG_WASH, HG_BONES, HG_THROW, HG_N };   /* two that can't both be down are one layer: NO KICK 1, ONLY KICK 2; STUTTER 1, STUTTER 4 2 */
 enum { HC_STAY, HC_ORDER, HC_WANDER };
 enum { HL_NEXT, HL_UNDER, HL_ONCE };     /* a loop is the one that goes round; or goes on under whichever that is; or comes once and leaves */
 enum { HE_AMOUNT, HE_SHIFT, HE_SMOOTH, HE_LOCK, HE_REST };
-enum { HO_PICK, HO_FIRE, HO_BARS, HO_WIPE, HO_KEEP, HO_GRAB, HO_LIFT, HO_BACK, HO_REST };   /* what O_LOOP asks */
-enum { HS_SPEED, HS_MUTATE, HS_REC, HS_CHAIN, HS_ROUNDS, HS_WAIT, HS_ERASE, HS_KIND, HS_OFTEN, HS_REST, HS_PIN };
+enum { HO_PICK, HO_FIRE, HO_BARS, HO_WIPE, HO_KEEP, HO_GRAB, HO_LIFT, HO_BACK, HO_REST, HO_SIGN };   /* what O_LOOP asks */
+enum { HS_SPEED, HS_MUTATE, HS_REC, HS_CHAIN, HS_ROUNDS, HS_WAIT, HS_ERASE, HS_KIND, HS_OFTEN, HS_REST, HS_PIN, HS_SPEEDS, HS_SLIDE };   /* SPEEDS: all eight */
+enum { SG_VOICE, SG_ENV, SG_LFO, SG_PHRASE, SG_N };   /* the four parts of a sound that have presets */
+enum { SL_CUT, SL_BEAT, SL_BAR, SL_ALL };             /* how a loop goes from one of them to the next */
 typedef struct {
     uint8_t on, loop, lane, f, voice;    /* voice: the kind of sound it was played on */
     uint8_t lock, smooth, rest;          /* MUTATE leaves it alone; points to each side; it is switched off for now */
@@ -177,9 +181,10 @@ typedef struct {
 } hd_layer;
 typedef struct { uint8_t layer, v, speed, spare; int16_t a, n; } hd_tap;   /* a press: its layer + 1 (0: none), which of the two keys; from point a of the band's time, n of them, when the loop went at this speed */
 typedef struct { uint8_t bars, speed, mutate, kind, often, rest; } hd_loop;   /* speed: 0 1/4, 1 1/2, 2 1, 3 2; mutate: 0..100; often: a ONCE comes by itself every so many turns, 0: only when asked */
+typedef struct { uint8_t on, lane, part, spare; int16_t at, cut, v[K_PROPS]; } hd_sign;   /* a preset that was put in: its loop + 1 (0: none), its sound, which part of it, from which point of the loop on; and all its values, as they are kept in a tn_sound */
 typedef struct {                         /* what is kept: a scene's loops */
     uint32_t magic;
-    uint8_t cur, chain, rounds, wait, still, spare[2];
+    uint8_t cur, chain, rounds, wait, still, off, spare;   /* off: the sounds that were switched off then (an undo asks) */
     int8_t main;                         /* the loop that goes round, or -1. cur: the one that is open: that is seen, changed, recorded into */
     int16_t p[P_REACT];
     tn_take hand;
@@ -187,6 +192,8 @@ typedef struct {                         /* what is kept: a scene's loops */
     hd_layer layer[HD_LAYERS];
     hd_tap tap[HD_TAPS];
     int8_t pt[HD_PAGES][HD_PT];
+    hd_sign sign[HD_SIGNS];
+    uint8_t slide[HD_LOOPS];             /* SL_ */
 } hd_set;
 typedef struct { uint32_t at; uint8_t lane, f, voice; float base, v; } hd_was;   /* the diary of the hands: at a point, a dial that stood at base was put at v */
 typedef struct {
@@ -209,6 +216,12 @@ typedef struct {
     uint32_t young[HD_LAYERS];           /* until when a layer is in its first time round */
     int16_t born[HD_LAYERS];             /* the point it began at */
     hd_set *undo;                        /* room for the loops as they were, or 0: the page has steps of its own */
+    /* what the presets in the loops make of the sounds. bits of the parts they have; the sound with them; which one it is, and since when; the fields a hand has moved since */
+    uint8_t wears[KL_N];
+    tn_sound worn[KL_N];
+    float since[KL_N][SG_N];             /* points ago it came */
+    uint32_t bent[KL_N];
+    int16_t by[KL_N][SG_N];
     float idle;                          /* seconds since the last thing that was done to them */
     uint8_t marked, whole, said;         /* 1: there is something to take back; 2: to put back. whole: the dials go with it. said counts the answers, */
     int8_t what, answer;                 /* to which of HO_: -1 it could not */
@@ -225,7 +238,7 @@ struct sk_core {
     uint8_t owns, owns_env, owns_lfo;
     int16_t p[SK_DEEP], p_before[4];     /* the dials that are not the take's (the first fifteen); where the big four were before */
     volatile uint8_t state, stopped, had, picked;
-    uint8_t mute, alone, soon;           /* bits: sounds off; the one that is alone + 1 (SOLO: it goes along with what NOODLE has in hand); something changes at the next line */
+    uint8_t mute, woke, alone, soon;     /* bits: sounds off; those a hand on one of their dials switched on again (an undo has them off); the one that is alone + 1 (SOLO: it goes along with what NOODLE has in hand); something changes at the next line */
     int16_t land;                        /* a take on its way, or -1 */
     float bpm_to;                        /* a tempo on its way, or 0 */
     float hold[TN_HOLDS], push[4], sway[4], dial[4], shown[KL_N][K_PROPS], lfo[KL_N];   /* how far each has come; the dials as heard */
@@ -304,7 +317,12 @@ int hd_period(const sk_core *c, int l);
 int hd_target(const sk_core *c, int layer);
 float hd_line_at(const sk_core *c, int layer, int i);
 void hd_knob(sk_core *c, int lane, int f, int d);   /* a knob, d detents on, for a finger */
+void hd_doze(sk_core *c, int off);        /* the sounds a hand's dial switched on, as they were when these were off */
 void hd_ask(sk_core *c, int what, int b);   /* HO_: with room to take it back */
+const tn_sound *tn_mine(const sk_core *c, int lane);   /* the sound a hand on it has: the take's, with the presets a loop puts in it */
+void hd_named(const sk_core *c, int lane, int moved, tn_sound *own);   /* that, for its presets' names: on its way from one to another it is the one that was put in. moved: and with what loops and hands do to it */
+void hd_sign_is(const sk_core *c, int i, tn_sound *own);   /* a sound with that preset in it */
+void hd_sign_off(sk_core *c, int i);
 int hd_layer_of(const sk_core *c, int lane, int f);   /* the open loop's layer for that, or -1 */
 int hd_looped(const sk_core *c, int lane, int f);   /* a loop that is to be heard moves it */
 

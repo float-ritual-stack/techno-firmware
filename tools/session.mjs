@@ -84,16 +84,16 @@ for (const [i, run] of runs.entries()) {
       pg_pick: () => `loop ${a[0] + 1} opened`, pg_fire: () => `loop ${a[0] + 1} played once`, pg_bars: () => `loop ${cur()}: ${a[0]} bars`, pg_wipe: () => (a[1] ? `loop ${cur()}: a stretch rubbed out` : `loop ${cur()}: ${a[0] < 0 ? "emptied" : "a row deleted"}`), pg_draw: () => null,
       pg_tap_add: () => `loop ${cur()}: a press drawn in`, pg_tap_off: () => `loop ${cur()}: a press taken out`, pg_copy: () => `loop ${cur()} copied`, pg_lift: () => `loop ${cur()}: a row lifted into a loop of its own`, pg_keep: () => `loop ${cur()} kept into the sounds`, pg_last: () => "Catch last", pg_grab: () => `Catch hands, the last ${a[0]} bars`,
       pg_edit: () => `loop ${cur()}: a row's ${["amount", "shift", "smoothing", "lock", "switch"][a[1]]}: ${a[2]}`,
-      pg_set: () => ({ 0: `loop ${cur()}: ${SPEED[a[1]]}`, 1: `loop ${cur()}: mutate ${a[1]}%`, 2: a[1] ? `REC on, ${loopIs()}` : "REC off", 3: `all loops: ${["stay", "in order", "wander"][a[1]]}`, 5: a[1] ? "loops wait" : "loops on", 6: a[1] ? "erasing" : "erasing over", 7: `loop ${cur()}: ${["next", "under", "once"][a[1]]}`, 9: `loop ${cur()}: ${a[1] ? "off" : "on"}`, 10: "" }[a[0]] ?? `loops: ${a}`),
+      pg_set: () => ({ 0: `loop ${cur()}: ${SPEED[a[1]]}`, 1: `loop ${cur()}: mutate ${a[1]}%`, 2: a[1] ? `REC on, ${loopIs()}` : "REC off", 3: `all loops: ${["stay", "in order", "wander"][a[1]]}`, 5: a[1] ? "loops wait" : "loops on", 6: a[1] ? "erasing" : "erasing over", 7: `loop ${cur()}: ${["next", "under", "once"][a[1]]}`, 9: `loop ${cur()}: ${a[1] ? "off" : "on"}`, 10: "", 11: `all eight loops: ${SPEED[a[1]]}`, 12: `loop ${cur()}: presets ${["cut", "glide over a beat", "glide over a bar", "glide all the way"][a[1]]}` }[a[0]] ?? `loops: ${a}`),
       ph_do: () => ({ 0: () => (a[1] >= 1 && a[1] <= 4 ? "" : "REC"), 1: () => `${soft(e.text(10, a[1], 0))}: ${e.text(16, a[1], a[2])}`, 3: () => `picks ${LANE[a[1]]}`, 4: () => `${LANE[picked()]} ${e.text(12, a[1], 0)}: ${a[2]}`, 11: () => `${LANE[a[1]]} off or on`, 12: () => `${LANE[a[1]]} ${a[2] === 1 ? "solo" : "solo over"}`, 16: () => (a[2] ? "stop" : "play") }[a[0]]?.() ?? `${DO[a[0]] ?? `ph_do ${a[0]}`}${[2, 9, 10, 24].includes(a[0]) ? ` ${a[1]}` : ""}`),
-      ph_wheel: () => null }[f];
+      pg_sign_off: () => `loop ${cur()}: a preset taken out`, pg_wheel: () => null, ph_wheel: () => null }[f];
     if (!w) { if (every) say(q, `${f}(${a.map((v) => (v instanceof Uint8Array ? `${v.length} bytes` : typeof v === "object" ? "…" : v))})`); return; }
     const t = w(); if (t) { if (!["note", "load"].includes(f)) put(t.replace(/^loop \d+: /, "").replace(/[-\d.]+/g, "n")); if (every || f !== "load" || a[0] > 60) say(q, t); }
   }
-  const out = wav ? new Int16Array(run.end * 256) : null, L = new Float32Array(128), R = new Float32Array(128), KIND = ["voice", "envelope", "LFO", "pattern"], names = () => [0, 1, 2, 3].map((k) => e.text(15, k, 0)); let j = 0, flips = null;
+  const out = wav ? new Int16Array(run.end * 256) : null, L = new Float32Array(128), R = new Float32Array(128), KIND = ["voice", "envelope", "LFO", "pattern"], names = () => (hands ? [0, 1, 2].map((k) => e.text(9, k, 0)) : [0, 1, 2, 3].map((k) => e.text(15, k, 0))); let j = 0, flips = null;
   for (let q = 0; q < run.end; q++) {
     for (; j < run.log.length && run.log[j][0] <= q;) {
-      const [, f, ...a] = run.log[j++], wheel = f === "ph_wheel"; if (wheel) flips ??= { n: names(), q };
+      const [, f, ...a] = run.log[j++], wheel = f === "ph_wheel" || f === "pg_wheel"; if (wheel) flips ??= { n: names(), q };
       before(q, f, a);
       if (f !== "note" && f !== "load") e.port.onmessage({ data: [[f, ...a]] });
       if (f === "ph_do" && a[0] === 0 && a[1] >= 1 && a[1] <= 4 && a[1] - 1 !== mode) say(q, MODE[mode = a[1] - 1]);

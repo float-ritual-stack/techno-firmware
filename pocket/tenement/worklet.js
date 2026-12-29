@@ -20,7 +20,7 @@ class Pocket extends AudioWorkletProcessor {
     if (fresh) ex.ph_fresh();
     this.beat = 0;
     [this.N, this.HEAD, this.LOOP, this.LOOPS, , , , this.ROW, this.PT] = Array.from({ length: 9 }, (_, k) => ex.pg_size(k));
-    this.setN = ex.pg_kept_n(); this.back = []; this.saveIn = 0; this.lines = 0;
+    this.setN = ex.pg_kept_n(); this.OFF = ex.pg_kept_at(2); this.back = []; this.saveIn = 0; this.lines = 0;
     this.shelf(sets);
     this.anew();
     this.scene = ex.pg_scene();
@@ -54,14 +54,16 @@ class Pocket extends AudioWorkletProcessor {
     for (let i = from; i < b.length; i++) if (a[i] !== b[i]) return false;
     return true;
   }
-  mark() { if (!this.back.length || !this.same(this.back.at(-1))) { this.back.push(this.take()); if (this.back.length > STEPS) this.back.shift(); } }   // (before a gesture)
+  mark() { const top = this.back.at(-1); if (!top || !this.same(top) || top[this.OFF] !== this.take()[this.OFF]) { this.back.push(this.take()); if (this.back.length > STEPS) this.back.shift(); } }   // (before a gesture)
   loops(f, a) {                                             // a message about them? true, and it is done
     if (f === "mark") this.mark();
     else if (f === "undo") {
-      while (this.back.length && this.same(this.back.at(-1))) this.back.pop();
+      const woke = this.ex.pg_woke();                       // sounds that were off, and a hand on their dials has brought back: a step too
+      while (this.back.length && this.same(this.back.at(-1)) && !(this.back.at(-1)[this.OFF] & woke)) this.back.pop();
       const b = this.back.pop(), wait = this.numbers()[11];
       if (b) { this.put(b); this.ex.pg_set(WAIT, wait); }
-      this.port.postMessage({ undone: !!b });
+      this.ex.pg_doze(b ? b[this.OFF] : 255);
+      this.port.postMessage({ undone: !!b || !!woke });
     } else if (f === "sets") { this.shelf(a[0]); this.lay(a[1]); }   // (all of them at once: none, or the ones from before)
     else if (CAUGHT.includes(f)) this.port.postMessage({ did: f, got: this.ex[f](...a) });
     else if (f.startsWith("pg_")) this.ex[f](...a);
@@ -81,14 +83,15 @@ class Pocket extends AudioWorkletProcessor {
     const { ex } = this;
     this.moved();
     const lp = m.lp = this.numbers().slice(), rev = `${ex.pg_rev()},${lp[5]},${lp[2]}`;
-    m.steps = this.back.length;
+    m.steps = this.back.length || (ex.pg_woke() ? 1 : 0);
     if (rev !== this.rev && ++this.lines >= 3) {            // the rows of the loop that is open
       this.lines = 0; this.rev = rev; this.saveIn ||= 40;
-      const n = ex.pg_rows_n(), r = new Int32Array(ex.memory.buffer, ex.pg_rows(), n * this.ROW), rows = [], taps = [], points = this.PT * lp[this.HEAD + this.LOOP * lp[5] + 1];
-      for (let i = 0; i < n; i++) (r[i * this.ROW] ? taps : rows).push(r.slice(i * this.ROW, (i + 1) * this.ROW));
+      const n = ex.pg_rows_n(), r = new Int32Array(ex.memory.buffer, ex.pg_rows(), n * this.ROW), rows = [], taps = [], signs = [], points = this.PT * lp[this.HEAD + this.LOOP * lp[5] + 1];
+      for (let i = 0; i < n; i++) [rows, taps, signs][r[i * this.ROW]].push(r.slice(i * this.ROW, (i + 1) * this.ROW));
       m.rows = rows.map((q) => ({ id: q[1], lane: q[2], f: q[3], lock: q[4], smooth: q[5], rest: q[6], amount: q[7], shift: q[8], asleep: q[9], now: q[10], name: this.text(23, q[1], 0),
         line: q[2] === 7 ? null : new Int8Array(ex.memory.buffer, ex.pg_line(q[1]), points).slice(),
         taps: taps.filter((t) => t[2] === q[1]).map((t) => ({ id: t[1], a: t[3], n: t[4], v: t[5] })) }));
+      m.signs = signs.map((q) => ({ id: q[1], lane: q[2], part: q[3], at: q[4], on: q[5], name: this.text(20, q[1], 0) }));   // the presets put in
     }
     if (this.saveIn && !--this.saveIn) { m.set = this.any() ? this.take() : null; m.scene = this.scene; m.wait = lp[11]; }
   }
