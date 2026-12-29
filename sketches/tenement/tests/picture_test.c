@@ -91,7 +91,7 @@ static int only_struck(int voice, int p)
     for (k = 0; k < K_CUTS; k++) {
         k_state a, b;
         k_env e;
-        k_hit h = { 1.0f, 87.3f, 8000.0f, 0, 0, 0, 1 };
+        k_hit h = { .vel = 1.0f, .hz = 87.3f, .len = 8000.0f, .n = 1, .root = 87.3f };
         float va[K_PROPS], vb[K_PROPS], far = 0.35f * (float)(q->hi - q->lo);
         if (K_CUT[k].voice != voice)
             continue;
@@ -166,6 +166,7 @@ int main(void)
         ok &= n >= 4;
         for (s = 0; s < n; s++) {
             int lane = K_CUT[list[s] >= 200 ? TN_BEND[list[s] - 200].o.cut : list[s]].lane;
+            lane = lane < KL_N ? lane : KL_VOICE;   /* (no lane's own: DEPARTURES' two) */
             fresh();
             tn_do(&c, O_EVENT, EV_NOO, 0);
             tn_do(&c, O_PICK, lane, 0);

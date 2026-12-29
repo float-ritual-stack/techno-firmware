@@ -206,9 +206,9 @@ static const tn_room ROOM[TN_SCENES] = {
             { "PUDDLES", "WET CLOTH", 72, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "UNDERPASS", 86, 0, 0, TO_LEVEL, 0, 0 },
             { "RAILS", "CAR PARK", 60, 0, 0, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "THE SEA", 90, 0, 0, TO_LEVEL, 0, 0 } } },
         { "SIGNAL FAILURE", 0, 16, 40, 56, 72, 22, {
-            { "SIMMER", "LEAN", 70, 0, 0, 0, 0, 0 }, { "TRACK BED", "LOW BLOW", 98, 0, W_TIDE, TO_TONE, 0, 20 },
+            { "SIMMER", "LEAN", 62, 0, 0, 0, 0, 0 }, { "TRACK BED", "BOILER ROOM", 100, 0, W_TIDE, TO_LEVEL, 0, 0 },
             { "PUDDLES", "NIGHT BUS", 80, 0, 0, TO_LEVEL, -10, 10 }, { "STATION BELL", "QUARRY", 88, 0, 0, TO_LEVEL, 0, 0 },
-            { "RAILS", "BOILER ROOM", 62, 0, 0, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "SMOKING AREA", 96, 0, W_TIDE, TO_TONE, 0, 0 } } },
+            { "RAILS", "LOW BLOW", 62, 0, 0, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "SMOKING AREA", 96, 0, W_TIDE, TO_TONE, 0, 0 } } },
         { "MIND THE GAP", 0, 13, 38, 60, 78, 18, {
             { "SIMMER", "FOUR", 70, 0, 0, 0, 0, 0 }, { "TRACK BED", "CAR PARK", 94, 0, 0, TO_LEVEL, 0, 0 },
             { "PUDDLES", "AFTERS", 74, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "NOWHERE", 80, 0, 0, TO_LEVEL, 0, 0 },
