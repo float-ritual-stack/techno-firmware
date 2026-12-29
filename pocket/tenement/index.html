@@ -213,9 +213,10 @@ function say(t, ms = 1800, top = false) {                   // where there is a 
 }
 function tip(group, t, ms = 2600) { group.dataset.tip = t; clearTimeout(group.timer); group.timer = setTimeout(() => { group.dataset.tip = ""; }, ms); }
 
-/* a wide value goes by its own size, as the ear does: 50 to 100 is as far as 5000 to 10000 */
+/* a wide value goes by its own size, as the ear does: 50 to 100 is as far as 5000 to 10000. One moved below its lowest, for the one frame
+   a sound changes in, counts as its lowest: the log of less than nothing is no number, and a picture that eases toward that is gone for good */
 const wide = (lo, hi) => hi - lo > 400;
-const place = (v, lo, hi) => (wide(lo, hi) ? Math.log1p((v - lo) / 30) / Math.log1p((hi - lo) / 30) : (v - lo) / (hi - lo || 1));
+const place = (v, lo, hi) => (wide(lo, hi) ? Math.log1p(Math.max(0, v - lo) / 30) / Math.log1p((hi - lo) / 30) : (v - lo) / (hi - lo || 1));
 const value = (x, lo, hi) => Math.round(wide(lo, hi) ? lo + 30 * Math.expm1(clamp(x) * Math.log1p((hi - lo) / 30)) : lo + clamp(x) * (hi - lo));
 
 /* ---- fingers. Each has a target that says what it does; one the phone has lost is let go of */
