@@ -1813,7 +1813,8 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
         if (wall && !c->stay)
             c->lead = 0;
     }
-    c->hush = c->hush > by ? c->hush - by : 0.0f;
+    if (tn_mode(c) <= M_TAB || c->hush > 1.6f)   /* (where only a hand moves the front, they do not come back all the way: or what it did would be washed out again) */
+        c->hush = c->hush > by ? c->hush - by : 0.0f;
     for (l = 0; l < KL_N; l++) {
         float to = 0.0f, far = 0.0f;
         if (l <= KL_LOW)

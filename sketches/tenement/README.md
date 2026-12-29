@@ -53,6 +53,7 @@ front within a beat, and still is when the rest comes back. In NOODLE and PERFOR
 to come and go (`FLOOD`): with the dials in the middle and no hand on anything, it is mixed as it was written. SPACE is how far the others step
 back, WEIGHT the low against the rest, DEPTH how much room there is and how far into it, and how dull, the ones behind are. On the phone it is in Sound.
 Under a hand the others also make way, some 7 dB for four bars, and come back over four more.
+Where only a hand moves the front (NOODLE, PERFORMANCE) they stay 3 dB or so back until it takes another sound; SPACE at 0 turns that off.
 Who plays, and when, is not its business. What was measured and left out: a high-pass on the small sounds (they hold next to nothing down there) and one
 into the room (1 dB, in one take).
 
