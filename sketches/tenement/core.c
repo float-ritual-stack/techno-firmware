@@ -4,6 +4,7 @@
 #include "scenes.h"
 #include "dials.h"
 #include "habits.h"
+#include "reacts.h"
 #ifndef TN_RULE                          /* (tests/echo.c has rules of its own to compare) */
 #define TN_RULE(h) ((h) > 0 && (h) < TN_HABITS ? &TN_HABIT[h].r : 0)
 #endif
@@ -23,6 +24,9 @@ const sk_par SK_PAR[SK_DEEP] = {
     { "space", "%", "HOW FAR THE OTHERS STEP BACK FOR THE ONE IN FRONT", 0, 100, 50, 0, 0, 0, 0 },
     { "weight", "%", "LEFT: THE LOW STEPS BACK.  RIGHT: ALL ELSE DOES", 0, 100, 50, 0, 0, 0, 0 },
     { "depth", "%", "HOW FAR INTO THE ROOM THE ONES BEHIND ARE", 0, 100, 50, 0, 0, 0, 0 },
+    { "react", "%", "HOW MUCH THE SOUNDS MIND EACH OTHER.  EVERY SCENE HAS ITS OWN WAY", 0, 100, 0, 0, 0, 0, 0 },
+    { "wander", "%", "PATTERNS STRAY THIS FAR, THEN COME HOME.  LEFT: THEY STAY", 0, 100, 0, 0, 0, 0, 0 },
+    { "linger", "%", "WITH WANDER: HOW MANY BARS AN IDEA STAYS", 0, 100, 40, 0, 0, 0, 0 },
     { "tempo", "BPM", "HOW FAST IT GOES", 70, 150, 116, 0, 0, 0, 0 },
     { "key", "ST", "ALL BUT THE KICK, HIGHER OR LOWER", -12, 12, 0, 0, 0, 0, 0 },
     { "swing", "%", "HOW LATE EVERY OTHER 16TH IS", 0, 33, 6, 0, 0, 0, 0 },
@@ -164,6 +168,80 @@ static void cards(sk_core *c)            /* DEPARTURES: the board's flaps. Percu
     }
 }
 
+static float lg2(float x);
+static float held_in(const k_prop *q, float v);
+
+/* REACT in SWEATBOX: the pipes in the walls, which only the kick that is heard sets going. Nobody strikes them. Without it they ring out, and it
+ * takes the kick some bars to have them all shaking again */
+static __attribute__((noinline)) void building(sk_core *c)
+{
+    k_band *b = &c->b;
+    const k_lane *m = &b->lane[KL_METAL];
+    const int metal = m->cut >= 0 && K_VOICE[K_CUT[m->cut].voice].run == kv_metal_run;
+    float v[K_PROPS] = { 6.0f, 500.0f, 200.0f, 0.0f, 30.0f, 200.0f, 0.0f, 0.0f }, l[K_TICK], r[K_TICK], g, dg, x;
+    kv_metal_v *q = &c->pipes.v[0];
+    uint32_t i;
+    k_env e;
+    if (metal) { v[KT_THING] = m->v[KT_THING]; v[KT_TUNE] = m->v[KT_TUNE]; }
+    if (c->pipes_of[0] != v[KT_THING] || c->pipes_of[1] != v[KT_TUNE] || c->pipes_of[2] != b->key) {   /* another pipe: its notes, and what rings goes on in them */
+        k_hit h = { 0.0f, 43.6535f * k_semis(b->key), 1000.0f, 0, 0, 0, 7u, 43.6535f, 0, 0, 0, 0 };
+        float a[2 * KT_MODES];
+        for (i = 0; i < KT_MODES; i++) { a[2 * i] = q->x[i]; a[2 * i + 1] = q->y[i]; }
+        c->pipes_of[0] = v[KT_THING]; c->pipes_of[1] = v[KT_TUNE]; c->pipes_of[2] = b->key;
+        c->pipes.i = 2u;                 /* (the next one struck is v[0]) */
+        kv_metal_strike(&c->pipes, v, &(k_env){ .open = 1.0f }, &h);
+        for (i = 0; i < KT_MODES; i++) { q->x[i] = a[2 * i]; q->y[i] = a[2 * i + 1]; }
+    }
+    q->on = 1; q->live = KT_MODES; q->sh = 1.0f;
+    q->l = 0.8f; q->r = 0.6f;
+    e.floor = b->floor; e.wet = b->wet; e.open = 1.0f; e.bright = 0.0f; e.bar = 0;
+    for (i = 0; i < K_TICK; i++) *(volatile float *)&l[i] = *(volatile float *)&r[i] = 0.0f;
+    kv_metal_run(&c->pipes, v, &e, l, r, K_TICK);
+    g = c->shaken;
+    c->shaken += 0.004f * (c->shiver - c->shaken);
+    if (c->shaken < 1e-4f && c->shiver <= 0.0f) c->shaken = 0.0f;
+    dg = (c->shaken - g) * (1.0f / (float)K_TICK);
+    x = 0.0f;
+    for (i = 0; i < K_TICK; i += 4) x += (l[i] < 0.0f ? -l[i] : l[i]) + (r[i] < 0.0f ? -r[i] : r[i]);
+    x *= 2.0f / (float)K_TICK;           /* some pipes sit right on the kick's note and would roar: all of them stop at the same loudness */
+    c->roar += (x > c->roar ? 0.02f : 0.0005f) * (x - c->roar);
+    x = c->alone ? 0.0f : c->roar > TN_ROAR ? TN_PIPES * TN_ROAR / c->roar : TN_PIPES;
+    for (i = 0; i < K_TICK; i++) {
+        g += dg;
+        b->ml[i] += x * g * l[i]; b->mr[i] += x * g * r[i];
+        b->rin[i] += 0.3f * x * g * (l[i] + r[i]);
+    }
+}
+
+/* and a hit on its way: what the time before it, or after it, makes of it */
+static void about_hit(k_band *b, int l, k_hit *h, int gap, int since)
+{
+    sk_core *c = b->of;
+    k_lane *n = &b->lane[l];
+    const int what = TN_REACT[c->hand.name / TN_TAKES].what, voice = K_CUT[n->cut].voice;
+    float much = 0.01f * (float)c->p[P_REACT], len = 0.0f, push = 0.0f, was;
+    int i;
+    if (what == RE_GAPS && l >= KL_DUST && l <= KL_METAL)
+        len = p_clamp(0.95f * lg2((float)gap / 3.0f), -1.4f, 2.0f);
+    else if (what == RE_WAITS && (l == KL_DUST || l == KL_VOICE)) {
+        len = p_clamp(0.95f * lg2((float)since / 3.0f), -1.4f, 1.8f);
+        push = 0.5f * len;
+        h->vel *= p_exp2(0.3f * much * (len > 1.2f ? 1.2f : len));
+    } else
+        return;
+    len *= much; push *= much;
+    i = ROLE[voice][TO_LENGTH];
+    if (i >= 0) {
+        was = n->v[i];
+        n->v[i] = held_in(tn_prop_of(voice, i), was * p_exp2(len - c->own_len[l]));
+    }
+    c->own_len[l] = len;
+    i = ROLE[voice][TO_PUSH];
+    if (i >= 0)
+        n->v[i] = held_in(tn_prop_of(voice, i), n->v[i] * p_exp2(push - c->own_push[l]));
+    c->own_push[l] = push;
+}
+
 static void under_it(k_band *b, const k_env *e)   /* SIMMER's rumble: a kick that can be left on by itself. With a low sound in, it steps back */
 {
     static const float RUM[K_PROPS] = { [KU_FROM] = 100.0f, [KU_TONE] = 110.0f, [KU_WIDTH] = 14.0f, [KU_GRIT] = 40.0f, [KU_BACK] = 170.0f, [KU_DUCK] = 82.0f, [KU_FLOOR] = 34.0f, [KU_LENGTH] = 100.0f };
@@ -173,6 +251,8 @@ static void under_it(k_band *b, const k_env *e)   /* SIMMER's rumble: a kick tha
     c->drown += 0.01f * (to - c->drown);
     if (c->flaps || c->flap.e > 0.0f)
         cards(c);
+    if (c->shaken > 0.0f || c->shiver > 0.0f)
+        building(c);
     if (c->drown < 1e-4f)
         return;
     for (i = 0; i < K_TICK; i++)
@@ -602,6 +682,8 @@ void tn_try(sk_core *c, int p)
 {
     if (p == P_ROAM)
         c->backs = c->soon = 1;
+    if (p >= P_REACT && p <= P_LINGER)
+        land(c, 4 * TN_TAKES + 2);
     if (p >= P_SPACE && p <= P_DEPTH)
         land(c, 4 * TN_TAKES + 2);       /* a take with enough in it to mix: LOW TIDE opens nearly empty */
 }
@@ -939,6 +1021,11 @@ static void land(sk_core *c, int name)   /* a take, now */
             c->p[i] = c->hand.big[i];
     for (i = 0; i < KL_N; i++)           /* and its habits count from here */
         k_when_reset(&c->b.lane[i].when);
+    for (i = 0; i < KL_N; i++) {
+        c->stray[i].n = c->stray[i].back = c->stray[i].bars = 0;
+        c->stray[i].add = c->stray[i].cut = 0;
+        c->stray[i].x = 0.0f;
+    }
     for (i = 0; i < KL_N; i++) {         /* each flood from its own start: out, and in after so many bars. (The hum: nearly in already) */
         const tn_flood *f = flood_of(name & 63, i);
         c->flood[i] = c->b.step + (f ? 16u * f->after : 0u) - (uint32_t)((i == KL_LOW ? 0.4f : 0.1125f) * (float)TN_RATE[c->hand.s[i].lfo.rate]);
@@ -1272,6 +1359,8 @@ static int letters(const tn_sound *s)    /* STUCK: on how many. (Never as many a
 }
 
 static float further(const sk_core *c, int a);
+#include "strays.h"
+
 static void hear(sk_core *c)             /* every TN_CTL samples: the layers, one on the other, into the band */
 {
     static const float UP[KL_N] = { 0.95f, 1.0f, 1.45f, 1.9f, 3.0f, 0.85f };
@@ -1281,6 +1370,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     float aim[A_N], crowd, melt, sink, far, heavy;
     float *h = c->hold, room, lid, plain, sea, fall;
     int l, i, busy, mine = c->picked;
+    const int react = c->p[P_REACT] ? (int)TN_REACT[c->hand.name / TN_TAKES].what : -1;
+    float v0, minds;
     for (l = 0; l < A_N; l++)            /* the four dials: each pulls its own way at what all six have */
         for (i = 0, aim[l] = 0.0f; i < 4; i++) {
             float x = 0.0002f * (c->dial[i] - 50.0f);
@@ -1297,7 +1388,21 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             c->struck[l] = (uint16_t)(c->struck[l] << 1 | (b->lane[l].hits != c->was_hits[l]));
             c->was_hits[l] = b->lane[l].hits;
         }
+        if (c->struck[0] & 1u && b->lane[0].level > 0.05f)
+            c->kicked = b->step;
+        if (c->struck[KL_VOICE] & 1u && b->lane[KL_VOICE].level > 0.02f)
+            c->spoke = b->step;
+        if (react != RE_SHAKES || c->mute >> KL_METAL & 1)
+            c->shiver = 0.0f;
+        else if (b->step - c->kicked < 9u)
+            c->shiver += 0.016f * (0.0001f * (float)(c->p[P_REACT] * c->p[P_REACT]) - c->shiver);
+        else
+            c->shiver *= 0.96f;
     }
+    b->about = react == RE_GAPS || react == RE_WAITS ? about_hit : 0;
+    v0 = b->step - c->spoke < 7u && b->step >= c->spoke ? 1.0f : 0.0f;
+    c->talk += (v0 > c->talk ? 0.02f : 0.0014f) * (v0 - c->talk);
+    minds = react == RE_YIELDS ? 0.01f * (float)c->p[P_REACT] * (2.0f * c->talk - 1.0f) : 0.0f;   /* over 0: the dust holds back; under: it has the place to itself */
     for (i = 0; i < 4 && !(c->alone ? c->alone == BUSY[i] + 1 : tn_plays(c, BUSY[i]) && !(c->mute >> BUSY[i] & 1)); i++) { }
     busy = i < 4 ? BUSY[i] : KL_N;
     for (l = 0; l < KL_N; l++) {
@@ -1331,6 +1436,21 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         oct[TO_TONE] = -1.5f * sink * (l ? 1.0f : 0.3f) - 0.4f * (far > 0.0f ? far : 0.0f) + (to == TO_TONE ? 2.2f * lfo : 0.0f);
         oct[TO_PUSH] = 0.5f * sink + 1.3f * aim[A_PUSH] + (to == TO_PUSH ? 1.8f * lfo : 0.0f);
         oct[TO_LENGTH] = (l ? 1.7f : 0.9f) * melt + (l == KL_VOICE || l == KL_METAL ? 1.3f * aim[A_RING] : 0.0f) + (to == TO_LENGTH ? 1.8f * lfo : 0.0f);
+        if (react != RE_GAPS && react != RE_WAITS)
+            c->own_len[l] = c->own_push[l] = 0.0f;
+        oct[TO_LENGTH] += c->own_len[l];
+        oct[TO_PUSH] += c->own_push[l];
+        if (c->stray[l].x > 0.0f) {
+            v0 = 0.01f * (float)c->p[P_WANDER] * c->stray[l].x;
+            oct[TO_TONE] += 1.1f * v0 * c->stray[l].go[0];
+            oct[TO_PUSH] += 0.6f * v0 * c->stray[l].go[1];
+            oct[TO_LENGTH] += 1.2f * v0 * c->stray[l].go[2];
+        }
+        if (l == KL_DUST && minds != 0.0f) {
+            oct[TO_LENGTH] -= (minds > 0.0f ? 1.3f : 1.4f) * minds;
+            oct[TO_TONE] -= 0.5f * minds;
+            if (minds < 0.0f && s->lfo.depth) lfo *= 1.0f - 0.8f * minds;
+        }
         if (tn_station(c) && (l == KL_VOICE || l == KL_METAL))
             oct[TO_LENGTH] += 0.018f * ((float)c->hand.ring - 18.0f);
         if (k->voice == KV_WALL)         /* noise that floods opens as it comes, 600 HZ and up */
@@ -1372,6 +1492,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             }
             if (!l && i == KK_DRIVE)     /* the floor is never a bare sine: a few overtones, so that a small speaker has its note too */
                 v = 18.0f + (v - 10.0f) * (62.0f / 70.0f) + 8.0f * (heavy > 0.0f ? heavy : 0.0f);
+            if (l == KL_DUST && minds != 0.0f && k_same(q->label, "WIDE"))
+                v = minds > 0.0f ? v * (1.0f - 0.8f * minds) : v - minds * (100.0f - v);
             v = reach(k->voice, i, v, (float)k->v[i]);
             n->v[i] = fresh || i == by_hits ? v : n->v[i] + 0.12f * (v - n->v[i]);
         }
@@ -1402,8 +1524,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         n->when.rule = TN_RULE(s->habit);
         n->how.turn = s->turn;
         n->how.loop = s->loop;
-        n->how.cut = s->off;
-        n->how.add = s->add;
+        n->how.cut = s->off | c->stray[l].cut;
+        n->how.add = s->add | c->stray[l].add;
         if (crowd > 0.0f && l == busy)   /* one of them gets more to say, and the others say less */
             for (i = 0, many = crowd * (l == KL_DUST || l == KL_VOICE ? 6.0f : 4.0f); i < 6 && (float)i < many - 0.5f; i++)
                 n->how.add |= 1u << MORE[l == KL_LOW ? 0 : l - KL_DUST][i] & ~s->off;
@@ -1437,12 +1559,16 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         else
             lev *= p_exp2(1.5f * aim[A_DUST + l - KL_DUST] - (melt > 0.0f && l != KL_VOICE ? 0.6f * melt : 0.0f));   /* (what gets longer gets no louder) */
         lev *= far > 0.0f ? 1.0f - (l > KL_LOW ? 0.45f : l ? 0.15f : 0.08f) * far : 1.0f - (l > KL_LOW ? 0.55f : 0.1f) * far;   /* near: the small sounds come up */
+        if (l == KL_DUST && minds != 0.0f)
+            lev *= p_exp2((minds > 0.0f ? -0.9f : -0.25f) * minds);
         lev *= k_gain(c->mix[l]);
         plain = UP[l] * (k->voice == KV_METAL ? 1.6f : 1.0f);
         c->loud[l] = p_clamp(70.0f * p_sqrt(lev / plain), (float)SK_PAR[P_LEVEL + l].lo, (float)SK_PAR[P_LEVEL + l].hi);
         if (l == mine)
             c->live[F_LEVEL] = c->loud[l];
         n->send = p_exp2(1.8f * far + 0.9f * melt + 1.2f * aim[A_ECHO] + c->far[l]) * (1.0f + 2.2f * h[3] + 2.5f * h[7]);
+        if (l == KL_DUST && minds != 0.0f)
+            n->send *= p_exp2(-1.2f * minds);
         if (c->near[l] < 0.99f) {        /* further off: fainter, and more of what is left is the station's */
             lev *= p_exp2(-2.6f * (1.0f - c->near[l]));
             n->send *= p_exp2(2.0f * (1.0f - c->near[l]));
@@ -1674,6 +1800,7 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
             c->count = 0;
         c->rest = 1;
     }
+    strays(c, by);
     mixer(c, c->stopped ? (float)TN_CTL / bar(c) : by);
     if (q->moves & MV_WEATHER && !c->stopped) {
         uint32_t at = c->b.step / 128u;

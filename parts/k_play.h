@@ -56,6 +56,7 @@ typedef struct {
     float far_l, far_r, far_h, far_k, far_was;
     k_when when;
     float peak;                          /* how loud its hits have been lately, while it has a rule */
+    uint32_t last;                       /* the 16th of its last hit that was heard (kept while the band has an about()) */
     float say[4], to[4];                 /* this hit's own: heard, to the echo, to the room, open; and where each is on its way to */
     uint8_t says;                        /* they are not all 1 */
 } k_lane;
@@ -81,6 +82,7 @@ struct k_band {
     float tl[K_TICK], tr[K_TICK], ml[K_TICK], mr[K_TICK], ein[K_TICK], rin[K_TICK], hin[K_TICK];   /* one tick's work: here, not on the interrupt's stack */
     uint32_t owed;                       /* the 16th an echo plays, + 1; 0: none. The echo is a little louder then, and its early tap out of the way before */
     float owed_lift;
+    void (*about)(k_band *b, int lane, k_hit *h, int gap, int since);   /* or 0: a toy's last word on a hit. gap: 16ths until its next one as written; since: since its last one that was heard. Both 1..16 */
     void (*more)(k_band *b, const k_env *e);   /* or 0: what a toy hangs under the floor. It adds to ml and mr, and has the floor drowned in e->wet */
     void *of;                            /* whose it is, for more() */
     const float (*bar)[16];              /* or 0: k_env's */
@@ -238,6 +240,18 @@ static __attribute__((noinline)) void k_lane_hit(k_band *b, k_lane *l, const k_v
     if (l->twice > 0.0f) { l->wait[1] = *h; l->wait[1].vel *= 0.42f; l->wait[1].n += 7u; l->togo[1] = l->late * len + 0.001f * P_SR * l->twice + 1.0f; }
 }
 
+static __attribute__((noinline)) void k_lane_about(k_band *b, k_lane *l, int n, uint32_t read, k_hit *h)
+{
+    k_read_t t;
+    uint32_t gap = 1u, since = b->step - l->last;
+    for (; gap < 16u; gap++) {
+        k_read_in(&K_PHRASE[l->phrase], n, &l->how, read + gap, &t);
+        if (t.c != '.') break;
+    }
+    if (l->level > 0.01f) l->last = b->step;
+    b->about(b, n, h, (int)gap, since < 1u || since > 16u ? 16 : (int)since);
+}
+
 static __attribute__((noinline)) void k_lane_far(k_lane *l, float *tl, float *tr)   /* off down the line */
 {
     uint32_t i;
@@ -293,8 +307,10 @@ static inline void k_band_tick(k_band *b)
                     if (!l->stuck) l->from = read;
                     k_hit h = { o.c == 'X' ? 1.15f : o.c == 'o' ? 0.5f : 1.0f, 43.6535f * k_semis(n ? (float)o.note + b->key : 0.0f),
                                 (float)o.hold * len + 300.0f, (uint8_t)(read & 15u), o.c == '~', o.c == 'X', l->hits++, 43.6535f * k_semis(b->key), o.vowel, 0, 0, 0 };
-                    if (!l->when.rule || k_lane_ask(b, l, n, read, &o, (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, len, &h))
+                    if (!l->when.rule || k_lane_ask(b, l, n, read, &o, (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, len, &h)) {
+                        if (b->about) k_lane_about(b, l, n, read, &h);
                         k_lane_hit(b, l, v, &e, &h, n, len);
+                    }
                 }
             }
             if (l->poke > 0.0f && l->next == l->cut) {

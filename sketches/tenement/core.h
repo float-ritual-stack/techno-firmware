@@ -12,7 +12,7 @@
  * The six sounds, the clock, the echo and the room are the kit's band (parts/k_play.h). */
 #ifndef CORE_H
 #define CORE_H
-#define SK_DEEP 24
+#define SK_DEEP 27
 #define KB_LINE 1150u   /* the basement (k_tile.h) stays at its own size here: shorter lines, 30 KB of the pool left over */
 #include "sk.h"
 #include "k_play.h"
@@ -29,6 +29,8 @@ enum {
     P_BIG, P_BIG2, P_BIG3, P_BIG4,
     P_LEAN, P_OFTEN, P_FULL, P_ROAM,     /* the generative ones */
     P_SPACE, P_WEIGHT, P_DEPTH,          /* the mixer's */
+    P_REACT,                             /* how much the sounds mind each other: what that is, is the scene's (reacts.h). 0: not at all */
+    P_WANDER, P_LINGER,                  /* how far a pattern goes from home before it turns back, 0: it stays; and how long each idea stays (strays.h) */
     P_TEMPO, P_KEY, P_SWING,             /* from here on they are the take's */
     P_ROOM, P_ECHO, P_LID, P_RING,
     P_LEVEL,                             /* six of them */
@@ -83,6 +85,11 @@ typedef struct { const char *name, *say; int16_t rate, depth, shape; } tn_lfo_pr
 extern const tn_env_preset TN_ENV[TN_ENVS];   /* 0..3 are short, 4..7 are long */
 extern const tn_lfo_preset TN_LFO[TN_LFOS];
 
+/* REACT: one dial, and every scene has its own thing for it to do */
+enum { RE_GAPS, RE_SHAKES, RE_YIELDS, RE_WAITS };   /* struck sounds ring as long as they are left alone; the kick sets the pipes going; the dust makes room for the voice; drips grow while they wait */
+typedef struct { uint8_t what; const char *name, *say; } tn_react;
+extern const tn_react TN_REACT[TN_SCENES];
+
 typedef struct { const char *name, *say; k_rule r; } tn_habit;
 #define TN_HABITS 8
 extern const tn_habit TN_HABIT[TN_HABITS];   /* habits.h */
@@ -98,6 +105,12 @@ extern const tn_bend TN_BEND[TN_BENDS];
 
 #define TN_HOLDS 8                       /* what a key does while it is down */
 extern const char *const TN_HOLD[TN_HOLDS], *const TN_HOLD_SAY[TN_HOLDS];
+
+typedef struct {                         /* a sound's walk from its pattern and back */
+    uint32_t add, cut, is;               /* what is put in and taken out just now; the pattern it is a walk from */
+    uint8_t n, back, bars, from[4], to[4];   /* how many changes; on its way home; bars since the last; each: the 16th that goes, the one that comes, 99: none */
+    float x, go[3];                      /* how far the sound leans with it, 0..1; which way: TONE, PUSH, LENGTH */
+} tn_stray;
 
 #define TN_CTL 128u                      /* samples between two looks at the values */
 #define TN_POINT 12u                     /* looks to a point of a tape: 28.7 a second */
@@ -126,7 +139,7 @@ struct sk_core {
     tn_env own_env[TN_OWN];
     tn_lfo own_lfo[TN_OWN];
     uint8_t owns, owns_env, owns_lfo;
-    int16_t p[SK_DEEP], p_before[4];     /* the dials that are not the take's (the first eleven); where the big four were before */
+    int16_t p[SK_DEEP], p_before[4];     /* the dials that are not the take's (the first fourteen); where the big four were before */
     volatile uint8_t state, stopped, had, picked;
     uint8_t held, mute, alone, soon;     /* bits: keys held; sounds off; the one that is alone + 1 (SOLO: it goes along with what NOODLE has in hand); something changes at the next line */
     int16_t land;                        /* a take on its way, or -1 */
@@ -152,6 +165,13 @@ struct sk_core {
     uint8_t less, rest, anchor, rounds, backs;   /* GENERATIVE: it is taking away; lines to leave it alone; the sound that holds still; turns and returns so far */
     kx_kick kick;                        /* the floor, with what THUMP's SIMMER has and the kit's kick has not */
     kv_rumble under;
+    kv_metal pipes;                      /* REACT in SWEATBOX: the building itself, which nobody strikes */
+    float shiver, shaken, pipes_of[3], roar;   /* how far the kick has set it going, 0..1; the same without steps; which pipe it is; how loud it rings */
+    float talk;                          /* in NOCTURNAL: how much the voice has to say just now, 0..1 */
+    float own_len[KL_N], own_push[KL_N]; /* octaves this hit is longer, and pushed harder, than its sound is */
+    tn_stray stray[KL_N];
+    uint32_t stray_bar;
+    uint32_t kicked, spoke;              /* the 16th the last heard kick, and the last heard voice, were at */
     int kick_is;
     float away[KL_N], near[KL_N];        /* trains: how far gone each is, 0..1, and how near it sounds */
     kh_hiss flap;                        /* the board's cards */
@@ -190,6 +210,7 @@ void tn_do(sk_core *c, int what, int a, int b);
 void tn_try(sk_core *c, int p);
 #define tn_station(c) ((c)->hand.name / TN_TAKES == TN_STATION)
 int tn_ebbs(const sk_core *c, int l);    /* it FLOODS, and is out just now */
+int tn_astray(const sk_core *c, int l);  /* how many changes from its own pattern it is */
 int tn_plays(const sk_core *c, int l);   /* it is in, or on its way in; what a hand put out counts as in */
 
 int tn_presets(const sk_core *c, int engine, uint8_t *list);   /* all of a voice's, in their order; list holds TN_MANY */
