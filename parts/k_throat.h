@@ -43,7 +43,7 @@ static void kv_throat_strike(void *s, const float *v, const k_env *e, const k_hi
 static int kv_throat_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
 {
     kv_throat *q = (kv_throat *)s;
-    float apart = 0.01f * v[KQ_APART], air = v[KQ_BREATH] * (0.004f + 0.0001f * v[KQ_BREATH]), g, up, x, y, z, drive = 0.8f * p_exp2(0.047f * v[KQ_DRIVE]), bend, tick = (float)n / P_SR;
+    float apart = 0.01f * v[KQ_APART], air = v[KQ_BREATH] * (0.01f + 0.00007f * v[KQ_BREATH]), g, up, x, y, z, drive = 0.8f * p_exp2(0.047f * v[KQ_DRIVE]), bend, tick = (float)n / P_SR;
     float three = p_clamp(2.0f * apart, 0.0f, 1.0f), lev;
     uint32_t i, j, inc[3], many = apart > 0.0f ? 3u : 1u;
     if (!q->on)
