@@ -168,13 +168,23 @@ const k_prop *tn_prop_of(int voice, int i)
 const k_prop *tn_prop(const tn_sound *s, int i) { return tn_prop_of(voice_of(s), i); }
 int tn_role(int voice, int to) { int r = ROLE[voice][to]; return r < 0 ? -1 - NOTE[voice] : r; }
 
-/* dials that hardly did a thing in the kit's own range: from where its preset stands, a hand goes this many times as far, up to there.
- * (The preset itself is as it was.) { voice, dial, times, the top } */
+/* dials that hardly did a thing in the kit's own range: { voice, dial, how many tenths of what the preset has is there where it stands, how much at the
+ * dial's end }. Under where it stands, in proportion, down to nothing; over it, in a straight line up to that end. No stretch of it is flat */
 static const int16_t FAR[][4] = {
-    { KV_PING, KP_METAL, 3, 500 }, { KV_PING, KP_WIDE, 3, 300 }, { KV_METAL, KT_HAND, 3, 280 }, { KV_METAL, KT_RATTLE, 6, 1200 }, { KV_METAL, KT_WIDE, 3, 300 },
-    { KV_BASS, KB_CORNER, 6, 500 }, { KV_BASS, KB_BREATHE, 4, 220 }, { KV_STRINGS, KS_APART, 4, 240 }, { KV_STRINGS, KS_LEAN, 3, 200 },
-    { KV_MURK, KM_APART, 3, 150 }, { KV_HUM, KH_FIFTH, 3, 300 }, { KV_HUM, KH_OCTAVE, 3, 300 }, { KV_BUZZ, KZ_WIDE, 3, 300 }, { KV_WALL, KW_WIDE, 3, 300 }, { KV_GRAIN, KG_WIDE, 3, 300 },
-    { KV_DRIP, KD_WIDE, 3, 300 }, { KV_DRIP, KD_RESO, 3, 300 },
+    { KV_PING, KP_METAL, 10, 500 }, { KV_PING, KP_WIDE, 16, 170 }, { KV_METAL, KT_HAND, 20, 420 }, { KV_METAL, KT_RATTLE, 14, 1200 }, { KV_METAL, KT_WIDE, 16, 170 },
+    { KV_BASS, KB_CORNER, 10, 700 }, { KV_BASS, KB_BREATHE, 10, 300 }, { KV_STRINGS, KS_APART, 10, 240 }, { KV_STRINGS, KS_LEAN, 10, 200 },
+    { KV_MURK, KM_APART, 10, 150 }, { KV_HUM, KH_FIFTH, 14, 300 }, { KV_HUM, KH_OCTAVE, 14, 300 }, { KV_BUZZ, KZ_WIDE, 16, 170 }, { KV_WALL, KW_WIDE, 16, 170 }, { KV_GRAIN, KG_WIDE, 16, 170 },
+    { KV_DRIP, KD_WIDE, 16, 170 }, { KV_DRIP, KD_RESO, 10, 300 }, { KV_RUMBLE, KU_BACK, 10, 1600 },
+};
+/* and ends of dials where nothing more was heard, in any scene, with the sound alone: they are not on the dial. { voice, dial, from, to } (a sound
+ * that is out there already keeps what it has) */
+static const int16_t ENDS[][4] = {
+    { KV_KICK, KK_TONE, 1400, 6000 }, { KV_KICK, KK_DRIVE, 10, 48 }, { KV_KICK, KK_HOLD, 0, 260 }, { KV_KICK, KK_CLICK, 0, 170 },
+    { KV_BASS, KB_DRIVE, 5, 60 }, { KV_BASS, KB_TONE, 60, 1400 }, { KV_MURK, KM_DRIVE, 5, 40 },
+    { KV_RUMBLE, KU_GRIT, 5, 100 }, { KV_RUMBLE, KU_BACK, 20, 420 }, { KV_RUMBLE, KU_TONE, 50, 360 },
+    { KV_GRAIN, KG_NARROW, 5, 140 }, { KV_DRIP, KD_RESO, 5, 92 }, { KV_DRIP, KD_LENGTH, 20, 1230 }, { KV_DRIP, KD_FALL, 5, 620 }, { KV_PING, KP_METAL, 0, 140 },
+    { KV_METAL, KT_WITH, 260, 3700 }, { KV_METAL, KT_RATTLE, 0, 160 }, { KV_HUM, KH_DRIVE, 10, 48 },
+    { KV_WALL, KW_RESO, 5, 52 }, { KV_WALL, KW_GRIT, 0, 50 }, { KV_WALL, KW_SOFT, 0, 260 }, { KV_WALL, KW_THIN, 120, 4000 }, { KV_STRINGS, KS_TONE, 80, 3700 },
 };
 static float reach(int voice, int i, float v, float made)
 {
@@ -186,8 +196,11 @@ static float reach(int voice, int i, float v, float made)
     if (voice == KV_METAL && i == KT_WITH && v < made)   /* (softer: only what is lowest in it is left) */
         return p_clamp(v * v / made, 25.0f, 6000.0f);
     for (k = 0; k < sizeof FAR / sizeof FAR[0]; k++)
-        if (FAR[k][0] == voice && FAR[k][1] == i)
-            return p_clamp(made + (float)FAR[k][2] * (v - made), (float)tn_prop_of(voice, i)->lo, (float)FAR[k][3]);
+        if (FAR[k][0] == voice && FAR[k][1] == i) {
+            const float hi = (float)tn_prop_of(voice, i)->hi, at = 0.1f * (float)FAR[k][2] * made;
+            v = v <= made ? 0.1f * (float)FAR[k][2] * v : at + ((float)FAR[k][3] - at) * (v - made) / (hi - made);
+            return tn_prop_of(voice, i)->label[1] == 'I' && tn_prop_of(voice, i)->label[2] == 'D' && tn_prop_of(voice, i)->label[3] == 'E' ? -v : v;   /* (WIDE, under 0: k_side) */
+        }
     return v;
 }
 
@@ -242,7 +255,7 @@ static const tn_flood *flood_of(int name, int lane)
     return 0;
 }
 /* ROOM's dial, 0..1, and how much there is of it: its first fifth did nothing that was heard, so it goes through that faster. And back */
-static float how_far(float x) { float q = p_sqrt(x); return q * p_sqrt(p_sqrt(p_sqrt(x))) ; }
+static float how_far(float x) { float q = p_sqrt(x); return q * p_sqrt(p_sqrt(p_sqrt(x))); }
 static float far_off(float x) { float y = p_sqrt(p_sqrt(x)); return x * p_sqrt(x) * p_sqrt(p_sqrt(y)) * p_sqrt(p_sqrt(p_sqrt(y))); }
 
 static void flood_on(tn_sound *s, const tn_flood *f)
@@ -359,12 +372,25 @@ int tn_field(const tn_sound *s, int f) { return f == F_TO ? to_at(s) : *field((t
 void tn_ends(const tn_sound *s, int f, int *lo, int *hi)
 {
     static const int16_t HI[F_N - K_PROPS] = { 2000, 2000, 6000, 100, TN_RATES - 1, 100, SH_N - 1, TO_N - 1, 100, 31, 32, 100 };
-    static const int16_t SHAPE[KL_N][3] = { { 400, 500, 1500 }, { 1000, 1500, 4000 }, { 150, 200, 800 }, { 500, 800, 3000 }, { 500, 800, 3000 }, { 2000, 2000, 6000 } };
+    static const int16_t SHAPE[KL_N][3] = { { 400, 500, 1500 }, { 1000, 500, 2500 }, { 150, 200, 800 }, { 500, 800, 3000 }, { 500, 800, 3000 }, { 2000, 2000, 4000 } };
     int l = K_CUT[s->cut].lane;          /* (an envelope is as long as its sound is: past the next hit, a longer one is the same one) */
     if (f == F_ATTACK || f == F_HOLD || f == F_FADE)
         l = tn_field(s, f) > SHAPE[l][f - F_ATTACK] ? KL_AIR : l;   /* a preset that is longer */
     *lo = f < K_PROPS ? tn_prop(s, f)->lo : 0;
     *hi = f < K_PROPS ? tn_prop(s, f)->hi : f <= F_FADE ? SHAPE[l][f - F_ATTACK] : f == F_TO ? tn_tos(voice_of(s)) - 1 : HI[f - K_PROPS];
+    if (f < K_PROPS) {
+        const int v = s->v[f];
+        uint32_t i;
+        for (i = 0; i < sizeof ENDS / sizeof ENDS[0]; i++)
+            if (ENDS[i][0] == voice_of(s) && ENDS[i][1] == f) { *lo = ENDS[i][2]; *hi = ENDS[i][3]; }
+        if (f == (voice_of(s) == KV_RUMBLE ? KU_LENGTH : ROLE[voice_of(s)][TO_LENGTH]) && tn_prop(s, f)->unit[0] == '%' && voice_of(s) != KV_METAL) {   /* longer than its step, where the next one comes at once */
+            const char *q = K_PHRASE[s->phrase].grid;
+            for (; *q && *q != '-'; q++) { }
+            *hi = *q ? 100 : *hi;
+        }
+        *lo = v < *lo ? v : *lo;
+        *hi = v > *hi ? v : *hi;
+    }
 }
 
 /* every generator has at least four to flip through: the kit's cuts are one or two for some of them. Each is
@@ -539,7 +565,7 @@ static void hold_on(sk_core *c)          /* GENERATIVE: one sound that stays whi
     static const uint8_t FIRST[5] = { KL_LOW, KL_VOICE, KL_AIR, KL_DUST, KL_METAL };
     int i;
     for (i = 0; i < 4 && (!c->d[FIRST[i]].on || floods(c, FIRST[i])); i++) { }
-    c->anchor = FIRST[i];
+    c->anchor = c->lead > 1 && c->hush > 0.0f ? (uint8_t)(c->lead - 1) : FIRST[i];   /* (or the one a hand was just on: it goes on as the hand left it) */
     c->less = c->rest = c->rounds = c->backs = 0;
 }
 static void play(sk_core *c, int l, int on)   /* a sound comes in or goes out; outside GENERATIVE that is the take's */
@@ -905,7 +931,7 @@ static void land(sk_core *c, int name)   /* a take, now */
 static const int16_t WAITS[][6] = {
     { KV_GRAIN, KG_AT, KG_BODY, 0, 90, 130 },         /* where the body is: there is none */
     { KV_PING, KP_RATIO, KP_METAL, 0, 40, 80 },       /* which bell: it is no bell */
-    { KV_RUMBLE, KU_WIDTH, KU_FROM, 1, 60, 30 },      /* the noise's width: there is no noise */
+    { KV_RUMBLE, KU_WIDTH, KU_FROM, 1, 40, 10 },      /* the noise's width: there is no noise */
     { KV_BASS, KB_SOFT, KB_LENGTH, 1, 100, 60 },      /* how a note comes and goes: it is still there when the next one comes */
     { KV_HUM, KH_SWELL, KH_LENGTH, 1, 70, 50 }, { KV_HUM, KH_FADE, KH_LENGTH, 1, 70, 50 },
     { KV_STRINGS, KS_SWELL, KS_LENGTH, 1, 70, 50 }, { KV_STRINGS, KS_FADE, KS_LENGTH, 1, 70, 50 },
@@ -1209,7 +1235,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     static const uint8_t BUSY[4] = { KL_DUST, KL_VOICE, KL_METAL, KL_LOW };
     k_band *b = &c->b;
     float aim[A_N], crowd, melt, sink, far, heavy;
-    float *h = c->hold, room, lid, plain, sea, fall;
+    float *h = c->hold, past, room, lid, plain, sea, fall;
     int l, i, busy, mine = c->picked;
     for (l = 0; l < A_N; l++)            /* the four dials: each pulls its own way at what all six have */
         for (i = 0, aim[l] = 0.0f; i < 4; i++) {
@@ -1348,7 +1374,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         if (to == TO_LEVEL && tn_by_hits(s) && s->lfo.shape != SH_FLOODS)
             lfo = c->lfo[l];             /* (heard all through the hit: what this one got, not what is due the next) */
         if (to == TO_LEVEL)
-            lev *= l ? p_clamp(1.0f + lfo, 0.0f, 2.0f) : p_clamp(1.0f + 0.8f * lfo, 0.0f, 1.4f);
+            lev *= l ? p_clamp(1.0f + lfo, 0.0f, 2.0f) : p_clamp(1.0f + 0.8f * lfo, 0.0f, 1.8f);
         more = crowd < 0.0f && l >= KL_METAL ? 1.0f + 0.8f * crowd : 1.0f;
         lev *= (l > KL_LOW ? more : 1.0f) * (k->voice == KV_METAL ? 1.6f : 1.0f);   /* (the pipes: the hit, now that it is what is heard) */
         if (l <= KL_LOW)
@@ -1382,13 +1408,14 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     room = 100.0f * how_far(0.01f * (float)c->hand.room) * p_exp2(0.8f * melt) + 34.0f * far;
     const float deep = 0.02f * (float)c->p[P_DEPTH] - 1.0f;
     room = deep < 0.0f ? room * (1.0f + 0.8f * deep) : room + 40.0f * deep;   /* and there is more of the room */
-    room = p_clamp(room, 0.0f, 100.0f);
-    room += (h[3] > h[7] ? h[3] : h[7]) * (100.0f - room);
+    past = c->hand.room > 60 ? 0.025f * (float)(c->hand.room - 60) : 0.0f;
+    room = p_clamp(room, 0.0f, 100.0f) + 50.0f * past * past;   /* (its last stretch goes on past what a full room was) */
+    room += (h[3] > h[7] ? h[3] : h[7]) * (room < 100.0f ? 100.0f - room : 0.0f);
     b->room += 0.05f * (0.01f * room - b->room);
-    c->walls[0] = 100.0f * far_off(0.01f * room);
+    c->walls[0] = p_clamp(100.0f * far_off(0.01f * room), 0.0f, 100.0f);
     room = p_clamp(98.0f * p_sqrt(0.01f * (float)c->hand.echo) + 14.0f * melt + 34.0f * aim[A_ECHO], 0.0f, 98.0f);
     fall = 0.000104f * room * room;      /* ECHO is how much goes into it, and with that how long it goes round */
-    b->say = 10.0f * fall * p_sqrt(p_sqrt(fall));
+    b->say = 13.0f * fall / (1.0f + 0.35f * fall);
     b->tell = 1.0f;
     room += h[7] * (100.0f - room);
     c->walls[1] = 0.0104f * room * room;
@@ -1472,6 +1499,8 @@ static void in_front(sk_core *c, int l)  /* a hand is on it */
     c->stay = 10;
     c->quick = 2;
     c->hush = 8.0f;
+    if (l && tn_mode(c) == M_GEN && !floods(c, l))   /* the weather takes nothing back: it does not lean, and others go first */
+        c->anchor = (uint8_t)l;
 }
 static void next_front(sk_core *c)
 {
@@ -1518,7 +1547,7 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
             to -= depth > 1.0f && l + 1 != c->lead ? 3.0f * (depth - 1.0f) : 0.0f;   /* further off is also fainter */
             far += sinks && l >= KL_VOICE ? 0.6f : 0.0f;
         }
-        to -= l + 1 == c->lead ? -0.6f * hush : l ? hush : 0.5f * hush;
+        to -= l + 1 == c->lead ? -0.6f * hush : l ? hush : (c->lead == KL_LOW + 1 ? 0.75f : 0.5f) * hush;
         to -= c->mix[l];
         c->mix[l] += p_clamp(to, -step, step);
         c->far[l] += p_clamp(far - c->far[l], -0.3f * step, 0.3f * step);
