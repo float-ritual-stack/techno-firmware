@@ -65,7 +65,7 @@ wait 500
 release HOME
 wait 100
 expect bare 0
-expect page 13
+expect page 14
 tap HOME
 wait 200
 expect page 2
@@ -271,12 +271,16 @@ tap SEL
 wait 100
 expect page 12
 tap SEL
-wait 200
-expect page 15
-shot was.png
+wait 100
+expect page 13
+shot habits.png
 tap SEL
 wait 200
 expect page 16
+shot was.png
+tap SEL
+wait 200
+expect page 17
 shot keys.png
 tap SEL
 wait 100
@@ -488,4 +492,60 @@ release HOME
 wait 200
 tapkey w7
 wait 1000
+expect clips 0
+# STAY, BACK, AGAIN, KEEP: in the modes that go on by themselves
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+tap HOME
+wait 300
+press SEL
+turn SELECT -1
+wait 200
+release SEL
+wait 200
+expect mode 0
+expect still 0
+tap REC
+wait 200
+expect still 1
+expect mode 0
+shot stays.png
+tapkey w13
+wait 200
+expect still 0
+wait 9000
+tapkey w3
+wait 1500
+expect scene 4
+tap OCT-
+wait 1500
+expect scene 9
+expect went 2
+expect still 1
+shot back.png
+expect wide 0
+tap OCT+
+wait 1500
+expect scene 4
+expect went 0
+expect still 0
+press REC
+wait 800
+expect again 1
+expect still 0
+release REC
+wait 300
+expect again 1
+shot again.png
+expect wide 0
+tap REC
+wait 200
+expect again 0
+expect still 0
+tap SAVE
+wait 300
 expect clips 0

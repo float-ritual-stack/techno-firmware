@@ -18,7 +18,9 @@
  *   b.lane[l].late         its hits come this much of a 16th behind (under 1); twice: each knocks again so many ms after, softer
  *   b.lane[l].stuck        it says the same few 16ths over and over, from its last hit on, and is where it would have been when stuck is 0 again
  *   b.lane[l].shut         a low-pass over it, Hz: how far off it is. 0: none
- *   b.loop_n, b.loop_at    the patterns go round these 16ths alone, and are where they would have been when loop_n is 0 again
+ *   b.lane[l].when.rule    or 0: which of its hits are played otherwise, and how (k_when.h): thrown at the echo, only in the room, left to the echo
+ *   b.loop_n, b.loop_at    the patterns go round these 16ths alone, and are where they would have been when loop_n is 0 again.
+ *                          Under a bar that is a stutter, and every hit is as written; from a bar on the hits have their habits (when) as ever
  *   b.swing                every other 16th this much of one late (0.1 leans, 0.33 is a triplet)
  * Hits land on a tick of K_TICK samples, so up to 0.7 ms late, the same for every lane. */
 #ifndef K_PLAY_H
@@ -27,6 +29,7 @@
 #include "k_phrase.h"
 #include "k_room.h"
 #include "k_tile.h"
+#include "k_when.h"
 
 #define K_BAND_FLOATS (KR_SPACE_FLOATS + KR_LOW_FLOATS)
 
@@ -52,6 +55,11 @@ typedef struct {
     k_hit wait[2];                       /* hits on their way: the late one, the second knock */
     float togo[2];                       /* samples until each, 0: there is none */
     float far_l, far_r, far_h, far_k, far_was;
+    k_when when;
+    float peak;                          /* how loud its hits have been lately, while it has a rule */
+    uint32_t last;                       /* the 16th of its last hit that was heard (kept while the band has an about()) */
+    float say[4], to[4];                 /* this hit's own: heard, to the echo, to the room, open; and where each is on its way to */
+    uint8_t says;                        /* they are not all 1 */
 } k_lane;
 
 typedef struct k_band k_band;
@@ -73,6 +81,9 @@ struct k_band {
     float floor[K_TICK], under[K_TICK], wet[K_TICK], out[2 * K_TICK];
     uint8_t ghost;                       /* the low room hears the floor even when its fader is down: a rumble outlives a muted kick. 2: what is hung on the walls feels it too */
     float tl[K_TICK], tr[K_TICK], ml[K_TICK], mr[K_TICK], ein[K_TICK], rin[K_TICK], hin[K_TICK];   /* one tick's work: here, not on the interrupt's stack */
+    uint32_t owed;                       /* the 16th an echo plays, + 1; 0: none. The echo is a little louder then, and its early tap out of the way before */
+    float owed_lift;
+    void (*about)(k_band *b, int lane, k_hit *h, int gap, int since);   /* or 0: a toy's last word on a hit. gap: 16ths until its next one as written; since: since its last one that was heard. Both 1..16 */
     void (*more)(k_band *b, const k_env *e);   /* or 0: what a toy hangs under the floor. It adds to ml and mr, and has the floor drowned in e->wet */
     void *of;                            /* whose it is, for more() */
     const float (*bar)[16];              /* or 0: k_env's */
@@ -133,11 +144,95 @@ static inline float k_shape_tick(k_shape *s)   /* a tick further: where it is at
     return s->now;
 }
 
+/* four hands: each opens the sound a little more or less. Its note and how hard it is hit are the same */
+static const float K_HAND[KW_HANDS] = { 1.0f, 1.3f, 0.8f, 1.12f };
+
+static __attribute__((noinline)) void k_lane_say(k_lane *l, const k_hit *h)   /* a hit with something of its own, or the one after it */
+{
+    int i;
+    if (!l->says) for (i = 0; i < 4; i++) l->say[i] = 1.0f;
+    l->to[0] = h->how & KW_GONE ? 0.0f : 1.0f;
+    l->to[1] = k_when_x(h->echo);
+    l->to[2] = k_when_x(h->room);
+    l->to[3] = l->say[3] = h->how & KW_HAND ? K_HAND[((h->how & KW_HAND) - 1u) % KW_HANDS] : 1.0f;
+    l->says = 1;
+}
+
+/* a tick of such a lane: what it plays, what it sends to the echo and what to the room, each by itself. Joined by straight lines, so nothing jumps;
+ * what is sent is held under 1 however much of it there is: the echo and the room get a louder hit, not another setting.
+ * hin: what a hat gives the tile, already as loud as it is, or 0 */
+static __attribute__((noinline)) float k_lane_own(k_band *b, k_lane *l, float g, float send, int n, float *hin)
+{
+    const float much = b->say > 0.0f ? b->say : 1.0f;   /* (all that goes into the echo is made so many times louder at the end: held under 1 as it will be) */
+    float d[3], x, y, top = 0.0f;
+    uint32_t i;
+    int k;
+    for (k = 0; k < 3; k++) d[k] = (l->to[k] - l->say[k]) * (1.0f / (float)K_TICK);
+    for (i = 0; i < K_TICK; i++) {
+        for (k = 0; k < 3; k++) l->say[k] += d[k];
+        x = b->tl[i] * g; y = b->tr[i] * g;
+        b->tl[i] = x * l->say[0]; b->tr[i] = y * l->say[0];
+        b->ml[i] += b->tl[i]; b->mr[i] += b->tr[i];
+        x = 0.5f * (x + y);
+        y = k_abs(b->tl[i]) > k_abs(b->tr[i]) ? k_abs(b->tl[i]) : k_abs(b->tr[i]);
+        top = y > top ? y : top;
+        if (!n) b->floor[i] = x * l->say[0];
+        b->ein[i] += p_soft(much * 0.4f * send * l->say[1] * x) / much; b->rin[i] += p_soft(0.35f * send * l->say[2] * x);
+        if (hin) {                       /* (its walls are its room. As a rule none of it goes further: only what this hit has over the others) */
+            b->ein[i] += p_soft(much * 0.4f * send * (l->say[1] - 1.0f) * hin[i]) / much; b->rin[i] += p_soft(0.35f * send * (l->say[2] - 1.0f) * hin[i]);
+            hin[i] *= l->say[0];
+        }
+    }
+    for (k = 0; k < 3; k++) l->say[k] = l->to[k];
+    if (l->say[0] == 1.0f && l->say[1] == 1.0f && l->say[2] == 1.0f && l->say[3] == 1.0f) l->says = 0;
+    return top;
+}
+
+/* what is written here is about to be hit: is it, and with what of its own. 0: it is not */
+static __attribute__((noinline)) int k_lane_ask(k_band *b, k_lane *l, int n, uint32_t read, const k_read_t *o, float send, float len, k_hit *h)
+{
+    const k_phrase *p = &K_PHRASE[l->phrase];
+    k_moment m;
+    k_read_t t;
+    k_say s;
+    float lift = 1.0f;
+    if (b->say > 0.0f) send *= b->say;
+    int i;
+    m.step = b->step; m.lap = o->lap; m.cut = l->cut; m.phrase = l->phrase;
+    m.held = (b->loop_n && b->loop_n < 16u) || l->stuck; m.heard = l->level > 0.01f;
+    m.len = len; m.room = b->room; m.x = 1.0f; m.back = 0.0f;
+    m.next = 0;
+    if (l->when.rule && l->when.rule->stands && !m.held && l->late <= 0.0f && send * l->peak > 0.001f && 1.5f * len < (float)(KR_ECHO - 2u) && b->swing * len < 0.012f * P_SR && b->swing * len > -0.012f * P_SR
+        && !(b->tile && K_VOICE[K_CUT[l->cut].voice].run == kv_hiss_run)) {   /* (the echo is three 16ths. A swing puts the hit up to so much beside it) */
+        for (i = 1; i < 4; i++) {
+            k_read_in(p, n, &l->how, read + (uint32_t)i, &t);
+            if ((t.c != '.') != (i == 3)) break;
+        }
+        m.next = i < 4 ? 0 : t.note == o->note && t.vowel == o->vowel ? 2 : 1;
+        m.x = p_clamp(1.8f / (0.4f * send * l->peak), 1.0f, KW_MOST);   /* (as much as the way in takes before it folds: k_lane_own) */
+        m.back = 0.9f * 0.5f * b->room * p_soft(p_soft(0.4f * send * m.x * l->peak)) / l->peak;   /* (0.9: its filters, measured on a drip) */
+        lift = p_clamp(KW_AIM / (m.back + 0.001f), 1.0f, KW_RAISE);
+        m.back *= lift;
+    }
+    s = k_when_ask(&l->when, &m);
+#ifdef KW_LAB
+    if (kw_lab) lift = 1.0f;
+#endif
+    if (l->when.owed > 0.0f) { b->owed = l->when.due + 1u; b->owed_lift = lift; }
+    h->echo = s.echo; h->room = s.room; h->how = s.how;
+    return !s.out;
+}
+
 static __attribute__((noinline)) void k_lane_strike(k_band *b, k_lane *l, const k_voice *v, const k_env *e, const k_hit *h, int n)
 {
+    if (l->says || h->echo || h->room || h->how) k_lane_say(l, h);
     if (l->env.floor < 1.0f) k_shape_hit(&l->env);
     else l->env.now = 1.0f;              /* switched off while it was down: it shapes nothing */
-    v->strike(l->as ? l->at : &l->s, l->v, e, h);
+    if (l->says) {
+        k_env own = *e;
+        own.open = l->say[3];
+        v->strike(l->as ? l->at : &l->s, l->v, &own, h);
+    } else v->strike(l->as ? l->at : &l->s, l->v, e, h);
     if (!n && l->level > 0.0f) b->duck = 1.0f;
 }
 
@@ -147,6 +242,18 @@ static __attribute__((noinline)) void k_lane_hit(k_band *b, k_lane *l, const k_v
     if (l->late > 0.0f) { l->wait[0] = *h; l->togo[0] = l->late * len + 1.0f; }
     else k_lane_strike(b, l, v, e, h, n);
     if (l->twice > 0.0f) { l->wait[1] = *h; l->wait[1].vel *= 0.42f; l->wait[1].n += 7u; l->togo[1] = l->late * len + 0.001f * P_SR * l->twice + 1.0f; }
+}
+
+static __attribute__((noinline)) void k_lane_about(k_band *b, k_lane *l, int n, uint32_t read, k_hit *h)
+{
+    k_read_t t;
+    uint32_t gap = 1u, since = b->step - l->last;
+    for (; gap < 16u; gap++) {
+        k_read_in(&K_PHRASE[l->phrase], n, &l->how, read + gap, &t);
+        if (t.c != '.') break;
+    }
+    if (l->level > 0.01f) l->last = b->step;
+    b->about(b, n, h, (int)gap, since < 1u || since > 16u ? 16 : (int)since);
 }
 
 static __attribute__((noinline)) void k_lane_far(k_lane *l, float *tl, float *tr)   /* off down the line */
@@ -203,13 +310,16 @@ static inline void k_band_tick(k_band *b)
                 if (o.c != '.') {
                     if (!l->stuck) l->from = read;
                     k_hit h = { o.c == 'X' ? 1.15f : o.c == 'o' ? 0.5f : 1.0f, 43.6535f * k_semis(n ? (float)o.note + b->key : 0.0f),
-                                (float)o.hold * len + 300.0f, (uint8_t)(read & 15u), o.c == '~', o.c == 'X', l->hits++, 43.6535f * k_semis(b->key), o.vowel };
+                                (float)o.hold * len + 300.0f, (uint8_t)(read & 15u), o.c == '~', o.c == 'X', l->hits++, 43.6535f * k_semis(b->key), o.vowel, 0, 0, 0 };
                     if (b->fades || k_is_name(&K_PHRASE[l->phrase])) h.vel *= o.part;
-                    k_lane_hit(b, l, v, &e, &h, n, len);
+                    if (!l->when.rule || k_lane_ask(b, l, n, read, &o, (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, len, &h)) {
+                        if (b->about) k_lane_about(b, l, n, read, &h);
+                        k_lane_hit(b, l, v, &e, &h, n, len);
+                    }
                 }
             }
             if (l->poke > 0.0f && l->next == l->cut) {
-                k_hit h = { l->poke, 43.6535f * k_semis(n ? l->poke_note + b->key : 0.0f), 2.0f * len + 300.0f, (uint8_t)(read & 15u), 0, 0, l->hits++, 0.0f, 0 };
+                k_hit h = { l->poke, 43.6535f * k_semis(n ? l->poke_note + b->key : 0.0f), 2.0f * len + 300.0f, (uint8_t)(read & 15u), 0, 0, l->hits++, 0.0f, 0, 0, 0, 0 };
                 k_lane_strike(b, l, v, &e, &h, n);
             }
             l->poke = 0.0f;
@@ -218,6 +328,7 @@ static inline void k_band_tick(k_band *b)
                     l->togo[i] = 0.0f;
                     if (l->next == l->cut) k_lane_strike(b, l, v, &e, &l->wait[i], n);
                 }
+            if (l->says) e.open = l->say[3];
             hiss = v->run == kv_hiss_run && b->tile;
             if (hiss ? kv_hiss_in(&l->s, tl, tr, b->hin, K_TICK) : v->run(l->as ? l->at : &l->s, l->next == l->cut ? l->v : l->was, &e, tl, tr, K_TICK)) {
                 float g = l->gain * l->amp * l->now * (n ? 1.0f - 0.3f * b->duck : 1.0f), send = (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, w = l->env.now, dw;
@@ -231,7 +342,8 @@ static inline void k_band_tick(k_band *b)
                 } else l->far_was = 0.0f;
                 if (hiss) for (i = 0; i < K_TICK; i++) { b->hin[i] *= g; if (b->fades) ein[i] += 0.2f * send * b->hin[i]; }
                 if (!n && b->ghost) for (i = 0; i < K_TICK; i++) b->under[i] = 0.5f * (tl[i] + tr[i]) * l->gain * l->amp;
-                for (i = 0; i < K_TICK; i++) {
+                if (l->says) top = k_lane_own(b, l, g, send, n, hiss ? b->hin : 0);
+                else for (i = 0; i < K_TICK; i++) {
                     tl[i] *= g; tr[i] *= g;
                     x = k_abs(tl[i]) > k_abs(tr[i]) ? k_abs(tl[i]) : k_abs(tr[i]);
                     top = x > top ? x : top;
@@ -243,7 +355,9 @@ static inline void k_band_tick(k_band *b)
             } else if (l->env.floor < 1.0f)
                 k_shape_tick(&l->env);   /* the sound is over, its envelope is not: or the next hit would find it still up */
         }
+        e.open = 1.0f;
         top *= SEE[n];
+        if (l->when.rule) { x = top / SEE[n]; l->peak = x > l->peak ? x : l->peak * 0.9998f; }   /* (half of it in 2.5 s) */
         l->lit = top > l->lit ? (top > 1.0f ? 1.0f : top) : l->lit * 0.985f;
         if (!n && b->ghost == 2) e.floor = b->under;
         if (!n) k_lowroom_run(&b->low, b->ghost ? b->under : b->floor, b->wet);
@@ -255,6 +369,8 @@ static inline void k_band_tick(k_band *b)
     }
     b->duck *= 0.9949f;
     b->step += (uint32_t)hit;
+    b->space.lift_to = b->owed && b->step == b->owed ? b->owed_lift : 1.0f;   /* (step is already the next one's) */
+    b->space.early_to = b->owed && b->step + 1u == b->owed ? 0.25f : 1.0f;
     if (b->say > 0.0f) for (i = 0; i < K_TICK; i++) { ein[i] *= b->say; rin[i] *= b->tell; }
     k_space_run(&b->space, ein, rin, ml, mr, 0.5f * b->room, 0.9f * b->room, K_TICK);
     if (b->lid > 0.0f) {                 /* (the floor is in the middle, the same in both) */

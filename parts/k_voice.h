@@ -37,6 +37,7 @@ typedef struct {
     uint32_t n;                          /* counts up for ever: what differs from hit to hit hangs on it */
     float root;                          /* the same without the phrase's own note in it: what speaks does not sing. (Only where vowel is not 0) */
     uint8_t vowel;                       /* 1..5, A E I O U: what a name says here (k_phrase.h), for what has a throat. 0: nothing in particular */
+    uint8_t echo, room, how;             /* how this one hit is played (k_when.h). 0, 0, 0: as they all are */
 } k_hit;
 
 typedef struct {

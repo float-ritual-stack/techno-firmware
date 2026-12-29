@@ -10,7 +10,7 @@ Which of the four you are in is one variable in one table, and it is always on t
 | NOODLE | one sound at a time: its voice, envelope, LFO, pattern | only its own LFO |
 | PERFORMANCE | keys that do something while they are held, and dials that go round | the loops you recorded |
 
-HOME goes home, and from home to the next one (or hold SEL and turn SELECT). Leaving GENERATIVE keeps what you were hearing: it becomes the take in your hands (OCT- goes back).
+HOME goes home, and from home to the next one (or hold SEL and turn SELECT). Leaving GENERATIVE keeps what you were hearing: it becomes the take in your hands (in NOODLE and PERFORMANCE OCT- goes back).
 
 **Presets have presets.** PRESET is the scene and ALGO the take in it. On a page about one sound the same two knobs are that page's: EDIT, the
 generator and its presets; ENV, short or long and which; LFO, what it moves and how; SEQ, whose patterns and which. Hold SEL there and they are
@@ -96,6 +96,35 @@ NOCTURNAL and GNOMON, the cuts and phrases (through `parts/`); THUMP, the kick's
 SCAB, that it goes back to where it was by itself; OFFCUTS, that things are taken away as often as added.
 
 It saves at flash 0xC0000. Its phone version is `pocket/tenement/`, the same core.
+
+## Habits: what a pattern does by itself
+
+All off as it comes: with REACT and WANDER at 0 and every HABIT at AS WRITTEN it sounds as it did, to the sample. On the FM-1: SEL until the page HABITS.
+On the phone: SONG, Habits; a sound's own habit is in NOODLE, Pattern. They work in every mode, and are kept with the rest (what was kept before them still loads).
+
+| Dial | What it does |
+| --- | --- |
+| WANDER | the four small sounds stray from their patterns: one hit left out, moved by a 16th or added, one sound a bar at most. Then the changes come off one by one and it is home, exactly. The kick and the low never stray, nor does a hit on a beat or an accent. A step written by hand, or another pattern, is the new home |
+| LINGER | how long each change stays: from a bar or two to over fifty, in lengths that do not line up |
+| REACT | sounds mind each other, by the scene (`reacts.h`): most let a hit ring as long as the gap before the next one; SWEATBOX's kick sets the pipes shaking, and they settle when it is muted; NOCTURNAL's insects draw in while the tabla plays; BASEMENT's drips grow with the wait |
+| HABIT | of one sound (`habits.h`): some of its hits, by a rule that counts laps, are given to the echo, thrown into the room, moved, or left out |
+
+`parts/k_when.h` has the rules (which lap, which hit, what the others did), each hit has its own echo and room (`k_hit`), and `strays.h` the straying.
+`tests/echo.c` renders one habit against the pattern as written; `tests/played.c` plays a take by a list of orders and prints who strays.
+
+## Stay, back, again, keep: when it is good as it is
+
+For leaving it on. In GENERATIVE and COFFEE TABLE, the two modes that go on by themselves (`stays.h`):
+
+| | FM-1 | Phone | What it does |
+| --- | --- | --- | --- |
+| STAY | REC | Stay like this | nothing comes, goes, leans, strays or steps to the front by itself any more. The hits, LFOs, habits and loops go on, and so does every hand. Again: let go |
+| BACK | OCT- | BACK | to how it was before this, on the next beat; again: further, up to eight. It stays there (STAY). All of it is written down at every 8-bar line, and before a take or a dial changes it, if it is another thing than the last time |
+| AHEAD | OCT+ | AHEAD | the other way, home to where you were. With nowhere to go ahead to it is the take as it came (phone: FRESH) |
+| AGAIN | hold REC | The last 8 bars again | they go round, and what changed by itself in them changes again at the same place. What a hand does meanwhile is kept. The clock runs on: LFOs and dial loops keep their own length |
+| KEEP | SAVE | KEEP | what you hear, walks and all, goes in the place of the take |
+
+NOODLE and PERFORMANCE have REC and OCT as before: loops, UNDO, the take as it came. Nothing of this is saved but KEEP. Left alone it changes no sample.
 
 ## The scenes' own four dials
 
