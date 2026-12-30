@@ -175,7 +175,9 @@ const LP = () => page.evaluate(() => seen.lp), R = () => page.evaluate(() => see
 const goes = async (k, n = 85) => { const v = []; for (let i = 0; i < n; i++) { v.push((await S())[k]); await wait(110); } return Math.max(...v) - Math.min(...v); }, chip = page.locator("#loops");
 { // one loop, layer over layer: both pads, one after the other, then a key
   check(await page.locator("#per .slots button").count() === 8 && !(await chip.isVisible()), "eight empty loops in Performance, and no button for them at the top");
-  await page.tap("#loopline .rec"); await wait(250); check((await LP())[7] === 1 && /Loop 1/.test(await chip.textContent()), "Rec: loop 1 is written, and the top of the page says so");
+  await page.tap("#loopline .rec"); await wait(250); const over = await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect(); return y("#loopline").bottom <= y("#pads").top && y("#per .slots").bottom <= y("#pads").top; });
+  check((await LP())[7] === 1 && over && await page.locator("#per .slots button.rec").count() === 1 && !(await chip.isVisible()), "Rec: loop 1 is written; its own box says so, over the pads, and nothing at the top says it twice");
+  await mode(0); await wait(300); check(await chip.isVisible() && /Loop 1/.test(await chip.textContent()), "in Generative the top of the page says it"); await mode(3);
   for (const p of [1, 2]) {
     const c = (k) => at(`.pad:nth-child(${p})`, .5 + .3 * Math.cos(k), .5 + .3 * Math.sin(k)); await touch("touchStart", [await c(0)]); for (let k = 1; k <= 45; k++) { await touch("touchMove", [await c(k * .14)]); await wait(14); } if (p === 1) await shot("4-drawing"); await touch("touchEnd", []); await wait(300);
   }
