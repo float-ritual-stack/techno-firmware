@@ -10,7 +10,7 @@ const CSS = `
 .steps .out i { background: none; box-shadow: inset 0 0 0 1px #746c7c; } .steps .some i { background: linear-gradient(90deg, var(--sand) 50%, transparent 0); box-shadow: inset 0 0 0 1px #746c7c; } .steps .now i { background: var(--ac); } .steps .now.out i { background: none; box-shadow: inset 0 0 0 1px var(--ac); }
 .steps .x { width: ${U(40)}; height: 100%; flex: none; color: var(--sand); font-size: ${U(17)}; visibility: hidden; } .steps .x.can { visibility: visible; }
 #pick > div.much { grid-auto-columns: 1fr; gap: ${U(14)}; min-height: ${U(40)}; }
-.spots { flex: none; display: flex; gap: ${U(5)}; } .spots button { flex: 1; min-width: 0; height: ${U(34)}; font-size: ${U(11)}; line-height: 1; text-align: center; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--rim); color: var(--sand); } .spots .can { color: var(--pale); box-shadow: inset 0 0 0 1px var(--sand); } .spots button:active { background: var(--pale); color: var(--ground); }`;
+.spots { flex: none; display: flex; gap: ${U(5)}; } .spots button { flex: 1 1 auto; padding: 0; min-width: 0; height: ${U(34)}; font-size: ${U(11)}; line-height: 1; text-align: center; white-space: nowrap; box-shadow: inset 0 0 0 1px var(--rim); color: var(--sand); } .spots .can { color: var(--pale); box-shadow: inset 0 0 0 1px var(--sand); } .spots button:active { background: var(--pale); color: var(--ground); }`;
 let styled = false;
 const style = (el) => { if (!styled) document.head.append(el("style", CSS)); styled = true; };
 const size = (bars) => (bars <= 1 ? 1 : bars <= 2 ? 2 : bars <= 4 ? 4 : bars <= 8 ? 8 : 16), LONG = { 1: "a 16th", 2: "an 8th", 4: "a beat", 8: "half a bar", 16: "a bar" };   // hands.h's hd_cell
