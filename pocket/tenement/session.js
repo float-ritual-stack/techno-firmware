@@ -6,11 +6,25 @@ const zip = (b) => {                                         // bytes, their run
   const o = []; for (let i = 0; i < b.length; i++) { if (b[i]) { o.push(b[i]); continue; } let n = 1; while (n < 255 && i + n < b.length && !b[i + n]) n++; o.push(0, n); i += n - 1; }
   let s = ""; for (let i = 0; i < o.length; i += 8192) s += String.fromCharCode(...o.slice(i, i + 8192)); return btoa(s);
 };
-const packed = (v) => (v instanceof Uint8Array ? { z: zip(v) } : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, q]) => [k, packed(q)])) : v);
+const packed = (v) => (v instanceof Uint8Array ? { z: zip(v) } : Array.isArray(v) ? v.map(packed) : v && typeof v === "object" ? Object.fromEntries(Object.entries(v).map(([k, q]) => [k, packed(q)])) : v);
 const arg = (v) => (typeof v === "number" ? String(v) : "j" + encodeURIComponent(JSON.stringify(packed(v) ?? null)));
+const unpacked = (v) => {
+  if (!v || typeof v !== "object") return v;
+  if (typeof v.z === "string") { const s = atob(v.z), o = []; for (let i = 0; i < s.length; i++) { const c = s.charCodeAt(i); if (c) o.push(c); else for (let n = s.charCodeAt(++i); n; n--) o.push(0); } return Uint8Array.from(o); }
+  return Array.isArray(v) ? v.map(unpacked) : Object.fromEntries(Object.entries(v).map(([k, q]) => [k, unpacked(q)]));
+};
+const read = (s) => unpacked(JSON.parse(decodeURIComponent(s.slice(1))));
+/* a shared session, as it stood when it was shared: { name, sets, scene, still, ... }. null: it doesn't say. One from before they said so still does
+   when HANDS was opened again and nothing was done since: then it is as that last run began */
+export function ended(text) {
+  const lines = text.split(/\r?\n/), name = /^# (HANDS|TENEMENT) session/.exec(lines.find((l) => l.startsWith("# ")) ?? "")?.[1]; if (!name) return null;
+  let from = lines.findLastIndex((l) => l.startsWith("#ended "));
+  if (from < 0) { from = lines.findLastIndex((l) => l.startsWith("start ")); if (name !== "HANDS" || from < 0 || lines.slice(from + 1).some((l) => l && !/^\d+:(end$|note,|load,)/.test(l))) return null; }
+  try { const v = read(lines[from].trim().split(" ").at(-1)); return v?.sets?.[v.scene] ? { ...v, name } : null; } catch { return null; }
+}
 const MOST = 60000;                                          // messages: after that the oldest moves are thinned, so that it stays small enough to send
 
-export function session({ name, key, build }) {
+export function session({ name, key, build, now }) {                     // now: how it stands, for whoever opens it again
   let runs = [], n = 0, from = 0;
   const later = `${key}-session`, before = `${key}-session-before`, get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   try { const was = localStorage.getItem(later); if (was) { localStorage.setItem(before, was); localStorage.removeItem(later); } } catch { /* a page that may not keep anything */ }
@@ -33,6 +47,7 @@ export function session({ name, key, build }) {
       if (line) out.push(line);
       out.push(`${(r.last ?? at) - at}:end`);
     }
+    const end = now?.(); if (end) out.push(`#ended ${arg(end)}`);
     return out.join("\n") + "\n";
   }
   const save = () => { if (n) try { localStorage.setItem(later, text()); } catch { /* no room: it can still be shared while the page is open */ } };
@@ -44,7 +59,7 @@ export function session({ name, key, build }) {
     add(d) { const r = runs.at(-1); if (!r) return; if (d.q) r.last = d.q; if (!d.log) return; for (const e of d.log) { r.log.push(e); n += e[1].length; } if (n > MOST) thin(); },
     /* what a sheet shows of it */
     part(el, says) {
-      const box = el("div"), row = el("div", "", { className: "row bar" }), p = el("p", "", { className: "cap" }), was = get(before), now = text();
+      const box = el("div"), row = el("div", "", { className: "row bar" }), p = el("p", "", { className: "cap" }), was = get(before), sofar = text();
       const give = async (t, when) => {
         const f = new File([t], `${name.toLowerCase()}-session-${when.slice(0, 16).replace(/[T:]/g, "-")}.txt`, { type: "text/plain" });
         if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === "AbortError") return; } }
@@ -54,7 +69,7 @@ export function session({ name, key, build }) {
       button("Share this session", () => { const t = text(); give(t, new Date(from).toISOString()); });
       button("Copy it", () => navigator.clipboard.writeText(text()).then(() => says("Copied. Paste it in the chat"), () => says("This browser won't copy it. Share it instead")));
       if (was) button("Share the one before", () => give(was, /\d{4}-\d\d-\d\dT[\d:]+/.exec(was)?.[0] ?? "before"));
-      p.textContent = `${long(seconds())}, ${kb(now)}: what you turned, held and looped, not the sound. It stays on this phone until you send it.`;
+      p.textContent = `${long(seconds())}, ${kb(sofar)}: what you turned, held and looped, not the sound. It stays on this phone until you send it.`;
       box.append(el("h3", "Your session"), row, p);
       return box;
     },
