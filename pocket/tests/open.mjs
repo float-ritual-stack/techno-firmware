@@ -50,6 +50,8 @@ let s = await LP(), k = await kept(T);
 check(s[2] === 14 && rowsIn(s) === 1 && s[HEAD + 14] === 40 && s[HEAD + 15] === 55 && s[11] === 0 && s[12] === 1, `opened in TENEMENT from HANDS' link: the take ${s[2]}, its loop, Amount ${s[HEAD + 14]}%, Chance ${s[HEAD + 15]}%, playing`);
 check([21, 22, 23, 24].every((q) => Math.abs(s[q] - stood[q]) < 1.01), `the four dials where they stood (${s.slice(21, 25)}; ${stood.slice(21, 25)})`);
 check(loops(k.other?.sets) === loops(own.sets) && k.guest === "HANDS", "their own loops wait, to the byte");
+const from = () => page.evaluate(() => seen.st[29]);          // what may come by itself in GENERATIVE: its buttons, a bit each
+check(await from() === 13, `in GENERATIVE its loops pass by, softer (${await from()})`);
 check(loops((await kept(H)).sets) === loops(made.sets) && !/#/.test(page.url()), "and HANDS still has its own");
 await page.tap("#undo"); await wait(1500); k = await kept(T); s = await LP();
 check(loops(k.sets) === loops(own.sets) && !k.guest && k.other.from === "HANDS", "Undo: their own again, to the byte");
@@ -74,11 +76,11 @@ const broken = text.replace(/^(#ended .{200}).*$/m, "$1"); await file("cut.txt",
   await send(["pg_set", 13, 35]); await wait(2500); const b = await sheet("Share this session"); await b.tap(); await wait(400); await close(); const [, t] = await page.evaluate(() => window.shared);
   await send(["pg_set", 13, 80]); await wait(2500); await file("late.txt", t); s = await LP(); check(s[HEAD + 14] === 35, `what was just changed in a loop is shared (Amount ${s[HEAD + 14]}%)`); await press("Back to your own"); }
 { // one from TENEMENT: another mode, a sound off, dials turned
-  await send(["ph_do", 0, 3, 0]); await wait(300); await send(["ph_do", 28, 3, 2], ["ph_do", 1, 28, 15], ["ph_do", 1, 12, 64], ["keep"]); await wait(1500);
+  await send(["ph_do", 0, 3, 0]); await wait(300); await send(["ph_do", 28, 3, 2], ["ph_do", 1, 28, 15], ["ph_do", 1, 12, 64], ["ph_do", 1, 7, 6], ["keep"]); await wait(1500);
   const was = await page.evaluate(() => seen.st), b = await sheet("Share this session"); await b.tap(); await wait(400); await close(); const [, t] = await page.evaluate(() => window.shared);
-  await send(["ph_do", 0, 1, 0], ["ph_do", 13, 0, 0], ["ph_do", 1, 28, 90], ["ph_do", 1, 12, 5]); await wait(1200); const there = await page.evaluate(() => seen.st);
+  await send(["ph_do", 0, 1, 0], ["ph_do", 13, 0, 0], ["ph_do", 1, 28, 90], ["ph_do", 1, 12, 5], ["ph_do", 1, 7, 1]); await wait(1200); const there = await page.evaluate(() => seen.st);
   await file("tenement.txt", t); const now = await page.evaluate(() => seen.st); await shot("4-from-tenement");
-  check(was[4] !== there[4] && now[4] === was[4] && now[47] === was[47] && [5, 6].includes(now[0]) /* NOODLE */, `one from TENEMENT: another mode, the sound that was off, the mixer's dial (off ${now[4]}, Jobs ${now[47]}, state ${now[0]})`);
+  check(was[4] !== there[4] && now[4] === was[4] && now[47] === was[47] && was[29] === 6 && there[29] === 1 && now[29] === 6 && [5, 6].includes(now[0]) /* NOODLE */, `one from TENEMENT: another mode, the sound that was off, the mixer's dial, what comes by itself (off ${now[4]}, Jobs ${now[47]}, state ${now[0]})`);
   await page.tap("#undo"); await wait(1500); const back = await page.evaluate(() => seen.st); check(back[47] === 90 && !(await kept(T)).guest, `Undo: back to before it was opened (Jobs ${back[47]})`); }
 { await sheet("Open a file"); const over = await page.evaluate(() => [...document.querySelectorAll("button")].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent)); check(!over.length, `no word is cut off ${over}`); }
 check(!errors.length, `no errors ${errors.slice(0, 3)}`);
