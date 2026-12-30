@@ -73,3 +73,6 @@ A dial turned on a sound that is off brings it back.
 | ARP | | lift it out, into a loop of its own that comes ONCE |
 
 Not there: drawing (no finger on the glass), Whole loop, Erase, Every so many turns, how many rounds before the next, and loops kept while it is off.
+
+**Play this on in TENEMENT** (the Scenes sheet, once there are loops) opens all of it there as it is now, in the six-sound page with every mode. It stays here too,
+and TENEMENT's own loops wait: its Sound sheet has `Back to your own`.
