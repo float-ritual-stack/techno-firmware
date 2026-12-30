@@ -135,6 +135,33 @@ static void loops_off(void)
     check(heard, "a dial put where it is, the loops paused and let go with none there: bit for bit the same");
 }
 
+/* A loop turned down to nothing, or that skips every step, or that luck never picks, is not there: bit for bit. The dots go home without a trace. */
+static void nudges(void)
+{
+    static tn_take was;
+    static const char *const WHAT[4] = { "AMOUNT at 0", "every step skipped", "CHANCE at 0", "sent home" };
+    int off[4] = { 0, 0, 0, 0 }, wrote = 0, heard = 0, t, k;
+    for (t = 0; t < TAKES; t += 5) {
+        uint64_t bare;
+        open_take(t, M_NOO); bars(1.0f); bars(8.0f); bare = sum;
+        for (k = 0; k < 5; k++) {
+            open_take(t, M_NOO); was = c.hand;
+            if (k == 0) hd_set_to(&c, HS_PULL, 0);
+            if (k == 1) hd_hole(&c, 0, 16 * HD_BARS, 1);
+            if (k == 2) hd_set_to(&c, HS_CHANCE, 0);
+            bars(1.0f);                  /* (what goes while it is heard goes over a moment) */
+            hd_here(&c, 1, c.p[1] > 50 ? 5.0f : 95.0f);
+            if (k == 3) hd_home(&c, -1);
+            bars(8.0f);
+            if (k < 4) off[k] += sum != bare; else heard += sum != bare;
+            wrote += !same(&was, &c.hand, sizeof was);
+        }
+    }
+    for (k = 0; k < 4; k++) { char s[64]; sprintf(s, "%s: the preset, bit for bit", WHAT[k]); check(!off[k], s); }
+    check(heard > 5, "and with all of it, the loop is heard");
+    check(!wrote, "none of it writes in the take");
+}
+
 static void modes(void)
 {
     static tn_take was;
@@ -336,7 +363,7 @@ static void dust(void)                   /* SMEAR's hats bent by hand: another s
 
 int main(int argc, char **argv)
 {
-    static void (*const PART[])(void) = { nothing_on, metal, loops_off, modes, one_dial, undo, hands, jobs_do, dust };
+    static void (*const PART[])(void) = { nothing_on, metal, loops_off, nudges, modes, one_dial, undo, hands, jobs_do, dust };
     int i, only = argc > 1 ? atoi(argv[1]) : -1;
     for (i = 0; i < (int)(sizeof PART / sizeof PART[0]); i++)
         if (only < 0 || only == i) PART[i]();

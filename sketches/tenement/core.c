@@ -644,6 +644,10 @@ int tn_by_hits(const tn_sound *s)        /* (the voices of dust, pings and drops
     return v == KV_GRAIN || v == KV_PING || v == KV_DRIP || (p >= 0 && (STRUCK[v] >> p & 1));
 }
 
+static int hd_away(const hd_state *h, int l)   /* the loop whose voice this sound has isn't there now: the sound is as it is without */
+{
+    return h->by[l][SG_VOICE] >= 0 && h->s.sign[h->by[l][SG_VOICE]].on && h->play[h->s.sign[h->by[l][SG_VOICE]].on - 1].off >= 1.0f;
+}
 static const tn_sound *heard_bare(const sk_core *c, int lane) { return c->d[lane].has ? &c->d[lane].got : &c->hand.s[lane]; }   /* without what the loops' presets do */
 const tn_sound *tn_heard(const sk_core *c, int lane) { return c->hands.wears[lane] ? &c->hands.worn[lane] : heard_bare(c, lane); }
 
@@ -779,7 +783,7 @@ static void leant(const sk_core *c, int l, tn_sound *s)   /* the sound that play
     const tn_drift *d = &c->d[l];
     int i;
     tn_copy(s, tn_heard(c, l), sizeof *s);
-    if (d->lean > 0.0f && d->kin >= 0 && !(c->hands.wears[l] & 1u))
+    if (d->lean > 0.0f && d->kin >= 0 && (!(c->hands.wears[l] & 1u) || hd_away(&c->hands, l)))
         for (i = 0; i < K_PROPS; i++)
             if (!(d->held >> i & 1)) {
                 float v = between(tn_prop(s, i), (float)s->v[i], (float)K_CUT[d->kin].v[i], d->lean);
@@ -791,7 +795,7 @@ static void as_heard(const sk_core *c, int l, tn_sound *s)   /* the same to KEEP
 {
     const tn_drift *d = &c->d[l];
     leant(c, l, s);
-    if (d->lean > 0.0f && d->kin >= 0 && !(c->hands.wears[l] & 1u))
+    if (d->lean > 0.0f && d->kin >= 0 && (!(c->hands.wears[l] & 1u) || hd_away(&c->hands, l)))
         s->level = (int16_t)lim((int)((float)s->level * p_exp2(0.0083048f * d->lean * (float)(K_CUT[d->kin].db - K_CUT[s->cut].db)) + 0.5f), SK_PAR[P_LEVEL].lo, SK_PAR[P_LEVEL].hi);
 }
 static void arrive(sk_core *c)           /* a person has taken over: all of it stands still. What is on its way in goes on there, what is out waits for a tap */

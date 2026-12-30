@@ -103,7 +103,8 @@ lean, the big dials' sway, the loops, the LFO, is worked out on top in `hear`, a
 - a sound that is off stays off until a hand turns one of its dials. A note, or a dial put where it is, is not that.
 - where only hands act, what was turned is in front for ten bars, then all six are mixed as written. One that is alone stays as loud as it was put there.
 - a preset plays what it says. `FAR` reaches further only over what the preset has. The pipes alone are other than written (`piped`): picked by ear.
-- in GENERATIVE a sound a loop has something of says which loop.
+- in GENERATIVE a sound a loop has something of says which loop;
+- a loop can be a nudge: AMOUNT, CHANCE and skipped steps let the preset through, exactly as it is written.
 
 `tests/take_test.c` holds to this. A new thing that moves the sounds gets its line there: with it off, nothing changes.
 

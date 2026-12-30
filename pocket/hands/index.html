@@ -48,6 +48,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #pads { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: calc(8 * var(--u)); padding: calc(8 * var(--u)) calc(12 * var(--u)); }
 .pad { position: relative; touch-action: none; cursor: crosshair; background: var(--up); box-shadow: inset 0 0 0 1px var(--rim); overflow: hidden; } .pad canvas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .pad span { position: absolute; font-size: calc(10.5 * var(--u)); color: var(--sand); padding: calc(6 * var(--u)); pointer-events: none; } .pad .x { right: 0; bottom: 0; } .pad .y { left: 0; top: 0; }
+.spots { padding: 0 calc(12 * var(--u)) calc(6 * var(--u)); }
 #secs { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0 calc(12 * var(--u)); } #secs button { height: calc(32 * var(--u)); color: var(--sand); } #secs [aria-pressed=true] { color: var(--ac); }
 #flip { display: grid; grid-template-columns: calc(52 * var(--u)) 1fr calc(52 * var(--u)); align-items: center; flex: none; text-align: center; } #flip button { height: calc(38 * var(--u)); font-size: calc(24 * var(--u)); color: var(--ac); } #flip b { font-size: calc(17 * var(--u)); overflow: hidden; white-space: nowrap; }
 #dials { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, calc(54 * var(--u))); column-gap: calc(18 * var(--u)); padding: 0 calc(16 * var(--u)); align-content: start; }
@@ -104,16 +105,17 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 "use strict";
 import { session } from "./session.js?b={{BUILD}}";
 import { presets } from "./signs.js?b={{BUILD}}";
+import { steps as stepRow, much, muchIs, spots } from "./nudge.js?b={{BUILD}}";
 const BUILD = "{{BUILD}}", KEY = "tenement-hands", $ = (id) => document.getElementById(id);
 const el = (t, text = "", o = {}) => Object.assign(document.createElement(t), { textContent: text }, o);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), soft = (s) => (s ? s[0] + s.slice(1).toLowerCase().replace(/\b(k?)hz$/, "$1Hz") : ""), hex = (n) => "#" + n.toString(16).padStart(6, "0");
 const pressed = (b, on) => { if (b.ariaPressed !== String(!!on)) b.ariaPressed = String(!!on); return b; }, put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
-const HEAD = 40, LOOP = 14, DIAL = 5, FIELD = HEAD + 8 * LOOP, IS = FIELD + 27 * DIAL, PT = 32;      // page.c's numbers: checked as it starts
-const S = { STOPPED: 0, NAME: 2, LAND: 3, MAIN: 4, CUR: 5, QUEUE: 6, REC: 7, ERASE: 8, CHAIN: 9, ROUNDS: 10, WAIT: 11, STILL: 12, FULL: 13, HELD: 14, BY: 15, PICKED: 17, MUTE: 18, LOG: 20, SET: 21, LIVE: 25, LIT: 29 };
-const L = { KIND: 0, BARS: 1, SPEED: 2, MUTATE: 3, OFTEN: 4, REST: 5, ANY: 6, ON: 7, FIRE: 8, SOUNDS: 9, AT: 10, LONG: 11, ROUND: 12, SLIDE: 13 };
-const HS = { SPEED: 0, MUTATE: 1, REC: 2, CHAIN: 3, ROUNDS: 4, WAIT: 5, ERASE: 6, KIND: 7, OFTEN: 8, REST: 9, PIN: 10, SPEEDS: 11, SLIDE: 12 }, HE = { AMOUNT: 0, SHIFT: 1, SMOOTH: 2, LOCK: 3, REST: 4 };
+const HEAD = 44, LOOP = 18, DIAL = 5, FIELD = HEAD + 8 * LOOP, IS = FIELD + 27 * DIAL, PT = 32;      // page.c's numbers: checked as it starts
+const S = { STOPPED: 0, NAME: 2, LAND: 3, MAIN: 4, CUR: 5, QUEUE: 6, REC: 7, ERASE: 8, CHAIN: 9, ROUNDS: 10, WAIT: 11, STILL: 12, FULL: 13, HELD: 14, BY: 15, PICKED: 17, MUTE: 18, LOG: 20, SET: 21, LIVE: 25, LIT: 29, OFF: 35, HOME: 40 };
+const L = { KIND: 0, BARS: 1, SPEED: 2, MUTATE: 3, OFTEN: 4, REST: 5, ANY: 6, ON: 7, FIRE: 8, SOUNDS: 9, AT: 10, LONG: 11, ROUND: 12, SLIDE: 13, PULL: 14, CHANCE: 15, ROLL: 16 };
+const HS = { SPEED: 0, MUTATE: 1, REC: 2, CHAIN: 3, ROUNDS: 4, WAIT: 5, ERASE: 6, KIND: 7, OFTEN: 8, REST: 9, PIN: 10, SPEEDS: 11, SLIDE: 12, PULL: 13, CHANCE: 14, ROLL: 15 }, HE = { AMOUNT: 0, SHIFT: 1, SMOOTH: 2, LOCK: 3, REST: 4 };
 const NEXT = 0, UNDER = 1, ONCE = 2, ROOM = 6, KEYS = 7, SPEED = ["1/4", "1/2", "1x", "2x"], GROUP = [0, 0, 2, 3, 1, 1, 4, 5];   // a key's row
-let kept = {}, own, kit, st, fields = [], bigs = [], names = [], rows = [], signs = [], sawSigns = new Set(), signRow, every = false, steps = 0, playing = false, ac, node, lane = ROOM, section = 0, choose = null, finding = false, wide = -1, lit = -1, grabBars = 4, eraser = false, trail = new Map(), O = {};
+let kept = {}, own, kit, st, fields = [], bigs = [], names = [], rows = [], signs = [], holes = Array(16).fill(0), stepsRow, spotRow, sawSigns = new Set(), signRow, every = false, steps = 0, playing = false, ac, node, lane = ROOM, section = 0, choose = null, finding = false, wide = -1, lit = -1, grabBars = 4, eraser = false, trail = new Map(), O = {};
 try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* a page that may not keep anything */ }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* the same */ } };
 const b64 = (b) => { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
@@ -193,18 +195,21 @@ const field = (f) => dial(() => { const k = FIELD + DIAL * f, l = st[S.PICKED]; 
 
 /* ---- what never changes */
 const PADS = [[0, 1], [2, 3]], SECS = ["Voice", "Envelope", "LFO"], IN = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16, 17, 18, 19], [12, 13, 14, 15]];
-const slots = [], about = [], lanes = [], pads = [], holds = [];
+const ABOUT = ["bars", "speed", "much", "kind", "order", "mutate"], slots = [], about = [], lanes = [], pads = [], holds = [];
 function build() {
   signRow = presets({ el, put, pressed, soft, lanes: kit.lanes, now: () => ({ bars: loop(L.BARS), at: loop(L.AT), sounds: loop(L.SOUNDS), slide: loop(L.SLIDE) }), turned: () => rowsNow(),
   way: (k) => change("pg_set", HS.SLIDE, k), off: (ids) => { send(["mark"], ...ids.map((i) => ["pg_sign_off", i])); say("Gone. Undo brings it back"); } });
+  stepsRow = stepRow({ el, put, hand, say, mark: () => call("mark"), set: (from, to, out) => call("pg_hole", from, to, out), now: () => ({ bars: loop(L.BARS), at: loop(L.AT), sounds: loop(L.SOUNDS), holes, any: loop(L.ANY) }) });
+  $("rows").before(stepsRow);
+  spotRow = spots({ el, home, here, away: (p) => four(p).some((k) => moved(k) || Math.abs(st[S.SET + k] - st[S.HOME + k]) > 3), loops: (p) => st[S.REC] || four(p).some(moved), name: (k) => soft(bigs[k]?.[0]) }); $("pads").after(spotRow);
   for (const by of [-1, 1]) $(by < 0 ? "pprev" : "pnext").onclick = () => { if (finding) { finding = false; if (signs.length) view(true); else say(`Loop ${cur() + 1} has no presets`); write(); return; } change("pg_wheel", section, by); };
   for (let i = 0; i < 8; i++) { const b = el("button"); b.append(el("b", String(i + 1), { className: "big" }), el("span"), el("i")); b.onclick = () => slot(i); slots.push(b); $("slots").append(b); }
-  ["bars", "speed", "kind", "order", "mutate"].forEach((k) => { const b = el("button", "", { className: "key two", onclick: () => { choose = choose === k ? null : k; chooser(); write(); } }); b.append(el("span"), el("b")); about.push(b); $("about").append(b); });
+  ABOUT.forEach((k) => { const b = el("button", "", { className: "key two", onclick: () => { choose = choose === k ? null : k; chooser(); write(); } }); b.append(el("span"), el("b")); about.push(b); $("about").append(b); });
   [ROOM, 0, 1, 2, 3, 4, 5].forEach((l) => { const b = el("button", soft(kit.lanes[l]), { onclick: () => { if (l !== ROOM && found(l, null)) return; lane = l; if (l !== ROOM) call("pg_do", O.PICK, l, 0); stage(); } }); b.lane = l; lanes.push(b); $("lanes").append(b); });
   PADS.forEach(([x, y]) => {
     const p = el("div", "", { className: "pad" }), c = el("canvas"), sx = el("span", "", { className: "x" }), sy = el("span", "", { className: "y" });
     p.append(c, sx, sy); Object.assign(p, { c, sx, sy, dx: x, dy: y });
-    const to = (f) => { const q = f.box; send(["pg_move", 10 + f.n, 100 * clamp((f.x - q.left - 12) / (q.width - 24))], ["pg_move", 20 + f.n, 100 * clamp(1 - (f.y - q.top - 12) / (q.height - 24))]); };
+    const to = (f) => { const q = f.box; p.left = [100 * clamp((f.x - q.left - 12) / (q.width - 24)), 100 * clamp(1 - (f.y - q.top - 12) / (q.height - 24))]; send(["pg_move", 10 + f.n, 100 * clamp((f.x - q.left - 12) / (q.width - 24))], ["pg_move", 20 + f.n, 100 * clamp(1 - (f.y - q.top - 12) / (q.height - 24))]); };
     hand(p, { down: (f) => { if (finding) { f.no = true; found(ROOM, rows.some((r) => r.lane === ROOM && r.f === x) || !rows.some((r) => r.lane === ROOM && r.f === y) ? x : y); return; } send(["mark"], ["pg_touch", 10 + f.n, ROOM, x], ["pg_touch", 20 + f.n, ROOM, y]); to(f); say(`${soft(bigs[x][0])}: ${soft(bigs[x][1])} to ${bigs[x][2].toLowerCase()}.  ${soft(bigs[y][0])}: ${soft(bigs[y][1])} to ${bigs[y][2].toLowerCase()}`); }, move: (f) => { if (!f.no) to(f); }, up: (f) => { if (!f.no) send(["pg_off", 10 + f.n], ["pg_off", 20 + f.n]); } });
     pads.push(p); $("pads").append(p);
   });
@@ -223,8 +228,22 @@ function build() {
   $("last").onclick = $("last2").onclick = () => change("pg_last");
   $("wait").onclick = () => { call("pg_set", HS.WAIT, st[S.WAIT] ? 0 : 1); say(st[S.WAIT] ? "The loops are back" : "The loops wait. The dials stand where you set them"); };
   $("copy").onclick = () => change("pg_copy");
-  $("keep").onclick = () => { if (!loop(L.MUTATE)) { say("Mutate is at 0: what plays is what you made"); return; } change("pg_keep"); say("This variation is the loop now. Undo brings yours back"); };
+  $("keep").onclick = () => { if (!loop(L.MUTATE) && loop(L.CHANCE) >= 100) { say("Mutate is at 0: what plays is what you made"); return; } change("pg_keep"); say("This variation is the loop now. Undo brings yours back"); };
   $("clear").onclick = () => { change("pg_wipe", -1, 0, 0); wide = -1; say(`Loop ${cur() + 1} is empty. Undo brings it back`); };
+}
+/* the two pads' dots: back to the preset's spot, or one spot for the whole of the open loop. p -1: both pads */
+const four = (p) => (p < 0 ? [0, 1, 2, 3] : [2 * p, 2 * p + 1]), moved = (k) => Math.abs(st[S.OFF + k]) > .4 || rows.some((r) => r.lane === ROOM && r.f === k && !r.rest);
+const pair = (p) => (p < 0 ? "Both dots are" : `${soft(bigs[2 * p][0])} and ${soft(bigs[2 * p + 1][0]).toLowerCase()} are`);
+function home(p) {
+  const had = four(p).some(moved);
+  const was = four(p).some((k) => Math.abs(st[S.SET + k] - st[S.HOME + k]) > 3);
+  pads.forEach((d, q) => { if (p < 0 || p === q) d.left = undefined; });   // (WHOLE LOOP takes it from here now)
+  send(["mark"], ...(p < 0 ? [-1] : four(p)).map((k) => ["pg_home", k])); say(!had && !was ? (p < 0 ? "Both are where the preset has them" : "It is where the preset has it") : `${p < 0 ? "Both back" : "Back"} on the preset${had ? ". Undo brings the loop's part back" : ""}`, 3600);
+}
+function here(p) {
+  if (!st[S.REC] && !four(p).some(moved)) { say("No loop moves it: it stays where you leave it"); return; }
+  send(["mark"], ...(st[S.WAIT] ? [["pg_set", HS.WAIT, 0]] : []), ...(!loop(L.SOUNDS) && loop(L.KIND) === NEXT ? [["pg_pick", cur()]] : []), ...four(p).map((k, i) => ["pg_here", k, pads[p].left?.[i] ?? st[S.LIVE + k]]));
+  say(`${pair(p)} held there for the whole of loop ${cur() + 1}`, 3600);
 }
 const eraseOff = () => { if (st[S.ERASE]) call("pg_set", HS.ERASE, 0); };
 function slot(i) {
@@ -263,11 +282,15 @@ function chooser() {
     line.append(dial(() => ({ v: v ?? loop(L.MUTATE), lo: 0, hi: 100, name: "Mutate", text: `${v ?? loop(L.MUTATE)}%` }), { down: () => call("mark"), move: (f, x) => { v = Math.round(x); call("pg_set", HS.MUTATE, v); }, up: () => { setTimeout(() => { v = null; }, 200); } }), el("button", "Keep it", { className: "key", onclick: () => $("keep").onclick() }));
     p.sync = () => put(p, mutes(v ?? loop(L.MUTATE)));
   }
+  if (choose === "much") {
+    const m = much({ el, pressed, slide: (read, set, up) => { let v = null; return dial(read, { down: () => { v = null; call("mark"); }, move: (f, x) => { if (Math.round(x) !== v) set(v = Math.round(x)); }, up }); }, now: () => ({ amount: loop(L.PULL), chance: loop(L.CHANCE), roll: loop(L.ROLL) }), set: (k, v) => call("pg_set", k === "amount" ? HS.PULL : HS.CHANCE, v), roll: (k) => change("pg_set", HS.ROLL, k) });
+    p.sync = () => put(p, m.words() + (st[S.REC] ? " While you record all of it is heard." : "")); box.append(...m.parts, p); return;
+  }
   box.append(line, p);
 }
 function stage() {
   const room = lane === ROOM;
-  $("pads").hidden = !room; $("secs").hidden = $("flip").hidden = $("dials").hidden = room;
+  $("pads").hidden = spotRow.hidden = !room; $("secs").hidden = $("flip").hidden = $("dials").hidden = room;
   $("dials").replaceChildren(...(room ? [] : IN[section].map(field)));
   [...$("secs").children].forEach((b, k) => pressed(b, k === section));
   write(); measure();
@@ -364,10 +387,11 @@ function drawPad(p) {
   g.lineWidth = m / 5; g.strokeStyle = colour.ac;
   for (let i = 1; i < p.past.length; i++) { g.globalAlpha = .7 * i / p.past.length; g.beginPath(); g.moveTo(X(p.past[i - 1][0]), Y(p.past[i - 1][1])); g.lineTo(X(p.past[i][0]), Y(p.past[i][1])); g.stroke(); }
   g.globalAlpha = 1; g.strokeStyle = colour.sand; g.lineWidth = m / 8; g.strokeRect(X(a) - m / 3, Y(b) - m / 3, m / 1.5, m / 1.5);
+  { const u = X(st[S.HOME + p.dx]), v = Y(st[S.HOME + p.dy]), r = m * .6; g.beginPath(); g.moveTo(u - r, v); g.lineTo(u + r, v); g.moveTo(u, v - r); g.lineTo(u, v + r); g.stroke(); }   // a cross: where the preset has it
   g.fillStyle = colour.pale; g.fillRect(X(x) - m / 2.4, Y(y) - m / 2.4, m / 1.2, m / 1.2);
 }
 function drawRow(n) {
-  const c = n.c, r = n.r, g = c.getContext("2d"), w = c.width, h = c.height, at = loop(L.AT), all = loop(L.LONG), bars = realBars(), pad = 8 * h / (c.clientHeight || 1), mid = h / 2, big = n.wide || !r.line ? 1 : Math.max(.2, ...r.line.map((v) => Math.abs(v) / 127)), Y = (v) => mid - clamp(v / big, -1.2, 1.2) * (h / 2 - pad), T = trail.get(r.id), px = w / (c.clientWidth || 1);
+  const c = n.c, r = n.r, g = c.getContext("2d"), w = c.width, h = c.height, at = loop(L.AT), all = loop(L.LONG), bars = realBars(), pad = 8 * h / (c.clientHeight || 1), mid = h / 2, big = n.wide || !r.line ? 1 : Math.max(.2, ...Array.from(r.line, (v) => Math.abs(v) / 127)), Y = (v) => mid - clamp(v / big, -1.2, 1.2) * (h / 2 - pad), T = trail.get(r.id), px = w / (c.clientWidth || 1);
   g.clearRect(0, 0, w, h);
   g.fillStyle = colour.rim; const step = bars > 16 ? 4 : 1; for (let b = 0; b < bars; b += step) { g.globalAlpha = b % 4 ? .45 : 1; g.fillRect(w * b / bars, 0, px, h); }
   g.globalAlpha = 1;
@@ -386,14 +410,16 @@ function drawRow(n) {
     if (r.lane === KEYS) { for (const [x, v] of T) if (v > .5) g.fillRect(w * x, h - 5 * px, 2 * px, 3 * px); }
     else { g.beginPath(); for (const [x, v] of T) g.lineTo(w * x, Y(v)); g.stroke(); }
   }
+  g.fillStyle = colour.ground; g.globalAlpha = .72; const many = 16 * loop(L.BARS); if (!st[S.REC]) for (let i = 0; i < many; i++) if (holes[i >> 4] >> (i & 15) & 1) g.fillRect(w * i / many, 0, w / many + .5, h);   // skipped
+  g.globalAlpha = 1;
   if (loop(L.SOUNDS)) { g.fillStyle = colour.pale; g.fillRect(w * at - px / 2, 0, 1.5 * px, h); }
 }
 let frames = 0;
 function draw() {
   requestAnimationFrame(draw);
   if (!playing || !st || document.hidden) return;
-  if (frames++ % 60 === 0) { colour = Object.fromEntries(["ac", "pale", "sand", "rim", "rec"].map((k) => [k, css("--" + k)])); measure(); }
-  if (!$("roll").hidden && signs.length) signRow.move();
+  if (frames++ % 60 === 0) { colour = Object.fromEntries(["ac", "pale", "sand", "rim", "rec", "ground"].map((k) => [k, css("--" + k)])); measure(); }
+  if (!$("roll").hidden) { stepsRow.move(); if (signs.length) signRow.move(); }
   if (!$("roll").hidden) for (const n of rowNodes.values()) { const y = n.offsetTop - $("rows").scrollTop - $("rows").offsetTop; if (y < $("rows").clientHeight && y > -n.offsetHeight) drawRow(n); }
   else if (lane === ROOM) pads.forEach(drawPad);
 }
@@ -414,7 +440,7 @@ function write() {
     put(b.children[1], !any && k !== i ? "\u00a0" : kind === UNDER ? (loop(L.REST, k) ? "off" : "under") : kind === ONCE ? "once" : barsOf(loop(L.BARS, k)));
     b.children[2].style.width = on ? `${100 * loop(L.AT, k)}%` : "0"; b.ariaLabel = `Loop ${k + 1}${any ? "" : ", empty"}`; pressed(b, k === i);
   });
-  [[`Loop ${i + 1}`, barsOf(loop(L.BARS))], ["Speed", SPEED[loop(L.SPEED)]], ["Its turn", ["Next", "Under", "Once"][loop(L.KIND)]], ["All loops", ["Stay", "In order", "Wander"][st[S.CHAIN]]], ["Mutate", `${loop(L.MUTATE)}%`]].forEach((t, k) => { put(about[k].children[0], t[0]); put(about[k].children[1], t[1]); pressed(about[k], choose === ["bars", "speed", "kind", "order", "mutate"][k]); });
+  [[`Loop ${i + 1}`, barsOf(loop(L.BARS))], ["Speed", SPEED[loop(L.SPEED)]], ["How much", muchIs(loop(L.PULL), loop(L.CHANCE))], ["Its turn", ["Next", "Under", "Once"][loop(L.KIND)]], ["All loops", ["Stay", "In order", "Wander"][st[S.CHAIN]]], ["Mutate", `${loop(L.MUTATE)}%`]].forEach((t, k) => { put(about[k].children[0], t[0]); put(about[k].children[1], t[1]); pressed(about[k], choose === ABOUT[k]); });
   pressed($("rec"), st[S.REC]); pressed($("erase"), st[S.ERASE]); pressed($("find"), finding); $("undo").classList.toggle("off", !steps);
   for (const n of $("pick").querySelectorAll("*")) if (!n.classList.contains("dial")) n.sync?.();
   for (const d of [...sliders]) d.sync();
@@ -422,12 +448,13 @@ function write() {
     lanes.forEach((b) => { pressed(b, b.lane === lane); b.classList.toggle("has", rows.some((r) => r.lane === b.lane)); });
     put($("flip").children[1], soft(names[section]));
     pads.forEach((p) => { put(p.sx, `${soft(bigs[p.dx]?.[0])} ${Math.round(st[S.LIVE + p.dx])}`); put(p.sy, `${soft(bigs[p.dy]?.[0])} ${Math.round(st[S.LIVE + p.dy])}`); });
+    if (lane === ROOM) spotRow.sync();
     holds.forEach((b, k) => { const mine = st[S.BY] >> k & 1, on = st[S.HELD] >> k & 1; b.classList.toggle("down", !!mine); b.classList.toggle("by", !mine && !!on); });
     put($("grab").children[1], `last ${barsOf(grabBars)}`); $("less").classList.toggle("off", grabBars === 1); $("more").classList.toggle("off", grabBars === 16); $("grab").classList.toggle("off", !st[S.LOG]); $("last").classList.toggle("off", !loop(L.ANY) || !loop(L.ROUND)); put($("wait"), st[S.WAIT] ? "Loops wait" : "Loops on"); pressed($("wait"), !st[S.WAIT]);
   } else {
     put($("roll").querySelector("b"), `Loop ${i + 1}`);
     put($("roll").querySelector("header span"), meet() || (loop(L.SPEED) === 2 ? barsOf(loop(L.BARS)) : `${barsOf(loop(L.BARS))} at ${SPEED[loop(L.SPEED)]}: ${barsOf(realBars())} round`));
-    signRow?.sync();
+    signRow?.sync(); stepsRow.sync();
     for (const n of $("rows").querySelectorAll(".edit .key")) n.sync?.();
     for (const n of rowNodes.values()) if (n.wide && lit !== n.r.id) lit = -1;
   }
@@ -436,8 +463,9 @@ function write() {
 function took(d) {                                          // from the worklet
   if (d.undone !== undefined) { say(d.undone ? "Back one step" : "Nothing left to take back"); return; }
   if (d.emptied) { say("All clean"); return; }
+  if (d.did === "pg_home" || (d.did === "pg_here" && d.got >= 0)) return;   // (the page said it)
   if (d.did) {
-    if (d.got < 0) say({ pg_grab: "Nothing in your hands' last bars, or no empty loop", pg_last: "It hasn't been round once yet", pg_lift: "Nothing moves in it, or no empty loop to put it in", pg_copy: "No empty loop to put it in" }[d.did]);
+    if (d.got < 0) say({ pg_grab: "Nothing in your hands' last bars, or no empty loop", pg_last: "It hasn't been round once yet", pg_lift: "Nothing moves in it, or no empty loop to put it in", pg_copy: "No empty loop to put it in", pg_here: "It is full: delete a row or empty a loop" }[d.did]);
     else say({ pg_grab: `Caught: it goes round in loop ${d.got + 1}`, pg_last: `That round is loop ${d.got + 1} now, as it was played`, pg_lift: `Lifted into loop ${d.got + 1}. Tap ${d.got + 1}: it comes once`, pg_copy: `A copy is in loop ${d.got + 1}` }[d.did]);
     return;
   }
@@ -445,8 +473,8 @@ function took(d) {                                          // from the worklet
   if (!d.st) return;
   const was = st; st = d.st; steps = d.undo;
   if (d.fields) { fields = d.fields; bigs = d.bigs; names = d.presets; }
-  if (d.rows) { const n = signs.length; rows = d.rows; signs = d.signs; rowsNow(); if (signs.length > n && st[S.REC]) say(`${soft(signs.reduce((a, b) => (sawSigns.has(b.id) ? a : b)).name)} is in loop ${cur() + 1} from here`); sawSigns = new Set(signs.map((q) => q.id)); }
-  if (was && (was[S.CUR] !== st[S.CUR] || was[S.NAME] >> 2 !== st[S.NAME] >> 2)) { trail.clear(); if (was[S.NAME] >> 2 !== st[S.NAME] >> 2) wide = -1; }
+  if (d.rows) { const n = signs.length; rows = d.rows; signs = d.signs; holes = d.holes; rowsNow(); if (signs.length > n && st[S.REC]) say(`${soft(signs.reduce((a, b) => (sawSigns.has(b.id) ? a : b)).name)} is in loop ${cur() + 1} from here`); sawSigns = new Set(signs.map((q) => q.id)); }
+  if (was && (was[S.CUR] !== st[S.CUR] || was[S.NAME] >> 2 !== st[S.NAME] >> 2)) { trail.clear(); if (was[S.NAME] >> 2 !== st[S.NAME] >> 2) { wide = -1; for (const p of pads) p.left = null; } }
   const at = loop(L.AT);
   for (const r of rows) { let T = trail.get(r.id); if (!T || (T.length && at < T.at(-1)[0])) trail.set(r.id, T = []); T.push([at, st[IS + r.id]]); }
 }
@@ -462,7 +490,7 @@ function sheet() {
     box.append(h, g); if (has) h.title = "It has loops of its own";
   });
   box.append(el("h3", "How it goes", { className: "big" }));
-  for (const [b, t] of [["Rec", "goes round and round. A dial you haven't used yet gets its own layer. One that is there already is played over only while you touch it."], ["A preset", "picked while it records comes back at that place every time round, and holds until the next. Open the loop to choose a hard cut or a glide, or to delete one."], ["Your hand", "always wins. Let go, and the loop has it again."], ["Catch hands", "makes a new loop of what you just did, though you weren't recording. − and + set how many bars it takes."], ["Catch last", "keeps the round that has just gone by, Mutate's doing included."], ["Erase", "held, with a dial or a key held too, wipes what goes by."], ["Find", "and then a dial, a key or a sound: its row in the open loop."], ["Lift", "takes one row out into a loop that comes once when you tap it."], ["Loops", "stay with the scene they were made in, also when the page is closed."]]) { const p = el("p"); p.append(el("b", b + " "), t); box.append(p); }
+  for (const [b, t] of [["Rec", "goes round and round. A dial you haven't used yet gets its own layer. One that is there already is played over only while you touch it."], ["A preset", "picked while it records comes back at that place every time round, and holds until the next. Open the loop to choose a hard cut or a glide, or to delete one."], ["Your hand", "always wins. Let go, and the loop has it again."], ["How much", "in the open loop: Amount is how far it moves the sound from the preset, Chance how often it comes at all. A step you tap out is the preset's."], ["Catch hands", "makes a new loop of what you just did, though you weren't recording. − and + set how many bars it takes."], ["Catch last", "keeps the round that has just gone by, Mutate's doing included."], ["Erase", "held, with a dial or a key held too, wipes what goes by."], ["Find", "and then a dial, a key or a sound: its row in the open loop."], ["Lift", "takes one row out into a loop that comes once when you tap it."], ["Loops", "stay with the scene they were made in, also when the page is closed."]]) { const p = el("p"); p.append(el("b", b + " "), t); box.append(p); }
   const end = el("p"); end.append(el("button", "Empty every loop", { className: "key", onclick: () => { if (kept.sets) kept.before = kept.sets; kept.sets = {}; store(); call("empty"); box.hidden = true; } })); end.firstChild.style.padding = "0 14px"; box.append(end);
   box.append(log.part(el, (w) => { box.hidden = true; say(w); }));
   const a = el("p"); a.append(el("a", "All the toys", { href: "../../toys/" }), el("a", "TENEMENT", { href: "../tenement/" })); box.append(a);
