@@ -70,11 +70,14 @@ everything that chooses on the left, with the map of the states in sight, and th
 | Generative | Tap a sound: out for now, and it comes back by itself. Again while the page still says so: off until you tap it. A tap on one that is out or off has it back. Press and stay: solo, and it stays; a tap on any sound, or on `Solo` at the top, ends it. The dotted arc round it is how far it has come toward a relative, in that one's color |
 | Coffee table | The place the scene is (`tenement/worlds.js`), and its own four dials over its foot. Drag across a dial; two taps: back where it starts. Drag the place itself: two of the four |
 | Noodle | Pick a sound; drag its dot (two of the dials under it: tone and push, or fade and left, rate and depth, start and thin; the envelope has a second one, its attack) or tap it to strike it. Its button again: solo (or press and stay). At DEPARTURES a train has a tab of its own (near, late, name, stuck), and its button again sends it off or calls it back. Voice, envelope, LFO, pattern: arrows or a swipe go through its presets, `>` to another kind, `+` keeps yours |
-| Noodle and Performance | The loops (`tenement/loops.js`, the same as HANDS'; what each button does is in `hands/README.md`). `Rec`: every dial, pad, preset arrow and held key goes into the loop that is open, layer over layer, round and round. `Catch hands`: the last bars, without Rec. `Loop 1 ›`: the open view, a row for each thing that moves |
+| Noodle and Performance | The loops (`tenement/loops.js`, the same as HANDS'; what each button does is in `hands/README.md`). `Rec`: every dial, pad, preset arrow and held key goes into the loop that is open, layer over layer, round and round. `Catch hands`: the last bars, without Rec. `Loop 1 ›`: the open view, a row for each thing that moves. They stand over the pads and the picture, so the hand that plays doesn't cover them; while Rec is lit the loop's own box fills as it goes round |
 | Performance | A finger in a pad: the dot comes to it in a third of a second, it doesn't jump. The eight loops. Eight keys, as many at once as there are fingers |
-| Loops on, at the top | There are loops: they go on in every mode. Tap: they wait. While Rec is lit it says which loop, and a tap ends it |
+| Loops on, at the top | There are loops: they go on in every mode. Tap: they wait. While Rec is lit in Generative or Coffee table it says which loop, and a tap ends it |
 | Sound, at its foot | Empty every loop; Share this session; Open a session: what is in HANDS in this browser, or a shared file from either page. `Back to your own` swaps, and `The one you opened` swaps back |
 | Keys on a computer | 1 to 4 modes, arrows scene and take, QWER ASDF the eight held keys, Z undo, V just the picture, space stop |
+
+What the page says in words goes on one quiet line that covers nothing (`say` in `index.html`), and only what can't be seen: a way back, a thing that failed, what to do
+in the first loop ever. A button that shows its state doesn't say it too.
 
 It opens clean, as the FM-1 does when it is switched on (Start), with what was kept; the other button goes on where it was left. It plays as loud as the
 FM-1 page does (`web_master`), a good way under the limiter. A slider that something else moves (an LFO, a big dial, the wandering) keeps its handle

@@ -29,7 +29,8 @@ A dial turned on a sound that is off brings the sound back; a loop never does. A
 Undo goes back 16 steps. When a sound is swapped its dial's move goes to the dial that matches, or sleeps until the sound is back.
 
 `hands.h` (in `sketches/tenement`) is the looper: 32 points a bar, no malloc, no libm, the same for any block size. `page.c` is the page's way in, `worklet.js`
-runs it, `build.sh` needs clang and wasm-ld and no Emscripten.
+runs it. The buttons, the open loop and their look are `pocket/tenement/loops.js`, the one TENEMENT's page uses: change them there, for both. `index.html` has only what is HANDS' own (pads, dials, keys, scenes).
+`build.sh` needs clang and wasm-ld and no Emscripten.
 
     pocket/build.sh hands
     node pocket/tests/hands.mjs URL [shots folder]           # touches, in a phone-sized browser; about a minute
