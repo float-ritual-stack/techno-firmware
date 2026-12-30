@@ -238,6 +238,12 @@ typedef struct {
     int8_t what, answer;                 /* to which of HO_: -1 it could not */
 } hd_state;
 
+/* FROM (P_ROAM), a bit each: what may come and play by itself. The first two: which sounds take another's place. The other two: what nudges the dials (nudges.h).
+ * None: the preset, and nothing else. Only sounds: GENERATIVE as it was before there were small loops, to the bit, lean and wandering dials and all */
+enum { TN_HERE = 1, TN_ELSEWHERE = 2, TN_YOURS = 4, TN_ITS = 8 };
+#define TN_FROM_KEPT 16                  /* it is kept with this on it. Without: from when it was 0 nowhere, 1 this scene, 2 anywhere */
+int tn_from_kept(int v);
+
 struct sk_core {
     k_band b;
     k_tile tile;
@@ -306,6 +312,7 @@ struct sk_core {
     tn_mark lap[2];                      /* AGAIN: how these 8 bars began, and the ones before */
     uint8_t laps, again, mine;  /* laps: how many of them there are; again: 1 it goes round, 2 it will at the next bar; mine: bits, sounds a hand has had since */
     uint32_t again_at, again_lap, lined; /* the 16th it goes round from; the lap it is in; the last 8-bar line it saw */
+    struct { uint16_t at; uint8_t of[2], who[2], big; float in; } small;   /* the small loops: which four bars these are; what passes, up to two: 1 .. 8 a loop of the person's, 9 its own, and a bit for each sound it is on; a bit for each big dial that only this moves; how much of it, 0..1 */
     hd_state hands;
 };
 #define TN_HELD(c) ((c)->hands.held)
@@ -380,6 +387,8 @@ void tn_do(sk_core *c, int what, int a, int b);
 void tn_try(sk_core *c, int p);
 /* what moves by itself now: the state's own, and the loops */
 int tn_moves(const sk_core *c);
+int tn_small(const sk_core *c, int lane);
+const char *tn_says(const sk_core *c);   /* what this state does, in words */
 static inline int tn_round(const sk_core *c, int p) { return p <= P_BIG4 && hd_looped(c, HD_BIG, p); }   /* this dial goes round */
 #define tn_station(c) ((c)->hand.name / TN_TAKES == TN_STATION)
 void tn_caught(const sk_core *c, tn_take *t);   /* what is heard, all of it, as a take: KEEP's */

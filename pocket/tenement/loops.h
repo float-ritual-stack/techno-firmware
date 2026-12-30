@@ -50,7 +50,7 @@ void OUT(pg_fit)(int n)
         for (i = 0; i < 4; i++) b[to--] = 0;
     }
 }
-int OUT(pg_back)(int all) { int ok = hd_back(&LC, all); LC.hands.rev++; return ok; }
+int OUT(pg_back)(int all) { int ok = hd_back(&LC, all); LC.hands.rev++; LOOPS_BACK; return ok; }
 /* the sounds that were off and a hand's move has brought back since that was last asked: bits. And a step back, with which were off then */
 int OUT(pg_woke)(void) { return LC.woke & ~LC.mute; }
 void OUT(pg_doze)(int off) { hd_doze(&LC, off); }

@@ -846,5 +846,49 @@ tapkey 1
 wait 200
 expect out 0
 expect mute 0
+# FROM: SEL + keys 13 to 16, each on and off. The scene, others, your loops, its own: all but the others to start with. With none, the preset plays
+wait 3200
+expect from 13
+press SEL
+tapkey w13
+wait 200
+expect from 15
+tapkey w14
+tapkey w15
+wait 200
+expect from 3
+shot from_sounds.png
+tapkey w12
+tapkey w13
+wait 300
+expect from 0
+shot from_none.png
+expect wide 0
+tapkey w15
+wait 300
+expect from 8
+release SEL
+wait 100
+shot from_its.png
+# COFFEE TABLE: SEL and the first knob, how far from home; the dial itself stays where it is
+press SEL
+turn SELECT 1
+wait 100
+release SEL
+wait 200
+expect mode 1
+expect page 2
+press SEL
+turn K1 10
+wait 100
+shot far.png
+release SEL
+wait 200
+expect from 8
+expect far 65
+expect mode 1
+wait 6000
+expect state 2
+shot small.png
 expect wide 0
 expect clips 0

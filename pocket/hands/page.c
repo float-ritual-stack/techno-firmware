@@ -35,6 +35,8 @@ static const char *const SHAPE[SH_N] = { "SINE", "FALLS", "RISES", "STEPS", "WAN
 static const tn_sound *mine(void) { static tn_sound now; tn_now(&c, c.picked, &now); return &now; }
 static int voice(int lane) { return K_CUT[tn_heard(&c, lane)->cut].voice; }
 #define LOOPS_CORE c
+/* HANDS has loops of your own only. The small ones GENERATIVE plays by itself (nudges.h) are TENEMENT's: here the room drifts as it did before them */
+#define LOOPS_BACK (c.p[P_ROAM] &= TN_HERE | TN_ELSEWHERE)
 #include "loops.h"
 
 static const char *preset_of(int part, const tn_sound *s)   /* what a sound has for its voice (0), its envelope, its LFO, its pattern */
@@ -68,7 +70,7 @@ void OUT(pg_wheel)(int part, int by)     /* the next preset of the sound in hand
     tn_do(&c, O_CUT, all[at], 0);
 }
 
-float *OUT(pg_init)(uint32_t seed) { sk_init(&c, seed, mem); return lr; }
+float *OUT(pg_init)(uint32_t seed) { sk_init(&c, seed, mem); c.p[P_ROAM] = TN_HERE; return lr; }
 void OUT(pg_render)(uint32_t n) { sk_render(&c, lr, n > 128u ? 128u : n); }
 void OUT(pg_do)(int what, int a, int b) { tn_do(&c, what, a, b); }
 void OUT(pg_dial)(int p, int v) { tn_do(&c, O_DIAL, p, v); }

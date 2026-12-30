@@ -129,6 +129,7 @@ class Pocket extends AudioWorkletProcessor {
       const board = [0, 1, 2, 3, 4, 5].map((l) => [this.text(19, l, 0), this.text(19, l, 1)]);
       if (board.join() !== this.board) { this.board = board.join(); m.board = board; }
     }
+    const says = this.text(24, 0, 0); if (says !== this.says) m.now = this.says = says;   // what the state does just now, with what FROM has in it
     this.told(m);
     m.q = this.q; if (this.log.length) { m.log = this.log; this.log = []; }
     if (this.keep && ex.ph_keep()) {

@@ -121,6 +121,7 @@ static void go_back(sk_core *c)          /* it is the beat */
         arrive(c);
     else if (!c->d[c->anchor].on)
         hold_on(c);
+    c->small.at = (uint16_t)(m->step / 64u);   /* (and the small loop that passed there) */
     c->still = c->back_to > 1 ? 1 : c->still_was;
     c->went = (uint8_t)(c->back_to > 1 ? c->back_to : 0);
     c->land = -1;
