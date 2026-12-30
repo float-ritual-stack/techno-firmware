@@ -256,7 +256,21 @@ int main(int argc, char **argv)     /* 1: all but the long mix at the end; 2: on
       OK(in > all * 25 / 100 && in < all * 55 / 100, "roll %d: %d of %d at 40%%", k, in, all); OK(!mixed, "roll %d: changed %d times inside a throw", k, mixed); }
     { int was, p; LONE(&a, ma, 4); p = a.p[0]; hd_set_to(&a, HS_CHANCE, 50); hd_set_to(&a, HS_ROLL, HR_BEAT); to_bar(&a); bars(&a, 9.0f); hd_ask(&a, HO_KEEP, 0);   /* KEEP: this luck is written */
       OK(!a.hands.s.nudge[0].miss, "it still throws dice"); for (i = was = 0; i < 16; i++) was += hd_holes(&a, i) == 1; OK(was > 1 && was < 15, "%d holes of 16 at 50%%", was); (void)p; }
-    { LONE(&a, ma, 1); hd_ask(&a, HO_HOLE, 2); hd_bars(&a, 2); for (i = k = 0; i < 32; i++) k += a.hands.s.nudge[0].hole[i >> 4] >> (i & 15) & 1; OK(k == 1 || k == 2, "twice as long: %d holes", k); }
+    { LONE(&a, ma, 1); hd_ask(&a, HO_HOLE, 2); hd_bars(&a, 2); for (i = k = 0; i < 32; i++) k += a.hands.s.nudge[0].hole[i >> 4] >> (i & 15) & 1; OK(k == 2 && a.hands.s.nudge[0].hole[0] == a.hands.s.nudge[0].hole[1], "twice as long: %d holes", k); }
+    { int was; LONE(&a, ma, 4); hd_pick(&a, 1); hd_bars(&a, 4); for (i = 0; i < HD_PAGES; i++) if (!a.hands.used[i]) a.hands.used[i] = 1;   /* no room: nothing is touched */
+      was = hd_here(&a, 0, 50.0f); OK(was == -1 && hd_layer_of(&a, HD_BIG, 0) < 0, "a whole loop with no room: %d", was);
+      for (i = k = 0; i < HD_LAYERS; i++) k += a.hands.s.layer[i].on && a.hands.s.layer[i].rest; OK(!k, "and it rested %d others", k); }
+    { sk_core *z[2] = { &a, &b }; int q, n = 0, moved = 0, c1 = -1, c2 = -1, c3 = -1; tn_sound was;   /* a loop turned down to nothing over one that glides: as if it weren't there */
+      for (i = 0; i < K_CUTS && c2 < 0; i++) for (k = i + 1; k < K_CUTS && c2 < 0; k++) if (K_CUT[i].lane == KL_VOICE && K_CUT[k].lane == KL_VOICE && K_CUT[i].voice == K_CUT[k].voice) c1 = i, c2 = k;
+      for (i = 0; i < K_CUTS; i++) if (K_CUT[i].lane == KL_VOICE && i != c1 && i != c2) c3 = i;
+      start(&a, ma, 0); start(&b, mb, 0);
+      for (q = 0; q < 2; q++) { sk_core *c = z[q];
+        for (k = 0; k < 2; k++) { hd_pick(c, k); hd_bars(c, 2); hd_set_to(c, HS_KIND, HL_UNDER); hd_set_to(c, HS_SLIDE, k ? SL_CUT : SL_ALL); hd_set_to(c, HS_REC, 1); to_bar(c); c->picked = KL_VOICE; tn_do(c, O_CUT, k ? c3 : c1, 0); bars(c, 0.5f); if (!k) tn_do(c, O_CUT, c2, 0); bars(c, 0.25f); hd_set_to(c, HS_REC, 0); }
+        if (q) hd_wipe(c, -1, 0, 0); else hd_set_to(c, HS_PULL, 0);
+        to_bar(c); bars(c, 2.0f); }
+      tn_copy(&was, tn_heard(&b, KL_VOICE), sizeof was);
+      for (i = 0; i < 64; i++) { n += memcmp(tn_heard(&a, KL_VOICE), tn_heard(&b, KL_VOICE), sizeof was) != 0; moved += memcmp(&was, tn_heard(&b, KL_VOICE), sizeof was) != 0; on(&a, six(&a)); on(&b, six(&b)); }
+      OK(!n && moved > 8, "a loop at nothing over a gliding one: other in %d of 64 (it glides in %d)", n, moved); }
     { start(&a, ma, 0); hd_bars(&a, 2); hd_set_to(&a, HS_REC, 1); hd_key(&a, 0, 1); bars(&a, 0.5f); hd_key(&a, 0, 0); on(&a, 1024); hd_set_to(&a, HS_REC, 0); to_bar(&a);   /* a key is down or it is not */
       for (i = k = 0; i < 64; i++) { k += (int)(TN_HELD(&a) >> 0 & 1); on(&a, six(&a)); } OK(k > 8, "the press goes round: %d", k); hd_set_to(&a, HS_PULL, 40); to_bar(&a); for (i = k = 0; i < 64; i++) { k += (int)(TN_HELD(&a) >> 0 & 1); on(&a, six(&a)); } OK(!k, "a press at 40%%: %d", k); }
 

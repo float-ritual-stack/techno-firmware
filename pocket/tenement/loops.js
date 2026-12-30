@@ -118,9 +118,8 @@ const pair = (p) => (p < 0 ? "Both dots are" : `${soft(kit.big(2 * p))} and ${so
 const four = (p) => (p < 0 ? [0, 1, 2, 3] : [2 * p, 2 * p + 1]);
 function home(p) {
   const had = four(p).some(moved), was = four(p).some((k) => Math.abs(st[S.SET + k] - st[S.HOME + k]) > 3);
-  if (!had && !was) { say(p < 0 ? "Both are where the preset has them" : "It is where the preset has it"); return; }
   done(); send(["mark"]); if (p < 0) act("pg_home", -1); else four(p).forEach((k) => act("pg_home", k));
-  say(`${pair(p)} back on the preset${had ? ". The loop lets go of them: Undo brings that back" : ""}`, 3600);
+  say(!had && !was ? (p < 0 ? "Both are where the preset has them" : "It is where the preset has it") : `${pair(p)} back on the preset${had ? ". The loop lets go of them: Undo brings that back" : ""}`, 3600);
 }
 function here(p, v) {
   if (!st[S.REC] && !four(p).some(moved)) { say("No loop moves it: it stays where you leave it"); return; }

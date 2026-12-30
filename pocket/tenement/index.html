@@ -389,6 +389,7 @@ function build() {
   /* the two scenes with one of lf1m's own pictures (shapes.js): its name, and a tap goes to the place it was before, and back */
   $("tab").append(below, el("button", "", { id: "swap", hidden: true, onclick: () => { const s = st[S.NAME] >> 2; kept.looks = { ...kept.looks, [s]: !drawn(s) }; keep(); say(drawn(s) ? "Yours, from the SVG generator" : "The scene's own picture", 1600); } }));
   SECTION.forEach((s, k) => $("secs").append(el("button", soft(s), { onclick: () => { section = k; call("note", "tab", soft(s)); panel(); } })));
+  const goHome = (p) => { L_.home(p); pads.forEach((d, q) => { if (p < 0 || p === q) d.left = null; }); };   // (and WHOLE LOOP takes it from there)
   for (let p = 0; p < 2; p++) {
     const d = el("div", "", { className: "pad" });
     d.ny = el("span", "", { className: "y" }); d.nx = el("span", "", { className: "x" }); d.append(d.ny, d.nx); pads.push(d); $("pads").append(d);
@@ -409,7 +410,7 @@ function build() {
         const now = performance.now(), tap = !lost && !(f.begun && f.wrote) && f.far < 10 && now - f.t0 < 240;
         if (!tap && f.begun) d.left = [...f.v];                // where it was let go of: WHOLE LOOP takes it from there
         if (tap && f.begun) f.stood.forEach((v, i) => order(DO.DIAL, 2 * p + i, v));   // (a tap leaves it where it was)
-        if (tap && now - (d.tapped ?? -1e9) < 420) { L_.home(p); d.tapped = undefined; }
+        if (tap && now - (d.tapped ?? -1e9) < 420) { goHome(p); d.tapped = undefined; }
         else d.tapped = tap ? now : undefined;
       },
     });
@@ -421,7 +422,7 @@ function build() {
   }
   L_ = looper({ presets, nudge, $, el, put, pressed, soft, hand, dial, send, act, says: (t, ms) => say(t, ms, true), done: (v = true) => { byLoops = v; }, play: () => { if (![NOO, PER].includes(mode())) order(DO.EVENT, EV.GEN + PER); },
     kit: { size: (k) => own.ex.pg_size(k), holds: kit.holds, lanes: [...kit.lanes, "ROOM", "KEYS"], big: (f) => kit.dials[f], field: (f) => fields[f]?.[0] ?? "" } });
-  spotRow = L_.spots({ away: L_.away, loops: L_.moves, here: (p) => L_.here(p, pads[p].left) }); $("pads").after(spotRow);
+  spotRow = L_.spots({ home: goHome, away: L_.away, loops: L_.moves, here: (p) => L_.here(p, pads[p].left) }); $("pads").after(spotRow);
   $("per").append(L_.strip());
   for (let k = 0; k < 4; k++) $("takes").append(el("button", "", { onclick: () => take((coming() & ~3) + k) }));
   panel(); called(); side = whereabouts($("side"));

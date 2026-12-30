@@ -446,7 +446,8 @@ static void hd_wear(sk_core *c)          /* the sounds with the loops' presets i
         if (loop < 0 || !on[loop] || q->at >= hd_len(&h->s.loop[loop])) continue;
         d = h->play[loop].at - (float)q->at;
         if (d < 0.0f && h->s.loop[loop].kind == HL_ONCE) continue;
-        d = (d < 0.0f ? d + (float)hd_len(&h->s.loop[loop]) : d) / hd_speed(&h->s.loop[loop]) - (h->s.loop[loop].kind == HL_ONCE ? 100000.0f : 0.0f);
+        d = (d < 0.0f ? d + (float)hd_len(&h->s.loop[loop]) : d) / hd_speed(&h->s.loop[loop]) - (h->s.loop[loop].kind == HL_ONCE ? 100000.0f : 0.0f)
+          + (h->play[loop].off >= 1.0f ? 500000.0f : 0.0f);   /* (one that isn't there at all: only if there is no other, so what plays is what would without it) */
         l = q->lane; p = q->part;
         if (by[l][p] < 0 || d < ago[l][p]) {
             if (by[l][p] >= 0 && h->s.sign[by[l][p]].on != q->on) under[l][p] = by[l][p], ago2[l][p] = ago[l][p];
@@ -512,7 +513,7 @@ static void hd_wear(sk_core *c)          /* the sounds with the loops' presets i
                 hd_partly(&is, &low, p, 1.0f - h->play[loop].off);
             }
         }
-        if (wears & 1u << SG_VOICE) c->d[l].lean = 0.0f;
+        if (wears & 1u << SG_VOICE && !hd_away(h, l)) c->d[l].lean = 0.0f;
         if (wears || h->wears[l]) tn_copy(t, &is, sizeof is);
         h->wears[l] = wears;
         if (tn_heard(c, l)->cut != had) c->snap |= (uint8_t)(1u << l);
@@ -1020,11 +1021,15 @@ int hd_here(sk_core *c, int f, float v)
     hd_state *h = &c->hands;
     hd_layer *y;
     float lo, hi, base;
-    int i, k;
+    int i, k, b;
     if (f < 0 || f > 3) return -1;
     hd_mark(c, 0, 0);
+    for (i = k = 0; i < HD_PAGES && k < h->s.loop[h->s.cur].bars; i++) k += !h->used[i];
+    i = hd_find(c, h->s.cur, HD_BIG, f);
+    if (i >= 0) for (y = &h->s.layer[i], b = 0; b < h->s.loop[h->s.cur].bars; b++) k += y->page[b] != 0;
+    if (k < h->s.loop[h->s.cur].bars) { h->full = 1; return -1; }   /* (no room for all of it: nothing is touched) */
+    if ((k = i) < 0 && (k = hd_new(c, h->s.cur, HD_BIG, f)) < 0) return -1;
     hd_off_it(c, f, 0);
-    if ((k = hd_find(c, h->s.cur, HD_BIG, f)) < 0 && (k = hd_new(c, h->s.cur, HD_BIG, f)) < 0) return -1;
     y = &h->s.layer[k];
     y->amount = 100; y->shift = 0; y->smooth = 0; y->rest = 0;
     hd_ends(c, HD_BIG, f, &lo, &hi, &base);
@@ -1562,7 +1567,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
                 h->skip[i] = (uint8_t)(m > 0.0f && (g == HG_FLOOR || g == HG_STUT || g == HG_BONES ? (float)(step - h->dropped) < 128.0f * m : k_hash(id, (uint32_t)g, 331u) < 0.5f * m));
                 if (!hd_whole(h, l)) {   /* a press is there or it is not: where it begins says so, and from half of AMOUNT on it is */
                     const uint32_t from16 = (uint32_t)(a + pass * all < 0 ? 0 : a + pass * all + 1) / 2u;
-                    h->skip[i] |= (uint8_t)(h->s.nudge[l].less > 50 || !hd_there(h, l, from16, hd_step_of(&h->s.loop[l], from16)));
+                    h->skip[i] |= (uint8_t)(h->s.nudge[l].less > 50 || !hd_there(h, l, from16, h->s.loop[l].speed > 2 && a + pass * all > 0 ? (uint32_t)(a + pass * all) % (16u * h->s.loop[l].bars) : hd_step_of(&h->s.loop[l], from16)));
                 }
             }
             if (h->skip[i]) continue;

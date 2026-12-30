@@ -236,8 +236,9 @@ const four = (p) => (p < 0 ? [0, 1, 2, 3] : [2 * p, 2 * p + 1]), moved = (k) => 
 const pair = (p) => (p < 0 ? "Both dots are" : `${soft(bigs[2 * p][0])} and ${soft(bigs[2 * p + 1][0]).toLowerCase()} are`);
 function home(p) {
   const had = four(p).some(moved);
-  if (!had && !four(p).some((k) => Math.abs(st[S.SET + k] - st[S.HOME + k]) > 3)) { say(p < 0 ? "Both are where the preset has them" : "It is where the preset has it"); return; }
-  send(["mark"], ...(p < 0 ? [-1] : four(p)).map((k) => ["pg_home", k])); say(`${p < 0 ? "Both back" : "Back"} on the preset${had ? ". Undo brings the loop's part back" : ""}`, 3600);
+  const was = four(p).some((k) => Math.abs(st[S.SET + k] - st[S.HOME + k]) > 3);
+  pads.forEach((d, q) => { if (p < 0 || p === q) d.left = undefined; });   // (WHOLE LOOP takes it from here now)
+  send(["mark"], ...(p < 0 ? [-1] : four(p)).map((k) => ["pg_home", k])); say(!had && !was ? (p < 0 ? "Both are where the preset has them" : "It is where the preset has it") : `${p < 0 ? "Both back" : "Back"} on the preset${had ? ". Undo brings the loop's part back" : ""}`, 3600);
 }
 function here(p) {
   if (!st[S.REC] && !four(p).some(moved)) { say("No loop moves it: it stays where you leave it"); return; }
