@@ -230,6 +230,35 @@ int main(int argc, char **argv)     /* 1: all but the long mix at the end; 2: on
       bars(&a, 0.5f); hd_ask(&a, HO_GRAB, 2); OK(a.hands.answer >= 0 && a.hand.s[KL_LOW].level == v, "caught: %d, %d %d", a.hands.answer, v, a.hand.s[KL_LOW].level); }
     /* more knobs than fingers: none is lost, the stillest goes */
     start(&a, ma, 0); hd_set_to(&a, HS_REC, 1); for (i = 0; i < 9; i++) { hd_knob(&a, i % 6, i < 6 ? F_LEVEL : F_TRIM, -3); on(&a, 1000); } OK(layers(&a, 0) == 9, "nine knobs: %d lines", layers(&a, 0));
+    /* a nudge: AMOUNT, CHANCE, holes; and the dots home, or put for the whole loop */
+#define LONE(c, m, B) start(c, m, 0); hd_bars(c, B); hd_here(c, 0, (c)->p[0] > 50 ? (float)(c)->p[0] - 40.0f : (float)(c)->p[0] + 40.0f); to_bar(c)
+    { float full, half; int p, y;
+      LONE(&a, ma, 4); a.hands.undo = &before; p = a.p[0]; bars(&a, 1.5f); full = a.dial[0] - (float)p;
+      OK(near(full, 0.0f) > 39.0f && near(full, 0.0f) < 41.0f, "hd_here: %f from %d", a.dial[0], p); OK(a.p[0] == p && a.hand.big[0] == p, "the dial itself, or the take, was turned");
+      { float least = 1000, most = 0; for (i = 0; i < 64; i++) { float v = near(a.dial[0], (float)p); least = v < least ? v : least; most = v > most ? v : most; on(&a, six(&a)); } OK(most - least < 0.5f, "not still for the whole loop: %f..%f", least, most); }
+      hd_set_to(&a, HS_PULL, 30); bars(&a, 1.0f); half = a.dial[0] - (float)p; OK(near(half, 0.3f * full) < 1.0f, "30%% of %f is %f", full, half);
+      hd_set_to(&a, HS_PULL, 0); bars(&a, 1.0f); OK(near(a.dial[0], (float)p) < 0.01f, "none of it: %f, %d", a.dial[0], p);
+      hd_set_to(&a, HS_PULL, 100); hd_ask(&a, HO_HOLE, 4); hd_ask(&a, HO_HOLE, 5); OK(hd_holes(&a, 4) == 1 && hd_holes(&a, 5) == 1 && !hd_holes(&a, 3) && !hd_holes(&a, 6), "the holes are not where they were put"); to_bar(&a);
+      while (a.hands.play[0].at > 1.0f) on(&a, 64);
+      for (i = j = k = 0; i < 64; i++) { const int cell = (int)a.hands.play[0].at / 8; const float v = near(a.dial[0], (float)p); if ((int)a.hands.play[0].at % 8 > 4 && (int)a.hands.play[0].at % 8 < 7) { if (cell == 4 || cell == 5) j += v > 4.0f; else k += v < 36.0f; } on(&a, six(&a)); }
+      OK(!j && !k, "a skipped step: %d times the loop was in it, %d times it was not in the others", j, k);
+      hd_ask(&a, HO_HOLE, 4); OK(!hd_holes(&a, 4) && hd_holes(&a, 5) == 1, "a hole again: closed"); hd_ask(&a, HO_BACK, 1); OK(hd_holes(&a, 4) == 1, "undo brings a hole back");
+      y = hd_layer_of(&a, HD_BIG, 0); OK(y >= 0, "no layer"); hd_ask(&a, HO_HOME, 0); bars(&a, 2.0f); OK(hd_layer_of(&a, HD_BIG, 0) < 0 && near(a.dial[0], (float)a.hand.big[0]) < 1.0f, "home: %f, %d", a.dial[0], a.hand.big[0]);
+      hd_ask(&a, HO_BACK, 1); bars(&a, 1.0f); OK(hd_layer_of(&a, HD_BIG, 0) >= 0, "undo: the loop's part back"); }
+    for (k = 0; k < 3; k++) { int in = 0, all = 0, mixed = 0, p;   /* the dice: how often, and one throw a beat, a bar, a round */
+      LONE(&a, ma, 2); LONE(&b, mb, 2); p = a.p[0]; hd_set_to(&a, HS_CHANCE, 40); hd_set_to(&a, HS_ROLL, k); hd_set_to(&b, HS_CHANCE, 40); hd_set_to(&b, HS_ROLL, k); to_bar(&a); to_bar(&b);
+      { uint32_t n = (uint32_t)(six(&a) * 16u * 8u); static float one[2], two[2 * 997]; uint32_t u; j = 0; (void)one;
+        for (u = 0; u < n; ) { uint32_t w = n - u > 997 ? 997 : n - u, z; static float o1[2 * 997]; for (z = 0; z < w; z += 31) sk_render(&a, o1 + 2 * z, w - z < 31 ? w - z : 31); sk_render(&b, two, w); j += memcmp(o1, two, 8 * w) != 0; u += w; }
+        OK(!j, "roll %d: another block size, other sound (%d)", k, j); }
+      to_bar(&a);
+      { const int len = k == HR_BAR ? 16 : k == HR_BEAT ? 4 : 32; int here = 0; while (a.hands.play[0].at > 1.0f) on(&a, 64);
+        for (i = 0; i < 16 * 240; i++) { if (i % len >= len - 1 || (i % 4 > 1 && i % len >= len / 2)) { const int is = near(a.dial[0], (float)p) > 20.0f; if (i % len == len - 1) { all++; in += is; mixed += is != here; } here = is; } on(&a, six(&a)); if (i % 16 == 15) while ((a.b.step - 1u) % 16u) on(&a, 64); } }
+      OK(in > all * 25 / 100 && in < all * 55 / 100, "roll %d: %d of %d at 40%%", k, in, all); OK(!mixed, "roll %d: changed %d times inside a throw", k, mixed); }
+    { int was, p; LONE(&a, ma, 4); p = a.p[0]; hd_set_to(&a, HS_CHANCE, 50); hd_set_to(&a, HS_ROLL, HR_BEAT); to_bar(&a); bars(&a, 9.0f); hd_ask(&a, HO_KEEP, 0);   /* KEEP: this luck is written */
+      OK(!a.hands.s.nudge[0].miss, "it still throws dice"); for (i = was = 0; i < 16; i++) was += hd_holes(&a, i) == 1; OK(was > 1 && was < 15, "%d holes of 16 at 50%%", was); (void)p; }
+    { LONE(&a, ma, 1); hd_ask(&a, HO_HOLE, 2); hd_bars(&a, 2); for (i = k = 0; i < 32; i++) k += a.hands.s.nudge[0].hole[i >> 4] >> (i & 15) & 1; OK(k == 1 || k == 2, "twice as long: %d holes", k); }
+    { start(&a, ma, 0); hd_bars(&a, 2); hd_set_to(&a, HS_REC, 1); hd_key(&a, 0, 1); bars(&a, 0.5f); hd_key(&a, 0, 0); on(&a, 1024); hd_set_to(&a, HS_REC, 0); to_bar(&a);   /* a key is down or it is not */
+      for (i = k = 0; i < 64; i++) { k += (int)(TN_HELD(&a) >> 0 & 1); on(&a, six(&a)); } OK(k > 8, "the press goes round: %d", k); hd_set_to(&a, HS_PULL, 40); to_bar(&a); for (i = k = 0; i < 64; i++) { k += (int)(TN_HELD(&a) >> 0 & 1); on(&a, six(&a)); } OK(!k, "a press at 40%%: %d", k); }
 
 mix:
     if (part != 1)

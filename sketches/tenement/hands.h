@@ -14,6 +14,7 @@
  * now. Sixteen bars of a door, and the kick is still gone for two beats, and back on the one.
  * What the hands did is written down all the time, REC or not, for hd_grab: the last bars become a loop after the fact.
  * MUTATE only changes how a loop is read, never what is written; KEEP writes it, hd_last writes the time round before this one into a loop of its own.
+ * AMOUNT, CHANCE and the holes only change how much of a loop is heard over the preset (hd_room): what is written stays. With REC on the open one is whole.
  * Where a loop is, is worked out from the 16th it began at, never counted up: so it can't drift from the band, whatever the block size.
  * Nothing here draws from the core's dice. */
 #ifndef TN_HANDS_H
@@ -36,6 +37,65 @@ static float hd_value(float x, float lo, float hi)
 static int hd_len(const hd_loop *o) { return o->bars * HD_PT; }                      /* points */
 static uint32_t hd_round(const hd_loop *o) { return (uint32_t)o->bars * 64u >> o->speed; }   /* 16ths the dials take to go round */
 static float hd_speed(const hd_loop *o) { return o->speed == 0 ? 0.25f : o->speed == 1 ? 0.5f : o->speed == 2 ? 1.0f : 2.0f; }
+
+/* ------------------------------------------------------ room for the preset --- */
+/* A loop need not be there all the time, nor all of it. AMOUNT: how far of its way it moves what it moves. CHANCE: is it there for this bar, this beat, this
+ * time round? Holes: the steps where it never is. Where it is not, the preset plays, as if there were no loop at all */
+static int hd_whole(const hd_state *h, int l) { return (h->rec || h->erase) && l == h->s.cur; }   /* what is written is heard as it is written */
+static uint32_t hd_step_of(const hd_loop *o, uint32_t rel)   /* the loop's own 16th, so many of the band's after it began */
+{
+    return (o->speed >= 2 ? rel << (o->speed - 2) : rel >> (2 - o->speed)) % (16u * o->bars);
+}
+static int hd_there(const hd_state *h, int l, uint32_t rel, uint32_t step)   /* is it to be there: so many 16ths of the band's after it began, at that 16th of its own */
+{
+    const hd_nudge *g = &h->s.nudge[l];
+    const uint32_t size = g->roll == HR_BEAT ? 4u : g->roll == HR_BAR ? 16u : hd_round(&h->s.loop[l]);
+    if (hd_whole(h, l)) return 1;
+    if (g->hole[step >> 4 & 15u] >> (step & 15u) & 1u) return 0;
+    return !g->miss || k_hash(h->play[l].begun + rel / size * size, (uint32_t)l, 341u) < 0.01f * (float)(100 - g->miss);
+}
+static void hd_room(hd_state *h, int l, int on, uint32_t rel, float by)   /* it comes and goes over a moment, longer where it is asked less often. by: 16ths since the last look */
+{
+    const hd_nudge *g = &h->s.nudge[l];
+    const uint32_t step = (uint32_t)h->play[l].at >> 1;
+    const float most = by / (!g->miss || g->roll == HR_BEAT ? 0.5f : g->roll == HR_BAR ? 1.0f : 4.0f), is = h->play[l].off;
+    float to = hd_whole(h, l) ? 0.0f : hd_there(h, l, rel, step) ? 0.01f * (float)g->less : 1.0f;
+    if (on && h->play[l].was) to = to > is + most ? is + most : to < is - most ? is - most : to;
+    h->play[l].off = to;
+    h->play[l].was = (uint8_t)on;
+}
+static void hd_full(hd_state *h, int l) { static const hd_nudge ALL; h->s.nudge[l] = ALL; }   /* there all the time, all of it */
+static void hd_settle(hd_state *h, int l, int to, uint32_t from)   /* what CHANCE left out in the round that began so many 16ths after loop l did: holes in loop to, and it is asked no more */
+{
+    const hd_loop *o = &h->s.loop[l];
+    uint16_t hole[HD_BARS];
+    uint32_t i;
+    if (hd_whole(h, l)) { if (to != l) hd_full(h, to); return; }   /* (REC was lit: it was all there) */
+    if (!h->s.nudge[l].miss) return;
+    for (i = 0; i < HD_BARS; i++) hole[i] = h->s.nudge[l].hole[i];
+    for (i = 0; i < 16u * o->bars; i++)
+        if (!hd_there(h, l, from + (o->speed >= 2 ? i >> (o->speed - 2) : i << (2 - o->speed)), i)) hole[i >> 4] = (uint16_t)(hole[i >> 4] | 1u << (i & 15u));
+    for (i = 0; i < HD_BARS; i++) h->s.nudge[to].hole[i] = hole[i];
+    h->s.nudge[to].miss = 0;
+}
+int hd_cell(int bars) { return bars <= 1 ? 1 : bars <= 2 ? 2 : bars <= 4 ? 4 : bars <= 8 ? 8 : 16; }
+int hd_holes(const sk_core *c, int k)
+{
+    const hd_state *h = &c->hands;
+    const int bars = h->s.loop[h->s.cur].bars, size = hd_cell(bars);
+    int i, n = 0;
+    if (k < 0 || k >= 16 * bars / size) return 0;
+    for (i = k * size; i < (k + 1) * size; i++) n += h->s.nudge[h->s.cur].hole[i >> 4] >> (i & 15) & 1;
+    return n == size ? 1 : n ? 2 : 0;
+}
+void hd_hole(sk_core *c, int from, int to, int on)
+{
+    hd_state *h = &c->hands;
+    uint16_t *hole = h->s.nudge[h->s.cur].hole;
+    for (from = lim(from, 0, 16 * HD_BARS); from < to && from < 16 * h->s.loop[h->s.cur].bars; from++)
+        hole[from >> 4] = (uint16_t)(on ? hole[from >> 4] | 1u << (from & 15) : hole[from >> 4] & ~(1u << (from & 15)));
+    h->rev++;
+}
 
 /* ------------------------------------------------------------- the points --- */
 static int hd_page(hd_state *h)          /* a clean bar, + 1, or 0: there is none left */
@@ -350,17 +410,35 @@ static float hd_way(float a, float b, float x, int wide)   /* from one to the ot
 {
     return wide ? hd_value(hd_place(a, 0.0f, 6000.0f) + x * (hd_place(b, 0.0f, 6000.0f) - hd_place(a, 0.0f, 6000.0f)), 0.0f, 6000.0f) : a + x * (b - a);
 }
+static void hd_partly(tn_sound *t, const tn_sound *from, int p, float x)   /* a part of a sound, only so far of the way from another: what can go part of the way does, the rest (another kind of voice, a pattern, a choice) is there from half on */
+{
+    const int all = x >= 0.5f, apart = p == SG_PHRASE || (p == SG_VOICE && voice_of(t) != voice_of(from));
+    int f;
+    if (apart && all) return;
+    for (f = 0; f < F_N; f++) {
+        float a;
+        if (hd_part(f) != p) continue;
+        if (apart || x <= 0.0f || f == F_RATE || hd_choice(t, f)) {
+            if (!all) *field(t, f) = *field((tn_sound *)(uintptr_t)from, f);
+            continue;
+        }
+        a = hd_way((float)*field((tn_sound *)(uintptr_t)from, f), (float)*field(t, f), x, f < K_PROPS ? tn_prop(t, f)->lo >= 0 && tn_prop(t, f)->hi > 400 : f != F_FLOOR && f != F_DEPTH);
+        *field(t, f) = (int16_t)hd_int_of(a);
+    }
+    if (p == SG_VOICE && !all) t->cut = from->cut;
+    if (p == SG_PHRASE) t->add = from->add, t->off = from->off;
+}
 static void hd_wear(sk_core *c)          /* the sounds with the loops' presets in them, as they are now */
 {
     hd_state *h = &c->hands;
-    int i, l, p, f, any = 0, by[KL_N][SG_N];
-    float ago[KL_N][SG_N];
+    int i, l, p, f, any = 0, by[KL_N][SG_N], under[KL_N][SG_N];   /* under: the last one of another loop, for when that loop isn't all there */
+    float ago[KL_N][SG_N], ago2[KL_N][SG_N];
     uint8_t on[HD_LOOPS];
     for (i = 0; i < HD_SIGNS; i++) any |= h->s.sign[i].on;
     for (l = 0; l < KL_N; l++) any |= h->wears[l];
     if (!any) return;
     for (l = 0; l < HD_LOOPS; l++) on[l] = (uint8_t)hd_sounds(c, l);
-    for (l = 0; l < KL_N; l++) for (p = 0; p < SG_N; p++) by[l][p] = -1, ago[l][p] = 0.0f;
+    for (l = 0; l < KL_N; l++) for (p = 0; p < SG_N; p++) by[l][p] = under[l][p] = -1, ago[l][p] = ago2[l][p] = 0.0f;
     for (i = 0; i < HD_SIGNS; i++) {     /* which one it is: what came last; one that came ONCE before the others */
         const hd_sign *q = &h->s.sign[i];
         const int loop = q->on - 1;
@@ -369,7 +447,11 @@ static void hd_wear(sk_core *c)          /* the sounds with the loops' presets i
         d = h->play[loop].at - (float)q->at;
         if (d < 0.0f && h->s.loop[loop].kind == HL_ONCE) continue;
         d = (d < 0.0f ? d + (float)hd_len(&h->s.loop[loop]) : d) / hd_speed(&h->s.loop[loop]) - (h->s.loop[loop].kind == HL_ONCE ? 100000.0f : 0.0f);
-        if (by[q->lane][q->part] < 0 || d < ago[q->lane][q->part]) by[q->lane][q->part] = i, ago[q->lane][q->part] = d;
+        l = q->lane; p = q->part;
+        if (by[l][p] < 0 || d < ago[l][p]) {
+            if (by[l][p] >= 0 && h->s.sign[by[l][p]].on != q->on) under[l][p] = by[l][p], ago2[l][p] = ago[l][p];
+            by[l][p] = i; ago[l][p] = d;
+        } else if (h->s.sign[by[l][p]].on != q->on && (under[l][p] < 0 || d < ago2[l][p])) under[l][p] = i, ago2[l][p] = d;
     }
     for (l = 0; l < KL_N; l++) {
         tn_sound is, *t = &h->worn[l];
@@ -417,6 +499,18 @@ static void hd_wear(sk_core *c)          /* the sounds with the loops' presets i
                     *field(&is, f) = (int16_t)(a + (a < 0.0f ? -0.5f : 0.5f));
                 }
             wears |= (uint8_t)(1u << p);
+            if (h->play[loop].off > 0.0f) {   /* it isn't all there: what is under it comes through */
+                tn_sound low;
+                tn_copy(&low, heard_bare(c, l), sizeof low);
+                if (under[l][p] >= 0) {
+                    const float off = h->play[h->s.sign[under[l][p]].on - 1].off;
+                    hd_sign_on(&h->s.sign[under[l][p]], &low, 0);
+                    if (off > 0.0f) hd_partly(&low, heard_bare(c, l), p, 1.0f - off);
+                }
+                for (f = 0; f < F_N; f++) if (h->bent[l] >> f & 1u && hd_part(f) == p && (p != SG_VOICE || voice_of(&low) == voice_of(&is))) *field(&low, f) = *field(&is, f);
+                if (p == SG_PHRASE && h->bent[l] >> F_NAME & 1u) low.add = is.add, low.off = is.off;
+                hd_partly(&is, &low, p, 1.0f - h->play[loop].off);
+            }
         }
         if (wears & 1u << SG_VOICE) c->d[l].lean = 0.0f;
         if (wears || h->wears[l]) tn_copy(t, &is, sizeof is);
@@ -435,7 +529,11 @@ void hd_named(const sk_core *c, int l, int moved, tn_sound *own)
     const hd_state *h = &c->hands;
     int p;
     tn_copy(own, tn_heard(c, l), sizeof *own);
-    for (p = 0; p < SG_N; p++) if (h->wears[l] >> p & 1 && h->by[l][p] >= 0) hd_sign_on(&h->s.sign[h->by[l][p]], own, h->bent[l]);
+    for (p = 0; p < SG_N; p++) if (h->wears[l] >> p & 1 && h->by[l][p] >= 0) {
+        const hd_sign *q = &h->s.sign[h->by[l][p]];
+        if (h->play[(q->on ? q->on : 1) - 1].off <= 0.5f) hd_sign_on(q, own, h->bent[l]);
+        else hd_partly(own, heard_bare(c, l), p, 0.0f);
+    }
     if (moved) {
         tn_sound t;
         if (hd_sound(c, l, own, &t) != own) tn_copy(own, &t, sizeof t);
@@ -779,6 +877,7 @@ void hd_bars(sk_core *c, int bars)       /* longer: what is there goes on into t
         }
     }
     for (i = 0; i < HD_SIGNS; i++) h->s.sign[i].spare = 0;
+    for (b = was; b < bars; b++) if (!h->s.nudge[h->s.cur].hole[b]) h->s.nudge[h->s.cur].hole[b] = h->s.nudge[h->s.cur].hole[b % was];
     o->bars = (uint8_t)bars;
     h->rev++;
 }
@@ -791,6 +890,7 @@ void hd_wipe(sk_core *c, int layer, int from, int to)   /* points from..to back 
         for (i = 0; i < HD_LAYERS; i++)
             if (h->s.layer[i].on && h->s.layer[i].loop == h->s.cur) hd_drop(h, i);
         for (i = 0; i < HD_SIGNS; i++) if (h->s.sign[i].on == h->s.cur + 1) h->s.sign[i].on = 0;
+        hd_full(h, h->s.cur);            /* (what is played into it next is heard as it is played) */
     } else if (h->s.layer[layer].on) {
         hd_layer *y = &h->s.layer[layer];
         const int n = y->lane == HD_KEY ? hd_long(&h->s.loop[y->loop]) : hd_len(&h->s.loop[y->loop]);
@@ -858,6 +958,9 @@ void hd_set_to(sk_core *c, int what, int v)
     case HS_SPEED: o->speed = (uint8_t)lim(v, 0, 3); h->glide = 1.0f; break;
     case HS_SPEEDS: for (i = 0; i < HD_LOOPS; i++) h->s.loop[i].speed = (uint8_t)lim(v, 0, 3); h->glide = 1.0f; break;
     case HS_SLIDE: h->s.slide[h->s.cur] = (uint8_t)lim(v, 0, SL_ALL); break;
+    case HS_PULL: h->s.nudge[h->s.cur].less = (uint8_t)(100 - lim(v, 0, 100)); break;
+    case HS_CHANCE: h->s.nudge[h->s.cur].miss = (uint8_t)(100 - lim(v, 0, 100)); break;
+    case HS_ROLL: h->s.nudge[h->s.cur].roll = (uint8_t)lim(v, 0, HR_LOOP); break;
     case HS_MUTATE: o->mutate = (uint8_t)lim(v, 0, 100); break;
     case HS_REC:
         h->rec = v != 0;
@@ -888,11 +991,53 @@ void hd_set_to(sk_core *c, int what, int v)
     default: break;
     }
 }
+static int hd_off_it(sk_core *c, int f, int own)   /* the loops let go of a big dial: the open one's line goes (own), one of another that is heard now rests */
+{
+    hd_state *h = &c->hands;
+    int i, n = 0;
+    for (i = 0; i < HD_LAYERS; i++) {
+        hd_layer *y = &h->s.layer[i];
+        if (!y->on || y->lane != HD_BIG || y->f != f) continue;
+        if (y->loop == h->s.cur ? !own : y->rest || !hd_sounds(c, y->loop)) continue;
+        if (y->loop == h->s.cur) hd_drop(h, i);
+        else y->rest = 1;
+        n++;
+    }
+    for (i = 0; i < HD_HANDS; i++) if (h->hand[i].on && h->hand[i].lane == HD_BIG && h->hand[i].f == f) h->hand[i].on = 0;
+    h->rev++;
+    return n;
+}
+int hd_home(sk_core *c, int f)
+{
+    int i, n = 0, any = 0;
+    for (i = 0; i < HD_LAYERS; i++) any |= c->hands.s.layer[i].on && c->hands.s.layer[i].lane == HD_BIG && (f < 0 || c->hands.s.layer[i].f == f);
+    if (any) hd_mark(c, 0, 0);
+    for (i = 0; i < 4; i++) if (f < 0 || f == i) n += hd_off_it(c, i, 1), tn_do(c, O_MIDDLE, i, 0);
+    return n;
+}
+int hd_here(sk_core *c, int f, float v)
+{
+    hd_state *h = &c->hands;
+    hd_layer *y;
+    float lo, hi, base;
+    int i, k;
+    if (f < 0 || f > 3) return -1;
+    hd_mark(c, 0, 0);
+    hd_off_it(c, f, 0);
+    if ((k = hd_find(c, h->s.cur, HD_BIG, f)) < 0 && (k = hd_new(c, h->s.cur, HD_BIG, f)) < 0) return -1;
+    y = &h->s.layer[k];
+    y->amount = 100; y->shift = 0; y->smooth = 0; y->rest = 0;
+    hd_ends(c, HD_BIG, f, &lo, &hi, &base);
+    i = hd_int(hd_place(p_clamp(v, lo, hi), lo, hi) - hd_place(base, lo, hi));
+    for (k = 0; k < hd_len(&h->s.loop[h->s.cur]); k++) hd_put(h, y, k, i);
+    h->rev++;
+    return 0;
+}
 void hd_ask(sk_core *c, int what, int b)
 {
     hd_state *h = &c->hands;
     int is = 0;
-    if (what == HO_BARS || what == HO_WIPE || what == HO_KEEP || what == HO_LIFT || what == HO_SIGN) hd_mark(c, what == HO_BARS, 0);
+    if (what == HO_BARS || what == HO_WIPE || what == HO_KEEP || what == HO_LIFT || what == HO_SIGN || what == HO_HOLE) hd_mark(c, what == HO_BARS, 0);
     switch (what) {
     case HO_PICK: hd_pick(c, b); break;
     case HO_FIRE: hd_fire(c, b); break;
@@ -903,6 +1048,8 @@ void hd_ask(sk_core *c, int what, int b)
     case HO_LIFT: is = hd_lift(c, b); break;
     case HO_BACK: is = hd_undo(c, b); break;
     case HO_SIGN: hd_sign_off(c, b); break;
+    case HO_HOLE: { const int n = hd_cell(h->s.loop[h->s.cur].bars); hd_hole(c, b * n, (b + 1) * n, hd_holes(c, b) != 1); } break;
+    case HO_HOME: is = hd_home(c, b); break;
     case HO_REST: if (b >= 0 && b < HD_LAYERS) hd_edit(c, b, HE_REST, !h->s.layer[b].rest); break;
     default: return;
     }
@@ -966,6 +1113,7 @@ int hd_copy(sk_core *c)                  /* the open loop into the next empty pl
         h->s.sign[j] = h->s.sign[i]; h->s.sign[j].on = (uint8_t)(to + 1);
     }
     if (h->full) return hd_undone(c, to);
+    h->s.nudge[to] = h->s.nudge[from];
     h->rev++;
     return to;
 }
@@ -1000,6 +1148,7 @@ int hd_lift(sk_core *c, int layer)
     h->full = 0;
     *k = *o;
     h->s.slide[to] = SL_CUT;
+    hd_full(h, to);
     k->kind = HL_ONCE; k->often = 0; k->rest = 0; k->mutate = 0;
     if ((i = hd_layer_to(c, layer, to)) < 0 || h->full) return hd_undone(c, to);
     z = &h->s.layer[i];
@@ -1054,6 +1203,8 @@ void hd_keep(sk_core *c)                 /* what MUTATE makes of this round is w
     const uint32_t from = n16 - in - (late ? round : 0u);
     const float m = hd_much(h, l, (float)from);
     int i;
+    hd_settle(h, l, l, (been / round - (uint32_t)late) * round);
+    h->rev++;
     if (m <= 0.0f || h->play[l].kept_to > (float)from) return;
     for (i = 0; i < HD_LAYERS; i++)
         if (h->s.layer[i].on && h->s.layer[i].loop == l && !h->s.layer[i].lock) hd_as_it_was(h, l, i, from, (int)(been / round) - late, m, 0);
@@ -1073,6 +1224,7 @@ int hd_last(sk_core *c)                  /* the last whole time round, as it was
     for (i = 0; i < HD_LAYERS && m > 0.0f; i++)
         if (h->s.layer[i].on && h->s.layer[i].loop == to) hd_as_it_was(h, l, i, from, (int)(been / round) - 1, m, 1);
     h->s.loop[to].mutate = 0;
+    hd_settle(h, l, to, been / round * round - round);
     return to;
 }
 /* the last so many bars of what the hands did, as a loop that is going round already: into this one if it is empty, or the next that is. The dials go back to
@@ -1089,7 +1241,7 @@ int hd_grab(sk_core *c, int bars)
     while (first < h->log_n && end - h->log[first % HD_LOG].at >= n) first++;   /* (it began longer ago) */
     if (first == h->log_n || (to = hd_free(h)) < 0) return -1;
     h->full = 0;
-    { const hd_loop o = { (uint8_t)bars, 2, 0, HL_NEXT, 0, 0 }; h->s.loop[to] = o; h->s.slide[to] = SL_CUT; }
+    { const hd_loop o = { (uint8_t)bars, 2, 0, HL_NEXT, 0, 0 }; h->s.loop[to] = o; h->s.slide[to] = SL_CUT; hd_full(h, to); }
     for (j = first; j < h->log_n; j++) {
         const hd_was *w = &h->log[j % HD_LOG];
         hd_layer *y;
@@ -1278,6 +1430,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
         on[l] = (uint8_t)hd_sounds(c, l);
         q = 2.0f * ((float)hd_mod((int32_t)(step - h->play[l].begun), hd_round(o)) + in) * hd_speed(o);
         h->play[l].at = q < (float)hd_len(o) - 0.001f ? q : (float)hd_len(o) - 0.001f;
+        hd_room(h, l, on[l], step - h->play[l].begun, 16.0f * k);
     }
     hd_wear(c);
     for (i = 0; i < HD_OUTS; i++) h->out[i].on = 0, h->out[i].to = 0.0f;
@@ -1291,9 +1444,10 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
         if (!y->on || y->lane == HD_KEY) continue;
         l = y->loop;
         h->is[i] = hd_strayed(h, y, h->play[l].at, hd_len(&h->s.loop[l]), h->t, hd_much(h, l, h->t));
+        if (h->play[l].off > 0.0f) h->is[i] *= 1.0f - h->play[l].off;
         f = hd_field(c, y);
         h->asleep[i] = f < 0;
-        if (f >= 0 && on[l] && !y->rest) hd_aim(h, y->lane, f, h->is[i], h->s.loop[l].kind == HL_ONCE ? 2 : 1);
+        if (f >= 0 && on[l] && !y->rest && h->play[l].off < 1.0f) hd_aim(h, y->lane, f, h->is[i], h->s.loop[l].kind == HL_ONCE ? 2 : 1);
     }
     /* the hands: heard, and written into the open loop */
     for (i = 0; i < HD_HANDS; i++) {
@@ -1406,6 +1560,10 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
             if (h->heard[i] != id) {
                 h->heard[i] = id;
                 h->skip[i] = (uint8_t)(m > 0.0f && (g == HG_FLOOR || g == HG_STUT || g == HG_BONES ? (float)(step - h->dropped) < 128.0f * m : k_hash(id, (uint32_t)g, 331u) < 0.5f * m));
+                if (!hd_whole(h, l)) {   /* a press is there or it is not: where it begins says so, and from half of AMOUNT on it is */
+                    const uint32_t from16 = (uint32_t)(a + pass * all < 0 ? 0 : a + pass * all + 1) / 2u;
+                    h->skip[i] |= (uint8_t)(h->s.nudge[l].less > 50 || !hd_there(h, l, from16, hd_step_of(&h->s.loop[l], from16)));
+                }
             }
             if (h->skip[i]) continue;
             h->is[t->layer - 1] = (float)t->v;
@@ -1511,6 +1669,11 @@ int hd_back(sk_core *c, int all)         /* what was put in hands.s is what is s
         h->heard[i] = 0;
     }
     for (i = 0; i < HD_LOOPS; i++) h->s.slide[i] = (uint8_t)lim(h->s.slide[i], 0, SL_ALL);
+    for (i = 0; i < HD_LOOPS; i++) {
+        hd_nudge *g = &h->s.nudge[i];
+        g->less = (uint8_t)lim(g->less, 0, 100); g->miss = (uint8_t)lim(g->miss, 0, 100); g->roll = (uint8_t)lim(g->roll, 0, HR_LOOP);
+        h->play[i].was = 0;
+    }
     for (i = 0; i < HD_SIGNS; i++) {
         hd_sign *q = &h->s.sign[i];
         if (q->on > HD_LOOPS || q->lane >= KL_N || q->part >= SG_N || q->at < 0 || q->at >= HD_BARS * HD_PT || q->cut < 0 || q->cut >= K_CUTS) q->on = 0;

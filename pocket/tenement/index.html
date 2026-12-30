@@ -92,6 +92,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #grid button { height: calc(29 * var(--u)); background: var(--up); box-shadow: inset 0 0 0 1px var(--rim); } #grid button:nth-child(4n+1) { box-shadow: inset 0 0 0 1px var(--sand); }
 #grid button.on { background: var(--ac); box-shadow: none; } #grid button.now { box-shadow: inset 0 0 0 2px var(--pale); } #grid button.out { opacity: .3; }
 /* performance */
+#per > .spots { padding: calc(6 * var(--u)) calc(16 * var(--u)) 0; }
 #pads { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: calc(8 * var(--u)); padding: calc(4 * var(--u)) calc(16 * var(--u)) 0; }
 .pad { position: relative; touch-action: none; cursor: crosshair; } .pad span { position: absolute; font-size: calc(10.5 * var(--u)); color: var(--sand); padding: calc(6 * var(--u)); } .pad .x { right: 0; bottom: 0; } .pad .y { left: 0; top: 0; }
 #keys { display: grid; grid-template: repeat(2, calc(54 * var(--u))) / repeat(4, 1fr); gap: calc(6 * var(--u)); padding: calc(8 * var(--u)) calc(16 * var(--u)); touch-action: none; }
@@ -199,6 +200,7 @@ import { figure, thrown as thrownOff } from "./figures.js?b={{BUILD}}";
 import { Look } from "./look.js?b={{BUILD}}";
 import { looper } from "./loops.js?b={{BUILD}}";
 import { presets } from "./signs.js?b={{BUILD}}";
+import * as nudge from "./nudge.js?b={{BUILD}}";
 import { session } from "./session.js?b={{BUILD}}";
 const BUILD = "{{BUILD}}", KEY = "tenement-pocket";
 const $ = (id) => document.getElementById(id), stage = $("stage"), canvas = $("c"), g = canvas.getContext("2d"), sheet = $("sheet"), word = $("word");
@@ -224,7 +226,7 @@ const log = session({ name: "TENEMENT", key: KEY, build: BUILD });
 /* the looper (loops.js): L_. What a finger moves on one of the four big dials, on a sound's dial or on a held key goes through it, in every mode,
    so a loop can have it. Where a loop has a dial, that is where a finger finds it */
 const ROOM = 6, KEYS = 7, GROUP = [0, 0, 2, 3, 1, 1, 4, 5];   // (a key's row in a loop)
-let L_ = null, byLoops = false;                              // byLoops: the last thing done was theirs, so UNDO begins there
+let L_ = null, spotRow = null, byLoops = false;                              // byLoops: the last thing done was theirs, so UNDO begins there
 const goesRound = (k) => !!L_ && Math.abs(L_.off(k)) > .4, setAt = (k) => st[(goesRound(k) ? S.DIAL : S.SET) + k];
 const touch = (id, l, f) => { if (!L_.rec && !L_.erase) byLoops = false; L_.touch(id, l, f); };
 /* one of the four, dragged by d from where it was */
@@ -396,16 +398,18 @@ function build() {
       f.off ??= f.from.map((v, i) => v - 100 * to[i]);
       to.forEach((v, i) => { const n = Math.round(clamp(100 * v + late * f.off[i], 0, 100)); if (n !== f.v[i]) act("pg_move", 10 * (i + 1) + f.n, f.v[i] = n); });
     };
+    const begin = (f) => { if (f.begun || fingers.get(f.id) !== f) return; f.begun = true; f.wrote = L_.rec || L_.erase; for (const i of [0, 1]) touch(10 * (i + 1) + f.n, ROOM, 2 * p + i); f.from = [0, 1].map((i) => Math.round(st[S.DIAL + 2 * p + i])); f.t0 = performance.now(); come(f); };
     const come = (f) => { if (fingers.get(f.id) !== f || performance.now() - f.t0 > 400) return; put(f); requestAnimationFrame(() => come(f)); };
     hand(d, {
-      down: (f) => { if ([...fingers.values()].some((o) => o !== f && o.on === d)) { f.idle = true; return; } if (L_.finding) { f.idle = true; L_.found(ROOM, !L_.has(ROOM, 2 * p) && L_.has(ROOM, 2 * p + 1) ? 2 * p + 1 : 2 * p); return; } for (const i of [0, 1]) touch(10 * (i + 1) + f.n, ROOM, 2 * p + i); f.wrote = L_.rec || L_.erase; f.t0 = performance.now(); f.stood = [0, 1].map((i) => st[S.SET + 2 * p + i]); f.from = [0, 1].map((i) => Math.round(st[S.DIAL + 2 * p + i])); f.v = []; come(f); },
-      move: (f) => { if (!f.idle) put(f); },
+      down: (f) => { if ([...fingers.values()].some((o) => o !== f && o.on === d)) { f.idle = true; return; } if (L_.finding) { f.idle = true; L_.found(ROOM, !L_.has(ROOM, 2 * p) && L_.has(ROOM, 2 * p + 1) ? 2 * p + 1 : 2 * p); return; } f.t0 = performance.now(); f.stood = [0, 1].map((i) => st[S.SET + 2 * p + i]); f.v = []; if (L_.rec || L_.erase) setTimeout(() => begin(f), 170); else begin(f); },   // (what is written waits to see that it isn't a tap)
+      move: (f) => { if (f.idle) return; if (!f.begun && f.far > 5) begin(f); if (f.begun) put(f); },
       up: (f, lost) => {
         if (f.idle) return;
-        act("pg_off", 10 + f.n); act("pg_off", 20 + f.n);
-        const now = performance.now(), tap = !lost && !f.wrote && f.far < 10 && now - f.t0 < 240;
-        if (tap) f.stood.forEach((v, i) => order(DO.DIAL, 2 * p + i, v));   // (a tap leaves it where it was)
-        if (tap && now - (d.tapped ?? -1e9) < 420) { order(DO.MIDDLE, 2 * p); order(DO.MIDDLE, 2 * p + 1); d.tapped = undefined; say("Both back where they start, as it was made", 1500); }
+        if (f.begun) { act("pg_off", 10 + f.n); act("pg_off", 20 + f.n); }
+        const now = performance.now(), tap = !lost && !(f.begun && f.wrote) && f.far < 10 && now - f.t0 < 240;
+        if (!tap && f.begun) d.left = [...f.v];                // where it was let go of: WHOLE LOOP takes it from there
+        if (tap && f.begun) f.stood.forEach((v, i) => order(DO.DIAL, 2 * p + i, v));   // (a tap leaves it where it was)
+        if (tap && now - (d.tapped ?? -1e9) < 420) { L_.home(p); d.tapped = undefined; }
         else d.tapped = tap ? now : undefined;
       },
     });
@@ -415,8 +419,9 @@ function build() {
     hand(b, { down: (f) => { if (L_.found(KEYS, GROUP[k])) { f.no = true; return; } key(k, 1); say(soft(kit.holdSays[k]), 1500, true); }, up: (f) => { if (!f.no && ![...fingers.values()].some((o) => o.on === b)) key(k, 0); } });
     b.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); downKeys.set(e.key.toLowerCase(), k); key(k, 1); } };   // (let go below, wherever the focus is by then)
   }
-  L_ = looper({ presets, $, el, put, pressed, soft, hand, dial, send, act, says: (t, ms) => say(t, ms, true), done: (v = true) => { byLoops = v; }, play: () => { if (![NOO, PER].includes(mode())) order(DO.EVENT, EV.GEN + PER); },
+  L_ = looper({ presets, nudge, $, el, put, pressed, soft, hand, dial, send, act, says: (t, ms) => say(t, ms, true), done: (v = true) => { byLoops = v; }, play: () => { if (![NOO, PER].includes(mode())) order(DO.EVENT, EV.GEN + PER); },
     kit: { size: (k) => own.ex.pg_size(k), holds: kit.holds, lanes: [...kit.lanes, "ROOM", "KEYS"], big: (f) => kit.dials[f], field: (f) => fields[f]?.[0] ?? "" } });
+  spotRow = L_.spots({ away: L_.away, loops: L_.moves, here: (p) => L_.here(p, pads[p].left) }); $("pads").after(spotRow);
   $("per").append(L_.strip());
   for (let k = 0; k < 4; k++) $("takes").append(el("button", "", { onclick: () => take((coming() & ~3) + k) }));
   panel(); called(); side = whereabouts($("side"));
@@ -427,7 +432,7 @@ function called() {
   const s = st[S.NAME] >> 2; if (s === named || s < 0) return;
   named = s;
   for (let k = 0; k < 4; k++) { const d = kit.bigs[4 * s + k], b = bands[k]; kit.dials[k] = d.name; kit.says[k] = d.say; b.n.textContent = d.name; b.lo.textContent = soft(d.lo); b.hi.textContent = soft(d.hi); b.ariaLabel = soft(d.name); }
-  pads.forEach((d, p) => { d.nx.textContent = soft(kit.dials[2 * p]); d.ny.textContent = soft(kit.dials[2 * p + 1]); });
+  pads.forEach((d, p) => { d.left = null; d.nx.textContent = soft(kit.dials[2 * p]); d.ny.textContent = soft(kit.dials[2 * p + 1]); });
 }
 let side = () => {};
 function take(n) { order(DO.TAKE, n); if (st[S.STOPPED] || mode() === NOO) return; say(`${soft(kit.scenes[n >> 2])}: ${soft(kit.takes[n])}, on the next beat`, 1200); }
@@ -616,7 +621,7 @@ function write() {
     const b = $("loops"), busy = L_.rec || L_.erase; b.hidden = L_.open || !busy && (!L_.any() || !!st[S.ALONE]);   // (a solo is the more pressing thing to get out of)
     if (busy) $("solo").hidden = true;
     if (!b.hidden) { put(b, L_.rec ? `\u25cf Loop ${L_.cur + 1}` : L_.erase ? "Erasing  \u00d7" : L_.waits ? "Loops wait" : "Loops on"); b.classList.toggle("rec", !!busy); pressed(b, !busy && !L_.waits); }
-    L_.write();
+    L_.write(); if (m === PER) spotRow.sync();
   }
   pressed($("one"), !!st[S.ALONE]);
   big($("title"), kit.scenes[name >> 2], 35, 340);
@@ -833,6 +838,7 @@ function drawPer(now) {
     g.lineWidth = 3 * U; g.lineJoin = g.lineCap = "round";
     for (let k = 0, i = 1; k < 16; k++) { const until = now - LATELY * (1 - (k + 1) / 16); g.strokeStyle = timed[k]; g.globalAlpha = .25 + .05 * k; g.beginPath(); g.moveTo(X(t[i - 1][1]), Y(t[i - 1][2])); for (; i < t.length && t[i][0] <= until; i++) g.lineTo(X(t[i][1]), Y(t[i][2])); g.stroke(); }
     g.globalAlpha = 1;
+    if (L_?.ready) { const a = X(L_.preset(2 * p) / 100), c = Y(L_.preset(2 * p + 1) / 100), r = 7 * U; g.strokeStyle = "#a29ba6"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(a - r, c); g.lineTo(a + r, c); g.moveTo(a, c - r); g.lineTo(a, c + r); g.stroke(); }   // a cross: where the preset has it
     dot(x, y, kit.hues[3]);
   });
 }

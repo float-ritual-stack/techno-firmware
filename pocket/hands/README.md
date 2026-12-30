@@ -16,6 +16,10 @@ randomly; noodle dials and held keys too; "full screen/maximized loop view"; "sh
 | Next, Under, Once | takes turns; goes on under the others; comes when its number is tapped, or every so many turns, and leaves |
 | Stay, In order, Wander | what the Next loops do after 1, 2, 4 or 8 rounds |
 | Mutate | how far each move strays, always from what was made. Keep: this variation is the original now |
+| How much | how much of the loop there is, for a loop that should nudge a preset and not take it over. Amount: at 100% it is as you made it, at 30% it goes a third of the way from the preset. Chance: how often it comes, thrown anew each beat, bar or round; when it does not, that stretch is the preset. A held key counts from 50% up. All of it, always, is the start |
+| the row of steps | in the open loop, up to 16: tap or drag over the ones to skip, and the preset plays there. × at the end: all back on |
+| Reset, Reset both | under the big pads: the dot goes back to where the preset has it (the small cross), and what any loop here does to it is gone. Undo brings that back. In TENEMENT two taps on a pad do it too |
+| Whole loop | under the big pads: where the dot is now holds for all of the open loop; no finger has to |
 | Catch hands, Catch last | a new loop of what was just done without Rec, as many bars as it says (- and + beside it; the open loop's own length is up at "Loop 4"); the round that has just gone by, Mutate's doing in it |
 | Erase | held with a dial or a key: what goes by is wiped |
 | Find | then touch a dial, a key or a sound: its row |
@@ -53,7 +57,9 @@ The same looper with smaller tables (the pages are built with `-DTN_ROOMY`), in 
 | SEQ, just after turning a dial that goes round | its own line, in any mode |
 | GLO, and again | all of them wait, or go round |
 
-On THE LOOP, SELECT walks down the lines; the first place is the loop itself. A preset picked while REC is lit is a line too: there knob 1 is GLIDE (CUT, 1 BEAT, 1 BAR, ALL) for every preset in the loop, and white 16 deletes that one.
+In PERFORMANCE, SEL held and white 13 to 16: that dial goes back to where the preset has it (the small cross on the pad), and no loop here pushes it any more. The same keys do it in COFFEE TABLE without SEL.
+
+On THE LOOP, SELECT walks down the lines; the first place is the loop itself, the second HOW MUCH OF IT: knobs AMOUNT, CHANCE and EACH (what a throw is for: a bar, a beat, a round), and the white keys are its steps, lit where the loop plays and dark where the preset does. A preset picked while REC is lit is a line too: there knob 1 is GLIDE (CUT, 1 BEAT, 1 BAR, ALL) for every preset in the loop, and white 16 deletes that one.
 A dial turned on a sound that is off brings it back.
 
 | | the loop itself | a line |
@@ -66,4 +72,4 @@ A dial turned on a sound that is off brings it back.
 | white 16 | empty the loop | delete the line |
 | ARP | | lift it out, into a loop of its own that comes ONCE |
 
-Not there: drawing (no finger on the glass), Erase, Every so many turns, how many rounds before the next, and loops kept while it is off.
+Not there: drawing (no finger on the glass), Whole loop, Erase, Every so many turns, how many rounds before the next, and loops kept while it is off.

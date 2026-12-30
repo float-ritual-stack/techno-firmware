@@ -2,7 +2,7 @@
 // TENEMENT's firmware in an AudioWorklet, for the page beside it. The page's messages are calls to web.c's ph_* functions, made between two
 // quanta; what it draws from goes back some thirty times a second, the words and the open loop's rows only when they have changed.
 // The looper's own (loops.h's pg_* functions): a scene's loops are kept here while another scene plays, and so are the steps UNDO goes back.
-const EVERY = 11, STEPS = 16, WAIT = 5, CAUGHT = ["pg_grab", "pg_last", "pg_lift", "pg_copy"];
+const EVERY = 11, STEPS = 16, WAIT = 5, CAUGHT = ["pg_grab", "pg_last", "pg_lift", "pg_copy", "pg_home", "pg_here"];
 class Pocket extends AudioWorkletProcessor {
   constructor({ processorOptions: { module, store, fresh, sets, wait } }) {
     super();
@@ -86,12 +86,13 @@ class Pocket extends AudioWorkletProcessor {
     m.steps = this.back.length || (ex.pg_woke() ? 1 : 0);
     if (rev !== this.rev && ++this.lines >= 3) {            // the rows of the loop that is open
       this.lines = 0; this.rev = rev; this.saveIn ||= 40;
-      const n = ex.pg_rows_n(), r = new Int32Array(ex.memory.buffer, ex.pg_rows(), n * this.ROW), rows = [], taps = [], signs = [], points = this.PT * lp[this.HEAD + this.LOOP * lp[5] + 1];
-      for (let i = 0; i < n; i++) [rows, taps, signs][r[i * this.ROW]].push(r.slice(i * this.ROW, (i + 1) * this.ROW));
+      const n = ex.pg_rows_n(), r = new Int32Array(ex.memory.buffer, ex.pg_rows(), n * this.ROW), rows = [], taps = [], signs = [], holes = [], points = this.PT * lp[this.HEAD + this.LOOP * lp[5] + 1];
+      for (let i = 0; i < n; i++) [rows, taps, signs, holes][r[i * this.ROW]].push(r.slice(i * this.ROW, (i + 1) * this.ROW));
       m.rows = rows.map((q) => ({ id: q[1], lane: q[2], f: q[3], lock: q[4], smooth: q[5], rest: q[6], amount: q[7], shift: q[8], asleep: q[9], now: q[10], name: this.text(23, q[1], 0),
         line: q[2] === 7 ? null : new Int8Array(ex.memory.buffer, ex.pg_line(q[1]), points).slice(),
         taps: taps.filter((t) => t[2] === q[1]).map((t) => ({ id: t[1], a: t[3], n: t[4], v: t[5] })) }));
       m.signs = signs.map((q) => ({ id: q[1], lane: q[2], part: q[3], at: q[4], on: q[5], name: this.text(20, q[1], 0) }));   // the presets put in
+      m.holes = Array.from({ length: 16 }, (_, b) => holes[0][1 + (b >> 1)] >>> (b & 1 ? 16 : 0) & 0xffff);   // the 16ths left out, bit by bit, a number a bar
     }
     if (this.saveIn && !--this.saveIn) { m.set = this.any() ? this.take() : null; m.scene = this.scene; m.wait = lp[11]; }
   }
