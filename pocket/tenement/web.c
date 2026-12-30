@@ -7,6 +7,7 @@
 #define OUT(n) PH_EXPORT n
 #define LOOPS_CORE core
 #define LOOPS_BACK (void)0
+#define LOOPS_KEPT (void)0
 #include "loops.h"                       /* the looper for the hands (sketches/tenement/hands.h): pg_* */
 
 #define ABOUT (60 + F_N)                 /* numbers about all of it (the last of them: the fields as they are heard), */

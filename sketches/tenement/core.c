@@ -757,6 +757,8 @@ void tn_try(sk_core *c, int p)
         c->backs = c->soon = 1;
     if (p == P_LEAN)
         c->p[P_ROAM] = TN_ITS;           /* (what it is about, and nothing that comes or goes beside it) */
+    if (p == P_OFTEN || p == P_WANDER || p == P_JOBS)
+        c->p[P_ROAM] = TN_HERE;          /* (who comes and goes is minutes under the small loops: longer than the check listens) */
     if (p >= P_REACT && p <= P_MINDS)
         land(c, 4 * TN_TAKES + 2);
     if (p == P_MINDS)
@@ -2291,7 +2293,7 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
     if ((moves & MV_WEATHER || (q->mode == M_GEN && c->soon)) && !c->stopped) {   /* (asked for just after a dial was turned: all the same) */
         uint32_t at = c->b.step / 128u;
         if (at != c->last_line && moves & MV_WEATHER) {
-            const int every = c->p[P_OFTEN] ? (1 + (100 - c->p[P_OFTEN]) / 15) * (leans(c) ? 1 : 4) : 0;   /* (under the small loops who plays is the slow part: minutes) */
+            const int every = c->p[P_OFTEN] ? 1 + (100 - c->p[P_OFTEN]) / (leans(c) ? 15 : 4) : 0;   /* (under the small loops who plays is the slow part: minutes, but with OFTEN all the way up) */
             c->last_line = at;
             if (!c->soon && !c->still && !c->again && is_due(c)) { }   /* (one thing at a line) */
             else if (c->soon || (every && !c->still && !c->again && (at % (uint32_t)every == 0u || (!leans(c) && low_due(c, 0)))))   /* (the low is not away that long) */

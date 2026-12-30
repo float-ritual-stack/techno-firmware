@@ -37,6 +37,7 @@ static int voice(int lane) { return K_CUT[tn_heard(&c, lane)->cut].voice; }
 #define LOOPS_CORE c
 /* HANDS has loops of your own only. The small ones GENERATIVE plays by itself (nudges.h) are TENEMENT's: here the room drifts as it did before them */
 #define LOOPS_BACK (c.p[P_ROAM] &= TN_HERE | TN_ELSEWHERE)
+#define LOOPS_KEPT (s->p[P_ROAM] &= ~TN_FROM_KEPT)      /* (so a set opened in TENEMENT has its loops pass in GENERATIVE, as one of its own does) */
 #include "loops.h"
 
 static const char *preset_of(int part, const tn_sound *s)   /* what a sound has for its voice (0), its envelope, its LFO, its pattern */
