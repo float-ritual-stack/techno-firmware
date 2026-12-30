@@ -502,7 +502,7 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
         tn_do(&c, O_TAKE, s * TN_TAKES * 2, 0);
         go(4000);
         tn_do(&c, O_EVENT, EV_GEN, 0);
-        tn_do(&c, O_DIAL, P_ROAM, s ? 2 : 1);   /* (just after a dial was turned, too) */
+        tn_do(&c, O_DIAL, P_ROAM, s ? TN_HERE | TN_ELSEWHERE : TN_HERE);   /* (just after a dial was turned, too) */
         for (n = 0; n < 8; n++) {
             int k, other = 0;
             for (k = 0; k < KL_N; k++)
@@ -597,7 +597,8 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
     go(400);
     check(c.d[KL_VOICE].in == 1.0f && c.d[KL_VOICE].on, "a hand stops a sound that is on its way out");
 
-    fresh();                             /* GENERATIVE, five minutes: never more than HOW MANY, never nothing over the floor for long, one change at a time */
+    fresh();                             /* GENERATIVE with sounds only in FROM, five minutes: never more than HOW MANY, never nothing over the floor for long, one change at a time */
+    c.p[P_ROAM] = TN_HERE;
     tn_do(&c, O_EVENT, EV_GEN, 0);
     {
         int before = 0, now, most_on = 0, fewest = 9, jump = 0, moves = 0;
@@ -647,6 +648,7 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
             float lo_[K_PROPS + 1], hi_[K_PROPS + 1];
             int moved = 0;
             fresh();
+            c.p[P_ROAM] = TN_HERE;       /* (a small loop from before would still be on its way home) */
             tn_do(&c, O_EVENT, EV_NOO, 0);
             tn_do(&c, O_PICK, l, 0);
             tn_do(&c, O_CUT, i, 0);
@@ -888,6 +890,7 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
             float trim[KL_N], pipes = (float)(s & 1 ? 100 : 80);
             uint32_t add[KL_N], own[KL_N] = { 0 };
             fresh();
+            c.p[P_ROAM] = TN_HERE;       /* (what only passes is not kept) */
             tn_do(&c, O_EVENT, EV_TAB, 0);
             tn_do(&c, O_TAKE, 8, 0);
             go(2 * bar);

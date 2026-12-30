@@ -32,7 +32,7 @@ int OUT(pg_last)(void) { return hd_last(&LC); }
 int OUT(pg_grab)(int bars) { return hd_grab(&LC, bars); }
 
 /* what is kept: a scene's loops, as bytes. The page puts them back where pg_kept said they are, and says so */
-uint8_t *OUT(pg_kept)(void) { return (uint8_t *)hd_kept(&LC); }
+uint8_t *OUT(pg_kept)(void) { hd_set *s = hd_kept(&LC); LOOPS_KEPT; return (uint8_t *)s; }
 int OUT(pg_kept_n)(void) { return (int)sizeof(hd_set); }
 int OUT(pg_kept_at)(int what) { return what == 2 ? (int)__builtin_offsetof(hd_set, off) : what ? (int)__builtin_offsetof(hd_set, loop) : (int)__builtin_offsetof(hd_set, chain); }
 /* bytes just put there that are n long: kept before a loop had room for the preset, which reads as 0; and kept before a sound had its own share of echo and room, they have to be moved apart (0: as written). 1: it can be read */
@@ -50,7 +50,7 @@ void OUT(pg_fit)(int n)
         for (i = 0; i < 4; i++) b[to--] = 0;
     }
 }
-int OUT(pg_back)(int all) { int ok = hd_back(&LC, all); LC.hands.rev++; return ok; }
+int OUT(pg_back)(int all) { int ok = hd_back(&LC, all); LC.hands.rev++; LOOPS_BACK; return ok; }
 /* the sounds that were off and a hand's move has brought back since that was last asked: bits. And a step back, with which were off then */
 int OUT(pg_woke)(void) { return LC.woke & ~LC.mute; }
 void OUT(pg_doze)(int off) { hd_doze(&LC, off); }

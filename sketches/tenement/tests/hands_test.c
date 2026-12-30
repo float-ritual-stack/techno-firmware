@@ -15,7 +15,7 @@ static void on(sk_core *c, uint32_t n) { uint32_t i, k; while (n) { k = n > 128 
 static uint32_t six(const sk_core *c) { return (uint32_t)(44100.0f * 15.0f / c->b.bpm); }
 static void to_bar(sk_core *c) { while ((c->b.step - 1u) % 16u != 15u) on(c, 128); while ((c->b.step - 1u) % 16u != 0u) on(c, 128); }
 static void bars(sk_core *c, float n) { on(c, (uint32_t)(n * 16.0f * (float)six(c))); }
-static void start(sk_core *c, float *m, int take) { memset(m, 0, sizeof ma); sk_init(c, 1u, m); tn_do(c, O_TAKE, take, 0); tn_do(c, O_STAY, 1, 0); on(c, 22050); to_bar(c); }
+static void start(sk_core *c, float *m, int take) { memset(m, 0, sizeof ma); sk_init(c, 1u, m); c->p[P_ROAM] = TN_HERE; tn_do(c, O_TAKE, take, 0); tn_do(c, O_STAY, 1, 0); on(c, 22050); to_bar(c); }
 static int pages(const sk_core *c) { int i, n = 0; for (i = 0; i < HD_PAGES; i++) n += c->hands.used[i]; return n; }
 static int layers(const sk_core *c, int loop) { int i, n = 0; for (i = 0; i < HD_LAYERS; i++) n += c->hands.s.layer[i].on && c->hands.s.layer[i].loop == loop; return n; }
 static float kat(const sk_core *c, int l) { int all = hd_period(c, l), r = (int)(2u * (c->b.step - 1u - c->hands.play[l].begun)) % all; return (float)(r < 0 ? r + all : r) + 2.0f * c->hands.in; }

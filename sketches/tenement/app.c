@@ -105,7 +105,7 @@ static const char *const FSAY[F_N - K_PROPS] = {
 static const char *const ROLE_LABEL[3] = { "TONE", "PUSH", "LENGTH" };
 static const char *const SHAPE[SH_N] = { "SINE", "FALLS", "RISES", "STEPS", "WANDERS", "SQUARE", "FLOODS" };
 static const char *const RATE[TN_RATES] = { "1/16", "1/8", "3/16", "1 BEAT", "3/8", "HALF", "1 BAR", "2 BARS", "4 BARS", "8 BARS", "26 BARS", "34 BARS", "40 BARS", "56 BARS" };
-static const char *const FROM[3] = { "NOWHERE", "THIS SCENE", "ANYWHERE" };
+static const char *const FROM[4] = { "THIS SCENE", "OTHER SCENES", "YOUR LOOPS", "ITS OWN LOOPS" };   /* (core.h: TN_HERE ..; SEL and a key turn each on and off) */
 static const char *const SPEEDS[4] = { "1/4", "1/2", "1X", "2X" };
 static const char *const NUM[8] = { "1", "2", "3", "4", "5", "6", "7", "8" };
 static const char *const HELD_BY[HG_N] = { "KICK KEYS", "STUTTER", "LID DOWN", "WASH", "BONES", "THROW" };
@@ -250,7 +250,7 @@ void app_init(void)
         core.kept[kept[i].name] = &kept[i];
     }
     for (i = 0; i < P_TEMPO; i++)
-        core.p[i] = (int16_t)within(i < P_REACT ? set.p[i] : old ? SK_PAR[i].def : set.more[i - P_REACT], SK_PAR[i].lo, SK_PAR[i].hi);
+        core.p[i] = (int16_t)within(i == P_ROAM ? tn_from_kept(set.p[i]) : i < P_REACT ? set.p[i] : old ? SK_PAR[i].def : set.more[i - P_REACT], SK_PAR[i].lo, SK_PAR[i].hi);
     for (i = 0; i < 4; i++)
         core.dial[i] = (float)core.p[i];
     core.p[P_JOBS] = (int16_t)(older ? SK_PAR[P_JOBS].def : within(set.jobs, 0, 100));
@@ -268,7 +268,7 @@ static int save(void)
     pack(&set.hand, set.sends[0], &core.hand);
     set.jobs = (int8_t)core.p[P_JOBS];
     for (i = 0; i < P_TEMPO; i++)
-        *(i < P_REACT ? &set.p[i] : &set.more[i - P_REACT]) = (int8_t)core.p[i];
+        *(i < P_REACT ? &set.p[i] : &set.more[i - P_REACT]) = (int8_t)(core.p[i] | (i == P_ROAM ? TN_FROM_KEPT : 0));
     set.mode = tn_mode(&core);
     return plat_store_save(OBJ_SETTINGS, &set, sizeof set) >= 0;
 }
@@ -437,8 +437,18 @@ static int loop_has(int l)               /* so many lines */
 }
 static int loops_any(void) { int l, n = 0; for (l = 0; l < HD_LOOPS; l++) n += loop_has(l); return n; }
 
-static const char *label(int id) { return id <= P_BIG4 ? big(id)->name : id == P_REACT ? TN_REACT[core.hand.name / TN_TAKES].name : id < D_FIELD ? LABEL[id] : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->label : FLABEL[id - D_FIELD - K_PROPS]; }
-static const char *says(int id) { return id <= P_BIG4 ? big(id)->say : id == P_REACT ? TN_REACT[core.hand.name / TN_TAKES].say : id == P_LINGER && ui.page == PG_HAB2 ? "HOW LONG IT STAYS HERE, AND OVER THERE" : id == D_FIELD + F_HABIT ? TN_HABIT[within(mine()->habit, 0, TN_HABITS - 1)].say : id < D_FIELD ? SK_PAR[id].say : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->say : FSAY[id - D_FIELD - K_PROPS]; }
+/* FROM has small loops in it: the first knob is how far they go. Without them it is LEAN, as it was */
+static int small_far(void) { return core.p[P_ROAM] & (TN_YOURS | TN_ITS); }
+static char *put_from(char *b, int v)
+{
+    static const char *const ONE[3] = { "SCENE", "OTHER", "ANY" }, *const LOOPS[3] = { "YOURS", "OWN", "LOOPS" };
+    const int s = v & 3, l = v >> 2 & 3;
+    if (!l)
+        return put_s(b, !s ? "NOWHERE" : s == 3 ? "ANYWHERE" : s == 2 ? "OTHERS" : ONE[s - 1]);
+    return put_s(s ? put_s(put_s(b, ONE[s - 1]), "+") : b, LOOPS[l - 1]);
+}
+static const char *label(int id) { return id <= P_BIG4 ? big(id)->name : id == P_LEAN && small_far() ? "HOW FAR" : id == P_REACT ? TN_REACT[core.hand.name / TN_TAKES].name : id < D_FIELD ? LABEL[id] : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->label : FLABEL[id - D_FIELD - K_PROPS]; }
+static const char *says(int id) { return id <= P_BIG4 ? big(id)->say : id == P_REACT ? TN_REACT[core.hand.name / TN_TAKES].say : id == P_LINGER && ui.page == PG_HAB2 ? "HOW LONG IT STAYS HERE, AND OVER THERE" : id == P_LEAN && !small_far() ? "HOW FAR A SOUND LEANS TOWARD ITS RELATIVES" : id == P_ROAM ? "SEL + KEYS 13-16: SCENE OTHERS YOURS ITS OWN" : id == D_FIELD + F_HABIT ? TN_HABIT[within(mine()->habit, 0, TN_HABITS - 1)].say : id < D_FIELD ? SK_PAR[id].say : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->say : FSAY[id - D_FIELD - K_PROPS]; }
 
 static char *put_unit(char *b, int v, int dec, const char *unit)
 {
@@ -457,7 +467,9 @@ static char *put_value(char *b, int id, int v)
     int f = id - D_FIELD;
     if (id < D_FIELD) {
         if (id == P_ROAM)
-            return put_s(b, FROM[within(v, 0, 2)]);
+            return put_from(b, v);
+        if (id == P_LEAN && !v && small_far())
+            return put_s(b, "HOME");
         if (id == P_OFTEN && !v)
             return put_s(b, "NEVER");
         if ((id >= P_LEVEL || id == P_REACT || id == P_WANDER || id == P_MINDS) && !v)   /* (JOBS too) */
@@ -1199,7 +1211,12 @@ static void white(int k, int down)
         take((15 - scene) * TN_TAKES);
     else if (k < 8)
         take(k * TN_TAKES + (k == scene ? coming() & 3 : 0));
-    else if (m == M_TAB) {
+    else if (m == M_GEN && plat_buttons() >> B_SEL & 1u) {   /* FROM, one at a time */
+        const int v = core.p[P_ROAM] ^ 1 << (k - 12);
+        ui.used = 1;
+        ask(O_DIAL, P_ROAM, v);
+        note(FROM[k - 12], v >> (k - 12) & 1 ? ": YES" : v ? ": NO" : ": NO.  JUST THE PRESET");
+    } else if (m == M_TAB) {
         ask(O_LOOP, HO_HOME, k - 12);    /* (and no loop pushes it any more) */
         note(label(k - 12), ": BACK WHERE IT STARTS");
     } else if (k == 12) {
@@ -1451,7 +1468,12 @@ static void input(void)
         if ((e = plat_enc(EN_K1 + k)) != 0) {
             if (ui.page == PG_LOOP)
                 loop_turn(k, e);
-            else
+            else if (!k && ui.page == PG_TAB && btn >> B_SEL & 1u) {   /* COFFEE TABLE's one more: how far from home. Turned with no small loops in FROM, they come */
+                ui.used = 1;
+                if (!small_far())
+                    ask(O_DIAL, P_ROAM, core.p[P_ROAM] | TN_YOURS | TN_ITS);
+                turn(P_LEAN, e);
+            } else
                 turn(id_of(ui.page, k), e);
         }
     if (hit >> B_SEL & 1u)               /* (first: another button in the same look counts it as held) */
@@ -1654,8 +1676,10 @@ static void draw_line(void)              /* under the picture: what is being tur
             s = "HEARD ONCE MORE THAN KICK AND LOW PLAYS";
         else if (id == P_LINGER && !core.p[P_WANDER] && !core.p[P_MINDS])
             s = "NOT HEARD WHILE WANDER AND TWO MINDS ARE OFF";
-        else if (id == P_ROAM && !core.p[P_OFTEN])
+        else if (id == P_ROAM && !core.p[P_OFTEN] && core.p[P_ROAM] && !small_far())
             s = "NOT HEARD WHILE OFTEN IS NEVER";
+        else if (id >= P_LEAN && id < P_ROAM && !core.p[P_ROAM])
+            s = "NOT HEARD WHILE FROM IS NOWHERE";
         cv_text(X0, 0, &FONT_XS, t, PALE);
         cv_text(X0, 15, &FONT_T, s ? s : says(id), s ? WARN : SAND);
     } else {
@@ -1782,6 +1806,7 @@ static void draw_cut(const k_cut *k, int l, int32_t x, int32_t y, int32_t w, int
 #include "world.h"
 
 /* GENERATIVE: the six of them, each on its way from one sound to another. In DEPARTURES, the board */
+static const char *put_loop(char *t, int n) { put_n(put_s(t, "LOOP "), n, 0); return t; }
 static void draw_gen(void)
 {
     int l;
@@ -1793,6 +1818,7 @@ static void draw_gen(void)
         const k_cut *k = &K_CUT[tn_heard(&core, l)->cut];
         int32_t x = 2 + 79 * (l % 3), y = 57 * (l / 3), w;
         float in = is_shut(l) ? 0.0f : d->in;
+        char t2[12];
         cv_rect(x, y, 78, 55, FAINT);
         draw_cut(k, l, x + 3, y + 3, 72, 27, 0.25f + 0.75f * in, FAINT);
         edge_of(l, x, y, 78, 55, ink(k, (int)(80.0f * in * looks_[l].hit)));
@@ -1809,7 +1835,9 @@ static void draw_gen(void)
                 put_n(put_s(t, "LOOP "), n, 0);
             }
             fit(x + 4, y + 41, 72, t, hue(M_PER, 100));
-        } else if (!d->on || in < 1.0f)
+        } else if (tn_small(&core, l) && d->on)   /* what passes just now: one of theirs, or its own */
+            fit(x + 4, y + 41, 72, tn_small(&core, l) > HD_LOOPS ? "A SMALL LOOP" : put_loop(t2, tn_small(&core, l)), hue(M_PER, 100));
+        else if (!d->on || in < 1.0f)
             fit(x + 4, y + 41, 72, d->on ? "COMING IN" : d->wants ? "CHANGING" : in > 0.0f ? "GOING" : "FOR NOW", hue(M_GEN, 80));
         else if (d->kin >= 0 && d->lean > 0.04f)
             fit(x + 4, y + 41, 72, K_CUT[d->kin].name, ink(&K_CUT[d->kin], 30 + (int)(110.0f * d->lean) > 100 ? 100 : 30 + (int)(110.0f * d->lean)));
@@ -1854,7 +1882,9 @@ static void draw_tab(void)
 {
     const uint8_t *hues = TN_HUE[core.hand.name / TN_TAKES];
     float v[4];
+    char far[40];
     int i;
+    put_value(put_s(far, "HOW FAR FROM HOME  "), P_LEAN, core.p[P_LEAN]);
     cv_begin(240, 240 - Y_PIC, GROUND);
     dials_now(v);
     place(v, 0, 110);
@@ -1876,9 +1906,9 @@ static void draw_tab(void)
         }
         cv_text(x + 28 - text_w(&FONT_T, v[i] < 0.5f ? q->lo : q->hi) / 2, 145, &FONT_T, v[i] < 0.5f ? q->lo : q->hi, v[i] < 0.4f || v[i] > 0.6f ? of_scene(hues, 0.95f) : RIM);
     }
-    cv_text(X0, 163, &FONT_T, ui.turned >= 0 && ui.turned < 4 ? says(ui.turned) : TN_STATE[core.state].say, hue(M_TAB, 100));
+    cv_text(X0, 163, &FONT_T, ui.turned >= 0 && ui.turned < 4 ? says(ui.turned) : ui.turned == P_LEAN ? far : tn_says(&core), hue(M_TAB, 100));
     cv_text(X0, 177, &FONT_T, "PRESET: ANOTHER SCENE   ALGO: ITS TAKES", SAND);
-    cv_text(X0, 191, &FONT_T, "HOME: NEXT MODE   HOLD IT: JUST THE PICTURE", SAND);
+    cv_text(X0, 191, &FONT_T, "SEL + FIRST KNOB: HOW FAR FROM HOME", SAND);
     cv_blit(0, Y_PIC);
 }
 
@@ -1989,7 +2019,7 @@ static void draw_per(void)
     else if (ui.turned >= 0 && ui.turned < 4)
         cv_text(X0, 168, &FONT_T, says(ui.turned), PALE);
     else
-        cv_text(X0, 168, &FONT_T, TN_STATE[core.state].say, hue(M_PER, 100));
+        cv_text(X0, 168, &FONT_T, tn_says(&core), hue(M_PER, 100));
     cv_text(X0, 184, &FONT_T, plat_buttons() >> B_SEL & 1u ? "13-16: THAT DIAL BACK ON THE PRESET" : "SEQ: THE LOOP   SEL + 13-16: DOTS HOME", SAND);
     cv_blit(0, Y_PIC);
 }
@@ -2181,7 +2211,7 @@ static void draw_was(void)               /* the machine's own diary: every state
     cv_rect(X0, 1, 6, 11, hue(tn_mode(&core), 100));
     cv_text(X0 + 11, 0, &FONT_T, TN_MODE[tn_mode(&core)], PALE);
     cv_text(110, 0, &FONT_T, TN_STATE[core.state].name, hue(tn_mode(&core), 100));
-    cv_text(X0, 14, &FONT_T, TN_STATE[core.state].say, SAND);
+    cv_text(X0, 14, &FONT_T, tn_says(&core), SAND);
     for (i = 0; i < n && i < 12; i++) {
         const tn_was *w = &core.was[(core.was_n - 1u - (uint32_t)i) % TN_WAS];
         int32_t y = 34 + 14 * i;
@@ -2587,6 +2617,8 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "mode")) *got = tn_mode(&core);
     else if (!strcmp(what, "state")) *got = core.state;
     else if (!strcmp(what, "page")) *got = ui.page + 1;
+    else if (!strcmp(what, "from")) *got = core.p[P_ROAM];
+    else if (!strcmp(what, "far")) *got = core.p[P_LEAN];
     else if (!strcmp(what, "still")) *got = core.still;
     else if (!strcmp(what, "again")) *got = core.again;
     else if (!strcmp(what, "went")) *got = core.went;

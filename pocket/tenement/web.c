@@ -6,6 +6,8 @@
 #define PH_EXPORT __attribute__((used, visibility("default")))
 #define OUT(n) PH_EXPORT n
 #define LOOPS_CORE core
+#define LOOPS_BACK (void)0
+#define LOOPS_KEPT (void)0
 #include "loops.h"                       /* the looper for the hands (sketches/tenement/hands.h): pg_* */
 
 #define ABOUT (60 + F_N)                 /* numbers about all of it (the last of them: the fields as they are heard), */
@@ -37,8 +39,8 @@ PH_EXPORT void ph_mine(int section)
 PH_EXPORT int ph_keep(void) { return save(); }
 PH_EXPORT void ph_begin(int mode) { core.state = (uint8_t)tn_next(core.state, EV_GEN + within(mode, 0, M_N - 1)); }   /* there from the start, as app_init has it: no step to take back */
 /* the dials of all of it, as a shared session has them (worklet.js's guest) */
-PH_EXPORT int ph_p(int p) { return p >= 0 && p < P_ALL ? core.p[p] : 0; }
-PH_EXPORT void ph_p_set(int p, int v) { if ((p >= 0 && p < P_TEMPO) || p == P_JOBS) core.p[p] = (int16_t)within(v, SK_PAR[p].lo, SK_PAR[p].hi); }
+PH_EXPORT int ph_p(int p) { return p >= 0 && p < P_ALL ? core.p[p] | (p == P_ROAM ? TN_FROM_KEPT : 0) : 0; }
+PH_EXPORT void ph_p_set(int p, int v) { if ((p >= 0 && p < P_TEMPO) || p == P_JOBS) core.p[p] = (int16_t)within(p == P_ROAM ? tn_from_kept(v) : v, SK_PAR[p].lo, SK_PAR[p].hi); }
 
 /* all of it again from what the store holds, or as it came when that is nothing. The page has stopped it first: nothing clicks */
 PH_EXPORT void ph_again(void)
@@ -106,6 +108,7 @@ static const char *text_of(int kind, int a, int b)
     case 3: s = TN_SCENE[a]; break;
     case 4: s = TN_ABOUT[a]; break;
     case 5: s = tn_take_name(a); break;
+    case 24: s = tn_says(&core); break;
     case 6: s = b ? TN_STATE[a].say : TN_STATE[a].name; break;
     case 7: s = TN_EVENT[a]; break;
     case 8: s = TN_MODE[a]; break;
@@ -258,6 +261,10 @@ PH_EXPORT const float *ph_state(void)
         o[53] = (float)h->lfo.shape;
         o[54] = (float)h->turn;
         o[45] = (float)(i == 0 ? core.still : i == 1 ? core.again : i == 2 ? core.went : i == 3 ? tn_can_back(&core) : i == 4 ? core.p[P_MINDS] : tn_turned(&core));   /* (nobody's own: STAY, AGAIN, how far BACK, is there more; TWO MINDS, and where it is) */
+    }
+    for (i = 0; i < KL_N; i++) {
+        s[ABOUT + EACH * i + 55] = (float)tn_small(&core, i);   /* the small loop that passes there by itself: 1 .. 8 one of theirs, 9 its own */
+        s[ABOUT + EACH * i + 56] = (float)(i == 0 ? tn_small(&core, KL_N) : i == 1 ? tn_moves(&core) : 0);   /* (nobody's own: on the big dials; what moves by itself) */
     }
     s += ABOUT + KL_N * EACH;
     for (i = 0; i < F_N; i++) {

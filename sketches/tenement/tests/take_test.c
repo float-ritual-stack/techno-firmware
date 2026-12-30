@@ -35,6 +35,7 @@ static void open_take(int t, int mode)
 static void leans(int lean)              /* GENERATIVE as far as it goes: everything that moves by itself */
 {
     tn_do(&c, O_EVENT, EV_GEN, 0);
+    c.p[P_ROAM] = TN_HERE | TN_ELSEWHERE;   /* (leaning and swaying, as before the small loops) */
     tn_do(&c, O_DIAL, P_LEAN, lean);
 }
 static int same(const void *a, const void *b, size_t n) { return !memcmp(a, b, n); }
@@ -361,9 +362,68 @@ static void dust(void)                   /* SMEAR's hats bent by hand: another s
     check(n > 5 && most < 5.0f, "one made longer, or into drops, is no whistle over it");
 }
 
+/* The small loops GENERATIVE and COFFEE TABLE play by themselves (nudges.h): on top, home again, nothing written, and nothing at all when they are off */
+static uint64_t runs(int t, int mode, int from, int far, float n)
+{
+    memset(mem, 0, sizeof mem);
+    sk_init(&c, 1u, mem);
+    c.p[P_ROAM] = (int16_t)from; c.p[P_LEAN] = (int16_t)far; c.p[P_OFTEN] = 0;
+    tn_do(&c, O_EVENT, EV_GEN + mode, 0);
+    tn_do(&c, O_TAKE, t, 1);
+    sum = 14695981039346656037ull;
+    bars(n);
+    return sum;
+}
+static void small(void)
+{
+    static tn_take was;
+    static hd_set loops;
+    int t, i, off = 1, on = 0, wrote = 0, kick = 0, kept = 1, borrowed = 0, at, stays = 1, home = 0, n = 0, bare = 1, quiet = 1;
+    for (t = 1; t < TAKES; t += 7) {
+        const int mode = t & 1 ? M_GEN : M_TAB, all = TN_YOURS | TN_ITS;
+        const uint64_t none = runs(t, mode, 0, 55, 9.0f);
+        for (i = 0; i < 4; i++) bare &= fabsf(c.sway[i]) < 0.001f && fabsf(c.dial[i] - (float)c.p[i]) < 0.01f;
+        for (i = 0; i < KL_N; i++) bare &= c.d[i].lean < 0.0001f;
+        if (!bare) for (i = 0; i < 6; i++) printf("     take %d: sway %.4f dial %.4f/%d lean %.4f\n", t, (double)c.sway[i & 3], (double)c.dial[i & 3], c.p[i & 3], (double)c.d[i].lean);
+        off &= runs(t, mode, all, 0, 9.0f) == none;
+        on += runs(t, mode, all, 55, 9.0f) != none;
+        was = c.hand;
+        for (i = 0; i < 16 * 28; i++) {
+            int k, any = 0;
+            bars(0.0625f);
+            for (k = 0; k < HD_OUTS; k++) if (c.hands.out[k].used) { kick |= c.hands.out[k].lane == 0; any |= fabsf(c.hands.out[k].now) > 0.03f; }
+            home += !any; n++;
+        }
+        wrote += !same(&was, &c.hand, sizeof was);
+        tn_do(&c, O_STAY, 1, 0); at = c.small.at;
+        for (i = 0; i < 12; i++) { bars(1.0f); stays &= c.small.at == at; }
+        tn_do(&c, O_EVENT, EV_NOO, 0); bars(1.0f);
+        for (i = 0; i < HD_OUTS; i++) quiet &= !c.hands.out[i].used;
+    }
+    check(bare, "FROM is nowhere: no lean, no sway, the dials where the preset has them");
+    check(off, "how far, at home: bit for bit as with none of them");
+    check(on == (TAKES + 5) / 7, "in the middle they are heard, in every take tried");
+    check(!wrote && !kick, "and write nothing in the take, and leave the kick alone");
+    check(stays, "STAY: it is the same four bars, over and over");
+    check(quiet, "NOODLE: they are home within a bar");
+    printf("     home %d%% of the time\n", 100 * home / n);
+    check(home * 100 / n > 45 && home * 100 / n < 92, "more often home than away, and not always");
+    for (t = 2; t < TAKES; t += 9) {     /* a loop of theirs that is not playing just now: borrowed, softer, and as it was */
+        float most = 0.0f;
+        open_take(t, M_NOO); a_loop(KL_VOICE, F_V0 + 1);
+        c.hands.s.loop[0].kind = HL_ONCE; bars(4.0f);   /* (it waits to be asked) */
+        loops = c.hands.s;
+        tn_do(&c, O_EVENT, EV_GEN, 0); c.p[P_ROAM] = TN_YOURS; c.p[P_OFTEN] = 0;
+        for (i = 0; i < 16 * 24; i++) { int k; bars(0.0625f); borrowed |= tn_small(&c, KL_VOICE) == 1; for (k = 0; k < HD_OUTS; k++) if (c.hands.out[k].used) most = fmaxf(most, fabsf(c.hands.out[k].now)); }
+        kept &= same(loops.layer, c.hands.s.layer, sizeof loops.layer) && same(loops.loop, c.hands.s.loop, sizeof loops.loop) && same(loops.nudge, c.hands.s.nudge, sizeof loops.nudge);
+        if (most > 0.75f) printf("     take %d: as far as %.2f\n", t, (double)most);
+    }
+    check(borrowed && kept, "one of their own loops passes, and is as they made it");
+}
+
 int main(int argc, char **argv)
 {
-    static void (*const PART[])(void) = { nothing_on, metal, loops_off, nudges, modes, one_dial, undo, hands, jobs_do, dust };
+    static void (*const PART[])(void) = { nothing_on, metal, loops_off, nudges, modes, one_dial, undo, hands, jobs_do, dust, small };
     int i, only = argc > 1 ? atoi(argv[1]) : -1;
     for (i = 0; i < (int)(sizeof PART / sizeof PART[0]); i++)
         if (only < 0 || only == i) PART[i]();

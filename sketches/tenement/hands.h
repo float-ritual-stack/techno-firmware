@@ -544,8 +544,8 @@ void hd_named(const sk_core *c, int l, int moved, tn_sound *own)
 int tn_moves(const sk_core *c)
 {
     int l;
-    for (l = 0; l < HD_LOOPS; l++) if (hd_sounds(c, l) && hd_any(&c->hands, l)) return TN_STATE[c->state].moves | MV_LOOPS;
-    return TN_STATE[c->state].moves;
+    for (l = 0; l < HD_LOOPS; l++) if (hd_sounds(c, l) && hd_any(&c->hands, l)) return own_moves(c) | MV_LOOPS;
+    return own_moves(c);
 }
 int hd_loops_on(const sk_core *c, int lane)
 {
@@ -1403,6 +1403,7 @@ static void hd_bar(sk_core *c)           /* at a bar line: which loops */
         h->play[i].begun = line;
     }
 }
+#include "nudges.h"
 static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the dials are looked at. by: bars since the last */
 {
     hd_state *h = &c->hands;
@@ -1454,6 +1455,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
         h->asleep[i] = f < 0;
         if (f >= 0 && on[l] && !y->rest && h->play[l].off < 1.0f) hd_aim(h, y->lane, f, h->is[i], h->s.loop[l].kind == HL_ONCE ? 2 : 1);
     }
+    small_look(c, step, in, by);
     /* the hands: heard, and written into the open loop */
     for (i = 0; i < HD_HANDS; i++) {
         float lo, hi, base, x, w;
@@ -1626,7 +1628,7 @@ hd_set *hd_kept(sk_core *c)              /* all that is worth keeping, as it is 
 {
     int i;
     tn_copy(&c->hands.s.hand, &c->hand, sizeof c->hand);
-    for (i = 0; i < P_REACT; i++) c->hands.s.p[i] = c->p[i];
+    for (i = 0; i < P_REACT; i++) c->hands.s.p[i] = (int16_t)(c->p[i] | (i == P_ROAM ? TN_FROM_KEPT : 0));
     c->hands.s.still = c->still;
     c->hands.s.off = c->mute;
     return &c->hands.s;
@@ -1692,7 +1694,7 @@ int hd_back(sk_core *c, int all)         /* what was put in hands.s is what is s
         for (i = 0; i < KL_N; i++) if (h->s.hand.s[i].cut < 0 || h->s.hand.s[i].cut >= K_CUTS || h->s.hand.s[i].phrase < 0 || h->s.hand.s[i].phrase >= K_PHRASES) return 1;
         if (c->hand.name != h->s.hand.name) land(c, h->s.hand.name);
         tn_copy(&c->hand, &h->s.hand, sizeof c->hand);
-        for (i = 0; i < P_REACT; i++) c->p[i] = (int16_t)lim(h->s.p[i], SK_PAR[i].lo, SK_PAR[i].hi);
+        for (i = 0; i < P_REACT; i++) c->p[i] = (int16_t)lim(i == P_ROAM ? tn_from_kept(h->s.p[i]) : h->s.p[i], SK_PAR[i].lo, SK_PAR[i].hi);
         c->bpm_to = (float)c->hand.bpm;
         c->still = h->s.still != 0;
     }

@@ -5,8 +5,8 @@ Which of the four you are in is one variable in one table, and it is always on t
 
 | Mode | What it is for | What moves by itself |
 | --- | --- | --- |
-| GENERATIVE | leave it on | at a line of eight bars, one sound leaves or one comes back, and nothing else: it thins out to one over the kick, holds, fills up to HOW MANY (3), holds (at 1 that is one sound, then the kick alone, then another). What comes back is what went; every other time something in its place, if FROM lets it, and every fourth change another kick or low takes over where the one before was. CHANGE NOW always brings another sound, from where FROM says: the one that has been the same for longest becomes another, the kick too (it keeps its pattern). The sounds lean toward a relative and come back; the kick and one more hold still |
-| COFFEE TABLE | the place the scene is, with four dials in it, other ones in every scene | nothing; left alone for 45 seconds, the dials wander a little |
+| GENERATIVE | leave it on | small loops pass over the preset and go home again ([below](#small-loops-generative-and-coffee-table-go-home-again)). Every few minutes, at a line of eight bars, one sound leaves or one comes back, and nothing else: it thins out to one over the kick, holds, fills up to HOW MANY (3), holds (at 1 that is one sound, then the kick alone, then another). What comes back is what went; every other time something in its place, if FROM lets it, and every fourth change another kick or low takes over where the one before was. CHANGE NOW always brings another sound, from where FROM says: the one that has been the same for longest becomes another, the kick too (it keeps its pattern). With no small loops in FROM it is as it was before them: changes four times as often, and the sounds lean toward a relative and come back, the kick and one more holding still |
+| COFFEE TABLE | the place the scene is, with four dials in it, other ones in every scene | nothing but the small loops, as far as HOW FAR FROM HOME says |
 | NOODLE | one sound at a time: its voice, envelope, LFO, pattern | only its own LFO |
 | PERFORMANCE | keys that do something while they are held, and dials that go round | the loops you recorded; they go on in the other modes too |
 
@@ -104,6 +104,7 @@ lean, the big dials' sway, the loops, the LFO, is worked out on top in `hear`, a
 - where only hands act, what was turned is in front for ten bars, then all six are mixed as written. One that is alone stays as loud as it was put there.
 - a preset plays what it says. `FAR` reaches further only over what the preset has. The pipes alone are other than written (`piped`): picked by ear.
 - in GENERATIVE a sound a loop has something of says which loop;
+- the small loops are on top too, and are worked out from which four bars these are: nothing of them is stored, and KEEP doesn't keep them;
 - a loop can be a nudge: AMOUNT, CHANCE and skipped steps let the preset through, exactly as it is written.
 
 `tests/take_test.c` holds to this. A new thing that moves the sounds gets its line there: with it off, nothing changes.
@@ -150,6 +151,27 @@ On the phone: SOUND, Habits; a sound's own habit is in NOODLE, Pattern. They wor
 
 `parts/k_when.h` has the rules (which lap, which hit, what the others did), each hit has its own echo and room (`k_hit`), and `strays.h` the straying.
 `tests/echo.c` renders one habit against the pattern as written; `tests/played.c` plays a take by a list of orders and prints who strays.
+
+## Small loops: GENERATIVE and COFFEE TABLE go home again
+
+lf1m, 2026-12-29, with nine minutes of their own loops going round and no hand on anything: "this is like almost exactly what i had in mind for the
+automation/genrrstive stuff / the amount it pulls makes such a nice difference and the chance settings stops it from becoming chaos instantly". So the
+preset is home, and what moves by itself is a short way out and back (`nudges.h`). Every four bars one small loop passes, on a dial or two, softer than a
+hand would, and not in every bar. A hand on a dial always has it. A small loop on a big dial never brings a sound in or sends one out.
+
+FROM is four things, each on or off ("would a multi select or checkboxes or something make more sense than a slider?"). FM-1: SEL + keys 13 to 16, or the
+fourth knob; phone: the four buttons.
+
+| FROM | What comes by itself |
+| --- | --- |
+| This scene, other scenes | now and then a sound takes another's place |
+| My loops | one that isn't playing now passes, at some 60% of its AMOUNT, with its own CHANCE and skipped steps. It is only read, never changed |
+| Its own loops | it makes one up: a dial or two of one sound, or two of the big four. Never the kick, a note or a kind |
+| none of them | nothing: the preset plays |
+
+HOW FAR FROM HOME is how much of the small loops there is: 0 is home, 55% is lf1m's walk as measured, over that it goes further, more often, and two at a time.
+It is the first knob in GENERATIVE and the one more in COFFEE TABLE (FM-1: SEL + the first knob). Only sounds lit, no loops: GENERATIVE is what it was
+before, to the bit, and the knob is LEAN again. HANDS always is.
 
 ## Stay, back, again, keep: when it is good as it is
 

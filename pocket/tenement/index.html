@@ -63,6 +63,8 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #cells.board { grid-template: repeat(6, 1fr) / 1fr; } #cells.board button { border-right: 0; } #cells.board span { opacity: 0; }   /* DEPARTURES: a row a sound, drawn (board.js) */
 #cells .big { font-size: calc(14.5 * var(--u)); white-space: nowrap; } #cells .cap { font-size: calc(10.5 * var(--u)); min-height: 2.7em; } #cells .looped { color: var(--pale); }
 #gen .row + .row { margin: calc(6 * var(--u)) 0 calc(6 * var(--u)); } #tab .holds { flex: none; order: 9; padding-top: calc(6 * var(--u)); padding-bottom: calc(8 * var(--u)); } #tab .holds .key:not([aria-pressed=true]) { background: #08070ca0; }
+#from { padding-bottom: calc(6 * var(--u)); gap: calc(5 * var(--u)); } #from { flex-wrap: wrap; } #from::before { content: "What comes by itself"; flex: 0 0 100%; color: var(--sand); font-size: calc(10.5 * var(--u)); } #from .key { padding: 0; min-width: 0; min-height: calc(32 * var(--u)); font-size: calc(10 * var(--u)); } #gen .dial:first-child { grid-column: 1 / -1; }
+#tab .far { flex: none; padding: calc(4 * var(--u)) calc(16 * var(--u)) 0; } 
 #gen .dials { grid-template-columns: repeat(2, 1fr); column-gap: calc(13 * var(--u)); padding-top: calc(8 * var(--u)); }
 /* coffee table */
 #grip { flex: 1; min-height: 0; cursor: grab; } #grip:active { cursor: grabbing; }
@@ -171,7 +173,7 @@ body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start
 <header id="head"><b class="big"><svg viewBox="0 0 17 19" aria-hidden="true"><path d="M0 0H8V5H0ZM9 0H17V5H9ZM0 6H8V11H0ZM9 6H17V11H9ZM0 12H8V19H0Z"/></svg>TENEMENT</b><button id="loops" hidden></button><button id="solo" hidden></button><a id="fm" href="../../sketch/tenement/" aria-label="The FM-1 version">FM-1 &rsaquo;</a><button id="look" aria-label="Just the picture"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 5V1H5M11 1H15V5M15 11V15H11M5 15H1V11"/></svg></button><button id="state" aria-label="Where it is, and where it has been"><i></i><span></span></button></header>
 <nav id="modes" aria-label="Mode"></nav>
 <main id="stage"><canvas id="c" aria-hidden="true"></canvas>
-  <section class="mode" id="gen" hidden><div id="cells" class="touch"></div><div class="dials"></div><div class="row"><button class="key" id="now">Change now</button><button class="key" id="calm">As the take</button></div><div class="row holds"></div></section>
+  <section class="mode" id="gen" hidden><div id="cells" class="touch"></div><div class="dials"></div><div class="row" id="from" role="group" aria-label="What comes by itself"></div><div class="row"><button class="key" id="now">Change now</button><button class="key" id="calm">As the take</button></div><div class="row holds"></div></section>
   <section class="mode touch" id="tab" hidden></section>
   <section class="mode" id="noo" hidden><div id="lanes" role="group" aria-label="Which sound"></div><div id="figure" class="touch"><span class="y"></span><span class="x"></span></div>
     <div id="secs" role="group" aria-label="Which part of it"></div><div id="flip"><button id="prev" aria-label="The preset before"><svg viewBox="0 0 12 18"><path d="M10 1L2 9L10 17"/></svg></button><div id="name"><div class="big"></div></div><button id="next" aria-label="The next preset"><svg viewBox="0 0 12 18"><path d="M2 1L10 9L2 17"/></svg></button></div>
@@ -209,7 +211,7 @@ const el = (tag, text = "", props = {}) => Object.assign(document.createElement(
 const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, THROW: 22, STAY: 23, BACK: 24, AGAIN: 25, OUT: 28 };
 const EV = { GEN: 1 }, GEN = 0, TAB = 1, NOO = 2, PER = 3;
 const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46, JOBS: 47, SET: 48, TIME_NOW: 52, FIELD_NOW: 60 };
-const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, FROM: 34, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39, AT: 40, HIT: 41, HERE: 42, NEAR: 43, ASTRAY: 44, HOLDS: 45, LOOPS: 46, ATTACK: 47, HOLD: 48, FADE: 49, LEFT: 50, RATE: 51, DEPTH: 52, SHAPE: 53, START: 54 };
+const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, FROM: 34, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39, AT: 40, HIT: 41, HERE: 42, NEAR: 43, ASTRAY: 44, HOLDS: 45, LOOPS: 46, ATTACK: 47, HOLD: 48, FADE: 49, LEFT: 50, RATE: 51, DEPTH: 52, SHAPE: 53, START: 54, SMALL: 55, ALSO: 56 };
 let ABOUT, EACH, FIELD, WAS;                                 // where they are in it: web.c says (learn)
 const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN", "TRAIN"], TRAIN = 4, NAME = 22, OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16, 25, 26], [12, 13, 14, 15], [17, 18, 19, 24], [20, 21, 22, 23]];   // (a train, at DEPARTURES only: near, late, its name, stuck)
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)), mix = (a, b, w) => a + (b - a) * w, TAU = 2 * Math.PI;
@@ -218,7 +220,7 @@ const css = (n) => "#" + n.toString(16).padStart(6, "0");
 let kept = {};
 try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* a page that may not keep anything */ }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* the same */ } };
-let ac, node, st = null, names = ["", "", "", ""], fields = [], own = null, kit = null, says = [], playing = false, open = null, section = 0;
+let ac, node, st = null, names = ["", "", "", ""], fields = [], own = null, kit = null, says = [], nowSays = "", playing = false, open = null, section = 0;
 const lane = (l, k) => st[ABOUT + EACH * l + k], fieldOf = (f) => ({ v: st[FIELD + 3 * f], lo: st[FIELD + 3 * f + 1], hi: st[FIELD + 3 * f + 2] });
 const mode = () => kit.states[st[S.STATE]].mode, coming = () => (st[S.LAND] >= 0 ? st[S.LAND] : st[S.NAME]);
 
@@ -330,6 +332,15 @@ const minded = () => lane(3, L.MIX) + Math.abs(lane(5, L.HOLDS)) * (100 - 2 * la
 const all = (p, at, name, now) => dial(() => ({ v: at(), now: now?.(), lo: kit.ends[p][0], hi: kit.ends[p][1], name: name ?? kit.dials[p], text: own.text(16, p, at()), say: kit.says[p] }), (v) => order(DO.DIAL, p, v));
 const field = (f) => dial(() => ({ ...fieldOf(f), of: st[S.PICKED], now: st[S.FIELD_NOW + f], name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[2], off: L_?.fieldOff(f) }), (v, g_) => act("pg_move", 10 + g_.n, v),
   { down: (g_) => { if (L_.found(st[S.PICKED], f)) return false; touch(10 + g_.n, st[S.PICKED], f); }, up: (g_) => act("pg_off", 10 + g_.n) });
+/* FROM: a bit each (core.h), and nothing lit is just the preset */
+const FROM_P = 7, SMALL = 12, from = () => st[S.WEATHER + 3], froms = [], FROM = [
+  [1, "This scene", "Now and then a sound from this scene takes another's place", "No sounds from this scene"],
+  [2, "Other scenes", "Now and then a sound from another scene takes one's place", "No sounds from other scenes"],
+  [4, "My loops", "Yours that aren't playing pass now and then, softer. They stay as you made them", "Yours play only when you play them"],
+  [8, "Its own loops", "It makes small loops of its own, and goes home again", "It makes up none of its own"]];
+/* how far from home. With no small loops in FROM it is what it was before them: LEAN. In COFFEE TABLE, turned up without them, they come */
+const howFar = (table) => dial(() => { const on = from() & SMALL, v = on || !table ? st[S.WEATHER] : 0; return { v, lo: 0, hi: 100, name: on || table ? "HOW FAR FROM HOME" : "LEAN", text: on ? own.text(16, 4, v) : table ? "OFF" : `${v}%`,
+  say: on || table ? "HOW FAR THE SMALL LOOPS GO FROM HOME, WHICH IS THE PRESET" : "HOW FAR A SOUND LEANS TOWARD ITS RELATIVES" }; }, (v) => { if (table && !(from() & SMALL)) order(DO.DIAL, FROM_P, from() | SMALL); order(DO.DIAL, 4, v); });
 const pressed = (b, on) => { if (b.ariaPressed !== String(!!on)) b.ariaPressed = String(!!on); return b; };
 
 /* ---- the four modes' own hands */
@@ -368,7 +379,9 @@ function build() {
     const b = el("button", soft(kit.lanes[l]), { onclick: (e) => { if (!e.detail) pick(); } }); chips.push(b); $("lanes").append(b);
     hand(b, { down: (f) => { f.timer = setTimeout(() => { if (f.far < 14 && !L_.finding) { f.alone = true; if (l !== st[S.PICKED]) order(DO.PICK, l); solo(l, st[S.ALONE] !== l + 1); } }, 420); }, up: (f, lost) => { if (!f.alone && !lost && f.far < 14) pick(); } });
   }
-  $("gen").querySelector(".dials").append(...[0, 1, 2, 3].map((k) => all(4 + k, () => st[S.WEATHER + k], k === 3 ? "SOUNDS FROM" : undefined)));
+  $("gen").querySelector(".dials").append(howFar(), all(5, () => st[S.WEATHER + 1]), all(6, () => st[S.WEATHER + 2]));
+  /* lf1m, 2026-12-29: "nowhere / this scene / anywhere / loops (would a multi select or checkboxes or something make more sense than a slider?)" */
+  FROM.forEach(([bit, name, on_, off_]) => { const b = el("button", name, { className: "key", onclick: () => { const v = st[S.WEATHER + 3] ^ bit; order(DO.DIAL, FROM_P, v); say(v & bit ? on_ : v ? off_ : "Nothing comes by itself: just the preset", 2600, true); } }); b.bit = bit; froms.push(b); $("from").append(b); });
   const grip = el("div", "", { id: "grip", className: "touch" }); $("tab").append(grip);
   hand(grip, {                                              // the place itself: across is one of its dials, up another (worlds.js)
     down: (f) => { f.s = st[S.NAME] >> 2; f.from = [0, 2].map((i) => setAt(GRIP[f.s][i])); f.v = []; },
@@ -388,7 +401,7 @@ function build() {
     b.onkeydown = (ev) => { const s = { ArrowRight: 4, ArrowLeft: -4 }[ev.key]; if (s) { ev.preventDefault(); ev.stopPropagation(); const f = { n: 9 }; push(f, 0, k, Math.round(st[S.DIAL + k]), s); letIt(f); } };
   }
   /* the two scenes with one of lf1m's own pictures (shapes.js): its name, and a tap goes to the place it was before, and back */
-  $("tab").append(below, el("button", "", { id: "swap", hidden: true, onclick: () => { const s = st[S.NAME] >> 2; kept.looks = { ...kept.looks, [s]: !drawn(s) }; keep(); say(drawn(s) ? "Yours, from the SVG generator" : "The scene's own picture", 1600); } }));
+  far.append(howFar(true)); $("tab").append(far, below, el("button", "", { id: "swap", hidden: true, onclick: () => { const s = st[S.NAME] >> 2; kept.looks = { ...kept.looks, [s]: !drawn(s) }; keep(); say(drawn(s) ? "Yours, from the SVG generator" : "The scene's own picture", 1600); } }));
   SECTION.forEach((s, k) => $("secs").append(el("button", soft(s), { onclick: () => { section = k; call("note", "tab", soft(s)); panel(); } })));
   const goHome = (p) => { L_.home(p); pads.forEach((d, q) => { if (p < 0 || p === q) d.left = null; }); };   // (and WHOLE LOOP takes it from there)
   for (let p = 0; p < 2; p++) {
@@ -518,7 +531,7 @@ const bit = (k) => !!((k < 16 ? st[S.LO] >> k : st[S.HI] >> (k - 16)) & 1);
 $("now").onclick = () => { order(DO.NOW); say("Something changes on the next bar", 1500); if (playing) asked = { until: performance.now() + 6000, was: soundNames() }; };
 /* the two modes that go on by themselves: stay, and the last 8 bars again. There the bar's first two go back and ahead (stays.h) */
 const goesOn = () => mode() === GEN || mode() === TAB, stands = () => lane(0, L.HOLDS), rounds = () => lane(1, L.HOLDS), goneBack = () => lane(2, L.HOLDS), more = () => lane(3, L.HOLDS);
-const below = el("div", "", { className: "row holds" }), staying = [document.querySelector("#gen .holds"), below].map((r) => {
+const far = el("div", "", { className: "far" }), below = el("div", "", { className: "row holds" }), staying = [document.querySelector("#gen .holds"), below].map((r) => {
   const a = el("button", "Stay like this", { className: "key stay", onclick: () => { const on = stands(); order(DO.STAY, 2); say(on ? "It may change by itself again" : "Nothing changes by itself now. What you turn still does", 2000); } });
   const b = el("button", "The last 8 bars again", { className: "key again", onclick: () => { const on = rounds(); order(DO.AGAIN, 2); say(on ? "On from here" : "The last 8 bars go round", 1800); } });
   r.append(a, b); return [a, b];
@@ -538,9 +551,9 @@ function whereabouts(into) {
   into.append(now, map, el("h3", "From, what did it, to: newest first"), was);
   let seen = "";
   return () => {
-    const s = kit.states[st[S.STATE]], moves = s.moves & ~4 | (L_?.ready && L_.sounds() ? 4 : 0), sig = `${st[S.STATE]},${st[S.WAS_N]},${moves}`;
+    const s = kit.states[st[S.STATE]], moves = lane(1, L.ALSO), sig = `${st[S.STATE]},${st[S.WAS_N]},${moves},${nowSays}`;
     if (sig === seen) return;
-    seen = sig; now.textContent = `${soft(kit.modes[s.mode])}. ${soft(s.say)}. ${moves ? "Moving by itself: " + [[1, "the sounds"], [2, "the four dials"], [4, "your loops"]].filter(([b]) => moves & b).map(([, t]) => t).join(", ") + "." : s.mode === NOO ? "" : "Nothing moves by itself but the LFOs."}`;
+    seen = sig; now.textContent = `${soft(kit.modes[s.mode])}. ${soft(nowSays || s.say)}. ${moves ? "Moving by itself: " + [[1, "the sounds"], [2, "the four dials"], [4, "your loops"], [8, "small loops"]].filter(([b]) => moves & b).map(([, t]) => t).join(", ") + "." : s.mode === NOO ? "" : "Nothing moves by itself but the LFOs."}`;
     boxes.forEach((b) => b.classList.remove("on")); boxes[st[S.STATE]].classList.add("on");
     was.replaceChildren(...Array.from({ length: 16 }, (_, i) => [...st.subarray(WAS + 3 * i, WAS + 3 * i + 3)]).filter((w) => w[0] >= 0).map(([a, e, b]) => { const li = el("li"), one = (k) => { const x = el("b", soft(kit.states[k].name)); x.style.setProperty("--h", kit.hues[kit.states[k].mode]); return x; }; li.append(one(a), el("span", soft(kit.events[e])), one(b)); return li; }));
     if (!was.children.length) was.append(el("li", "Nowhere yet"));
@@ -615,6 +628,7 @@ function write() {
   if (t !== trainy) { trainy = t; section = t ? TRAIN : section === TRAIN ? 0 : section; panel(); }
   if ($("cells").classList.toggle("board", there) !== atStation) { atStation = there; measure(); }
   put($("state").lastChild, !goesOn() ? soft(s.name) : rounds() ? "8 bars again" : goneBack() ? `Back ${goneBack() - 1}` : stands() ? "Stays" : soft(s.name));
+  froms.forEach((b) => pressed(b, from() & b.bit));
   for (const [a, b] of staying) { pressed(a, !!stands()); pressed(b, !!rounds()); }
   put($("undo"), goesOn() ? "BACK" : "UNDO"); put($("fresh"), goesOn() && goneBack() ? "AHEAD" : "FRESH");
   $("solo").hidden = !st[S.ALONE]; if (st[S.ALONE]) put($("solo"), `Solo: ${soft(kit.lanes[st[S.ALONE] - 1])}  \u00d7`);
@@ -635,8 +649,9 @@ function write() {
     big(c.n, cutName(lane(l, L.PRESET), lane(l, L.HEARD)), 14.5, 172);
     const from = lane(l, L.FROM), home = from < 0 ? "" : `, from ${soft(from >> 2 === st[S.NAME] >> 2 ? kit.takes[from] : kit.scenes[from >> 2])}`;
     const loops = lane(l, L.LOOPS), nth = [0, 1, 2, 3, 4, 5, 6, 7].filter((k) => loops >> k & 1).map((k) => k + 1);   // (a loop somebody forgot is not the weather)
-    c.w.classList.toggle("looped", !!loops && !shut(l));
-    put(c.w, shut(l) ? "Off" : loops ? `${nth.length > 1 ? "Loops" : "Loop"} ${nth.join(", ")}${kin >= 0 && lean > .03 ? `, ${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : ""}` : on < .02 ? "Out for now" : kin >= 0 && lean > .03 ? `${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : on < .98 ? "Coming or going" : soft(kit.lanes[l]) + home);
+    const small = lane(l, L.SMALL), passes = small && (small > 8 ? "A small loop" : `Loop ${small} passes`);
+    c.w.classList.toggle("looped", !!(loops || small) && !shut(l));
+    put(c.w, shut(l) ? "Off" : loops ? `${nth.length > 1 ? "Loops" : "Loop"} ${nth.join(", ")}${kin >= 0 && lean > .03 ? `, ${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : ""}` : on < .02 ? "Out for now" : passes ? passes : kin >= 0 && lean > .03 ? `${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : on < .98 ? "Coming or going" : soft(kit.lanes[l]) + home);
   });
   if (asked && !there) {                                    // what the change was, by name
     const now = soundNames(), l = now.findIndex((n, k) => n !== asked.was[k]);
@@ -1004,7 +1019,7 @@ async function begins() {
         if ("set" in d) keepLoops(d);
         L_.took(d); if (!d.st) return;
         if (st && fingers.size) for (let l = 0; l < 6; l++) if (st[S.MUTE] >> l & 1 && !(d.st[S.MUTE] >> l & 1) && st[S.PICKED] === l && !st[S.ALONE] && [NOO, PER].includes(mode())) say(`${soft(kit.lanes[l])} is back on. Undo: off again`, 2000, true);
-        st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.board) says = d.board;
+        st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.board) says = d.board; if (d.now) nowSays = d.now;
         loose();
         if (d.stands) asItIs = d.stands;
         if (d.store && !moving) { kept.store = b64(d.store); clean = false; keep(); }
