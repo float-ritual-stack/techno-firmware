@@ -420,10 +420,41 @@ static void small(void)
     }
     check(borrowed && kept, "one of their own loops passes, and is as they made it");
 }
+/* the four that say how the small loops go: those go on under the hand (lf1m's session of 2026-12-30: 42 of 57 seconds of GENERATIVE with them waiting) */
+static void their_dials(void)
+{
+    static const int DIAL[4] = { P_LEAN, P_FULL, P_OFTEN, P_ROAM };
+    int m, d, i, on = 1, there = 1, as_was = 1, pads = 1, off = 1, swift = 0;
+    for (m = M_GEN; m <= M_TAB; m++) for (d = 0; d < 4; d++) {
+        const int p = DIAL[d], from = p == P_FULL ? 2 : p == P_ROAM ? 12 : 40, all = TN_HERE | TN_ELSEWHERE | TN_YOURS | TN_ITS;
+        int rests;
+        runs(12, m, all, 55, 2.0f); rests = c.state;
+        for (i = 0; i < 24; i++) { tn_do(&c, O_DIAL, p, from + i % 4); on &= c.state == rests; bars(0.0625f); there &= c.small.in > 0.99f; }
+        tn_do(&c, O_DIAL, 0, c.p[0] > 50 ? 20 : 80); bars(0.5f);
+        pads &= c.state != rests && c.small.in <= 0.0f;
+        tn_do(&c, O_DIAL, p, from + 3); tn_do(&c, O_DIAL, p, from);
+        pads &= c.state != rests && c.small.in <= 0.0f;   /* (it doesn't take them out of the hand either) */
+        runs(12, m, TN_HERE | TN_ELSEWHERE, 55, 2.0f);   /* no small loops in FROM: as it was before them */
+        tn_do(&c, O_DIAL, p, p == P_ROAM ? TN_HERE : from + 2);
+        as_was &= c.state != rests;
+        runs(12, m, all, 55, 2.0f);
+        tn_do(&c, O_DIAL, P_ROAM, TN_HERE); bars(0.5f);
+        off &= c.small.in <= 0.0f;
+    }
+    runs(12, M_GEN, TN_YOURS | TN_ITS, 55, 2.0f);
+    tn_do(&c, O_DIAL, P_FULL, 1); bars(8.0f);
+    tn_do(&c, O_DIAL, P_FULL, 5);
+    for (i = 0; i < 16 * 12 && (i < 8 || c.count); i++) { bars(0.0625f); swift++; }
+    printf("     HOW MANY from 1 to 5: all there in %.1f bars\n", (double)swift / 16.0);
+    check(on && there, "how far, how many, often, from: the small loops go on while they are turned");
+    check(pads, "a big dial still sends them home, and those four don't fetch them back");
+    check(as_was && off, "without small loops in FROM a hand on them is a hand, as before");
+    check(swift < 16 * 4, "how many is answered at once all the same");
+}
 
 int main(int argc, char **argv)
 {
-    static void (*const PART[])(void) = { nothing_on, metal, loops_off, nudges, modes, one_dial, undo, hands, jobs_do, dust, small };
+    static void (*const PART[])(void) = { nothing_on, metal, loops_off, nudges, modes, one_dial, undo, hands, jobs_do, dust, small, their_dials };
     int i, only = argc > 1 ? atoi(argv[1]) : -1;
     for (i = 0; i < (int)(sizeof PART / sizeof PART[0]); i++)
         if (only < 0 || only == i) PART[i]();
