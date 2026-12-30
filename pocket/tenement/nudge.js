@@ -53,10 +53,11 @@ export function much({ el, pressed, slide, now, set, roll }) {
   style(el);
   const dials = el("div", "", { className: "much" }), when = el("div"), held = [null, null];
   ["amount", "chance"].forEach((key, k) => dials.append(slide(() => { const v = held[k] ?? now()[key]; return { v, lo: 0, hi: 100, name: k ? "Chance" : "Amount", text: `${v}%` }; }, (v) => { held[k] = v; set(key, v); }, () => setTimeout(() => { held[k] = null; }, 200))));
-  for (const [k, t] of ROLL) { const b = el("button", t, { className: "key", onclick: () => roll(k) }); b.sync = () => { pressed(b, now().roll === k); b.classList.toggle("off", (held[1] ?? now().chance) >= 100); }; when.append(b); }
+  for (const [k, t] of ROLL) { const b = el("button", t, { className: "key", onclick: () => roll(k) }); b.sync = () => { const always = (held[1] ?? now().chance) >= 100; pressed(b, !always && now().roll === k); b.classList.toggle("off", always); }; when.append(b); }
   const words = () => {
     const n = now(), a = held[0] ?? n.amount, c = held[1] ?? n.chance;
-    return (a >= 100 ? "It moves the sound as far as you did." : a ? `It moves the sound ${a}% as far as you did, from where the preset has it.${a < 50 ? " Its held keys sit out." : ""}` : "Only the preset is heard.") + (c >= 100 ? " Every time." : c ? ` ${["Each bar", "Each beat", "Each time round"][n.roll]} it comes ${c} times in 100; else the preset plays.` : " It never comes.");
+    if (!a || !c) return "Only the preset is heard.";
+    return (a >= 100 ? "" : `From where the preset has it, ${a}% as far as you went.${a < 50 ? " Its held keys sit out." : ""} `) + (c >= 100 ? (a >= 100 ? "All of it, every time." : "Every time.") : "When it doesn't come, the preset plays.");
   };
   return { parts: [dials, when], words };
 }
