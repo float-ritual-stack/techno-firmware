@@ -130,7 +130,7 @@ const far = (lo, hi) => hi - lo > 400;
 const place = (v, lo, hi) => (hi <= lo ? 0 : far(lo, hi) ? Math.log1p((v - lo) / 30) / Math.log1p((hi - lo) / 30) : (v - lo) / (hi - lo));
 const value = (x, lo, hi) => (far(lo, hi) ? lo + 30 * Math.expm1(clamp(x) * Math.log1p((hi - lo) / 30)) : lo + clamp(x) * (hi - lo));
 
-const log = session({ name: "HANDS", key: KEY, build: BUILD });
+const log = session({ name: "HANDS", key: KEY, build: BUILD, now: () => (kept.sets?.[kept.scene] ? { sets: Object.fromEntries(Object.entries(kept.sets).map(([s, b]) => [s, unb64(b)])), scene: kept.scene, still: !!kept.still } : null) });
 /* ---- fingers. Each has a number the engine knows it by; one the phone has lost is let go of */
 const fingers = new Map();
 function hand(on, h) {
@@ -493,6 +493,7 @@ function sheet() {
   for (const [b, t] of [["Rec", "goes round and round. A dial you haven't used yet gets its own layer. One that is there already is played over only while you touch it."], ["A preset", "picked while it records comes back at that place every time round, and holds until the next. Open the loop to choose a hard cut or a glide, or to delete one."], ["Your hand", "always wins. Let go, and the loop has it again."], ["How much", "in the open loop: Amount is how far it moves the sound from the preset, Chance how often it comes at all. A step you tap out is the preset's."], ["Catch hands", "makes a new loop of what you just did, though you weren't recording. − and + set how many bars it takes."], ["Catch last", "keeps the round that has just gone by, Mutate's doing included."], ["Erase", "held, with a dial or a key held too, wipes what goes by."], ["Find", "and then a dial, a key or a sound: its row in the open loop."], ["Lift", "takes one row out into a loop that comes once when you tap it."], ["Loops", "stay with the scene they were made in, also when the page is closed."]]) { const p = el("p"); p.append(el("b", b + " "), t); box.append(p); }
   const end = el("p"); end.append(el("button", "Empty every loop", { className: "key", onclick: () => { if (kept.sets) kept.before = kept.sets; kept.sets = {}; store(); call("empty"); box.hidden = true; } })); end.firstChild.style.padding = "0 14px"; box.append(end);
   box.append(log.part(el, (w) => { box.hidden = true; say(w); }));
+  if (Object.keys(kept.sets ?? {}).length) { const p = el("p"); p.append(el("a", "Play this on in TENEMENT", { href: "../tenement/#hands" })); box.append(p, el("p", "All of this comes along, as it is now, and stays here too.")); }
   const a = el("p"); a.append(el("a", "All the toys", { href: "../../toys/" }), el("a", "TENEMENT", { href: "../tenement/" })); box.append(a);
   box.hidden = false; box.scrollTop = 0;
 }

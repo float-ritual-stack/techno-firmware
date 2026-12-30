@@ -26,6 +26,7 @@ class Pocket extends AudioWorkletProcessor {
     this.scene = ex.pg_scene();
     this.lay(wait);
     this.keep = false;
+    this.dials = ex.ph_count(10);
     this.turn = null;                                       // another state to go over to, when what plays has faded out
     this.port.onmessage = ({ data }) => {
       this.log.push([this.q, data]);
@@ -33,7 +34,7 @@ class Pocket extends AudioWorkletProcessor {
         if (f === "note") continue;                          // (for the session only: where on the page they are)
         if (f === "keep") this.keep = true;
         else if (this.loops(f, a)) { /* (the looper's) */ }
-        else if (f === "over") { ex.ph_do(a[2], 0, 1); this.turn = { in: 45, store: a[0], keep: a[1], fresh: a[3], wait: a[4] }; }
+        else if (f === "over") { ex.ph_do(a[2], 0, 1); this.turn = { in: 45, store: a[0], keep: a[1], fresh: a[3], wait: a[4], sets: a[5], guest: a[6] }; }
         else { ex[f](...a); if (f === "ph_mine") this.words = ""; }   // (it has a name now, though none of its values moved)
       }
     };
@@ -42,7 +43,7 @@ class Pocket extends AudioWorkletProcessor {
   /* the loops of every scene, as bytes: the one that plays has its own in the engine, the rest are here */
   shelf(sets) { this.sets = new Map(); for (const [s, b] of Object.entries(sets ?? {})) if (this.ex.pg_fits(b.length)) this.sets.set(+s, b); }
   bytes() { return new Uint8Array(this.ex.memory.buffer); }
-  put(b) { this.bytes().set(b ?? new Uint8Array(this.setN), this.ex.pg_kept()); if (b) this.ex.pg_fit(b.length); this.ex.pg_back(0); this.rev = -1; }
+  put(b, all) { this.bytes().set(b ?? new Uint8Array(this.setN), this.ex.pg_kept()); if (b) this.ex.pg_fit(b.length); this.ex.pg_back(all ? 1 : 0); this.rev = -1; }
   take() { const p = this.ex.pg_kept(); return this.bytes().slice(p, p + this.setN); }
   lay(wait) { this.put(this.sets.get(this.scene)); this.back = []; this.ex.pg_set(WAIT, wait ? 1 : 0); }
   numbers() { return new Float32Array(this.ex.memory.buffer, this.ex.pg_state(), this.N); }
@@ -102,7 +103,18 @@ class Pocket extends AudioWorkletProcessor {
     for (let i = p; b[i]; i++) s += String.fromCharCode(b[i]);
     return s;
   }
-  over({ store, keep, fresh, wait }) {                                   // what was goes back to the page (if it wants it), what is asked for comes: the store given, or a clean start with what is kept
+  /* a session shared from here or from HANDS, on a clean start: its loops, and the take, the dials and what was off as they stood */
+  guest({ sets, scene, still, mode, p }) {
+    const { ex } = this, STAY = 23, OUT = 28;
+    ex.ph_begin(mode ?? 0);
+    this.shelf(sets); this.back = [];
+    this.put(this.sets.get(scene), 1);
+    if (Array.isArray(p)) p.forEach((v, k) => ex.ph_p_set(k, v));
+    const off = this.sets.get(scene)?.[this.OFF];
+    for (let l = 0; l < 6; l++) if (off >> l & 1) ex.ph_do(OUT, l, 2);
+    ex.ph_do(STAY, still ? 1 : 0, 0);
+  }
+  over({ store, keep, fresh, wait, sets, guest }) {                                   // what was goes back to the page (if it wants it), what is asked for comes: the store given, or a clean start with what is kept
     const ex = this.ex, bytes = () => new Uint8Array(ex.memory.buffer);
     let before = null;
     this.moved(); if (this.any()) this.sets.set(this.scene, this.take()); else this.sets.delete(this.scene);   // the loops stay, whatever comes
@@ -113,8 +125,11 @@ class Pocket extends AudioWorkletProcessor {
       ex.web_store_set_len(0, store ? store.length : 0);
       ex.ph_again();
     }
-    this.anew(); this.scene = ex.pg_scene(); this.lay(wait);
-    this.port.postMessage({ before, over: true });
+    const mine = sets || guest ? Object.fromEntries(this.sets) : null;   // (the loops go too: the page has them now, and what was still to be told of them is in there)
+    if (mine) { this.saveIn = 0; if (sets) this.shelf(sets); }
+    this.anew();
+    if (guest) { this.guest(guest); this.scene = ex.pg_scene(); } else { this.scene = ex.pg_scene(); this.lay(wait); }
+    this.port.postMessage({ before, mine, over: true });
     this.keep = true;                                       // and what is here now is what is kept
   }
   tell() {
@@ -135,6 +150,7 @@ class Pocket extends AudioWorkletProcessor {
       this.keep = false;
       m.store = new Uint8Array(ex.memory.buffer, ex.web_store(0), ex.web_store_len(0)).slice();
     }
+    if (m.store || "scene" in m) m.stands = { set: this.take(), scene: this.scene, still: m.lp[12] ? 1 : 0, mode: ex.ph_state_of(s[0], 0), p: Array.from({ length: this.dials }, (_, k) => ex.ph_p(k)) };   // (for whoever opens this session again: session.js)
     this.port.postMessage(m);
   }
   process(inputs, [out]) {

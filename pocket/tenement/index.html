@@ -201,7 +201,7 @@ import { Look } from "./look.js?b={{BUILD}}";
 import { looper } from "./loops.js?b={{BUILD}}";
 import { presets } from "./signs.js?b={{BUILD}}";
 import * as nudge from "./nudge.js?b={{BUILD}}";
-import { session } from "./session.js?b={{BUILD}}";
+import { session, ended } from "./session.js?b={{BUILD}}";
 const BUILD = "{{BUILD}}", KEY = "tenement-pocket";
 const $ = (id) => document.getElementById(id), stage = $("stage"), canvas = $("c"), g = canvas.getContext("2d"), sheet = $("sheet"), word = $("word");
 const el = (tag, text = "", props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
@@ -222,7 +222,8 @@ let ac, node, st = null, names = ["", "", "", ""], fields = [], own = null, kit 
 const lane = (l, k) => st[ABOUT + EACH * l + k], fieldOf = (f) => ({ v: st[FIELD + 3 * f], lo: st[FIELD + 3 * f + 1], hi: st[FIELD + 3 * f + 2] });
 const mode = () => kit.states[st[S.STATE]].mode, coming = () => (st[S.LAND] >= 0 ? st[S.LAND] : st[S.NAME]);
 
-const log = session({ name: "TENEMENT", key: KEY, build: BUILD });
+let asItIs = null;                                         // how it is now, for a session's end (the worklet says, whenever it keeps)
+const log = session({ name: "TENEMENT", key: KEY, build: BUILD, now: () => asItIs && { ...asItIs, sets: { ...sets(), [asItIs.scene]: asItIs.set }, set: undefined } });
 /* the looper (loops.js): L_. What a finger moves on one of the four big dials, on a sound's dial or on a held key goes through it, in every mode,
    so a loop can have it. Where a loop has a dial, that is where a finger finds it */
 const ROOM = 6, KEYS = 7, GROUP = [0, 0, 2, 3, 1, 1, 4, 5];   // (a key's row in a loop)
@@ -585,7 +586,7 @@ function openSheet(what) {
       put(front, thin ? "Only the kick and the low play. Space and depth are heard once more comes in." : l === undefined ? "Nobody is in front. The one you turn, or solo, comes to the front." : `In front: ${soft(kit.lanes[l])}. The one you turn, or solo, comes to the front.`);
     };
     sheet.sync();
-    sheet.append(el("h3", "How loud"), d, el("h3", "Solo"), six, m, el("h3", "Room and lid"), e, el("h3", "Time"), t, r, log.part(el, (w) => say(w, 2500, true)));
+    sheet.append(el("h3", "How loud"), d, el("h3", "Solo"), six, m, el("h3", "Room and lid"), e, el("h3", "Time"), t, r, log.part(el, (w) => say(w, 2500, true)), opener());
     const a = el("div"); a.append(el("a", "All the toys", { href: "../../toys/" }), el("a", "The FM-1 version", { href: "../../sketch/tenement/" })); sheet.append(a);
   } else {
     title("Where it is"); sheet.sync = whereabouts(sheet);
@@ -868,9 +869,12 @@ function draw(now) {
 /* ---- undo, and a clean slate with the way back: what was is kept beside it, a reload long too */
 let since = null, moving = null;
 const b64 = (a) => { let s = ""; for (const x of a) s += String.fromCharCode(x); return btoa(s); }, bytes = (s) => (s ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) : null);
-$("undo").onclick = () => { if (!playing) return; if (goesOn() && more()) { order(DO.BACK, 1); say("As it was before this, and it stays. Again: further", 2200); return; } if (!goesOn() && byLoops && L_.steps) { L_.undo(); return; } if (kept.before && since === st[S.WAS_N] && !st[S.HAD]) { back(); return; } if (goesOn()) { say(goneBack() ? "That is as far back as it goes" : "Nothing to go back to yet"); return; } if (!st[S.HAD]) { if (L_.steps) L_.undo(); else say("Nothing to undo"); return; } order(DO.UNDO); say("As it was before you started on it. Again: put it back"); };
-function over(store, words, stash, fresh = false) { if (moving) return; gone(); openSheet(null); clearTimeout(keepTimer); moving = { store, words, stash }; L_.view(false); call("over", bytes(store), true, DO.STOP, fresh, fresh || !!kept.wait); }
-function arrived(was) { const m = moving; moving = null; if (!m) return; if (m.stash && was) kept.before = b64(was); if (m.store) kept.store = m.store; keep(); since = 0; say(m.words, 3500); }
+$("undo").onclick = () => { if (!playing) return; if (goesOn() && more()) { order(DO.BACK, 1); say("As it was before this, and it stays. Again: further", 2200); return; } if (!goesOn() && byLoops && L_.steps) { L_.undo(); return; } if (since === st[S.WAS_N] && !st[S.HAD] && (justOpened || kept.before)) { if (justOpened) swap(); else back(); return; } if (goesOn()) { say(goneBack() ? "That is as far back as it goes" : "Nothing to go back to yet"); return; } if (!st[S.HAD]) { if (L_.steps) L_.undo(); else say("Nothing to undo"); return; } order(DO.UNDO); say("As it was before you started on it. Again: put it back"); };
+function over(store, words, stash, fresh = false, set) { if (moving) return; gone(); openSheet(null); clearTimeout(keepTimer); moving = { store, words, stash, ...set }; justOpened = false; L_.view(false); call("over", bytes(store), true, DO.STOP, fresh, set ? !!set.wait : fresh || !!kept.wait, set?.sets, set?.guest); }
+function arrived(was, mine) {
+  const m = moving; moving = null; if (!m) return;
+  if (mine) changed(m, was, mine); else if (m.stash && was) kept.before = b64(was); if (m.store) kept.store = m.store; keep(); since = 0; say(m.words, 3500);
+}
 function anew() { over(null, loopsKept() ? "A clean slate. Your loops wait: the button at the top. Undo brings the rest back" : "A clean slate. What you kept is still there, and Undo brings the rest back", true, true); }
 function back() { over(kept.before, "As it was before", true); }
 /* the loops are kept a scene at a time, beside all else: a clean slate leaves them, and has them wait. The first time, those made on the page HANDS come along */
@@ -878,6 +882,39 @@ try { kept.sets ??= JSON.parse(localStorage.getItem("tenement-hands"))?.sets ?? 
 const loopsKept = () => Object.keys(kept.sets).length > 0, sets = () => Object.fromEntries(Object.entries(kept.sets).map(([s, b]) => [s, bytes(b)]));
 function keepLoops(d) { if (d.set) kept.sets[d.scene] = b64(d.set); else delete kept.sets[d.scene]; kept.wait = !!d.wait; keep(); }
 function emptied(all) { if (all) { kept.setsBefore = kept.sets; kept.sets = {}; } else { kept.sets = kept.setsBefore; delete kept.setsBefore; } keep(); call("sets", sets(), !!L_.waits); say(all ? "Every loop of every scene is empty. The way back is where this button was" : "Your loops are back", 2600, true); }
+/* a session someone shared, from here or from HANDS, opened as it stood at its end. What is a person's own (their loops, and all of it as it was) waits
+   beside it in kept.other, and either is one tap from the other; what they do in an opened one is kept in that one. Opening another replaces only that */
+let justOpened = false, wanted = null;                      // wanted: to be opened as soon as it plays
+const packedSets = (o) => Object.fromEntries(Object.entries(o).map(([s, b]) => [s, b64(b)])), unpackedSets = (o) => Object.fromEntries(Object.entries(o ?? {}).map(([s, b]) => [s, bytes(b)]));
+function changed(m, was, mine) {                            // the worklet has made the change, and gives back what was there
+  const had = { sets: packedSets(mine), setsBefore: kept.setsBefore, store: was ? b64(was) : kept.store, before: kept.before, wait: !!L_.waits };
+  if (m.guest) { if (!kept.guest) kept.other = had; kept.guest = m.from; kept.sets = packedSets(m.guest.sets); delete kept.setsBefore; delete kept.before; }
+  else { const to = kept.other; kept.other = { ...had, from: kept.guest }; if (to.from) kept.guest = to.from; else delete kept.guest; kept.sets = to.sets; kept.setsBefore = to.setsBefore; kept.before = to.before; kept.store = to.store; }
+  kept.wait = !!m.wait; justOpened = !!m.guest;
+}
+function swap() { const to = kept.other; if (to) over(to.store, to.from ? `What you opened from ${to.from}, as you left it` : "Your own again, as you left it. What you opened is kept too", false, false, { sets: unpackedSets(to.sets), wait: to.wait }); }
+async function opens(v, from) {                             // v: a session's end (session.js). It is tried on a silent one first
+  if (!playing) { wanted = [v, from]; return; }
+  let ok = false;
+  try {
+    const { ex } = boot(await wasm), reads = (b, all) => { if (!ex.pg_fits(b.length)) return false; new Uint8Array(ex.memory.buffer).set(b, ex.pg_kept()); ex.pg_fit(b.length); return !!ex.pg_back(all); };
+    if (Object.values(v.sets).every((b) => reads(b, 0)) && reads(v.sets[v.scene], 1)) { for (let k = 0; k < 40; k++) ex.web_render(128); ok = true; }
+  } catch (e) { console.warn(e); }
+  if (!ok) { say("That session can't be read here", 3500, true); return; }
+  over(null, `Opened from ${from}. Your own loops wait under SOUND`, true, true, { guest: v, from });
+}
+const inHands = () => { try { const h = JSON.parse(localStorage.getItem("tenement-hands")); return h?.sets?.[h.scene] ? { sets: unpackedSets(h.sets), scene: h.scene, still: !!h.still } : null; } catch { return null; } };
+function opener() {
+  const box = el("div"), r = el("div", "", { className: "row bar" }), p = el("p", "", { className: "cap" }), file = el("input", "", { type: "file", accept: ".txt,text/plain", hidden: true }), o = kept.other;
+  const button = (t, f) => r.append(el("button", t, { className: "key", onclick: f }));
+  if (o) button(o.from ? "The one you opened" : "Back to your own", swap);
+  if (inHands()) button("Open what is in HANDS", () => { const v = inHands(); if (v) opens(v, "HANDS"); });
+  button("Open a file", () => file.click());
+  file.onchange = async () => { const f = file.files[0]; file.value = ""; if (!f) return; const v = ended(await f.text()); if (v) opens(v, v.name); else say("That file doesn't say how its session ended. Share it again from where it was made", 4500, true); };
+  p.textContent = kept.guest ? `This is what you opened from ${kept.guest}: play on, it is kept as you go. Your own loops wait untouched.` : "A session shared from HANDS or from here comes back as it stood at its end, and you play on from there. Your own loops wait meanwhile, untouched.";
+  box.append(el("h3", "Open a session"), r, p, file);
+  return box;
+}
 $("fresh").onclick = () => { if (!playing) return; if (goesOn() && goneBack()) { order(DO.BACK, -1); say(goneBack() > 2 ? "One ahead" : "Where you were", 1500); } else anew(); };
 /* it opens clean, as the FM-1 does when it is switched on, with a person's presets and takes in it. Where they left off is one button away */
 let clean = true, other = false;                            // other: what the second button does, where it isn't to start clean
@@ -963,12 +1000,13 @@ async function begins() {
       woke.then(() => { awoke = true; if (heard) res(); }, no);
       node.port.onmessage = ({ data: d }) => {
         told = performance.now(); log.add(d);
-        if (d.over) { arrived(d.before); return; }
+        if (d.over) { arrived(d.before, d.mine); return; }
         if ("set" in d) keepLoops(d);
         L_.took(d); if (!d.st) return;
         if (st && fingers.size) for (let l = 0; l < 6; l++) if (st[S.MUTE] >> l & 1 && !(d.st[S.MUTE] >> l & 1) && st[S.PICKED] === l && !st[S.ALONE] && [NOO, PER].includes(mode())) say(`${soft(kit.lanes[l])} is back on. Undo: off again`, 2000, true);
         st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.board) says = d.board;
         loose();
+        if (d.stands) asItIs = d.stands;
         if (d.store && !moving) { kept.store = b64(d.store); clean = false; keep(); }
         if (!document.hidden) write();
         heard = true; if (awoke) res();
@@ -990,7 +1028,11 @@ function loose() {
 function halt(words) { if (!playing) return; gone(); letGo(); L_.view(false); playing = false; $("start").hidden = false; $("start").querySelector("em").textContent = words; $("start").querySelector("span").textContent = "It's all as you left it."; }
 setInterval(() => { if (playing && !document.hidden && performance.now() - told > 2500 && performance.now() - shown > 2500) halt("The sound stopped. Tap to go on"); }, 500);
 document.addEventListener("visibilitychange", () => { shown = performance.now(); if (!document.hidden && playing) awake(); });
-function up() { playing = true; $("anew").hidden = true; $("start").hidden = true; awake(); }
+function up() {
+  playing = true; $("anew").hidden = true; $("start").hidden = true; awake();
+  if (location.hash === "#hands") { history.replaceState(null, "", location.pathname + location.search); const v = inHands(); if (v) wanted = [v, "HANDS"]; }   // (HANDS' link)
+  if (wanted) { const w = wanted; wanted = null; opens(...w); }
+}
 $("start").onclick = start;
 </script>
 </body>

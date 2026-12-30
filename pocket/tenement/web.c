@@ -35,6 +35,10 @@ PH_EXPORT void ph_mine(int section)
     keep();
 }
 PH_EXPORT int ph_keep(void) { return save(); }
+PH_EXPORT void ph_begin(int mode) { core.state = (uint8_t)tn_next(core.state, EV_GEN + within(mode, 0, M_N - 1)); }   /* there from the start, as app_init has it: no step to take back */
+/* the dials of all of it, as a shared session has them (worklet.js's guest) */
+PH_EXPORT int ph_p(int p) { return p >= 0 && p < P_ALL ? core.p[p] : 0; }
+PH_EXPORT void ph_p_set(int p, int v) { if ((p >= 0 && p < P_TEMPO) || p == P_JOBS) core.p[p] = (int16_t)within(v, SK_PAR[p].lo, SK_PAR[p].hi); }
 
 /* all of it again from what the store holds, or as it came when that is nothing. The page has stopped it first: nothing clicks */
 PH_EXPORT void ph_again(void)

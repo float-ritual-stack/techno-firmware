@@ -73,7 +73,7 @@ everything that chooses on the left, with the map of the states in sight, and th
 | Noodle and Performance | The loops (`tenement/loops.js`, the same as HANDS'; what each button does is in `hands/README.md`). `Rec`: every dial, pad, preset arrow and held key goes into the loop that is open, layer over layer, round and round. `Catch hands`: the last bars, without Rec. `Loop 1 ›`: the open view, a row for each thing that moves |
 | Performance | A finger in a pad: the dot comes to it in a third of a second, it doesn't jump. The eight loops. Eight keys, as many at once as there are fingers |
 | Loops on, at the top | There are loops: they go on in every mode. Tap: they wait. While Rec is lit it says which loop, and a tap ends it |
-| Sound, at its foot | Empty every loop; Share this session |
+| Sound, at its foot | Empty every loop; Share this session; Open a session: what is in HANDS in this browser, or a shared file from either page. `Back to your own` swaps, and `The one you opened` swaps back |
 | Keys on a computer | 1 to 4 modes, arrows scene and take, QWER ASDF the eight held keys, Z undo, V just the picture, space stop |
 
 It opens clean, as the FM-1 does when it is switched on (Start), with what was kept; the other button goes on where it was left. It plays as loud as the
@@ -83,6 +83,10 @@ where it was set and shows a thin outline: how far it has been lately, and where
 **A session.** The page writes down every message it sends its worklet, with the block of sound it came before, and the state it began with
 (`tenement/session.js`; HANDS has it too). The engine is the same every time, so that text is the whole session, to the sample; some 4 KB a busy minute. It stays in the browser
 until `Share this session` or `Copy it`; the one before this is kept too. To read what the hands did, and to hear it:
+
+Its last line (`#ended`) is how it stood when it was shared: every scene's loops, the take, the dials, what was off. TENEMENT opens that, so a set made in
+HANDS can be played on there, and what was there waits untouched (`kept.other`). What GENERATIVE was doing by itself at that moment is not in it, as after
+a reload. `pocket/tests/open.mjs` holds all of this.
 
     node tools/session.mjs FILE --wav out.wav                # against build/pocket/site; --site DIR for another build
 
