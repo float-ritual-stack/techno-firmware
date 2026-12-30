@@ -36,7 +36,7 @@ const loops = (o) => JSON.stringify(o);
 await page.goto(`${base}tenement/`); await go();
 await send(["ph_do", 2, 5, 1]); await wait(1500); await loop(1, 20); await send(["ph_do", 1, 28, 80], ["keep"]); await wait(1500);
 const own = await kept(T); check(Object.keys(own.sets).join() === "1" && rowsIn(await LP()) === 1, "a loop of their own, in the second scene");
-check(await page.locator('text="Open what is in HANDS"').count() === 0, "nothing in HANDS: no button for it");
+await sheet("Open a file"); check(await page.locator('#sheet button:text-is("Open what is in HANDS")').count() === 0, "nothing in HANDS: no button for it"); await close();
 
 // a set in HANDS, two scenes of it
 await page.goto(`${base}hands/`); await go();
@@ -67,6 +67,12 @@ await file("hands.txt", text); s = await LP(); check(s[2] === 14 && s[HEAD + 14]
 await press("Back to your own"); const before = loops(await kept(T).then((q) => q.sets));
 await file("old.txt", text.replace(/^#ended .*\n/m, "")); const said = await page.textContent("#word"); check(/how its session ended/.test(said) && loops((await kept(T)).sets) === before, `an older file says why not (${said})`); await close();
 const broken = text.replace(/^(#ended .{200}).*$/m, "$1"); await file("cut.txt", broken); check(loops((await kept(T)).sets) === before && !(await kept(T)).guest, "half a file: nothing changes"); await close();
+{ // the scene that plays is fine and another one isn't
+  const line = text.match(/^#ended j(.*)$/m)[1], v = JSON.parse(decodeURIComponent(line)), other = Object.keys(v.sets).find((q) => +q !== v.scene), raw = [...atob(v.sets[other].z)]; raw[0] = String.fromCharCode(raw[0].charCodeAt(0) ^ 85 || 1); v.sets[other].z = btoa(raw.join(""));
+  await file("other.txt", text.replace(line, () => encodeURIComponent(JSON.stringify(v)))); check(loops((await kept(T)).sets) === before && !(await kept(T)).guest, `one bad scene that isn't playing: nothing changes (${await page.textContent("#word")})`); await close(); }
+{ // a loop's button is no dial and asks for no keep: it is in what is shared all the same
+  await send(["pg_set", 13, 35]); await wait(2500); const b = await sheet("Share this session"); await b.tap(); await wait(400); await close(); const [, t] = await page.evaluate(() => window.shared);
+  await send(["pg_set", 13, 80]); await wait(2500); await file("late.txt", t); s = await LP(); check(s[HEAD + 14] === 35, `what was just changed in a loop is shared (Amount ${s[HEAD + 14]}%)`); await press("Back to your own"); }
 { // one from TENEMENT: another mode, a sound off, dials turned
   await send(["ph_do", 0, 3, 0]); await wait(300); await send(["ph_do", 28, 3, 2], ["ph_do", 1, 28, 15], ["ph_do", 1, 12, 64], ["keep"]); await wait(1500);
   const was = await page.evaluate(() => seen.st), b = await sheet("Share this session"); await b.tap(); await wait(400); await close(); const [, t] = await page.evaluate(() => window.shared);

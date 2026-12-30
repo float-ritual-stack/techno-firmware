@@ -897,8 +897,8 @@ async function opens(v, from) {                             // v: a session's en
   if (!playing) { wanted = [v, from]; return; }
   let ok = false;
   try {
-    const { ex } = boot(await wasm), b = v.sets[v.scene];
-    if (Object.values(v.sets).every((q) => ex.pg_fits(q.length))) { new Uint8Array(ex.memory.buffer).set(b, ex.pg_kept()); ex.pg_fit(b.length); if (ex.pg_back(1)) { for (let k = 0; k < 40; k++) ex.web_render(128); ok = true; } }
+    const { ex } = boot(await wasm), reads = (b, all) => { if (!ex.pg_fits(b.length)) return false; new Uint8Array(ex.memory.buffer).set(b, ex.pg_kept()); ex.pg_fit(b.length); return !!ex.pg_back(all); };
+    if (Object.values(v.sets).every((b) => reads(b, 0)) && reads(v.sets[v.scene], 1)) { for (let k = 0; k < 40; k++) ex.web_render(128); ok = true; }
   } catch (e) { console.warn(e); }
   if (!ok) { say("That session can't be read here", 3500, true); return; }
   over(null, `Opened from ${from}. Your own loops wait under SOUND`, true, true, { guest: v, from });

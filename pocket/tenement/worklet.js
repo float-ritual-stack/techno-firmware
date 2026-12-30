@@ -149,8 +149,8 @@ class Pocket extends AudioWorkletProcessor {
     if (this.keep && ex.ph_keep()) {
       this.keep = false;
       m.store = new Uint8Array(ex.memory.buffer, ex.web_store(0), ex.web_store_len(0)).slice();
-      m.stands = { set: this.take(), scene: this.scene, still: m.lp[12] ? 1 : 0, mode: ex.ph_state_of(s[0], 0), p: Array.from({ length: this.dials }, (_, k) => ex.ph_p(k)) };   // (for whoever opens this session again: session.js)
     }
+    if (m.store || "scene" in m) m.stands = { set: this.take(), scene: this.scene, still: m.lp[12] ? 1 : 0, mode: ex.ph_state_of(s[0], 0), p: Array.from({ length: this.dials }, (_, k) => ex.ph_p(k)) };   // (for whoever opens this session again: session.js)
     this.port.postMessage(m);
   }
   process(inputs, [out]) {
