@@ -173,6 +173,9 @@ HOW FAR FROM HOME is how much of the small loops there is: 0 is home, 55% is lf1
 It is the first knob in GENERATIVE and the one more in COFFEE TABLE (FM-1: SEL + the first knob). Only sounds lit, no loops: GENERATIVE is what it was
 before, to the bit, and the knob is LEAN again. HANDS always is.
 
+The dials that say how this goes (HOW FAR, HOW MANY, OFTEN, FROM) don't send it home, so it is heard while they are turned. Every other dial does: the
+small loops are home in a beat, and wait until no hand has turned anything for 6 seconds (4 in COFFEE TABLE).
+
 ## Stay, back, again, keep: when it is good as it is
 
 For leaving it on. In GENERATIVE and COFFEE TABLE, the two modes that go on by themselves (`stays.h`):

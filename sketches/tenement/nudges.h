@@ -7,7 +7,8 @@
  *   YOUR LOOPS   it borrows one that is not playing just now, in their order, softer than it was made. What was made is only read
  *   ITS OWN      it makes one up: two of the four big dials, now and then; else a dial or two of one sound that plays. Never the kick, a note or a kind
  * HOW FAR (P_LEAN) is how much of that there is: at 0 nothing, in the middle the walk, further up more of the way, more often, and two at a time.
- * Where the person's own loops go round there is little for it to add, and mostly it doesn't. A hand that turns something has it all home in a beat.
+ * Where the person's own loops go round there is little for it to add, and mostly it doesn't. A hand that turns something has it all home in a beat,
+ * but for the dials that say how the small loops go (about_small in core.c): those are heard as they are turned.
  * Nothing is kept of it but which four bars these are: all else is worked out from that, so it draws no dice, and STAY, BACK and AGAIN find it where it was. */
 #ifndef TN_NUDGES_H
 #define TN_NUDGES_H

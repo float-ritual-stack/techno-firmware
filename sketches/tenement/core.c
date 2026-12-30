@@ -720,6 +720,12 @@ int tn_from_kept(int v) { return v & TN_FROM_KEPT ? v & 15 : (v <= 0 ? 0 : v == 
 static int sounds_from(const sk_core *c) { return c->p[P_ROAM] & (TN_HERE | TN_ELSEWHERE); }   /* where another sound may come from: 0 nowhere, 3 anywhere */
 static int leans(const sk_core *c) { return sounds_from(c) && c->p[P_ROAM] < TN_YOURS; }   /* GENERATIVE as it was before the small loops: sounds lean toward their relatives, and the dials sway */
 static int small_on(const sk_core *c) { return c->p[P_ROAM] & (TN_YOURS | TN_ITS) && c->p[P_LEAN]; }
+static int about_small(const sk_core *c, int p, int v)   /* a dial that says how the small loops go, or how many play beside them: they go on under it, so it is heard as it is turned */
+{
+    if (tn_mode(c) > M_TAB || (p != P_LEAN && p != P_OFTEN && p != P_FULL && p != P_ROAM))
+        return 0;
+    return (p == P_ROAM ? v : c->p[P_ROAM]) & (TN_YOURS | TN_ITS) && (p == P_LEAN || c->p[P_LEAN]);
+}
 static int own_moves(const sk_core *c)   /* what the state lets move by itself, and FROM too */
 {
     return TN_STATE[c->state].moves & ~((leans(c) ? 0 : MV_SWAY) | (c->p[P_ROAM] ? 0 : MV_WEATHER) | (small_on(c) ? 0 : MV_NUDGE));
@@ -1415,11 +1421,13 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
     case O_DIAL:
         if (a < 0 || a >= P_ALL)
             break;
-        enter(c, EV_TURN);
+        if (!about_small(c, a, b))
+            enter(c, EV_TURN);
         if (a == P_SPACE && b != c->p[a])   /* it is about the one in front: there has to be one */
             in_front(c, c->lead ? c->lead - 1 : c->picked);
         put_dial(c, a, b);
-        c->count |= a == P_FULL;
+        if (a == P_FULL)
+            c->count = 1;
         break;
     case O_TAKE:
         if (a < 0 || a >= TN_SCENES * TN_TAKES)
@@ -2243,7 +2251,7 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
         if (q->mode != M_GEN)            /* what was on its way when a person took over gets there, in a bar */
             d->in = p_clamp(d->in + (tn_plays(c, l) ? by : -by), 0.0f, 1.0f);
         else {                           /* (a hand on HOW MANY is answered within a bar, the weather's own over four) */
-            x = (d->on ? by : -by) * (moves & MV_WEATHER ? 0.25f : 1.0f);
+            x = (d->on ? by : -by) * (moves & MV_WEATHER && !(c->count && small_on(c)) ? 0.25f : 1.0f);
             d->in = p_clamp(d->in + x, 0.0f, 1.0f);
             if (d->wants && d->in <= 0.0f) {
                 fetch(c, l);
@@ -2268,7 +2276,12 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
             d->lean += p_clamp(0.02f * (x - d->lean), -0.5f * by, 0.5f * by);   /* (and whatever it is told, it takes its time) */
         }
     }
-    if (q->mode == M_GEN && c->count && !c->stopped && c->b.step % 4u == 1u) {   /* HOW MANY was turned: on the next beat */
+    if (c->count == 2) {                 /* (that many, and the last of them is there: the weather's own pace again) */
+        for (l = 0; l < KL_N && !c->d[l].wants && c->d[l].in == (c->d[l].on ? 1.0f : 0.0f); l++) { }
+        if (l == KL_N || q->mode != M_GEN)
+            c->count = 0;
+    }
+    if (q->mode == M_GEN && c->count == 1 && !c->stopped && c->b.step % 4u == 1u) {   /* HOW MANY was turned: on the next beat */
         int n = playing(c);
         l = n > c->p[P_FULL] ? goes(c) : n < c->p[P_FULL] ? comes(c, 0) : 0;
         if (!l && n < c->p[P_FULL])
@@ -2276,7 +2289,7 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
         if (l)
             play(c, l, n < c->p[P_FULL]);
         else
-            c->count = 0;
+            c->count = moves & MV_WEATHER && small_on(c) ? 2 : 0;
         c->rest = 1;
     }
     if (q->mode == M_GEN && !stands && !c->again) {

@@ -272,7 +272,7 @@ struct sk_core {
     tn_was was[TN_WAS];
     float gain, walls_was;
     uint8_t snap;                        /* lanes whose values are to jump, not glide: a new cut */
-    uint8_t count;                       /* HOW MANY was turned, and it is not that many yet */
+    uint8_t count;                       /* HOW MANY was turned: 1 it is not that many yet, 2 it is, and the last one is on its way */
     uint8_t turns;                       /* changes so far, of those that may bring another sound */
     uint8_t less, rest, anchor, rounds, backs;   /* GENERATIVE: it is taking away; lines to leave it alone; the sound that holds still; turns and returns so far */
     kx_kick kick;                        /* the floor, with what THUMP's SIMMER has and the kit's kick has not */
