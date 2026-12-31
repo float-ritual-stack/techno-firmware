@@ -1231,9 +1231,10 @@ static int moves_on(sk_core *c)          /* there: on the next beat home is that
 {
     if (c->leg < LEG(c) || !c->way || c->way == c->hand.name + 1 || c->alone || c->land >= 0 || c->back_to || hd_writes(c))
         return 0;
-    if (!c->left)
-        remember(c);                     /* (BACK: to where a hand last had it, however many places ago that is) */
-    c->left = 1;
+    if (!c->left) {
+        remember(c);                     /* (all the way BACK is where a hand last had it, however many places ago that is) */
+        c->left = 1;
+    }
     c->land = (int16_t)(c->way - 1);
     c->by_itself = 1;
     return 1;

@@ -77,6 +77,9 @@ static void remember(sk_core *c)
     c->went = 0;
     c->mark_at = (uint8_t)((c->mark_at + 1) % (TN_MARKS + 1));
     c->mark_n += c->mark_n < TN_MARKS;
+    if (c->left == TN_MARKS)             /* home has moved on since a hand was here: how the hand left it stays the furthest BACK goes, and it's the one after that which goes */
+        tn_copy(mark_of(c, TN_MARKS), &c->marks[c->mark_at], sizeof *m);
+    c->left += c->left && c->left < TN_MARKS;
 }
 
 static void anew(sk_core *c) { c->again = c->laps = 0; }   /* another place: these 8 bars count from here */

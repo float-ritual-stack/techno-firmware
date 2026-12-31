@@ -48,7 +48,7 @@ static void travels(void)
       OK(a.hand.name != 9 && tn_loops_of(&a) == 2, "home %d, loops of %d", a.hand.name, tn_loops_of(&a));
       OK(!memcmp(lay.pt, a.hands.s.pt, sizeof lay.pt) && !memcmp(lay.loop, a.hands.s.loop, sizeof lay.loop), "the loops are not what they were");
       bars(200); OK(tn_loops_of(&a) == 2, "further on: loops of %d", tn_loops_of(&a)); }
-    tn_do(&a, O_BACK, 1, 0); bars(2);
+    for (i = 0; i < TN_MARKS; i++) { tn_do(&a, O_BACK, 1, 0); bars(1); }   /* (as far as it goes) */
     OK(a.hand.name == 9 && a.hand.bpm == bpm && a.p[0] == dials[0] && a.p[3] == dials[3] && tn_loops_of(&a) == 2 && !a.loops_of, "BACK: take %d, loops of %d", a.hand.name, tn_loops_of(&a));
     OK(hd_home(&a, 2) > 0, "their loop is gone");
     tn_do(&a, O_TAKE, 20, 0); bars(2); OK(tn_loops_of(&a) == 5, "a take by hand has its own scene's loops: %d", tn_loops_of(&a));
@@ -106,11 +106,11 @@ int main(void)
         static const int OFTEN[] = { 22, 75, 100 };
         int k, last = 0;
         for (k = 0; k < 3; k++) {
-            int from[KL_N], cut[KL_N], other = 0, news = 0, floor = take / TN_TAKES == 1 ? 4 : KL_N, n;
+            int from[KL_N], cut[KL_N], other = 0, news = 0, home = take, floor = take / TN_TAKES == 1 ? 4 : KL_N, n;
             start(take, OFTEN[k]); tn_do(&a, O_DIAL, P_ROAM, 15);
             for (l = 0; l < KL_N; l++) { from[l] = a.d[l].has ? a.d[l].from : a.hand.name; cut[l] = 0; }
             n = 30 * a.hand.bpm / 4;
-            for (i = 0; i < n; i++) { bars(1); for (l = 0; l < KL_N; l++) { const int f = a.d[l].has ? a.d[l].from : a.hand.name; if (f != from[l]) { from[l] = f; news++; cut[l] = 1; } } }
+            for (i = 0; i < n; i++) { bars(1); for (l = 0; l < KL_N; l++) { const int f = a.d[l].has ? a.d[l].from : a.hand.name; if (f != from[l]) { from[l] = f; news += a.hand.name == home; cut[l] = 1; } } home = a.hand.name; }
             for (l = 0; l < KL_N; l++) other += cut[l];
             printf("take %2d OFTEN %3d: %2d new sounds in half an hour, in %d places\n", take, OFTEN[k], news, other);
             OK(other >= floor - 2 && news > last && news <= n / 8, "take %d OFTEN %d: %d new, %d places", take, OFTEN[k], news, other);

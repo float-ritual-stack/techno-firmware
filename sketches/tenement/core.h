@@ -362,7 +362,7 @@ struct sk_core {
     uint8_t turns;                       /* changes so far, of those that may bring another sound */
     uint8_t way, leg;                    /* by itself: the take it is on its way to, + 1, and how many sounds of it have come (heads_for) */
     uint16_t been;                       /* and the scenes it has been to: a bit each */
-    uint8_t left, by_itself;             /* home has moved on since a hand was last here; the take on its way comes by itself */
+    uint8_t left, by_itself;             /* home has moved on since a hand was last here: which mark that is, 1 the newest; the take on its way comes by itself */
     uint8_t loops_of, loops_were;        /* the scene the person's loops are of, + 1, where that isn't the one that plays: they came along. 0: the one that plays. (As it was before the last change: UNDO) */
     uint8_t less, rest, anchor, rounds, backs;   /* GENERATIVE: it is taking away; lines to leave it alone; the sound that holds still; turns and returns so far */
     kx_kick kick;                        /* the floor, with what THUMP's SIMMER has and the kit's kick has not */
