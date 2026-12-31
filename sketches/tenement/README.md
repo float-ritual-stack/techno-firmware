@@ -70,6 +70,8 @@ lead, pad, stab, perc, snare, hat type sound" (lf1m, 2026-12-29). Each cut has a
 to be strongest in. A job has its own share of the one echo and the one room, a bed dips while something is struck where it lies, and GENERATIVE listens
 before it brings something in: of six it could bring, the one that covers least. Two that would start on the same 16th in the same octaves take turns
 there, in GENERATIVE only, never the same one twice in a row. The fewer sounds there are, the less of all this. METAL's sound and sends are left alone.
+And the echo, the room and the tiles step back for a sixth of a second when a voice or a pipe is struck, as far as they stand over it (`parts`): "washed
+out and undefined, like everything is routed into a wet room" (lf1m, 2026-12-30, of LONG DROP). Between the hits they are as wet as they were.
 At 0 it is all off, to the bit. Each sound also has an ECHO and a ROOM of its own (FX again; on the phone under Envelope), on top of what it sends anyway.
 
 **Another dust, not a louder one** (`no_louder` in `core.c`). "dust gets sounding harsh again" (lf1m, 2026-12-29). Replayed: a loop had WET
@@ -81,7 +83,8 @@ untouched, to the bit; so is what the big dials and the LFO do.
 **A pipe struck harder, not a spit** (`spat` in `core.c`). "glitch overload crunchy not just oh this sound is crunchy" (lf1m, 2026-12-30). Replayed: LONG
 DROP, a loop on BURY, and LOCKER clicked eight times in twelve seconds, 40 dB over what was round it above 4 kHz. METAL's WITH opens the filter its blow goes
 through and raised the blow too, and past 100 the kit's HAND law multiplies: with BURY at DUG UP, or the dial that lifts the lid in most other scenes, the
-blow's top came to 2 to 14 times what the preset has. Now it stays what the preset has there; the pipe still opens. As written it is the same, to the bit.
+blow's top came to 2 to 14 times what the preset has. Now it stays what the preset has there (a softer pipe's may go up to LOCKER's). First
+the whole blow was held back, and the pipe lost its body with its spit; now only the top is, and the hand. As written it is the same, to the bit.
 
 **Every knob is heard, with all the rest playing.** (2026-12-29, after lf1m: "been a few times have been trying to adjust a sound but nothing seems to
 be changing until i solo it".) Each knob was turned in fifths of its way with all six sounds on, and what moved was listened for during the turn and
@@ -125,7 +128,7 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | `core.c`, `core.h` | the layers a value goes through: the take in hand, the weather, the four dials, the LFO, a held key. The takes, the loops, undo, the diary |
 | `hands.h` | the looper |
 | `tests/hands_test.c` | the looper, without a page or a screen |
-| `catch.h` | on the phone's pages: the last bars as they were heard, whoever did it, made into a loop. It has every sound for as long as it plays, and nothing else moves by itself |
+| `catch.h` | on the phone's pages: the last bars as they were heard, whoever did it, made into a loop. It has every sound for as long as it plays, and nothing else moves by itself. It is held until Wander is tapped; loops that take turns still do. AMOUNT and CHANCE pull at what moves in it, never at the kit; steps skipped by hand take all of it out |
 | `tests/catch_test.c` | a caught loop against what was heard: every dial, who is in or out, the presses, how loud, and when |
 | `scenes.h` | the 36 takes, by the kit's names for its cuts and phrases |
 | `app.c` | the FM-1: its first comment lists every knob and key |

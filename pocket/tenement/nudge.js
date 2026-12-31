@@ -56,6 +56,7 @@ export function much({ el, pressed, slide, now, set, roll }) {
   for (const [k, t] of ROLL) { const b = el("button", t, { className: "key", onclick: () => roll(k) }); b.sync = () => { const always = (held[1] ?? now().chance) >= 100; pressed(b, !always && now().roll === k); b.classList.toggle("off", always); }; when.append(b); }
   const words = () => {
     const n = now(), a = held[0] ?? n.amount, c = held[1] ?? n.chance;
+    if (n.kit) return a >= 100 && c >= 100 ? "All of it, every time." : `Its sounds stay. ${!a || !c ? "Nothing in it moves." : `What moves in it goes ${a < 100 ? `${a}% as far` : "all the way"}${c < 100 ? ", when it comes" : ""}.${a < 50 ? " Its held keys sit out." : ""}`}`;   // (a catch: hd_away_by)
     if (!a || !c) return "Only the preset is heard.";
     return (a >= 100 ? "" : `From where the preset has it, ${a}% as far as you went.${a < 50 ? " Its held keys sit out." : ""} `) + (c >= 100 ? (a >= 100 ? "All of it, every time." : "Every time.") : "When it doesn't come, the preset plays.");
   };

@@ -275,7 +275,8 @@ static void jobs_do(void)                /* JOBS, and each sound's own ECHO and 
 {
     static tn_take was;
     uint64_t bare;
-    int t, l, moved = 0, none = 1, turned = 1, pipes = 1, alone = 1, sent = 1;
+    int t, l, moved = 0, none = 1, turned = 1, pipes = 1, alone = 1, sent = 1, wet = 1;
+    float least = 1.0f, most = 0.0f;
     for (t = 0; t < TAKES; t++) {
         open_take(t, M_NOO); was = c.hand;
         tn_do(&c, O_DIAL, P_JOBS, 100); bars(4.0f);
@@ -284,13 +285,22 @@ static void jobs_do(void)                /* JOBS, and each sound's own ECHO and 
         pipes &= c.b.lane[KL_METAL].to_echo == 1.0f && c.b.lane[KL_METAL].to_room == 1.0f;
         tn_do(&c, O_ALONE, KL_VOICE, 1); bars(8.0f);
         alone &= fabsf(c.b.lane[KL_VOICE].to_echo - 1.0f) < 0.02f && fabsf(c.b.lane[KL_VOICE].to_room - 1.0f) < 0.02f;
+        wet &= c.b.space.part_to == 1.0f;
         tn_do(&c, O_DIAL, P_JOBS, 0); tn_do(&c, O_ALONE, KL_VOICE, 0); bars(1.0f);
+        wet &= c.b.space.part_to == 1.0f;
         for (l = 0; l < KL_N; l++) none &= fabsf(c.b.lane[l].to_echo - 1.0f) < 1e-3f && fabsf(c.b.lane[l].to_room - 1.0f) < 1e-3f;
     }
     check(!moved, "JOBS all the way up writes nothing in the take");
     check(none, "at 0 every sound sends what it sent");
     check(pipes, "METAL's echo and room are its own at any JOBS");
     check(alone, "a sound by itself has all of its echo and room");
+    check(wet, "nor does the echo or the room make way for it, nor for anything at 0");
+    open_take(29, M_NOO); bars(8.0f);    /* LONG DROP */
+    for (l = 0; l < 5000; l++) {         /* (looked at often: a dip is shorter than a 16th) */
+        sk_render(&c, out, TN_CTL);
+        least = c.b.space.part < least ? c.b.space.part : least; most = c.b.space.part > most ? c.b.space.part : most;
+    }
+    check(least < 0.6f && most > 0.9f, "LONG DROP's echo and room step back for a hit, and come back");
     for (t = 3; t < TAKES; t += 11) {
         open_take(t, M_NOO); tn_do(&c, O_DIAL, P_JOBS, 0); bars(4.0f); bare = sum;
         open_take(t, M_NOO); tn_do(&c, O_DIAL, P_JOBS, 0); tn_do(&c, O_PICK, KL_VOICE, 0); tn_do(&c, O_FIELD, F_ECHO, 0); tn_do(&c, O_FIELD, F_ROOM, 0); bars(4.0f);

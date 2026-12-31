@@ -17,6 +17,7 @@
 #define led_on(c, outs) ((void)(outs))
 #define seen(c) ((void)0)
 int hd_catch(sk_core *c, int bars) { (void)c; (void)bars; return -1; }
+int hd_caught(const sk_core *c, int l) { (void)c; (void)l; return 0; }
 void hd_let_go(sk_core *c) { (void)c; }
 #else
 /* ---------------------------------------------------------- it is played --- */
@@ -28,7 +29,7 @@ static void led_by(sk_core *c)           /* which sounds a caught loop has all o
     h->led = 0;
     for (l = 0; l < KL_N; l++) {
         const int i = h->by[l][SG_MIX];
-        if (h->wears[l] >> SG_MIX & 1 && i >= 0 && h->play[h->s.sign[i].on - 1].off <= 0.5f) h->led |= (uint8_t)(1u << l);
+        if (h->wears[l] >> SG_MIX & 1 && i >= 0 && hd_away_by(h, h->s.sign[i].on - 1) <= 0.5f) h->led |= (uint8_t)(1u << l);
     }
     if (h->led && !was) {                /* who was in front is in its levels (seen): from here on it is a hand that puts one there */
         float far;
@@ -85,18 +86,29 @@ static void led_level(sk_core *c, int l, int v)   /* a fader over a caught loop:
     h->worn[l].level = (int16_t)v;
     h->rev++;
 }
-void hd_let_go(sk_core *c)
+int hd_caught(const sk_core *c, int l)   /* is that loop a catch: it has whole sounds */
+{
+    const hd_state *h = &c->hands;
+    int i;
+    for (i = 0; i < HD_SIGNS; i++) if (h->s.sign[i].on == l + 1 && h->s.sign[i].part == SG_MIX) return 1;
+    return 0;
+}
+void hd_let_go(sk_core *c)               /* every catch that goes round, also one that comes at the next bar, or has a turn coming */
 {
     hd_state *h = &c->hands;
-    int i;
-    if (!TN_LED(c)) return;
-    for (i = 0; i < KL_N; i++)
-        if (TN_LED(c) >> i & 1) {
-            const int loop = h->s.sign[h->by[i][SG_MIX]].on - 1;
-            if (h->s.loop[loop].kind == HL_UNDER) h->s.loop[loop].rest = 1;
-            else if (h->s.loop[loop].kind == HL_ONCE) h->play[loop].on = 0;
-            else h->s.wait = 1;
-        }
+    int i, n = 0;
+    for (i = 0; i < HD_LOOPS; i++) {
+        const int soon = h->queue == i || h->play[i].fire;
+        if (!hd_caught(c, i) || (!soon && !hd_sounds(c, i))) continue;
+        n++;
+        if (h->queue == i) h->queue = -1;
+        h->play[i].fire = 0;
+        if (h->s.loop[i].kind == HL_UNDER) h->s.loop[i].rest = 1;
+        else if (h->s.loop[i].kind == HL_ONCE) h->play[i].on = 0;
+        else if (h->s.main == i || h->s.main < 0) h->s.wait = 1;
+    }
+    for (i = 0; i < HD_LOOPS && !n && h->s.chain && !h->s.wait; i++) if (h->s.loop[i].kind == HL_NEXT && hd_caught(c, i)) n = h->s.wait = 1;
+    if (!n) return;
     h->rec = h->erase = 0;
     h->glide = 1.0f;
     h->rev++;

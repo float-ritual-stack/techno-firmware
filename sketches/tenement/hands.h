@@ -46,12 +46,13 @@ static uint32_t hd_step_of(const hd_loop *o, uint32_t rel)   /* the loop's own 1
 {
     return (o->speed >= 2 ? rel << (o->speed - 2) : rel >> (2 - o->speed)) % (16u * o->bars);
 }
+static int hd_skips(const hd_nudge *g, uint32_t step) { return g->hole[step >> 4 & 15u] >> (step & 15u) & 1u; }
 static int hd_there(const hd_state *h, int l, uint32_t rel, uint32_t step)   /* is it to be there: so many 16ths of the band's after it began, at that 16th of its own */
 {
     const hd_nudge *g = &h->s.nudge[l];
     const uint32_t size = g->roll == HR_BEAT ? 4u : g->roll == HR_BAR ? 16u : hd_round(&h->s.loop[l]);
     if (hd_whole(h, l)) return 1;
-    if (g->hole[step >> 4 & 15u] >> (step & 15u) & 1u) return 0;
+    if (hd_skips(g, step)) return 0;
     return !g->miss || k_hash(h->play[l].begun + rel / size * size, (uint32_t)l, 341u) < 0.01f * (float)(100 - g->miss);
 }
 static void hd_room(hd_state *h, int l, int on, uint32_t rel, float by)   /* it comes and goes over a moment, longer where it is asked less often. by: 16ths since the last look */
@@ -60,6 +61,9 @@ static void hd_room(hd_state *h, int l, int on, uint32_t rel, float by)   /* it 
     const uint32_t step = (uint32_t)h->play[l].at >> 1;
     const float most = by / (!g->miss || g->roll == HR_BEAT ? 0.5f : g->roll == HR_BAR ? 1.0f : 4.0f), is = h->play[l].off;
     float to = hd_whole(h, l) ? 0.0f : hd_there(h, l, rel, step) ? 0.01f * (float)g->less : 1.0f;
+#ifdef TN_ROOMY
+    { const float gone = !hd_whole(h, l) && hd_skips(g, step) ? 1.0f : 0.0f, more = on && h->play[l].was ? by * 2.0f : 1.0f; h->gone[l] = gone > h->gone[l] ? (gone < h->gone[l] + more ? gone : h->gone[l] + more) : (gone > h->gone[l] - more ? gone : h->gone[l] - more); }
+#endif
     if (on && h->play[l].was) to = to > is + most ? is + most : to < is - most ? is - most : to;
     h->play[l].off = to;
     h->play[l].was = (uint8_t)on;
@@ -451,6 +455,9 @@ static void hd_wear(sk_core *c)          /* the sounds with the loops' presets i
     float ago[KL_N][SG_N], ago2[KL_N][SG_N];
     uint8_t on[HD_LOOPS];
     for (i = 0; i < HD_SIGNS; i++) any |= h->s.sign[i].on;
+#ifdef TN_ROOMY
+    for (h->catches = 0, i = 0; i < HD_SIGNS; i++) if (h->s.sign[i].on && h->s.sign[i].part == SG_MIX) h->catches |= (uint8_t)(1u << (h->s.sign[i].on - 1));
+#endif
     for (l = 0; l < KL_N; l++) any |= h->wears[l];
     if (!any) return;
     for (l = 0; l < HD_LOOPS; l++) on[l] = (uint8_t)hd_sounds(c, l);
@@ -463,7 +470,7 @@ static void hd_wear(sk_core *c)          /* the sounds with the loops' presets i
         d = h->play[loop].at - (float)q->at;
         if (d < 0.0f && h->s.loop[loop].kind == HL_ONCE) continue;
         d = (d < 0.0f ? d + (float)hd_len(&h->s.loop[loop]) : d) / hd_speed(&h->s.loop[loop]) - (h->s.loop[loop].kind == HL_ONCE ? 100000.0f : 0.0f)
-          + (h->play[loop].off >= 1.0f ? 500000.0f : 0.0f);   /* (one that isn't there at all: only if there is no other, so what plays is what would without it) */
+          + (hd_away_by(h, loop) >= 1.0f ? 500000.0f : 0.0f);   /* (one that isn't there at all: only if there is no other, so what plays is what would without it) */
         l = q->lane; p = q->part;
         if (by[l][p] < 0 || d < ago[l][p]) {
             if (by[l][p] >= 0 && h->s.sign[by[l][p]].on != q->on) under[l][p] = by[l][p], ago2[l][p] = ago[l][p];
@@ -516,17 +523,17 @@ static void hd_wear(sk_core *c)          /* the sounds with the loops' presets i
                     *field(&is, f) = (int16_t)(a + (a < 0.0f ? -0.5f : 0.5f));
                 }
             wears |= (uint8_t)(1u << p);
-            if (h->play[loop].off > 0.0f) {   /* it isn't all there: what is under it comes through */
+            if (hd_away_by(h, loop) > 0.0f) {   /* it isn't all there: what is under it comes through */
                 tn_sound low;
                 tn_copy(&low, heard_bare(c, l), sizeof low);
                 if (under[l][p] >= 0) {
-                    const float off = h->play[h->s.sign[under[l][p]].on - 1].off;
+                    const float off = hd_away_by(h, h->s.sign[under[l][p]].on - 1);
                     hd_sign_on(&h->s.sign[under[l][p]], &low, 0);
                     if (off > 0.0f) hd_partly(&low, heard_bare(c, l), p, 1.0f - off);
                 }
                 for (f = 0; f < F_N; f++) if (h->bent[l] >> f & 1u && hd_part(f) == p && (p != SG_VOICE || voice_of(&low) == voice_of(&is))) *field(&low, f) = *field(&is, f);
                 if (p == SG_PHRASE && h->bent[l] >> F_NAME & 1u) low.add = is.add, low.off = is.off;
-                hd_partly(&is, &low, p, 1.0f - h->play[loop].off);
+                hd_partly(&is, &low, p, 1.0f - hd_away_by(h, loop));
             }
         }
         if (wears & 1u << SG_VOICE && !hd_away(h, l)) c->d[l].lean = 0.0f;
@@ -549,7 +556,7 @@ void hd_named(const sk_core *c, int l, int moved, tn_sound *own)
     tn_copy(own, tn_heard(c, l), sizeof *own);
     for (p = 0; p < SG_N; p++) if (h->wears[l] >> p & 1 && h->by[l][p] >= 0) {
         const hd_sign *q = &h->s.sign[h->by[l][p]];
-        if (h->play[(q->on ? q->on : 1) - 1].off <= 0.5f) hd_sign_on(q, own, h->bent[l]);
+        if (hd_away_by(h, (q->on ? q->on : 1) - 1) <= 0.5f) hd_sign_on(q, own, h->bent[l]);
         else hd_partly(own, heard_bare(c, l), p, 0.0f);
     }
     if (moved) {
@@ -1633,7 +1640,8 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
                 h->skip[i] = (uint8_t)(m > 0.0f && (g == HG_FLOOR || g == HG_STUT || g == HG_BONES ? (float)(step - h->dropped) < 128.0f * m : k_hash(id, (uint32_t)g, 331u) < 0.5f * m));
                 if (!hd_whole(h, l)) {   /* a press is there or it is not: where it begins says so, and from half of AMOUNT on it is */
                     const uint32_t from16 = (uint32_t)(a + pass * all < 0 ? 0 : a + pass * all + 1) / 2u;
-                    h->skip[i] |= (uint8_t)(h->s.nudge[l].less > 50 || !hd_there(h, l, from16, h->s.loop[l].speed > 2 && a + pass * all > 0 ? (uint32_t)(a + pass * all) % (16u * h->s.loop[l].bars) : hd_step_of(&h->s.loop[l], from16)));
+                    const uint32_t at16 = h->s.loop[l].speed > 2 && a + pass * all > 0 ? (uint32_t)(a + pass * all) % (16u * h->s.loop[l].bars) : hd_step_of(&h->s.loop[l], from16);
+                    h->skip[i] |= (uint8_t)(g >= HG_N && hd_kit(h, l) ? hd_skips(&h->s.nudge[l], at16) : h->s.nudge[l].less > 50 || !hd_there(h, l, from16, at16));   /* (who is out in a catch: part of its kit) */
                 }
             }
             if (h->skip[i]) continue;

@@ -23,7 +23,7 @@ const wait = (ms) => page.waitForTimeout(ms), shot = (n) => shots && page.screen
 const up = () => page.waitForFunction(() => window.seen?.st && document.getElementById("start").hidden, null, { timeout: 20000 });
 const go = async (q = "#start") => { await page.waitForFunction((n) => !document.querySelector(n).hidden, q); await page.waitForFunction(() => document.querySelector("#title")?.textContent || document.querySelector("#keys button")); await wait(400); await page.tap(q); await up(); await wait(500); };
 const send = (...m) => page.evaluate((m) => port.postMessage(m), m), kept = (k) => page.evaluate((k) => JSON.parse(localStorage.getItem(k)), k), T = "tenement-pocket", H = "tenement-hands";
-const LP = () => page.evaluate(() => seen.lp ?? seen.st), HEAD = 47, LOOP = 18, rowsIn = (s, i = 0) => s[HEAD + LOOP * i + 6];
+const LP = () => page.evaluate(() => seen.lp ?? seen.st), HEAD = 48, LOOP = 18, rowsIn = (s, i = 0) => s[HEAD + LOOP * i + 6];
 /* a loop of a few rows, in the scene that plays */
 const loop = async (big, v) => { await send(["mark"], ["pg_set", 2, 1]); await wait(200); await send(["pg_touch", 5, 6, big]); for (let k = 0; k < 8; k++) { await send(["pg_move", 5, v + 3 * k]); await wait(60); } await send(["pg_off", 5]); await wait(200); await send(["pg_set", 2, 0]); };
 const sheet = async (t) => { await page.tap("#song"); await wait(300); const b = page.locator(`#sheet button:text-is("${t}")`); await b.scrollIntoViewIfNeeded(); await wait(150); return b; };

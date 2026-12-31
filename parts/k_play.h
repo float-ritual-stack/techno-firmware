@@ -405,7 +405,7 @@ static inline void k_band_tick(k_band *b)
     }
     if (b->tile) {                       /* (as wide as its walls are; it takes the kick's push as the hits do) */
         k_tile_run(b->tile, b->hin, b->hin, tl, tr, K_TICK);
-        for (i = 0; i < K_TICK; i++) { ml[i] += tl[i]; mr[i] += tr[i]; }
+        for (i = 0; i < K_TICK; i++) { ml[i] += b->space.part * tl[i]; mr[i] += b->space.part * tr[i]; }
     }
     b->duck *= 0.9949f;
     b->step += (uint32_t)hit;
