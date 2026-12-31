@@ -741,9 +741,11 @@ static int about_small(const sk_core *c, int p, int v)   /* a dial that says how
 #ifdef TN_ROOMY
 static void led_level(sk_core *c, int l, int v);
 static void led_back(sk_core *c, int l);
+static void led_in(sk_core *c, int l);
 #else
 #define led_level(c, l, v) ((void)0)
 #define led_back(c, l) ((void)0)
+#define led_in(c, l) ((void)0)
 #endif
 static int own_moves(const sk_core *c)   /* what the state lets move by itself, and FROM too */
 {
@@ -1531,6 +1533,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         if (!c->alone) {
             if (c->mute >> a & 1 || !tn_plays(c, a) || tn_ebbs(c, a)) {   /* it was off, or it waits: here it is */
                 c->mute &= (uint8_t)~(1u << a);
+                led_in(c, a);
                 bring(c, a);
             } else
                 c->mute |= (uint8_t)(1u << a);
@@ -1548,6 +1551,11 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
             flaps(c, 9);
         }
         break;
+#ifdef TN_ROOMY
+    case O_TRIM:
+        c->trim[lim(a, 0, KL_N - 1)] = (int8_t)lim(b, TN_TRIM_LO, TN_TRIM_HI);
+        break;
+#endif
     case O_ALL:
         for (lo = i = 0; i < KL_N; i++)
             lo |= c->d[i].rests;
@@ -2093,6 +2101,10 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         if (!c->alone)
             lev *= 1.0f - p_clamp(DUCK[l][0] + DUCK[l][1] * aim[A_PUMP], 0.0f, 0.97f) * b->duck;
         lev *= l ? (1.0f - h[1]) * (1.0f - 0.45f * h[3]) : 1.0f - h[0];
+#ifdef TN_ROOMY
+        if (c->trim[l])                  /* (after LEVEL's own number, c->loud, and what a catch writes down: it is on top of both) */
+            lev *= k_gain((float)c->trim[l]);
+#endif
         n->level = lev;
     }
     c->snap = 0;
