@@ -18,6 +18,7 @@
 #include "sk.h"
 #ifdef TN_ROOMY
 #define K_AHEAD                          /* (a caught loop has the patterns where they were: catch.h) */
+#define K_DRUMS                          /* (METAL's place has drums too: k_drum.h. The FM-1 has no room for another voice) */
 #define K_STEPS                          /* (a hand can draw on a pattern's steps: how hard, how high, which slide. k_phrase.h) */
 #endif
 #include "k_play.h"
@@ -525,6 +526,11 @@ float tn_turned(const sk_core *c);       /* how far to its other state it is: -1
 int tn_plays(const sk_core *c, int l);   /* it is in, or on its way in; what a hand put out counts as in */
 
 int tn_presets(const sk_core *c, int engine, uint8_t *list);   /* all of a voice's, in their order; list holds TN_MANY */
+#ifdef K_DRUMS
+int tn_kind(int engine);                                      /* the voice whose presets those are: a drum's are in METAL's list, right behind the pipes */
+#else
+#define tn_kind(engine) (engine)
+#endif
 int tn_preset_is(const sk_core *c, const tn_sound *s);         /* the one it is now, or -1: bent by hand */
 int tn_field(const tn_sound *s, int f);
 void tn_ends(const tn_sound *s, int f, int *lo, int *hi);   /* the least and the most it can be */

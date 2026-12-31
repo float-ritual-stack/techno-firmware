@@ -428,6 +428,10 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
     }
     snprintf(what, sizeof what, "every voice has four presets or more, and all of them sound (the quietest peaks at %.3f)", (double)least);
     check(ok, what);
+#ifdef K_DRUMS
+    for (n = tn_presets(&c, KV_METAL, list), i = 0, s = 0; s < n; s++) i += list[s] < 200 && K_CUT[list[s]].voice == KV_DRUM;
+    check(i >= 4 && K_CUT[list[0]].voice == KV_METAL && tn_presets(&c, KV_DRUM, list) == n, "the drums are in METAL's list, behind the pipes, and from a drum it is the same list");
+#endif
 
     fresh();
     tn_do(&c, O_EVENT, EV_PER, 0);

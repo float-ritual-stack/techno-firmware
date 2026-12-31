@@ -1,5 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
-/* parts/k_drum.h - DRUM: a skin with wires under it. A DRAFT, there only with K_DRUMS: nobody has heard it but in clips.
+/* parts/k_drum.h - DRUM: a skin with wires under it. Only where K_DRUMS is, TENEMENT's phone pages: the FM-1 has no room for it.
+ * lf1m on the clips, the same day: the clap "a bit meh", "the rest are pretty good". So the clap waits (K_CLAP, k_cuts.h).
  *
  * lf1m, 2026-12-31, of METAL: "brain keeps thinking like snare / congo / toms / percs --- what helps hold the beat", and "just too easy to get a
  * sound that ends up ... not being a sound". So each dial goes only as far as it is still a drum:
@@ -44,11 +45,11 @@ static void kv_drum_strike(void *st, const float *v, const k_env *e, const k_hit
     d->s = 1.4f * skin * d->e;
     d->sd = k_fall60(30.0f + 0.55f * len);
     d->slap = 1.3f * skin * (0.5f + 0.5f * h->vel);
-    p_svf_set(&d->k, tone, 0.8f);
+    p_svf_set(&d->k, tone, v[KN_HANDS] > 1.5f ? 0.55f : 0.8f);   /* (hands: wider, and what comes after them is the room they are in) */
     d->wl = 4.2f * wires * p_sqrt(1500.0f / tone);
     d->hands = (uint8_t)p_clamp(v[KN_HANDS], 1.0f, 4.0f);
     d->w = 1.0f;
-    d->w1 = k_fall60(45.0f + 0.65f * len);
+    d->w1 = k_fall60(45.0f + (v[KN_HANDS] > 1.5f ? 1.95f : 0.65f) * len);
     d->wb = k_fall60(26.0f);
     d->wd = d->hands > 1u ? d->wb : d->w1;
     d->wait = (uint32_t)(P_SR * (0.0095f + 0.003f * k_hash(h->n, 7u, 41u)));
@@ -73,7 +74,7 @@ static int kv_drum_run(void *st, const float *v, const k_env *e, float *l, float
         const float nz = p_noise(&d->nz);
         if (d->hands > 1u && !d->wait--) {   /* the next hand */
             d->hands--;
-            d->w = 1.0f;
+            d->w = d->hands > 1u ? 1.0f : 0.8f;
             d->wd = d->hands > 1u ? d->wb : d->w1;
             d->wait = (uint32_t)(0.0112f * P_SR);
         }

@@ -619,9 +619,6 @@ void tn_ends(const tn_sound *s, int f, int *lo, int *hi)
     static const int16_t HI[F_N - K_PROPS] = { 2000, 2000, 6000, 100, TN_RATES - 1, 100, SH_N - 1, TO_N - 1, 100, 31, 32, 100, 100, 100, TN_NAMES - 1, 6, TN_HABITS - 1, 100, 100 };
     static const int16_t SHAPE[KL_N][3] = { { 400, 500, 1500 }, { 1000, 500, 2500 }, { 150, 200, 800 }, { 500, 800, 3000 }, { 500, 800, 3000 }, { 2000, 2000, 4000 } };
     int l = K_CUT[s->cut].lane < KL_N ? K_CUT[s->cut].lane : s->v[KQ_APART] ? KL_AIR : KL_VOICE;          /* (an envelope is as long as its sound is: past the next hit, a longer one is the same one) */
-#ifdef K_DRUMS
-    if (voice_of(s) == KV_DRUM) l = KL_METAL;
-#endif
     if (f == F_ATTACK || f == F_HOLD || f == F_FADE)
         l = tn_field(s, f) > SHAPE[l][f - F_ATTACK] ? KL_AIR : l;   /* a preset that is longer */
     *lo = f < K_PROPS ? tn_prop(s, f)->lo : f == F_ECHO || f == F_ROOM ? -100 : 0;
@@ -707,17 +704,26 @@ static int same_v(const int16_t *a, const int16_t *b)
             return 0;
     return 1;
 }
+#ifdef K_DRUMS
+int tn_kind(int engine) { return engine == KV_DRUM ? KV_METAL : engine; }
+#endif
 int tn_presets(const sk_core *c, int engine, uint8_t *list)
 {
     int i, n = 0;
+    engine = tn_kind(engine);
     for (i = 0; i < K_CUTS; i++)
         if (K_CUT[i].voice == engine)
             list[n++] = (uint8_t)i;
     for (i = 0; i < TN_BENDS; i++)
         if (K_CUT[TN_BEND[i].o.cut].voice == engine)
             list[n++] = (uint8_t)(200 + i);
+#ifdef K_DRUMS
+    for (i = 0; i < K_CUTS; i++)
+        if (K_CUT[i].voice != engine && tn_kind(K_CUT[i].voice) == engine)
+            list[n++] = (uint8_t)i;
+#endif
     for (i = 0; i < c->owns; i++)
-        if (K_CUT[c->own[i].cut].voice == engine)
+        if (tn_kind(K_CUT[c->own[i].cut].voice) == engine)
             list[n++] = (uint8_t)(100 + i);
     return n;
 }

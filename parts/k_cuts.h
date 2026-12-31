@@ -9,7 +9,7 @@
 #include "k_air.h"
 #include "k_smear.h"
 #include "k_throat.h"
-#ifdef K_DRUMS                           /* a draft (k_drum.h): not in any toy yet. The voice and its cuts come last, so without it all is as it was */
+#ifdef K_DRUMS                           /* TENEMENT's phone pages (core.h there). The voice and its cuts come last, so without it all is as it was */
 #include "k_drum.h"
 #endif
 
@@ -271,12 +271,14 @@ static const k_cut K_CUT[] = {
     { "TANNOY", "DEPARTURES", KV_THROAT, KL_N, LK_BLOCKS, STATION_, -176, { 12, 420, 1050, 50, 100, 50, 25, 0 } },
     { "PLATFORM HUM", "DEPARTURES", KV_THROAT, KL_N, LK_STRING, STATION_, -250, { 24, 1600, 620, 14, 92, 420, 12, 70 } },
 #ifdef K_DRUMS
-    /* METAL's drums, to be heard first (studies/drums). As loud as LOCKER is, to an ear */
-    { "KNOCK", "DRUMS", KV_DRUM, KL_N, LK_PIPE, SWEAT_, -221, { 28, 30, 110, 80, 12, 900, 60, 1 } },
-    { "LOW TOM", "DRUMS", KV_DRUM, KL_N, LK_PIPE, SWEAT_, -160, { 13, 45, 300, 35, 8, 650, 60, 1 } },
-    { "OLD SKIN", "DRUMS", KV_DRUM, KL_N, LK_PIPE, SWEAT_, -236, { 25, 16, 190, 75, 6, 1200, 30, 1 } },
-    { "DULL SNARE", "DRUMS", KV_DRUM, KL_N, LK_PIPE, SWEAT_, -168, { 21, 35, 190, 45, 60, 1250, 45, 1 } },
-    { "DIRTY CLAP", "DRUMS", KV_DRUM, KL_N, LK_PIPE, SWEAT_, -193, { 18, 20, 180, 20, 100, 1100, 60, 4 } },
+    /* METAL's drums (studies/drums). As loud as LOCKER is, to an ear. Last, and new ones behind them: kept loops know a cut by its number */
+    { "KNOCK", "DRUMS", KV_DRUM, KL_METAL, LK_PIPE, SWEAT_, -221, { 28, 30, 110, 80, 12, 900, 60, 1 } },
+    { "LOW TOM", "DRUMS", KV_DRUM, KL_METAL, LK_PIPE, SWEAT_, -160, { 13, 45, 300, 35, 8, 650, 60, 1 } },
+    { "OLD SKIN", "DRUMS", KV_DRUM, KL_METAL, LK_PIPE, SWEAT_, -236, { 25, 16, 190, 75, 6, 1200, 30, 1 } },
+    { "DULL SNARE", "DRUMS", KV_DRUM, KL_METAL, LK_PIPE, SWEAT_, -168, { 21, 35, 190, 45, 60, 1250, 45, 1 } },
+#ifdef K_CLAP                            /* lf1m, 2026-12-31: "a bit meh". Not in any toy until it is better */
+    { "DIRTY CLAP", "DRUMS", KV_DRUM, KL_METAL, LK_PIPE, SWEAT_, -180, { 18, 20, 180, 20, 100, 1100, 60, 4 } },
+#endif
 #endif
 };
 #define K_CUTS ((int)(sizeof K_CUT / sizeof K_CUT[0]))
