@@ -173,6 +173,20 @@ await page.tap("#secs button:nth-child(1)"); await wait(200);
 await mode(3); check(await where() === "Open", "Performance");
 const LP = () => page.evaluate(() => seen.lp), R = () => page.evaluate(() => seen.rows), loopOf = (s, k, i = s[5]) => s[47 + 18 * i + k], hasRow = (r, lane, f) => r.find((q) => q.lane === lane && (f === undefined || q.f === f)), way = (r) => r?.line?.filter((v) => Math.abs(v) > 2).length ?? 0;
 const goes = async (k, n = 85) => { const v = []; for (let i = 0; i < n; i++) { v.push((await S())[k]); await wait(110); } return Math.max(...v) - Math.min(...v); }, chip = page.locator("#loops");
+{ // lf1m, 2026-12-31: "envelope line can still end up looking funny". A loop with Attack in it opens the envelope of a sound that has none, on every sound: then its dials stand where their numbers say, and the line has a shape
+  const pose = () => page.evaluate(() => ({ idle: document.getElementById("figure").dataset.dot.endsWith(",1"), dials: [...document.querySelectorAll("#panel .dial")].slice(0, 4).map((d) => [d.querySelector("b").textContent, +d.style.getPropertyValue("--at")]) })), was = (await S())[2];
+  await mode(2); await page.tap("#secs button:nth-child(2)"); await wait(200);
+  for (let l = 0; l < 6; l++) {
+    if ((await S())[2] !== l) await page.tap(`#lanes button:nth-child(${l + 1})`); await page.evaluate(() => port.postMessage([["ph_do", 6, 0, 0]])); await wait(250);
+    const before = await pose(); await page.tap("#loopline .rec"); await wait(150); await drag("#panel .dial:nth-child(1)", [.1, .5], [.6, .5], 20); await wait(150);
+    const a = await S(), z = await pose(), left = parseFloat(z.dials[3][0]); await page.tap("#loopline .rec"); await wait(150); if (l === 0) await shot("5-envelope-woken");
+    check(before.idle && a[FIELD + 33] === 100 && !z.idle && left < 100 && Math.abs(z.dials[3][1] - left) < 2, `sound ${l + 1}: Attack in a loop opens the envelope, and Left stands where it says (${z.dials[3]}, line ${z.idle ? "flat" : "shaped"})`);
+    await page.tap("#which"); await wait(500); await page.tap("#lundo"); await wait(300); await page.tap("#shut"); await wait(300);
+  }
+  await page.tap("#secs button:nth-child(3)"); await wait(200); await page.evaluate(() => port.postMessage([["ph_do", 6, 0, 0]])); await wait(200); await page.tap("#loopline .rec"); await wait(150); await drag("#panel .dial:nth-child(1)", [.1, .5], [.5, .5], 20); await wait(150); const z = await pose(); await page.tap("#loopline .rec"); await wait(150);
+  check(!z.idle && Math.abs(z.dials[1][1] - parseFloat(z.dials[1][0])) < 2, `Rate in a loop: Depth stands where it says (${z.dials[1]})`); await page.tap("#which"); await wait(500); await page.tap("#lundo"); await wait(300); await page.tap("#shut"); await wait(300);
+  if ((await S())[2] !== was) await page.tap(`#lanes button:nth-child(${was + 1})`); await page.tap("#secs button:nth-child(1)"); await wait(200); await mode(3);
+}
 { // one loop, layer over layer: both pads, one after the other, then a key
   check(await page.locator("#per .slots button").count() === 8 && !(await chip.isVisible()), "eight empty loops in Performance, and no button for them at the top");
   await page.tap("#loopline .rec"); await wait(250); const over = await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect(); return y("#loopline").bottom <= y("#pads").top && y("#per .slots").bottom <= y("#pads").top; });
@@ -193,20 +207,6 @@ const goes = async (k, n = 85) => { const v = []; for (let i = 0; i < n; i++) { 
   await page.tap("#loopline .rec"); await wait(200); await page.tap("#which"); await wait(700); check(await page.isVisible("#roll") && !(await page.evaluate(() => { const b = document.querySelector("#fm"); return getComputedStyle(b).visibility !== "hidden"; })), "the open loop, with nothing over it"); await shot("5-open");
   const n = (await R()).length; await page.locator("#rows .ribbon button").last().scrollIntoViewIfNeeded(); await page.locator('#rows .ribbon button:text-is("\u00d7")').last().tap(); await wait(400); check((await R()).length === n - 1, "a tap on its cross: a row is gone"); await page.tap("#lundo"); await wait(400); check((await R()).length === n, "Undo: it is back"); await page.tap("#shut"); await wait(300); await mode(3);
 }
-{ // lf1m, 2026-12-31: "envelope line can still end up looking funny". A loop with Attack in it opens the envelope of a sound that has none, on every sound: then its dials stand where their numbers say, and the line has a shape
-  const pose = () => page.evaluate(() => ({ idle: document.getElementById("figure").dataset.dot.endsWith(",1"), dials: [...document.querySelectorAll("#panel .dial")].slice(0, 4).map((d) => [d.querySelector("b").textContent, +d.style.getPropertyValue("--at")]) })), was = (await S())[2];
-  await mode(2); await page.tap("#secs button:nth-child(2)"); await wait(200);
-  for (let l = 0; l < 6; l++) {
-    if ((await S())[2] !== l) await page.tap(`#lanes button:nth-child(${l + 1})`); await page.evaluate(() => port.postMessage([["ph_do", 6, 0, 0]])); await wait(250);
-    const before = await pose(); await page.tap("#loopline .rec"); await wait(150); await drag("#panel .dial:nth-child(1)", [.1, .5], [.6, .5], 20); await wait(150);
-    const a = await S(), z = await pose(), left = parseFloat(z.dials[3][0]); await page.tap("#loopline .rec"); await wait(150); if (l === 0) await shot("5-envelope-woken");
-    check(before.idle && a[FIELD + 33] === 100 && !z.idle && left < 100 && Math.abs(z.dials[3][1] - left) < 2, `sound ${l + 1}: Attack in a loop opens the envelope, and Left stands where it says (${z.dials[3]}, line ${z.idle ? "flat" : "shaped"})`);
-    await page.tap("#which"); await wait(500); await page.tap("#lundo"); await wait(300); await page.tap("#shut"); await wait(300);
-  }
-  await page.tap("#secs button:nth-child(3)"); await wait(200); await page.evaluate(() => port.postMessage([["ph_do", 6, 0, 0]])); await wait(200); await page.tap("#loopline .rec"); await wait(150); await drag("#panel .dial:nth-child(1)", [.1, .5], [.5, .5], 20); await wait(150); const z = await pose(); await page.tap("#loopline .rec"); await wait(150);
-  check(!z.idle && Math.abs(z.dials[1][1] - parseFloat(z.dials[1][0])) < 2, `Rate in a loop: Depth stands where it says (${z.dials[1]})`); await page.tap("#which"); await wait(500); await page.tap("#lundo"); await wait(300); await page.tap("#shut"); await wait(300);
-  if ((await S())[2] !== was) await page.tap(`#lanes button:nth-child(${was + 1})`); await page.tap("#secs button:nth-child(1)"); await wait(200); await mode(3);
-}
 { const two = [await at("#keys button:nth-child(1)", .5, .5, 0), await at("#keys button:nth-child(4)", .5, .5, 1)]; await touch("touchStart", [two[0]]); await wait(80); await touch("touchStart", two); await wait(200); const a = await LP(); await shot("6-two-held"); await touch("touchEnd", [two[1]]); await wait(200); const b = await LP(); await touch("touchEnd", []); await wait(200); const c = await LP(); check(a[15] === 9 && (b[15] === 1 || b[15] === 8) && c[15] === 0, `two keys held at once, let go one by one (${a[15]}, ${b[15]}, ${c[15]})`); }
 { await touch("touchStart", [await at("#keys button:nth-child(3)")]); await wait(200); const a = await LP(); await touch("touchCancel", []); await wait(300); check(a[15] === 4 && (await LP())[15] === 0, "a finger the phone takes away: its key is let go"); }
 { await page.evaluate(() => port.postMessage([["pg_key", 2, 1]])); await wait(1500); check((await LP())[15] === 0, "a key held by no finger lets go by itself"); }
@@ -214,7 +214,8 @@ const goes = async (k, n = 85) => { const v = []; for (let i = 0; i < n; i++) { 
 { // the loops go on in the other modes, and the button at the top makes them wait
   for (const m of [0, 1, 2]) { await mode(m); await wait(300); const far = await goes(20); check(await chip.isVisible() && await chip.textContent() === "Loops on" && far > 15, `mode ${m}: the loop goes on (by ${Math.round(far)})`); await shot(`6-loops-in-${m}`); }
   await mode(1); await drag(".band:nth-of-type(4)", [.6, .5], [.4, .5]); await wait(300); check(loopOf(await LP(), 9, 0) === 1 && hasRow(await R(), 6, 2), "a hand on a dial that goes round: its loop stays");
-  await page.tap("#loops"); await wait(2500); const still = await goes(20); check(await chip.textContent() === "Loops wait" && still < 1, `the button: they wait (${still.toFixed(1)})`); await shot("6-loops-wait");
+  await mode(2); await page.tap("#loops"); await wait(2500); const still = await goes(20);   // (in Noodle: Coffee table's own small loops may pass over the same dial)
+  check(await chip.textContent() === "Loops wait" && still < 1, `the button: they wait (${still.toFixed(1)})`); await shot("6-loops-wait");
   await page.tap("#loops"); await wait(400); check(await goes(20) > 10, "and again: they go on"); await mode(3); }
 { // the loop as a nudge, and the dots home
   await page.tap("#which"); await wait(400); await page.tap(".steps .cells button:nth-child(2)"); await drag(".steps .cells", [.55, .5], [.72, .5]); await wait(300); const cells = await page.locator(".steps .cells button").count(), swept = 1 + Math.floor(.72 * cells) - Math.floor(.55 * cells), out = () => page.locator(".steps .cells .out").count(); check(await out() === 1 + swept, `steps skipped by a tap and a sweep (${await out()} of ${cells})`); await shot("6-steps"); await page.tap(".steps .x"); await wait(200); check(!(await out()), "the cross: all play");
