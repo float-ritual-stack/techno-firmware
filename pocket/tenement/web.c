@@ -144,7 +144,8 @@ static const char *text_of(int kind, int a, int b)
     case 19: s = b ? board_says(t, a) : board_name(a); break;   /* a row of the station's board */
     case 12: s = a == F_LOOP ? "LENGTH" : a == F_TURN ? "STARTS ON" : a == F_TRIM ? "THIN OUT" : label(D_FIELD + a); break;   /* (the FM-1's START, LOOP and THIN, as a step sequencer says them. And here a loop is what a hand records) */
     case 13: field_says(t, a, dial(D_FIELD + a)); break;
-    case 14: s = a == F_LOOP ? "HOW MANY STEPS BEFORE IT GOES ROUND" : a == F_TURN ? "THE STEP IT PLAYS FIRST" : says(D_FIELD + a); break;
+    case 14: s = a == F_LOOP ? "HOW MANY STEPS BEFORE IT GOES ROUND" : a == F_TURN ? "THE STEP IT PLAYS FIRST" : needs(D_FIELD + a) ? needs(D_FIELD + a) : says(D_FIELD + a); break;
+    case 26: s = needs(D_FIELD + a); break;   /* what it waits for, if it does */
     case 15: s = preset_name(t, SECTION[a]); break;
     case 17: s = voice_name(t, a); break;
     case 21: s = b ? TN_REACT[a].say : TN_REACT[a].name; break;   /* (a: scene) */

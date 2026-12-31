@@ -539,6 +539,28 @@ void tn_ends(const tn_sound *s, int f, int *lo, int *hi)
     }
 }
 
+void tn_ends_of(const sk_core *c, int l, const tn_sound *s, int f, int *lo, int *hi)
+{
+    tn_ends(s, f, lo, hi);
+    if (f <= F_FADE && c->past[l].cut == s->cut && c->past[l].has >> f & 1u) {
+        const int v = c->past[l].v[f];
+        *lo = v < *lo ? v : *lo;
+        *hi = v > *hi ? v : *hi;
+    }
+}
+static void past_ends(sk_core *c, int l, const tn_sound *s, int f, int was)   /* s has just been turned: was where it stood past the ends the dial has now? */
+{
+    int lo, hi;
+    tn_ends_of(c, l, s, f, &lo, &hi);
+    if (f > F_FADE || (was >= lo && was <= hi))
+        return;
+    if (c->past[l].cut != s->cut)
+        c->past[l].has = 0;
+    c->past[l].cut = s->cut;
+    c->past[l].has |= (uint16_t)(1u << f);
+    c->past[l].v[f] = (int16_t)was;
+}
+
 /* every generator has at least four to flip through: the kit's cuts are one or two for some of them. Each is
  * { the cut it bends, the voice's eight props in their order (parts/k_cuts.h) } */
 const tn_bend TN_BEND[TN_BENDS] = {
@@ -1368,9 +1390,9 @@ static void land(sk_core *c, int name)   /* a take, now */
     flaps(c, 9);
 }
 
-/* a hand on a dial of something that is off turns it on: a dial that waits for another one is a dial that does nothing.
- * The voice's own: { voice, the dial, the one it waits for, 1 if that is too far up and 0 if too far down, from where on, where it is put } */
-static const int16_t WAITS[][6] = {
+/* a dial that needs another one to be heard. It says so (tn_waits) and leaves that one alone: a hand moves the dial it is on, and no other.
+ * lf1m, 2026-12-31: "i touch attack, and put it back to 0 --- to me, the settings in both the screenshots are the same" */
+const tn_wait TN_WAIT[TN_WAITS] = {
     { KV_GRAIN, KG_AT, KG_BODY, 0, 90, 130 },         /* where the body is: there is none */
     { KV_PING, KP_RATIO, KP_METAL, 0, 40, 80 },       /* which bell: it is no bell */
     { KV_RUMBLE, KU_WIDTH, KU_FROM, 1, 40, 10 },      /* the noise's width: there is no noise */
@@ -1378,14 +1400,25 @@ static const int16_t WAITS[][6] = {
     { KV_HUM, KH_SWELL, KH_LENGTH, 1, 70, 50 }, { KV_HUM, KH_FADE, KH_LENGTH, 1, 70, 50 },
     { KV_STRINGS, KS_SWELL, KS_LENGTH, 1, 70, 50 }, { KV_STRINGS, KS_FADE, KS_LENGTH, 1, 70, 50 },
     { KV_WALL, KW_SOFT, KW_LENGTH, 1, 70, 50 }, { KV_WALL, KW_SOFT, KW_SPECKS, 1, 70, 40 },   /* (a hiss swells, a crack does not) */
+    { -1, F_HOLD, F_FLOOR, 1, 99, 0 }, { -1, F_FADE, F_FLOOR, 1, 99, 0 },   /* nothing to fall to */
+    { -1, F_RATE, F_DEPTH, 0, 1, 70 }, { -1, F_SHAPE, F_DEPTH, 0, 1, 70 }, { -1, F_TO, F_DEPTH, 0, 1, 70 },
 };
-static void wake(tn_sound *s, int f, int to)
+const tn_wait *tn_waits(const tn_sound *s, int f)
+{
+    int i;
+    for (i = 0; i < TN_WAITS; i++) {
+        const tn_wait *w = &TN_WAIT[i];
+        if (f == w->f && (w->voice < 0 || w->voice == voice_of(s)) && (w->less ? tn_field(s, w->on) > w->at : tn_field(s, w->on) < w->at)) return w;
+    }
+    return 0;
+}
+static void wake(tn_sound *s, int f, int to)   /* the old way (HS_OLD, and layers recorded then): a hand on a dial of something that is off turns it on */
 {
     uint32_t i;
-    for (i = 0; i < sizeof WAITS / sizeof WAITS[0]; i++) {
-        const int16_t *w = WAITS[i];
-        if (voice_of(s) == w[0] && f == w[1] && (w[3] ? s->v[w[2]] > w[4] : s->v[w[2]] < w[4]))
-            s->v[w[2]] = w[5];
+    for (i = 0; i < TN_WAITS; i++) {
+        const tn_wait *w = &TN_WAIT[i];
+        if (voice_of(s) == w->voice && f == w->f && (w->less ? s->v[w->on] > w->at : s->v[w->on] < w->at))
+            s->v[w->on] = w->to;
     }
     if (f >= F_ATTACK && f <= F_FADE && s->env.floor == 100) {
         if (!tn_env_is(s)) {             /* AS MADE: nothing in it yet, so room for the one that is turned to be heard in */
@@ -1448,7 +1481,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
 {
     int i, lo, hi, same = 0;
     if (what == O_FIELD && a >= 0 && a < F_N && !hd_writes(c)) {   /* a dial put where it is: nobody did a thing */
-        tn_ends(s, a, &lo, &hi);
+        tn_ends_of(c, c->picked, s, a, &lo, &hi);
         same = lim(b, lo, hi) == tn_field(s, a);
     }
     if (what == O_DIAL && a >= 0 && a < P_ALL)
@@ -1500,7 +1533,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         if (a < 0 || a >= F_N)
             break;
         enter(c, EV_TURN);
-        tn_ends(s, a, &lo, &hi);
+        tn_ends_of(c, c->picked, s, a, &lo, &hi);
         b = lim(b, lo, hi);
         if (hd_writes(c) && a != F_STUCK && (!hd_choice(s, a) || hd_find(c, c->hands.s.cur, c->picked, a) >= 0)) {   /* (a choice stays where it is put, unless this loop has it already) */
             hd_stamp(c, c->picked, a, (float)b);
@@ -1510,7 +1543,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
             break;
         if (hd_choice(s, a))
             hd_note(&c->hands, c->picked, a, voice_of(s), (float)tn_field(s, a), (float)b);
-        wake(s, a, b);
+        if (c->hands.old) wake(s, a, b);
         if (a == F_TO) {
             i = to_prop(voice_of(s), b);
             b = i < 0 ? TO_LEVEL : to_of(voice_of(s), i);
@@ -1522,7 +1555,10 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         }
         if (a >= F_NEAR && a <= F_STUCK)
             flaps(c, a == F_NAME ? 9 : 0);
+        i = tn_field(s, a);
         *field(s, a) = (int16_t)b;
+        if (!c->hands.old)
+            past_ends(c, c->picked, s, a, i);
         if (a >= F_RATE && a <= F_TO)
             flood_in(c, c->picked, 2.0f);
         break;
@@ -2084,6 +2120,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         n->env.hold = (float)s->env.hold;
         n->env.fade = (float)s->env.fade * p_exp2(1.5f * melt);
         n->env.floor = 0.01f * (float)s->env.floor;
+        n->env.dip = (uint8_t)(c->hands.old || s->env.attack < 1 || s->env.floor <= 25 ? 0 : (s->env.floor - 25) * 100 / 75);   /* (none for the presets: 25 and under) */
         if (l == mine) {
             for (i = F_ATTACK; i < F_N; i++)
                 c->live[i] = (float)tn_field(s, i);

@@ -88,7 +88,7 @@ the whole blow was held back, and the pipe lost its body with its spit; now only
 
 **Every knob is heard, with all the rest playing.** (2026-12-29, after lf1m: "been a few times have been trying to adjust a sound but nothing seems to
 be changing until i solo it".) Each knob was turned in fifths of its way with all six sounds on, and what moved was listened for during the turn and
-twelve bars after. Dials have no flat ends (`ENDS`, `FAR` in `core.c`); an envelope longer than its sound lengthens the sound (`wake`); THIN fades a hit
+twelve bars after. Dials have no flat ends (`ENDS`, `FAR` in `core.c`); an envelope longer than its sound lengthens the sound; THIN fades a hit
 out before it takes it; ECHO is how much goes into the echo as well as how often it comes round. In GENERATIVE the sound a hand was last on holds still,
 lean and all, and the weather takes others out first. Still hard to hear: most of the drowned low's dials (RUMBLE), under the kick, and ECHO in DOOR SHUT.
 
@@ -104,7 +104,7 @@ SWEATBOX has its bears, and there SELECT walks the pages as it does elsewhere.
 been lately, its dot where it is now; the dial itself stays where it was set.
 
 **Only a hand writes the take.** (lf1m's pick, 2026-12-29, after "some of the sounds are not behaving quite as they used to even when nothing is being
-automated".) A hand writes the one dial it moved (and one that dial cannot be heard without: `WAITS`), from where it was heard. What moves by itself, the
+automated".) A hand writes the one dial it moved, from where it was heard. What moves by itself, the
 lean, the big dials' sway, the loops, the LFO, is worked out on top in `hear`, and adds exactly nothing when it is not there. So:
 - leaving GENERATIVE stops the lean where it is and stores nothing; UNDO takes it away, big dials too; KEEP keeps what is heard. A reload gives the take as written.
 - a sound that leans to a relative of another kind keeps its own pipe, chord or wave (`between`): only what can go there gradually does.
@@ -117,8 +117,12 @@ lean, the big dials' sway, the loops, the LFO, is worked out on top in `hear`, a
 
 `tests/take_test.c` holds to this. A new thing that moves the sounds gets its line there: with it off, nothing changes.
 
-**No dial waits for another.** Turning an envelope's ATTACK, HOLD or DECAY opens it (SUSTAIN to 0), an LFO's RATE, SHAPE or MOVES gives it a depth, and
-a few of a voice's own do the same for the one they need (`WAITS` in `core.c`). `FAR` there says which dials reach further than the kit's. An LFO can
+**One hand, one dial.** (2026-12-31, lf1m: "i touch attack, and put it back to 0 [...] the settings in both the screenshots are the same - so that
+curve should look the same".) A dial moves itself and no other, and put back where it was, everything is as it was. The envelope is the usual one: up over
+ATTACK, full over HOLD, down over DECAY to SUSTAIN. ATTACK is heard at any SUSTAIN: a hit goes down first by as much as SUSTAIN is over 25 (`dip` in
+`parts/k_play.h`). A dial that does nothing as things are is dim and says which one it needs (`TN_WAIT` in `core.c`): HOLD and DECAY want less SUSTAIN,
+RATE, SHAPE and MOVES more DEPTH. A dial that a preset has set past its ends can go back there (`tn_ends_of`). Before that a hand on one of these moved
+the other as well (`wake`, from PR 45); a session or a loop from then is still played so (`HS_OLD`). `FAR` there says which dials reach further than the kit's. An LFO can
 move any dial its sound has on EDIT, or its LEVEL. Some dials are read only as a hit begins (the kick's TOP, DROP and HOLD; `STRUCK` in `core.c`), and some
 sounds are over before an LFO gets anywhere: there it has a place for each hit, on the clock while three hits or more fit in a round, else counting hits. What the envelope shapes is how loud each hit is, over its own length.
 
