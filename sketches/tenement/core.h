@@ -379,6 +379,8 @@ struct sk_core {
     float own_len[KL_N], own_push[KL_N]; /* octaves this hit is longer, and pushed harder, than its sound is */
     float dust_was;                      /* how much there is of the loudest DUST written with that cut (no_louder) */
     int32_t dust_of;
+    float weight_is;                     /* what a thinned RUMBLE is given back (weight), and the dials it was worked out for */
+    uint32_t weight_of;
     tn_stray stray[KL_N];
     uint32_t stray_bar;
     tn_turn turn;                        /* TWO MINDS */

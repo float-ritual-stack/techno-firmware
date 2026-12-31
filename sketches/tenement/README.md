@@ -145,6 +145,8 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | `trim` in `core.c` | on the phone's pages: a volume for each place (DUST, not the BRUSH in it), -12 to +3 dB. It stays when the sound there changes, no loop or drift moves it, and at 0 the sound is what it was to the bit. The FM-1 has neither the knob nor the bytes in it |
 | `comes_in` in `jobs.h` | on the phone's pages: a sound that comes in by itself, or by CHANGE NOW, louder than the one it replaces is held down most of the way (12 dB at most), for as long as it stands there. Never up; never the kick or DROWNED. The preset, LEVEL and that place's volume are left alone, and one a hand picks is as written. `TN_COMES` at 1 is the way it was |
 | `tests/spot_test.c` | that volume, what comes in held down, and a hand over a catch: what a hand turns, swaps or calls back goes into the catch, one outage at a time |
+| `weight` in `core.c` | a RUMBLE (DROWNED and its kin) that a hand has thinned keeps its weight: what FROM, a short LENGTH or an envelope takes from its power is worked out and mostly given back, 15 dB at most. No dial moves, and every preset as written is untouched. What an LFO, a pattern or LEVEL takes is left as it is |
+| `tests/low_test.c` | that: DROWNED alone, thinned each way, against itself as written |
 | `tests/catch_test.c` | a caught loop against what was heard: every dial, who is in or out, the presses, how loud, and when |
 | `scenes.h` | the 36 takes, by the kit's names for its cuts and phrases |
 | `app.c` | the FM-1: its first comment lists every knob and key |
