@@ -8,7 +8,7 @@
 #define LOOPS_CORE core
 #define LOOPS_BACK (void)0
 #define LOOPS_KEPT (void)0
-static const char *words_at(int i), *row_says(int preset, int i);
+static const char *words_at(int i), *row_says(int preset, int i), *sound_says(const tn_sound *s, int lane, int what, int f, int v), *sound_is(int part, const tn_sound *s);
 #include "loops.h"                       /* the looper for the hands (sketches/tenement/hands.h): pg_* */
 
 #define ABOUT (60 + F_N)                 /* numbers about all of it (the last of them: the fields as they are heard), */
@@ -90,10 +90,11 @@ PH_EXPORT int ph_role(int engine, int to) { return tn_role(engine, to); }   /* t
 PH_EXPORT int ph_dial_end(int p, int hi) { return hi ? SK_PAR[p].hi : SK_PAR[p].lo; }
 
 /* how many steps of a sound come round, with that LENGTH (0: as many as were written) */
+static int seen_lane = -1;               /* whose sound is asked about, when it isn't the one in hand (sound_says) */
 static int steps_in(const tn_sound *s, int loop)
 {
     const k_phrase *q = &K_PHRASE[s->phrase];
-    return loop > 0 && loop < 33 ? loop : core.picked == KL_LOW && k_is_name(q) ? 16 : k_length(q);
+    return loop > 0 && loop < 33 ? loop : (seen_lane < 0 ? core.picked : seen_lane) == KL_LOW && k_is_name(q) ? 16 : k_length(q);
 }
 /* a dial of the sound in hand, at v: its pattern's in steps, as its grid shows them */
 static void field_says(char *t, int f, int v)
@@ -169,13 +170,7 @@ static const char *text_of(int kind, int a, int b)
     case 21: s = b ? TN_REACT[a].say : TN_REACT[a].name; break;   /* (a: scene) */
     case 16: put_value(t, a, b); break;  /* a dial of all of it, at b */
     case 23: s = loop_layer(a); break;   /* what a layer of a loop moves */
-    case 20: {                           /* what a preset in a loop is called */
-        tn_sound own;
-        a = within(a, 0, HD_SIGNS - 1);
-        hd_sign_is(&core, a, &own);
-        s = core.hands.s.sign[a].part > SG_PHRASE ? "" : preset_of(t, SECTION[core.hands.s.sign[a].part], &own);   /* (the rest of a sound, caught, has no name) */
-        break;
-    }
+    case 20: s = sign_says(within(a, 0, HD_SIGNS - 1)); break;   /* what a preset in a loop is called */
     case 22: put_unit(t, tn_turn_stays(a), 0, "BARS"); break;   /* how long TWO MINDS stays, with LINGER at a */
     case 25: field_says(t, a, b); break;   /* a dial of the sound in hand, at b */
     default: break;
@@ -192,6 +187,15 @@ static const char *words_at(int i)       /* loops.h's pg_words: the names of its
 }
 
 static const char *row_says(int preset, int i) { return ph_text(preset ? 20 : 23, i, 0); }   /* and what a row of a loop is called */
+static const char *sound_says(const tn_sound *s, int lane, int what, int f, int v)   /* a dial of any sound: its name, or its value at v */
+{
+    const char *t;
+    seen = s; seen_lane = lane;
+    t = text_of(what ? 25 : 12, f, v);
+    seen = 0; seen_lane = -1;
+    return t;
+}
+static const char *sound_is(int part, const tn_sound *s) { static char t[32]; return preset_of(t, SECTION[part], s); }
 
 /* the bar that plays now, as it is played and not as it is written: 16 places, 0 nothing, 1 soft, 2 a hit, 3 loud */
 static void bar_of(int lane, float *s)

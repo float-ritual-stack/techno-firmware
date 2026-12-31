@@ -214,11 +214,10 @@ static void hd_tap_clear(hd_state *h, int layer, int from, int to, int but)   /*
 /* ------------------------------------------------------------- the layers --- */
 /* the dial of the sound that plays there now, which a layer moves: its own; on another kind of voice the one that does the same (its TONE, its PUSH,
  * its LENGTH, its note), or is called the same. -1: it has none, and the layer sleeps until one comes that has */
-static int hd_field(const sk_core *c, const hd_layer *y)
+static int hd_field_on(const hd_layer *y, int v)   /* on that kind of voice */
 {
-    int v, r, i;
+    int r, i;
     if (y->lane >= HD_BIG || y->f >= K_PROPS) return y->f;
-    v = voice_of(tn_heard(c, y->lane));
     if (v == y->voice) return y->f;
     for (r = 0; r < 3; r++)
         if (ROLE[y->voice][r] == y->f) return ROLE[v][r];
@@ -227,6 +226,7 @@ static int hd_field(const sk_core *c, const hd_layer *y)
         if (is_prop(v, i) && k_same(tn_prop_of(v, i)->label, tn_prop_of(y->voice, y->f)->label)) return i;
     return -1;
 }
+static int hd_field(const sk_core *c, const hd_layer *y) { return hd_field_on(y, y->lane < HD_BIG ? voice_of(tn_heard(c, y->lane)) : 0); }
 #define HD_KNOB 128                      /* a knob's id, for a finger's: from here on */
 static int hd_find(const sk_core *c, int loop, int lane, int f)
 {
@@ -498,6 +498,12 @@ static void hd_put_in(tn_sound *t, const tn_sound *now, int f, int cut)   /* one
     if (f < K_PROPS && cut) t->cut = now->cut;
 }
 #ifdef TN_ROOMY
+static void bk_from(const sk_core *c, hd_sign *q);   /* blocks.h */
+#define BK_BENT(c, q) bk_from(c, q)
+#else
+#define BK_BENT(c, q) ((void)0)
+#endif
+#ifdef TN_ROOMY
 static int led_mine(const sk_core *c, int l, const tn_sound *was, uint8_t *mine)   /* the signs of the catch that has that sound now, wherever in its round this same sound comes (with another pattern: not its pattern's) */
 {
     const hd_state *h = &c->hands;
@@ -521,12 +527,14 @@ static int led_mine(const sk_core *c, int l, const tn_sound *was, uint8_t *mine)
         if (h->wears[l] >> k & 1 && h->by[l][k] >= 0 && h->s.sign[h->by[l][k]].on == loop) mine[h->by[l][k]] = 1;
     return 1;
 }
-static void led_put(hd_state *h, const uint8_t *mine, const tn_sound *now, int f, int cut)
+static void led_put(sk_core *c, const uint8_t *mine, const tn_sound *now, int f, int cut)
 {
+    hd_state *h = &c->hands;
     int i, k;
     for (i = 0; i < HD_SIGNS; i++) {
         hd_sign *q = &h->s.sign[i], t;
         if (!mine[i] || q->part != hd_part(f) || (q->part == SG_VOICE && !cut && K_CUT[q->cut].voice != voice_of(now))) continue;
+        BK_BENT(c, q);
         *hd_in(q, f) = *field((tn_sound *)(uintptr_t)now, f);
         if (f != F_NAME) continue;
         t = *q;
@@ -555,6 +563,7 @@ static void hd_bend(sk_core *c, int l, const tn_sound *was, const tn_sound *now,
         i = p >= 0 && h->wears[l] >> p & 1 ? h->by[l][p] : -1;
         if (i >= 0 && hd_writes(c) && h->s.sign[i].on == h->s.cur + 1) {   /* REC, and it is this loop's own preset: it is that way now, every time */
             hd_mark(c, 1, 0);
+            BK_BENT(c, &h->s.sign[i]);
             *hd_in(&h->s.sign[i], f) = *field((tn_sound *)(uintptr_t)now, f);
             if (h->wears[l]) hd_put_in(&h->worn[l], now, f, cut);
             if (f == F_NAME) { hd_sign q = h->s.sign[i]; hd_sign_of(&q, now); h->s.sign[i].v[3] = q.v[3]; h->s.sign[i].v[4] = q.v[4]; h->s.sign[i].v[5] = q.v[5]; h->s.sign[i].v[6] = q.v[6]; HD_LINE_ON(&h->s.sign[i], &q); }
@@ -564,7 +573,7 @@ static void hd_bend(sk_core *c, int l, const tn_sound *was, const tn_sound *now,
 #ifdef TN_ROOMY
         if (led && p >= 0) {
             if (!to_led++) hd_mark(c, 1, 1);
-            led_put(h, mine, now, f, cut);
+            led_put(c, mine, now, f, cut);
             hd_put_in(&h->worn[l], now, f, cut);
             continue;
         }
@@ -1095,7 +1104,7 @@ void hd_fire(sk_core *c, int l)          /* a ONCE, on the next bar; again: not 
 static int hd_longer(const hd_state *h, const hd_sign *q, int was)   /* there are presets of that kind beyond the loop's end already */
 {
     int i;
-    for (i = 0; i < HD_SIGNS; i++) if (h->s.sign[i].on == q->on && h->s.sign[i].lane == q->lane && h->s.sign[i].part == q->part && h->s.sign[i].at >= was * HD_PT && !h->s.sign[i].spare) return 1;
+    for (i = 0; i < HD_SIGNS; i++) if (h->s.sign[i].on == q->on && h->s.sign[i].lane == q->lane && h->s.sign[i].part == q->part && h->s.sign[i].at >= was * HD_PT && !(h->s.sign[i].spare & 0x80u)) return 1;
     return 0;
 }
 void hd_bars(sk_core *c, int bars)       /* longer: what is there goes on into the new bars. Shorter: the rest is kept, and not heard */
@@ -1130,10 +1139,10 @@ void hd_bars(sk_core *c, int bars)       /* longer: what is there goes on into t
         for (b = was; b < bars && k; b += was) {
             int to = q.at + b * HD_PT, j;
             for (j = 0; j < HD_SIGNS && h->s.sign[j].on; j++) { }
-            if (to < bars * HD_PT && j < HD_SIGNS && !hd_longer(h, &q, was)) { h->s.sign[j] = q; h->s.sign[j].at = (int16_t)to; h->s.sign[j].spare = 1; }
+            if (to < bars * HD_PT && j < HD_SIGNS && !hd_longer(h, &q, was)) { h->s.sign[j] = q; h->s.sign[j].at = (int16_t)to; h->s.sign[j].spare |= 0x80u; }
         }
     }
-    for (i = 0; i < HD_SIGNS; i++) h->s.sign[i].spare = 0;
+    for (i = 0; i < HD_SIGNS; i++) h->s.sign[i].spare &= 0x7Fu;   /* (the rest of it says what a preset was before it was bent: blocks.h) */
     for (b = was; b < bars; b++) if (!h->s.nudge[h->s.cur].hole[b]) h->s.nudge[h->s.cur].hole[b] = h->s.nudge[h->s.cur].hole[b % was];
     o->bars = (uint8_t)bars;
     h->rev++;
@@ -1791,6 +1800,10 @@ static void hd_bar(sk_core *c)           /* at a bar line: which loops */
 }
 #include "nudges.h"
 #include "catch.h"
+#ifdef TN_ROOMY
+static void preset_in(const sk_core *c, tn_sound *s, int part, int a);
+#include "blocks.h"
+#endif
 
 static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the dials are looked at. by: bars since the last */
 {

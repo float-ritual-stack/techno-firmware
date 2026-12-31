@@ -91,6 +91,17 @@ class Pocket extends AudioWorkletProcessor {
     this.port.postMessage({ set: b, scene: this.scene, wait });
     this.scene = to; this.lay(wait);
   }
+  opened() {                                                // the preset that is open in the loop, and what it is made of (loops.h's pg_block); null: none is
+    const { ex } = this, r = new Int32Array(ex.memory.buffer, ex.pg_block(), 11).slice(), [id, lane, part, at, len, bent, , many, bits, written, round] = r;
+    if (id < 0) return null;
+    const says = (...a) => this.read(ex.pg_block_says(...a)), all = new Int32Array(ex.memory.buffer, ex.pg_block(), 11 + 6 * many).slice(11), dials = [], list = [];
+    for (let i = 0; i < many; i++) {
+      const [f, lo, hi, v, pick, lined] = all.slice(6 * i, 6 * i + 6);
+      dials.push({ f, lo, hi, v, pick, lined: !!lined, name: says(0, f, 0), says: says(1, f, 0), line: pick ? null : new Uint8Array(ex.memory.buffer, ex.pg_block_line(f), len).slice() });
+    }
+    for (let k = 0, w; (w = ex.pg_block_what(k)) >= 0; k++) list.push([w, says(3, k, 0)]);
+    return { id, lane, part, at, len, bent: !!bent, bits, written, round, name: says(4, 0, 0), dials, list };
+  }
   told(m) {                                                 // what the page draws the looper from
     const { ex } = this;
     const lp = m.lp = this.numbers().slice(), rev = `${ex.pg_rev()},${lp[5]},${lp[2]}`, is = `${rev},${ex.pg_rows_is()}`;
@@ -99,10 +110,11 @@ class Pocket extends AudioWorkletProcessor {
       this.lines = 0; this.rows = is; if (rev !== this.rev) { this.rev = rev; this.saveIn ||= 40; }
       const n = ex.pg_rows_n(), r = new Int32Array(ex.memory.buffer, ex.pg_rows(), n * this.ROW), rows = [], taps = [], signs = [], holes = [], points = this.PT * lp[this.HEAD + this.LOOP * lp[5] + 1];
       for (let i = 0; i < n; i++) [rows, taps, signs, holes][r[i * this.ROW]].push(r.slice(i * this.ROW, (i + 1) * this.ROW));
-      m.rows = rows.map((q) => ({ id: q[1], lane: q[2], f: q[3], lock: q[4], smooth: q[5], rest: q[6], amount: q[7], shift: q[8], asleep: q[9], now: q[10], name: this.text(23, q[1], 0),
+      m.rows = rows.map((q) => ({ id: q[1], lane: q[2], f: q[3], lock: q[4], smooth: q[5], rest: q[6], amount: q[7], shift: q[8], asleep: q[9], part: q[11], now: q[10], name: this.text(23, q[1], 0),
         line: q[2] === 7 ? null : new Int8Array(ex.memory.buffer, ex.pg_line(q[1]), points).slice(),
         taps: taps.filter((t) => t[2] === q[1]).map((t) => ({ id: t[1], a: t[3], n: t[4], v: t[5] })) }));
-      m.signs = signs.map((q) => ({ id: q[1], lane: q[2], part: q[3], at: q[4], on: q[5], name: this.text(20, q[1], 0) }));   // the presets put in
+      m.signs = signs.map((q) => ({ id: q[1], lane: q[2], part: q[3], at: q[4], on: q[5], bent: !!q[6], name: this.text(20, q[1], 0) }));   // the presets put in
+      m.block = this.opened();
       m.holes = Array.from({ length: 16 }, (_, b) => holes[0][1 + (b >> 1)] >>> (b & 1 ? 16 : 0) & 0xffff);   // the 16ths left out, bit by bit, a number a bar
     }
     if (this.saveIn && !--this.saveIn) { m.set = this.any() ? this.take() : null; m.scene = this.scene; m.wait = lp[11]; }
@@ -111,8 +123,9 @@ class Pocket extends AudioWorkletProcessor {
     const d = Array.from(new Int16Array(this.ex.memory.buffer, this.ex.ph_threw(), 8));
     this.port.postMessage({ threw: d, of: d[0] < 3 ? [this.text(12, d[3], 0), this.text(25, d[3], d[4]), this.text(25, d[3], d[5])] : null });
   }
-  text(...a) {
-    const p = this.ex.ph_text(...a), b = new Uint8Array(this.ex.memory.buffer);
+  text(...a) { return this.read(this.ex.ph_text(...a)); }
+  read(p) {
+    const b = new Uint8Array(this.ex.memory.buffer);
     let s = "";
     for (let i = p; b[i]; i++) s += String.fromCharCode(b[i]);
     return s;
