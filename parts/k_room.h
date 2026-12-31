@@ -16,6 +16,7 @@ typedef struct {
     uint32_t e_w, e_n, lw[KR_LINES], aw[2];
     float e_lp, e_hp, fb, e_c, lg[KR_LINES], ld[KR_LINES], lc, h1, y0[4];
     float lift, early, lift_to, early_to; /* how loud the echo comes back, and its early tap: 1 as it always is. The _to are yours; it is there in some 5 ms */
+    float part, part_to, wet;            /* how loud the echo and the room are together: 1 as they always are, less while they make way; how loud they have been lately, as they would be at 1 */
 } k_space;
 
 static inline void k_space_init(k_space *s, float *mem)
@@ -26,7 +27,8 @@ static inline void k_space_init(k_space *s, float *mem)
     for (i = 0; i < 2; i++) { s->ap[i] = mem; mem += KR_AP[i]; }
     for (i = 0; i < KR_LINES; i++) { s->line[i] = mem; mem += KR_LEN[i]; }
     s->e_n = 1000u;
-    s->lift = s->early = s->lift_to = s->early_to = 1.0f;
+    s->lift = s->early = s->lift_to = s->early_to = s->part = s->part_to = 1.0f;
+    s->wet = 0.0f;
 }
 static inline void k_space_set(k_space *s, float echo_samples, float again, float echo_tone, float room_ms, float room_tone)
 {
@@ -44,9 +46,11 @@ static inline void k_space_run(k_space *s, const float *ein, const float *rin, f
 {
     uint32_t j;
     int i;
-    float up = s->lift, first = s->early, dup, dfirst;
+    float up = s->lift, first = s->early, dup, dfirst, part = s->part, dpart;
     s->lift += 0.13f * (s->lift_to - s->lift);   /* (1 stays 1, to the bit) */
     s->early += 0.13f * (s->early_to - s->early);
+    s->part += 0.13f * (s->part_to - s->part);
+    dpart = (s->part - part) * 2.0f / (float)n;
     dup = (s->lift - up) * 2.0f / (float)n; dfirst = (s->early - first) * 2.0f / (float)n;
     for (j = 0; j + 1u < n; j += 2u) {
         uint32_t at = s->e_w + (KR_ECHO - s->e_n), at2 = s->e_w + (KR_ECHO - s->e_n * 2u / 3u);
@@ -83,6 +87,9 @@ static inline void k_space_run(k_space *s, const float *ein, const float *rin, f
         }
         a += room_out * (y[0] - y[2] + y[4] - y[6]);
         b += room_out * (y[1] - y[3] + y[5] - y[7]);
+        if (!j) s->wet = p_tidy(s->wet + 0.002f * (k_abs(a) + k_abs(b) - s->wet));
+        part += dpart;
+        a *= part; b *= part;
         l[j] += 0.5f * (s->y0[0] + a);   /* half the rate, joined by straight lines */
         r[j] += 0.5f * (s->y0[1] + b);
         l[j + 1u] += a;
