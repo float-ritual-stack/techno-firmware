@@ -50,12 +50,19 @@ export function wakes(rows, soft) {
   for (const [name, needs] of rows) if (needs) by.set(needs, [...(by.get(needs) ?? []), soft(name)]);
   return [...by].map(([needs, of]) => `Turn ${/^needs less/i.test(needs) ? "down" : "up"} ${soft(needs.replace(/^needs (less|more) /i, ""))} to hear ${of.length > 1 ? `${of.slice(0, -1).join(", ")} and ${of.at(-1)}` : of[0]}`).join(". ");
 }
-/* it stands over its dials, in a row that is always there, once it has been so for a moment (a loop can take a dial through 0 and back); and goes at once */
-export function why(group, rows, soft) {
-  const t = wakes(rows, soft), now = performance.now();
-  if (t !== group.whyNext) { group.whyNext = t; group.whyAt = now; }
-  if (!t) delete group.dataset.why; else if (group.dataset.why !== t && (group.dataset.why || !group.whySeen || now - group.whyAt > 600)) group.dataset.why = t;
-  group.whySeen = true;
+/* over a group of dials, [its element, its name, what it needs or ""] each: the gray ones are gray, the one in their way has a color of its own, and the line over
+   them says it in words. Once it has been so for a moment (a loop can take a dial through 0 and back); gone at once. of: whose dials these are. lf1m, 2026-12-31:
+   "even like changing the colour of the thing(s) that are blocking it/related to it somehow would help" */
+export function why(group, dials, soft, of) {
+  const now = performance.now(), anew = group.whyOf !== of, held = [];
+  group.whyOf = of;
+  for (const [d, name, needs] of dials) {
+    if (!needs) d.waits = d.waitsAt = 0; else { d.waitsAt ||= now; if (d.waits || anew || now - d.waitsAt > 600) d.waits = needs; }
+    d.classList.toggle("waits", !!d.waits); held.push([name, d.waits]);
+  }
+  const by = new Set(held.filter((h) => h[1]).map((h) => h[1].replace(/^needs (less|more) /i, "").toUpperCase())), t = wakes(held, soft);
+  for (const [d, name] of dials) d.classList.toggle("blocks", !!name && by.has(name.toUpperCase()));
+  if (!t) delete group.dataset.why; else if (group.dataset.why !== t) group.dataset.why = t;
 }
 
 /* $, el, put, pressed, soft: the page's small helpers. hand, dial: how a finger and a slider work there. send: messages for the worklet, act: one that

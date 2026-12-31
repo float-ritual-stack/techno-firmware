@@ -518,6 +518,7 @@ typedef struct { int16_t voice, f, on, less, at, to; } tn_wait;   /* a dial that
 #define TN_WAITS 15
 extern const tn_wait TN_WAIT[TN_WAITS];
 const tn_wait *tn_waits(const tn_sound *s, int f);   /* what it waits for as the sound is now, or 0 */
+const tn_wait *tn_waits_now(const sk_core *c, int l, int f);   /* the same as it is heard, with what loops and hands do to it: what a page is to say */
 int tn_env_is(const tn_sound *s);        /* which preset it is, or -1 */
 int tn_lfo_is(const tn_sound *s);
 int tn_cut_is(const tn_sound *s);        /* its cut, if nobody has bent it, or -1 */

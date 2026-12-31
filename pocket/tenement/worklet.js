@@ -147,7 +147,7 @@ class Pocket extends AudioWorkletProcessor {
   }
   tell() {
     const { ex, FIELDS, ABOUT, EACH } = this, f = (p, n) => new Float32Array(ex.memory.buffer, p, n).slice(), m = { st: f(ex.ph_state(), ex.ph_state_n()) }, s = m.st;
-    const fields = s.subarray(s.length - 48 - 3 * FIELDS, s.length - 48), words = [s[2], s[ABOUT + EACH * s[2]], s[37], s[39], s[41], s[43], s[45], ...fields, ...this.moves()].join();
+    const fields = s.subarray(s.length - 48 - 3 * FIELDS, s.length - 48), words = [s[2], s[ABOUT + EACH * s[2]], s[37], s[39], s[41], s[43], s[45], ...fields, ...this.moves(), ex.pg_waits()].join();
     if (words !== this.words) {
       this.words = words;
       m.names = [0, 1, 2, 3].map((k) => this.text(15, k, 0));

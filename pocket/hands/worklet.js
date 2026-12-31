@@ -69,7 +69,7 @@ class Hands extends AudioWorkletProcessor {
     const { ex } = this;
     this.moved();
     const st = new Float32Array(ex.memory.buffer, ex.pg_state(), this.N).slice(), m = { st, undo: this.back.length || (ex.pg_woke() ? 1 : 0) };
-    const at = this.HEAD + this.LOOPS * this.LOOP, presets = [0, 1, 2].map((k) => this.text(9, k, 0)), words = [st[2], st[17], ...presets, ...Array.from({ length: this.FIELDS }, (_, k) => [...st.subarray(at + this.DIAL * k, at + this.DIAL * k + 3), Math.round(127 * st[at + this.DIAL * k + 4])].join())].join();
+    const at = this.HEAD + this.LOOPS * this.LOOP, presets = [0, 1, 2].map((k) => this.text(9, k, 0)), words = [st[2], st[17], ex.pg_waits(), ...presets, ...Array.from({ length: this.FIELDS }, (_, k) => [...st.subarray(at + this.DIAL * k, at + this.DIAL * k + 3), Math.round(127 * st[at + this.DIAL * k + 4])].join())].join();
     if (words !== this.words) {
       this.words = words;
       m.fields = Array.from({ length: this.FIELDS }, (_, k) => [this.text(7, k, 0), this.text(8, k, st[at + this.DIAL * k]), this.text(11, k, 0)]);
