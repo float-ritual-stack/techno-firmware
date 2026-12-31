@@ -358,6 +358,7 @@ function took(d) {                                          // from the worklet
   const was = st; st = d.lp; steps = d.steps;
   if (was && st[S.FULL] && !was[S.FULL] && st[S.REC]) say("No room for this. Tap Full to make some");   // (once, as it happens: the button goes on saying so)
   if (was && was[S.FULL] && !st[S.FULL] && was[S.REC]) hush();
+  if (making === "empty" && was && was[S.TIGHT] && !tight()) make(null);   // (there is room now, whichever loop it was)
   if (d.rows) { const n = signs.length; rows = d.rows; signs = d.signs; holes = d.holes; rowsNow(); if (signs.length > n && st[S.REC]) say(`${soft(signs.reduce((a, b) => (sawSigns.has(b.id) ? a : b)).name)} is in loop ${cur() + 1} from ${waiting() ? "its start" : "here"}`); sawSigns = new Set(signs.map((q) => q.id)); }
   if (was && (was[S.CUR] !== st[S.CUR] || was[S.NAME] >> 2 !== st[S.NAME] >> 2)) { trail.clear(); if (was[S.NAME] >> 2 !== st[S.NAME] >> 2) wide = -1; }
   const at = loop(L.AT);

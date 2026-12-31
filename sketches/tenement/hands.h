@@ -1328,7 +1328,7 @@ static int hd_free(const hd_state *h)    /* the open one, if there is nothing in
 {
     int i;
 #ifdef TN_ROOMY
-    if (h->aside.to) return h->aside.to - 1;
+    if (h->into) return h->into - 1;
     if (!hd_any(h, h->s.cur)) return h->s.cur;
 #endif
     for (i = 0; i < 8; i++) if (!hd_any(h, (h->s.cur + i) % 8)) return (h->s.cur + i) % 8;
@@ -1338,30 +1338,33 @@ static int hd_free(const hd_state *h)    /* the open one, if there is nothing in
 #ifdef TN_ROOMY
 /* CATCH is pressed for what has just been heard, and that is gone a moment later. So with no loop free (or no room for all of it) what it is to be made of is put
  * aside, and the page asks which loop makes way */
+static struct hd_aside *hd_mine(const sk_core *c) { return c->hands.shelf ? &c->hands.shelf->of[c->hand.name / TN_TAKES] : 0; }   /* this scene's place for it */
 static int hd_hold(sk_core *c, int kind, int bars)
 {
     hd_state *h = &c->hands;
+    struct hd_aside *a = hd_mine(c);
     int i;
-    if (h->aside.to) return -1;          /* (it is on its way out of there) */
-    h->aside.kind = (uint8_t)kind; h->aside.bars = (uint8_t)bars; h->aside.scene = (uint8_t)(c->hand.name / TN_TAKES);
-    h->aside.seen = h->seen; h->aside.newest = h->newest; h->aside.log_n = h->log_n; h->aside.now = h->now;
-    if (kind == HA_HEARD) for (i = 0; i < HD_BARS * HD_PT; i++) h->aside.frame[i] = h->frame[i];
-    else for (i = 0; i < HD_LOG; i++) h->aside.log[i] = h->log[i];
+    if (h->into || !a || a->kind) return -1;   /* (it is on its way out of there; or one waits already, and that one stays) */
+    a->kind = (uint8_t)kind; a->bars = (uint8_t)bars;
+    a->seen = h->seen; a->newest = h->newest; a->log_n = h->log_n; a->now = h->now;
+    if (kind == HA_HEARD) for (i = 0; i < HD_BARS * HD_PT; i++) a->frame[i] = h->frame[i];
+    else for (i = 0; i < HD_LOG; i++) a->log[i] = h->log[i];
+    h->log_n = 0;                        /* (caught is caught: the same hands aren't there to be caught again) */
     return -1;
 }
-static void hd_trade(hd_state *h)        /* what is aside, and what is heard and done now: the one for the other */
+static void hd_trade(hd_state *h, struct hd_aside *a)   /* what is aside, and what is heard and done now: the one for the other */
 {
     uint32_t t;
     int i;
-    t = h->seen; h->seen = h->aside.seen; h->aside.seen = t;
-    t = h->newest; h->newest = h->aside.newest; h->aside.newest = t;
-    if (h->aside.kind == HA_HEARD) {
-        for (i = 0; i < HD_BARS * HD_PT; i++) { const struct hd_frame f = h->frame[i]; h->frame[i] = h->aside.frame[i]; h->aside.frame[i] = f; }
+    t = h->seen; h->seen = a->seen; a->seen = t;
+    t = h->newest; h->newest = a->newest; a->newest = t;
+    t = h->log_n; h->log_n = a->log_n; a->log_n = t;
+    if (a->kind == HA_HEARD) {
+        for (i = 0; i < HD_BARS * HD_PT; i++) { const struct hd_frame f = h->frame[i]; h->frame[i] = a->frame[i]; a->frame[i] = f; }
         return;
     }
-    t = h->log_n; h->log_n = h->aside.log_n; h->aside.log_n = t;
-    t = h->now; h->now = h->aside.now; h->aside.now = t;
-    for (i = 0; i < HD_LOG; i++) { const hd_was w = h->log[i]; h->log[i] = h->aside.log[i]; h->aside.log[i] = w; }
+    t = h->now; h->now = a->now; a->now = t;
+    for (i = 0; i < HD_LOG; i++) { const hd_was w = h->log[i]; h->log[i] = a->log[i]; a->log[i] = w; }
 }
 void hd_empty(sk_core *c, int l)
 {
@@ -1379,24 +1382,30 @@ void hd_empty(sk_core *c, int l)
 int hd_aside_in(sk_core *c, int l)
 {
     hd_state *h = &c->hands;
+    hd_shelf *z = h->shelf;
+    struct hd_aside *a = hd_mine(c);
     int i, is;
-    if (!h->aside.kind || h->aside.scene != c->hand.name / TN_TAKES || l >= HD_LOOPS || (l < 0 && (l = hd_free(h)) < 0)) return -1;
-    h->aside.s = h->s;
-    for (i = 0; i < HD_PAGES; i++) h->aside.used[i] = h->used[i];
+    if (!a || !a->kind || l >= HD_LOOPS || (l < 0 && (l = hd_free(h)) < 0)) return -1;
+    z->s = h->s;
+    for (i = 0; i < HD_PAGES; i++) z->used[i] = h->used[i];
+    for (i = 0; i < HD_LOOPS; i++) z->on[i] = h->play[i].on, z->fire[i] = h->play[i].fire;
     hd_empty(c, l);
-    hd_trade(h);
-    h->aside.to = (uint8_t)(l + 1);
-    is = h->aside.kind == HA_HEARD ? hd_catch(c, h->aside.bars) : hd_grab(c, h->aside.bars);
-    h->aside.to = 0;
-    hd_trade(h);
-    if (is >= 0) { h->aside.kind = HA_NONE; return is; }
-    h->s = h->aside.s;
-    for (i = 0; i < HD_PAGES; i++) h->used[i] = h->aside.used[i];
+    hd_trade(h, a);
+    h->into = (uint8_t)(l + 1);
+    is = a->kind == HA_HEARD ? hd_catch(c, a->bars) : hd_grab(c, a->bars);
+    h->into = 0;
+    hd_trade(h, a);
+    if (is >= 0) { a->kind = HA_NONE; return is; }
+    h->s = z->s;
+    for (i = 0; i < HD_PAGES; i++) h->used[i] = z->used[i];
+    for (i = 0; i < HD_LOOPS; i++) h->play[i].on = z->on[i], h->play[i].fire = z->fire[i];
     h->full = 1;
     h->rev++;
     return -1;
 }
-void hd_aside_off(sk_core *c) { c->hands.aside.kind = HA_NONE; }
+void hd_shelve(sk_core *c, hd_shelf *on) { c->hands.shelf = on; }
+int hd_waits(const sk_core *c) { const struct hd_aside *a = hd_mine(c); return a ? a->kind : HA_NONE; }
+void hd_aside_off(sk_core *c) { struct hd_aside *a = hd_mine(c); if (a) a->kind = HA_NONE; }
 int hd_tight(const sk_core *c)
 {
     const hd_state *h = &c->hands;
@@ -1637,10 +1646,11 @@ int hd_grab(sk_core *c, int bars)
         }
     }
     if (h->full || !at) {
+        const uint8_t none = h->full;    /* (for the very first of them, perhaps) */
         for (i = 0; i < HD_LAYERS; i++) if (h->s.layer[i].on && h->s.layer[i].loop == to) hd_drop(h, i);
         for (i = 0; i < HD_SIGNS; i++) if (h->s.sign[i].on == to + 1) h->s.sign[i].on = 0;
-        h->full = at != 0;
-        return at ? HD_HOLD(c, HA_HANDS, bars) : -1;
+        h->full = none;
+        return none ? HD_HOLD(c, HA_HANDS, bars) : -1;
     }
     if (h->s.main >= 0 && h->s.main != to && hd_any(h, h->s.main)) {   /* the hands were on top of a loop that goes round: so is this */
         h->s.loop[to].kind = HL_UNDER;
