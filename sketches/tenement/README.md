@@ -45,13 +45,14 @@ own dials are on EDIT, as ever. The scene's dials: TRAFFIC, DELAYS, PLATFORM, TA
 is the clock and never leaves by itself.
 TANNOY, the announcer, says its name once and then leaves a gap: every four bars, every eight with TANNOY low, every two with it full or a hand on it
 (`announce` in `core.c`, `every` in `k_play.h`); TRAFFIC gives it no extra syllables, and only its last one goes far into the echo. (lf1m, 2026-12-29:
-"the voice sounds like its trying top fill in as a 1/16th high-hat".) 
+"the voice sounds like its trying top fill in as a 1/16th high-hat".)
 lf1m, 2026-12-31: "nothing really invites me to stay and fiddle", "the highs get too high, the brass to brassy", though "as a stand-alone toy it
 sounded good". Measured beside `web/departures`, the scene had 5 to 15 dB more between 250 Hz and 2 kHz over a floor 2 to 3 dB weaker, and FIRST TRAIN's
 lid stood at 430 Hz, so its hats were knocks. Now all four takes open on the kick, the low and one soft train; the hats are WET FLOOR, air mostly heard from the
 hall; RAILS are a thud; STATION BELL is an octave down and plainer; the hum is UNDER THE HALL, PLATFORM HUM an octave down with its loudspeaker nearly
 shut (PLATFORM HUM itself is as it was: a sound of lf1m's depends on it). In GENERATIVE the hum doesn't come in while the voice or the bell is there,
-nor they while it is, unless nobody else is left (`TWO_TONES` in `core.c`).
+nor they while it is, unless nobody else is left (`TWO_TONES` in `core.c`). TANNOY's right end is half as strong as it was: it put
+the bell over everything.
 
 **From THUMP and SMEAR.** The kicks run on `k_kick.h`; SIMMER is THUMP's, with its bend, glue, dark top and its own rumble under it, so its takes leave
 the low to it, and the rumble steps back when LOW comes in. The hats play the bar lf1m kept in SMEAR (`BAR` in `core.c`): each of the sixteen a little
