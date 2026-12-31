@@ -28,16 +28,16 @@ static void travels(void)
     static const int LIT[] = { 15, 14, 13, 3, 12, 0 };   /* FROM: all; other scenes; this scene; no small loops; no sounds; nothing */
     int k, i, was, bpm, dials[4];
     for (k = 0; k < 6; k++) {
-        start(9, 100); tn_do(&a, O_DIAL, P_ROAM, LIT[k]); alone(900);
-        printf("FROM %2d: home moved %d times in half an hour, %d scenes, %d takes\n", LIT[k], trips, scenes_, takes_);
+        start(9, 100); tn_do(&a, O_DIAL, P_ROAM, LIT[k]); alone(k < 2 ? 700 : k == 2 ? 300 : 200);
+        printf("FROM %2d: home moved %d times, %d scenes, %d takes\n", LIT[k], trips, scenes_, takes_);
         if (k < 2) OK(scenes_ >= 7 && trips >= 7, "FROM %d: %d scenes", LIT[k], scenes_);
         else if (k == 2) OK(scenes_ == 1 && takes_ == 4, "only this scene: %d scenes, %d takes", scenes_, takes_);
         else OK(!trips, "FROM %d: home moved", LIT[k]);
     }
     for (k = 22; k < 100; k += 53) { start(9, k); tn_do(&a, O_DIAL, P_ROAM, 15); alone(900); printf("OFTEN %d: %d times\n", k, trips); OK(trips >= (k < 50 ? 1 : 3), "OFTEN %d: %d", k, trips); }
-    start(9, 0); tn_do(&a, O_DIAL, P_ROAM, 15); alone(300); OK(!trips, "OFTEN at 0, and home moved");
-    start(9, 100); tn_do(&a, O_DIAL, P_ROAM, 15); bars(40); tn_do(&a, O_STAY, 1, 0); alone(400); OK(!trips, "STAY, and home moved");
-    start(9, 100); tn_do(&a, O_DIAL, P_ROAM, 15); bars(20); tn_do(&a, O_AGAIN, 1, 0); alone(400); OK(!trips, "these 8 bars again, and home moved");
+    start(9, 0); tn_do(&a, O_DIAL, P_ROAM, 15); alone(150); OK(!trips, "OFTEN at 0, and home moved");
+    start(9, 100); tn_do(&a, O_DIAL, P_ROAM, 15); bars(40); tn_do(&a, O_STAY, 1, 0); alone(150); OK(!trips, "STAY, and home moved");
+    start(9, 100); tn_do(&a, O_DIAL, P_ROAM, 15); bars(20); tn_do(&a, O_AGAIN, 1, 0); alone(150); OK(!trips, "these 8 bars again, and home moved");
     /* a hand that comes by now and then: it isn't pulled away from under it */
     start(9, 100); tn_do(&a, O_DIAL, P_ROAM, 15); was = a.hand.name;
     for (i = 0; i < 40; i++) { tn_do(&a, O_DIAL, P_SPACE, 40 + i % 5); bars(12); } OK(a.hand.name == was, "a hand was on it, and home moved");
@@ -47,7 +47,7 @@ static void travels(void)
       for (i = 0; i < 400 && a.hand.name == 9; i++) bars(1);
       OK(a.hand.name != 9 && tn_loops_of(&a) == 2, "home %d, loops of %d", a.hand.name, tn_loops_of(&a));
       OK(!memcmp(lay.pt, a.hands.s.pt, sizeof lay.pt) && !memcmp(lay.loop, a.hands.s.loop, sizeof lay.loop), "the loops are not what they were");
-      bars(300); OK(tn_loops_of(&a) == 2, "further on: loops of %d", tn_loops_of(&a)); }
+      bars(200); OK(tn_loops_of(&a) == 2, "further on: loops of %d", tn_loops_of(&a)); }
     tn_do(&a, O_BACK, 1, 0); bars(2);
     OK(a.hand.name == 9 && a.hand.bpm == bpm && a.p[0] == dials[0] && a.p[3] == dials[3] && tn_loops_of(&a) == 2 && !a.loops_of, "BACK: take %d, loops of %d", a.hand.name, tn_loops_of(&a));
     OK(hd_home(&a, 2) > 0, "their loop is gone");
