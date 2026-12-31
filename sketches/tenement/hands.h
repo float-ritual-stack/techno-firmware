@@ -625,7 +625,7 @@ static void hd_wear(sk_core *c)          /* the sounds with the loops' presets i
     uint8_t on[HD_LOOPS];
     for (i = 0; i < HD_SIGNS; i++) any |= h->s.sign[i].on;
 #ifdef TN_ROOMY
-    for (h->catches = 0, i = 0; i < HD_SIGNS; i++) if (h->s.sign[i].on && h->s.sign[i].part == SG_MIX) h->catches |= (uint8_t)(1u << (h->s.sign[i].on - 1));
+    for (h->catches = 0, i = 0; i < HD_SIGNS; i++) if (h->s.sign[i].on && h->s.sign[i].part == SG_MIX) h->catches |= (uint16_t)(1u << (h->s.sign[i].on - 1));
 #endif
     for (l = 0; l < KL_N; l++) any |= h->wears[l];
     if (!any) return;
@@ -904,6 +904,7 @@ void hd_touch(sk_core *c, int id, int lane, int f)   /* a finger on a dial: noth
     hd_state *h = &c->hands;
     int i, at = -1;
     if (lane < 0 || lane > HD_BIG || f < 0 || f >= (lane == HD_BIG ? 4 : F_N)) return;
+    h->full = 0;                         /* (it is about what a hand does now: that there was no room is said again if there still is none) */
     for (i = 0; i < HD_HANDS; i++) {
         if (h->hand[i].on && (h->hand[i].id == id || (h->hand[i].lane == lane && h->hand[i].f == f))) hd_let(c, i);
         if (!h->hand[i].on && at < 0) at = i;
@@ -1007,7 +1008,7 @@ void hd_key(sk_core *c, int k, int down)
     if (k < 0 || k >= TN_HOLDS) return;
     g = HD_GROUP[k];
     h->by_hand = (uint8_t)(down ? h->by_hand | 1u << k : h->by_hand & ~(1u << k));
-    if (down) h->key_last[g] = (uint8_t)k;
+    if (down) h->key_last[g] = (uint8_t)k, h->full = 0;
     c->quiet = 0;
     g = h->by_hand & (HD_KEYS[g][0] | HD_KEYS[g][1]) ? HD_GROUP[k] : -1;
     hd_note(h, HD_KEY, HD_GROUP[k], 0, 0.0f, g < 0 ? 0.0f : h->by_hand >> h->key_last[g] & 1 ? (HD_KEYS[g][0] >> h->key_last[g] & 1 ? 1.0f : 2.0f) : HD_KEYS[g][0] & h->by_hand ? 1.0f : 2.0f);
@@ -1064,6 +1065,7 @@ void hd_pick(sk_core *c, int to)         /* open it. If it is one that goes roun
     hd_state *h = &c->hands;
     int i;
     to = lim(to, 0, HD_LOOPS - 1);
+    h->full = 0;
     for (i = 0; i < HD_HANDS; i++) h->hand[i].layer = h->hand[i].gi = -1;
     for (i = 0; i < HG_N; i++) h->key[i].down = 0;
     h->s.cur = (uint8_t)to;
@@ -1210,6 +1212,7 @@ void hd_set_to(sk_core *c, int what, int v)
     case HS_MUTATE: o->mutate = (uint8_t)lim(v, 0, 100); break;
     case HS_REC:
         h->rec = v != 0;
+        if (v) h->full = 0;
         h->top = v == 2;                 /* (1: it comes in wherever the loop is, empty or not: sessions from before) */
         if (hd_top(c)) { }
         else if (v && o->kind == HL_ONCE && !h->play[h->s.cur].on) h->play[h->s.cur].begun = hd_line(c);
@@ -1312,12 +1315,101 @@ void hd_ask(sk_core *c, int what, int b)
     h->answer = (int8_t)is;
     h->said++;
 }
-static int hd_free(const hd_state *h)
+static int hd_undone(sk_core *c, int to)   /* there was no room for all of it: half a loop is none */
 {
+    hd_state *h = &c->hands;
     int i;
-    for (i = 0; i < HD_LOOPS; i++) if (!hd_any(h, (h->s.cur + i) % HD_LOOPS)) return (h->s.cur + i) % HD_LOOPS;
+    for (i = 0; i < HD_LAYERS; i++) if (h->s.layer[i].on && h->s.layer[i].loop == to) hd_drop(h, i);
+    for (i = 0; i < HD_SIGNS; i++) if (h->s.sign[i].on == to + 1) h->s.sign[i].on = 0;
+    h->full = 1;
     return -1;
 }
+static int hd_free(const hd_state *h)    /* the open one, if there is nothing in it; or the next. The second eight only when the first are all in use */
+{
+    int i;
+#ifdef TN_ROOMY
+    if (h->aside.to) return h->aside.to - 1;
+    if (!hd_any(h, h->s.cur)) return h->s.cur;
+#endif
+    for (i = 0; i < 8; i++) if (!hd_any(h, (h->s.cur + i) % 8)) return (h->s.cur + i) % 8;
+    for (i = 8; i < HD_LOOPS; i++) if (!hd_any(h, i)) return i;
+    return -1;
+}
+#ifdef TN_ROOMY
+/* CATCH is pressed for what has just been heard, and that is gone a moment later. So with no loop free (or no room for all of it) what it is to be made of is put
+ * aside, and the page asks which loop makes way */
+static int hd_hold(sk_core *c, int kind, int bars)
+{
+    hd_state *h = &c->hands;
+    int i;
+    if (h->aside.to) return -1;          /* (it is on its way out of there) */
+    h->aside.kind = (uint8_t)kind; h->aside.bars = (uint8_t)bars; h->aside.scene = (uint8_t)(c->hand.name / TN_TAKES);
+    h->aside.seen = h->seen; h->aside.newest = h->newest; h->aside.log_n = h->log_n; h->aside.now = h->now;
+    if (kind == HA_HEARD) for (i = 0; i < HD_BARS * HD_PT; i++) h->aside.frame[i] = h->frame[i];
+    else for (i = 0; i < HD_LOG; i++) h->aside.log[i] = h->log[i];
+    return -1;
+}
+static void hd_trade(hd_state *h)        /* what is aside, and what is heard and done now: the one for the other */
+{
+    uint32_t t;
+    int i;
+    t = h->seen; h->seen = h->aside.seen; h->aside.seen = t;
+    t = h->newest; h->newest = h->aside.newest; h->aside.newest = t;
+    if (h->aside.kind == HA_HEARD) {
+        for (i = 0; i < HD_BARS * HD_PT; i++) { const struct hd_frame f = h->frame[i]; h->frame[i] = h->aside.frame[i]; h->aside.frame[i] = f; }
+        return;
+    }
+    t = h->log_n; h->log_n = h->aside.log_n; h->aside.log_n = t;
+    t = h->now; h->now = h->aside.now; h->aside.now = t;
+    for (i = 0; i < HD_LOG; i++) { const hd_was w = h->log[i]; h->log[i] = h->aside.log[i]; h->aside.log[i] = w; }
+}
+void hd_empty(sk_core *c, int l)
+{
+    hd_state *h = &c->hands;
+    int i;
+    if (l < 0 || l >= HD_LOOPS) return;
+    hd_undone(c, l);
+    hd_full(h, l);
+    h->play[l].on = h->play[l].fire = 0;
+    for (i = 0; i < HD_HANDS; i++) h->hand[i].layer = h->hand[i].gi = -1;
+    h->full = 0;
+    h->glide = 1.0f;
+    h->rev++;
+}
+int hd_aside_in(sk_core *c, int l)
+{
+    hd_state *h = &c->hands;
+    int i, is;
+    if (!h->aside.kind || h->aside.scene != c->hand.name / TN_TAKES || l >= HD_LOOPS || (l < 0 && (l = hd_free(h)) < 0)) return -1;
+    h->aside.s = h->s;
+    for (i = 0; i < HD_PAGES; i++) h->aside.used[i] = h->used[i];
+    hd_empty(c, l);
+    hd_trade(h);
+    h->aside.to = (uint8_t)(l + 1);
+    is = h->aside.kind == HA_HEARD ? hd_catch(c, h->aside.bars) : hd_grab(c, h->aside.bars);
+    h->aside.to = 0;
+    hd_trade(h);
+    if (is >= 0) { h->aside.kind = HA_NONE; return is; }
+    h->s = h->aside.s;
+    for (i = 0; i < HD_PAGES; i++) h->used[i] = h->aside.used[i];
+    h->full = 1;
+    h->rev++;
+    return -1;
+}
+void hd_aside_off(sk_core *c) { c->hands.aside.kind = HA_NONE; }
+int hd_tight(const sk_core *c)
+{
+    const hd_state *h = &c->hands;
+    int i, y = 0, p = 0, g = 0;
+    for (i = 0; i < HD_LAYERS; i++) y += !h->s.layer[i].on;
+    for (i = 0; i < HD_PAGES; i++) p += !h->used[i];
+    for (i = 0; i < HD_SIGNS; i++) g += !h->s.sign[i].on;
+    return y < 32 || p < 160 || g < 48;
+}
+#define HD_HOLD(c, kind, bars) hd_hold(c, kind, bars)
+#else
+#define HD_HOLD(h, kind, bars) (-1)
+#endif
 static int hd_layer_to(sk_core *c, int i, int to)   /* a layer again, in another loop. -1: no room */
 {
     hd_state *h = &c->hands;
@@ -1335,15 +1427,6 @@ static int hd_layer_to(sk_core *c, int i, int to)   /* a layer again, in another
             h->heard[j] = h->heard[b] ? h->heard[b] - (uint32_t)b + (uint32_t)j : 0u; h->skip[j] = h->skip[b];
         }
     return k;
-}
-static int hd_undone(sk_core *c, int to)   /* there was no room for all of it: half a loop is none */
-{
-    hd_state *h = &c->hands;
-    int i;
-    for (i = 0; i < HD_LAYERS; i++) if (h->s.layer[i].on && h->s.layer[i].loop == to) hd_drop(h, i);
-    for (i = 0; i < HD_SIGNS; i++) if (h->s.sign[i].on == to + 1) h->s.sign[i].on = 0;
-    h->full = 1;
-    return -1;
 }
 int hd_copy(sk_core *c)                  /* the open loop into the next empty place. -1: there is none, or no room */
 {
@@ -1495,7 +1578,8 @@ int hd_grab(sk_core *c, int bars)
     if (!h->log_n) return -1;
     first = h->log_n > HD_LOG ? h->log_n - HD_LOG : 0u;
     while (first < h->log_n && end - h->log[first % HD_LOG].at >= n) first++;   /* (it began longer ago) */
-    if (first == h->log_n || (to = hd_free(h)) < 0) return -1;
+    if (first == h->log_n) return -1;
+    if ((to = hd_free(h)) < 0) return HD_HOLD(c, HA_HANDS, bars);
     h->full = 0;
     { const hd_loop o = { (uint8_t)bars, 2, 0, HL_NEXT, 0, 0 }; h->s.loop[to] = o; h->s.slide[to] = SL_CUT; hd_full(h, to); }
     for (j = first; j < h->log_n; j++) {
@@ -1556,7 +1640,7 @@ int hd_grab(sk_core *c, int bars)
         for (i = 0; i < HD_LAYERS; i++) if (h->s.layer[i].on && h->s.layer[i].loop == to) hd_drop(h, i);
         for (i = 0; i < HD_SIGNS; i++) if (h->s.sign[i].on == to + 1) h->s.sign[i].on = 0;
         h->full = at != 0;
-        return -1;
+        return at ? HD_HOLD(c, HA_HANDS, bars) : -1;
     }
     if (h->s.main >= 0 && h->s.main != to && hd_any(h, h->s.main)) {   /* the hands were on top of a loop that goes round: so is this */
         h->s.loop[to].kind = HL_UNDER;

@@ -27,7 +27,7 @@ await page.addInitScript(() => {
 });
 const wait = (ms) => page.waitForTimeout(ms), shot = (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
 const go = async () => { await page.tap("#start"); await page.waitForFunction(() => window.seen?.st && document.getElementById("start").hidden, null, { timeout: 15000 }); await wait(400); };
-const S = () => page.evaluate(() => seen.st), R = () => page.evaluate(() => seen.rows), loop = (s, k, i = s[5]) => s[48 + 18 * i + k];
+const S = () => page.evaluate(() => seen.st), R = () => page.evaluate(() => seen.rows), loop = (s, k, i = s[5]) => s[50 + 18 * i + k];
 const until = async (f, ms = 12000) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await S(); if (f(s)) return s; await wait(40); } return null; };
 const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map((p, id) => ({ x: p.x, y: p.y, id: p.id ?? id })) });
 const at = async (q, x = .5, y = .5, id = 0) => { const b = await page.locator(q).first().boundingBox(); return { x: b.x + x * b.width, y: b.y + y * b.height, id }; };
@@ -83,7 +83,7 @@ await page.locator(".ribbon .x").nth(2).tap(); await wait(400); check((await R()
   await drag(`${q} .dial:nth-child(3)`, [.2, .5], [.7, .5]); await wait(400); check((await me()).smooth > 0, "smoother");
   await page.tap(`${q} .edit .key:text-is("Lock")`); await wait(300); check((await me()).lock === 1, "locked against Mutate");
   await page.tap(`${q} .edit .key:text-is("Off")`); await wait(300); check((await me()).rest === 1, "off for now"); await page.tap(`${q} .edit .key:text-is("Off")`);
-  await page.tap(`${q} .edit .key:text-is("Lift")`); await wait(400); s = await S(); const up = [...Array(8).keys()].find((i) => loop(s, 0, i) === 2); check(up > 0 && loop(s, 6, up) === 1, `lifted into a loop of its own that comes once (${up + 1})`);
+  await page.tap(`${q} .edit .key:text-is("Lift")`); await wait(400); s = await S(); const up = [...Array(16).keys()].find((i) => loop(s, 0, i) === 2); check(up > 0 && loop(s, 6, up) === 1, `lifted into a loop of its own that comes once (${up + 1})`);
   check(!(await me()), "and it is gone from this one");
   await page.tap(`#slots button:nth-child(${up + 1})`); check(await until((q) => loop(q, 7, up)), "its number: it comes on a bar"); check(await until((q) => !loop(q, 7, up)), "and leaves by itself"); await page.tap("#slots button:nth-child(1)"); await wait(300); }
 { const id = (await R()).find((q) => q.lane === 7).id, q = `.ribbon[data-id="${id}"]`, me = async () => (await R()).find((x) => x.id === id); await page.tap(`${q} .who`); await wait(300); const k = (await me()).taps.length;
@@ -99,7 +99,7 @@ await about(2, "1/4"); s = await S(); check(loop(s, 11) === 128, "at a quarter: 
 await page.tap("#about button:nth-child(6)"); await drag("#pick .dial", [.02, .5], [.6, .5]); await wait(300); s = await S(); check(loop(s, 3) > 40, `mutate (${loop(s, 3)}%)`); await shot("7-mutate");
 { const a = JSON.stringify((await R()).map((q) => q.line)); await wait(2500); check(JSON.stringify((await R()).map((q) => q.line)) === a, "what you made doesn't move with it"); await page.tap('#pick .key:text-is("Keep it")'); await wait(600); check(JSON.stringify((await R()).map((q) => q.line)) !== a, "keep: now it has"); await page.tap("#undo"); await wait(500); check(JSON.stringify((await R()).map((q) => q.line)) === a, "undo: not after all"); }
 await page.tap("#about button:nth-child(6)");
-{ const n = (q) => [...Array(8).keys()].filter((i) => loop(q, 6, i)).length, was = n(await S()); await page.tap("#last"); await wait(500); check(n(await S()) === was + 1, "catch last: another loop"); }
+{ const n = (q) => [...Array(16).keys()].filter((i) => loop(q, 6, i)).length, was = n(await S()); await page.tap("#last"); await wait(500); check(n(await S()) === was + 1, "catch last: another loop"); }
 
 // a nudge: steps skipped, how much of it, how often; and the dots put for the whole loop, or home
 { await page.tap("#open"); await wait(300); await page.tap(".steps .cells button:nth-child(3)"); await drag(".steps .cells", [.55, .5], [.72, .5], 300); await wait(300); let h = await page.evaluate(() => [...document.querySelectorAll(".steps .cells button")].map((b) => +b.classList.contains("out"))); check(h.length === 16 && h[2] && h[8] && h[11] && !h[0] && !h[13], `steps skipped by a tap and a sweep (${h.join("")})`); await shot("nudge-steps");
@@ -124,7 +124,7 @@ await page.tap("#lanes button:nth-child(3)"); await wait(150); await drag("#dial
   await about(1, "4"); await page.tap(`#slots button:nth-child(${i + 1})`); await wait(200); }
 await page.tap("#grab"); await wait(600); s = await S(); r = await R(); check(has(r, 1) && loop(s, 6) && loop(s, 1) === 4, `catch hands (loop ${s[5] + 1}, ${r.length} rows)`);
 await about(4, "Under"); s = await S(); check(loop(s, 0) === 1, "under the rest"); await page.tap("#slots button:nth-child(1)"); await until((q) => q[4] === 0, 5000);
-s = await S(); check(s[4] === 0 && [...Array(8).keys()].filter((i) => loop(s, 9, i) && loop(s, 6, i)).length === 2, "two go round at once"); await shot("8-two");
+s = await S(); check(s[4] === 0 && [...Array(16).keys()].filter((i) => loop(s, 9, i) && loop(s, 6, i)).length === 2, "two go round at once"); await shot("8-two");
 await about(5, "In order"); s = await S(); check(s[9] === 1, "in order"); check(await until((q) => q[4] !== 0, 12000), "and the next one comes by itself"); await about(5, "Stay");
 
 // erase, held with another finger
@@ -132,12 +132,12 @@ await page.tap("#slots button:nth-child(1)"); await until((q) => q[4] === 0, 500
 { const was = moves(has(await R(), 6, 1)), e = await at("#erase", .5, .5, 0), p = await at("#pads .pad:nth-child(1)", .5, .5, 1); await touch("touchStart", [e]); await wait(100); await touch("touchStart", [e, p]); await wait(100); await touch("touchMove", [e, { ...p, x: p.x + 6 }]); await wait(3000); await touch("touchEnd", []); await wait(400); const is = moves(has(await R(), 6, 1)); check(is < was / 3 && !(await S())[8], `erase held with a dial: wiped as it goes by (${was} to ${is} points)`); }
 
 // scenes have loops of their own; it is all there after the page is closed
-s = await S(); const loops1 = [...Array(8).keys()].map((i) => loop(s, 6, i)).join();
+s = await S(); const loops1 = [...Array(16).keys()].map((i) => loop(s, 6, i)).join();
 await page.tap("#scene"); await wait(200); await shot("9-scenes"); await page.locator(".takes").nth(2).locator("button").nth(0).tap(); await until((q) => q[2] === 8, 5000); await wait(500); s = await S();
-check(s[2] === 8 && [...Array(8).keys()].every((i) => !loop(s, 6, i)), "another scene: its own loops, none yet");
+check(s[2] === 8 && [...Array(16).keys()].every((i) => !loop(s, 6, i)), "another scene: its own loops, none yet");
 await page.tap("#rec"); await until((q) => q[7] === 1); await drag("#pads .pad:nth-child(2)", [.2, .2], [.8, .8]); await page.tap("#rec"); await wait(1500);
 await page.reload(); await page.waitForFunction(() => document.querySelector("#keys button")); check(await page.isVisible("#anew"), "opened again: a clean start is offered"); await go(); s = await S(); check(s[2] === 8 && loop(s, 6) === 2, "it goes on in that scene, with its loop");
-await page.tap("#scene"); await page.locator(".takes").nth(0).locator("button").nth(1).tap(); await until((q) => q[2] === 1, 5000); await wait(500); s = await S(); check([...Array(8).keys()].map((i) => loop(s, 6, i)).join() === loops1, "and the first scene's are there too");
+await page.tap("#scene"); await page.locator(".takes").nth(0).locator("button").nth(1).tap(); await until((q) => q[2] === 1, 5000); await wait(500); s = await S(); check([...Array(16).keys()].map((i) => loop(s, 6, i)).join() === loops1, "and the first scene's are there too");
 { const l = await page.evaluate(() => level()); check(l[0] > .01 && l[1] < 1, `it sounds (rms ${l[0].toFixed(3)}, peak ${l[1].toFixed(2)})`); }
 { await page.tap("#stop"); await wait(3500); const l = await page.evaluate(() => level()); s = await S(); check(s[0] === 1 && l[0] < .05, `stop (${s[0]}, ${l[0].toFixed(3)})`); await page.tap("#stop"); }
 { const over = await page.evaluate(() => [...document.querySelectorAll("button")].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1).map((b) => b.textContent)); check(!over.length, `no word is cut off ${over}`); }
@@ -159,8 +159,8 @@ await page.reload(); await page.waitForFunction(() => !document.querySelector("#
   await page.tap("#open"); await wait(400); check(await page.locator(".presets").count() === 1 && await page.locator(".ribbon").count() === 1 && /cut/.test(await page.textContent(".presets .who")), "opened: one row for all of them, and it cuts"); await shot("p1-presets"); await page.tap(".presets .who"); await wait(300); await shot("p2-presets-open");
   await page.tap('.presets .key:text-is("1 bar")'); await wait(300); check(loop(await S(), 13) === 2 && /glide 1 bar/.test(await page.textContent(".presets .who")), "or it glides, a bar long"); await page.tap("#undo"); await wait(300); check(loop(await S(), 13) === 0, "undo: a cut");
   await page.locator(".presets .one button").nth(0).tap(); await wait(400); check((await M()).length === 2, "one deleted"); await page.tap(".presets .x"); await wait(400); check((await M()).length === 0 && await page.locator(".presets").count() === 0, "all deleted"); await page.tap("#undo"); await wait(400); check((await M()).length === 2, "undo: back"); 
-  await page.tap("#about button:nth-child(2)"); await page.tap('#pick .key:text-is("1/4")'); await page.tap('#pick .key:text-is("All 8")'); await wait(300); s = await S(); check([...Array(8).keys()].every((i) => loop(s, 2, i) === 0), "all eight at 1/4 at once"); await page.tap('#pick .key:text-is("2x")'); await wait(300); await shot("p3-speeds"); s = await S(); check([...Array(8).keys()].every((i) => loop(s, 2, i) === 3), "and on to 2x together");
-  await page.tap("#undo"); await wait(300); s = await S(); check([...Array(8).keys()].every((i) => loop(s, 2, i) === 0), "one undo for the eight"); await page.tap("#open"); await shot("p4-play"); }
+  await page.tap("#about button:nth-child(2)"); await page.tap('#pick .key:text-is("1/4")'); await page.tap('#pick .key:text-is("All")'); await wait(300); s = await S(); check([...Array(16).keys()].every((i) => loop(s, 2, i) === 0), "all eight at 1/4 at once"); await page.tap('#pick .key:text-is("2x")'); await wait(300); await shot("p3-speeds"); s = await S(); check([...Array(16).keys()].every((i) => loop(s, 2, i) === 3), "and on to 2x together");
+  await page.tap("#undo"); await wait(300); s = await S(); check([...Array(16).keys()].every((i) => loop(s, 2, i) === 0), "one undo for all of them"); await page.tap("#open"); await shot("p4-play"); }
 check(!errors.length, `no errors ${errors.slice(0, 4).join("\n")}`);
 await browser.close();
 console.log(bad ? `${bad} FAILED` : "all well");

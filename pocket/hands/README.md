@@ -12,8 +12,8 @@ randomly; noodle dials and held keys too; "full screen/maximized loop view"; "sh
 | Rec on a loop with something in it | records from wherever it is, and goes round and round. A dial not used yet gets a layer; one that has one is played over only while it is touched |
 | ‹ a preset › with Rec lit | put into the loop at that moment, with every value of that part of the sound. It holds until the next one; the last holds over the loop's end. In the open loop all of them are one row: tap it to delete one, or to choose how they change over: cut, glide over a beat, over a bar, or all the way to the next. What has no way between two values (another kind of voice, an LFO's shape) switches |
 | A choice (LFO's Shape, Moves) with Rec lit | stays where it was put; only sweeps go round |
-| The numbers | eight loops. Tap: that one next, on the bar |
-| bars, speed | 1 to 16 bars; 1/4, 1/2, 1 or 2 times, for this loop or all eight at once (All 8). Held keys stay as short as they were played, whatever the speed |
+| The numbers | sixteen loops; the second eight come into sight once the first are used. Tap: that one next, on the bar |
+| bars, speed | 1 to 16 bars; 1/4, 1/2, 1 or 2 times, for this loop or all of them at once (All). Held keys stay as short as they were played, whatever the speed |
 | Next, Under, Once | takes turns; goes on under the others; comes when its number is tapped, or every so many turns, and leaves |
 | Stay, In order, Wander | what the Next loops do after 1, 2, 4 or 8 rounds |
 | Mutate | how far each move strays, always from what was made. Keep: this variation is the original now |

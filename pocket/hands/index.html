@@ -84,7 +84,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 <button id="anew" hidden>Start clean</button>
 <script type="module">
 "use strict";
-import { session } from "./session.js?b={{BUILD}}";
+import { session, packLoops, unpackLoops } from "./session.js?b={{BUILD}}";
 import { presets } from "./signs.js?b={{BUILD}}";
 import * as nudge from "./nudge.js?b={{BUILD}}";
 import { looper } from "./loops.js?b={{BUILD}}";
@@ -99,7 +99,6 @@ const HS = { WAIT: 5, PIN: 10 };
 let kept = {}, own, kit, st, fields = [], bigs = [], names = [], L_, spotRow, playing = false, ac, node, lane = ROOM, section = 0, O = {};
 try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* a page that may not keep anything */ }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* the same */ } };
-const b64 = (b) => { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); }, unb64 = (s) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
 const send = (...m) => playing && node?.port.postMessage(m), call = (...m) => send(m), change = (...m) => send(["mark"], m);   // (change: a step UNDO can take back)
 let tipTimer = 0;
 const say = (t, ms = 3200) => { put($("tip"), t); clearTimeout(tipTimer); tipTimer = setTimeout(() => put($("tip"), ""), ms); };
@@ -109,7 +108,7 @@ const far = (lo, hi) => hi - lo > 400;
 const place = (v, lo, hi) => (hi <= lo ? 0 : far(lo, hi) ? Math.log1p((v - lo) / 30) / Math.log1p((hi - lo) / 30) : (v - lo) / (hi - lo));
 const value = (x, lo, hi) => (far(lo, hi) ? lo + 30 * Math.expm1(clamp(x) * Math.log1p((hi - lo) / 30)) : lo + clamp(x) * (hi - lo));
 
-const log = session({ name: "HANDS", key: KEY, build: BUILD, now: () => (kept.sets?.[kept.scene] ? { sets: Object.fromEntries(Object.entries(kept.sets).map(([s, b]) => [s, unb64(b)])), scene: kept.scene, still: !!kept.still } : null) });
+const log = session({ name: "HANDS", key: KEY, build: BUILD, now: () => (kept.sets?.[kept.scene] ? { sets: Object.fromEntries(Object.entries(kept.sets).map(([s, b]) => [s, unpackLoops(b)])), scene: kept.scene, still: !!kept.still } : null) });
 /* ---- fingers. Each has a number the engine knows it by; one the phone has lost is let go of */
 const fingers = new Map();
 function hand(on, h) {
@@ -167,11 +166,11 @@ const lanes = [], pads = [], holds = [];
 function build() {
   /* the looper is TENEMENT's own (loops.js): here its buttons are always on the page, and go by HANDS' names */
   const at = { lslots: "slots", lrec: "rec", lundo: "undo", shut: "open", ltip: "tip", last: "last2", lkeep: "keep" };
-  L_ = looper({ presets, nudge, $: (id) => $(at[id] ?? id), el, put, pressed, soft, hand, send, act: call, says: say, done: () => {}, always: true,
+  L_ = looper({ presets, nudge, grew: () => measure(), $: (id) => $(at[id] ?? id), el, put, pressed, soft, hand, send, act: call, says: say, done: () => {}, always: true,
     dial: (read, set, h = {}) => { let v = null; return dial(read, { ...h, down: (f) => { v = null; return h.down?.(f); }, move: (f, x) => { x = Math.round(x); if (x !== v) set(v = x); } }); },
     seen: (open) => { $("play").hidden = $("head").hidden = open; put($("open"), open ? "Play" : "Open"); document.body.classList.toggle("open", open); write(); measure(); },
     kit: { size: (k) => own.ex.pg_count(k), holds: kit.holds, lanes: kit.lanes, big: (f) => bigs[f]?.[0], field: (f) => fields[f]?.[0] } });
-  $("catch").prepend(...L_.catches);
+  $("catch").prepend(...L_.catches); $("catch").append(L_.room);
   const home = (p) => { L_.home(p); pads.forEach((d, q) => { if (p < 0 || p === q) d.left = undefined; }); };   // (WHOLE LOOP takes it from here now)
   spotRow = L_.spots({ home, away: L_.away, loops: L_.moves, here: (p) => L_.here(p, pads[p].left) }); $("pads").after(spotRow);
   for (const by of [-1, 1]) $(by < 0 ? "pprev" : "pnext").onclick = () => { if (L_.finding) { L_.foundSign(); return; } change("pg_wheel", section, by); };
@@ -242,7 +241,7 @@ function write() {
 function took(d) {                                          // from the worklet
   L_.took({ ...d, lp: d.st, steps: d.undo });
   if (d.emptied) { say("All clean"); return; }
-  if (d.store) { (kept.sets ??= {})[d.scene] = b64(d.store); if (!d.aside) { kept.scene = d.scene; kept.still = d.still; } store(); }
+  if (d.store) { (kept.sets ??= {})[d.scene] = packLoops(d.store); if (!d.aside) { kept.scene = d.scene; kept.still = d.still; } store(); }
   if (!d.st) return;
   const was = st; st = d.st;
   if (d.fields) { fields = d.fields; bigs = d.bigs; names = d.presets; }
@@ -297,7 +296,7 @@ async function begins() {
     const mod = await within(wasm);
     await within(ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`));
     if (fresh) { if (kept.sets) kept.before = kept.sets; delete kept.sets; delete kept.scene; delete kept.still; store(); fresh = false; }
-    const from = { sets: Object.fromEntries(Object.entries(kept.sets ?? {}).map(([s, b]) => [s, unb64(b)])), scene: kept.scene, still: !!kept.still, ways: 2 };
+    const from = { sets: Object.fromEntries(Object.entries(kept.sets ?? {}).map(([s, b]) => [s, unpackLoops(b)])), scene: kept.scene, still: !!kept.still, ways: 2 };
     node = new AudioWorkletNode(ac, "hands", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, ...from } }); log.begins(from, ac.sampleRate);
     await new Promise((res, no) => {
       node.onprocessorerror = () => { quit(); halt("The sound broke. Tap to go on"); $("anew").hidden = false; no(new Error("the sound broke")); };

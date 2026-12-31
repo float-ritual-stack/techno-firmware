@@ -281,7 +281,7 @@ int hd_catch(sk_core *c, int bars)
     bars = lim(bars, 1, HD_BARS);
     if (h->seen < HD_PT / 2) return -1;
     while (bars > 1 && h->seen + HD_PT / 2 < (uint32_t)bars * HD_PT) bars--;
-    if ((q.to = hd_free(h)) < 0) { h->full = 1; return -1; }
+    if ((q.to = hd_free(h)) < 0) { h->full = 1; return hd_hold(c, HA_HEARD, bars); }
     q.c = c; q.n = bars * HD_PT; q.end = h->newest; q.line = 2u * hd_line(c);
     h->full = 0;
     { const hd_loop o = { (uint8_t)bars, 2, 0, HL_NEXT, 0, 0 }; h->s.loop[q.to] = o; h->s.slide[q.to] = SL_CUT; hd_full(h, q.to); }
@@ -317,8 +317,7 @@ int hd_catch(sk_core *c, int bars)
     }
     if (h->full) {
         hd_undone(c, q.to);
-        h->full = 1;
-        return -1;
+        return hd_hold(c, HA_HEARD, bars);
     }
     /* and from here on it is this that plays */
     for (i = 0; i < HD_LOOPS; i++) if (i != q.to && h->s.loop[i].kind == HL_UNDER) h->s.loop[i].rest = 1;   /* (what they did is in it) */

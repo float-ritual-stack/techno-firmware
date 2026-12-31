@@ -77,6 +77,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #swap { position: absolute; left: 0; top: 0; min-height: max(44px, calc(36 * var(--u))); padding: 0 calc(16 * var(--u)); font-size: calc(10.5 * var(--u)); color: var(--pale); text-shadow: 0 0 4px #08070c, 0 0 8px #08070c; } #swap::after { content: " \21c4"; color: var(--sand); }
 /* noodle */
 #noo #loopline, #gen #loopline { padding-bottom: calc(5 * var(--u)); }
+#per:has(> .full) > .slots { display: none; } @media not all and (min-width: 860px) and (min-aspect-ratio: 11/10) { #gen:has(> .full) > .row:not(#from), #noo:has(> .full) > :is(#secs, #flip, #under) { display: none; } }   /* (which loop makes way: it takes the place of what can wait, so the pictures stay) */
 #lanes { display: grid; grid-template-columns: repeat(6, 1fr); margin: 0 calc(8 * var(--u)); }
 #lanes button { height: calc(34 * var(--u)); text-align: center; font-size: calc(11 * var(--u)); color: var(--sand); border-bottom: 1px solid var(--rim); }
 #lanes [aria-pressed=true] { color: var(--ground); background: var(--ac); border-color: var(--ac); } #lanes .off { text-decoration: line-through; }
@@ -196,7 +197,7 @@ import { Look } from "./look.js?b={{BUILD}}";
 import { looper } from "./loops.js?b={{BUILD}}";
 import { presets } from "./signs.js?b={{BUILD}}";
 import * as nudge from "./nudge.js?b={{BUILD}}";
-import { session, ended } from "./session.js?b={{BUILD}}";
+import { session, ended, packLoops, unpackLoops } from "./session.js?b={{BUILD}}";
 const BUILD = "{{BUILD}}", KEY = "tenement-pocket";
 const $ = (id) => document.getElementById(id), stage = $("stage"), canvas = $("c"), g = canvas.getContext("2d"), sheet = $("sheet"), word = $("word");
 const el = (tag, text = "", props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
@@ -477,7 +478,7 @@ function build() {
     hand(b, { down: (f) => { if (L_.found(KEYS, GROUP[k])) { f.no = true; return; } key(k, 1); if (k > 1) say(soft(kit.holdSays[k]), 1500); }, up: (f) => { if (!f.no && ![...fingers.values()].some((o) => o.on === b)) key(k, 0); } });
     b.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); downKeys.set(e.key.toLowerCase(), k); key(k, 1); } };   // (let go below, wherever the focus is by then)
   }
-  L_ = looper({ presets, nudge, all: () => mode() === GEN, still: () => (rounds() ? "8 bars again" : stands() ? "Staying" : ""), $, el, put, pressed, soft, hand, dial, send, act, says: (t, ms) => say(t, ms, true), done: (v = true) => { byLoops = v; }, play: () => { if (![NOO, PER].includes(mode())) order(DO.EVENT, EV.GEN + PER); },
+  L_ = looper({ presets, nudge, grew: () => measure(), all: () => mode() === GEN, still: () => (rounds() ? "8 bars again" : stands() ? "Staying" : ""), $, el, put, pressed, soft, hand, dial, send, act, says: (t, ms) => say(t, ms, true), done: (v = true) => { byLoops = v; }, play: () => { if (![NOO, PER].includes(mode())) order(DO.EVENT, EV.GEN + PER); },
     kit: { size: (k) => own.ex.pg_size(k), holds: kit.holds, lanes: [...kit.lanes, "ROOM", "KEYS"], big: (f) => kit.dials[f], field: (f) => fields[f]?.[0] ?? "" } });
   spotRow = L_.spots({ home: goHome, away: L_.away, loops: L_.moves, here: (p) => L_.here(p, pads[p].left) }); $("pads").after(spotRow);
   $("per").prepend(L_.strip());
@@ -992,13 +993,13 @@ function anew() { over(null, loopsKept() ? "A clean slate. Your loops wait: the 
 function back() { over(kept.before, "As it was before", true, false, { wait: !!kept.wait, trim: kept.trimBefore }); }
 /* the loops are kept a scene at a time, beside all else: a clean slate leaves them, and has them wait. The first time, those made on the page HANDS come along */
 try { kept.sets ??= JSON.parse(localStorage.getItem("tenement-hands"))?.sets ?? {}; } catch { kept.sets = {}; }
-const loopsKept = () => Object.keys(kept.sets).length > 0, sets = () => Object.fromEntries(Object.entries(kept.sets).map(([s, b]) => [s, bytes(b)]));
-function keepLoops(d) { if (d.set) kept.sets[d.scene] = b64(d.set); else delete kept.sets[d.scene]; kept.wait = !!d.wait; keep(); }
+const loopsKept = () => Object.keys(kept.sets).length > 0, sets = () => unpackedSets(kept.sets);
+function keepLoops(d) { if (d.set) kept.sets[d.scene] = packLoops(d.set); else delete kept.sets[d.scene]; kept.wait = !!d.wait; keep(); }
 function emptied(all) { if (all) { kept.setsBefore = kept.sets; kept.sets = {}; } else { kept.sets = kept.setsBefore; delete kept.setsBefore; } keep(); call("sets", sets(), !!L_.waits); say(all ? "Every loop of every scene is empty. The way back is where this button was" : "Your loops are back", 2600, true); }
 /* a session someone shared, from here or from HANDS, opened as it stood at its end. What is a person's own (their loops, and all of it as it was) waits
    beside it in kept.other, and either is one tap from the other; what they do in an opened one is kept in that one. Opening another replaces only that */
 let justOpened = false, wanted = null;                      // wanted: to be opened as soon as it plays
-const packedSets = (o) => Object.fromEntries(Object.entries(o).map(([s, b]) => [s, b64(b)])), unpackedSets = (o) => Object.fromEntries(Object.entries(o ?? {}).map(([s, b]) => [s, bytes(b)]));
+const packedSets = (o) => Object.fromEntries(Object.entries(o).map(([s, b]) => [s, packLoops(b)])), unpackedSets = (o) => Object.fromEntries(Object.entries(o ?? {}).map(([s, b]) => [s, unpackLoops(b)]));
 function changed(m, was, mine, trim) {                            // the worklet has made the change, and gives back what was there
   const had = { sets: packedSets(mine), setsBefore: kept.setsBefore, store: was ? b64(was) : kept.store, before: kept.before, trim, trimBefore: kept.trimBefore, wait: !!L_.waits };
   if (m.guest) { if (!kept.guest) kept.other = had; kept.guest = m.from; kept.sets = packedSets(m.guest.sets); delete kept.setsBefore; delete kept.before; delete kept.trimBefore; }

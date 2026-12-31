@@ -45,7 +45,7 @@ class Hands extends AudioWorkletProcessor {
     else if (f === "save") this.saveIn ||= 1;
     else {
       const got = ex[f](...a);
-      if (["pg_grab", "pg_last", "pg_lift", "pg_copy", "pg_home", "pg_here"].includes(f)) this.port.postMessage({ did: f, got });
+      if (["pg_grab", "pg_aside", "pg_last", "pg_lift", "pg_copy", "pg_home", "pg_here"].includes(f)) this.port.postMessage({ did: f, got, waits: new Float32Array(ex.memory.buffer, ex.pg_state(), this.N)[48] });
     }
     if (f !== "save") this.saveIn = 25;
   }
