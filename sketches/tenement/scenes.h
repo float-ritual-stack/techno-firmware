@@ -204,19 +204,19 @@ static const tn_room ROOM[TN_SCENES] = {
     { 118, {
         { "FIRST TRAIN", 0, 13, 52, 46, 70, 14, {
             { "SIMMER", "FOUR", 74, 0, 0, 0, 0, 0 }, { "TRACK BED", "THE POOL", 96, 0, 0, TO_LEVEL, 0, 0 },
-            { "PUDDLES", "UNDERPASS", 44, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "NOWHERE", 84, 0, 0, TO_LEVEL, -20, 0 },
+            { "WET FLOOR", "UNDERPASS", 44, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "NOWHERE", 84, 0, 0, TO_LEVEL, -20, 0 },
             { "RAILS", "CAR PARK", 56, 0, 0, TO_LEVEL, 0, 0 }, { "UNDER THE HALL", "THE SEA", 80, 0, 0, TO_LEVEL, 0, 0 } } },
         { "SIGNAL FAILURE", 0, 16, 50, 56, 72, 16, {
             { "SIMMER", "LEAN", 72, 0, 0, 0, 0, 0 }, { "TRACK BED", "BOILER ROOM", 98, 0, W_TIDE, TO_LEVEL, 0, 0 },
-            { "PUDDLES", "NIGHT BUS", 58, 0, 0, TO_LEVEL, -10, 10 }, { "STATION BELL", "QUARRY", 76, 0, 0, TO_LEVEL, 0, 0 },
+            { "WET FLOOR", "NIGHT BUS", 58, 0, 0, TO_LEVEL, -10, 10 }, { "STATION BELL", "QUARRY", 76, 0, 0, TO_LEVEL, 0, 0 },
             { "RAILS", "LOW BLOW", 60, 0, 0, TO_LEVEL, 0, 0 }, { "UNDER THE HALL", "SMOKING AREA", 80, 0, W_TIDE, TO_TONE, 0, 0 } } },
         { "MIND THE GAP", 0, 13, 50, 56, 74, 16, {
             { "SIMMER", "FOUR", 73, 0, 0, 0, 0, 0 }, { "TRACK BED", "PIPE ORGAN", 98, 0, W_TIDE, TO_LEVEL, 0, 0 },
-            { "PUDDLES", "AFTERS", 62, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "UNDERPASS", 80, 0, 0, TO_LEVEL, -20, 0 },
+            { "WET FLOOR", "AFTERS", 62, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "UNDERPASS", 80, 0, 0, TO_LEVEL, -20, 0 },
             { "RAILS", "KEBAB", 58, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "UNDER THE HALL", "DEAD AIR", 74, 0, 0, TO_LEVEL, 0, 0 } } },
         { "LAST TRAIN", 0, 10, 48, 62, 66, 16, {
             { "SIMMER", "HALF TIME", 73, 0, 0, 0, 0, 0 }, { "TRACK BED", "BOILER ROOM", 100, 0, W_TIDE, TO_LEVEL, 0, 0 },
-            { "PUDDLES", "COAT CHECK", 80, 0, 0, TO_LEVEL, 0, 20 }, { "STATION BELL", "LOW BLOW", 86, 0, 0, TO_LEVEL, 0, 0 },
+            { "WET FLOOR", "COAT CHECK", 80, 0, 0, TO_LEVEL, 0, 20 }, { "STATION BELL", "LOW BLOW", 86, 0, 0, TO_LEVEL, 0, 0 },
             { "RAILS", "PIPE ORGAN", 54, 0, 0, TO_LEVEL, 0, 0 }, { "UNDER THE HALL", "THE LONG WAY", 80, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
 };
 #ifdef K_STEPS

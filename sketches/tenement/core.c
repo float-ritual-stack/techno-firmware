@@ -682,12 +682,13 @@ const tn_bend TN_BEND[TN_BENDS] = {
     { "COLD ROOM", { 49, { 12, 5, 340, 22, 1800, 2600, 60, 140 } } },   /* bends BOWED */
     /* DEPARTURES' own (web/departures) */
     { "TRACK BED", { 12, { 0, 6, 520, 170, 260, 22, 22, 7 } } },
-    { "PUDDLES", { 31, { 2100, 60, 9, 10, 4, 0, 0, 120 } } },
+    { "PUDDLES", { 31, { 1500, 90, 3, 20, 24, 10, 6, 60 } } },
     { "RAILS", { 43, { 10, 380, 70, -5, 0, 10, 110, 60 } } },
     { "STATION BELL", { 38, { 24, 1500, 30, 276, 0, 0, 60, 40 } } },
     { "LAST CALL", { 53, { 0, 900, 700, 66, 118, 160, 60, 0 } } },   /* bends TANNOY: bigger, slower, a worn speaker */
     { "THE CROWD", { 53, { 12, 180, 1900, 30, 84, 20, 80, 34 } } },   /* bends TANNOY: three of them, short, mostly breath */
     { "UNDER THE HALL", { 54, { 12, 1800, 240, 8, 60, 520, 4, 60 } } },   /* bends PLATFORM HUM: an octave down, and the loudspeaker nearly shut */
+    { "WET FLOOR", { 31, { 2100, 60, 9, 10, 4, 0, 0, 120 } } },   /* PUDDLES as air: the hall's more than the shoe's. The last one: TN_FLOOR */
 };
 
 static int same_v(const int16_t *a, const int16_t *b)
@@ -2283,7 +2284,7 @@ static float no_louder(sk_core *c, int l, const k_cut *k, const k_cut *kin, floa
         for (r = 0; r <= TN_BENDS; r++) {
             const int16_t *v = own.v;
             if (r < TN_BENDS) {
-                if (TN_BEND[r].o.cut != cut) continue;
+                if (TN_BEND[r].o.cut != cut || r == TN_FLOOR) continue;   /* (that one is louder than WET CLOTH is let be elsewhere; where it is written, one_in has it) */
                 v = TN_BEND[r].o.v;
             } else {
                 one_in(&own, c->hand.name, l);

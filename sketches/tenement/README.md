@@ -48,7 +48,7 @@ TANNOY, the announcer, says its name once and then leaves a gap: every four bars
 "the voice sounds like its trying top fill in as a 1/16th high-hat".) 
 lf1m, 2026-12-31: "nothing really invites me to stay and fiddle", "the highs get too high, the brass to brassy", though "as a stand-alone toy it
 sounded good". Measured beside `web/departures`, the scene had 5 to 15 dB more between 250 Hz and 2 kHz over a floor 2 to 3 dB weaker, and FIRST TRAIN's
-lid stood at 430 Hz, so its hats were knocks. Now all four takes open on the kick, the low and one soft train; PUDDLES are air, mostly heard from the
+lid stood at 430 Hz, so its hats were knocks. Now all four takes open on the kick, the low and one soft train; the hats are WET FLOOR, air mostly heard from the
 hall; RAILS are a thud; STATION BELL is an octave down and plainer; the hum is UNDER THE HALL, PLATFORM HUM an octave down with its loudspeaker nearly
 shut (PLATFORM HUM itself is as it was: a sound of lf1m's depends on it). In GENERATIVE the hum doesn't come in while the voice or the bell is there,
 nor they while it is, unless nobody else is left (`TWO_TONES` in `core.c`).

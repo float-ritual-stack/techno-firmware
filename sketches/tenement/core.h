@@ -117,7 +117,8 @@ typedef struct { int16_t cut, v[K_PROPS]; } tn_voice;
 
 /* a voice's presets are the kit's cuts of it, then these, then a person's own. A preset's number: a cut's, 100 + own, 200 + bend */
 typedef struct { const char *name; tn_voice o; } tn_bend;
-#define TN_BENDS 31
+#define TN_BENDS 32
+#define TN_FLOOR (TN_BENDS - 1)          /* WET FLOOR, which only DEPARTURES has */
 extern const tn_bend TN_BEND[TN_BENDS];
 #define TN_MANY (K_CUTS + TN_BENDS + TN_OWN)
 
