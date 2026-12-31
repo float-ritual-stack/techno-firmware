@@ -53,6 +53,8 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .dials { display: grid; grid-template-columns: 1fr 1fr; column-gap: calc(18 * var(--u)); padding: 0 calc(16 * var(--u)); }
 /* what a dial is for, while it is turned: a quiet line over its own group, never on top of anything */
 .dials::before { content: attr(data-tip); grid-column: 1 / -1; height: calc(16 * var(--u)); font-size: calc(10.5 * var(--u)); line-height: calc(15 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--ac); }
+/* and with nothing else to say: what the gray ones wait for (loops.js, why) */
+.dials[data-why]:is(:not([data-tip]), [data-tip=""])::before { content: attr(data-why); color: var(--sand); }
 .row { display: flex; gap: calc(6 * var(--u)); padding: 0 calc(16 * var(--u)); }
 .key { flex: 1; min-height: calc(36 * var(--u)); padding: 0 calc(8 * var(--u)); text-align: center; box-shadow: inset 0 0 0 1px var(--rim); font-size: calc(11 * var(--u)); white-space: nowrap; }
 .key:active, .key[aria-pressed=true] { background: var(--ac); color: var(--ground); box-shadow: none; }
@@ -194,7 +196,7 @@ import { board, row, line } from "./board.js?b={{BUILD}}";
 import { shaped, SHAPED, OPENS } from "./shapes.js?b={{BUILD}}";
 import { figure, thrown as thrownOff } from "./figures.js?b={{BUILD}}";
 import { Look } from "./look.js?b={{BUILD}}";
-import { looper } from "./loops.js?b={{BUILD}}";
+import { looper, why } from "./loops.js?b={{BUILD}}";
 import { presets } from "./signs.js?b={{BUILD}}";
 import * as nudge from "./nudge.js?b={{BUILD}}";
 import { session, ended, packLoops, unpackLoops } from "./session.js?b={{BUILD}}";
@@ -356,8 +358,8 @@ const minded = () => lane(3, L.MIX) + Math.abs(lane(5, L.HOLDS)) * (100 - 2 * la
 /* how long that is, in minutes: core.c's `every`, a line of eight bars at a time. "it ... hasnt moved on from it tho" (lf1m, half an hour in): the dial says what to expect */
 const often = (v) => { const f = st[S.WEATHER + 3]; if (!(f & 3) || stands()) return ""; if (!v) return "No new sounds by itself"; const m = (1 + Math.floor((100 - v) / (f < 4 ? 15 : 8))) * 32 / st[S.BPM]; return `Something comes, goes or changes ${m < .75 ? "twice a minute or more" : m < 1.5 ? "about every minute" : `about every ${Math.round(m)} minutes`}`; };
 const all = (p, at, name, now) => dial(() => ({ v: at(), now: now?.(), lo: kit.ends[p][0], hi: kit.ends[p][1], name: name ?? kit.dials[p], text: own.text(16, p, at()), say: p === 5 && often(at()) || kit.says[p] }), (v) => order(DO.DIAL, p, v));
-const field = (f) => { const d = dial(() => ({ ...fieldOf(f), asks: f !== HABIT, of: st[S.PICKED], now: nowOf(f), name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[2], waits: !!fields[f]?.[3], off: offOf(f) }), (v, g_) => act("pg_move", 10 + g_.n, v),
-  { down: (g_) => { if (L_.found(st[S.PICKED], f)) return false; touch(10 + g_.n, st[S.PICKED], f); ask(f === HABIT ? -1 : f, d); }, up: (g_) => { act("pg_off", 10 + g_.n); if (asking?.d === d) asking.timer = setTimeout(() => ask(-1), 1500); } }); return d; };
+const field = (f) => { const d = dial(() => ({ ...fieldOf(f), asks: f !== HABIT, of: st[S.PICKED], now: nowOf(f), name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[3] && d.closest(".dials")?.dataset.why || fields[f]?.[2], waits: !!fields[f]?.[3], off: offOf(f) }), (v, g_) => act("pg_move", 10 + g_.n, v),
+  { down: (g_) => { if (L_.found(st[S.PICKED], f)) return false; touch(10 + g_.n, st[S.PICKED], f); ask(f === HABIT ? -1 : f, d); }, up: (g_) => { act("pg_off", 10 + g_.n); if (asking?.d === d) asking.timer = setTimeout(() => ask(-1), 1500); } }); d.f = f; return d; };
 /* FROM: a bit each (core.h), and nothing lit is just the preset */
 const leftOver = (v) => [0, 1, 2, 3, 4, 5].some((l) => { const f = lane(l, L.FROM); return f >= 0 && lane(l, L.IN) > .02 && !(v & (f >> 2 === st[S.NAME] >> 2 ? 1 : 2)); });   // (what a light that went out has left behind: left_over in core.c)
 const FROM_P = 7, SMALL = 12, from = () => st[S.WEATHER + 3], froms = [], FROM = [
@@ -775,6 +777,7 @@ function write() {
   if (m === PER) pads.forEach((d, p) => { put(d.nx, `${soft(kit.dials[2 * p])} ${Math.round(st[S.DIAL + 2 * p])}`); put(d.ny, `${soft(kit.dials[2 * p + 1])} ${Math.round(st[S.DIAL + 2 * p + 1])}`); });
   if (m === PER && L_?.ready) holds.forEach((b, k) => { b.classList.toggle("down", !!(L_.held >> k & 1)); b.classList.toggle("by", !!(L_.held >> k & 1) && !(L_.mine >> k & 1)); });
   for (const d of sliders) d.sync();
+  if (m === NOO) for (const g_ of $("panel").querySelectorAll(".dials")) why(g_, [...g_.children].filter((d) => d.f !== undefined).map((d) => [fields[d.f]?.[0], fields[d.f]?.[3]]), soft);
   sheet.sync?.(); if ($("side").offsetParent) side();
 }
 /* put out by a hand; and that, or in the take but not playing now */

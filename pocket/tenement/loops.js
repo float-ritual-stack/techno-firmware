@@ -3,6 +3,7 @@
 // sixteen loops, and the open view of one, where each thing that moves has a row. HANDS (pocket/hands) has this very file.
 // The page gives it its own hands, dials and words, and asks it for: took (what the worklet tells), write, draw, and the touches.
 const HEAD = 50, LOOP = 18, LOOPS = 16, DIAL = 5, FIELD = HEAD + LOOPS * LOOP, IS = FIELD + 27 * DIAL, PT = 32;      // loops.h's numbers: checked as it starts
+export const ends = { FIELD, DIAL };                       // where a sound's dials begin, for HANDS' page: it had numbers of its own, and they went stale when loops grew (2026-12-30: every dial's handle stood in the wrong place)
 const S = { NAME: 2, MAIN: 4, CUR: 5, QUEUE: 6, REC: 7, ERASE: 8, CHAIN: 9, ROUNDS: 10, WAIT: 11, FULL: 13, HELD: 14, BY: 15, PICKED: 17, LOG: 20, SET: 21, LIVE: 25, OFF: 35, HOME: 40, LED: 44, SEEN: 45, CAUGHT: 47, ASIDE: 48, TIGHT: 49 };
 const L = { KIND: 0, BARS: 1, SPEED: 2, MUTATE: 3, OFTEN: 4, REST: 5, ANY: 6, ON: 7, FIRE: 8, SOUNDS: 9, AT: 10, LONG: 11, ROUND: 12, SLIDE: 13, PULL: 14, CHANCE: 15, ROLL: 16 };
 const HS = { SPEED: 0, MUTATE: 1, REC: 2, CHAIN: 3, ROUNDS: 4, WAIT: 5, ERASE: 6, KIND: 7, OFTEN: 8, REST: 9, PIN: 10, SPEEDS: 11, SLIDE: 12, PULL: 13, CHANCE: 14, ROLL: 15 }, HE = { AMOUNT: 0, SHIFT: 1, SMOOTH: 2, LOCK: 3, REST: 4 };
@@ -42,6 +43,20 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .slots .soon { animation: none; background: var(--rim); } }`;
 const barsOf = (n) => `${+n.toFixed(2)} bar${n === 1 ? "" : "s"}`, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x));
 const drop = (id) => `.ribbon[data-id="${id}"]`;
+
+/* why some dials are gray, said before anyone touches them. lf1m, 2026-12-31: "why are soem values grayed out?" rows: [a dial's name, what it needs ("NEEDS MORE DEPTH", core.c's TN_WAIT)] */
+export function wakes(rows, soft) {
+  const by = new Map();
+  for (const [name, needs] of rows) if (needs) by.set(needs, [...(by.get(needs) ?? []), soft(name)]);
+  return [...by].map(([needs, of]) => `Turn ${/^needs less/i.test(needs) ? "down" : "up"} ${soft(needs.replace(/^needs (less|more) /i, ""))} to hear ${of.length > 1 ? `${of.slice(0, -1).join(", ")} and ${of.at(-1)}` : of[0]}`).join(". ");
+}
+/* it stands over its dials, in a row that is always there, once it has been so for a moment (a loop can take a dial through 0 and back); and goes at once */
+export function why(group, rows, soft) {
+  const t = wakes(rows, soft), now = performance.now();
+  if (t !== group.whyNext) { group.whyNext = t; group.whyAt = now; }
+  if (!t) delete group.dataset.why; else if (group.dataset.why !== t && (group.dataset.why || !group.whySeen || now - group.whyAt > 600)) group.dataset.why = t;
+  group.whySeen = true;
+}
 
 /* $, el, put, pressed, soft: the page's small helpers. hand, dial: how a finger and a slider work there. send: messages for the worklet, act: one that
    changes the sound (so it is kept). says: a line of words. kit: names. done: the last thing done was the loops'. presets: signs.js's row. nudge: nudge.js, all of it. play: the page is to be seen, for FIND. all: is it a page where CATCH takes all that was heard, not only what the hands did (Generative)?

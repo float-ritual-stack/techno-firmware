@@ -43,7 +43,9 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .spots { padding: 0 calc(12 * var(--u)) calc(6 * var(--u)); }
 #secs { display: grid; grid-template-columns: repeat(3, 1fr); padding: 0 calc(12 * var(--u)); } #secs button { height: calc(32 * var(--u)); color: var(--sand); } #secs [aria-pressed=true] { color: var(--ac); }
 #flip { display: grid; grid-template-columns: calc(52 * var(--u)) 1fr calc(52 * var(--u)); align-items: center; flex: none; text-align: center; } #flip button { height: calc(38 * var(--u)); font-size: calc(24 * var(--u)); color: var(--ac); } #flip b { font-size: calc(17 * var(--u)); overflow: hidden; white-space: nowrap; }
-#dials { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, calc(54 * var(--u))); column-gap: calc(18 * var(--u)); padding: 0 calc(16 * var(--u)); align-content: start; }
+#dials { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, calc(54 * var(--u))); grid-template-rows: calc(16 * var(--u)); column-gap: calc(18 * var(--u)); padding: 0 calc(16 * var(--u)); align-content: start; }
+/* what the gray ones wait for (loops.js, why) */
+#dials::before { content: attr(data-why); grid-column: 1 / -1; font-size: calc(10.5 * var(--u)); line-height: calc(15 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--sand); }
 .dial { position: relative; min-width: 0; min-height: calc(36 * var(--u)); display: flex; justify-content: space-between; gap: 4px; touch-action: none; cursor: ew-resize; padding-top: calc(6 * var(--u)); white-space: nowrap; }
 .dial span { color: var(--sand); } .dial b { font-weight: 400; overflow: hidden; } .dial.waits:not(:active) > span, .dial.waits:not(:active) > b { opacity: .5; } .dial.has span { color: var(--else); }
 .dial::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(10 * var(--u)); height: calc(2 * var(--u)); background: linear-gradient(90deg, var(--ac) calc(var(--at) * 1%), var(--rim) 0); }
@@ -87,12 +89,12 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 import { session, packLoops, unpackLoops } from "./session.js?b={{BUILD}}";
 import { presets } from "./signs.js?b={{BUILD}}";
 import * as nudge from "./nudge.js?b={{BUILD}}";
-import { looper } from "./loops.js?b={{BUILD}}";
+import { looper, why, ends } from "./loops.js?b={{BUILD}}";
 const BUILD = "{{BUILD}}", KEY = "tenement-hands", $ = (id) => document.getElementById(id);
 const el = (t, text = "", o = {}) => Object.assign(document.createElement(t), { textContent: text }, o);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), soft = (s) => (s ? s[0] + s.slice(1).toLowerCase().replace(/\b(k?)hz$/, "$1Hz") : ""), hex = (n) => "#" + n.toString(16).padStart(6, "0");
 const pressed = (b, on) => { if (b.ariaPressed !== String(!!on)) b.ariaPressed = String(!!on); return b; }, put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
-const FIELD = 47 + 8 * 18, DIAL = 5;                       // page.c's numbers: loops.js checks them as it starts
+const { FIELD, DIAL } = ends;                             // page.c's numbers: loops.js has them, and checks them as it starts
 const S = { STOPPED: 0, NAME: 2, LAND: 3, MAIN: 4, CUR: 5, QUEUE: 6, REC: 7, ERASE: 8, CHAIN: 9, ROUNDS: 10, WAIT: 11, STILL: 12, FULL: 13, HELD: 14, BY: 15, PICKED: 17, MUTE: 18, LOG: 20, SET: 21, LIVE: 25, LIT: 29, OFF: 35, HOME: 40 };
 const ROOM = 6, KEYS = 7, GROUP = [0, 0, 2, 3, 1, 1, 4, 5];   // a key's row
 const HS = { WAIT: 5, PIN: 10 };
@@ -144,7 +146,7 @@ function dial(read, h) {
     const r = read(), x = place(r.v, r.lo, r.hi);
     d.style.setProperty("--at", (100 * clamp(hold ?? x)).toFixed(1)); d.style.setProperty("--now", (100 * clamp(x + (r.off ?? 0))).toFixed(1));
     d.classList.toggle("moved", hold === null && Math.abs(r.off ?? 0) > .004); d.classList.toggle("has", !!r.has); d.classList.toggle("waits", !!r.waits);
-    put(n, hold !== null && r.waits || r.name); put(t, hold !== null && r.say ? r.say(value(hold, r.lo, r.hi)) : r.text); d.ariaLabel = r.name; d.ariaValueText = r.text; d.ariaValueNow = r.v; d.ariaValueMin = r.lo; d.ariaValueMax = r.hi;
+    put(n, r.name); put(t, hold !== null && r.say ? r.say(value(hold, r.lo, r.hi)) : r.text); d.ariaLabel = r.name; d.ariaValueText = r.text; d.ariaValueNow = r.v; d.ariaValueMin = r.lo; d.ariaValueMax = r.hi;
   };
   hand(d, {
     down: (f) => { const r = f.r = read(); f.from = clamp(place(r.v, r.lo, r.hi) + (r.off ?? 0)); f.no = h.down(f) === false; },
@@ -158,7 +160,7 @@ function dial(read, h) {
 
 /* a dial the engine has: a finger on it is a hand */
 const played = (l, f) => ({ down: (q) => { if (L_.found(l, f)) return false; send(["mark"], ["pg_touch", 10 + q.n, l, f]); }, move: (q, v) => call("pg_move", 10 + q.n, v), up: (q) => call("pg_off", 10 + q.n) });
-const field = (f) => dial(() => { const k = FIELD + DIAL * f, l = st[S.PICKED]; return { v: st[k], lo: st[k + 1], hi: st[k + 2], off: st[k + 4], name: soft(fields[f]?.[0]), text: soft(fields[f]?.[1]), waits: soft(fields[f]?.[2]), say: (v) => soft(own.text(8, f, Math.round(v), l)), has: L_.has(l, f) }; }, played(lane, f));
+const field = (f) => dial(() => { const k = FIELD + DIAL * f, l = st[S.PICKED]; return { v: st[k], lo: st[k + 1], hi: st[k + 2], off: st[k + 4], name: soft(fields[f]?.[0]), text: soft(fields[f]?.[1]), waits: !!fields[f]?.[2], say: (v) => soft(own.text(8, f, Math.round(v), l)), has: L_.has(l, f) }; }, played(lane, f));
 
 /* ---- what never changes */
 const PADS = [[0, 1], [2, 3]], SECS = ["Voice", "Envelope", "LFO"], IN = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16, 17, 18, 19], [12, 13, 14, 15]];
@@ -230,6 +232,7 @@ function write() {
   L_.write();
   for (const d of [...sliders]) d.sync();
   if (!$("play").hidden) {
+    if (lane !== ROOM) why($("dials"), IN[section].map((f) => [fields[f]?.[0], fields[f]?.[2]]), soft);
     lanes.forEach((b) => { pressed(b, b.lane === lane); b.classList.toggle("has", L_.has(b.lane)); });
     put($("flip").children[1], soft(names[section]));
     pads.forEach((p) => { put(p.sx, `${soft(bigs[p.dx]?.[0])} ${Math.round(st[S.LIVE + p.dx])}`); put(p.sy, `${soft(bigs[p.dy]?.[0])} ${Math.round(st[S.LIVE + p.dy])}`); });
