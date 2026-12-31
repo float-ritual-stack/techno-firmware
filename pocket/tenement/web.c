@@ -88,6 +88,24 @@ PH_EXPORT int ph_cut_v(int cut, int i) { return K_CUT[cut].v[i & 7]; }
 PH_EXPORT int ph_role(int engine, int to) { return tn_role(engine, to); }   /* the prop that is a voice's tone, push, length */
 PH_EXPORT int ph_dial_end(int p, int hi) { return hi ? SK_PAR[p].hi : SK_PAR[p].lo; }
 
+/* how many steps of a sound come round, with that LENGTH (0: as many as were written) */
+static int steps_in(const tn_sound *s, int loop)
+{
+    const k_phrase *q = &K_PHRASE[s->phrase];
+    return loop > 0 && loop < 33 ? loop : core.picked == KL_LOW && k_is_name(q) ? 16 : k_length(q);
+}
+/* a dial of the sound in hand, at v: its pattern's in steps, as its grid shows them */
+static void field_says(char *t, int f, int v)
+{
+    const int n = f == F_LOOP ? steps_in(mine(), v) : f == F_TURN ? steps_in(mine(), mine()->loop) : 0;
+    if (f == F_LOOP)
+        put_s(put_n(t, n, 0), n == 1 ? " STEP" : " STEPS");
+    else if (f == F_TURN)
+        put_n(put_s(t, "STEP "), (v % n + n) % n + 1, 0);
+    else
+        put_value(t, D_FIELD + f, v);
+}
+
 /* words, the firmware's own. The first dozen never change; from 12 on they are about the sound in hand */
 static const char *text_of(int kind, int a, int b);
 /* the values and the presets of the sound in hand are said as they are heard: a loop may have them */
@@ -124,9 +142,9 @@ static const char *text_of(int kind, int a, int b)
     case 11: s = a > P_BIG4 ? "" : b ? big(a)->hi : big(a)->lo; break;
     case 18: { const tn_big *q = &TN_BIG[within(a >> 2, 0, TN_SCENES - 1)][a & 3]; s = b == 0 ? q->name : b == 1 ? q->lo : b == 2 ? q->hi : q->say; break; }   /* (a: scene * 4 + dial) */
     case 19: s = b ? board_says(t, a) : board_name(a); break;   /* a row of the station's board */
-    case 12: s = a == F_LOOP ? "LENGTH" : label(D_FIELD + a); break;   /* (the FM-1's LOOP: here a loop is what a hand records) */
-    case 13: put_value(t, D_FIELD + a, dial(D_FIELD + a)); break;
-    case 14: s = says(D_FIELD + a); break;
+    case 12: s = a == F_LOOP ? "LENGTH" : a == F_TURN ? "STARTS ON" : a == F_TRIM ? "THIN OUT" : label(D_FIELD + a); break;   /* (the FM-1's START, LOOP and THIN, as a step sequencer says them. And here a loop is what a hand records) */
+    case 13: field_says(t, a, dial(D_FIELD + a)); break;
+    case 14: s = a == F_LOOP ? "HOW MANY STEPS BEFORE IT GOES ROUND" : a == F_TURN ? "THE STEP IT PLAYS FIRST" : says(D_FIELD + a); break;
     case 15: s = preset_name(t, SECTION[a]); break;
     case 17: s = voice_name(t, a); break;
     case 21: s = b ? TN_REACT[a].say : TN_REACT[a].name; break;   /* (a: scene) */
@@ -140,7 +158,7 @@ static const char *text_of(int kind, int a, int b)
         break;
     }
     case 22: put_unit(t, tn_turn_stays(a), 0, "BARS"); break;   /* how long TWO MINDS stays, with LINGER at a */
-    case 25: put_value(t, D_FIELD + a, b); break;   /* a dial of the sound in hand, at b */
+    case 25: field_says(t, a, b); break;   /* a dial of the sound in hand, at b */
     default: break;
     }
     if (s && s != t)
@@ -180,7 +198,6 @@ static uint32_t steps_of(const tn_sound *s)
 static int read_of(const tn_sound *s, float *here)
 {
     const k_lane *n = &core.b.lane[core.picked];
-    const k_phrase *q = &K_PHRASE[s->phrase];
     const uint32_t now = core.b.step - 1u + core.b.ahead;
     k_lane as = *n;
     tn_sound own;
@@ -192,7 +209,7 @@ static int read_of(const tn_sound *s, float *here)
     as.how.turn = own.turn;
     as.how.loop = own.loop;
     *here = core.stopped || !core.b.step || !k_lane_read(&as, core.picked, now, &r) || r.at > 31 ? -1.0f : (float)r.at;
-    return own.loop > 0 && own.loop < 33 ? own.loop : core.picked == KL_LOW && k_is_name(q) ? 16 : k_length(q);
+    return steps_in(s, own.loop);
 }
 
 PH_EXPORT int ph_state_n(void) { return PH_N; }
