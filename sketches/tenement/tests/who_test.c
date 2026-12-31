@@ -147,6 +147,11 @@ int main(void)
     /* a preset in use taken out of the loop */
     scene(); solo(1); for (i = 0; i < HD_SIGNS; i++) hd_sign_off(&c, i); bars(1.0f); check(still(3.0f), "a preset in use taken out of its loop: nothing breaks");
     memset(&c.hands.s, 0, sizeof c.hands.s); hd_back(&c, 1); bars(1.0f); check(still(3.0f), "and all of the loops");
+    /* a catch: what is tuned in a solo goes into it, as anywhere (a hand is over a catch) */
+    scene(); bars(5.0f); i = hd_catch(&c, 4); bars(9.0f); check(i >= 0 && TN_LED(&c), "a catch has the kit"); solo(1);
+    check(still(5.0f), "alone in NOODLE a caught sound holds still"); tn_do(&c, O_FIELD, F_ATTACK, 91); check(heard_now(F_ATTACK) == 91 && still(5.0f), "a dial turned on it stays");
+    for (i = a = v = 0; i < HD_SIGNS; i++) { const hd_sign *q = &c.hands.s.sign[i]; if (q->on && hd_caught(&c, q->on - 1) && q->lane == KL_LOW && q->part == SG_ENV) v++, a += q->v[0] != 91; }
+    check(v > 0 && !a, "and is in the catch, wherever in its round that sound comes (what moves it there rides on that)");
     /* another place */
     scene(); solo(1); turn(F_FADE, 333.0f); tn_do(&c, O_TAKE, 9, 1); bars(1.0f); check(!c.hands.kept[KL_LOW] && still(3.0f), "another preset of the kit: what was tuned in the last one is not taken along");
     printf(bad ? "%d FAILED\n" : "all ok\n", bad);

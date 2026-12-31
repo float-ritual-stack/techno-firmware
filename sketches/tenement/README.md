@@ -125,10 +125,13 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | Where | What |
 | --- | --- |
 | `modes.h` | the machine: nine states, nine events, where each leads, and what may move by itself in each. Included by the core, the app, the phone page and the test |
+| `who.h` | who may move a sound: a row for each thing that can be so (a solo in NOODLE, a hand, REC, ERASE, PIN, loops that wait, AGAIN, STAY, a catch), in the order in which they win, and what each stops or lets through. A new "may this move now" goes in there (`tn_lets`), not in an if of its own; `tests/who_test.c` walks it |
 | `core.c`, `core.h` | the layers a value goes through: the take in hand, the weather, the four dials, the LFO, a held key. The takes, the loops, undo, the diary |
 | `hands.h` | the looper |
 | `tests/hands_test.c` | the looper, without a page or a screen |
 | `catch.h` | on the phone's pages: the last bars as they were heard, whoever did it, made into a loop. It has every sound for as long as it plays, and nothing else moves by itself. It is held until Wander is tapped; loops that take turns still do. AMOUNT and CHANCE pull at what moves in it, never at the kit; steps skipped by hand take all of it out |
+| `trim` in `core.c` | on the phone's pages: a volume for each place (DUST, not the BRUSH in it), -12 to +3 dB. It stays when the sound there changes, no loop or drift moves it, and at 0 the sound is what it was to the bit. The FM-1 has neither the knob nor the bytes in it |
+| `tests/spot_test.c` | that volume, and a hand over a catch: what a hand turns, swaps or calls back goes into the catch, one outage at a time |
 | `tests/catch_test.c` | a caught loop against what was heard: every dial, who is in or out, the presses, how loud, and when |
 | `scenes.h` | the 36 takes, by the kit's names for its cuts and phrases |
 | `app.c` | the FM-1: its first comment lists every knob and key |

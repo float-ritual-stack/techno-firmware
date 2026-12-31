@@ -489,6 +489,43 @@ static void hd_put_in(tn_sound *t, const tn_sound *now, int f, int cut)   /* one
     if (f == F_NAME) t->add = now->add, t->off = now->off;
     if (f < K_PROPS && cut) t->cut = now->cut;
 }
+#ifdef TN_ROOMY
+static int led_mine(const sk_core *c, int l, const tn_sound *was, uint8_t *mine)   /* the signs of the catch that has that sound now, wherever in its round this same sound comes (with another pattern: not its pattern's) */
+{
+    const hd_state *h = &c->hands;
+    int i, k, loop;
+    for (i = 0; i < HD_SIGNS; i++) mine[i] = 0;
+    if (!(TN_LED(c) >> l & 1)) return 0;
+    loop = h->s.sign[h->by[l][SG_MIX]].on;
+    for (i = 0; i < HD_SIGNS; i++) {
+        const hd_sign *q = &h->s.sign[i];
+        hd_sign t;
+        if (q->on != loop || q->lane != l || (q->part != SG_MIX && q->cut != was->cut)) continue;
+        mine[i] = 1;
+        if (q->part != SG_PHRASE) continue;
+        t = *q;
+        hd_sign_of(&t, was);
+        if (*hd_in(&t, F_NAME) != *hd_in((hd_sign *)(uintptr_t)q, F_NAME)) mine[i] = 0;
+        for (k = 3; k < 7; k++) if (t.v[k] != q->v[k]) mine[i] = 0;
+    }
+    for (k = 0; k < SG_N; k++)           /* (and what plays now is it, whatever it says) */
+        if (h->wears[l] >> k & 1 && h->by[l][k] >= 0 && h->s.sign[h->by[l][k]].on == loop) mine[h->by[l][k]] = 1;
+    return 1;
+}
+static void led_put(hd_state *h, const uint8_t *mine, const tn_sound *now, int f, int cut)
+{
+    int i, k;
+    for (i = 0; i < HD_SIGNS; i++) {
+        hd_sign *q = &h->s.sign[i], t;
+        if (!mine[i] || q->part != hd_part(f) || (q->part == SG_VOICE && !cut && K_CUT[q->cut].voice != voice_of(now))) continue;
+        *hd_in(q, f) = *field((tn_sound *)(uintptr_t)now, f);
+        if (f != F_NAME) continue;
+        t = *q;
+        hd_sign_of(&t, now);
+        for (k = 3; k < 7; k++) q->v[k] = t.v[k];
+    }
+}
+#endif
 static void hd_bend(sk_core *c, int l, const tn_sound *was, const tn_sound *now, int whole)   /* a hand has made this of that: what it changed is written where it belongs. whole: a part, all of it, by a preset */
 {
     hd_state *h = &c->hands;
@@ -496,6 +533,9 @@ static void hd_bend(sk_core *c, int l, const tn_sound *was, const tn_sound *now,
     const int alone = tn_who_is(c, WHO_SOLO);
     int f, p, i;
 #ifdef TN_ROOMY
+    uint8_t mine[HD_SIGNS];              /* a catch has the whole of it: then the catch is where it belongs, every time round (and REC or not, a step back has it as it was) */
+    const int led = led_mine(c, l, was, mine);
+    int to_led = 0;
     if (alone && !h->ever[l]) tn_copy(&h->first[l], &c->hand.s[l], sizeof h->first[l]);
 #endif
     if (whole >= 0 && !alone) h->kept[l] &= ~HD_PART[whole];
@@ -511,6 +551,14 @@ static void hd_bend(sk_core *c, int l, const tn_sound *was, const tn_sound *now,
             h->rev++;
             continue;
         }
+#ifdef TN_ROOMY
+        if (led && p >= 0) {
+            if (!to_led++) hd_mark(c, 1, 1);
+            led_put(h, mine, now, f, cut);
+            hd_put_in(&h->worn[l], now, f, cut);
+            continue;
+        }
+#endif
         if (i >= 0) h->bent[l] |= 1u << f;
         if (alone) h->kept[l] |= 1u << f;
         HD_EVER(h->ever[l] |= alone ? 1u << f : 0u);
@@ -519,6 +567,13 @@ static void hd_bend(sk_core *c, int l, const tn_sound *was, const tn_sound *now,
         if (h->wears[l]) hd_put_in(&h->worn[l], now, f, cut);
         if (f < K_PROPS) c->d[l].held |= (uint8_t)(1u << f);
     }
+#ifdef TN_ROOMY
+    if (to_led) {
+        for (i = 0; i < HD_SIGNS && cut; i++) if (mine[i]) h->s.sign[i].cut = now->cut;
+        h->rev++;
+        return;
+    }
+#endif
     if (cut) {                           /* another sound: it does not lean yet */
         c->d[l].lean = 0.0f;
         c->d[l].held = 0;
@@ -863,12 +918,24 @@ void hd_move(sk_core *c, int id, float v)   /* it moves: now the dial is the han
                 h->hand[i].over = h->erase || (h->rec && !(l < HD_BIG && hd_choice(tn_heard(c, l), f)));   /* (REC writes ways; a choice stays) */
                 for (k = tn_stands_still(c) && !h->rec ? HD_LOOPS : 0; k < HD_LOOPS; k++) h->hand[i].over |= hd_sounds(c, k) && hd_find(c, k, l, f) >= 0;
                 h->hand[i].on = 2;
+#ifdef TN_ROOMY
+                h->hand[i].tug = 0.0f;
+                if (h->hand[i].over && !h->rec && !h->erase && l < HD_BIG && TN_LED(c) >> l & 1) {   /* a catch moves it: the whole of that way goes with the hand, and stays there */
+                    tn_sound is, own;
+                    leant(c, l, &is);
+                    h->hand[i].tug = hd_place((float)tn_field(hd_sound(c, l, &is, &own), f), lo, hi) - hd_place(at, lo, hi);
+                    h->hand[i].over = 0;
+                }
+#endif
             }
             c->quiet = 0;
             hd_ends(c, l, f, &lo, &hi, &at);
             h->hand[i].v = v = p_clamp(v, lo, hi);
             hd_note(h, l, f, l < HD_BIG ? voice_of(tn_heard(c, l)) : 0, h->hand[i].base, v);
             if (!h->hand[i].over) {      /* no loop has it: it is turned, as ever */
+#ifdef TN_ROOMY
+                if (h->hand[i].tug != 0.0f) v = hd_value(hd_place(v, lo, hi) - h->hand[i].tug, lo, hi);
+#endif
                 if (l == HD_BIG) { c->sway[f] = 0.0f; tn_do(c, O_DIAL, f, (int)(v + 0.5f)); }
                 else if (f == F_LEVEL && l != c->picked) tn_do(c, O_DIAL, P_LEVEL + l, (int)(v + 0.5f));   /* (O_FIELD is about the one in hand) */
                 else tn_do(c, O_FIELD, f, (int)(v + (v < 0.0f ? -0.5f : 0.5f)));
