@@ -682,11 +682,12 @@ const tn_bend TN_BEND[TN_BENDS] = {
     { "COLD ROOM", { 49, { 12, 5, 340, 22, 1800, 2600, 60, 140 } } },   /* bends BOWED */
     /* DEPARTURES' own (web/departures) */
     { "TRACK BED", { 12, { 0, 6, 520, 170, 260, 22, 22, 7 } } },
-    { "PUDDLES", { 31, { 1500, 90, 3, 20, 24, 10, 6, 60 } } },
-    { "RAILS", { 43, { 10, 620, 130, 0, 14, 40, 70, 60 } } },
-    { "STATION BELL", { 38, { 36, 2000, 60, 276, 0, 0, 20, 40 } } },
+    { "PUDDLES", { 31, { 2100, 60, 9, 10, 4, 0, 0, 120 } } },
+    { "RAILS", { 43, { 10, 380, 70, -5, 0, 10, 110, 60 } } },
+    { "STATION BELL", { 38, { 24, 1500, 30, 276, 0, 0, 60, 40 } } },
     { "LAST CALL", { 53, { 0, 900, 700, 66, 118, 160, 60, 0 } } },   /* bends TANNOY: bigger, slower, a worn speaker */
     { "THE CROWD", { 53, { 12, 180, 1900, 30, 84, 20, 80, 34 } } },   /* bends TANNOY: three of them, short, mostly breath */
+    { "UNDER THE HALL", { 54, { 12, 1800, 240, 8, 60, 520, 4, 60 } } },   /* bends PLATFORM HUM: an octave down, and the loudspeaker nearly shut */
 };
 
 static int same_v(const int16_t *a, const int16_t *b)
@@ -833,6 +834,7 @@ static void round_of(sk_core *c, int l)  /* a new round of leaning */
 }
 
 static const uint8_t PAIR[KL_N] = { 0, 0, KL_AIR, KL_METAL, KL_VOICE, KL_DUST };   /* who sits in the same part of the spectrum: 0 nobody */
+static const uint8_t TWO_TONES[KL_N] = { 0, 0, KL_METAL, KL_AIR, KL_DUST, KL_VOICE };   /* the same on DEPARTURES' platforms, where the voice or bell and the hum are the two that sing */
 /* a sound that FLOODS comes and goes by itself, all the way: the weather leaves it alone. That is a round of many bars (26 and up). At the quicker
  * RATEs FLOODS is a shape like the others, and goes by their clock (lf1m, 2026-12-31: "why does 1/16th go flat line?" It was read once a 16th,
  * from the 16th it began at: with a round of one 16th, always at its very start) */
@@ -1088,12 +1090,13 @@ static int playing(const sk_core *c)     /* (two that flood count as one: they a
 /* who goes: whoever has been here longest, sooner one that shares its place; not the one that holds still, unless it is the last. 0: nobody */
 static int goes(sk_core *c)
 {
+    const uint8_t *pair = tn_station(c) ? TWO_TONES : PAIR;
     int l, who = 0, n = playing(c);
     float most = -9.0f, w;
     for (l = 1; l < KL_N; l++) {
         if (!heard(c, l) || floods(c, l) || (l == c->anchor && n > 1))
             continue;
-        w = 2.0f * (float)c->d[l].since + (PAIR[l] && heard(c, PAIR[l]) ? 5.0f : 0.0f) + 2.0f * p_rndf(&c->dice);
+        w = 2.0f * (float)c->d[l].since + (pair[l] && heard(c, pair[l]) ? 5.0f : 0.0f) + 2.0f * p_rndf(&c->dice);
         if (c->p[P_JOBS])
             w += 3.0f * jobs(c) * clash(c, l, tn_heard(c, l), tn_heard(c, l)->turn);
         if (w > most) { most = w; who = l; }
@@ -1107,6 +1110,7 @@ static int naps(const sk_core *c, int l) { return c->d[l].rests && c->d[l].rests
 static int low_due(const sk_core *c, int asked) { return c->dry >= dry_for(c) && !c->d[KL_LOW].on && !c->d[KL_LOW].wants && !(c->mute >> KL_LOW & 1) && (asked || !naps(c, KL_LOW)); }
 static int comes(sk_core *c, int asked)  /* who comes: whoever has been away longest, sooner into an empty place. One that a hand put out stays out; for now: a while. asked: that one too */
 {
+    const uint8_t *pair = tn_station(c) ? TWO_TONES : PAIR;
     int l, who = 0;
     float most = -99.0f, w;
     if (low_due(c, asked))
@@ -1114,7 +1118,7 @@ static int comes(sk_core *c, int asked)  /* who comes: whoever has been away lon
     for (l = 1; l < KL_N; l++) {
         if (c->d[l].on || c->d[l].wants || c->mute >> l & 1 || floods(c, l) || (!asked && naps(c, l)))
             continue;
-        w = 2.0f * (float)c->d[l].since - (PAIR[l] && heard(c, PAIR[l]) ? 7.0f : 0.0f) + 2.0f * p_rndf(&c->dice);
+        w = 2.0f * (float)c->d[l].since - (pair[l] && heard(c, pair[l]) ? tn_station(c) && (l == KL_VOICE || l == KL_AIR) ? 60.0f : 7.0f : 0.0f) + 2.0f * p_rndf(&c->dice);
         if (c->p[P_JOBS])
             w -= 3.0f * jobs(c) * clash(c, l, tn_heard(c, l), tn_heard(c, l)->turn);
         if (w > most) { most = w; who = l; }
@@ -2570,6 +2574,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         n->to_echo = fresh ? more : n->to_echo + 0.12f * (more - n->to_echo);
         n->to_room = fresh ? less : n->to_room + 0.12f * (less - n->to_room);
         less = 1.0f + 0.01f * (float)s->room;   /* (ROOM did nothing on a hiss: it brings its own) */
+        if (tn_station(c) && l == KL_DUST)
+            less *= 1.6f;                /* wet shoes in a tiled hall: more hall than shoe */
         n->walls = fresh ? less * less : n->walls + 0.12f * (less * less - n->walls);
         lev *= gives(c, l, s->cut);
         if (l == KL_DUST && minds != 0.0f)
