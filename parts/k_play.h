@@ -49,6 +49,7 @@ typedef struct {
     k_shape env;
     float send, poke, poke_note;
     float to_echo, to_room;              /* times send: a share of its own of the one and of the other */
+    float walls;                         /* a hiss has its walls (tile) for a room: times those */
     uint8_t hold_gain;
     const k_voice *as;                   /* or 0: a toy's own voice in the place of the cut's, with the same props; its state is at `at` */
     void *at;
@@ -127,7 +128,7 @@ static inline void k_band_init(k_band *b, float *mem)
     k_lowroom_init(&b->low, mem + KR_SPACE_FLOATS);
     b->bpm = 122.0f; b->room = 0.35f; b->key = 0.0f; b->again = 0.5f;
     b->at = K_TICK;
-    for (l = 0; l < KL_N; l++) { b->lane[l].cut = b->lane[l].next = -1; b->lane[l].level = b->lane[l].now = b->lane[l].send = b->lane[l].to_echo = b->lane[l].to_room = b->lane[l].env.floor = b->lane[l].env.now = 1.0f; }
+    for (l = 0; l < KL_N; l++) { b->lane[l].cut = b->lane[l].next = -1; b->lane[l].level = b->lane[l].now = b->lane[l].send = b->lane[l].to_echo = b->lane[l].to_room = b->lane[l].walls = b->lane[l].env.floor = b->lane[l].env.now = 1.0f; }
 #ifdef K_STEPS
     for (l = 0; l < KL_N; l++) b->lane[l].bend = 1.0f;
 #endif
@@ -429,6 +430,7 @@ static inline void k_band_tick(k_band *b)
                     if (!n) b->floor[i] = x;
                     ein[i] += 0.4f * send * x; rin[i] += 0.35f * room * x;
                 }
+                if (hiss && l->walls != 1.0f) for (i = 0; i < K_TICK; i++) b->hin[i] *= l->walls;
             } else if (l->env.floor < 1.0f || (l->env.dip && l->env.up))
                 k_shape_tick(&l->env);   /* the sound is over, its envelope is not: or the next hit would find it still up */
         }

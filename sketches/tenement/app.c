@@ -518,7 +518,7 @@ static const char *needs(int id)         /* a dial of the sound in hand that doe
     static char t[32];
     const tn_wait *w = id >= D_FIELD && id < D_FIELD + F_N ? tn_waits_now(&core, core.picked, id - D_FIELD) : 0;
     if (!w) return 0;
-    put_s(put_s(t, w->less ? "NEEDS LESS " : "NEEDS MORE "), label(D_FIELD + w->on));
+    put_s(put_s(t, w->less ? "NEEDS LESS " : "NEEDS MORE "), w->on >= TN_PLACE ? w->on == TN_PLACE + P_ECHO ? "SCENE ECHO" : "SCENE ROOM" : label(D_FIELD + w->on));
     return t;
 }
 

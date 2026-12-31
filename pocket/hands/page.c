@@ -110,7 +110,7 @@ const char *OUT(pg_text)(int kind, int a, int b)
         break;
     case 9: { tn_sound own; hd_named(&c, c.picked, 1, &own); s = preset_of(a, &own); break; }   /* the preset of the sound in hand, a part of it */
     case 11: { const tn_wait *w = tn_waits_now(&c, c.picked, a);   /* a dial of the sound in hand that does nothing as things are: which other one it needs */
-        if (w) put_s(put_s(t, w->less ? "NEEDS LESS " : "NEEDS MORE "), w->on < K_PROPS ? tn_prop(mine(), w->on)->label : FLABEL[w->on - K_PROPS]);
+        if (w) put_s(put_s(t, w->less ? "NEEDS LESS " : "NEEDS MORE "), w->on >= TN_PLACE ? w->on == TN_PLACE + P_ECHO ? "SCENE ECHO" : "SCENE ROOM" : w->on < K_PROPS ? tn_prop(mine(), w->on)->label : FLABEL[w->on - K_PROPS]);
         return text; }
     case 10: { tn_sound own; a = within(a, 0, HD_SIGNS - 1); hd_sign_is(&c, a, &own); s = preset_of(c.hands.s.sign[a].part & 3, &own); break; }   /* and of one in a loop */
     default: break;
