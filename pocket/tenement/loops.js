@@ -45,10 +45,24 @@ const barsOf = (n) => `${+n.toFixed(2)} bar${n === 1 ? "" : "s"}`, clamp = (x, a
 const drop = (id) => `.ribbon[data-id="${id}"]`;
 
 /* why some dials are gray, said before anyone touches them. lf1m, 2026-12-31: "why are soem values grayed out?" rows: [a dial's name, what it needs ("NEEDS MORE DEPTH", core.c's TN_WAIT)] */
+const listed = (of) => (of.length > 1 ? `${of.slice(0, -1).join(", ")} and ${of.at(-1)}` : of[0]);
+/* what isn't another dial's doing. For the dials of the whole it is core.c's tn_quiet, by number (QT_): how to say it, and what is in their way, by the names the page gives why() */
+export const OTHER = {
+  1: [(of) => `Take the solo off to hear ${of}`, "SOLO"],
+  2: [(of) => `More than Kick and Low has to play to hear ${of}`],
+  3: [(of) => `Turn up Wander or Two minds to hear ${of}`, "WANDER", "TWO MINDS"],
+  4: [(of) => `Light one of the four below to hear ${of}`, "FROM"],
+  5: [(of) => `Take Stay like this off to hear ${of}`, "STAY"],
+  6: [(of) => `No two sounds are in each other's way: ${of} has nothing to do`],
+  7: [(of) => `Turn up Room to hear ${of}`, "ROOM"],
+  8: [(of) => `Nothing plays between the eighths, so ${of} does nothing`],
+  9: [(of) => `No sound with a note is playing, so ${of} does nothing`],
+  level: [() => "Its level is at 0: turn it up on the Sound sheet", "SOUND"],
+};
 export function wakes(rows, soft) {
   const by = new Map();
   for (const [name, needs] of rows) if (needs) by.set(needs, [...(by.get(needs) ?? []), soft(name)]);
-  return [...by].map(([needs, of]) => `Turn ${/^needs less/i.test(needs) ? "down" : "up"} ${soft(needs.replace(/^needs (less|more) /i, ""))} to hear ${of.length > 1 ? `${of.slice(0, -1).join(", ")} and ${of.at(-1)}` : of[0]}`).join(". ");
+  return [...by].map(([needs, of]) => OTHER[needs] ? OTHER[needs][0](of.length > 3 ? "the gray ones" : listed(of), of.length) : `Turn ${/^needs less/i.test(needs) ? "down" : "up"} ${soft(needs.replace(/^needs (less|more) /i, ""))} to hear ${listed(of)}`).join(". ");
 }
 /* over a group of dials, [its element, its name, what it needs or ""] each: the gray ones are gray, the one in their way has a color of its own, and the line over
    them says it in words. Once it has been so for a moment (a loop can take a dial through 0 and back); gone at once. of: whose dials these are. lf1m, 2026-12-31:
@@ -60,7 +74,7 @@ export function why(group, dials, soft, of) {
     if (!needs) d.waits = d.waitsAt = 0; else { d.waitsAt ||= now; if (d.waits || anew || now - d.waitsAt > 600) d.waits = needs; }
     d.classList.toggle("waits", !!d.waits); held.push([name, d.waits]);
   }
-  const by = new Set(held.filter((h) => h[1]).map((h) => h[1].replace(/^needs (less|more) /i, "").toUpperCase())), t = wakes(held, soft);
+  const by = new Set(held.filter((h) => h[1]).flatMap((h) => OTHER[h[1]]?.slice(1) ?? h[1].replace(/^needs (less|more) /i, "").toUpperCase())), t = wakes(held, soft);
   for (const [d, name] of dials) d.classList.toggle("blocks", !!name && by.has(name.toUpperCase()));
   if (!t) delete group.dataset.why; else if (group.dataset.why !== t) group.dataset.why = t;
 }
