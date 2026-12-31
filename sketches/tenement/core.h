@@ -436,6 +436,19 @@ void hd_tap_off(sk_core *c, int t);
 int hd_tap_at(const sk_core *c, int t, int *a, int *n);
 void hd_edit(sk_core *c, int layer, int what, int v);
 int hd_home(sk_core *c, int f);          /* a big dial (-1: all four) back where the take has it, and nothing goes on moving it: the open loop's line for it goes, another loop's rests. How many did */
+#ifdef TN_ROOMY
+int hd_reset(sk_core *c, int l);         /* one sound as its preset made it: voice, envelope, LFO, pattern and level. What moves it in the loops that play lets go (in the open one its lines go, in another they rest;
+                                          * the presets put in for it go). Which loops those were, a bit each. -1: it is that already */
+typedef struct {                         /* a sound, and all that is said of it, for the step back from that */
+    tn_take before; tn_drift d, d_before; tn_sound s, worn, first;
+    uint32_t bent, kept, ever;
+    struct { uint8_t on, f; float now, to, had; int16_t of; } out[F_N];
+    float since[SG_N]; int16_t by[SG_N];
+    uint8_t lane, wears, had, outs;
+} hd_one;
+void hd_one_is(const sk_core *c, int l, hd_one *o);
+void hd_one_was(sk_core *c, const hd_one *o);   /* (the loops are put back first) */
+#endif
 int hd_here(sk_core *c, int f, float v); /* a big dial at v for all of the open loop, as if a finger had held it there. -1: no room */
 int hd_cell(int bars);                   /* a loop's steps, as a page shows them, 16 at most: how many 16ths each is */
 int hd_holes(const sk_core *c, int k);   /* step k of the open loop: 1 the preset plays there, 0 the loop does, 2 some of each */

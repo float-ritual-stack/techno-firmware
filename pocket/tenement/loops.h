@@ -107,6 +107,12 @@ int OUT(pg_woke)(void) { return LC.woke & ~LC.mute; }
 void OUT(pg_doze)(int off) { hd_doze(&LC, off); }
 void OUT(pg_hole)(int from, int to, int on) { hd_hole(&LC, from, to, on); }   /* 16ths of the open loop */
 int OUT(pg_home)(int f) { return hd_home(&LC, f); }
+/* one sound as its preset made it (hd_reset), and for the step back what it was: pg_one says where that is written, as bytes; pg_one_was has it so again */
+static hd_one one;
+int OUT(pg_reset)(int l) { return hd_reset(&LC, l); }
+uint8_t *OUT(pg_one)(int l) { if (l >= 0) hd_one_is(&LC, l, &one); return (uint8_t *)&one; }
+int OUT(pg_one_n)(void) { return (int)sizeof one; }
+void OUT(pg_one_was)(void) { hd_one_was(&LC, &one); }
 int OUT(pg_here)(int f, float v) { return hd_here(&LC, f, v); }
 void OUT(pg_sign_off)(int i) { hd_sign_off(&LC, i); }
 

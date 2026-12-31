@@ -99,7 +99,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #flip { display: grid; grid-template-columns: calc(44 * var(--u)) 1fr calc(44 * var(--u)); align-items: center; }
 #flip > button { height: calc(48 * var(--u)); display: grid; place-items: center; } #flip svg { width: calc(12 * var(--u)); height: calc(18 * var(--u)); fill: none; stroke: var(--ac); stroke-width: 2; }
 #name { min-width: 0; text-align: center; touch-action: none; } #name .big { font-size: calc(23 * var(--u)); white-space: nowrap; padding: calc(3 * var(--u)) 0; }
-#under { display: flex; justify-content: space-between; margin: calc(-3 * var(--u)) calc(16 * var(--u)) 0; } #under button { min-height: calc(32 * var(--u)); font-size: calc(11 * var(--u)); color: var(--sand); } #under button::first-letter { color: var(--ac); }
+#under { display: flex; justify-content: space-between; margin: calc(-3 * var(--u)) calc(16 * var(--u)) 0; } #under button { min-height: calc(32 * var(--u)); font-size: calc(11 * var(--u)); color: var(--sand); } #under button::first-letter { color: var(--ac); } @media not all and (min-width: 860px) and (min-aspect-ratio: 11/10) { #reset span, #throw i, #under:has(#stand:not([hidden])) i { display: none; } } #under i { font-style: normal; } #under button { white-space: nowrap; } #under #kind { min-width: 0; overflow: hidden; text-overflow: ellipsis; }   /* a phone: the short of each, and shorter with all six there */
 #panel { --dh: 33; height: calc(150 * var(--u)); } #panel.four { height: calc(178 * var(--u)); } #noo:has(#panel.four) #figure { min-height: calc(28 * var(--u)); }
 /* what a pattern's steps are drawn with, one at a time and all in the same sixteen columns: which play, how hard, how high, which slide */
 #drawn { display: flex; gap: calc(22 * var(--u)); padding: 0 calc(16 * var(--u)); } #drawn button { position: relative; height: calc(28 * var(--u)); font-size: calc(11 * var(--u)); color: var(--sand); } #drawn button::before { content: ""; position: absolute; inset: 0 calc(-11 * var(--u)); } #drawn [aria-pressed=true] { color: var(--ac); } #drawn button[hidden] { display: none; }
@@ -179,7 +179,7 @@ body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start
   <section class="mode touch" id="tab" hidden></section>
   <section class="mode" id="noo" hidden><div id="lanes" role="group" aria-label="Which sound"></div><div id="figure" class="touch"><span class="y"></span><button id="set" hidden></button><span class="x"></span></div>
     <div id="secs" role="group" aria-label="Which part of it"></div><div id="flip"><button id="prev" aria-label="The preset before"><svg viewBox="0 0 12 18"><path d="M10 1L2 9L10 17"/></svg></button><div id="name"><div class="big"></div></div><button id="next" aria-label="The next preset"><svg viewBox="0 0 12 18"><path d="M2 1L10 9L2 17"/></svg></button></div>
-    <div id="under"><button id="kind"></button><button id="one">Solo</button><button id="stand" hidden>Hold</button><button id="throw">~ Throw it</button><button id="mine">+ Make it mine</button></div><div id="panel"></div><button class="key" id="home" hidden>&#8249; Back to Generative</button></section>
+    <div id="under"><button id="kind"><span></span><i></i></button><button id="one">Solo</button><button id="stand" hidden>Hold</button><button id="throw">~ Throw<i> it</i></button><button id="reset">&#8634; Reset<span></span></button><button id="mine">+ <i>Make it </i>mine</button></div><div id="panel"></div><button class="key" id="home" hidden>&#8249; Back to Generative</button></section>
   <section class="mode" id="per" hidden><div class="dials line1"></div><div id="pads"></div><div id="keys"></div></section>
   <div id="word" role="status"></div>
 </main>
@@ -530,6 +530,14 @@ function threw([part, , ...did], of) {
     : did[0] ? `${part === 1 ? "Envelope" : "LFO"} on: ${of[0].toLowerCase()} ${soft(of[2])}` : `${soft(of[0])} ${soft(of[2])}, was ${soft(of[1])}`;
   say(`${what}. Undo: as it was`, 2600);
 }
+/* the sound in hand, all of it, as its preset made it: a press on any of its tabs. The worklet says what let go of it (reset) */
+$("reset").onclick = () => { act("pg_reset", st[S.PICKED]); };
+const itsName = (l) => (l && station() ? train(l) : soft(kit.lanes[l]));
+function didReset({ reset: let_, lane: l }) {
+  const n = [...Array(16).keys()].filter((k) => let_ > 0 && let_ >> k & 1).map((k) => k + 1);
+  if (let_ >= 0) byLoops = true;
+  say(let_ < 0 ? `${itsName(l)} is as its preset made it already` : n.length ? `${itsName(l)} is its preset again. Loop${n.length > 1 ? "s" : ""} ${n.slice(0, 3).join(", ")}${n.length > 3 ? " .." : ""} let${n.length > 1 ? "" : "s"} go of it. Undo: back` : `All of ${itsName(l)} is as its preset made it. Undo: back`, 3200);
+}
 $("mine").onclick = () => { act("ph_mine", section > 2 ? 4 : section); say(section > 2 ? "Kept, with the take" : "Kept. It's among its presets now, as yours", 2200); };
 hand($("name"), { up: (f, lost) => { const d = f.x - f.x0; if (!lost && Math.abs(d) > 24) flip(d < 0 ? 1 : -1); } });
 /* the figure's dot: across and up, two values that are among the dials under it. It goes where the finger is */
@@ -791,8 +799,9 @@ function write() {
   if (m === NOO) {
     chips.forEach((b, l) => { pressed(b, l === st[S.PICKED]); b.classList.toggle("off", off(l)); });
     big($("name").firstChild, section === TRAIN ? says[st[S.PICKED]]?.[0] ?? "" : names[section], 23, 400);
+    { const n = ` ${itsName(st[S.PICKED])}`; put($("reset").lastChild, n); $("reset").ariaLabel = `Reset${n}, all of it, to its preset`; }
     const e = kit.engine[lane(st[S.PICKED], L.CUT)], w = st[S.WHERE + 2 * section], n = st[S.WHERE + 2 * section + 1], of = `${w || "-"}/${n}`;
-    put($("kind"), section === TRAIN ? (off(st[S.PICKED]) && !st[S.ALONE] ? "> Call it back" : "> Send it off") : section === 0 ? `> ${soft(kit.engines[e])} ${of}` : section === 1 ? `> ${w > 4 ? "Long ones" : "Short ones"} ${of}` : section === 2 ? `> Moves ${soft(fields[15]?.[1] ?? "")} ${of}` : `> ${kit.lanes[st[S.WHERE + 8]] ? soft(kit.lanes[st[S.WHERE + 8]]) + " patterns" : "Names"} ${of}`);
+    { const [a, b = ""] = (section === TRAIN ? (off(st[S.PICKED]) && !st[S.ALONE] ? "> Call it back" : "> Send it off") : section === 0 ? `> ${soft(kit.engines[e])} ${of}` : section === 1 ? `> ${w > 4 ? "Long ones" : "Short ones"} ${of}` : section === 2 ? `> Moves ${soft(fields[15]?.[1] ?? "")} ${of}` : `> ${kit.lanes[st[S.WHERE + 8]] ? soft(kit.lanes[st[S.WHERE + 8]]) + " patterns" : "Names"} ${of}`).split(/(?= [^ ]*$)/); put($("kind").firstChild, a); put($("kind").lastChild, b); }
     const p = spot(), named = (q) => `${soft(fields[q.f]?.[0] ?? "")} ${soft(fields[q.f]?.[1] ?? "")}`;
     $("figure").dataset.dot = [p.x.toFixed(3), p.y.toFixed(3)]; $("figure").dataset.peak = p.c ? p.peak.toFixed(3) : "";
     put($("figure").firstChild, `\u2191 ${named(p.b)}`); put($("figure").lastChild, `\u2192 ${named(p.a)}`);
@@ -1162,6 +1171,7 @@ async function begins() {
       node.port.onmessage = ({ data: d }) => {
         told = performance.now(); log.add(d);
         if (d.threw) { threw(d.threw, d.of); return; }
+        if (d.reset !== undefined) { didReset(d); return; }
         if (d.over) { arrived(d.before, d.mine, d.trims); return; }
         if ("set" in d) keepLoops(d);
         L_.took(d); if (!d.st) return;
