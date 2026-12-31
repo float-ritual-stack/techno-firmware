@@ -178,7 +178,7 @@ const goes = async (k, n = 85) => { const v = []; for (let i = 0; i < n; i++) { 
   await mode(2); await page.tap("#secs button:nth-child(2)"); await wait(200);
   for (let l = 0; l < 6; l++) {
     if ((await S())[2] !== l) await page.tap(`#lanes button:nth-child(${l + 1})`); await page.evaluate(() => port.postMessage([["ph_do", 6, 0, 0]])); await wait(250);
-    const before = await pose(); await page.tap("#loopline .rec"); await wait(150); await drag("#panel .dial:nth-child(1)", [.1, .5], [.6, .5], 20); await wait(150);
+    const before = await pose(); await page.tap("#loopline .rec"); for (let k = 0; k < 80 && (await LP())[7] !== 1; k++) await wait(50); await wait(150); await drag("#panel .dial:nth-child(1)", [.1, .5], [.6, .5], 20); await wait(150);
     const a = await S(), z = await pose(), left = parseFloat(z.dials[3][0]); await page.tap("#loopline .rec"); await wait(150); if (l === 0) await shot("5-envelope-woken");
     check(before.idle && a[FIELD + 33] === 100 && !z.idle && left < 100 && Math.abs(z.dials[3][1] - left) < 2, `sound ${l + 1}: Attack in a loop opens the envelope, and Left stands where it says (${z.dials[3]}, line ${z.idle ? "flat" : "shaped"})`);
     await page.tap("#which"); await wait(500); await page.tap("#lundo"); await wait(300); await page.tap("#shut"); await wait(300);
