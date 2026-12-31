@@ -68,5 +68,16 @@ await send(["ph_do", 1, 7, 0]); await wait(300);            // (nothing comes by
   const n = await page.evaluate(() => document.querySelectorAll("#cells .cell").length); await page.evaluate(() => port.postMessage([["ph_do", 13, 0, 0]])); for (let k = 0; k < 9 && !await page.locator("#cells.board").count(); k++) { await page.tap("#snext"); await wait(1800); }
   await wait(1500); await shot("board"); await swipe(cell(2), 60, 0, [.4, .5]); const t = L(await S(), 2, 57); await wait(800); await touch("touchStart", [await at(`${cell(2)} .door`)]); await wait(40); await touch("touchEnd", []); await wait(400); check(n === 6 && t < 0 && await mode() === "Noodle" && (await S())[2] === 2, `DEPARTURES: a swipe (${t} dB), and the door`); await shot("board-door"); await page.tap("#home"); await wait(400); check(await mode() === "Generative", "and back"); await shot("board-quieter");
 }
+{ // Noodle says how loud Generative has a place, and puts it back; a wide window: another mode takes the open loop away, and Rec goes on
+  await go(); await send(["ph_do", 29, 3, -12]); await page.locator("#modes button").nth(2).tap(); for (const l of [3, 1, 3]) { await send(["ph_do", 3, l, 0]); await wait(400); const on = await page.locator("#set").isVisible(); check(on === (l === 3), `sound ${l + 1}: ${on ? await text("#set") : "nothing to say"}`); }
+  await shot("set"); const x = (await S())[2]; await page.tap("#set"); await wait(500); check(await trims() === "0,0,0,0,0,0" && !await page.locator("#set").isVisible() && (await S())[2] === x, "a tap on it, and it is back"); await shot("set-back");
+  await page.setViewportSize({ width: 1440, height: 900 }); await wait(400);
+  const open = () => page.locator("#roll").isVisible(), rec = () => page.evaluate(() => seen.lp[7]);
+  for (const [by, m] of [["tap", "Performance"], ["key", "Generative"]]) {
+    await page.keyboard.press("3"); await wait(400); await page.tap("#which"); await wait(400); if (!await rec()) await page.tap("#lrec"); await wait(3000); const was = await open(), on = await rec(); await shot(`wide-${by}-open`);
+    if (by === "tap") await page.locator("#modes button").nth(3).tap(); else await page.keyboard.press("1"); await wait(600); await shot(`wide-${by}`);
+    check(was && on && await rec() && !await open() && await mode() === m, `by ${by}, with Rec on: the loop goes, ${m} is there, and Rec is still on`);
+  }
+}
 check(!errors.length, `no errors ${errors.slice(0, 3).join("; ")}`);
 await browser.close(); console.log(bad ? `${bad} FAILED` : "all of it"); process.exit(bad ? 1 : 0);
