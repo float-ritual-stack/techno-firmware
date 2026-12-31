@@ -9,7 +9,7 @@
 #define N (HD_BARS * HD_PT)
 static sk_core a, b;
 static float ma[SK_MEM_FLOATS], mb[SK_MEM_FLOATS], out[2 * 4096];
-static struct { tn_sound s[KL_N]; float big[4]; uint8_t in, held; uint32_t read; } was[N];
+static struct { tn_sound s[KL_N]; float big[4]; uint8_t in, held, kit, alone; uint32_t read; } was[N];
 static int bad, checks, seed = 1;
 static double sq; static long sn;        /* how loud */
 static float env[4][512]; static int env_at;   /* and by 16ths */
@@ -121,6 +121,30 @@ int main(int n_, char **v)
       OK(!tn_plays(&a, 3), "and the loop's solo has it out again");
       tn_do(&a, O_DIAL, P_LEVEL + 2, 33); bars(&a, 9, -1); OK(tn_dial(&a, P_LEVEL + 2) == 33, "a fader stays: %d", tn_dial(&a, P_LEVEL + 2));
       tn_do(&a, O_NOW, 0, 0); step(&a); OK(!a.hands.led, "CHANGE NOW lets go"); }
+    /* CATCH where the hands play (hd_take): what they did, and else what was heard */
+    { int to, k, cut[2], v; uint32_t end; tn_sound own;
+      hd_shelve(&a, &shelf);
+      start(&a, ma, 5); hd_shelve(&a, &shelf); tn_do(&a, O_EVENT, EV_NOO, 0);
+      OK(hd_grab(&a, 4) < 0, "the hands did nothing, and that is caught"); bars(&a, 4, -1); keep(&a); end = a.hands.newest;
+      to = hd_take(&a, 4); OK(to >= 0 && hd_caught(&a, to), "hands still: it is what was heard (%d)", to);
+      bars(&a, 4, -1); against(&a, end, 4 * HD_PT); OK(!wrong && !parts_wrong && worst < 0.1f, "and that comes round: %d %d %.3f %s", wrong, parts_wrong, worst, where);
+      /* a throw, and another two bars later: both, each in its place */
+      for (v = 0; v < 2; v++) {          /* and the same in a solo, which stays one */
+          start(&a, ma, 5); hd_shelve(&a, &shelf); tn_do(&a, O_PICK, KL_VOICE, 0); tn_do(&a, O_EVENT, EV_NOO, 0); if (!tn_plays(&a, KL_VOICE)) tn_do(&a, O_MUTE, KL_VOICE, 0);
+          if (v) tn_do(&a, O_ALONE, KL_VOICE, 1);
+          bars(&a, 4, -1); { int off = 0; tn_do(&a, O_THROW, 0, 0); bars(&a, 2, -1); cut[0] = tn_heard(&a, KL_VOICE)->v[0]; tn_do(&a, O_THROW, 0, 0); bars(&a, 2, -1); cut[1] = tn_heard(&a, KL_VOICE)->v[0]; keep(&a); end = a.hands.newest;
+            to = hd_take(&a, 4); OK(to >= 0 && hd_caught(&a, to), "%d: thrown, and not caught (%d; %d %d)", v, to, cut[0], cut[1]);
+            bars(&a, 4, -1); against(&a, end, 4 * HD_PT); OK(!wrong && !parts_wrong && worst < 0.1f, "%d: thrown twice, as it was: %d %d %.3f %s", v, wrong, parts_wrong, worst, where);
+            if (v) { OK(a.alone == KL_VOICE + 1 && a.goes_on == 2, "the solo is one yet: %d %d", a.alone, a.goes_on); tn_do(&a, O_ALONE, KL_VOICE, 2); bars(&a, 5, -1);
+                for (k = 1; k < 4 * HD_PT; k++) off += a.hands.frame[(end + (uint32_t)(5 * HD_PT + k)) % N].in != was[(end - (uint32_t)(4 * HD_PT) + (uint32_t)(HD_PT + k) % (4 * HD_PT)) % N].kit;
+                OK(off < 8, "after the solo the others aren't who they were: %d points", off); } } }
+      /* hands alone: just those, as ever. With one mute too */
+      start(&a, ma, 5); hd_shelve(&a, &shelf); tn_do(&a, O_EVENT, EV_NOO, 0); bars(&a, 2, -1); tn_do(&a, O_MUTE, KL_AIR, 0); bars(&a, 1, -1);
+      hd_touch(&a, 1, KL_LOW, F_FADE); for (k = 0; k < 8; k++) { hd_move(&a, 1, 200.0f + 40.0f * (float)k); step(&a); } hd_lift_off(&a, 1); own = a.hand.s[KL_LOW]; (void)own;
+      to = hd_take(&a, 4); OK(to >= 0 && !hd_caught(&a, to) && count(&a, to, 1) == 1, "hands: %d, %d of the kit, %d layers", to, to < 0 ? 0 : hd_caught(&a, to), to < 0 ? 0 : count(&a, to, 1));
+      /* out and back is played, too */
+      start(&a, ma, 5); hd_shelve(&a, &shelf); tn_do(&a, O_EVENT, EV_NOO, 0); bars(&a, 2, -1); for (k = 0; k < 4; k++) { tn_do(&a, O_MUTE, KL_FLOOR, 0); step(&a); step(&a); step(&a); }
+      to = hd_take(&a, 1); OK(to >= 0 && hd_caught(&a, to) && count(&a, to, 2) >= 2, "a rhythm of mutes: %d", to < 0 ? -1 : count(&a, to, 2)); }
     /* kept, and opened again */
     start(&a, ma, 5); bars(&a, 6, -1); hd_catch(&a, 2); bars(&a, 2, -1);
     start(&b, mb, 5); memcpy(&b.hands.s, hd_kept(&a), sizeof b.hands.s); OK(hd_back(&b, 1) == 1, "back"); bars(&b, 2, -1); OK(b.hands.led == 63, "it leads there too: %d", b.hands.led);

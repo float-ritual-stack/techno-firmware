@@ -38,14 +38,15 @@ class Hands extends AudioWorkletProcessor {
       const woke = ex.pg_woke();                             // sounds that were off, and a hand on their dials has brought back: a step too
       while (this.back.length && this.same(this.back.at(-1)) && !(this.back.at(-1)[this.OFF] & woke)) this.back.pop();
       const b = this.back.pop();
-      if (b) { this.put(b); ex.pg_back(0); }
+      if (b) { this.put(b); ex.pg_back(0); if (b.outs) { ex.pg_set(5, b.outs[2]); ex.pg_outs(b.outs[0], b.outs[1]); } }
       ex.pg_doze(b ? b[this.OFF] : 255);
       this.port.postMessage({ undone: !!b || !!woke });
     } else if (f === "empty") { this.sets.clear(); this.back = []; this.put(new Uint8Array(this.setN)); ex.pg_back(0); this.port.postMessage({ emptied: true }); }
     else if (f === "save") this.saveIn ||= 1;
     else {
-      const got = ex[f](...a);
-      if (["pg_grab", "pg_aside", "pg_last", "pg_lift", "pg_copy", "pg_home", "pg_here"].includes(f)) this.port.postMessage({ did: f, got, waits: new Float32Array(ex.memory.buffer, ex.pg_state(), this.N)[48] });
+      const state = () => new Float32Array(ex.memory.buffer, ex.pg_state(), this.N), s = state(), was = [s[18], s[46], s[11]], got = ex[f](...a), heard = got >= 0 && !!(state()[47] >> got & 1);
+      if ((f === "pg_take" || f === "pg_aside") && heard && this.back.length) this.back.at(-1).outs = was;   // (who was off or alone is in the loop now: Undo puts them off again)
+      if (["pg_take", "pg_grab", "pg_aside", "pg_last", "pg_lift", "pg_copy", "pg_home", "pg_here"].includes(f)) this.port.postMessage({ did: f, got, heard, waits: state()[48] });
     }
     if (f !== "save") this.saveIn = 25;
   }

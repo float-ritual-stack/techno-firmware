@@ -877,6 +877,15 @@ static void hd_note(hd_state *h, int lane, int f, int voice, float base, float v
     w = &h->log[h->log_n++ % HD_LOG];
     w->at = lane == HD_KEY ? (uint32_t)(2.0f * h->in + 0.5f) + 2u * h->was_step : h->now; w->lane = (uint8_t)lane; w->f = (uint8_t)f; w->voice = (uint8_t)voice; w->base = base; w->v = v;
 }
+#ifdef TN_ROOMY
+/* and what the diary can't say as a dial, a key or a preset: a throw (whatever it threw); a sound put out or back. So the bars it was done in are caught as they were heard (hd_take) */
+enum { HD_ODD = F_N + SG_N, HO_THROWN = 2, HO_OUT = 1 };
+static void hd_odd(sk_core *c, int what, int a)
+{
+    if (what == O_THROW) hd_note(&c->hands, c->picked, HD_ODD, 0, 0.0f, (float)HO_THROWN);
+    else if (what == O_MUTE || what == O_ALONE || (what == O_OUT && !c->alone)) hd_note(&c->hands, lim(a, 0, KL_N - 1), HD_ODD, 0, 0.0f, (float)HO_OUT);
+}
+#endif
 static void hd_adopt(sk_core *c, int l)  /* a hand is on that sound: it is there to be heard */
 {
     if (l && floods(c, l)) flood_in(c, l, 0.5f);
@@ -1345,7 +1354,7 @@ static int hd_hold(sk_core *c, int kind, int bars)
     struct hd_aside *a = hd_mine(c);
     int i;
     if (h->into || !a || a->kind) return -1;   /* (it is on its way out of there; or one waits already, and that one stays) */
-    a->kind = (uint8_t)kind; a->bars = (uint8_t)bars;
+    a->kind = (uint8_t)kind; a->bars = (uint8_t)bars; a->under = h->under;
     a->seen = h->seen; a->newest = h->newest; a->log_n = h->log_n; a->now = h->now;
     if (kind == HA_HEARD) for (i = 0; i < HD_BARS * HD_PT; i++) a->frame[i] = h->frame[i];
     else for (i = 0; i < HD_LOG; i++) a->log[i] = h->log[i];
@@ -1392,8 +1401,9 @@ int hd_aside_in(sk_core *c, int l)
     hd_empty(c, l);
     hd_trade(h, a);
     h->into = (uint8_t)(l + 1);
+    h->under = a->under;
     is = a->kind == HA_HEARD ? hd_catch(c, a->bars) : hd_grab(c, a->bars);
-    h->into = 0;
+    h->into = h->under = 0;
     hd_trade(h, a);
     if (is >= 0) { a->kind = HA_NONE; return is; }
     h->s = z->s;
@@ -1596,6 +1606,9 @@ int hd_grab(sk_core *c, int bars)
         hd_layer *y;
         float lo = 0.0f, hi = 100.0f, x;
         uint32_t t, k, till = end, base = j, after = first;
+#ifdef TN_ROOMY
+        if (w->f == HD_ODD) continue;
+#endif
         if (w->lane < HD_BIG && w->f >= F_N) {   /* a preset */
             tn_sound s;
             tn_copy(&s, tn_heard(c, w->lane), sizeof s);
@@ -1667,6 +1680,30 @@ int hd_grab(sk_core *c, int bars)
     h->rev++;
     return to;
 }
+
+#ifdef TN_ROOMY
+/* CATCH, on every page but GENERATIVE's (there it is hd_catch). lf1m, 2026-12-31, after THROW IT: "told 'nothing your hands to catch'"; "random things moved the hands for me
+ * not my own hands, but still a good thing to be able to catch". So it never says no to that: dials, keys and presets become a loop of just those, that others go on
+ * beside (hd_grab). With a throw in those bars, sounds put out and back, or hands that did nothing, it is all of what was heard (hd_catch), and a solo stays a solo.
+ * One mute alone is no reason: it is how it is now, in either */
+int hd_take(sk_core *c, int bars)
+{
+    hd_state *h = &c->hands;
+    const uint32_t n = (uint32_t)lim(bars, 1, HD_BARS) * HD_PT;
+    uint32_t j, hands = 0, odd = 0;
+    int is;
+    for (j = h->log_n > HD_LOG ? h->log_n - HD_LOG : 0u; j < h->log_n; j++) {
+        const hd_was *w = &h->log[j % HD_LOG];
+        if ((int32_t)(h->now - w->at) >= (int32_t)n) continue;
+        if (w->f == HD_ODD) odd += (uint32_t)w->v; else hands++;
+    }
+    if (hands && odd < HO_THROWN && ((is = hd_grab(c, bars)) >= 0 || h->full)) return is;
+    h->under = 1;
+    is = hd_catch(c, bars);
+    h->under = 0;
+    return is;
+}
+#endif
 
 float hd_line_at(const sk_core *c, int layer, int i)   /* a layer as it is written and edited, without MUTATE: for a picture of it */
 {
