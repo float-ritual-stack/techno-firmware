@@ -86,8 +86,8 @@ int main(void)
           for (j = 0; j < 2; j++) { b = a; memcpy(mb, ma, sizeof mb); if (j) b.d[l].down = 0; bars(&b, 5);
               if (tn_heard(&b, l)->cut == cut && tn_plays(&b, l)) { loop = hd_catch(&b, 2); bars(&b, 2); led += loop >= 0 && b.hands.led >> l & 1; got[j] = tn_heard(&b, l)->level; }
               memcpy(ma, mb, sizeof ma); }
-          if (got[0] && got[1]) { const double less = 40.0 * log10((double)got[1] / got[0]);
-              OK(led == 2 && less > 0.5 * down - 0.7 && less < 0.5 * down + 0.7, "a catch has it as it was heard: %d, and %d not held down: %.1f dB for %.1f", got[0], got[1], less, 0.5 * down); }
+          if (got[0] && got[1]) { const double by = 40.0 * log10((double)got[1] / got[0]);
+              OK(led == 2 && by > 0.5 * down - 0.7 && by < 0.5 * down + 0.7, "a catch has it as it was heard: %d, and %d not held down: %.1f dB for %.1f", got[0], got[1], by, 0.5 * down); }
           else OK(0, "it went before it could be caught"); } } }
 
     /* ---- a hand over a catch */
