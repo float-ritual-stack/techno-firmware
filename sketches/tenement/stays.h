@@ -213,7 +213,7 @@ static int lines(sk_core *c)             /* before anything moves: is this an 8-
     if (at == c->lined)
         return !c->laps;
     c->lined = at;
-    if (!c->again && !c->still)          /* (AGAIN and STAY: there is nothing new) */
+    if (!c->again && !c->still && !TN_LED(c))          /* (AGAIN and STAY: there is nothing new) */
         remember(c);
     return !c->again || !c->laps;
 }
@@ -225,43 +225,55 @@ static void lap_begins(sk_core *c)
     write_down(c, &c->lap[0]);
 }
 
+static void caught_one(const sk_core *c, int l, tn_sound *s, float pull, float crowd, int busy)   /* a sound, with what TWO MINDS and WANDER do to it put into it */
+{
+    const tn_stray *w = &c->stray[l];
+    int i;
+    if (!(TN_LED(c) >> l & 1)) s->add |= w->add, s->off |= w->cut;
+    /* as thin, or as full, as TWO MINDS has it: only what that does to it, for the dials do their part again */
+    s->trim = (int16_t)((int)p_clamp(100.5f - (1.0f - fewer(crowd, l, busy)) / (1.0f - fewer(pull, l, busy)) * (100.0f - (float)s->trim) + 400.0f, 0.0f, 500.0f) - 400);   /* (400: cut downwards, also under 0) */
+    s->add |= extra(crowd, l, busy) & ~extra(pull, l, busy) & ~s->off;
+    for (i = 0; i < 16; i++)
+        if (extra(pull, l, busy) & ~extra(crowd, l, busy) & ~s->add & 1u << i && !(i < k_length(&K_PHRASE[s->phrase]) && k_is_hit(K_PHRASE[s->phrase].grid[i])))
+            s->off |= 1u << i;
+    for (i = 0; i < 3 && w->x > 0.0f && !(TN_LED(c) >> l & 1); i++) {   /* and the way it leaned on its walk (hear) */
+        static const float OCTS[3] = { 1.1f, 0.6f, 1.2f };
+        const float o = 0.01f * (float)c->p[P_WANDER] * w->x * w->go[i] * OCTS[i];
+        const int r = ROLE[voice_of(s)][i], n = NOTE[voice_of(s)];
+        if (r >= 0)
+            s->v[r] = (int16_t)(held_in(tn_prop(s, r), by_oct(tn_prop(s, r), (float)s->v[r], o)) + 0.5f);
+        else if (!i && n >= 0)
+            s->v[n] = (int16_t)held_in(tn_prop(s, n), (float)s->v[n] + (o > 0.9f ? 12.0f : o > 0.4f ? 7.0f : o < -0.9f ? -12.0f : o < -0.4f ? -5.0f : 0.0f));
+    }
+}
+static float pulled(const sk_core *c, const float *big)   /* how many hits, as the big dials have it */
+{
+    float pull = 0.0f;
+    int i;
+    for (i = 0; i < 4; i++) {
+        const float x = 0.0002f * (big[i] - 50.0f);
+        pull += (x < 0.0f ? -x : x) * (float)TN_BIG[c->hand.name / TN_TAKES][i].to[x > 0.0f][A_CROWD];
+    }
+    return pull;
+}
 void tn_caught(const sk_core *c, tn_take *t)
 {
     const int busy = busy_one(c);
-    float pull = 0.0f, crowd;            /* how many hits: as the big dials alone have it, which stay where they are; and as it is heard, with TWO MINDS */
+    float pull, crowd, big[4];           /* how many hits: as the big dials alone have it, which stay where they are; and as it is heard, with TWO MINDS */
     int l, i;
     tn_copy(t, &c->hand, sizeof *t);
     for (i = 0; i < 4; i++) {
-        float x;
         t->big[i] = (int16_t)(p_clamp((float)c->p[i] + c->sway[i], 0.0f, 100.0f) + 0.5f);
-        x = 0.0002f * ((float)t->big[i] - 50.0f);
-        pull += (x < 0.0f ? -x : x) * (float)TN_BIG[c->hand.name / TN_TAKES][i].to[x > 0.0f][A_CROWD];
+        big[i] = (float)t->big[i];
     }
+    pull = pulled(c, big);
     crowd = p_clamp(pull + crowds(c), -1.1f, 1.1f);
     pull = p_clamp(pull, -1.1f, 1.1f);
     for (l = 0; l < KL_N; l++) {
-        const tn_stray *w = &c->stray[l];
-        tn_sound *s = &t->s[l];
-        int in = (tn_plays(c, l) || c->d[l].in >= 0.5f) && !(c->mute >> l & 1);
-        as_heard(c, l, s);
-        s->add |= w->add;
-        s->off |= w->cut;
-        /* and as thin, or as full, as TWO MINDS has it: only what that does to it, for the dials do their part again */
-        s->trim = (int16_t)((int)p_clamp(100.5f - (1.0f - fewer(crowd, l, busy)) / (1.0f - fewer(pull, l, busy)) * (100.0f - (float)s->trim) + 400.0f, 0.0f, 500.0f) - 400);   /* (400: cut downwards, also under 0) */
-        s->add |= extra(crowd, l, busy) & ~extra(pull, l, busy) & ~s->off;
-        for (i = 0; i < 16; i++)
-            if (extra(pull, l, busy) & ~extra(crowd, l, busy) & ~s->add & 1u << i && !(i < k_length(&K_PHRASE[s->phrase]) && k_is_hit(K_PHRASE[s->phrase].grid[i])))
-                s->off |= 1u << i;
+        const int in = (tn_plays(c, l) || c->d[l].in >= 0.5f) && !(c->mute >> l & 1);
+        as_heard(c, l, &t->s[l]);
+        caught_one(c, l, &t->s[l], pull, crowd, busy);
         t->waits = (int16_t)(in || !l ? t->waits & ~(1 << l) : t->waits | 1 << l);
-        for (i = 0; i < 3 && w->x > 0.0f; i++) {   /* and the way it leaned on its walk (hear) */
-            static const float OCTS[3] = { 1.1f, 0.6f, 1.2f };
-            const float o = 0.01f * (float)c->p[P_WANDER] * w->x * w->go[i] * OCTS[i];
-            const int r = ROLE[voice_of(s)][i], n = NOTE[voice_of(s)];
-            if (r >= 0)
-                s->v[r] = (int16_t)(held_in(tn_prop(s, r), by_oct(tn_prop(s, r), (float)s->v[r], o)) + 0.5f);
-            else if (!i && n >= 0)
-                s->v[n] = (int16_t)held_in(tn_prop(s, n), (float)s->v[n] + (o > 0.9f ? 12.0f : o > 0.4f ? 7.0f : o < -0.9f ? -12.0f : o < -0.4f ? -5.0f : 0.0f));
-        }
     }
 }
 #endif

@@ -78,7 +78,7 @@ static __attribute__((noinline)) void strays(sk_core *c, float by)   /* by: bars
         over = t->bars - STAYS[stays + PLACES_ON[l]];
         if (over > most_over && tn_plays(c, l) && c->b.lane[l].level > 0.01f) { most_over = over; next = l; }
     }
-    if (!next || (c->still && !c->again)) return;   /* else: the one that has waited longest. (STAY: nobody sets out, and nobody comes home) */
+    if (!next || tn_stands(c)) return;   /* else: the one that has waited longest. (STAY: nobody sets out, and nobody comes home) */
     t = &c->stray[next];
     if (!t->n) {
         t->back = 0;

@@ -92,7 +92,7 @@ const BUILD = "{{BUILD}}", KEY = "tenement-hands", $ = (id) => document.getEleme
 const el = (t, text = "", o = {}) => Object.assign(document.createElement(t), { textContent: text }, o);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), soft = (s) => (s ? s[0] + s.slice(1).toLowerCase().replace(/\b(k?)hz$/, "$1Hz") : ""), hex = (n) => "#" + n.toString(16).padStart(6, "0");
 const pressed = (b, on) => { if (b.ariaPressed !== String(!!on)) b.ariaPressed = String(!!on); return b; }, put = (n, t) => { if (n.textContent !== t) n.textContent = t; };
-const FIELD = 44 + 8 * 18, DIAL = 5;                       // page.c's numbers: loops.js checks them as it starts
+const FIELD = 47 + 8 * 18, DIAL = 5;                       // page.c's numbers: loops.js checks them as it starts
 const S = { STOPPED: 0, NAME: 2, LAND: 3, MAIN: 4, CUR: 5, QUEUE: 6, REC: 7, ERASE: 8, CHAIN: 9, ROUNDS: 10, WAIT: 11, STILL: 12, FULL: 13, HELD: 14, BY: 15, PICKED: 17, MUTE: 18, LOG: 20, SET: 21, LIVE: 25, LIT: 29, OFF: 35, HOME: 40 };
 const ROOM = 6, KEYS = 7, GROUP = [0, 0, 2, 3, 1, 1, 4, 5];   // a key's row
 const HS = { WAIT: 5, PIN: 10 };

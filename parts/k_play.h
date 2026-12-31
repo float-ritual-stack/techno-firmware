@@ -80,6 +80,9 @@ struct k_band {
     float swing;
     k_tile *tile;
     uint32_t loop_at, loop_n;
+#ifdef K_AHEAD
+    uint32_t ahead;                      /* the patterns are read that many 16ths later (or, as it goes round, earlier) than the count is */
+#endif
     uint32_t step, at;                   /* 16ths begun; where we are in the tick */
     float floor[K_TICK], under[K_TICK], wet[K_TICK], out[2 * K_TICK];
     uint8_t ghost;                       /* the low room hears the floor even when its fader is down: a rumble outlives a muted kick. 2: what is hung on the walls feels it too */
@@ -301,10 +304,19 @@ static __attribute__((noinline)) void k_lane_far_one(k_lane *l, float *x)   /* t
     l->far_h = p_tidy(l->far_h);
 }
 
+static inline uint32_t k_band_read(const k_band *b)   /* the 16th of the patterns that the next one is */
+{
+    const uint32_t read = b->loop_n ? b->loop_at + (b->step - b->loop_at) % b->loop_n : b->step;
+#ifdef K_AHEAD
+    return read + b->ahead;
+#else
+    return read;
+#endif
+}
 static inline void k_band_tick(k_band *b)
 {
     static const float SEE[KL_N] = { 1.3f, 1.6f, 6.0f, 4.0f, 4.0f, 4.0f };
-    const uint32_t read = b->loop_n ? b->loop_at + (b->step - b->loop_at) % b->loop_n : b->step;
+    const uint32_t read = k_band_read(b);
     float *const tl = b->tl, *const tr = b->tr, *const ml = b->ml, *const mr = b->mr, *const ein = b->ein, *const rin = b->rin;
     float len = P_SR * 15.0f / b->bpm, top, x;
     uint32_t i;

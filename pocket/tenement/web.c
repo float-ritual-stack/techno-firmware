@@ -129,7 +129,7 @@ static const char *text_of(int kind, int a, int b)
         tn_sound own;
         a = within(a, 0, HD_SIGNS - 1);
         hd_sign_is(&core, a, &own);
-        s = preset_of(t, SECTION[core.hands.s.sign[a].part & 3], &own);
+        s = core.hands.s.sign[a].part > SG_PHRASE ? "" : preset_of(t, SECTION[core.hands.s.sign[a].part], &own);   /* (the rest of a sound, caught, has no name) */
         break;
     }
     case 22: put_unit(t, tn_turn_stays(a), 0, "BARS"); break;   /* how long TWO MINDS stays, with LINGER at a */
@@ -144,7 +144,7 @@ static const char *text_of(int kind, int a, int b)
 static void bar_of(int lane, float *s)
 {
     const k_lane *l = &core.b.lane[lane];
-    uint32_t from = (core.b.step ? core.b.step - 1u : 0u) & ~15u;
+    uint32_t from = ((core.b.step ? core.b.step - 1u : 0u) + core.b.ahead) & ~15u;   /* (a caught loop reads where it was caught) */
     k_read_t r;
     int k;
     for (k = 0; k < 16; k++) {

@@ -120,6 +120,8 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | `core.c`, `core.h` | the layers a value goes through: the take in hand, the weather, the four dials, the LFO, a held key. The takes, the loops, undo, the diary |
 | `hands.h` | the looper |
 | `tests/hands_test.c` | the looper, without a page or a screen |
+| `catch.h` | on the phone's pages: the last bars as they were heard, whoever did it, made into a loop. It has every sound for as long as it plays, and nothing else moves by itself |
+| `tests/catch_test.c` | a caught loop against what was heard: every dial, who is in or out, the presses, how loud, and when |
 | `scenes.h` | the 36 takes, by the kit's names for its cuts and phrases |
 | `app.c` | the FM-1: its first comment lists every knob and key |
 | `tests/picture_test.c` | every state with every event; the diary; undo to the byte; every preset of every voice sounds; loops; what an LFO does to each hit |

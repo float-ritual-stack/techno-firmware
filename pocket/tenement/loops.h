@@ -4,7 +4,7 @@
 #ifndef PH_LOOPS_H
 #define PH_LOOPS_H
 #define LC LOOPS_CORE
-enum { HEAD = 44, LOOP = 18, DIAL = 5, ROW = 14 };   /* the numbers of all of it; of a loop; of a dial of the sound in hand; of a layer or a press */
+enum { HEAD = 47, LOOP = 18, DIAL = 5, ROW = 14 };   /* the numbers of all of it; of a loop; of a dial of the sound in hand; of a layer or a press */
 static struct {
     float st[HEAD + HD_LOOPS * LOOP + F_N * DIAL + HD_LAYERS];
     int32_t row[(HD_LAYERS + HD_TAPS + HD_SIGNS + 1) * ROW];
@@ -30,26 +30,44 @@ int OUT(pg_lift)(int y) { return hd_lift(&LC, y); }
 void OUT(pg_keep)(void) { hd_keep(&LC); }
 int OUT(pg_last)(void) { return hd_last(&LC); }
 int OUT(pg_grab)(int bars) { return hd_grab(&LC, bars); }
+int OUT(pg_catch)(int bars) { return hd_catch(&LC, bars); }   /* what was heard, whoever did it (catch.h) */
+void OUT(pg_let)(void) { hd_let_go(&LC); }
+void OUT(pg_outs)(int mute, int alone) { LC.mute = (uint8_t)mute; LC.alone = (uint8_t)alone; }   /* a catch taken back: who was off and who was alone, before it was in the loop */
 
 /* what is kept: a scene's loops, as bytes. The page puts them back where pg_kept said they are, and says so */
 uint8_t *OUT(pg_kept)(void) { hd_set *s = hd_kept(&LC); LOOPS_KEPT; return (uint8_t *)s; }
 int OUT(pg_kept_n)(void) { return (int)sizeof(hd_set); }
 int OUT(pg_kept_at)(int what) { return what == 2 ? (int)__builtin_offsetof(hd_set, off) : what ? (int)__builtin_offsetof(hd_set, loop) : (int)__builtin_offsetof(hd_set, chain); }
 /* bytes just put there that are n long: kept before a loop had room for the preset, which reads as 0; and kept before a sound had its own share of echo and room, they have to be moved apart (0: as written). 1: it can be read */
-enum { SET_WAS = sizeof(hd_set) - sizeof(((hd_set *)0)->nudge), SET_WAS2 = SET_WAS - 4 * KL_N };
-int OUT(pg_fits)(int n) { return n == (int)sizeof(hd_set) || n == SET_WAS || n == SET_WAS2; }
+typedef struct {                         /* a set as it was until there were caught loops: less of everything, and no from */
+    uint8_t head[__builtin_offsetof(hd_set, layer)];
+    hd_layer layer[72];
+    hd_tap tap[192];
+    int8_t pt[512][HD_PT];
+    hd_sign sign[96];
+    uint8_t slide[HD_LOOPS];
+    hd_nudge nudge[HD_LOOPS];
+} hd_was_set;
+enum { SET_WAS1 = sizeof(hd_was_set), SET_WAS = SET_WAS1 - sizeof(((hd_was_set *)0)->nudge), SET_WAS2 = SET_WAS - 4 * KL_N };
+int OUT(pg_fits)(int n) { return n == (int)sizeof(hd_set) || n == SET_WAS1 || n == SET_WAS || n == SET_WAS2; }
+#define PUT(what) for (i = 0; i < (int)sizeof old.what; i++) ((uint8_t *)LC.hands.s.what)[i] = ((const uint8_t *)old.what)[i]
 void OUT(pg_fit)(int n)
 {
-    uint8_t *b = (uint8_t *)&LC.hands.s;
+    static hd_was_set old;
+    uint8_t *b = (uint8_t *)&LC.hands.s, *w = (uint8_t *)&old;
     int i, l, to = SET_WAS - 1, from = n - 1;
-    if (n < (int)sizeof(hd_set)) for (i = SET_WAS; i < (int)sizeof(hd_set); i++) b[i] = 0;
-    if (n != SET_WAS2) return;
-    for (l = KL_N - 1; l >= 0; l--) {
-        const int gap = (int)(__builtin_offsetof(hd_set, hand) + sizeof(tn_sound) * (uint32_t)l + __builtin_offsetof(tn_sound, echo));
-        while (to >= gap + 4) b[to--] = b[from--];
-        for (i = 0; i < 4; i++) b[to--] = 0;
-    }
+    if (n == (int)sizeof(hd_set)) return;
+    if (n == SET_WAS2)
+        for (l = KL_N - 1; l >= 0; l--) {
+            const int gap = (int)(__builtin_offsetof(hd_set, hand) + sizeof(tn_sound) * (uint32_t)l + __builtin_offsetof(tn_sound, echo));
+            while (to >= gap + 4) b[to--] = b[from--];
+            for (i = 0; i < 4; i++) b[to--] = 0;
+        }
+    for (i = 0; i < SET_WAS1; i++) w[i] = n == SET_WAS1 || i < SET_WAS ? b[i] : 0;
+    for (i = (int)sizeof old.head; i < (int)sizeof(hd_set); i++) b[i] = 0;
+    PUT(layer); PUT(tap); PUT(pt); PUT(sign); PUT(slide); PUT(nudge);
 }
+#undef PUT
 int OUT(pg_back)(int all) { int ok = hd_back(&LC, all); LC.hands.rev++; LOOPS_BACK; return ok; }
 /* the sounds that were off and a hand's move has brought back since that was last asked: bits. And a step back, with which were off then */
 int OUT(pg_woke)(void) { return LC.woke & ~LC.mute; }
@@ -70,7 +88,7 @@ static const char *loop_layer(int a)     /* what a layer moves */
 {
     const hd_layer *y = &LC.hands.s.layer[a < 0 ? 0 : a >= HD_LAYERS ? HD_LAYERS - 1 : a];
     const int f = hd_target(&LC, (int)(y - LC.hands.s.layer));
-    return y->lane == HD_KEY ? LOOP_KEYS[y->f < HG_N ? y->f : 0] : y->lane == HD_BIG ? TN_BIG[LC.hand.name / TN_TAKES][y->f & 3].name
+    return y->lane == HD_KEY ? (y->f < HG_N ? LOOP_KEYS[y->f] : "OUT") : y->lane == HD_BIG ? TN_BIG[LC.hand.name / TN_TAKES][y->f & 3].name
         : y->f >= K_PROPS ? FLABEL[y->f - K_PROPS] : f >= 0 ? tn_prop_of(K_CUT[tn_heard(&LC, y->lane)->cut].voice, f)->label : tn_prop_of(y->voice, y->f)->label;
 }
 
@@ -97,6 +115,7 @@ float *OUT(pg_state)(void)
         for (k = 0; k < HD_OUTS; k++) if (h->out[k].used && h->out[k].lane == HD_BIG && h->out[k].f == i) s[35 + i] = 100.0f * h->out[k].now;
     }
     for (i = 0; i < 4; i++) s[40 + i] = LC.hand.big[i];   /* where the preset has them */
+    s[44] = TN_LED(&LC); s[45] = (float)(h->seen / HD_PT); s[46] = LC.alone;   /* the sounds a caught loop has all of; the bars that can be caught; the one that is alone */
     for (s = lp.st + HEAD, i = 0; i < HD_LOOPS; i++, s += LOOP) {
         const hd_loop *o = &h->s.loop[i];
         const int all = hd_period(&LC, i);
