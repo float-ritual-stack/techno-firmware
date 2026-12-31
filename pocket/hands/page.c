@@ -47,7 +47,7 @@ static const char *preset_of(int part, const tn_sound *s)   /* what a sound has 
     const int i = part == SG_VOICE ? tn_preset_is(&c, s) : part == SG_ENV ? tn_env_is(s) : part == SG_LFO ? tn_lfo_is(s) : s->phrase;
     return i < 0 ? "BENT BY HAND" : part == SG_ENV ? TN_ENV[i].name : part == SG_LFO ? TN_LFO[i].name : part == SG_PHRASE ? K_PHRASE[i].name : i >= 200 ? TN_BEND[i - 200].name : K_CUT[i].name;
 }
-static int kinds(int k, int by) { do k = (k + by + KV_N) % KV_N; while ((c.picked == KL_FLOOR) != (k == KV_KICK)); return k; }   /* the kick's place is for kicks, and only for them */
+static int kinds(int k, int by) { do k = (k + by + KV_N) % KV_N; while ((c.picked == KL_FLOOR) != (k == KV_KICK) || tn_kind(k) != k); return k; }   /* the kick's place is for kicks, and only for them */
 void OUT(pg_wheel)(int part, int by)     /* the next preset of the sound in hand; past the last of its kind of voice, the next kind */
 {
     tn_sound s;
@@ -67,7 +67,7 @@ void OUT(pg_wheel)(int part, int by)     /* the next preset of the sound in hand
     for (at = 0; at < n - 1 && all[at] != i; at++) { }
     at += by;
     if (at < 0 || at >= n) {
-        n = tn_presets(&c, kinds(K_CUT[s.cut].voice, by), all);
+        n = tn_presets(&c, kinds(tn_kind(K_CUT[s.cut].voice), by), all);
         at = by > 0 ? 0 : n - 1;
     }
     tn_do(&c, O_CUT, all[at], 0);

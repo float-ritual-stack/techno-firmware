@@ -67,10 +67,17 @@ static const int8_t ROLE[KV_N][3] = {
     [KV_PING] = { -1, KP_METAL, KP_LENGTH }, [KV_DRIP] = { KD_TONE, KD_RESO, KD_LENGTH }, [KV_METAL] = { KT_WITH, KT_RATTLE, KT_RING },
     [KV_BUZZ] = { KZ_TONE, KZ_HOLD, KZ_LENGTH }, [KV_HUM] = { KH_OCTAVE, KH_DRIVE, KH_LENGTH }, [KV_WALL] = { 0, 6, 3 },
     [KV_STRINGS] = { 2, 3, 7 }, [KV_HISS] = { 0, 5, 1 }, [KV_THROAT] = { KQ_SPEAKER, KQ_DRIVE, KQ_LENGTH },
+#ifdef K_DRUMS
+    [KV_DRUM] = { KN_TONE, KN_DIRT, KN_LENGTH },
+#endif
 };
 /* and the one that is its note, or -1 */
 static const int8_t NOTE[KV_N] = { [KV_KICK] = KK_REST, [KV_BASS] = 0, [KV_RUBBER] = 0, [KV_MURK] = 0, [KV_RUMBLE] = -1, [KV_GRAIN] = -1, [KV_PING] = 0,
-    [KV_DRIP] = 0, [KV_METAL] = KT_TUNE, [KV_BUZZ] = 0, [KV_HUM] = 0, [KV_WALL] = -1, [KV_STRINGS] = 0, [KV_HISS] = -1, [KV_THROAT] = KQ_TUNE };
+    [KV_DRIP] = 0, [KV_METAL] = KT_TUNE, [KV_BUZZ] = 0, [KV_HUM] = 0, [KV_WALL] = -1, [KV_STRINGS] = 0, [KV_HISS] = -1, [KV_THROAT] = KQ_TUNE,
+#ifdef K_DRUMS
+    [KV_DRUM] = KN_TUNE,
+#endif
+};
 
 /* ----------------------------------------------------------------- takes --- */
 static void put8(uint8_t *p, uint8_t v) { *(volatile uint8_t *)&p[0] = v; }   /* a plain copy loop becomes memcpy, and the FM-1 has none */
@@ -697,17 +704,26 @@ static int same_v(const int16_t *a, const int16_t *b)
             return 0;
     return 1;
 }
+#ifdef K_DRUMS
+int tn_kind(int engine) { return engine == KV_DRUM ? KV_METAL : engine; }
+#endif
 int tn_presets(const sk_core *c, int engine, uint8_t *list)
 {
     int i, n = 0;
+    engine = tn_kind(engine);
     for (i = 0; i < K_CUTS; i++)
         if (K_CUT[i].voice == engine)
             list[n++] = (uint8_t)i;
     for (i = 0; i < TN_BENDS; i++)
         if (K_CUT[TN_BEND[i].o.cut].voice == engine)
             list[n++] = (uint8_t)(200 + i);
+#ifdef K_DRUMS
+    for (i = 0; i < K_CUTS; i++)
+        if (K_CUT[i].voice != engine && tn_kind(K_CUT[i].voice) == engine)
+            list[n++] = (uint8_t)i;
+#endif
     for (i = 0; i < c->owns; i++)
-        if (K_CUT[c->own[i].cut].voice == engine)
+        if (tn_kind(K_CUT[c->own[i].cut].voice) == engine)
             list[n++] = (uint8_t)(100 + i);
     return n;
 }
@@ -753,7 +769,11 @@ int tn_lfo_is(const tn_sound *s)
 /* the props a voice reads only as it is struck (a bit each, from the first): tests/picture_test.c turns each one while it rings, and listens */
 static const uint8_t STRUCK[KV_N] = {
     [KV_KICK] = 0x7D, [KV_BASS] = 0xA3, [KV_RUBBER] = 0x7F, [KV_MURK] = 0x07, [KV_RUMBLE] = 0x80, [KV_GRAIN] = 0x8B, [KV_PING] = 0xB3,
-    [KV_DRIP] = 0x89, [KV_METAL] = 0xEF, [KV_BUZZ] = 0x87, [KV_HUM] = 0x81, [KV_WALL] = 0x88, [KV_STRINGS] = 0xC1, [KV_HISS] = 0xFF, [KV_THROAT] = 0x11 };
+    [KV_DRIP] = 0x89, [KV_METAL] = 0xEF, [KV_BUZZ] = 0x87, [KV_HUM] = 0x81, [KV_WALL] = 0x88, [KV_STRINGS] = 0xC1, [KV_HISS] = 0xFF, [KV_THROAT] = 0x11,
+#ifdef K_DRUMS
+    [KV_DRUM] = 0xFF,
+#endif
+};
 int tn_by_hits(const tn_sound *s)        /* (the voices of dust, pings and drops are over before an LFO gets anywhere: theirs all go by hits, LEVEL too) */
 {
     int v = voice_of(s), p = prop_of(v, s->lfo.to);

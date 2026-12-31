@@ -974,10 +974,10 @@ static void wheel(int preset, int e)     /* PRESET (1) or ALGO (0), a detent */
         break;
     default:                             /* the voice: which generator; which of its cuts, and then one's own */
         if (preset && core.picked != KL_FLOOR) {   /* (the floor has one generator: there both knobs go through the kicks) */
-            n = engine_of(s);
+            n = tn_kind(engine_of(s));
             do
                 n = (n + e + KV_N) % KV_N;
-            while (!engine_ok(n));
+            while (!engine_ok(n) || tn_kind(n) != n);
             for (i = 0; K_CUT[i].voice != n; i++) { }
             ask(O_CUT, i, 0);
             note(K_VOICE[n].name, "");

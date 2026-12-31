@@ -74,6 +74,9 @@ And the echo, the room and the tiles step back for a sixth of a second when a vo
 out and undefined, like everything is routed into a wet room" (lf1m, 2026-12-30, of LONG DROP). Between the hits they are as wet as they were.
 At 0 it is all off, to the bit. Each sound also has an ECHO and a ROOM of its own (FX again; on the phone under Envelope), on top of what it sends anyway.
 
+**METAL has drums too**, on the phone pages (the FM-1 has no room for another voice): KNOCK, LOW TOM, OLD SKIN and DULL SNARE come right after the pipes in
+METAL's presets, with three one-bar patterns (HOLD IT, HANDS, THREE TOMS). No take has one by itself: a hand picks them. `studies/drums/` says why and how measured.
+
 **Another dust, not a louder one** (`no_louder` in `core.c`). "dust gets sounding harsh again" (lf1m, 2026-12-29). Replayed: a loop had WET
 CLOTH's LENGTH at five times what it was made at, and GRIT turned to drops with little VARY was a 1.5 kHz whistle 17 dB over the dust before it. Not HEAT or
 DOOR. SMEAR's hats got louder with LENGTH (4 dB a doubling), GRAINS to the left (up to 11 dB) and less VARY (5 dB), and NARROW the wrong way with drops. Now what a hand or a

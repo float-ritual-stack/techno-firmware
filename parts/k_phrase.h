@@ -108,6 +108,12 @@ static const k_phrase K_PHRASE[] = {
     { "THE LONG WAY", "..x..x....xx", KL_N, 1, { 0 } },
     { "COAT CHECK", ".xx....x..", KL_N, 1, { 0 } },
     { "SMOKING AREA", "..x.x...x.xx", KL_N, 1, { 0 } },
+#ifdef K_DRUMS
+    /* a drum's: all one bar long, so each hit is at the same place every time */
+    { "HOLD IT", "....X..o.o..X...", KL_METAL, 1, { 0 } },
+    { "HANDS", "..xo..x...xo..x.", KL_METAL, 6, { 5, 5, 0, 5, 5, 0 } },
+    { "THREE TOMS", "...x..x.......x.", KL_METAL, 3, { 0, 0, 5 } },
+#endif
 };
 #define K_PHRASES ((int)(sizeof K_PHRASE / sizeof K_PHRASE[0]))
 static inline int k_phrase_first(int lane) { int i; for (i = 0; i < K_PHRASES && K_PHRASE[i].lane != lane; i++) { } return i; }

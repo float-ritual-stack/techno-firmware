@@ -73,6 +73,15 @@ static const tn_fit FIT[K_CUTS] = {      /* in the order of K_CUT. Measured in t
     { 0x000008F0u, JB_BED, 15 },    /* LONG NOTES */
     { 0x01AFE000u, JB_LEAD, 1 },    /* TANNOY */
     { 0x003AF200u, JB_BED, 14 },    /* PLATFORM HUM */
+#ifdef K_DRUMS
+    { 0x0038FA10u, JB_HIT, 2 },     /* KNOCK */
+    { 0x0039D8F0u, JB_HIT, 3 },     /* LOW TOM */
+    { 0x0029FD10u, JB_HIT, 2 },     /* OLD SKIN */
+    { 0x01AF5A00u, JB_HIT, 2 },     /* DULL SNARE */
+#ifdef K_CLAP
+    { 0x005FA300u, JB_HIT, 2 },     /* DIRTY CLAP */
+#endif
+#endif
 };
 #ifdef TN_ROOMY
 /* COMING IN. lf1m, 2026-12-30: "often there's something that comes in a bit loud and there's no way for a quick lower volume". Of the sounds GENERATIVE or
@@ -88,6 +97,12 @@ static const uint8_t UNDER[K_CUTS] = {   /* in the order of K_CUT, a line for ea
     19, 14, 19, 18, 16, 16, 15,
     17, 16, 14, 15, 14, 17,
     26, 31, 16, 25, 27, 22, 15, 24, 20,
+#ifdef K_DRUMS                  /* (no take has them, so these and FIT's are from each alone on BACK OF IT, set beside TABLA, BUZZ and CRUSHED: studies/drums/fit.py) */
+    21, 16, 21, 18,
+#ifdef K_CLAP
+    18,
+#endif
+#endif
 };
 #define TN_COMES 0.3f
 static float loud_db(const tn_sound *s) { return 12.0412f * lg2((float)(s->level > 1 ? s->level : 1) * (1.0f / 70.0f)) - (float)UNDER[s->cut]; }
