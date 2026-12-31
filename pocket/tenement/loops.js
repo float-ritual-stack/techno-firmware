@@ -1,17 +1,19 @@
 // SPDX-License-Identifier: MPL-2.0
-// The looper for the hands on TENEMENT's page (sketches/tenement/hands.h, loops.h): what remembers a finger on a dial or a held key, the eight
-// loops, and the open view of one, where each thing that moves has a row. HANDS (pocket/hands) has this very file.
+// The looper for the hands on TENEMENT's page (sketches/tenement/hands.h, loops.h): what remembers a finger on a dial or a held key, the
+// sixteen loops, and the open view of one, where each thing that moves has a row. HANDS (pocket/hands) has this very file.
 // The page gives it its own hands, dials and words, and asks it for: took (what the worklet tells), write, draw, and the touches.
-const HEAD = 48, LOOP = 18, DIAL = 5, FIELD = HEAD + 8 * LOOP, IS = FIELD + 27 * DIAL, PT = 32;      // loops.h's numbers: checked as it starts
-const S = { NAME: 2, MAIN: 4, CUR: 5, QUEUE: 6, REC: 7, ERASE: 8, CHAIN: 9, ROUNDS: 10, WAIT: 11, FULL: 13, HELD: 14, BY: 15, PICKED: 17, LOG: 20, SET: 21, LIVE: 25, OFF: 35, HOME: 40, LED: 44, SEEN: 45, CAUGHT: 47 };
+const HEAD = 50, LOOP = 18, LOOPS = 16, DIAL = 5, FIELD = HEAD + LOOPS * LOOP, IS = FIELD + 27 * DIAL, PT = 32;      // loops.h's numbers: checked as it starts
+const S = { NAME: 2, MAIN: 4, CUR: 5, QUEUE: 6, REC: 7, ERASE: 8, CHAIN: 9, ROUNDS: 10, WAIT: 11, FULL: 13, HELD: 14, BY: 15, PICKED: 17, LOG: 20, SET: 21, LIVE: 25, OFF: 35, HOME: 40, LED: 44, SEEN: 45, CAUGHT: 47, ASIDE: 48, TIGHT: 49 };
 const L = { KIND: 0, BARS: 1, SPEED: 2, MUTATE: 3, OFTEN: 4, REST: 5, ANY: 6, ON: 7, FIRE: 8, SOUNDS: 9, AT: 10, LONG: 11, ROUND: 12, SLIDE: 13, PULL: 14, CHANCE: 15, ROLL: 16 };
 const HS = { SPEED: 0, MUTATE: 1, REC: 2, CHAIN: 3, ROUNDS: 4, WAIT: 5, ERASE: 6, KIND: 7, OFTEN: 8, REST: 9, PIN: 10, SPEEDS: 11, SLIDE: 12, PULL: 13, CHANCE: 14, ROLL: 15 }, HE = { AMOUNT: 0, SHIFT: 1, SMOOTH: 2, LOCK: 3, REST: 4 };
 const NEXT = 0, UNDER = 1, ONCE = 2, ROOM = 6, KEYS = 7, SPEED = ["1/4", "1/2", "1x", "2x"], GROUP = [0, 0, 2, 3, 1, 1, 4, 5], OUTS = 6;   // a key's row; and from OUTS on, a sound that is out (catch.h)
+const ALL = Array.from({ length: LOOPS }, (_, k) => k), ROW = 8;   // (a second row of them comes when the first is used up)
 const U = (n) => `calc(${n} * var(--u))`;
 /* how it looks, on every page that has it: in the page's own units and colours (--u, --ac, --rec, --else, --up, --rim, --sand, --pale, --ground) */
 const CSS = `
-.slots { flex: none; display: flex; gap: ${U(4)}; padding: 0 ${U(16)}; } .slots button { position: relative; flex: 1; min-width: 0; height: ${U(44)}; background: var(--up); color: var(--sand); overflow: hidden; text-align: center; white-space: nowrap; font-size: ${U(11)}; line-height: 1.3; }
+.slots { flex: none; display: grid; grid-template-columns: repeat(8, minmax(0, 1fr)); gap: ${U(4)}; padding: 0 ${U(16)}; } .slots button { position: relative; min-width: 0; height: ${U(44)}; background: var(--up); color: var(--sand); overflow: hidden; text-align: center; white-space: nowrap; font-size: ${U(11)}; line-height: 1.3; }
 .slots b { display: block; font-size: ${U(17)}; } .slots span { font-size: ${U(9)}; display: block; letter-spacing: -.06em; } .slots b, .slots span { position: relative; z-index: 1; } .slots i { position: absolute; left: 0; bottom: 0; height: ${U(5)}; background: var(--ac); width: 0; }
+.slots button[hidden] { display: none; } .slots.both button { height: ${U(36)}; line-height: 1.15; } .slots.both b { font-size: ${U(15)}; }
 .slots .none b { opacity: .45; } .slots .on { color: var(--ac); } .slots .cur { box-shadow: inset 0 0 0 ${U(1.5)} var(--pale); color: var(--pale); } .slots .soon { animation: next .5s steps(2) infinite; } .slots .rec i { height: 100%; background: var(--rec); opacity: .6; }
 @keyframes next { 50% { background: var(--rim); } }
 .two { position: relative; line-height: 1.25; } .two span, .two b { display: block; font-weight: 400; } .two span { font-size: ${U(9.5)}; color: var(--sand); white-space: pre; } .two i { position: absolute; left: 0; bottom: 0; height: ${U(5)}; width: 0; background: var(--ac); } .two[aria-pressed=true] span, .two:active span, .two.off span { color: inherit; } .key.off { color: #746c7c; } .key.off[aria-pressed=true] { color: var(--ground); }
@@ -19,6 +21,8 @@ const CSS = `
 .key.rec { color: var(--rec); } .key.rec[aria-pressed=true] { background: var(--rec); color: var(--ground); } .key.rec.waits[aria-pressed=true] { background: none; color: var(--rec); box-shadow: inset 0 0 0 ${U(1.5)} var(--rec); }
 #loopline { flex: none; display: flex; gap: ${U(5)}; padding: ${U(6)} ${U(16)} 0; } #loopline .key { min-width: 0; min-height: 0; height: ${U(34)}; padding: 0 ${U(3)}; overflow: hidden; } #loopline .rec { flex: .8; } #loopline .n { flex: none; width: ${U(38)}; font-size: ${U(17)}; } #loopline .n + .n { margin-left: ${U(-5)}; }
 #loopline.by .key { flex: 1 1 0; } #loopline.by #grab { flex: 1.15 1 0; } #loopline.by .n { flex: none; } #both { flex: 2.1 1 0; min-width: 0; display: flex; } #both[hidden] { display: none; } #both .key { box-shadow: inset 0 0 0 1px var(--rim); } #both .key + .key { margin-left: -1px; } #both .key[aria-pressed=true] { box-shadow: none; } #both .key[aria-pressed=true] i { background: var(--ground); opacity: .55; }
+.makes { flex: 1; min-width: 0; } .makes p { margin: 0; min-height: ${U(18)}; line-height: ${U(18)}; color: var(--ac); font-size: ${U(11.5)}; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .makes .slots { padding: ${U(5)} 0; } .makes .slots button { height: ${U(40)}; } .full > :not(.makes) { display: none !important; } #loopline .makes .key, .makes .key { flex: 1; height: ${U(34)}; }
+.makes .go { display: flex; gap: ${U(5)}; } .key.ask { color: var(--ac); }
 #roll button { text-align: center; white-space: nowrap; }
 #roll .bar { display: flex; gap: ${U(5)}; padding: 0 ${U(12)}; flex: none; }
 #roll .key { min-width: 0; min-height: 0; height: ${U(36)}; padding: 0 ${U(3)}; overflow: hidden; }
@@ -41,15 +45,15 @@ const drop = (id) => `.ribbon[data-id="${id}"]`;
 
 /* $, el, put, pressed, soft: the page's small helpers. hand, dial: how a finger and a slider work there. send: messages for the worklet, act: one that
    changes the sound (so it is kept). says: a line of words. kit: names. done: the last thing done was the loops'. presets: signs.js's row. nudge: nudge.js, all of it. play: the page is to be seen, for FIND. all: is it a page where CATCH takes all that was heard, not only what the hands did (Generative)?
-   still: what it says in Generative when nothing wanders and nothing is held. always: the buttons about a loop are there with the view shut too (HANDS). seen(open): the view came or went */
-export function looper({ $, el, put, pressed, soft, hand, dial, send, act, says, kit, done, play = () => {}, presets, nudge, all = () => false, always = false, still = () => "", seen = () => {} }) {
+   still: what it says in Generative when nothing wanders and nothing is held. always: the buttons about a loop are there with the view shut too (HANDS). seen(open): the view came or went. grew: a row more or less over what is under it */
+export function looper({ $, el, put, pressed, soft, hand, dial, send, act, says, kit, done, play = () => {}, presets, nudge, all = () => false, always = false, still = () => "", seen = () => {}, grew = () => {} }) {
   document.head.append(el("style", CSS));
   const { steps: stepRow, much, muchIs, spots } = nudge;
-  if ([1, 2, 4, 5].map((k) => kit.size(k)).join() !== [HEAD, LOOP, DIAL, 27].join()) throw new Error("loops.h's numbers are others");
-  let st = null, rows = [], signs = [], holes = Array(16).fill(0), sawSigns = new Set(), every = false, steps = 0, choose = null, finding = false, wide = -1, lit = -1, grabBars = 4, lastHeld = -1, eraser = false, trail = new Map(), open = false, tipTimer = 0;
+  if ([1, 2, 3, 4, 5].map((k) => kit.size(k)).join() !== [HEAD, LOOP, LOOPS, DIAL, 27].join()) throw new Error("loops.h's numbers are others");
+  let st = null, rows = [], signs = [], holes = Array(16).fill(0), sawSigns = new Set(), every = false, steps = 0, choose = null, finding = false, wide = -1, lit = -1, grabBars = 4, lastHeld = -1, eraser = false, trail = new Map(), open = false, tipTimer = 0, making = null, stood = null, until = 0;
   const call = (...m) => send(m), change = (...m) => { done(); send(["mark"], m); };   // (change: a step UNDO can take back)
   const loop = (k, i = st[S.CUR]) => st[HEAD + LOOP * i + k], cur = () => st[S.CUR], realBars = (i = cur()) => loop(L.LONG, i) / PT;
-  const say = (t, ms = 3200) => { if (!open) { says(t, ms); return; } put($("ltip"), t); clearTimeout(tipTimer); tipTimer = setTimeout(() => put($("ltip"), ""), ms); };
+  const say = (t, ms = 3200) => { until = performance.now() + ms; if (!open) { says(t, ms); return; } put($("ltip"), t); clearTimeout(tipTimer); tipTimer = setTimeout(() => put($("ltip"), ""), ms); };
   const writes = () => st[S.REC] || st[S.ERASE], goOn = () => { if (st[S.WAIT]) call("pg_set", HS.WAIT, 0); };   // (a loop that is made is to be heard)
 
 /* ---- FIND: with it on, what is touched isn't played: its row in the open loop is shown */
@@ -66,34 +70,49 @@ function found(l, f) {
 const touch = (id, l, f) => { if (writes()) { done(); send(["mark"]); } act("pg_touch", id, l, f); };
 const key = (k, down) => { if (down && writes()) { done(); send(["mark"]); } act("pg_key", k, down ? 1 : 0); };
 
-/* ---- the eight loops, on the page and over the open one; and the page's one line of buttons */
+/* ---- the loops, on the page and over the open one; and the page's one line of buttons */
 const strips = [], about = [], ABOUT = ["bars", "speed", "much", "kind", "order", "mutate"];
-function strip() { const n = el("div", "", { className: "slots" }); n.ariaLabel = "The eight loops"; n.setAttribute("role", "group"); for (let i = 0; i < 8; i++) { const b = el("button"); b.append(el("b", String(i + 1), { className: "big" }), el("span"), el("i")); b.onclick = () => slot(i); n.append(b); } strips.push(n); return n; }
+function strip() { const n = el("div", "", { className: "slots" }); n.ariaLabel = "The loops"; n.setAttribute("role", "group"); for (const i of ALL) { const b = el("button", "", { hidden: i >= ROW }); b.append(el("b", String(i + 1), { className: "big" }), el("span"), el("i")); b.onclick = () => slot(i); n.append(b); } strips.push(n); return n; }
 const two = (caption, props) => { const b = el("button", "", { className: "key two", ...props }); b.append(el("span", caption), el("b")); return b; };
 const waiting = () => (st[S.REC] > 1 ? st[S.REC] - 1 : 0);   // a new loop stands at its start until the bar comes: the beats left, 5 with the band stopped
-const anyLoop = () => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => loop(L.ANY, i));
+const anyLoop = () => ALL.some((i) => loop(L.ANY, i));
 const rec = () => {
   const on = !st[S.REC];
   if (on) { eraseOff(); goOn(); done(); send(["mark"], ["pg_set", HS.REC, 2]); } else { if (waiting() && !loop(L.ANY)) say(`Loop ${cur() + 1} hadn't started yet: nothing is in it`); call("pg_set", HS.REC, 0); }
   if (on && !loop(L.ANY)) say(st[0] ? `Loop ${cur() + 1} starts when you press Play` : `Loop ${cur() + 1} starts on the next bar. Move a dial or hold a key`);
 };
-const line = el("div", "", { id: "loopline" }), recs = [el("button", "\u25cf Rec", { className: "key rec", onclick: rec }), $("lrec")], which = two("", { id: "which", onclick: () => view(true) }), grab = two("Catch hands", { id: "grab", onclick: () => { if (all()) change("pg_catch", grabBars); else { goOn(); change("pg_grab", grabBars); } } }), roam = el("button", "Wander", { id: "roam", className: "key", onclick: () => { if (held()) call("pg_let"); } }), hold = two("", { id: "hold", onclick: () => {
+const line = el("div", "", { id: "loopline" }), recs = [el("button", "\u25cf Rec", { className: "key rec", onclick: rec }), $("lrec")], which = two("", { id: "which", onclick: () => { if (stuck()) make("empty"); else view(true); } }), grab = two("Catch hands", { id: "grab", onclick: () => { if (st[S.ASIDE]) make("way"); else if (always && stuck()) make("empty"); else if (all()) change("pg_catch", grabBars); else { goOn(); change("pg_grab", grabBars); } } }), roam = el("button", "Wander", { id: "roam", className: "key", onclick: () => { if (held()) call("pg_let"); } }), hold = two("", { id: "hold", onclick: () => {
   const h = held() ? showing() : -1, k = kin();
-  if (h >= 0) { if (cur() !== h) call("pg_pick", h); view(true); return; }   // (as the eight do: again, and it is open)
+  if (h >= 0) { if (cur() !== h) call("pg_pick", h); view(true); return; }   // (as the numbers do: again, and it is open)
   if (k < 0) return;
   goOn(); if (cur() !== k || st[S.MAIN] !== k) call("pg_pick", k); if (loop(L.KIND, k) === UNDER) call("pg_set", HS.REST, 0); if (loop(L.KIND, k) === ONCE) call("pg_fire", k);
 } }), both = el("div", "", { id: "both", ariaLabel: "What plays" });
 hold.append(el("i")); both.append(roam, hold); both.setAttribute("role", "group");
 /* Generative's two: it wanders, or a catch is held. By what was asked for, not by what sounds this very moment: a catch whose CHANCE has it away for a round is still the one */
-const isCaught = (k) => !!(st[S.CAUGHT] >> k & 1), holding = () => { const q = st[S.QUEUE]; if (q >= 0 && isCaught(q)) return q; return [0, 1, 2, 3, 4, 5, 6, 7].findIndex((k) => isCaught(k) && (loop(L.SOUNDS, k) || loop(L.FIRE, k))); };
+const isCaught = (k) => !!(st[S.CAUGHT] >> k & 1), holding = () => { const q = st[S.QUEUE]; if (q >= 0 && isCaught(q)) return q; return ALL.findIndex((k) => isCaught(k) && (loop(L.SOUNDS, k) || loop(L.FIRE, k))); };
 /* loops that take turns, a catch among them: held too, whichever has its turn */
-const inTurn = () => { if (!st[S.CHAIN] || st[S.WAIT]) return false; const go = [0, 1, 2, 3, 4, 5, 6, 7].filter((k) => loop(L.ANY, k) && !loop(L.KIND, k)); return go.length > 1 && go.some(isCaught); }, held = () => holding() >= 0 || inTurn(), showing = () => (inTurn() && st[S.MAIN] >= 0 ? st[S.MAIN] : Math.max(0, holding()));
-const kin = () => { if (!isCaught(lastHeld)) lastHeld = isCaught(cur()) ? cur() : [0, 1, 2, 3, 4, 5, 6, 7].findLastIndex(isCaught); return lastHeld; };   // the catch HOLD brings back: the one held last
+const inTurn = () => { if (!st[S.CHAIN] || st[S.WAIT]) return false; const go = ALL.filter((k) => loop(L.ANY, k) && !loop(L.KIND, k)); return go.length > 1 && go.some(isCaught); }, held = () => holding() >= 0 || inTurn(), showing = () => (inTurn() && st[S.MAIN] >= 0 ? st[S.MAIN] : Math.max(0, holding()));
+const kin = () => { if (!isCaught(lastHeld)) lastHeld = isCaught(cur()) ? cur() : ALL.findLastIndex(isCaught); return lastHeld; };   // the catch HOLD brings back: the one held last
 recs[1].onclick = rec;
 const less = el("button", "\u2212", { id: "less", className: "key n", ariaLabel: "Catch fewer bars" }), more = el("button", "+", { id: "more", className: "key n", ariaLabel: "Catch more bars" });
 for (const [b, by] of [[less, .5], [more, 2]]) b.onclick = () => { grabBars = clamp(grabBars * by, 1, 16); write(); };
 which.append(el("i")); line.append(recs[0], which, both, grab, less, more);
 $("lslots").append(strip());
+/* no loop free, or no room: the way to make some, where the button was that asked for it, for as long as it takes. "way": a catch waits (it is kept safe
+   meanwhile) and goes into the loop that is tapped. "empty": what is recorded doesn't fit, and the loop that is tapped is emptied. Nobody's loop goes by itself */
+const room = el("div", "", { className: "makes", hidden: true }), asks = el("p"), those = el("div", "", { className: "slots" }), later = el("button", "", { className: "key", onclick: () => make(null) }), noMore = el("button", "Let it go", { className: "key", onclick: () => { call("pg_aside_off"); make(null); say("Let go. Every loop is as it was"); } }), foot = el("div", "", { className: "go" });
+those.setAttribute("role", "group"); those.ariaLabel = "Which loop makes way"; foot.append(later, noMore); room.append(asks, those, foot); line.append(room);
+for (const k of ALL) { const b = el("button"); b.append(el("b", String(k + 1), { className: "big" }), el("span"), el("i")); b.onclick = () => { if (making === "way") { goOn(); change("pg_aside", k); } else if (loop(L.ANY, k)) { change("pg_empty", k); say(`Loop ${k + 1} is empty. Undo brings it back`); if (!tight()) make(null); } }; those.append(b); }
+const free = () => ALL.filter((k) => !loop(L.ANY, k)), tight = () => !!st[S.TIGHT], stuck = () => !!st[S.FULL] && !!st[S.REC];
+function make(what) { making = what; room.hidden = !what; room.parentNode?.classList.toggle("full", !!what); if (what) hush(); write(); measure(); grew(); }
+const hush = () => { if (performance.now() > until) return; until = 0; clearTimeout(tipTimer); put($("ltip"), ""); says("", 0); };   // (what was said about the loops is over)
+function roomNow() {
+  if (room.parentNode?.parentNode !== stood || (making === "way" && !st[S.ASIDE])) { const moved = stood && room.parentNode?.parentNode !== stood; stood = room.parentNode?.parentNode; if (making) { making = null; room.hidden = true; room.parentNode.classList.remove("full"); measure(); grew(); } if (moved) hush(); }
+  if (!making) return;
+  const e = free();
+  put(asks, making === "empty" ? "Full. Tap a loop to empty it" : e.length && !tight() ? `Kept safe. Loop ${e[0] + 1} is empty: tap it` : "Kept safe. Tap the loop that makes way"); put(later, making === "way" ? "Later" : "Done"); noMore.hidden = making !== "way";
+  [...those.children].forEach((b, k) => { const any = loop(L.ANY, k), on = any && loop(L.SOUNDS, k); b.className = `${any ? "" : "none"}${on ? " on" : ""}`; put(b.children[1], any ? barsOf(loop(L.BARS, k)) : "empty"); b.children[2].style.width = on ? `${100 * loop(L.AT, k)}%` : "0"; b.ariaLabel = `Loop ${k + 1}${any ? (making === "way" ? " makes way" : ", empty it") : ", empty"}`; });
+}
 ABOUT.forEach((k) => { const b = two("", { onclick: () => { choose = choose === k ? null : k; chooser(); write(); } }); about.push(b); $("about").append(b); });
 /* ERASE: held, for as long as it is held; tapped, until it is tapped again */
 hand($("erase"), { down: (f) => { f.was = st[S.ERASE]; if (st[S.REC]) call("pg_set", HS.REC, 0); done(); send(["mark"], ["pg_set", HS.ERASE, 1]); say("Hold a dial or a key: what goes by in it is wiped"); }, up: (f) => { if (f.was || performance.now() - f.t > 350) call("pg_set", HS.ERASE, 0); } });
@@ -126,8 +145,8 @@ function chooser() {
   const line = el("div"), p = el("p"), choice = (list, is, set, words) => { for (const [v, t] of list) { const b = el("button", t, { className: "key", onclick: () => set(v) }); b.sync = () => pressed(b, is() === v); line.append(b); } p.sync = () => put(p, words()); };
   if (choose === "bars") choice([1, 2, 3, 4, 5, 6, 7, 8, 12, 16].map((n) => [n, String(n)]), () => loop(L.BARS), (n) => change("pg_bars", n), () => "Longer: what is there goes on into the new bars. Shorter: the rest is kept for later.");
   if (choose === "speed") {
-    choice(SPEED.map((t, k) => [k, t]), () => loop(L.SPEED), (k) => change("pg_set", every ? HS.SPEEDS : HS.SPEED, k), () => every ? `All 8 loops at ${SPEED[loop(L.SPEED)]}. Tap All 8 again to change loop ${cur() + 1} alone.` : `Its ${barsOf(loop(L.BARS))} take ${barsOf(realBars())} to go round. Held keys stay as short as you played them.`);
-    const b = el("button", "All 8", { className: "key", onclick: () => { every = !every; if (every) change("pg_set", HS.SPEEDS, loop(L.SPEED)); write(); } }); b.sync = () => pressed(b, every); line.append(b);
+    choice(SPEED.map((t, k) => [k, t]), () => loop(L.SPEED), (k) => change("pg_set", every ? HS.SPEEDS : HS.SPEED, k), () => every ? `All loops at ${SPEED[loop(L.SPEED)]}. Tap All again to change loop ${cur() + 1} alone.` : `Its ${barsOf(loop(L.BARS))} take ${barsOf(realBars())} to go round. Held keys stay as short as you played them.`);
+    const b = el("button", "All", { className: "key", onclick: () => { every = !every; if (every) change("pg_set", HS.SPEEDS, loop(L.SPEED)); write(); } }); b.sync = () => pressed(b, every); line.append(b);
   }
   if (choose === "kind") {
     choice([[NEXT, "Next"], [UNDER, "Under"], [ONCE, "Once"]], () => loop(L.KIND), (k) => change("pg_set", HS.KIND, k), () => SAYS[loop(L.KIND)]() + (loop(L.KIND) === ONCE && loop(L.OFTEN) ? ` And by itself every ${loop(L.OFTEN)} turns.` : ""));
@@ -285,12 +304,15 @@ function draw() {
 
 /* ---- what has changed, in words */
 const meet = () => {                                         // two lengths at once: when they begin together again
-  const on = [0, 1, 2, 3, 4, 5, 6, 7].filter((i) => loop(L.ANY, i) && loop(L.SOUNDS, i) && loop(L.KIND, i) !== ONCE), g = (a, b) => (b ? g(b, a % b) : a), len = on.map((i) => loop(L.LONG, i));
+  const on = ALL.filter((i) => loop(L.ANY, i) && loop(L.SOUNDS, i) && loop(L.KIND, i) !== ONCE), g = (a, b) => (b ? g(b, a % b) : a), len = on.map((i) => loop(L.LONG, i));
   return on.length > 1 && new Set(len).size > 1 ? `Loops ${on.map((i) => i + 1).join(" and ")} meet every ${barsOf(len.reduce((a, b) => a * b / g(a, b)) / PT)}` : "";
 };
 function write() {
   if (!st) return;
   const i = cur();
+  roomNow();
+  const more_ = i >= ROW || ALL.some((k) => k >= ROW && loop(L.ANY, k)) || free().every((k) => k >= ROW) || st[S.QUEUE] >= ROW;
+  for (const n of strips) if (n.classList.contains("both") !== more_) { n.classList.toggle("both", more_); [...n.children].forEach((b, k) => { b.hidden = k >= ROW && !more_; }); measure(); grew(); }
   for (const n of strips) if (n.offsetParent) [...n.children].forEach((b, k) => {
     const any = loop(L.ANY, k), on = any && loop(L.SOUNDS, k) || (st[S.REC] && k === i), kind = loop(L.KIND, k);
     b.className = [!any && "none", on && "on", k === i && "cur", (st[S.QUEUE] === k || loop(L.FIRE, k)) && "soon", k === i && st[S.REC] && "rec", k === i && waiting() && "soon"].filter(Boolean).join(" ");
@@ -299,7 +321,7 @@ function write() {
   });
   for (const b of recs) { pressed(b, st[S.REC]); put(b, waiting() ? (waiting() > 4 ? "Waits" : `● in ${waiting()}`) : "\u25cf Rec"); b.classList.toggle("waits", !!waiting()); }
   if (line.offsetParent) {
-    const near = strips.some((n) => n.offsetParent), by = all(); recs[0].hidden = which.hidden = by; both.hidden = !by; line.classList.toggle("by", by);          // (the eight are right over it: they say how far round it is)
+    const near = strips.some((n) => n.offsetParent), by = all(); recs[0].hidden = which.hidden = by; both.hidden = !by; line.classList.toggle("by", by);          // (the numbers are right over it: they say how far round it is)
     put(which.children[0], near ? "Open" : `Loop ${i + 1}  \u203a`); put(which.children[1], near ? `Loop ${i + 1}  \u203a` : barsOf(loop(L.BARS))); line.classList.toggle("on", !!st[S.REC]); which.children[2].style.width = !near && (loop(L.SOUNDS) || st[S.REC]) ? `${100 * loop(L.AT)}%` : "0";
     if (by) {
       const h = held() ? showing() : -1, k = h >= 0 ? (isCaught(h) && (lastHeld = h), h) : kin();
@@ -308,9 +330,11 @@ function write() {
     }
   }
   if (grab.offsetParent) {
-    put(grab.children[0], !all() ? "Catch hands" : "Catch the last"); put(grab.children[1], all() ? barsOf(grabBars) : `last ${barsOf(grabBars)}`); less.classList.toggle("off", grabBars === 1); more.classList.toggle("off", grabBars === 16); grab.classList.toggle("off", all() ? !st[S.SEEN] : !st[S.LOG]);
+    put(grab.children[0], !all() ? "Catch hands" : "Catch the last"); put(grab.children[1], all() ? barsOf(grabBars) : `last ${barsOf(grabBars)}`); less.classList.toggle("off", grabBars === 1); more.classList.toggle("off", grabBars === 16); grab.classList.toggle("off", !st[S.ASIDE] && (all() ? !st[S.SEEN] : !st[S.LOG]));
+    const no = st[S.ASIDE] ? ["Kept safe", "Pick a loop  \u203a"] : always && stuck() ? ["Full", "Make room  \u203a"] : !free().length || tight() ? [tight() ? "Nearly full" : `All ${LOOPS} used`, grab.children[1].textContent] : null; grab.classList.toggle("ask", !!no);   // (before it is pressed: it will ask which loop makes way)
+    if (no) no.forEach((t, k) => put(grab.children[k], t));
   }
-  if (st[S.FULL]) say("It is full: delete a row or empty a loop");
+  if (line.offsetParent) { which.classList.toggle("ask", stuck()); if (stuck()) { put(which.children[0], "Full"); put(which.children[1], "Make room  \u203a"); } }
   if (!open && !always) return;
   [[`Loop ${i + 1}`, barsOf(loop(L.BARS))], ["Speed", SPEED[loop(L.SPEED)]], ["How much", muchIs(loop(L.PULL), loop(L.CHANCE))], ["Its turn", ["Next", "Under", "Once"][loop(L.KIND)]], ["All loops", ["Stay", "In order", "Wander"][st[S.CHAIN]]], ["Mutate", `${loop(L.MUTATE)}%`]].forEach((t, k) => { put(about[k].children[0], t[0]); put(about[k].children[1], t[1]); pressed(about[k], choose === ABOUT[k]); });
   pressed($("erase"), st[S.ERASE]); pressed($("find"), finding); $("lundo").classList.toggle("off", !steps); $("last").classList.toggle("off", !loop(L.ANY) || !loop(L.ROUND));
@@ -323,14 +347,17 @@ function write() {
 }
 function took(d) {                                          // from the worklet
   if (d.undone !== undefined) { done(d.undone); say(d.undone ? "Back one step" : "Nothing left to take back"); return; }
+  if (d.did && d.got < 0 && d.waits && ["pg_grab", "pg_catch", "pg_aside"].includes(d.did)) { st[S.ASIDE] = d.waits; if (open) view(false); make("way"); if (d.did === "pg_aside") say("There is no room for it there. Try a longer one"); return; }   // (kept safe, and the page asks which loop makes way)
   if (d.did === "pg_home" || (d.did === "pg_here" && d.got >= 0)) return;   // (the page said it)
   if (d.did) {
-    if (d.got < 0) say({ pg_grab: "Nothing in your hands' last bars, or no empty loop", pg_catch: st[S.SEEN] ? "No empty loop to put it in" : "Nothing has played yet", pg_last: "It hasn't been round once yet", pg_lift: "Nothing moves in it, or no empty loop to put it in", pg_copy: "No empty loop to put it in", pg_here: "It is full: delete a row or empty a loop" }[d.did]);
-    else say({ pg_catch: `Caught in loop ${d.got + 1}. UNDO takes it back`, pg_grab: `Caught: it goes round in loop ${d.got + 1}`, pg_last: `That round is loop ${d.got + 1} now, as it was played`, pg_lift: `Lifted into loop ${d.got + 1}. Tap ${d.got + 1}: it comes once`, pg_copy: `A copy is in loop ${d.got + 1}` }[d.did]);
+    if (d.got < 0) say({ pg_grab: "Nothing in your hands' last bars", pg_catch: "Nothing has played yet", pg_aside: "It is gone", pg_last: free().length ? "It hasn't been round once yet" : `All ${LOOPS} loops are used. Clear one first`, pg_lift: free().length ? "Nothing moves in it" : `All ${LOOPS} loops are used. Clear one first`, pg_copy: free().length ? "No room for a copy. Clear a loop first" : `All ${LOOPS} loops are used. Clear one first`, pg_here: "No room for it. Clear a loop first" }[d.did]);
+    else say({ pg_catch: `Caught in loop ${d.got + 1}. UNDO takes it back`, pg_aside: `Caught: it is loop ${d.got + 1} now. Undo brings the old one back`, pg_grab: `Caught: it goes round in loop ${d.got + 1}`, pg_last: `That round is loop ${d.got + 1} now, as it was played`, pg_lift: `Lifted into loop ${d.got + 1}. Tap ${d.got + 1}: it comes once`, pg_copy: `A copy is in loop ${d.got + 1}` }[d.did]);
     return;
   }
   if (!d.lp) return;
   const was = st; st = d.lp; steps = d.steps;
+  if (was && st[S.FULL] && !was[S.FULL] && st[S.REC]) say("No room for this. Tap Full to make some");   // (once, as it happens: the button goes on saying so)
+  if (was && was[S.FULL] && !st[S.FULL] && was[S.REC]) hush();
   if (d.rows) { const n = signs.length; rows = d.rows; signs = d.signs; holes = d.holes; rowsNow(); if (signs.length > n && st[S.REC]) say(`${soft(signs.reduce((a, b) => (sawSigns.has(b.id) ? a : b)).name)} is in loop ${cur() + 1} from ${waiting() ? "its start" : "here"}`); sawSigns = new Set(signs.map((q) => q.id)); }
   if (was && (was[S.CUR] !== st[S.CUR] || was[S.NAME] >> 2 !== st[S.NAME] >> 2)) { trail.clear(); if (was[S.NAME] >> 2 !== st[S.NAME] >> 2) wide = -1; }
   const at = loop(L.AT);
@@ -338,11 +365,11 @@ function took(d) {                                          // from the worklet
 }
 window.addEventListener("resize", () => { measure(); requestAnimationFrame(measure); });
 return {
-  took, write, draw, view, touch, key, found, strip, line, catches: [grab, less, more],
+  took, write, draw, view, touch, key, found, strip, line, room, catches: [grab, less, more],
   foundSign: () => { finding = false; if (signs.length) view(true); else { say(`Loop ${cur() + 1} has no presets`); write(); } },   // (FIND, and then the presets' own buttons)
-  get open() { return open; }, get finding() { return finding; }, get steps() { return steps; }, get ready() { return !!st; }, get rec() { return st[S.REC]; }, get beats() { return waiting(); }, get erase() { return st[S.ERASE]; }, get led() { return st ? st[S.LED] : 0; }, get waits() { return st[S.WAIT]; }, get holds() { return !!st && held(); }, get aCatch() { return !!st && (held() || (st[S.MAIN] >= 0 && isCaught(st[S.MAIN])) || [0, 1, 2, 3, 4, 5, 6, 7].every((i) => !loop(L.ANY, i) || isCaught(i))); },
+  get open() { return open; }, get finding() { return finding; }, get steps() { return steps; }, get ready() { return !!st; }, get rec() { return st[S.REC]; }, get beats() { return waiting(); }, get erase() { return st[S.ERASE]; }, get led() { return st ? st[S.LED] : 0; }, get waits() { return st[S.WAIT]; }, get holds() { return !!st && held(); }, get aCatch() { return !!st && (held() || (st[S.MAIN] >= 0 && isCaught(st[S.MAIN])) || ALL.every((i) => !loop(L.ANY, i) || isCaught(i))); },
   get cur() { return cur(); }, get held() { return st[S.HELD]; }, get mine() { return st[S.BY]; },
-  any: anyLoop, sounds: () => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => loop(L.ANY, i) && loop(L.SOUNDS, i)),
+  any: anyLoop, sounds: () => ALL.some((i) => loop(L.ANY, i) && loop(L.SOUNDS, i)),
   home, here, preset: (k) => (st ? st[S.HOME + k] : 0), away: (p) => !!st && four(p).some((k) => moved(k) || Math.abs(st[S.SET + k] - st[S.HOME + k]) > 3), moves: (p) => !!st && (!!st[S.REC] || four(p).some(moved)),
   spots: (o) => spots({ el, home, name: (k) => soft(kit.big(k)), ...o }), off: (k) => (st ? st[S.OFF + k] : 0), fieldOff: (f) => (st ? st[FIELD + DIAL * f + 4] : 0), has: (l, f) => rows.some((r) => r.lane === l && (f === undefined || r.now === f)),
   recOff: () => { if (st[S.REC]) rec(); else eraseOff(); }, wait: (on) => call("pg_set", HS.WAIT, on ? 1 : 0), undo: () => call("undo"),

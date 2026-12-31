@@ -163,13 +163,15 @@ typedef struct {                         /* all of it at one moment, to come bac
 
 /* the looper (hands.h). TN_ROOMY: as much of it as a phone's page has room for; the FM-1 takes the rest */
 #ifdef TN_ROOMY
-#define HD_LAYERS 144                    /* (a caught loop can have thirty) */
-#define HD_PAGES 1024                    /* bars of dials, for all of them: 32 KB */
+#define HD_LOOPS 16                      /* the first eight, and as many again for when those are all in use (hd_free) */
+#define HD_LAYERS 240                    /* (a caught loop can have thirty; a press has its layer + 1 in a byte) */
+#define HD_PAGES 2048                    /* bars of dials, for all of them: 64 KB */
 #define HD_TAPS 192                      /* presses of the held keys, for all of them */
 #define HD_LOG 1024
 #define HD_OUTS 96                       /* dials the loops move at once */
-#define HD_SIGNS 256                     /* presets put in, for all of them; a caught loop (catch.h) has some thirty */
+#define HD_SIGNS 512                     /* presets put in, for all of them; a caught loop (catch.h) has some thirty */
 #else
+#define HD_LOOPS 8
 #define HD_LAYERS 40
 #define HD_PAGES 192
 #define HD_TAPS 96
@@ -177,7 +179,6 @@ typedef struct {                         /* all of it at one moment, to come bac
 #define HD_SIGNS 40
 #define HD_OUTS 40
 #endif
-#define HD_LOOPS 8
 #define HD_BARS 16
 #define HD_PT 32                         /* points a bar */
 #define HD_HANDS 6
@@ -193,7 +194,7 @@ enum { HC_STAY, HC_ORDER, HC_WANDER };
 enum { HL_NEXT, HL_UNDER, HL_ONCE };     /* a loop is the one that goes round; or goes on under whichever that is; or comes once and leaves */
 enum { HE_AMOUNT, HE_SHIFT, HE_SMOOTH, HE_LOCK, HE_REST };
 enum { HO_PICK, HO_FIRE, HO_BARS, HO_WIPE, HO_KEEP, HO_GRAB, HO_LIFT, HO_BACK, HO_REST, HO_SIGN, HO_HOLE, HO_HOME, HO_CATCH, HO_LET };   /* what O_LOOP asks */
-enum { HS_SPEED, HS_MUTATE, HS_REC, HS_CHAIN, HS_ROUNDS, HS_WAIT, HS_ERASE, HS_KIND, HS_OFTEN, HS_REST, HS_PIN, HS_SPEEDS, HS_SLIDE, HS_PULL, HS_CHANCE, HS_ROLL, HS_OLD };   /* SPEEDS: all eight */
+enum { HS_SPEED, HS_MUTATE, HS_REC, HS_CHAIN, HS_ROUNDS, HS_WAIT, HS_ERASE, HS_KIND, HS_OFTEN, HS_REST, HS_PIN, HS_SPEEDS, HS_SLIDE, HS_PULL, HS_CHANCE, HS_ROLL, HS_OLD };   /* SPEEDS: all of them */
 enum { SG_VOICE, SG_ENV, SG_LFO, SG_PHRASE, SG_MIX,   /* the four parts of a sound that have presets; and the rest of it, with whether it plays at all: only a caught loop has that (catch.h) */
 #ifdef TN_ROOMY
        SG_N };
@@ -211,6 +212,7 @@ typedef struct {
 } hd_layer;
 typedef struct { uint8_t layer, v, speed, spare; int16_t a, n; } hd_tap;   /* a press: its layer + 1 (0: none), which of the two keys; from point a of the band's time, n of them, when the loop went at this speed */
 typedef struct { uint8_t bars, speed, mutate, kind, often, rest; } hd_loop;   /* speed: 0 1/4, 1 1/2, 2 1, 3 2; mutate: 0..100; often: a ONCE comes by itself every so many turns, 0: only when asked */
+enum { HA_NONE, HA_HEARD, HA_HANDS };  /* what waits for a loop: what was heard (CATCH), or what the hands did (CATCH HANDS) */
 enum { HR_BAR, HR_BEAT, HR_LOOP };      /* how much of a loop CHANCE asks about at a time */
 typedef struct { uint8_t less, miss, roll, spare; uint16_t hole[HD_BARS]; } hd_nudge;   /* how a loop leaves room for the preset. All of it 0: it plays whole. less: 100 - AMOUNT; miss: 100 - CHANCE; roll: HR_; hole: the 16ths of each bar in which the preset plays, a bit each */
 #ifdef K_STEPS
@@ -290,13 +292,21 @@ typedef struct {
     int8_t what, answer;                 /* to which of HO_: -1 it could not */
 #ifdef TN_ROOMY
     /* what was heard, to catch it after it was: a frame a point (catch.h) */
-    uint8_t catches;                     /* bits, a loop each: it is a catch (hd_away_by) */
+    uint16_t catches;                    /* bits, a loop each: it is a catch (hd_away_by) */
 #ifdef TN_ROOMY
     float gone[HD_LOOPS];                /* how much of a catch's sounds is left out now, by the steps skipped by hand alone */
 #endif
     uint8_t led, outs, forced, was_out;  /* bits, a sound each: a caught loop has it; that has it out just now; a hand had it back all the same; as it was a moment ago */
     uint32_t seen, newest;               /* how many points in a row, the last of them: newest */
-    struct { tn_sound s[KL_N]; float big[4]; uint8_t in, held; uint32_t read; } frame[HD_BARS * HD_PT];
+    struct hd_frame { tn_sound s[KL_N]; float big[4]; uint8_t in, held; uint32_t read; } frame[HD_BARS * HD_PT];
+    struct {                             /* a catch there was no loop for: what it was to be made of, safe until one is chosen for it (hd_aside_in) */
+        uint8_t kind, bars, scene, to;   /* HA_; scene: whose loops it may be among; to: the loop it goes into, + 1, while it does */
+        uint32_t seen, newest, log_n, now;
+        struct hd_frame frame[HD_BARS * HD_PT];
+        hd_was log[HD_LOG];
+        hd_set s;                        /* and the loops as they were, if it doesn't fit after all */
+        uint8_t used[HD_PAGES];
+    } aside;
 #endif
 } hd_state;
 
@@ -415,6 +425,12 @@ void hd_keep(sk_core *c);
 int hd_last(sk_core *c);
 int hd_grab(sk_core *c, int bars);
 int hd_catch(sk_core *c, int bars);      /* the last bars as they were heard, whoever did it, into a loop. -1: no room, or nothing was heard yet */
+#ifdef TN_ROOMY
+int hd_aside_in(sk_core *c, int l);      /* a catch there was no loop for goes into this one now: what was in it makes way. -1 for l: into an empty one. Gives which; -1: it has no room even so, and all is as it was */
+void hd_aside_off(sk_core *c);           /* or it isn't wanted after all */
+void hd_empty(sk_core *c, int l);        /* a loop, whichever is open: nothing in it any more */
+int hd_tight(const sk_core *c);          /* there is less room left than a big catch takes */
+#endif
 void hd_let_go(sk_core *c);              /* a caught loop waits, and what moves by itself goes on */
 int hd_caught(const sk_core *c, int l);  /* is that loop a catch */
 void hd_heard(const sk_core *c, int lane, tn_sound *own);   /* a sound with what loops and hands do to it */
