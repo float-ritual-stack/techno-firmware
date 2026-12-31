@@ -175,14 +175,14 @@ int main(void)
       for (i = 0; i < 5; i++) {
         sprintf(s, "take %d:", HAS[i].take);
         go(HAS[i].take, HAS[i].lane); d = c.hand.s[HAS[i].lane].line;
-        n = tn_line_came(&c, HAS[i].lane, &was) && same_line(&was, &d);
+        n = tn_line_came(&c, &c.hand.s[HAS[i].lane], HAS[i].lane, &was) && same_line(&was, &d);
         for (lane = 0; lane < 3; lane++) tn_do(&c, O_ROW, lane, -1);
         n += same_line(&c.hand.s[HAS[i].lane].line, &none);
         for (lane = 0; lane < 3; lane++) tn_do(&c, O_ROW, lane, -2);
         n += same_line(&c.hand.s[HAS[i].lane].line, &d);
         printf("  %s %s emptied, and put back\n", n == 3 ? "ok" : "FAIL", s); bad += n != 3;
         hd_set_to(&c, HS_PLAIN, 1); tn_do(&c, O_TAKE, 0, 1); tn_do(&c, O_TAKE, HAS[i].take, 1);
-        plain += same_line(&c.hand.s[HAS[i].lane].line, &none) && !tn_line_came(&c, HAS[i].lane, &was);
+        plain += same_line(&c.hand.s[HAS[i].lane].line, &none) && !tn_line_came(&c, &c.hand.s[HAS[i].lane], HAS[i].lane, &was);
       }
       check(plain == 5, "a session from before they had any plays them plain");
       go(7, KL_LOW); tn_do(&c, O_PHRASE, 1, 0); tn_do(&c, O_PHRASE, -1, 0);
@@ -190,7 +190,7 @@ int main(void)
       go(3, KL_LOW); tn_do(&c, O_HIT, 2, 30); tn_do(&c, O_ROW, ROW_HIT, -2);
       check(same_line(&c.hand.s[KL_LOW].line, &none), "where the preset has nothing drawn, putting it back empties the row");
       go(0, KL_LOW); { sk_core b; b = c; tn_do(&b, O_TAKE, 7, 1); tn_copy(&c.hand.s[KL_LOW], &b.hand.s[KL_LOW], sizeof c.hand.s[0]); }
-      borrowed = tn_line_came(&c, KL_LOW, &was) && same_line(&was, &c.hand.s[KL_LOW].line);
+      borrowed = tn_line_came(&c, &c.hand.s[KL_LOW], KL_LOW, &was) && same_line(&was, &c.hand.s[KL_LOW].line);
       check(borrowed, "a sound GENERATIVE brought in from such a take is still known as its preset"); }
     /* loops kept before any take had a row: they go on over the plain take */
     { static const k_line none; static hd_set k; k_line was; int in, again, other, empty;
@@ -199,7 +199,7 @@ int main(void)
       check(n && !same_line(&c.hand.s[KL_LOW].line, &none), "a loop over a take with a row, made now: the row is there");
       k = *hd_kept(&c); go(7, KL_LOW); c.hands.s = k; hd_back(&c, 0); n = !same_line(&c.hand.s[KL_LOW].line, &none);
       check(n, "opened again: still there");
-      k.rows = 0; go(7, KL_LOW); c.hands.s = k; hd_back(&c, 0); in = same_line(&c.hand.s[KL_LOW].line, &none) && !tn_line_came(&c, KL_LOW, &was);
+      k.rows = 0; go(7, KL_LOW); c.hands.s = k; hd_back(&c, 0); in = same_line(&c.hand.s[KL_LOW].line, &none) && !tn_line_came(&c, &c.hand.s[KL_LOW], KL_LOW, &was);
       tn_do(&c, O_TAKE, 4, 1); tn_do(&c, O_TAKE, 7, 1); again = same_line(&c.hand.s[KL_LOW].line, &none);
       tn_do(&c, O_TAKE, 11, 1); other = !same_line(&c.hand.s[KL_DUST].line, &none);
       check(in && again && other, "the same loops from before: plain, also when the take is picked again, and other scenes have theirs");

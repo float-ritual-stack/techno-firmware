@@ -2082,7 +2082,7 @@ int hd_back(sk_core *c, int all)         /* what was put in hands.s is what is s
         for (i = 0; b && i < KL_N; i++) {
             static const k_line none;
             k_line was;
-            if (tn_line_came(c, i, &was) && tn_line_same(&was, &c->hand.s[i].line)) c->hand.s[i].line = none;
+            if (tn_line_came(c, &c->hand.s[i], i, &was) && tn_line_same(&was, &c->hand.s[i].line)) c->hand.s[i].line = none;
         }
         h->s.rows = !b;
     }

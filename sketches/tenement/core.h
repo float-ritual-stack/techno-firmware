@@ -536,7 +536,7 @@ void tn_why(const sk_core *c, sk_core *spare, int f, float *is);   /* why it is 
 void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came);
 #ifdef K_STEPS
 void tn_line_held(k_line *d);            /* one that was kept, or shared: within what there is */
-int tn_line_came(const sk_core *c, int l, k_line *d);   /* what the take in hand came with on that sound's steps, while it has the pattern it came with. 0: nothing, and d is empty */
+int tn_line_came(const sk_core *c, const tn_sound *s, int l, k_line *d);   /* what the take in hand came with on that sound's steps, while it has the pattern it came with. 0: nothing, and d is empty */
 #endif
 void tn_copy(void *to, const void *from, uint32_t bytes);
 #define tn_mode(c) (TN_STATE[(c)->state].mode)

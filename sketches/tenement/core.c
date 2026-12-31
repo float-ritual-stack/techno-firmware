@@ -488,7 +488,7 @@ static void rows_in(const sk_core *c, tn_sound *s, int name, int l)   /* and wha
         s->line.slide = q->slide; s->line.pitch_n = q->pitch_n; s->line.hit_n = q->hit_n;
     }
 }
-int tn_line_came(const sk_core *c, int l, k_line *d)
+int tn_line_came(const sk_core *c, const tn_sound *own, int l, k_line *d)
 {
     static const k_line none;
     tn_sound s;
@@ -498,7 +498,7 @@ int tn_line_came(const sk_core *c, int l, k_line *d)
         const int name = k < 0 ? c->hand.name : ROWS[k].name;
         if (k >= 0 && ROWS[k].lane != l) continue;
         one_in(&s, name, l);
-        if (s.phrase != c->hand.s[l].phrase || s.cut != c->hand.s[l].cut) continue;
+        if (s.phrase != own->phrase || s.cut != own->cut) continue;
         rows_in(c, &s, name, l); *d = s.line;
         break;
     }
@@ -1639,11 +1639,11 @@ static void preset_in(const sk_core *c, tn_sound *s, int part, int a)   /* a pre
 }
 
 #ifdef K_STEPS
-static void draw(const sk_core *c, k_line *d, int what, int a, int b)
+static void draw(const sk_core *c, const tn_sound *s, k_line *d, int what, int a, int b)
 {
     if (what == O_ROW && b == -2) {                              /* as the preset had it: most have nothing there */
         k_line was;
-        tn_line_came(c, c->picked, &was);
+        tn_line_came(c, s, c->picked, &was);
         if (a == ROW_GLIDE) d->slide = was.slide;
         if (a == ROW_PITCH) { tn_copy(d->pitch, was.pitch, sizeof d->pitch); d->pitch_n = was.pitch_n; }
         if (a == ROW_HIT) { tn_copy(d->hit, was.hit, sizeof d->hit); d->hit_n = was.hit_n; }
@@ -1784,7 +1784,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
 #ifdef K_STEPS
     case O_PITCH: case O_HIT: case O_GLIDE: case O_ROW:
         enter(c, EV_TURN);
-        draw(c, &s->line, what, a, b);
+        draw(c, s, &s->line, what, a, b);
         break;
 #endif
     case O_NOTE:
