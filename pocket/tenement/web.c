@@ -124,7 +124,7 @@ static const char *text_of(int kind, int a, int b)
     case 11: s = a > P_BIG4 ? "" : b ? big(a)->hi : big(a)->lo; break;
     case 18: { const tn_big *q = &TN_BIG[within(a >> 2, 0, TN_SCENES - 1)][a & 3]; s = b == 0 ? q->name : b == 1 ? q->lo : b == 2 ? q->hi : q->say; break; }   /* (a: scene * 4 + dial) */
     case 19: s = b ? board_says(t, a) : board_name(a); break;   /* a row of the station's board */
-    case 12: s = label(D_FIELD + a); break;
+    case 12: s = a == F_LOOP ? "LENGTH" : label(D_FIELD + a); break;   /* (the FM-1's LOOP: here a loop is what a hand records) */
     case 13: put_value(t, D_FIELD + a, dial(D_FIELD + a)); break;
     case 14: s = says(D_FIELD + a); break;
     case 15: s = preset_name(t, SECTION[a]); break;
@@ -175,6 +175,26 @@ static uint32_t steps_of(const tn_sound *s)
     return bits;
 }
 
+/* and how it is read: how many of them come round, and which one plays now (-1: none). LENGTH, START and what loops do to them are in it, a name goes
+ * a letter at a time, and one that is announced has none till it is said again */
+static int read_of(const tn_sound *s, float *here)
+{
+    const k_lane *n = &core.b.lane[core.picked];
+    const k_phrase *q = &K_PHRASE[s->phrase];
+    const uint32_t now = core.b.step - 1u + core.b.ahead;
+    k_lane as = *n;
+    tn_sound own;
+    k_read_t r;
+    hd_heard(&core, core.picked, &own);
+    if (n->cut < 0 || n->phrase != s->phrase)   /* (not in, or on its way from another pattern: where it would be) */
+        as.every = as.stuck = 0u;
+    as.phrase = s->phrase;
+    as.how.turn = own.turn;
+    as.how.loop = own.loop;
+    *here = core.stopped || !core.b.step || !k_lane_read(&as, core.picked, now, &r) || r.at > 31 ? -1.0f : (float)r.at;
+    return own.loop > 0 && own.loop < 33 ? own.loop : core.picked == KL_LOW && k_is_name(q) ? 16 : k_length(q);
+}
+
 PH_EXPORT int ph_state_n(void) { return PH_N; }
 PH_EXPORT const float *ph_state(void)
 {
@@ -199,7 +219,7 @@ PH_EXPORT const float *ph_state(void)
     s[14] = (float)(bits & 0xFFFFu);
     s[15] = (float)(bits >> 16);
     s[16] = (float)out_bad;
-    s[17] = (float)k_length(&K_PHRASE[m->phrase]);
+    s[17] = (float)read_of(m, &s[12]);
     for (i = 0; i < 4; i++) {
         s[18 + i] = core.dial[i];
         s[26 + i] = core.p[P_LEAN + i];
