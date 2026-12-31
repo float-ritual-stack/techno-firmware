@@ -81,8 +81,14 @@ int main(void)
         OK(!b.d[l].down && tn_heard(&b, l)->cut == other, "a hand's own preset is as it is written");
         tn_do(&b, O_UNDO, 0, 0); OK(tn_heard(&b, l)->cut == cut ? b.d[l].down == down : !b.d[l].has, "a step back: %d, %d", b.d[l].down, b.d[l].has);
         b = a; tn_do(&b, O_CALM, 0, 0); OK(!b.d[l].down, "nor has the preset any");
-        b = a; bars(&b, 5); if (tn_heard(&b, l)->cut == cut && tn_plays(&b, l)) { loop = hd_catch(&b, 2); bars(&b, 2);
-            OK(loop >= 0 && b.hands.led >> l & 1 && tn_heard(&b, l)->level < level - 6, "a catch has it as it was heard: %d of %d", tn_heard(&b, l)->level, level); } } }
+        /* (a catch also writes down how far in front the sound was, up to 4 dB: so against the same catch of the same sound not held down) */
+        { int got[2] = { 0, 0 }, led = 0;
+          for (j = 0; j < 2; j++) { b = a; memcpy(mb, ma, sizeof mb); if (j) b.d[l].down = 0; bars(&b, 5);
+              if (tn_heard(&b, l)->cut == cut && tn_plays(&b, l)) { loop = hd_catch(&b, 2); bars(&b, 2); led += loop >= 0 && b.hands.led >> l & 1; got[j] = tn_heard(&b, l)->level; }
+              memcpy(ma, mb, sizeof ma); }
+          if (got[0] && got[1]) { const double less = 40.0 * log10((double)got[1] / got[0]);
+              OK(led == 2 && less > 0.5 * down - 0.7 && less < 0.5 * down + 0.7, "a catch has it as it was heard: %d, and %d not held down: %.1f dB for %.1f", got[0], got[1], less, 0.5 * down); }
+          else OK(0, "it went before it could be caught"); } } }
 
     /* ---- a hand over a catch */
     start(&a, ma, 0); for (l = 1; l < KL_N; l++) if (!tn_plays(&a, l)) tn_do(&a, O_MUTE, l, 0);

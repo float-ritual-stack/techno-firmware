@@ -37,7 +37,7 @@ static const uint8_t OPENS[TN_SCENES][TN_TAKES] = {
     { OL | OD, OL | OV, OL | OA, OL | OM },          /* WOE */
     { OD | OV, OV | OA, OA, OL | OD },               /* NOCTURNAL */
     { OD | OV, OD | OM, OD, OL | OV },               /* BASEMENT */
-    { OL | OD, OL | OM, OL | OA, OL | OV },          /* DEPARTURES: always on its low, with one train, a dark one or a soft one */
+    { OL | OD, OL | OM, OL | OA, OL | OD | OM },     /* DEPARTURES: always on its low, with one train; the last is a whoop and its crack */
 };
 
 /* SINE WALL is the toy's own way to have less: its sounds are all there, and each is gone and then all there on a long round of its own (an LFO
@@ -56,12 +56,14 @@ static const tn_flood FLOOD[] = {
     { 7, KL_METAL, 26, 100, 4, 0, 0, 0 }, { 7, KL_AIR, 34, 100, 8, 0, 0, 0 },
 };
 
-/* DEPARTURES: how near each train is, how late, and whether it is stuck, as the take has them (web/departures is where it is from) */
-static const uint8_t TRAIN[TN_TAKES][KL_N][3] = {
+/* DEPARTURES: how near each train is, how late, whether it is stuck, and how much less of it goes out into the hall, %, as the take has them
+ * (web/departures is where it is from). LAST TRAIN's METAL is the crack to its DUST's whoop: as late as that, right here, and dry. lf1m, 2026-12-31,
+ * of the whoop by itself: "its like all 'whiiiii' of a whip, but no crack to make it actually connect" */
+static const uint8_t TRAIN[TN_TAKES][KL_N][4] = {
     { { 100, 0, 0 }, { 94, 0, 0 }, { 92, 6, 0 }, { 84, 12, 0 }, { 78, 0, 0 }, { 76, 0, 0 } },
     { { 100, 0, 0 }, { 96, 26, 0 }, { 74, 58, 0 }, { 70, 76, 0 }, { 84, 42, 0 }, { 78, 60, 0 } },
     { { 100, 0, 0 }, { 92, 0, 0 }, { 76, 20, 0 }, { 90, 34, 0 }, { 68, 50, 0 }, { 70, 0, 0 } },
-    { { 100, 0, 0 }, { 94, 0, 0 }, { 88, 18, 0 }, { 66, 18, 0 }, { 58, 66, 0 }, { 78, 0, 0 } },
+    { { 100, 0, 0 }, { 94, 0, 0 }, { 88, 18, 0 }, { 66, 18, 0 }, { 100, 18, 0, 80 }, { 78, 0, 0 } },
 };
 
 static const tn_room ROOM[TN_SCENES] = {
@@ -214,10 +216,10 @@ static const tn_room ROOM[TN_SCENES] = {
             { "SIMMER", "FOUR", 73, 0, 0, 0, 0, 0 }, { "TRACK BED", "PIPE ORGAN", 98, 0, W_TIDE, TO_LEVEL, 0, 0 },
             { "WET FLOOR", "AFTERS", 56, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "UNDERPASS", 80, 0, 0, TO_LEVEL, -20, 0 },
             { "RAILS", "KEBAB", 58, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "UNDER THE HALL", "DEAD AIR", 74, 0, 0, TO_LEVEL, 0, 0 } } },
-        { "LAST TRAIN", 0, 10, 48, 62, 66, 16, {
+        { "LAST TRAIN", 0, 10, 48, 62, 84, 16, {
             { "SIMMER", "HALF TIME", 73, 0, 0, 0, 0, 0 }, { "TRACK BED", "BOILER ROOM", 100, 0, W_TIDE, TO_LEVEL, 0, 0 },
             { "LONG DROP", "HARDLY", 60, 0, 0, TO_LEVEL, 0, 0 }, { "STATION BELL", "LOW BLOW", 86, 0, 0, TO_LEVEL, 0, 0 },
-            { "RAILS", "PIPE ORGAN", 54, 0, 0, TO_LEVEL, 0, 0 }, { "UNDER THE HALL", "THE LONG WAY", 80, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
+            { "LOCKER", "BACK OF IT", 84, E_PLUCK, 0, TO_LEVEL, 60, 0 }, { "UNDER THE HALL", "THE LONG WAY", 80, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
 };
 #ifdef K_STEPS
 /* What a few takes have drawn on the steps of one sound (k_line; on a phone only, the FM-1 has no room for it and plays them as they are written above).
