@@ -37,7 +37,7 @@ static const uint8_t OPENS[TN_SCENES][TN_TAKES] = {
     { OL | OD, OL | OV, OL | OA, OL | OM },          /* WOE */
     { OD | OV, OV | OA, OA, OL | OD },               /* NOCTURNAL */
     { OD | OV, OD | OM, OD, OL | OV },               /* BASEMENT */
-    { OL | OD, OL | OM, OL | OV, OV | OA },          /* DEPARTURES: its low goes round with the bar, and SIMMER steps back for it */
+    { OL | OD, OL | OM, OL | OA, OL | OV },          /* DEPARTURES: always on its low, with one train, a dark one or a soft one */
 };
 
 /* SINE WALL is the toy's own way to have less: its sounds are all there, and each is gone and then all there on a long round of its own (an LFO
@@ -202,24 +202,22 @@ static const tn_room ROOM[TN_SCENES] = {
             { "STEAM", "OFF BEATS", 64, 0, W_BREATH, TO_LEVEL, 0, 20 }, { "FAR SONG", "CALLING", 52, 0, 0, 0, 0, 0 },
             { "BIG DUCT", "KNOCK 14", 30, 0, 0, 0, 0, 0 }, { "WHITE WALL", "HALF A BAR", 84, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
     { 118, {
-        /* (PUDDLES an octave down and a shade softer than in the other three, and the lid no further up than theirs: it opens on kick, low and
-         * PUDDLES, and there it rang at 1 to 4 kHz. lf1m, 2026-12-29: "the metal sound is a little gratring", "really harsh and brassy") */
-        { "FIRST TRAIN", 0, 13, 26, 40, 78, 14, {
-            { "SIMMER", "FOUR", 72, 0, 0, 0, 0, 0 }, { "TRACK BED", "THE POOL", 96, 0, 0, TO_LEVEL, 0, 0 },
-            { "PUDDLES", "WET CLOTH", 60, 0, 0, TO_LEVEL, -50, 0 }, { "TANNOY", "UNDERPASS", 86, 0, 0, TO_LEVEL, 0, 0 },
-            { "RAILS", "CAR PARK", 60, 0, 0, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "THE SEA", 90, 0, 0, TO_LEVEL, 0, 0 } } },
-        { "SIGNAL FAILURE", 0, 16, 40, 56, 72, 22, {
-            { "SIMMER", "LEAN", 62, 0, 0, 0, 0, 0 }, { "TRACK BED", "BOILER ROOM", 100, 0, W_TIDE, TO_LEVEL, 0, 0 },
-            { "PUDDLES", "NIGHT BUS", 80, 0, 0, TO_LEVEL, -10, 10 }, { "STATION BELL", "QUARRY", 88, 0, 0, TO_LEVEL, 0, 0 },
-            { "RAILS", "LOW BLOW", 62, 0, 0, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "SMOKING AREA", 96, 0, W_TIDE, TO_TONE, 0, 0 } } },
-        { "MIND THE GAP", 0, 13, 38, 60, 78, 18, {
-            { "SIMMER", "FOUR", 63, 0, 0, 0, 0, 0 }, { "TRACK BED", "PIPE ORGAN", 100, 0, W_TIDE, TO_LEVEL, 0, 0 },
-            { "PUDDLES", "AFTERS", 74, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "NOWHERE", 80, 0, 0, TO_LEVEL, 0, 0 },
-            { "RAILS", "KEBAB", 64, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "PLATFORM HUM", "DEAD AIR", 88, 0, 0, TO_LEVEL, 0, 0 } } },
-        { "LAST TRAIN", 0, 10, 58, 66, 66, 20, {
-            { "SIMMER", "HALF TIME", 66, 0, 0, 0, 0, 0 }, { "TRACK BED", "BOILER ROOM", 100, 0, W_TIDE, TO_LEVEL, 0, 0 },
-            { "PUDDLES", "COAT CHECK", 96, 0, 0, TO_LEVEL, 0, 20 }, { "STATION BELL", "DEAD AIR", 96, 0, 0, TO_LEVEL, 0, 10 },
-            { "RAILS", "PIPE ORGAN", 58, 0, 0, TO_LEVEL, 0, 20 }, { "PLATFORM HUM", "THE LONG WAY", 82, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
+        { "FIRST TRAIN", 0, 13, 52, 46, 70, 14, {
+            { "SIMMER", "FOUR", 74, 0, 0, 0, 0, 0 }, { "TRACK BED", "THE POOL", 96, 0, 0, TO_LEVEL, 0, 0 },
+            { "WET FLOOR", "UNDERPASS", 44, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "NOWHERE", 84, 0, 0, TO_LEVEL, -20, 0 },
+            { "RAILS", "CAR PARK", 56, 0, 0, TO_LEVEL, 0, 0 }, { "UNDER THE HALL", "THE SEA", 80, 0, 0, TO_LEVEL, 0, 0 } } },
+        { "SIGNAL FAILURE", 0, 16, 50, 56, 72, 16, {
+            { "SIMMER", "LEAN", 72, 0, 0, 0, 0, 0 }, { "TRACK BED", "BOILER ROOM", 98, 0, W_TIDE, TO_LEVEL, 0, 0 },
+            { "WET FLOOR", "NIGHT BUS", 58, 0, 0, TO_LEVEL, -10, 10 }, { "STATION BELL", "QUARRY", 76, 0, 0, TO_LEVEL, 0, 0 },
+            { "RAILS", "LOW BLOW", 60, 0, 0, TO_LEVEL, 0, 0 }, { "UNDER THE HALL", "SMOKING AREA", 80, 0, W_TIDE, TO_TONE, 0, 0 } } },
+        { "MIND THE GAP", 0, 13, 50, 56, 74, 16, {
+            { "SIMMER", "FOUR", 73, 0, 0, 0, 0, 0 }, { "TRACK BED", "PIPE ORGAN", 98, 0, W_TIDE, TO_LEVEL, 0, 0 },
+            { "WET FLOOR", "AFTERS", 62, 0, 0, TO_LEVEL, 0, 0 }, { "TANNOY", "UNDERPASS", 80, 0, 0, TO_LEVEL, -20, 0 },
+            { "RAILS", "KEBAB", 58, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "UNDER THE HALL", "DEAD AIR", 74, 0, 0, TO_LEVEL, 0, 0 } } },
+        { "LAST TRAIN", 0, 10, 48, 62, 66, 16, {
+            { "SIMMER", "HALF TIME", 73, 0, 0, 0, 0, 0 }, { "TRACK BED", "BOILER ROOM", 100, 0, W_TIDE, TO_LEVEL, 0, 0 },
+            { "WET FLOOR", "COAT CHECK", 80, 0, 0, TO_LEVEL, 0, 20 }, { "STATION BELL", "LOW BLOW", 86, 0, 0, TO_LEVEL, 0, 0 },
+            { "RAILS", "PIPE ORGAN", 54, 0, 0, TO_LEVEL, 0, 0 }, { "UNDER THE HALL", "THE LONG WAY", 80, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
 };
 #ifdef K_STEPS
 /* What a few takes have drawn on the steps of one sound (k_line; on a phone only, the FM-1 has no room for it and plays them as they are written above).
