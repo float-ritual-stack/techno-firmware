@@ -79,13 +79,25 @@ await shot("2-coffee-table");
   }
   check(names.size === 36 && looks.size === 9 && (await S())[8] >> 2 === first, `nine places: ${names.size} dials with names of their own, ${looks.size} pictures`); starts = (await S()).slice(48, 52).map(Math.round); }
 { // the scenes with a picture from lf1m's SVG generator: it moves, each big dial bends it, and its name goes to the other one and back. Two open on it; the others open on their place
-  const look = () => page.evaluate(() => { const c = document.getElementById("c"), t = document.createElement("canvas"); t.width = t.height = 24; const g = t.getContext("2d", { willReadFrequently: true }); g.drawImage(c, 0, 0, c.width, c.height * .55, 0, 0, 24, 24); return Array.from(g.getImageData(0, 0, 24, 24).data); });
+  // (only the picture, above the dials: their lines are on the same canvas, and once made up most of the score. Its own movement is as large as what a dial does,
+  // so each dial is tried on a picture held still, drawn beside the page: there one that does nothing makes 0. On the page itself, all four at once)
+  const high = await page.evaluate(() => document.getElementById("grip").clientHeight), W = 65, H = 24;
+  const look = () => page.evaluate(([high, W, H]) => { const c = document.getElementById("c"), t = document.createElement("canvas"); t.width = W; t.height = H; const g = t.getContext("2d", { willReadFrequently: true }); g.imageSmoothingQuality = "high"; g.drawImage(c, 0, 0, c.width, high * c.height / c.clientHeight, 0, 0, W, H); return Array.from(g.getImageData(0, 0, W, H).data); }, [high, W, H]);
+  const held = (scene, dials) => page.evaluate(async ([scene, dials, high, W, H]) => {
+    const of = document.getElementById("c"), c = document.createElement("canvas"), t = document.createElement("canvas"); c.width = of.clientWidth; c.height = of.clientHeight; t.width = W; t.height = H;
+    const g = c.getContext("2d"), s = t.getContext("2d", { willReadFrequently: true }); s.imageSmoothingQuality = "high";
+    const seen = []; for (const v of dials) {                 // (each from the same start, and two seconds of it: some dials are a speed)
+      const { shaped } = await import(`./shapes.js?held=${Math.random()}`); for (let now = 5000; now <= 7000; now += 50) shaped(g, scene, { v, lit: [.6, .6, .6, .6, .6, .6], step: 3, now, x: 0, y: 0, w: c.width, h: c.height, u: 1, a: [230, 120, 80], clear: high / c.height, fine: 1 });
+      s.drawImage(c, 0, 0, c.width, high, 0, 0, W, H); seen.push(Array.from(s.getImageData(0, 0, W, H).data)); }
+    return seen;
+  }, [scene, dials, high, W, H]);
   const apart = (a, b) => a.reduce((s, v, i) => s + Math.abs(v - b[i]), 0) / a.length, still = async () => { const n = []; for (let k = 0; k < 4; k++) { n.push(await look()); await wait(130); } return n[0].map((_, i) => n.reduce((s, a) => s + a[i], 0) / 4); };
   const to = async (n) => { for (let k = 0; k < 9 && (await S())[8] >> 2 !== n; k++) { await page.tap("#snext"); await wait(2600); } }, first = (await S())[8] >> 2;
   for (const n of [0, 1, 3, 4, 5, 6, 7]) {
-    await to(n); const opens = await text("#swap"), place = await still(); if (n > 1) { await page.tap("#swap"); await wait(200); } const name = await text("#swap"), was = [0, 1, 2, 3].map((k) => 48 + k), at0 = await S(), a = await look(); await wait(700); const moves = apart(a, await look()), bends = [];
-    for (let k = 0; k < 4; k++) { const two = []; for (const v of [4, 96]) { await page.evaluate(([k, v]) => port.postMessage([["ph_do", 1, k, v]]), [k, v]); await wait(500); two.push(await still()); } bends.push(apart(...two)); await page.evaluate(([k, v]) => port.postMessage([["ph_do", 1, k, v]]), [k, Math.round(at0[was[k]])]); }
-    check((n > 1 ? opens === `SEE ${name}` && apart(place, await still()) > 3 : opens === name) && /^\d\d \/ /.test(name) && moves > .5 && Math.min(...bends) > 1.2, `${name}: it moves (${moves.toFixed(1)}), and each dial bends it (${bends.map((b) => b.toFixed(1)).join(", ")})`);
+    await to(n); const opens = await text("#swap"), place = await still(); if (n > 1) { await page.tap("#swap"); await wait(200); } const name = await text("#swap"), at0 = await S(), a = await look(); await wait(700); const moves = apart(a, await look()), bends = [];
+    for (let k = 0; k < 4; k++) { const [lo, hi] = await held(n, [4, 96].map((v) => at0.slice(48, 52).map((d, i) => (i === k ? v : d) / 100))); bends.push(apart(lo, hi)); }
+    const turn = (all) => page.evaluate((all) => port.postMessage(all.map((v, k) => ["ph_do", 1, k, v])), all), ends = []; for (const v of [4, 96]) { await turn([v, v, v, v]); await wait(500); ends.push(await still()); } await turn(at0.slice(48, 52).map(Math.round)); const live = apart(...ends);
+    check((n > 1 ? opens === `SEE ${name}` && apart(place, await still()) > 3 : opens === name) && /^\d\d \/ /.test(name) && moves > .5 && Math.min(...bends) > .5 && live > 5, `${name}: it moves (${moves.toFixed(1)}), and each dial bends it (${bends.map((b) => b.toFixed(1)).join(", ")}; on the page, all four: ${live.toFixed(1)})`);
     const mine = await still(); await page.tap("#swap"); await wait(200); const plain = await text("#swap"), other = await still(); await page.tap("#swap"); await wait(200);
     check(plain === (n > 1 ? opens : "AS IT WAS") && apart(mine, other) > 3 && await text("#swap") === name, "a tap on its name: the other picture, and back"); await shot(`2-yours-${n + 1}`); if (n > 1) await page.tap("#swap");
   }
