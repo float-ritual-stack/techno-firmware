@@ -252,13 +252,16 @@ const sandy = () => { const c = parseInt(kit.sceneHues[kit.station].slice(1), 16
 /* ---- what is asked goes to the worklet; it saves by itself a little later */
 let keepTimer = 0;
 const send = (...m) => node?.port.postMessage(m), call = (...m) => send(m);
-const act = (...m) => { if (!playing) return; call(...m); clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
+const act = (...m) => { if (!playing) return; order.threw = null; call(...m); clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
 const order = (what, a = 0, b = 0) => {
   if (![DO.EVENT, DO.PICK, DO.ALONE, DO.MUTE, DO.OUT, DO.ALL, DO.STOP, DO.TRIM].includes(what)) byLoops = false;
-  if ([DO.FIELD, DO.STEP, DO.THROW, DO.PITCH, DO.HIT, DO.SLIDE, DO.ROW].includes(what)) into();
+  const again = what === DO.THROW && a && `${st[S.PICKED]}/${a}/${L_.rec}/${inLed(st[S.PICKED])}`;
+  if (again && again === order.threw) byLoops = L_.rec || inLed(st[S.PICKED]);   // (thrown again, it is the same seed: one step back has it, in a loop too)
+  else if ([DO.FIELD, DO.STEP, DO.THROW, DO.PITCH, DO.HIT, DO.SLIDE, DO.ROW].includes(what)) into();
   else if (what === DO.MUTE && !st[S.ALONE] && lane(a, L.AWAY) && lane(a, L.LOOPS)) into(a);   // (a loop has it out, and the hand wins: that rest goes from the catch)
   else if (what === DO.DIAL && a >= 22 && a < 28) { const now = performance.now(); if (now - (into.at ?? -1e9) < 700 && into.dial === a) { if (inLed(a - 22)) byLoops = true; } else if (inLed(a - 22)) into(a - 22); into.at = now; into.dial = a; }   // (one drag, one step back)
   act("ph_do", what, a, b);
+  if (again) order.threw = again;
 };
 /* a catch that plays has the whole of a sound, so what a hand does to it is done to the catch: a step UNDO can take back */
 const inLed = (l) => l < 6 && !!((L_?.led ?? 0) >> l & 1);
@@ -516,7 +519,14 @@ $("title").onclick = (e) => { if (!e.detail) openSheet("scenes"); };
 const flip = (by, kind = 0) => { if (section === TRAIN) { if (kind) tapped(st[S.PICKED]); else { const { v, hi } = fieldOf(NAME); order(DO.FIELD, NAME, (v + by + hi + 1) % (hi + 1)); } return; } into(); act("ph_wheel", section, kind, by); };
 $("prev").onclick = () => flip(-1); $("next").onclick = () => flip(1);
 $("kind").onclick = () => flip(1, 1);
-$("throw").onclick = () => { order(DO.THROW); say("Another of its kind, bent a little. Undo brings it back"); };
+/* what the open tab has is thrown: a voice for another of its kind, a pattern, an envelope or an LFO for another take of what was there. What it did is said when it is done */
+$("throw").onclick = () => { const part = section < TRAIN ? section : 0; order(DO.THROW, part); if (!part) say("Another of its kind, bent a little. Undo brings it back"); };
+function threw([part, , ...did], of) {
+  const n = (k, one, more) => did[k] ? [`${did[k]} ${did[k] > 1 ? more : one}`] : [];
+  const what = part === 3 ? [...n(0, "ghost hit", "ghost hits"), ...n(1, "gap", "gaps"), ...n(2, "hit moved", "hits moved"), ...n(4, "new note", "new notes"), ...n(5, "slide", "slides"), ...n(3, "hit level", "hit levels")].slice(0, 3).join(", ")
+    : did[0] ? `${part === 1 ? "Envelope" : "LFO"} on: ${of[0].toLowerCase()} ${soft(of[2])}` : `${soft(of[0])} ${soft(of[2])}, was ${soft(of[1])}`;
+  say(`${what}. Undo: as it was`, 2600);
+}
 $("mine").onclick = () => { act("ph_mine", section > 2 ? 4 : section); say(section > 2 ? "Kept, with the take" : "Kept. It's among its presets now, as yours", 2200); };
 hand($("name"), { up: (f, lost) => { const d = f.x - f.x0; if (!lost && Math.abs(d) > 24) flip(d < 0 ? 1 : -1); } });
 /* the figure's dot: across and up, two values that are among the dials under it. It goes where the finger is */
@@ -587,6 +597,8 @@ const G = (k, i) => { const v = drawn_?.[6 + 6 * k + i] ?? 0; return i === 3 ? v
 const moved = (k, r = 0) => (r ? G(k, r) !== had(k, r) : !!(bits_(k) & 2) !== presets_(k)), hadLong = (r) => (r === 1 ? drawn_[5] : r === 2 ? drawn_[4] : 0), isLong = (r) => (r === 1 ? drawn_[2] : r === 2 ? drawn_[1] : 0);   // what a hand has changed: it isn't as the preset has it (web.c's preset_has)
 const can = (r) => r < 2 || !!((drawn_?.[0] ?? 0) & (r === 2 ? 1 : 2)), rowOwn = () => (rowOn === 1 ? drawn_?.[2] : rowOn === 2 ? drawn_?.[1] : 0) || 0, rowLong = () => rowOwn() || st[S.LENGTH];
 const hasRow = (r) => !!drawn_ && (isLong(r) !== hadLong(r) || steps.some((_, k) => moved(k, r)));
+/* some presets come with a row drawn. Changed, the button puts theirs back; as they have it, it takes it off: the pattern plain. Elsewhere it clears what a hand drew */
+const presetRow = (r) => !!drawn_ && r > 0 && (!!hadLong(r) || steps.some((_, k) => had(k, r)));
 /* where the preset has a step: drawn back to there, it is the preset's again. -1: a row of another length has no such place */
 const homeOf = (k) => (rowOn === 2 ? had(k, 2) : isLong(1) !== hadLong(1) ? -1 : had(k, 1) || (rowOwn() ? -1 : G(k, 0)));
 const hitOf = (k) => G(k, 1) || (rowOwn() ? 80 : G(k, 0)), signed = (v) => (v > 0 ? `+${v}` : v < 0 ? `\u2212${-v}` : "0");
@@ -613,7 +625,7 @@ function rowGrid(p) {
     for (let j = far_ ? 1 : 0; j <= far_; j++) { const q = from + Math.sign(k - from) * j; if (q < n) drawStep(q, j < far_ ? Math.round(mix(was, v, j / far_)) || (rowOn === 1 ? 1 : 0) : v); }
   };
   hand(gr, { down: paint, move: paint });
-  const d = el("div", "", { className: "dials one" }), clear = el("button", "Clear", { className: "key", ariaLabel: `Clear the ${ROWS[rowOn].toLowerCase()} row`, onclick: () => { order(DO.ROW, [0, 1, 0, 2][rowOn], -1); say(rowOn === 1 ? "Every step as hard as it is written" : rowOn === 2 ? "Every step as high as it is written" : "No step slides"); } });
+  const d = el("div", "", { className: "dials one" }), clear = el("button", "Clear", { className: "key", ariaLabel: `Clear the ${ROWS[rowOn].toLowerCase()} row`, onclick: () => { const back = hasRow(rowOn) && presetRow(rowOn); order(DO.ROW, [0, 1, 0, 2][rowOn], back ? -2 : -1); say(back ? "The row is as the preset has it" : rowOn === 1 ? "Every step as hard as it is written" : rowOn === 2 ? "Every step as high as it is written" : "No step slides"); } });
   d.append(rowOn === 3 ? el("p", "A lit step slides in from the one before") : dial(() => ({ v: rowLong(), lo: 1, hi: 32, of: rowOn, name: "Repeats", text: `${rowLong()} step${rowLong() > 1 ? "s" : ""}`, say: rowOwn() ? `It drifts against the pattern, which has ${st[S.LENGTH]}` : "Together with the pattern" }), (v) => { const n = v === st[S.LENGTH] ? 0 : v; order(DO.ROW, rowOn === 1 ? 1 : 0, n); if (drawn_) drawn_[rowOn === 1 ? 2 : 1] = n; }), clear);
   p.append(gr, d);
 }
@@ -623,7 +635,8 @@ function rowSync() {                                        // the rows, as they
   [...chosen.children].forEach((b, r) => { b.hidden = !can(r); pressed(b, r === rowOn); b.classList.toggle("drawn", hasRow(r)); });
   if (!rowOn) return;
   const n = rowLong(), own_ = rowOwn(), here = st[S.HERE] < 0 ? -1 : own_ ? drawn_[3] % own_ : st[S.HERE]; $("grid").classList.toggle("two", n > 16);
-  $("panel").querySelector(".key").disabled = !hasRow(rowOn);
+  const key_ = $("panel").querySelector(".key"), theirs = presetRow(rowOn), name_ = !theirs ? "Clear" : hasRow(rowOn) ? "Put back" : "Make plain"; key_.disabled = !theirs && !hasRow(rowOn);
+  if (key_.textContent !== name_) { key_.textContent = name_; key_.ariaLabel = `${{ Clear: "Clear the", "Make plain": "Take off the preset's", "Put back": "Put back the preset's" }[name_]} ${ROWS[rowOn].toLowerCase()} row`; }
   steps.forEach((i, k) => {
     const hit = hitOf(k), v = G(k, rowOn), rest = !own_ && !G(k, 0), out = k >= n;
     i.className = `${rowOn === 3 && v ? "on" : ""}${rest ? " rest" : ""}${moved(k, rowOn) ? " mine" : ""}${moved(k, rowOn) && (rowOn === 2 || (rowOn === 1 && homeOf(k) > 0 && presets_(k))) ? " home" : ""}${k === here ? " now" : ""}${out ? " out" : ""}`; i.ariaDisabled = out; i.ariaDescription = moved(k, rowOn) ? "Changed by hand" : "";
@@ -1007,7 +1020,7 @@ function draw(now) {
 /* ---- undo, and a clean slate with the way back: what was is kept beside it, a reload long too */
 let since = null, moving = null;
 const b64 = (a) => { let s = ""; for (const x of a) s += String.fromCharCode(x); return btoa(s); }, bytes = (s) => (s ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) : null);
-$("undo").onclick = () => { if (!playing) return; if (justCaught()) { L_.undo(); return; } if (goesOn() && more()) { order(DO.BACK, 1); say("As it was before this, and it stays. Again: further", 2200); return; } if (!goesOn() && byLoops && L_.steps) { L_.undo(); return; } if (since === st[S.WAS_N] && !st[S.HAD] && (justOpened || kept.before)) { if (justOpened) swap(); else back(); return; } if (goesOn()) { say(goneBack() ? "That is as far back as it goes" : "Nothing to go back to yet"); return; } if (!st[S.HAD]) { if (L_.steps) L_.undo(); else say("Nothing to undo"); return; } order(DO.UNDO); say("As it was before you started on it. Again: put it back"); };
+$("undo").onclick = () => { if (!playing) return; order.threw = null; if (justCaught()) { L_.undo(); return; } if (goesOn() && more()) { order(DO.BACK, 1); say("As it was before this, and it stays. Again: further", 2200); return; } if (!goesOn() && byLoops && L_.steps) { L_.undo(); return; } if (since === st[S.WAS_N] && !st[S.HAD] && (justOpened || kept.before)) { if (justOpened) swap(); else back(); return; } if (goesOn()) { say(goneBack() ? "That is as far back as it goes" : "Nothing to go back to yet"); return; } if (!st[S.HAD]) { if (L_.steps) L_.undo(); else say("Nothing to undo"); return; } order(DO.UNDO); say("As it was before you started on it. Again: put it back"); };
 function over(store, words, stash, fresh = false, set) { if (moving) return; gone(); openSheet(null); clearTimeout(keepTimer); moving = { store, words, stash, ...set }; justOpened = false; L_.view(false); call("over", bytes(store), true, DO.STOP, fresh, set ? !!set.wait : fresh || !!kept.wait, set?.sets, set?.guest, set?.trim); }
 function arrived(was, mine, trims) {
   const m = moving; moving = null; if (!m) return;
@@ -1129,7 +1142,7 @@ async function begins() {
     late.catch(() => {});
     const mod = await within(wasm);
     await within(ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`));
-    const from = { store: bytes(kept.store), fresh: clean, sets: sets(), wait: clean || !!kept.wait, trim: clean ? undefined : kept.trim, ways: 2 };   // (ways 2: a dial moves itself and no other. A session without it is from before)
+    const from = { store: bytes(kept.store), fresh: clean, sets: sets(), wait: clean || !!kept.wait, trim: clean ? undefined : kept.trim, ways: 3 };   // (ways 2: a dial moves itself and no other. 3: some takes come with steps drawn. A session without it is from before)
     node = new AudioWorkletNode(ac, "pocket", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, ...from } }); log.begins(from, ac.sampleRate);
     if (clean && kept.store) { kept.before = kept.store; kept.trimBefore = kept.trim; delete kept.trim; keep(); since = 0; }   // (Undo, first thing, brings it back)
     await new Promise((res, no) => {
@@ -1138,6 +1151,7 @@ async function begins() {
       woke.then(() => { awoke = true; if (heard) res(); }, no);
       node.port.onmessage = ({ data: d }) => {
         told = performance.now(); log.add(d);
+        if (d.threw) { threw(d.threw, d.of); return; }
         if (d.over) { arrived(d.before, d.mine, d.trims); return; }
         if ("set" in d) keepLoops(d);
         L_.took(d); if (!d.st) return;

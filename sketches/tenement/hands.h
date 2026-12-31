@@ -1240,6 +1240,9 @@ void hd_set_to(sk_core *c, int what, int v)
     case HS_REST: o->rest = v != 0; h->glide = 1.0f; break;
     case HS_PIN: h->pin = v != 0; break;
     case HS_OLD: h->old = v != 0; break;
+#ifdef K_STEPS
+    case HS_PLAIN: h->plain = v != 0; break;
+#endif
     default: break;
     }
 }
@@ -2003,6 +2006,9 @@ static void hd_init(sk_core *c)
     c->hands.queue = -1;
     c->hands.s.magic = HD_MAGIC;
     c->hands.s.rounds = 2;
+#ifdef K_STEPS
+    c->hands.s.rows = 1;
+#endif
     for (i = 0; i < HD_LOOPS; i++) { c->hands.s.loop[i].bars = 4; c->hands.s.loop[i].speed = 2; }
     for (i = 0; i < HG_N; i++) c->hands.key[i].tap = -1;
     for (i = 0; i < HD_HANDS; i++) c->hands.hand[i].layer = -1;
@@ -2076,6 +2082,18 @@ int hd_back(sk_core *c, int all)         /* what was put in hands.s is what is s
         if (q->part == SG_VOICE && q->on) for (b = 0; b < K_PROPS; b++) q->v[b] = (int16_t)lim(q->v[b], tn_prop_of(K_CUT[q->cut].voice, b)->lo, tn_prop_of(K_CUT[q->cut].voice, b)->hi);
     }
     if (!tn_who_is(c, WHO_SOLO)) for (i = 0; i < KL_N; i++) for (b = 0, h->bent[i] = 0; b < SG_N; b++) h->since[i][b] = 0, h->by[i][b] = -1;
+#ifdef K_STEPS
+    if (!h->s.rows) {                    /* from before some takes had rows. Its loops were made over the plain ones, and go on over them; without a loop it is as good as new */
+        h->s.rows = 1;
+        for (i = b = 0; i < HD_LOOPS; i++) b |= hd_any(h, i);
+        for (i = 0; b && i < KL_N; i++) {
+            static const k_line none;
+            k_line was;
+            if (tn_line_came(c, &c->hand.s[i], i, &was) && tn_line_same(&was, &c->hand.s[i].line)) c->hand.s[i].line = none;
+        }
+        h->s.rows = !b;
+    }
+#endif
     if (all && h->s.hand.name >= 0 && h->s.hand.name < TN_SCENES * TN_TAKES) {
         for (i = 0; i < KL_N; i++) if (h->s.hand.s[i].cut < 0 || h->s.hand.s[i].cut >= K_CUTS || h->s.hand.s[i].phrase < 0 || h->s.hand.s[i].phrase >= K_PHRASES) return 1;
         if (c->hand.name != h->s.hand.name) land(c, h->s.hand.name);
