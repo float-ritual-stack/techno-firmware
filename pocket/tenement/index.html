@@ -448,8 +448,8 @@ const plot = (w, h) => ({ x: 24 * U, y: 11 * U, w: w - 48 * U, h: h - 35 * U });
 const AXES = [null, [10, 11], [12, 13], [17, 19], [21, 20]];          // (the voice's: its tone and its push) fade and left, rate and depth, start and thin, late and near
 const RISE = .4, STAYS = .15;                               // how much of the plot's width the longest attack takes, and the longest hold
 function spot() {
-  const [a, b] = section ? AXES[section].map((f) => ({ f, ...fieldOf(f) })) : [role(0), role(1)], idle = section === 1 ? b.v >= 100 : section === 2 && b.v <= 0;   // (an envelope or an LFO that does nothing yet: the dot waits in the middle)
-  const at = (q) => clamp(place(q.v, q.lo, q.hi) + (L_?.fieldOff(q.f) ?? 0));   // (a loop that has it moves the dot)
+  const [a, b] = section ? AXES[section].map((f) => ({ f, ...fieldOf(f) })) : [role(0), role(1)], at = (q) => clamp(place(q.v, q.lo, q.hi) + (L_?.fieldOff(q.f) ?? 0));   // (a loop that has it moves the dot)
+  const idle = section === 1 ? at(b) > .995 : section === 2 && at(b) < .005;   // (an envelope or an LFO that does nothing as it is heard, whoever has it: the dot waits in the middle)
   const c = section === 1 ? { f: 8, ...fieldOf(8) } : null, peak = c ? RISE * at(c) : 0, from = c && !idle ? peak + STAYS * at({ f: 9, ...fieldOf(9) }) : 0;   // where it is all there, and where the fade begins
   return { a, b, c, idle, peak, from, x: idle ? .5 : from + (1 - from) * at(a), y: idle ? .5 : at(b) };
 }
@@ -805,12 +805,13 @@ function drawNoo(now) {
 }
 const dot = (x, y, c) => { g.beginPath(); g.arc(x, y, 9 * U, 0, TAU); g.fillStyle = c; g.fill(); g.lineWidth = 2; g.strokeStyle = "#f4efe4"; g.stroke(); g.beginPath(); g.arc(x, y, 2.5 * U, 0, TAU); g.fillStyle = "#08070c"; g.fill(); };
 function envelope(X, Y, color, p) {                         // a hit, as parts/k_play.h does it: straight up from what is left of the last one, it stays, and fades to where the dot is
-  const r = p.y;
+  const r = p.y, fade = (from) => { for (let k = 1; k <= 24; k++) g.lineTo(X(mix(from, p.x, k / 24)), Y(mix(r, 1, Math.exp(-k / 24 / .145)))); g.lineTo(X(1), Y(r)); g.stroke(); };
   g.strokeStyle = color; g.lineWidth = 3; g.beginPath();
-  if (p.idle) { g.moveTo(X(0), Y(1)); g.lineTo(X(1), Y(1)); g.stroke(); return; }
-  g.moveTo(X(0), Y(r)); g.lineTo(X(p.peak), Y(1)); g.lineTo(X(p.from), Y(1));
-  for (let k = 1; k <= 24; k++) g.lineTo(X(mix(p.from, p.x, k / 24)), Y(mix(r, 1, Math.exp(-k / 24 / .145))));
-  g.lineTo(X(1), Y(r)); g.stroke();
+  if (p.idle) {                                             // nothing: the sound as it is made, all the way along. And, in dashes, what waits in the dot
+    g.globalAlpha = .6; g.moveTo(X(0), Y(1)); g.lineTo(X(1), Y(1)); g.stroke();
+    g.globalAlpha = .45; g.lineWidth = 2; g.setLineDash([5 * U, 5 * U]); g.beginPath(); g.moveTo(X(p.peak), Y(1)); fade(p.peak); g.setLineDash([]); g.globalAlpha = 1; return;
+  }
+  g.moveTo(X(0), Y(r)); g.lineTo(X(p.peak), Y(1)); g.lineTo(X(p.from), Y(1)); fade(p.from);
 }
 function wave(X, Y, l) {                                    // what the LFO does now, going past
   const n = trail.length; trail.copyWithin(0, 1); trail[n - 1] = lane(l, L.LFO);
