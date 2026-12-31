@@ -1614,6 +1614,74 @@ const tn_wait *tn_waits(const sk_core *c, int l, const tn_sound *s, int f)
     }
     return 0;
 }
+/* The dials of the whole, the same way. Measured in every mode, soloed, with only the kick and the low, with STAY on (2026-12-31) */
+static int only_small(const sk_core *c, int k)   /* a big dial that has nothing for the kick, and never moves it either */
+{
+    static const uint8_t SMALL[] = { A_CROWD, A_DUST, A_AIR, A_VOICE, A_METAL, A_TRAINS, A_RING, A_WARP };
+    const int16_t (*to)[A_N] = TN_BIG[c->hand.name / TN_TAKES][k].to;
+    int a, i;
+    for (a = 0; a < A_N; a++) {
+        for (i = 0; i < (int)sizeof SMALL && SMALL[i] != a; i++) ;
+        if (i == (int)sizeof SMALL && (to[0][a] || to[1][a]) && !(a == A_ECHO && tn_station(c))) return 0;
+    }
+    return 1;
+}
+static int sounds(const sk_core *c, int l) { return c->alone ? c->alone == l + 1 : heard(c, l); }
+static int notes(const sk_core *c)        /* does anything play that has a note? */
+{
+    int l;
+    for (l = KL_LOW; l < KL_N; l++) {
+        const int v = voice_of(tn_heard(c, l));
+        if (sounds(c, l) && v != KV_KICK && v != KV_RUMBLE && v != KV_GRAIN && v != KV_WALL && v != KV_HISS) return 1;
+    }
+    return 0;
+}
+static int swings(const sk_core *c)       /* does anything that is heard have a hit between the eighths? */
+{
+    const uint32_t read = k_band_read(&c->b);
+    k_read_t o;
+    uint32_t k;
+    int l;
+    for (l = 0; l < KL_N; l++)
+        if (sounds(c, l))
+            for (k = 0; k < 64u; k++)
+                if ((c->b.lane[l].when.rule && c->b.lane[l].when.rule->stands) ||   /* (an echo that is struck, and not with much of a swing) */
+                    (c->b.step + k) & 1u && (k_lane_read(&c->b.lane[l], l, read + k, &o), o.c != '.')) return 1;
+    return 0;
+}
+int tn_quiet(const sk_core *c, int p)
+{
+    const int one = c->alone, few = !(one ? one > KL_DUST : heard(c, KL_DUST) || heard(c, KL_VOICE) || heard(c, KL_METAL) || heard(c, KL_AIR)), why = one ? QT_SOLO : QT_FEW;
+    int l;
+    if (p <= P_BIG4) return one == 1 && only_small(c, p) ? QT_SOLO : 0;
+    if (P_IS_LEVEL(p)) return one && one != p - P_LEVEL + 1 ? QT_SOLO : 0;   /* (a hand on the level of one that is off brings it back) */
+    switch (p) {
+    case P_LEAN: case P_OFTEN: case P_FULL:
+        return one ? QT_SOLO : !c->p[P_ROAM] && p != P_FULL ? QT_FROM : p == P_OFTEN && !tn_lets(c, WM_PLACE) ? QT_STAY : 0;
+    case P_LINGER:
+        if (!c->p[P_WANDER] && !c->p[P_MINDS]) return QT_HOME;   /* fall through */
+    case P_WANDER: case P_MINDS:
+        if (one || few) return why;
+        if (!c->still) return 0;
+        for (l = 0; l < KL_N; l++) if (p != P_MINDS && c->stray[l].x > 0.05f) return 0;
+        return p != P_WANDER && c->turn.x > 0.05f ? 0 : QT_STAY;
+    case P_JOBS:
+        return one || few ? why : tn_mode(c) != M_GEN && c->throng < 0.05f && !heard(c, KL_VOICE) && !heard(c, KL_METAL) ? QT_ALONE : 0;
+    case P_REACT:
+        return few || one > KL_AIR || (one && c->hand.name / TN_TAKES == TN_SWEATS) ? why : 0;
+    case P_LID: case P_RING:             /* (the low is under it, but has nothing up there to ring) */
+        return !few || (sounds(c, KL_LOW) && (p == P_LID || c->walls[2] < 50.0f)) || (tn_heard(c, 0)->room > -100 && c->walls[0] > 14.0f) ? 0 : why;
+    case P_DEPTH:
+        return few && !one ? QT_FEW : 0;
+    case P_KEY:
+        return notes(c) ? 0 : one ? QT_SOLO : QT_NOTE;
+    case P_ECHO:
+        return c->walls[0] < 1.0f ? QT_ROOM : 0;
+    case P_SWING:
+        return swings(c) ? 0 : QT_EVEN;
+    default: return 0;
+    }
+}
 static void wake(tn_sound *s, int f, int to)   /* the old way (HS_OLD, and layers recorded then): a hand on a dial of something that is off turns it on */
 {
     uint32_t i;

@@ -31,6 +31,25 @@ for (const toy of ["tenement", "hands"]) {
   await send(["pg_off", 2], ["pg_set", 2, 0]); await wait(1500);
   l = await look(); check(clear(l), `${toy}, and the loop does, over the hand's 0 (lf1m, 2026-12-31: "moves also stays grayed out"): ${say(l)}`);
   if (shots) await page.screenshot({ path: `${shots}/gray-${toy}-loop.png` });
+  if (own) {                                                // the dials of the whole: core.c's tn_quiet
+    const all = (sel) => page.evaluate((sel) => [...document.querySelectorAll(sel)].filter((g) => g.offsetParent).map((g) => ({ why: g.dataset.why ?? "", gray: [...g.children].filter((d) => d.classList.contains("waits")).map((d) => d.querySelector("span").textContent).join(", "), blue: [...g.children].filter((d) => d.classList.contains("blocks")).map((d) => d.querySelector("span").textContent).join(", ") })), sel);
+    const mode = (n) => page.evaluate((n) => [...document.querySelectorAll("#modes button")].find((b) => b.textContent.toLowerCase().includes(n)).click(), n), blue = (sel) => page.evaluate((sel) => document.querySelectorAll(`${sel}.blocks`).length, sel);
+    await page.click("#song"); await wait(1500);
+    let g = (await all("#sheet .dials")).find((q) => /Linger/.test(q.gray));
+    check(g?.why.startsWith("Turn up Wander or Two minds to hear Linger") && /Wander/.test(g.blue) && /Two minds/.test(g.blue), `Linger with nothing to linger over: ${JSON.stringify(g)}`);
+    if (shots) { await page.evaluate(() => [...document.querySelectorAll("#sheet .dials")].at(-1).scrollIntoView({ block: "center" })); await page.screenshot({ path: `${shots}/gray-linger.png` }); }
+    await send(["ph_do", 1, 12, 60]); await wait(1200); check(!(await all("#sheet .dials")).some((q) => /Linger/.test(q.gray)), "Wander up, and Linger is no longer gray");
+    await page.click("#sheet .six button:nth-child(3)"); await wait(1200); g = (await all("#sheet .dials"))[0];
+    check(g.gray.split(", ").length === 5 && !/dust/i.test(g.gray) && /solo/.test(g.why) && await blue("#solo") === 1, `five levels in a solo: ${JSON.stringify(g)}`);
+    if (shots) { await page.evaluate(() => document.querySelector("#sheet .dials").scrollIntoView({ block: "center" })); await page.screenshot({ path: `${shots}/gray-solo.png` }); }
+    await page.click("#sheet .six button:nth-child(3)"); await page.click("#song"); await mode("generative"); await wait(500);
+    for (let k = 0; k < 4; k++) await page.evaluate((k) => { const b = document.querySelectorAll("#from button")[k]; if (b.ariaPressed === "true") b.click(); }, k), await wait(250);
+    await wait(1200); [g] = await all("#gen .dials"); check(/Light one of the four/.test(g.why) && g.gray.split(", ").length === 2 && await blue("#from button") === 4, `no source lit: ${JSON.stringify(g)}`);
+    if (shots) await page.screenshot({ path: `${shots}/gray-from.png` });
+    await page.click("#from button"); await wait(1200); [g] = await all("#gen .dials"); check(!g.gray && !g.why && !await blue("#from button"), `one lit: ${JSON.stringify(g)}`);
+    await page.click("#gen .stay"); await wait(1200); [g] = await all("#gen .dials"); check(/Stay like this/.test(g.why) && /Often/i.test(g.gray) && await blue("#gen .stay") === 1, `staying: ${JSON.stringify(g)}`);
+    if (shots) await page.screenshot({ path: `${shots}/gray-stay.png` });
+  }
   check(!errors.length, `${toy}, no errors ${errors}`); await ctx.close();
 }
 await browser.close(); console.log(bad ? `${bad} FAILED` : "all well"); process.exit(bad ? 1 : 0);
