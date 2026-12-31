@@ -349,6 +349,7 @@ struct sk_core {
     float live[F_N], due_live, loud[KL_N], walls[4];   /* where a dial is now that something else moves, in the dial's own numbers (tn_live, tn_field_live) */
     uint32_t live_hits;
     uint8_t live_of;                     /* whose hits due_live waits for: the sound and its dial (0: nobody's yet) */
+    uint32_t let[KL_N];                  /* the 16th its note was last over: a voice that is held open (let_go) */
     uint16_t struck[KL_N];               /* the last sixteen 16ths, the newest lowest: was it hit */
     tn_drift d[KL_N], d_before[KL_N];    /* what is on top of the take; and of what they had */
     float sway_before[4];
@@ -524,10 +525,13 @@ void tn_ends_of(const sk_core *c, int l, const tn_sound *s, int f, int *lo, int 
 const k_prop *tn_prop(const tn_sound *s, int i);
 const k_prop *tn_prop_of(int voice, int i);
 int tn_role(int voice, int to);          /* the prop that is a voice's TONE, PUSH or LENGTH; -1 - prop: by semitones */
-typedef struct { int16_t voice, f, on, less, at, to; } tn_wait;   /* a dial that does nothing by itself: of which voice (-1: any), which, the one it needs, less of that (1) or more (0), than what. to: where the old way put it */
-#define TN_WAITS 15
+typedef struct { int16_t voice, f, on, less, at, to, says; } tn_wait;   /* a dial that does nothing by itself: of which voice (-1: any), which, the one it needs, less of that (1) or more (0), than what. to: where the old way put it */
+#define TN_WAITS 19
+#define TN_TOUCH (-1)                    /* says: while its notes touch */
+#define TN_PLACE 64                      /* on, from here: a dial of all of it (P_), not of the sound */
 extern const tn_wait TN_WAIT[TN_WAITS];
-const tn_wait *tn_waits(const tn_sound *s, int f);   /* what it waits for as the sound is now, or 0 */
+const tn_wait *tn_waits(const sk_core *c, int l, const tn_sound *s, int f);   /* what it waits for with the sound like this, or 0. c: or 0, what the sound alone can tell */
+const tn_wait *tn_waits_now(const sk_core *c, int l, int f);   /* the same as it is heard, with what loops and hands do to it: what a page is to say */
 int tn_env_is(const tn_sound *s);        /* which preset it is, or -1 */
 int tn_lfo_is(const tn_sound *s);
 int tn_cut_is(const tn_sound *s);        /* its cut, if nobody has bent it, or -1 */
