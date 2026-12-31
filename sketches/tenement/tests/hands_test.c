@@ -6,6 +6,9 @@
 #include <stdlib.h>
 #include <string.h>
 static sk_core a, b;
+#ifdef TN_ROOMY
+static hd_shelf shelf;
+#endif
 static hd_set before;                    /* the FM-1's one step back */
 static float ma[SK_MEM_FLOATS], mb[SK_MEM_FLOATS], out[2 * 4096];
 static int bad, checks;
@@ -220,10 +223,21 @@ int main(int argc, char **argv)     /* 1: all but the long mix at the end; 2: on
     hd_touch(&a, 1, KL_LOW, F_LEVEL); OK(!a.hands.full, "a new touch, and it still says so"); hd_lift_off(&a, 1);
 #ifdef TN_ROOMY
     /* hands caught with no loop free: kept, and into the one that makes way */
-    start(&a, ma, 0); for (k = 0; k < HD_LOOPS; k++) { hd_pick(&a, k); hd_here(&a, 1, 20.0f + (float)k); }
+    start(&a, ma, 0); hd_shelve(&a, &shelf); for (k = 0; k < HD_LOOPS; k++) { hd_pick(&a, k); hd_here(&a, 1, 20.0f + (float)k); }
     hd_set_to(&a, HS_WAIT, 1); hd_touch(&a, 1, KL_VOICE, F_FADE); for (i = 0; i < 16; i++) { hd_move(&a, 1, 100.0f + 90.0f * (float)i); on(&a, six(&a)); } hd_lift_off(&a, 1);
-    OK(hd_grab(&a, 1) < 0 && a.hands.aside.kind == HA_HANDS, "hands, and no loop free: %d", a.hands.aside.kind); bars(&a, 20);
+    OK(hd_grab(&a, 1) < 0 && hd_waits(&a) == HA_HANDS, "hands, and no loop free: %d", hd_waits(&a)); bars(&a, 20);
     OK(hd_aside_in(&a, 9) == 9 && hd_find_in(&a, 9, KL_VOICE, F_FADE), "they are in the loop that made way");
+    OK(hd_grab(&a, 1) < 0 && !hd_waits(&a), "and not there to be caught again");
+    hd_touch(&a, 1, KL_VOICE, F_FADE); hd_move(&a, 1, 900.0f); on(&a, 4 * six(&a)); hd_lift_off(&a, 1); OK(hd_grab(&a, 1) < 0 && hd_waits(&a) == HA_HANDS, "what came after them is"); hd_aside_off(&a);
+    /* a loop is free, and not one line or one place for a preset: none of it goes in, and it is kept all the same */
+    for (int g = 0; g < 2; g++) {
+        start(&a, ma, 0); hd_shelve(&a, &shelf); hd_here(&a, 1, 20.0f); hd_pick(&a, 0); hd_set_to(&a, HS_WAIT, 1);
+        if (g) tn_do(&a, O_ENV, 5, 0); else { hd_touch(&a, 1, KL_VOICE, F_FADE); for (i = 0; i < 8; i++) { hd_move(&a, 1, 100.0f + 90.0f * (float)i); on(&a, six(&a)); } hd_lift_off(&a, 1); }
+        for (k = 0; k < HD_LAYERS; k++) if (!a.hands.s.layer[k].on) { a.hands.s.layer[k].on = 1; a.hands.s.layer[k].loop = 3; }
+        for (k = 0; k < HD_SIGNS; k++) if (!a.hands.s.sign[k].on) a.hands.s.sign[k].on = 4;
+        OK(hd_grab(&a, 1) < 0 && a.hands.full && hd_waits(&a) == HA_HANDS, "%s: no room for the first of it, and it is lost", g ? "a preset" : "a line"); hd_aside_off(&a);
+        OK(hd_grab(&a, 1) < 0 && !hd_waits(&a), "nothing in the hands is not the same as no room");
+    }
 #endif
 
     /* a knob: a finger that comes with the first detent and goes by itself; the FM-1's step back */

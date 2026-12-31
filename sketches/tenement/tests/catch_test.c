@@ -20,6 +20,7 @@ static void to_bar(sk_core *c) { do step(c); while ((c->b.step - 1u) % 16u); }
 static float db(void) { float x = sn ? 10.0f * log10f((float)(sq / sn) + 1e-12f) : -120.0f; sq = 0; sn = 0; return x; }
 static void bars(sk_core *c, int n, int e) { int i; for (i = 0; i < 16 * n; i++) { double q = sq; long k = sn; step(c); if (e >= 0 && env_at < 512) env[e][env_at++] = sqrtf((float)((sq - q) / (sn - k))); } }
 static float same(int n) { double x = 0, y = 0, xx = 0, yy = 0, xy = 0; int i; for (i = 0; i < n; i++) { x += env[0][i]; y += env[1][i]; xx += env[0][i] * env[0][i]; yy += env[1][i] * env[1][i]; xy += env[0][i] * env[1][i]; } return (float)((n * xy - x * y) / sqrt((n * xx - x * x) * (n * yy - y * y) + 1e-12)); }
+static hd_shelf shelf;
 static void start(sk_core *c, float *m, int take) { memset(m, 0, sizeof ma); sk_init(c, (uint32_t)seed, m); tn_do(c, O_TAKE, take, 0); on(c, 22050); to_bar(c); }
 static void keep(const sk_core *c) { memcpy(was, c->hands.frame, sizeof was); }
 /* (join: the loop's first two beats, where it still goes there from its end. Everywhere: two points on end, for a jump may land one of them off) */
@@ -152,13 +153,13 @@ int main(int n_, char **v)
           for (k = 0; k < HD_LOOPS; k++) { if (g && k == 11) continue; hd_pick(c, k); hd_here(c, 2, 30.0f + (float)k); }
           hd_set_to(c, HS_WAIT, 1); bars(c, 6, -1);
       }
-      OK(hd_aside_in(&a, 3) < 0, "nothing waits yet");
+      hd_shelve(&a, &shelf); OK(hd_aside_in(&a, 3) < 0, "nothing waits yet");
       all = a.hands.s; one = hd_catch(&a, 4); two = hd_catch(&b, 4);
-      OK(one < 0 && a.hands.full && a.hands.aside.kind == HA_HEARD && !memcmp(&all, &a.hands.s, sizeof all), "sixteen in use: no loop for it, none touched, and it is kept");
+      OK(one < 0 && a.hands.full && hd_waits(&a) == HA_HEARD && !memcmp(&all, &a.hands.s, sizeof all), "sixteen in use: no loop for it, none touched, and it is kept");
       OK(two == 11, "the one empty loop, among the second eight: %d", two);
       bars(&a, 24, -1);                  /* (more than what was heard is remembered for) */
-      OK(hd_aside_in(&a, -1) < 0 && a.hands.aside.kind, "still none free");
-      OK(hd_aside_in(&a, 11) == 11 && !a.hands.aside.kind && a.hands.s.main == 11 && hd_caught(&a, 11), "it goes into the one that was chosen");
+      OK(hd_aside_in(&a, -1) < 0 && hd_waits(&a), "still none free");
+      OK(hd_aside_in(&a, 11) == 11 && !hd_waits(&a) && a.hands.s.main == 11 && hd_caught(&a, 11), "it goes into the one that was chosen");
       for (k = 0; k < 3; k++) n[k] = count(&a, 11, k) - count(&b, 11, k);
       OK(!n[0] && !n[1] && !n[2], "all of it: %d signs, %d layers, %d presses more or less", n[0], n[1], n[2]);
       for (g = k = 0; k < HD_SIGNS; k++) {
@@ -169,11 +170,17 @@ int main(int n_, char **v)
       OK(same_ && !memcmp(&a.hands.s.from[11], &b.hands.s.from[11], sizeof a.hands.s.from[11]), "and the same as if there had been room");
       for (k = 0; k < HD_LOOPS; k++) if (k != 11) same_ &= count(&a, k, 1) == 1; OK(same_, "the others are as they were");
       bars(&a, 2, -1); OK(a.hands.led == 63, "and it plays: %d", a.hands.led);
-      hd_catch(&a, 2); OK(a.hands.aside.kind == HA_HEARD, "again"); hd_empty(&a, 4); OK(!count(&a, 4, 1) && !a.hands.full && hd_aside_in(&a, -1) == 4, "one was emptied: there it goes");
-      hd_catch(&a, 2); hd_aside_off(&a); OK(!a.hands.aside.kind && hd_aside_in(&a, 2) < 0, "or it isn't wanted");
+      hd_catch(&a, 2); OK(hd_waits(&a) == HA_HEARD, "again"); hd_empty(&a, 4); OK(!count(&a, 4, 1) && !a.hands.full && hd_aside_in(&a, -1) == 4, "one was emptied: there it goes");
+      hd_catch(&a, 2); hd_aside_off(&a); OK(!hd_waits(&a) && hd_aside_in(&a, 2) < 0, "or it isn't wanted");
       /* no room at all, even so: nothing is lost, and it waits on */
       hd_catch(&a, 4); for (k = 0; k < HD_SIGNS; k++) if (!a.hands.s.sign[k].on) { a.hands.s.sign[k] = a.hands.s.sign[0]; a.hands.s.sign[k].on = 1; }
-      all = a.hands.s; OK(hd_aside_in(&a, 9) < 0 && a.hands.full && a.hands.aside.kind == HA_HEARD && !memcmp(all.layer, a.hands.s.layer, sizeof all.layer) && !memcmp(all.sign, a.hands.s.sign, sizeof all.sign) && !memcmp(all.pt, a.hands.s.pt, sizeof all.pt), "no room even so: all is as it was"); }
+      a.hands.play[9].on = a.hands.play[9].fire = 1; all = a.hands.s; OK(hd_aside_in(&a, 9) < 0 && a.hands.full && hd_waits(&a) == HA_HEARD && !memcmp(all.layer, a.hands.s.layer, sizeof all.layer) && !memcmp(all.sign, a.hands.s.sign, sizeof all.sign) && !memcmp(all.pt, a.hands.s.pt, sizeof all.pt), "no room even so: all is as it was");
+      OK(a.hands.play[9].on && a.hands.play[9].fire, "and the loop it was to go into plays on");
+      /* one that waits is not lost to a second one: not here, and not in another scene, which has a place of its own */
+      { const uint32_t was = shelf.of[5 / TN_TAKES].newest; bars(&a, 1, -1); hd_catch(&a, 2); OK(shelf.of[5 / TN_TAKES].newest == was && shelf.of[5 / TN_TAKES].bars == 4, "a second one, and the first is still there");
+        tn_do(&a, O_TAKE, 2 * TN_TAKES, 0); bars(&a, 6, -1); OK(!hd_waits(&a), "nothing waits in another scene");
+        for (k = 0; k < HD_LOOPS; k++) { hd_pick(&a, k); hd_here(&a, 2, 30.0f + (float)k); }
+        OK(hd_catch(&a, 2) < 0 && hd_waits(&a) == HA_HEARD, "one waits there too"); OK(shelf.of[5 / TN_TAKES].newest == was && shelf.of[5 / TN_TAKES].kind, "and the first scene's is still there"); } }
     printf("%d checks, %d failed; %u B of frames\n", checks, bad, (unsigned)sizeof a.hands.frame);
     return bad != 0;
 }
