@@ -115,8 +115,8 @@ static void comes_in(sk_core *c, int l, float was)   /* it is there now, in the 
 }
 #endif
 static const float SHARE[JB_N][2] = {    /* octaves of 6 dB: more or less of the echo, of the room */
-    { 0.0f, 0.0f }, { -3.0f, -1.6f }, { -2.0f, -0.8f }, { 0.0f, -1.4f }, { -0.5f, -1.0f }, { -4.0f, -1.6f }
-};
+    { 0.0f, 0.0f }, { -3.0f, -1.6f }, { -2.0f, -0.8f }, { 0.0f, -1.4f }, { -0.5f, -1.0f }, { -4.0f, 0.0f }
+};                                       /* (a bed was 10 dB drier than the rest, in front of the room they all stand in. lf1m, 2026-12-31: "not sitting well in the mix") */
 
 static float over(int a, int b)          /* how far one lies over the other, 0..1 of the narrower */
 {
@@ -236,7 +236,7 @@ static void shares(const sk_core *c, int l, const tn_sound *s, float *echo, floa
     const float *q = SHARE[FIT[s->cut].job];
     const float e = 1.0f + 0.01f * (float)s->echo, r = 1.0f + 0.01f * (float)s->room;
     *echo = (w > 0.0f ? p_exp2(w * q[0]) : 1.0f) * e * e;
-    *room = (w > 0.0f ? p_exp2(w * q[1]) : 1.0f) * r * r;
+    *room = (w > 0.0f ? p_exp2(w * (tn_station(c) && l == KL_AIR ? -1.6f : q[1])) : 1.0f) * r * r;   /* (the station is a hall already) */
 }
 static void by_turns(sk_core *c)         /* after the layers, every TN_CTL samples: what the next 16th leaves out */
 {

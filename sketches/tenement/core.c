@@ -675,7 +675,7 @@ const tn_bend TN_BEND[TN_BENDS] = {
     { "LOW BREATH", { 12, { 12, 240, 900, 110, 380, 20, 10, 18 } } },   /* bends SILT */
     { "TRANSFORMER", { 13, { 0, 60, 10, 12, 40, 20, 200, 120 } } },   /* bends HUM */
     { "BEATING", { 13, { 12, 0, 60, 45, 14, 80, 900, 100 } } },   /* bends HUM */
-    { "STEAM PIPE", { 48, { 2600, 22, 900, 50, 40, 10, 8, 60 } } },   /* bends THE AC */
+    { "STEAM PIPE", { 46, { 1700, 16, 480, 120, 40, 10, 4, 40 } } },   /* bends WHITE WALL. (THE AC is made up for being shut at 420 HZ: as a bend of that it had 13 dB more at 2 to 7 KHZ than any other AIR) */
     { "FAR ROAD", { 48, { 240, 9, 40, 140, 1200, 0, 0, 20 } } },   /* bends THE AC */
     { "WASP", { 44, { 24, 333, 30, 3, 400, 5200, 2, 60 } } },   /* bends BUZZ */
     { "BAD LAMP", { 45, { 0, 118, 130, 6, 90, 1800, 60, 30 } } },   /* bends CRUSHED */
@@ -2501,7 +2501,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             fall = 0.0f;
         c->sea[l] = sea;
         /* the four dials, on what every voice has: a tone, a push, a length. (The kick keeps most of its edge: under water its DROP was not heard) */
-        oct[TO_TONE] = -1.5f * sink * (l ? 1.0f : 0.3f) - 0.4f * (far > 0.0f ? far : 0.0f) + (to == TO_TONE ? (l ? 2.2f : 1.6f) * lfo : 0.0f);
+        oct[TO_TONE] = -1.5f * sink * (!l ? 0.3f : k->voice == KV_WALL && sink < 0.0f ? 0.3f : 1.0f) - 0.4f * (far > 0.0f ? far : 0.0f) + (to == TO_TONE ? (!l ? 1.6f : k->voice == KV_WALL && lfo > 0.0f ? 1.0f : 2.2f) * lfo : 0.0f);   /* (noise: an octave up at most. Two put WHITE WALL's ring at 5 KHZ) */
         oct[TO_PUSH] = (k->voice == KV_METAL ? 0.8f * push : 0.5f * sink + 1.3f * aim[A_PUSH]) + (to == TO_PUSH ? 1.8f * lfo : 0.0f);
         oct[TO_LENGTH] = (l ? 1.7f : 0.9f) * melt + (l == KL_VOICE || l == KL_METAL ? 1.3f * aim[A_RING] : 0.0f) + (to == TO_LENGTH ? 1.8f * lfo : 0.0f);
         if (react != RE_GAPS && react != RE_WAITS)
@@ -2510,7 +2510,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         oct[TO_PUSH] += c->own_push[l];
         if (c->stray[l].x > 0.0f && !(TN_LED(c) >> l & 1)) {   /* (a caught loop has that in it already) */
             v0 = 0.01f * (float)c->p[P_WANDER] * c->stray[l].x;
-            oct[TO_TONE] += 1.1f * v0 * c->stray[l].go[0];
+            oct[TO_TONE] += 1.1f * v0 * (k->voice == KV_WALL && c->stray[l].go[0] > 0.0f ? -c->stray[l].go[0] : c->stray[l].go[0]);   /* (noise that strays shuts, it does not open: that is where it gets harsh) */
             oct[TO_PUSH] += 0.6f * v0 * c->stray[l].go[1];
             oct[TO_LENGTH] += 1.2f * v0 * c->stray[l].go[2];
         }
@@ -2535,6 +2535,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         for (i = 0; i < K_PROPS; i++) {
             const k_prop *q = tn_prop_of(k->voice, i);
             v = held >> i & 1 ? (float)s->v[i] : between(q, (float)home->v[i], (float)(d->kin >= 0 ? kin->v[i] : home->v[i]), w);
+            if (k->voice == KV_WALL && i == KW_TONE && !(held >> i & 1) && v > (float)home->v[i])
+                v = (float)home->v[i];   /* (as with a stray: noise leans on a darker one, never on a brighter) */
             c->shown[l][i] = v;
             if (i == role[TO_TONE]) v = by_oct(q, v, oct[TO_TONE]);
             if (i == role[TO_PUSH]) v = by_oct(q, v, oct[TO_PUSH]);

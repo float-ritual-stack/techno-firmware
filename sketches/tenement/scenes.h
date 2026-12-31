@@ -90,7 +90,7 @@ static const tn_room ROOM[TN_SCENES] = {
         { "TEST TONE", 0, 0, 20, 30, 92, 10, {
             { "FIRST KICK", "LEAN", 76, 0, 0, 0, 0, 0 }, { "HUM", "BY THE BEAT", 76, E_CHOP, W_BREATH, TO_TONE, 0, 0 },
             { "SURFACE", "EVERY 16TH", 64, 0, W_LIMP, TO_LEVEL, 0, -10 }, { "PIP", "THREE NOTES", 74, 0, 0, 0, 0, 20 },
-            { "CRUSHED", "THIRTEEN", 36, 0, 0, 0, 0, 0 }, { "FULL WALL", "REACHING", 72, 0, 0, 0, 0, 0 } } },
+            { "CRUSHED", "THIRTEEN", 36, 0, 0, 0, 0, 0 }, { "WHITE WALL", "REACHING", 50, 0, 0, 0, 0, 0 } } },
         { "CARRIER", -5, 4, 44, 60, 70, 20, {
             { "BUNKER", "FOUR", 68, 0, 0, 0, 0, 0 }, { "HUM", "SEVEN", 62, 0, W_TIDE, TO_PUSH, 20, 0 },
             { "GRIT", "SEVEN OF 16", 44, 0, 0, 0, 0, 0 }, { "PIP", "SEVEN ROUND", 66, 0, W_TIDE, TO_PITCH, 0, 40 },
@@ -98,7 +98,7 @@ static const tn_room ROOM[TN_SCENES] = {
         { "LINE OUT", 0, 8, 30, 60, 84, 10, {
             { "FIRST KICK", "HALF TIME", 84, 0, 0, 0, 0, 0 }, { "ONE LINE", "OFF BEAT", 62, 0, W_TIDE, TO_TONE, -10, 0 },
             { "SHARP CLICK", "ELEVEN", 86, 0, 0, 0, -20, 20 }, { "WET DOT", "CALLING", 74, 0, W_DRUNK, TO_TONE, 0, 0 },
-            { "BARE BUZZ", "SIX", 34, 0, 0, 0, 0, -20 }, { "FULL WALL", "UNDER THE KICK", 64, 0, 0, 0, 0, 0 } } } } },
+            { "BARE BUZZ", "SIX", 34, 0, 0, 0, 0, -20 }, { "WHITE WALL", "UNDER THE KICK", 50, 0, 0, 0, 0, 0 } } } } },
     { 122, {
         { "FIRST FLOOR", 0, 5, 40, 58, 74, 22, {
             { "WAREHOUSE", "FOUR", 72, 0, 0, 0, 0, 0 }, { "ONE LINE", "SWEATBOX 2", 74, 0, W_TIDE, TO_TONE, 0, 0 },
@@ -115,16 +115,16 @@ static const tn_room ROOM[TN_SCENES] = {
         { "LIGHTS UP", 5, 3, 34, 55, 86, 12, {
             { "WAREHOUSE", "FOUR", 72, 0, 0, 0, 0, 0 }, { "LATEX", "SHADOW", 84, 0, W_TIDE, TO_TONE, 0, -10 },
             { "HATS", "EVERY 16TH", 36, E_PLUCK, W_LIMP, TO_LEVEL, -30, 0 }, { "TABLA", "SKIN", 62, 0, 0, 0, 0, 0 },
-            { "SPRINKLER", "SIX", 42, 0, W_TIDE, TO_LEVEL, 0, 0 }, { "SPECKS", "ALL OF IT", 74, 0, W_BREATH, TO_LEVEL, 0, 0 } } } } },
+            { "SPRINKLER", "SIX", 42, 0, W_TIDE, TO_LEVEL, 0, 0 }, { "SPECKS", "ALL OF IT", 68, 0, W_BREATH, TO_LEVEL, 0, 0 } } } } },
     { 118, {
         { "SIDE A", 0, 4, 34, 56, 66, 30, {
             { "RED LINE", "FOUR", 70, 0, 0, 0, 0, 0 }, { "RUN-OUT", "HELD", 62, 0, W_TIDE, TO_TONE, 0, 0 },
             { "SURFACE", "GHOSTS", 72, 0, 0, 0, 0, 0 }, { "LOCKED BELL", "SEVEN ROUND", 70, 0, W_DRUNK, TO_LEVEL, 0, 0 },
-            { "MAIN PIPE", "ONCE", 56, 0, 0, 0, 0, 0 }, { "SPECKS", "ALL OF IT", 92, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
+            { "MAIN PIPE", "ONCE", 56, 0, 0, 0, 0, 0 }, { "SPECKS", "ALL OF IT", 78, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
         { "THUMB ON IT", -4, 12, 28, 60, 44, 45, {
             { "RED LINE", "LIMP", 68, 0, 0, 0, 0, 20 }, { "SILT", "STRETCHED", 74, 0, W_DRUNK, TO_PITCH, 0, 0 },
             { "DOT", "ELEVEN", 86, 0, 0, 0, 0, 0 }, { "LOCKED BELL", "DRIPPING 11", 92, E_REVERSE, 0, 0, 0, 0 },
-            { "CRUSHED", "KNOCK 14", 42, 0, 0, 0, -20, 0 }, { "SPECKS", "ALL OF IT", 92, 0, 0, 0, -10, 0 } } },
+            { "CRUSHED", "KNOCK 14", 42, 0, 0, 0, -20, 0 }, { "SPECKS", "ALL OF IT", 78, 0, 0, 0, -10, 0 } } },
         { "RUN-OUT GROOVE", 0, 6, 58, 76, 56, 25, {
             { "SIMMER", "HALF TIME", 74, 0, 0, 0, 0, 0 }, { "RUN-OUT", "BY THE BEAT", 64, 0, W_BREATH, TO_TONE, 10, 0 },
             { "TILE MIST", "HARDLY", 64, 0, 0, 0, 0, 0 }, { "FAR SONG", "CALLING", 62, 0, W_TIDE, TO_LEVEL, 0, 0 },
@@ -154,7 +154,7 @@ static const tn_room ROOM[TN_SCENES] = {
         { "BLOCKS", 0, 12, 30, 55, 74, 25, {
             { "SHYPHT", "DEMBOW", 72, 0, 0, 0, 0, 0 }, { "LATEX", "STRETCHED", 76, 0, W_BREATH, TO_TONE, 0, 0 },
             { "RIM", "ELEVEN", 78, 0, 0, 0, 0, 0 }, { "WET DOT", "SKIN", 68, 0, W_DRUNK, TO_TONE, 0, 0 },
-            { "SPRINKLER", "SIX", 46, 0, 0, 0, 0, 0 }, { "SPECKS", "ALL OF IT", 90, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
+            { "SPRINKLER", "SIX", 46, 0, 0, 0, 0, 0 }, { "SPECKS", "ALL OF IT", 76, 0, W_TIDE, TO_LEVEL, 0, 0 } } },
         { "SCRAP", -1, 16, 40, 66, 60, 35, {
             { "SHYPHT", "LIMP", 76, 0, 0, 0, 0, 0 }, { "LATEX", "TWELVE", 92, 0, W_STAIRS, TO_TONE, -8, 0 },
             { "DOT", "SEVEN OF 16", 74, 0, W_LIMP, TO_TONE, 0, 0 }, { "TABLA", "CALLING", 72, 0, 0, 0, 0, 0 },
@@ -179,7 +179,7 @@ static const tn_room ROOM[TN_SCENES] = {
         { "FAR FIELD", 3, 6, 74, 78, 66, 15, {
             { "SIMMER", "HALF TIME", 74, 0, 0, 0, 0, 0 }, { "HUM", "HELD, MOVING", 52, 0, W_TIDE, TO_PUSH, 0, 0 },
             { "BREATH", "HARDLY", 56, 0, 0, 0, 0, 25 }, { "FAR SONG", "THREE NOTES", 48, 0, W_TIDE, TO_LEVEL, 0, 0 },
-            { "BIG DUCT", "ONCE", 80, E_TAIL, 0, 0, 0, 40 }, { "REACH", "SLOW TURN", 68, E_BREATH, 0, 0, -10, 0 } } },
+            { "BIG DUCT", "ONCE", 80, E_TAIL, 0, 0, 0, 40 }, { "REACH", "SLOW TURN", 60, E_BREATH, 0, 0, -10, 0 } } },
         { "BAT HOUSE", 0, 12, 46, 72, 72, 28, {
             { "NIGHT WALK", "DEMBOW", 66, 0, 0, 0, 0, 0 }, { "THE STONES", "TWELVE", 82, 0, W_TIDE, TO_PUSH, 0, 0 },
             { "INSECTS", "FIVE", 72, 0, W_STAIRS, TO_PITCH, 0, -20 }, { "TABLA", "DRIPPING 11", 64, 0, W_DRUNK, TO_PITCH, 0, 0 },
@@ -196,7 +196,7 @@ static const tn_room ROOM[TN_SCENES] = {
         { "HAT GREMLIN", 0, 8, 30, 72, 78, 20, {
             { "SIMMER", "FOUR", 72, 0, 0, 0, 0, 0 }, { "ONE LINE", "SHADOW", 68, 0, W_TIDE, TO_TONE, -10, 0 },
             { "LONG DROP", "EVERY 16TH", 46, 0, 0, 0, 0, 0 }, { "WET DOT", "SKIN", 64, 0, W_STAIRS, TO_TONE, 0, 0 },
-            { "SPRINKLER", "SIX", 42, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "SPECKS", "ALL OF IT", 92, 0, 0, 0, 0, 0 } } },
+            { "SPRINKLER", "SIX", 42, 0, W_DRUNK, TO_LEVEL, 0, 0 }, { "SPECKS", "ALL OF IT", 78, 0, 0, 0, 0, 0 } } },
         { "STEAM ROOM", -3, 6, 62, 70, 52, 22, {
             { "RED LINE", "LEAN", 70, 0, 0, 0, 0, 0 }, { "RUN-OUT", "HELD", 64, 0, W_BREATH, TO_TONE, 0, 0 },
             { "STEAM", "OFF BEATS", 64, 0, W_BREATH, TO_LEVEL, 0, 20 }, { "FAR SONG", "CALLING", 52, 0, 0, 0, 0, 0 },
