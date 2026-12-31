@@ -18,7 +18,7 @@ int tn_turn_stays(int linger) { return tn_lingers(linger, 1) + 8; }
 
 static float away(const sk_core *c) { return 0.01f * (float)c->p[P_MINDS] * c->turn.x * c->turn.x * (3.0f - 2.0f * c->turn.x); }   /* 0 home .. 1 */
 static float reacts(const sk_core *c) { return (float)c->p[P_REACT] + away(c) * (float)(100 - 2 * c->p[P_REACT]); }   /* the dial, as it is just now */
-static float crowds(const sk_core *c) { return away(c) * (c->turn.full ? TN_FULL : -TN_THIN); }
+static float crowds(const sk_core *c) { return TN_LED(c) ? 0.0f : away(c) * (c->turn.full ? TN_FULL : -TN_THIN); }
 static int one_more(const sk_core *c) { return away(c) > 0.5f ? c->turn.full ? 1 : -1 : 0; }   /* or one fewer: sounds */
 static int how_many(const sk_core *c) { return lim(c->p[P_FULL] + one_more(c), SK_PAR[P_FULL].lo, SK_PAR[P_FULL].hi); }
 float tn_turned(const sk_core *c) { return c->turn.full ? away(c) : -away(c); }
@@ -54,7 +54,7 @@ static void turns(sk_core *c, float by)  /* by: bars since the last look. Before
         t->bars = 200;                   /* (turned up, it sets out within a bar) */
         return;
     }
-    if (c->still && !c->again)
+    if (tn_stands(c))
         return;
     t->x = p_clamp(t->x + (t->to ? 0.125f : -0.125f) * by, 0.0f, 1.0f);
     if (c->b.step / 16u == c->stray_bar || t->x != (t->to ? 1.0f : 0.0f))

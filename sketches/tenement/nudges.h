@@ -108,11 +108,11 @@ static void small_own(sk_core *c, int k, uint32_t s, float in, float much, float
 static void small_look(sk_core *c, uint32_t step, float in, float by)   /* every look, after the loops' dials are aimed and before the hands' are */
 {
     const hd_state *h = &c->hands;
-    const int far = c->p[P_LEAN], go = small_on(c) && TN_STATE[c->state].moves & MV_NUDGE && !h->rec && !h->erase;
+    const int far = c->p[P_LEAN], go = small_on(c) && TN_STATE[c->state].moves & MV_NUDGE && !h->rec && !h->erase && !TN_LED(c);
     const float more = far > 55 ? (float)(far - 55) * (1.0f / 45.0f) : 0.0f, much = far < 55 ? (float)far * (1.0f / 55.0f) : 1.0f, luck = 0.66f + 0.3f * more;
     uint32_t s = c->again == 1 && step >= c->again_at ? c->again_at + (step - c->again_at) % TN_AGAIN : step;
     int k, i, l, n = 0, busy = 0;
-    if (c->again == 1 || (!c->still && (s & (SMALL - 1u)) < 4u)) c->small.at = (uint16_t)(s / SMALL);   /* (STAY: the same four bars, over and over) */
+    if (c->again == 1 || (!c->still && !TN_LED(c) && (s & (SMALL - 1u)) < 4u)) c->small.at = (uint16_t)(s / SMALL);   /* (STAY: the same four bars, over and over) */
     c->small.in = p_clamp(c->small.in + (go ? 4.0f : -4.0f) * by, 0.0f, 1.0f);
     for (k = 0; k < 2; k++) c->small.of[k] = c->small.who[k] = 0;
     for (k = 0; k < 4; k++) {            /* (once it is home, or a loop of theirs has it, it is not this that moves it) */

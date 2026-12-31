@@ -2318,8 +2318,8 @@ static void draw_loop(void)
         cv_rect(x + (int32_t)((float)w * h->play[cur].at / (float)(HD_PT * o->bars)), top, 1, 17, h->rec ? RED : PALE);
     }
     for (i = 0; i < HD_SIGNS && !much(); i++) {     /* and the presets that were put in: where, and what they are called */
-        static const uint8_t PAGE_OF[SG_N] = { PG_VOICE, PG_ENV, PG_LFO, PG_SEQ };
-        static const char *const PART[SG_N] = { " VOICE", " ENVELOPE", " LFO", " PATTERN" };
+        static const uint8_t PAGE_OF[SG_PHRASE + 1] = { PG_VOICE, PG_ENV, PG_LFO, PG_SEQ };
+        static const char *const PART[SG_PHRASE + 1] = { " VOICE", " ENVELOPE", " LFO", " PATTERN" };
         const hd_sign *z = &h->s.sign[i];
         const int32_t top = 36 + 19 * (j - first), all = HD_PT * o->bars;
         const int here = i == sign_is();
@@ -2327,7 +2327,7 @@ static void draw_loop(void)
         const char *is;
         tn_sound own;
         int32_t x;
-        if (z->on != cur + 1 || j++ < first || top > 36 + 19 * (ROWS - 1))
+        if (z->on != cur + 1 || z->part > SG_PHRASE || j++ < first || top > 36 + 19 * (ROWS - 1))
             continue;
         cv_rect(2, top, 236, 17, here ? RIM : FAINT);
         if (here)

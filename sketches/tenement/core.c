@@ -86,6 +86,8 @@ void tn_copy(void *to, const void *from, uint32_t bytes)
 static int lim(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 /* an announcer: a throat that speaks, and does not hum */
 static int speaks(const tn_sound *s) { return K_CUT[s->cut].voice == KV_THROAT && s->v[KQ_APART] < 50; }
+static float mixed(const sk_core *c, int l, int lead, float hush, float *echo);
+static int tn_stands(const sk_core *c) { return (c->still || TN_LED(c)) && !c->again; }   /* nothing changes by itself: STAY says so, or a caught loop has it all */
 #include "turns.h"
 const char *tn_take_name(int name) { return ROOM[lim(name / TN_TAKES, 0, TN_SCENES - 1)].take[name & 3].name; }
 int tn_scene_bpm(int scene) { return ROOM[lim(scene, 0, TN_SCENES - 1)].bpm; }
@@ -726,6 +728,13 @@ static int about_small(const sk_core *c, int p, int v)   /* a dial that says how
         return 0;
     return (p == P_ROAM ? v : c->p[P_ROAM]) & (TN_YOURS | TN_ITS) && (p == P_LEAN || c->p[P_LEAN]);
 }
+#ifdef TN_ROOMY
+static void led_level(sk_core *c, int l, int v);
+static void led_back(sk_core *c, int l);
+#else
+#define led_level(c, l, v) ((void)0)
+#define led_back(c, l) ((void)0)
+#endif
 static int own_moves(const sk_core *c)   /* what the state lets move by itself, and FROM too */
 {
     return TN_STATE[c->state].moves & ~((leans(c) ? 0 : MV_SWAY) | (c->p[P_ROAM] ? 0 : MV_WEATHER) | (small_on(c) ? 0 : MV_NUDGE));
@@ -735,7 +744,7 @@ const char *tn_says(const sk_core *c)
     const int may = TN_STATE[c->state].moves;
     return may & MV_NUDGE && small_on(c) ? "SMALL LOOPS PASS, AND IT COMES HOME AGAIN" : may & MV_WEATHER && !c->p[P_ROAM] ? "THE PRESET, AND NOTHING ELSE" : may & MV_SWAY && !leans(c) ? "IT STAYS AS YOU LEFT IT" : TN_STATE[c->state].say;
 }
-static int heard(const sk_core *c, int l) { return (c->d[l].on || c->d[l].wants) && !(c->mute >> l & 1); }
+static int heard(const sk_core *c, int l) { return (TN_LED(c) >> l & 1 ? c->d[l].in >= 0.5f : c->d[l].on || c->d[l].wants) && !(c->mute >> l & 1); }
 static void hold_on(sk_core *c)          /* GENERATIVE: one sound that stays while the others move over it. The low one, if it plays */
 {
     static const uint8_t FIRST[5] = { KL_LOW, KL_VOICE, KL_AIR, KL_DUST, KL_METAL };
@@ -755,7 +764,7 @@ static void play(sk_core *c, int l, int on)   /* a sound comes in or goes out; o
         c->hand.waits = (int16_t)(on ? c->hand.waits & ~(1 << l) : c->hand.waits | 1 << l);
 }
 
-int tn_plays(const sk_core *c, int l) { return tn_mode(c) == M_GEN || !c->d[l].dial ? c->d[l].on || c->d[l].wants : c->d[l].dial > 0; }
+int tn_plays(const sk_core *c, int l) { return TN_LED(c) >> l & 1 ? c->d[l].in >= 0.5f : tn_mode(c) == M_GEN || !c->d[l].dial ? c->d[l].on || c->d[l].wants : c->d[l].dial > 0; }
 static void land(sk_core *c, int name);
 void tn_try(sk_core *c, int p)
 {
@@ -807,7 +816,7 @@ static void leant(const sk_core *c, int l, tn_sound *s)   /* the sound that play
     const tn_drift *d = &c->d[l];
     int i;
     tn_copy(s, tn_heard(c, l), sizeof *s);
-    if (d->lean > 0.0f && d->kin >= 0 && (!(c->hands.wears[l] & 1u) || hd_away(&c->hands, l)))
+    if (d->lean > 0.0f && d->kin >= 0 && !(TN_LED(c) >> l & 1) && (!(c->hands.wears[l] & 1u) || hd_away(&c->hands, l)))
         for (i = 0; i < K_PROPS; i++)
             if (!(d->held >> i & 1)) {
                 float v = between(tn_prop(s, i), (float)s->v[i], (float)K_CUT[d->kin].v[i], d->lean);
@@ -819,7 +828,7 @@ static void as_heard(const sk_core *c, int l, tn_sound *s)   /* the same to KEEP
 {
     const tn_drift *d = &c->d[l];
     leant(c, l, s);
-    if (d->lean > 0.0f && d->kin >= 0 && (!(c->hands.wears[l] & 1u) || hd_away(&c->hands, l)))
+    if (d->lean > 0.0f && d->kin >= 0 && !(TN_LED(c) >> l & 1) && (!(c->hands.wears[l] & 1u) || hd_away(&c->hands, l)))
         s->level = (int16_t)lim((int)((float)s->level * p_exp2(0.0083048f * d->lean * (float)(K_CUT[d->kin].db - K_CUT[s->cut].db)) + 0.5f), SK_PAR[P_LEVEL].lo, SK_PAR[P_LEVEL].hi);
 }
 static void arrive(sk_core *c)           /* a person has taken over: all of it stands still. What is on its way in goes on there, what is out waits for a tap */
@@ -1071,7 +1080,7 @@ static void put_out(sk_core *c, int l, int good)   /* good: until a hand has it 
 {
     c->mine |= (uint8_t)(1u << l);
     c->woke &= (uint8_t)~(1u << l);
-    if (good || tn_mode(c) != M_GEN) {
+    if (good || tn_mode(c) != M_GEN || TN_LED(c) >> l & 1) {   /* (over a caught loop too: there its turn would not come) */
         if (c->d[l].rests)
             play(c, l, 1);               /* (as one that was switched off while it played) */
         c->mute |= (uint8_t)(1u << l);
@@ -1242,6 +1251,7 @@ static void bring(sk_core *c, int l)     /* a hand wants it: now */
     c->d[l].dial = 0;
     c->d[l].kept = 1;
     c->d[l].in = 1.0f;
+    led_back(c, l);
     c->mine |= (uint8_t)(1u << l);
 }
 
@@ -1262,6 +1272,7 @@ static void put_dial(sk_core *c, int p, int v)
     if (P_IS_LEVEL(p)) {
         bring(c, p - P_LEVEL);
         t->s[p - P_LEVEL].level = (int16_t)v;
+        led_level(c, p - P_LEVEL, v);
         if (c->d[p - P_LEVEL].has)
             c->d[p - P_LEVEL].got.level = (int16_t)v;
         return;
@@ -1432,6 +1443,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
     case O_TAKE:
         if (a < 0 || a >= TN_SCENES * TN_TAKES)
             break;
+        hd_let_go(c);
         if (c->land < 0)
             remember(c), note_before(c); /* (several on the way: back to where it was before the first) */
         c->land = (int16_t)(a + (b ? 64 : 0));
@@ -1592,11 +1604,11 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         c->p[a] = c->hand.big[a];
         c->sway[a] = 0.0f;
         break;
-    case O_CALM: remember(c); turn_home(c); calm(c, 1); anew(c); break;
-    case O_NOW: again(c, 0); c->soon = 1; break;
+    case O_CALM: hd_let_go(c); remember(c); turn_home(c); calm(c, 1); anew(c); break;
+    case O_NOW: hd_let_go(c); again(c, 0); c->soon = 1; break;
     case O_STAY: hold_still(c, a == 2 ? !c->still : a != 0); break;
-    case O_BACK: if (a) back(c, a < 0 ? -1 : 1); break;
-    case O_AGAIN: again(c, a == 2 ? !c->again : a != 0); break;
+    case O_BACK: hd_let_go(c); if (a) back(c, a < 0 ? -1 : 1); break;
+    case O_AGAIN: hd_let_go(c); again(c, a == 2 ? !c->again : a != 0); break;
     case O_HAND: hd_knob(c, a >> 6, a & 63, b); break;
     case O_LOOP: hd_ask(c, a, b); break;
     case O_LOOP_SET: hd_set_to(c, a, b); break;
@@ -1665,6 +1677,11 @@ static float wave(int shape, float at, uint32_t lap, int l)   /* -1 .. 1; at: wh
 /* where the LFO is now. A dial that is read only as a hit begins (the kick's TOP, DROP and HOLD) never hears what it does in between, and a
  * lap no longer than the way from hit to hit finds every one of them in the same place: a kick on each beat stood still under every RATE up
  * to half a bar. So there it is where it will be for the next hit; and where a lap has fewer than three hits in it, it counts hits, not 16ths */
+#ifdef K_AHEAD
+#define TN_READ(b) ((b)->step + (b)->ahead)   /* (in a caught loop: where it was then) */
+#else
+#define TN_READ(b) ((b)->step)
+#endif
 static float lfo_now(sk_core *c, const tn_sound *s, int l)   /* as deep as its DEPTH */
 {
     static const float LAP[TN_RATES] = { 2.2f, 2.6f, 3.1f, 3.6f, 4.3f, 5.2f, 6.4f, 8.3f, 11.4f, 15.7f, 26.3f, 34.6f, 40.7f, 56.4f };   /* hits; (none a whole number: no hit is twice in one place) */
@@ -1682,6 +1699,7 @@ static float lfo_now(sk_core *c, const tn_sound *s, int l)   /* as deep as its D
     }
     if (!tn_by_hits(s)) {
         step = step ? step - 1u : 0u;
+        step += TN_READ(&c->b) - c->b.step;
         at = c->stopped ? 0.0f : ((float)(step % n) + p_clamp(1.0f - c->b.due / len, 0.0f, 1.0f)) / (float)n;
         c->lfo_at[l] = c->due_at[l] = at;
         c->lfo_lap[l] = c->due_lap[l] = step / n;
@@ -1861,9 +1879,9 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         const k_cut *k = &K_CUT[s->cut], *kin = d->kin >= 0 ? &K_CUT[d->kin] : k;
         k_lane *n = &b->lane[l];
         const int8_t *role = ROLE[k->voice];
-        float oct[3], st = 0.0f, lev, w = d->lean, lfo, db, v, more, less;
+        float oct[3], st = 0.0f, lev, w = TN_LED(c) >> l & 1 ? 0.0f : d->lean, lfo, db, v, more, less;
         int fresh, to, by_hits, anew;
-        if (d->lean > 0.0f && hd_has(c, l)) {   /* a loop on top of one that leans: it moves the dial from where that has it */
+        if (w > 0.0f && hd_has(c, l)) {   /* a loop on top of one that leans: it moves the dial from where that has it */
             leant(c, l, &at);
             s = hd_sound(c, l, &at, &own);
             for (i = 0; i < K_PROPS; i++)
@@ -1887,7 +1905,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             const tn_flood *f = d->has ? 0 : flood_of(c->hand.name, l);
             sea = 0.5f + 0.5f * lfo + (l >= KL_DUST ? 1.4f * further(c, A_DUST + l - KL_DUST) : 0.0f) + (tn_mode(c) == M_GEN && l > KL_LOW ? 0.2f * (float)(c->p[P_FULL] - SK_PAR[P_FULL].def) : 0.0f);
             sea = c->alone == l + 1 ? 1.0f : p_clamp(sea, 0.0f, 1.0f);
-            fall = f && f->fall && b->step >> 6 & 1u ? -5.0f : 0.0f;   /* (the buzz: four bars here, four a fourth down) */
+            fall = f && f->fall && TN_READ(b) >> 6 & 1u ? -5.0f : 0.0f;   /* (the buzz: four bars here, four a fourth down) */
             lfo = 2.0f * sea - 1.0f;
         } else
             fall = 0.0f;
@@ -1900,7 +1918,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             c->own_len[l] = c->own_push[l] = 0.0f;
         oct[TO_LENGTH] += c->own_len[l];
         oct[TO_PUSH] += c->own_push[l];
-        if (c->stray[l].x > 0.0f) {
+        if (c->stray[l].x > 0.0f && !(TN_LED(c) >> l & 1)) {   /* (a caught loop has that in it already) */
             v0 = 0.01f * (float)c->p[P_WANDER] * c->stray[l].x;
             oct[TO_TONE] += 1.1f * v0 * c->stray[l].go[0];
             oct[TO_PUSH] += 0.6f * v0 * c->stray[l].go[1];
@@ -1994,8 +2012,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         n->when.rule = TN_RULE(s->habit);
         n->how.turn = s->turn;
         n->how.loop = s->loop;
-        n->how.cut = s->off | c->stray[l].cut;
-        n->how.add = s->add | c->stray[l].add;
+        n->how.cut = s->off | (TN_LED(c) >> l & 1 ? 0u : c->stray[l].cut);
+        n->how.add = s->add | (TN_LED(c) >> l & 1 ? 0u : c->stray[l].add);
         n->how.add |= extra(crowd, l, busy) & ~(uint32_t)s->off;
         /* its envelope */
         n->env.attack = (float)s->env.attack;
@@ -2211,12 +2229,30 @@ static void next_front(sk_core *c)
     c->lead = (uint8_t)who;
     c->stay = (uint8_t)(who ? 6.0f + 4.99f * p_rndf(&c->dice) : 4.0f);
 }
-static void mixer(sk_core *c, float by)  /* by: bars since the last look */
+static float mixed(const sk_core *c, int l, int lead, float hush, float *echo)   /* dB: where a sound stands with that one in front (+ 1, or nobody: 0), and how much more of it goes out into the echo */
 {
     const float space = 0.02f * (float)c->p[P_SPACE], weight = 0.02f * (float)c->p[P_WEIGHT] - 1.0f, depth = 0.02f * (float)c->p[P_DEPTH];
-    const float step = by * (c->quick ? 24.0f : 2.2f);
-    const float hush = c->lead ? 7.0f * space * p_clamp(0.25f * c->hush, 0.0f, 1.0f) : 0.0f;   /* a sound under the hand: the rest makes way for four bars, and takes four to come back */
     const int wall = c->hand.name / TN_TAKES == TN_WALL, sinks = c->dry > 12 && !wall;
+    float to = 0.0f, far = 0.0f;
+    if (l <= KL_LOW)
+        to = 2.5f * weight + (tn_station(c) && l && l + 1 == lead ? 2.0f * space : 0.0f);
+    else {
+        to = l + 1 == lead ? (c->b.lane[l].every ? 0.8f : 2.0f) * space : (lead ? -4.0f : tn_station(c) ? -3.0f : -1.5f) * space * (0.4f + 0.6f * space) + (wall && !lead ? 1.5f : 0.0f);
+        to -= 4.0f * weight + (sinks && l >= KL_VOICE ? 1.5f : 0.0f);
+        far = l + 1 == lead ? -0.5f : lead ? 0.8f : wall ? 0.0f : 0.4f;
+        far += (depth < 1.0f ? 1.5f : l + 1 == lead ? 0.8f : 1.7f) * (depth - 1.0f);
+        to -= depth > 1.0f && l + 1 != lead ? 3.0f * (depth - 1.0f) : 0.0f;   /* further off is also fainter */
+        far += sinks && l >= KL_VOICE ? 0.6f : 0.0f;
+    }
+    to -= l + 1 == lead ? -0.6f * hush : l ? hush : (lead == KL_LOW + 1 ? 0.75f : 0.5f) * hush;
+    *echo = far;
+    return to;
+}
+static void mixer(sk_core *c, float by)  /* by: bars since the last look */
+{
+    const float step = by * (c->quick ? 24.0f : 2.2f);
+    const int wall = c->hand.name / TN_TAKES == TN_WALL;
+    const float hush = c->lead ? 7.0f * (0.02f * (float)c->p[P_SPACE]) * p_clamp(0.25f * c->hush, 0.0f, 1.0f) : 0.0f;   /* a sound under the hand: the rest makes way for four bars, and takes four to come back */
     int l;
     if (c->b.step / 16u != c->mix_bar) {
         c->mix_bar = c->b.step / 16u;
@@ -2225,7 +2261,7 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
         c->dry = (uint8_t)(tones(c) && c->d[KL_LOW].in < 0.3f && !(c->mute >> KL_LOW & 1) ? c->dry + (c->dry < 250) : 0);
         c->stay -= c->stay > 0 && !c->alone;
         c->quick -= c->quick > 0;
-        if (tn_mode(c) <= M_TAB && !c->alone && !wall && !c->still && (!c->stay || (c->lead > KL_DUST && !heard(c, c->lead - 1))))
+        if (tn_mode(c) <= M_TAB && !c->alone && !wall && !c->still && !TN_LED(c) && (!c->stay || (c->lead > KL_DUST && !heard(c, c->lead - 1))))
             next_front(c);
         if (wall && !c->stay)
             c->lead = 0;
@@ -2235,18 +2271,7 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
     if (tn_mode(c) > M_TAB && !c->stay && !c->alone)   /* where only a hand moves the front: after ten bars it is mixed as it was written */
         c->lead = 0;
     for (l = 0; l < KL_N; l++) {
-        float to = 0.0f, far = 0.0f;
-        if (l <= KL_LOW)
-            to = 2.5f * weight + (tn_station(c) && l && l + 1 == c->lead ? 2.0f * space : 0.0f);
-        else {
-            to = l + 1 == c->lead ? (c->b.lane[l].every ? 0.8f : 2.0f) * space : (c->lead ? -4.0f : tn_station(c) ? -3.0f : -1.5f) * space * (0.4f + 0.6f * space) + (wall && !c->lead ? 1.5f : 0.0f);
-            to -= 4.0f * weight + (sinks && l >= KL_VOICE ? 1.5f : 0.0f);
-            far = l + 1 == c->lead ? -0.5f : c->lead ? 0.8f : wall ? 0.0f : 0.4f;
-            far += (depth < 1.0f ? 1.5f : l + 1 == c->lead ? 0.8f : 1.7f) * (depth - 1.0f);
-            to -= depth > 1.0f && l + 1 != c->lead ? 3.0f * (depth - 1.0f) : 0.0f;   /* further off is also fainter */
-            far += sinks && l >= KL_VOICE ? 0.6f : 0.0f;
-        }
-        to -= l + 1 == c->lead ? -0.6f * hush : l ? hush : (c->lead == KL_LOW + 1 ? 0.75f : 0.5f) * hush;
+        float far, to = mixed(c, l, c->lead, hush, &far);
         to -= c->mix[l];
         c->mix[l] += p_clamp(to, -step, step);
         c->far[l] += p_clamp(far - c->far[l], -0.3f * step, 0.3f * step);
@@ -2258,7 +2283,7 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
     const tn_state *q = &TN_STATE[c->state];
     float by = c->stopped ? 0.0f : (float)TN_CTL / bar(c), x;
     int moves = own_moves(c);
-    const int stands = c->still && !c->again;   /* (AGAIN: what changed in those bars does, whatever STAY says) */
+    const int stands = tn_stands(c);   /* (AGAIN: what changed in those bars does, whatever STAY says) */
     int l, i, anew_line = 0;
     if (q->quiet && ++c->quiet >= (uint32_t)q->quiet * ((uint32_t)P_SR / TN_CTL))
         enter(c, EV_QUIET);
@@ -2271,7 +2296,8 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
     /* sounds that come and go: over four bars, in any mode, so that nothing is cut off when the mode changes */
     for (l = 0; l < KL_N; l++) {
         tn_drift *d = &c->d[l];
-        if (q->mode != M_GEN)            /* what was on its way when a person took over gets there, in a bar */
+        if (TN_LED(c) >> l & 1) { }      /* (a caught loop says so: led_on) */
+        else if (q->mode != M_GEN)       /* what was on its way when a person took over gets there, in a bar */
             d->in = p_clamp(d->in + (tn_plays(c, l) ? by : -by), 0.0f, 1.0f);
         else {                           /* (a hand on HOW MANY is answered within a bar, the weather's own over four) */
             x = (d->on ? by : -by) * (moves & MV_WEATHER && !(c->count && small_on(c)) ? 0.25f : 1.0f);
@@ -2331,7 +2357,7 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
         if (at != c->last_line && moves & MV_WEATHER) {
             const int every = c->p[P_OFTEN] ? 1 + (100 - c->p[P_OFTEN]) / (leans(c) ? 15 : 4) : 0;   /* (under the small loops who plays is the slow part: minutes, but with OFTEN all the way up) */
             c->last_line = at;
-            if (!c->soon && !c->still && !c->again && is_due(c)) { }   /* (one thing at a line) */
+            if (TN_LED(c) || (!c->soon && !c->still && !c->again && is_due(c))) { }   /* (one thing at a line) */
             else if (c->soon || (every && !c->still && !c->again && (at % (uint32_t)every == 0u || (!leans(c) && low_due(c, 0)))))   /* (the low is not away that long) */
                 line(c, c->soon);
             c->soon = 0;
@@ -2351,7 +2377,7 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
             c->push[i] -= 1.0f;
         if (moves & MV_SWAY)             /* two slow waves that never fall together, some 40 and 90 bars long */
             to = (q->mode == M_GEN ? 14.0f : 18.0f) * (0.6f * p_sin((uint32_t)i * 0x31000000u + (c->b.step << 21) / (uint32_t)(5 + i)) + 0.4f * p_sin((uint32_t)i * 0x57000000u + c->b.step * (1234567u + 211111u * (uint32_t)i)));
-        if ((moves & MV_SWAY || q->mode == M_GEN || !leans(c)) && !c->still && !c->again)
+        if ((moves & MV_SWAY || q->mode == M_GEN || !leans(c)) && !c->still && !c->again && !TN_LED(c))
             c->sway[i] += (moves & MV_SWAY || (!leans(c) && TN_STATE[c->state].moves & MV_SWAY) ? 0.0006f : 0.0f) * (to - c->sway[i]);
         v += c->sway[i] + hd_big(&c->hands, i);
         c->dial[i] += 0.12f * (p_clamp(v, 0.0f, 100.0f) - c->dial[i]);

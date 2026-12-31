@@ -190,7 +190,7 @@ static void by_turns(sk_core *c)         /* after the layers, every TN_CTL sampl
     if (!c->p[P_JOBS] || tn_mode(c) != M_GEN || tn_station(c) || c->alone)
         return;
     if (c->let_step != b->step) {
-        const uint32_t read = b->loop_n ? b->loop_at + (b->step - b->loop_at) % b->loop_n : b->step;
+        const uint32_t read = k_band_read(b);
         const float near = 0.6f - 0.3f * jobs(c);   /* how much of one has to lie on the other */
         k_read_t at[KL_N];
         c->let_step = b->step;

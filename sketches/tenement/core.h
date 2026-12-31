@@ -16,6 +16,9 @@
 #define SK_DEEP 29
 #define KB_LINE 1150u   /* the basement (k_tile.h) stays at its own size here: shorter lines, 30 KB of the pool left over */
 #include "sk.h"
+#ifdef TN_ROOMY
+#define K_AHEAD                          /* (a caught loop has the patterns where they were: catch.h) */
+#endif
 #include "k_play.h"
 #include "k_kick.h"
 #include "modes.h"
@@ -152,32 +155,45 @@ typedef struct {                         /* all of it at one moment, to come bac
 
 /* the looper (hands.h). TN_ROOMY: as much of it as a phone's page has room for; the FM-1 takes the rest */
 #ifdef TN_ROOMY
-#define HD_LAYERS 72
-#define HD_PAGES 512                     /* bars of dials, for all of them: 16 KB */
+#define HD_LAYERS 144                    /* (a caught loop can have thirty) */
+#define HD_PAGES 1024                    /* bars of dials, for all of them: 32 KB */
 #define HD_TAPS 192                      /* presses of the held keys, for all of them */
 #define HD_LOG 1024
-#define HD_SIGNS 96                      /* presets put in, for all of them */
+#define HD_OUTS 96                       /* dials the loops move at once */
+#define HD_SIGNS 256                     /* presets put in, for all of them; a caught loop (catch.h) has some thirty */
 #else
 #define HD_LAYERS 40
 #define HD_PAGES 192
 #define HD_TAPS 96
 #define HD_LOG 384
 #define HD_SIGNS 40
+#define HD_OUTS 40
 #endif
 #define HD_LOOPS 8
 #define HD_BARS 16
 #define HD_PT 32                         /* points a bar */
-#define HD_OUTS 40
 #define HD_HANDS 6
 #define HD_MAGIC 0x33444E48u             /* "HND3" */
 enum { HD_BIG = KL_N, HD_KEY };          /* what a layer is about: a sound's dial (its F_), one of the big four, or a group of keys */
 enum { HG_FLOOR, HG_STUT, HG_LID, HG_WASH, HG_BONES, HG_THROW, HG_N };   /* two that can't both be down are one layer: NO KICK 1, ONLY KICK 2; STUTTER 1, STUTTER 4 2 */
+#ifdef TN_ROOMY
+#define HG_MANY (HG_N + KL_N)            /* and in a caught loop: from HG_N on, a sound each, put out for as long as it is down */
+#else
+#define HG_MANY HG_N
+#endif
 enum { HC_STAY, HC_ORDER, HC_WANDER };
 enum { HL_NEXT, HL_UNDER, HL_ONCE };     /* a loop is the one that goes round; or goes on under whichever that is; or comes once and leaves */
 enum { HE_AMOUNT, HE_SHIFT, HE_SMOOTH, HE_LOCK, HE_REST };
-enum { HO_PICK, HO_FIRE, HO_BARS, HO_WIPE, HO_KEEP, HO_GRAB, HO_LIFT, HO_BACK, HO_REST, HO_SIGN, HO_HOLE, HO_HOME };   /* what O_LOOP asks */
+enum { HO_PICK, HO_FIRE, HO_BARS, HO_WIPE, HO_KEEP, HO_GRAB, HO_LIFT, HO_BACK, HO_REST, HO_SIGN, HO_HOLE, HO_HOME, HO_CATCH, HO_LET };   /* what O_LOOP asks */
 enum { HS_SPEED, HS_MUTATE, HS_REC, HS_CHAIN, HS_ROUNDS, HS_WAIT, HS_ERASE, HS_KIND, HS_OFTEN, HS_REST, HS_PIN, HS_SPEEDS, HS_SLIDE, HS_PULL, HS_CHANCE, HS_ROLL };   /* SPEEDS: all eight */
-enum { SG_VOICE, SG_ENV, SG_LFO, SG_PHRASE, SG_N };   /* the four parts of a sound that have presets */
+enum { SG_VOICE, SG_ENV, SG_LFO, SG_PHRASE, SG_MIX,   /* the four parts of a sound that have presets; and the rest of it, with whether it plays at all: only a caught loop has that (catch.h) */
+#ifdef TN_ROOMY
+       SG_N };
+#define TN_LED(c) ((c)->hands.led)       /* bits: the sounds a caught loop has all of now. Nothing else moves by itself meanwhile */
+#else
+       SG_N = SG_MIX };
+#define TN_LED(c) 0
+#endif
 enum { SL_CUT, SL_BEAT, SL_BAR, SL_ALL };             /* how a loop goes from one of them to the next */
 typedef struct {
     uint8_t on, loop, lane, f, voice;    /* voice: the kind of sound it was played on */
@@ -190,6 +206,9 @@ typedef struct { uint8_t bars, speed, mutate, kind, often, rest; } hd_loop;   /*
 enum { HR_BAR, HR_BEAT, HR_LOOP };      /* how much of a loop CHANCE asks about at a time */
 typedef struct { uint8_t less, miss, roll, spare; uint16_t hole[HD_BARS]; } hd_nudge;   /* how a loop leaves room for the preset. All of it 0: it plays whole. less: 100 - AMOUNT; miss: 100 - CHANCE; roll: HR_; hole: the 16ths of each bar in which the preset plays, a bit each */
 typedef struct { uint8_t on, lane, part, spare; int16_t at, cut, v[K_PROPS]; } hd_sign;   /* a preset that was put in: its loop + 1 (0: none), its sound, which part of it, from which point of the loop on; and all its values, as they are kept in a tn_sound */
+#ifdef TN_ROOMY
+typedef struct { uint32_t bar[HD_BARS], late; uint16_t cut, on; } hd_from;   /* the 16th of the patterns that each bar of a caught loop began at. It was caught in the middle of one: the rest of that is from the round before, and began at late */
+#endif
 typedef struct {                         /* what is kept: a scene's loops */
     uint32_t magic;
     uint8_t cur, chain, rounds, wait, still, off, spare;   /* off: the sounds that were switched off then (an undo asks) */
@@ -202,7 +221,10 @@ typedef struct {                         /* what is kept: a scene's loops */
     int8_t pt[HD_PAGES][HD_PT];
     hd_sign sign[HD_SIGNS];
     uint8_t slide[HD_LOOPS];             /* SL_ */
-    hd_nudge nudge[HD_LOOPS];            /* (the last thing in here: what was kept before there was one reads as 0) */
+    hd_nudge nudge[HD_LOOPS];            /* (what was kept before there was one reads as 0) */
+#ifdef TN_ROOMY
+    hd_from from[HD_LOOPS];
+#endif
 } hd_set;
 typedef struct { uint32_t at; uint8_t lane, f, voice; float base, v; } hd_was;   /* the diary of the hands: at a point, a dial that stood at base was put at v */
 typedef struct {
@@ -236,6 +258,12 @@ typedef struct {
     int16_t guest_of[KL_N];              /* which they were, or -1 */
     uint8_t marked, whole, said;         /* 1: there is something to take back; 2: to put back. whole: the dials go with it. said counts the answers, */
     int8_t what, answer;                 /* to which of HO_: -1 it could not */
+#ifdef TN_ROOMY
+    /* what was heard, to catch it after it was: a frame a point (catch.h) */
+    uint8_t led, outs, forced, was_out;  /* bits, a sound each: a caught loop has it; that has it out just now; a hand had it back all the same; as it was a moment ago */
+    uint32_t seen, newest;               /* how many points in a row, the last of them: newest */
+    struct { tn_sound s[KL_N]; float big[4]; uint8_t in, held; uint32_t read; } frame[HD_BARS * HD_PT];
+#endif
 } hd_state;
 
 /* FROM (P_ROAM), a bit each: what may come and play by itself. The first two: which sounds take another's place. The other two: what nudges the dials (nudges.h).
@@ -340,6 +368,8 @@ int hd_lift(sk_core *c, int layer);
 void hd_keep(sk_core *c);
 int hd_last(sk_core *c);
 int hd_grab(sk_core *c, int bars);
+int hd_catch(sk_core *c, int bars);      /* the last bars as they were heard, whoever did it, into a loop. -1: no room, or nothing was heard yet */
+void hd_let_go(sk_core *c);              /* a caught loop waits, and what moves by itself goes on */
 void hd_heard(const sk_core *c, int lane, tn_sound *own);   /* a sound with what loops and hands do to it */
 hd_set *hd_kept(sk_core *c);
 int hd_back(sk_core *c, int all);

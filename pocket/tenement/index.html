@@ -73,7 +73,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #tab .ends { position: absolute; left: calc(16 * var(--u)); right: calc(16 * var(--u)); bottom: calc(2 * var(--u)); display: flex; justify-content: space-between; font-size: calc(10.5 * var(--u)); }
 #swap { position: absolute; left: 0; top: 0; min-height: max(44px, calc(36 * var(--u))); padding: 0 calc(16 * var(--u)); font-size: calc(10.5 * var(--u)); color: var(--pale); text-shadow: 0 0 4px #08070c, 0 0 8px #08070c; } #swap::after { content: " \21c4"; color: var(--sand); }
 /* noodle */
-#noo #loopline { padding-bottom: calc(5 * var(--u)); }
+#noo #loopline, #gen #loopline { padding-bottom: calc(5 * var(--u)); }
 #lanes { display: grid; grid-template-columns: repeat(6, 1fr); margin: 0 calc(8 * var(--u)); }
 #lanes button { height: calc(34 * var(--u)); text-align: center; font-size: calc(11 * var(--u)); color: var(--sand); border-bottom: 1px solid var(--rim); }
 #lanes [aria-pressed=true] { color: var(--ground); background: var(--ac); border-color: var(--ac); } #lanes .off { text-decoration: line-through; }
@@ -152,7 +152,7 @@ body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start
 <header id="head"><b class="big"><svg viewBox="0 0 17 19" aria-hidden="true"><path d="M0 0H8V5H0ZM9 0H17V5H9ZM0 6H8V11H0ZM9 6H17V11H9ZM0 12H8V19H0Z"/></svg>TENEMENT</b><button id="loops" hidden></button><button id="solo" hidden></button><a id="fm" href="../../sketch/tenement/" aria-label="The FM-1 version">FM-1 &rsaquo;</a><button id="look" aria-label="Just the picture"><svg viewBox="0 0 16 16" aria-hidden="true"><path d="M1 5V1H5M11 1H15V5M15 11V15H11M5 15H1V11"/></svg></button><button id="state" aria-label="Where it is, and where it has been"><i></i><span></span></button></header>
 <nav id="modes" aria-label="Mode"></nav>
 <main id="stage"><canvas id="c" aria-hidden="true"></canvas>
-  <section class="mode" id="gen" hidden><div id="cells" class="touch"></div><div class="dials"></div><div class="row" id="from" role="group" aria-label="What comes by itself"></div><div class="row"><button class="key" id="now">Change now</button><button class="key" id="calm">As the take</button></div><div class="row holds"></div></section>
+  <section class="mode" id="gen" hidden><div id="cells" class="touch"></div><div class="dials"></div><div class="row" id="from" role="group" aria-label="What comes by itself"></div><div class="row"><button class="key" id="now">Change now</button><button class="key" id="calm">Back to the preset</button></div><div class="row holds"></div></section>
   <section class="mode touch" id="tab" hidden></section>
   <section class="mode" id="noo" hidden><div id="lanes" role="group" aria-label="Which sound"></div><div id="figure" class="touch"><span class="y"></span><span class="x"></span></div>
     <div id="secs" role="group" aria-label="Which part of it"></div><div id="flip"><button id="prev" aria-label="The preset before"><svg viewBox="0 0 12 18"><path d="M10 1L2 9L10 17"/></svg></button><div id="name"><div class="big"></div></div><button id="next" aria-label="The next preset"><svg viewBox="0 0 12 18"><path d="M2 1L10 9L2 17"/></svg></button></div>
@@ -413,7 +413,7 @@ function build() {
     hand(b, { down: (f) => { if (L_.found(KEYS, GROUP[k])) { f.no = true; return; } key(k, 1); if (k > 1) say(soft(kit.holdSays[k]), 1500); }, up: (f) => { if (!f.no && ![...fingers.values()].some((o) => o.on === b)) key(k, 0); } });
     b.onkeydown = (e) => { if ((e.key === "Enter" || e.key === " ") && !e.repeat) { e.preventDefault(); downKeys.set(e.key.toLowerCase(), k); key(k, 1); } };   // (let go below, wherever the focus is by then)
   }
-  L_ = looper({ presets, nudge, $, el, put, pressed, soft, hand, dial, send, act, says: (t, ms) => say(t, ms, true), done: (v = true) => { byLoops = v; }, play: () => { if (![NOO, PER].includes(mode())) order(DO.EVENT, EV.GEN + PER); },
+  L_ = looper({ presets, nudge, all: () => mode() === GEN, $, el, put, pressed, soft, hand, dial, send, act, says: (t, ms) => say(t, ms, true), done: (v = true) => { byLoops = v; }, play: () => { if (![NOO, PER].includes(mode())) order(DO.EVENT, EV.GEN + PER); },
     kit: { size: (k) => own.ex.pg_size(k), holds: kit.holds, lanes: [...kit.lanes, "ROOM", "KEYS"], big: (f) => kit.dials[f], field: (f) => fields[f]?.[0] ?? "" } });
   spotRow = L_.spots({ home: goHome, away: L_.away, loops: L_.moves, here: (p) => L_.here(p, pads[p].left) }); $("pads").after(spotRow);
   $("per").prepend(L_.strip());
@@ -509,13 +509,13 @@ const bit = (k) => !!((k < 16 ? st[S.LO] >> k : st[S.HI] >> (k - 16)) & 1);
 /* generative's three buttons, and the bar's */
 $("now").onclick = () => { order(DO.NOW); say("Something changes on the next bar", 1500); if (playing) asked = { until: performance.now() + 6000, was: soundNames() }; };
 /* the two modes that go on by themselves: stay, and the last 8 bars again. There the bar's first two go back and ahead (stays.h) */
-const goesOn = () => mode() === GEN || mode() === TAB, stands = () => lane(0, L.HOLDS), rounds = () => lane(1, L.HOLDS), goneBack = () => lane(2, L.HOLDS), more = () => lane(3, L.HOLDS);
+const goesOn = () => mode() === GEN || mode() === TAB, stands = () => lane(0, L.HOLDS), rounds = () => lane(1, L.HOLDS), goneBack = () => lane(2, L.HOLDS), more = () => lane(3, L.HOLDS), justCaught = () => goesOn() && byLoops && !!L_?.led && !!L_.steps;
 const far = el("div", "", { className: "dials far" }), below = el("div", "", { className: "row holds" }), staying = [document.querySelector("#gen .holds"), below].map((r) => {
   const a = el("button", "Stay like this", { className: "key stay", onclick: () => { const on = stands(); order(DO.STAY, 2); if (!on) say("Nothing changes by itself now. What you turn still does", 2000); } });
   const b = el("button", "The last 8 bars again", { className: "key again", onclick: () => order(DO.AGAIN, 2) });
   r.append(a, b); return [a, b];
 });
-$("calm").onclick = () => { order(DO.CALM); say("Back to the take, and off again", 1500); };
+$("calm").onclick = () => { order(DO.CALM); say("The preset as it is written. It goes on from there", 2200); };
 $("keepit").onclick = () => { if (!playing) return; act("ph_mine", 4); say(`Kept, in the place of ${soft(kit.takes[st[S.NAME]])}`, 2000); };
 $("clock").onclick = () => { const some = st?.[S.MUTE] || st?.[S.ALONE] || [0, 1, 2, 3, 4, 5].some((l) => lane(l, L.AWAY) === 2); order(DO.ALL); say(some ? "What you put out is back" : "All six play", 1300); };
 $("song").onclick = () => { if (playing) openSheet(open === "sound" ? null : "sound"); };
@@ -606,13 +606,13 @@ function write() {
   const there = station(), t = there && st[S.PICKED] > 0;
   if (t !== trainy) { trainy = t; section = t ? TRAIN : section === TRAIN ? 0 : section; panel(); }
   if ($("cells").classList.toggle("board", there) !== atStation) { atStation = there; measure(); }
-  put($("state").lastChild, !goesOn() ? soft(s.name) : rounds() ? "8 bars again" : goneBack() ? `Back ${goneBack() - 1}` : stands() ? "Stays" : soft(s.name));
+  put($("state").lastChild, !goesOn() ? soft(s.name) : L_?.led ? "In a loop" : rounds() ? "8 bars again" : goneBack() ? `Back ${goneBack() - 1}` : stands() ? "Stays" : soft(s.name));
   froms.forEach((b) => pressed(b, from() & b.bit));
   for (const [a, b] of staying) { pressed(a, !!stands()); pressed(b, !!rounds()); }
-  put($("undo"), goesOn() ? "BACK" : "UNDO"); put($("fresh"), goesOn() && goneBack() ? "AHEAD" : "FRESH");
+  put($("undo"), goesOn() && !justCaught() ? "BACK" : "UNDO"); put($("fresh"), goesOn() && goneBack() ? "AHEAD" : "FRESH");
   $("solo").hidden = !st[S.ALONE]; if (st[S.ALONE]) put($("solo"), `Solo: ${soft(kit.lanes[st[S.ALONE] - 1])}  \u00d7`);
   if (L_?.ready) {
-    const own_ = m === PER ? $("per") : m === NOO ? $("noo") : null; if (own_ && L_.line.parentNode !== own_) { if (m === PER) own_.firstChild.after(L_.line); else own_.prepend(L_.line); measure(); }   // over what the hands are on: they would cover it
+    const own_ = m === PER ? $("per") : m === NOO ? $("noo") : null, gen_ = $("gen"); if (m === GEN && L_.line.parentNode !== gen_) { gen_.prepend(L_.line); measure(); } if (own_ && L_.line.parentNode !== own_) { if (m === PER) own_.firstChild.after(L_.line); else own_.prepend(L_.line); measure(); }   // over what the hands are on: they would cover it
     const b = $("loops"), busy = L_.rec || L_.erase; b.hidden = L_.open || !!L_.rec && !!own_ || !busy && (!L_.any() || !!st[S.ALONE]);   // (a solo is the more pressing thing to get out of)
     if (busy) $("solo").hidden = true;
     if (!b.hidden) { put(b, L_.rec ? `\u25cf Loop ${L_.cur + 1}` : L_.erase ? "Erasing  \u00d7" : L_.waits ? "Loops wait" : "Loops on"); b.classList.toggle("rec", !!busy); pressed(b, !busy && !L_.waits); }
@@ -621,7 +621,7 @@ function write() {
   pressed($("one"), !!st[S.ALONE]);
   big($("title"), kit.scenes[name >> 2], 35, 340);
   [...$("takes").children].forEach((b, k) => { put(b, soft(kit.takes[(name & ~3) + k])); pressed(b, k === (name & 3) && st[S.LAND] < 0); b.classList.toggle("soon", st[S.LAND] >= 0 && k === (name & 3)); });
-  put($("song").lastChild, `${Math.round(st[S.BPM])} BPM`); $("stop").classList.toggle("still", !!st[S.STOPPED]); $("undo").classList.toggle("off", !(goesOn() ? more() : st[S.HAD] || L_?.steps));
+  put($("song").lastChild, `${Math.round(st[S.BPM])} BPM`); $("stop").classList.toggle("still", !!st[S.STOPPED]); $("undo").classList.toggle("off", !(goesOn() && !justCaught() ? more() : st[S.HAD] || L_?.steps));
   if (m === GEN) cells.forEach((c, l) => {
     const kin = lane(l, L.KIN), lean = lane(l, L.LEAN), on = lane(l, L.IN);
     if (there) { put(c.n, says[l]?.[0] ?? ""); put(c.w, `, ${says[l]?.[1] ?? ""}`); fitted.delete(c.n); return; }
@@ -630,7 +630,7 @@ function write() {
     const loops = lane(l, L.LOOPS), nth = [0, 1, 2, 3, 4, 5, 6, 7].filter((k) => loops >> k & 1).map((k) => k + 1);   // (a loop somebody forgot is not the weather)
     const small = lane(l, L.SMALL), passes = small && (small > 8 ? "A small loop" : `Loop ${small} passes`);
     c.w.classList.toggle("looped", !!(loops || small) && !shut(l));
-    put(c.w, shut(l) ? "Off" : loops ? `${nth.length > 1 ? "Loops" : "Loop"} ${nth.join(", ")}${kin >= 0 && lean > .03 ? `, ${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : ""}` : on < .02 ? "Out for now" : passes ? passes : kin >= 0 && lean > .03 ? `${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : on < .98 ? "Coming or going" : soft(kit.lanes[l]) + home);
+    put(c.w, shut(l) ? "Off" : loops && lane(l, L.AWAY) ? `Loop ${nth.at(-1)} has it out` : loops ? `${nth.length > 1 ? "Loops" : "Loop"} ${nth.join(", ")}${kin >= 0 && lean > .03 ? `, ${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : ""}` : on < .02 ? "Out for now" : passes ? passes : kin >= 0 && lean > .03 ? `${Math.round(lean * 100)}% ${soft(kit.cuts[kin])}` : on < .98 ? "Coming or going" : soft(kit.lanes[l]) + home);
   });
   if (asked && !there) {                                    // what the change was, by name
     const now = soundNames(), l = now.findIndex((n, k) => n !== asked.was[k]);
@@ -864,7 +864,7 @@ function draw(now) {
 /* ---- undo, and a clean slate with the way back: what was is kept beside it, a reload long too */
 let since = null, moving = null;
 const b64 = (a) => { let s = ""; for (const x of a) s += String.fromCharCode(x); return btoa(s); }, bytes = (s) => (s ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) : null);
-$("undo").onclick = () => { if (!playing) return; if (goesOn() && more()) { order(DO.BACK, 1); say("As it was before this, and it stays. Again: further", 2200); return; } if (!goesOn() && byLoops && L_.steps) { L_.undo(); return; } if (since === st[S.WAS_N] && !st[S.HAD] && (justOpened || kept.before)) { if (justOpened) swap(); else back(); return; } if (goesOn()) { say(goneBack() ? "That is as far back as it goes" : "Nothing to go back to yet"); return; } if (!st[S.HAD]) { if (L_.steps) L_.undo(); else say("Nothing to undo"); return; } order(DO.UNDO); say("As it was before you started on it. Again: put it back"); };
+$("undo").onclick = () => { if (!playing) return; if (justCaught()) { L_.undo(); return; } if (goesOn() && more()) { order(DO.BACK, 1); say("As it was before this, and it stays. Again: further", 2200); return; } if (!goesOn() && byLoops && L_.steps) { L_.undo(); return; } if (since === st[S.WAS_N] && !st[S.HAD] && (justOpened || kept.before)) { if (justOpened) swap(); else back(); return; } if (goesOn()) { say(goneBack() ? "That is as far back as it goes" : "Nothing to go back to yet"); return; } if (!st[S.HAD]) { if (L_.steps) L_.undo(); else say("Nothing to undo"); return; } order(DO.UNDO); say("As it was before you started on it. Again: put it back"); };
 function over(store, words, stash, fresh = false, set) { if (moving) return; gone(); openSheet(null); clearTimeout(keepTimer); moving = { store, words, stash, ...set }; justOpened = false; L_.view(false); call("over", bytes(store), true, DO.STOP, fresh, set ? !!set.wait : fresh || !!kept.wait, set?.sets, set?.guest); }
 function arrived(was, mine) {
   const m = moving; moving = null; if (!m) return;

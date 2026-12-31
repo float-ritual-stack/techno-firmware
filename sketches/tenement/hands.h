@@ -64,7 +64,14 @@ static void hd_room(hd_state *h, int l, int on, uint32_t rel, float by)   /* it 
     h->play[l].off = to;
     h->play[l].was = (uint8_t)on;
 }
-static void hd_full(hd_state *h, int l) { static const hd_nudge ALL; h->s.nudge[l] = ALL; }   /* there all the time, all of it */
+#ifdef TN_ROOMY
+#define FROM_NONE(h, l) ((h)->s.from[l].on = 0)
+#define FROM_COPY(h, to, was) ((h)->s.from[to] = (h)->s.from[was])
+#else
+#define FROM_NONE(h, l) ((void)0)
+#define FROM_COPY(h, to, was) ((void)0)
+#endif
+static void hd_full(hd_state *h, int l) { static const hd_nudge ALL; h->s.nudge[l] = ALL; FROM_NONE(h, l); }   /* there all the time, all of it */
 static void hd_settle(hd_state *h, int l, int to, uint32_t from)   /* what CHANCE left out in the round that began so many 16ths after loop l did: holes in loop to, and it is asked no more */
 {
     const hd_loop *o = &h->s.loop[l];
@@ -277,17 +284,21 @@ static int hd_choice(const tn_sound *s, int f)   /* one of a few things, not a w
 /* A preset pressed while REC is lit is a sign in the loop: from here on, that part of that sound is this, all of its values, until the next sign of its kind; and the
  * last one goes on over the loop's end until the first comes round. What the loops' dials and the hands do is on top of it. (Before, each value was a layer of its
  * own: rounded, so that no preset was itself any more, and gone at the loop's start) */
-static int hd_part(int f) { return f < K_PROPS ? SG_VOICE : f <= F_FLOOR ? SG_ENV : f <= F_TO ? SG_LFO : f == F_TURN || f == F_LOOP || f == F_NAME ? SG_PHRASE : -1; }
-static const uint32_t HD_PART[SG_N] = { 0xFFu, 15u << F_ATTACK, 15u << F_RATE, 1u << F_TURN | 1u << F_LOOP | 1u << F_NAME };
+static int hd_part(int f) { return f < K_PROPS ? SG_VOICE : f <= F_FLOOR ? SG_ENV : f <= F_TO ? SG_LFO : f == F_TURN || f == F_LOOP || f == F_NAME ? SG_PHRASE : SG_N > SG_MIX ? SG_MIX : -1; }
+static const uint32_t HD_PART[SG_N] = { 0xFFu, 15u << F_ATTACK, 15u << F_RATE, 1u << F_TURN | 1u << F_LOOP | 1u << F_NAME,
+#ifdef TN_ROOMY
+    1u << F_LEVEL | 1u << F_TRIM | 1u << F_NEAR | 1u << F_LATE | 1u << F_STUCK | 1u << F_HABIT | 1u << F_ECHO | 1u << F_ROOM
+#endif
+};
 static const tn_sound *hd_sound(const sk_core *c, int l, const tn_sound *s, tn_sound *own);
 static int16_t *hd_in(hd_sign *q, int f)   /* where a sign has that field */
 {
-    return &q->v[f < K_PROPS ? f : f <= F_FLOOR ? f - F_ATTACK : f <= F_TO ? f - F_RATE : f == F_NAME ? 0 : f == F_TURN ? 1 : 2];
+    return &q->v[f < K_PROPS ? f : f <= F_FLOOR ? f - F_ATTACK : f <= F_TO ? f - F_RATE : f == F_NAME ? 0 : f == F_TURN ? 1 : f == F_LOOP ? 2 : f == F_LEVEL ? 0 : f == F_TRIM ? 1 : f == F_NEAR ? 2 : f == F_LATE ? 3 : f == F_STUCK ? 4 : f == F_HABIT ? 5 : f == F_ECHO ? 6 : 7];
 }
 static void hd_sign_of(hd_sign *q, const tn_sound *t)   /* what that part of it is */
 {
     int f;
-    q->cut = t->cut;
+    q->cut = q->part == SG_MIX ? 1 : t->cut;   /* (that one's: 1 it plays, 0 it does not) */
     for (f = 0; f < K_PROPS; f++) q->v[f] = 0;
     for (f = 0; f < F_N; f++) if (hd_part(f) == q->part) *hd_in(q, f) = *field((tn_sound *)(uintptr_t)t, f);
     if (q->part == SG_PHRASE) {
@@ -418,16 +429,21 @@ static void hd_partly(tn_sound *t, const tn_sound *from, int p, float x)   /* a 
     for (f = 0; f < F_N; f++) {
         float a;
         if (hd_part(f) != p) continue;
-        if (apart || x <= 0.0f || f == F_RATE || hd_choice(t, f)) {
+        if (apart || x <= 0.0f || f == F_RATE || f == F_STUCK || hd_choice(t, f)) {
             if (!all) *field(t, f) = *field((tn_sound *)(uintptr_t)from, f);
             continue;
         }
-        a = hd_way((float)*field((tn_sound *)(uintptr_t)from, f), (float)*field(t, f), x, f < K_PROPS ? tn_prop(t, f)->lo >= 0 && tn_prop(t, f)->hi > 400 : f != F_FLOOR && f != F_DEPTH);
+        a = hd_way((float)*field((tn_sound *)(uintptr_t)from, f), (float)*field(t, f), x, f < K_PROPS ? tn_prop(t, f)->lo >= 0 && tn_prop(t, f)->hi > 400 : p == SG_ENV && f != F_FLOOR);
         *field(t, f) = (int16_t)hd_int_of(a);
     }
     if (p == SG_VOICE && !all) t->cut = from->cut;
     if (p == SG_PHRASE) t->add = from->add, t->off = from->off;
 }
+#ifdef TN_ROOMY
+static void led_by(sk_core *c);
+#else
+#define led_by(c) ((void)0)
+#endif
 static void hd_wear(sk_core *c)          /* the sounds with the loops' presets in them, as they are now */
 {
     hd_state *h = &c->hands;
@@ -471,7 +487,7 @@ static void hd_wear(sk_core *c)          /* the sounds with the loops' presets i
             d = h->play[loop].at - (float)q->at;
             d = d < 0.0f ? d + (float)n : d;
             if (h->by[l][p] != i || d < h->since[l][p] - 1.0f) {   /* it has just come: what a hand did to the one before is over */
-                h->bent[l] &= ~HD_PART[p];
+                if (h->by[l][p] != i || !(TN_LED(c) >> l & 1)) h->bent[l] &= ~HD_PART[p];   /* (but in a caught loop, which has all of it, a hand's own stays for as long as there is no other) */
                 if (p == SG_LFO && q->v[2] == SH_FLOODS && h->by[l][p] != i) flood_in(c, l, 2.0f);
                 h->by[l][p] = (int16_t)i;
             }
@@ -494,9 +510,9 @@ static void hd_wear(sk_core *c)          /* the sounds with the loops' presets i
             if (from != to && p != SG_PHRASE && (p != SG_VOICE || K_CUT[from->cut].voice == K_CUT[to->cut].voice))
                 for (f = 0; f < F_N; f++) {   /* on the way: what can slide does. (An LFO's RATE goes in steps, and would jump at each) */
                     float a, b;
-                    if (hd_part(f) != p || h->bent[l] >> f & 1u || f == F_RATE || hd_choice(&is, f)) continue;
+                    if (hd_part(f) != p || h->bent[l] >> f & 1u || f == F_RATE || f == F_STUCK || hd_choice(&is, f)) continue;
                     a = (float)*hd_in((hd_sign *)(uintptr_t)from, f); b = (float)*hd_in((hd_sign *)(uintptr_t)to, f);
-                    a = hd_way(a, b, p_clamp(x, 0.0f, 1.0f), f < K_PROPS ? tn_prop(&is, f)->lo >= 0 && tn_prop(&is, f)->hi > 400 : f != F_FLOOR && f != F_DEPTH);
+                    a = hd_way(a, b, p_clamp(x, 0.0f, 1.0f), f < K_PROPS ? tn_prop(&is, f)->lo >= 0 && tn_prop(&is, f)->hi > 400 : p == SG_ENV && f != F_FLOOR);
                     *field(&is, f) = (int16_t)(a + (a < 0.0f ? -0.5f : 0.5f));
                 }
             wears |= (uint8_t)(1u << p);
@@ -518,6 +534,7 @@ static void hd_wear(sk_core *c)          /* the sounds with the loops' presets i
         h->wears[l] = wears;
         if (tn_heard(c, l)->cut != had) c->snap |= (uint8_t)(1u << l);
     }
+    led_by(c);
 }
 void hd_sign_is(const sk_core *c, int i, tn_sound *own)
 {
@@ -1055,6 +1072,8 @@ void hd_ask(sk_core *c, int what, int b)
     case HO_SIGN: hd_sign_off(c, b); break;
     case HO_HOLE: { const int n = hd_cell(h->s.loop[h->s.cur].bars); hd_hole(c, b * n, (b + 1) * n, hd_holes(c, b) != 1); } break;
     case HO_HOME: is = hd_home(c, b); break;
+    case HO_CATCH: { const int was = h->marked; hd_mark(c, 0, 1); if ((is = hd_catch(c, b)) < 0 && was != 1) h->marked = 0; } break;
+    case HO_LET: hd_let_go(c); break;
     case HO_REST: if (b >= 0 && b < HD_LAYERS) hd_edit(c, b, HE_REST, !h->s.layer[b].rest); break;
     default: return;
     }
@@ -1119,6 +1138,7 @@ int hd_copy(sk_core *c)                  /* the open loop into the next empty pl
     }
     if (h->full) return hd_undone(c, to);
     h->s.nudge[to] = h->s.nudge[from];
+    FROM_COPY(h, to, from);
     h->rev++;
     return to;
 }
@@ -1364,7 +1384,7 @@ static const tn_sound *hd_sound(const sk_core *c, int l, const tn_sound *s, tn_s
         tn_ends(s, f, &lo, &hi);
         x = hd_value(hd_place((float)tn_field(s, f), (float)lo, (float)hi) + h->out[i].now, (float)lo, (float)hi);
         v = lim((int)(x + (x < 0.0f ? -0.5f : 0.5f)), lo, hi);
-        if (h->out[i].on) wake(own, f, v);
+        if (h->out[i].on && !(TN_LED(c) >> l & 1 && h->out[i].on < 3)) wake(own, f, v);   /* (a caught loop is what was heard, dials that wait for others and all) */
         if (f == F_TO) { v = to_prop(voice_of(s), v); v = v < 0 ? TO_LEVEL : to_of(voice_of(s), v); }
         if (f == F_NAME) v += k_phrase_first(KL_N);
         *field(own, f) = (int16_t)v;
@@ -1404,6 +1424,8 @@ static void hd_bar(sk_core *c)           /* at a bar line: which loops */
     }
 }
 #include "nudges.h"
+#include "catch.h"
+
 static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the dials are looked at. by: bars since the last */
 {
     hd_state *h = &c->hands;
@@ -1412,7 +1434,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
     const int cur = h->s.cur;
     float in, q;
     int i, g, l;
-    uint8_t held = 0, on[HD_LOOPS];
+    uint8_t held = 0, outs = 0, on[HD_LOOPS];
     if (h->was_step != step || !h->ran) {
         if (h->ran && step - h->was_step > 64u) {   /* the band's own count was moved: the loops go along, and the diary begins again */
             for (i = 0; i < HD_LOOPS; i++) h->play[i].begun += (step - h->was_step) & ~15u;
@@ -1555,7 +1577,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
         y = &h->s.layer[t->layer - 1];
         l = y->loop;
         g = y->f;
-        if (!on[l] || y->rest || h->key[g].tap == i || !hd_tap_is(h, t, &a, &n)) continue;
+        if (!on[l] || y->rest || (g < HG_N && h->key[g].tap == i) || !hd_tap_is(h, t, &a, &n)) continue;
         all = hd_long(&h->s.loop[l]);
         rel = (int)(h->now - 2u * h->play[l].begun);
         was = rel - a >= 0 ? (rel - a) / all : -((a - rel + all - 1) / all);
@@ -1574,6 +1596,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
             }
             if (h->skip[i]) continue;
             h->is[t->layer - 1] = (float)t->v;
+            if (g >= HG_N) { outs |= (uint8_t)(1u << (g - HG_N)); continue; }
             if (g == HG_FLOOR || g == HG_STUT || g == HG_BONES) h->dropped = step;
             if (!(h->by_hand & (HD_KEYS[g][0] | HD_KEYS[g][1]))) held = (uint8_t)((held & ~(HD_KEYS[g][0] | HD_KEYS[g][1])) | HD_KEYS[g][t->v - 1]);
         }
@@ -1582,6 +1605,8 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
     if (held & 48u && !(h->held & 48u))
         c->b.loop_at = again_from(c) & (held & 16u ? ~1u : ~3u);
     h->held = held;
+    led_on(c, outs);
+    seen(c);
 }
 
 /* a choice that is put elsewhere while REC is lit, and the open loop has it already (CATCH HANDS put it there): from here to the loop's end it stands there,
@@ -1661,7 +1686,7 @@ int hd_back(sk_core *c, int all)         /* what was put in hands.s is what is s
         hd_layer *y = &h->s.layer[i];
         if (!y->on) continue;
         y->on = 1;
-        if (y->loop >= HD_LOOPS || y->lane > HD_KEY || y->voice >= KV_N || y->f >= (y->lane == HD_KEY ? HG_N : y->lane == HD_BIG ? 4 : F_N)) y->on = 0;
+        if (y->loop >= HD_LOOPS || y->lane > HD_KEY || y->voice >= KV_N || y->f >= (y->lane == HD_KEY ? HG_MANY : y->lane == HD_BIG ? 4 : F_N)) y->on = 0;
         for (b = 0; b < HD_BARS; b++) {
             const int g = y->page[b];
             if (!y->on || g > HD_PAGES || (g && h->used[g - 1])) y->page[b] = 0;

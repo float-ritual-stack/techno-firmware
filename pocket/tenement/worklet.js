@@ -2,7 +2,7 @@
 // TENEMENT's firmware in an AudioWorklet, for the page beside it. The page's messages are calls to web.c's ph_* functions, made between two
 // quanta; what it draws from goes back some thirty times a second, the words and the open loop's rows only when they have changed.
 // The looper's own (loops.h's pg_* functions): a scene's loops are kept here while another scene plays, and so are the steps UNDO goes back.
-const EVERY = 11, STEPS = 16, WAIT = 5, CAUGHT = ["pg_grab", "pg_last", "pg_lift", "pg_copy", "pg_home", "pg_here"];
+const EVERY = 11, STEPS = 16, WAIT = 5, CAUGHT = ["pg_grab", "pg_catch", "pg_last", "pg_lift", "pg_copy", "pg_home", "pg_here"];
 class Pocket extends AudioWorkletProcessor {
   constructor({ processorOptions: { module, store, fresh, sets, wait } }) {
     super();
@@ -62,11 +62,15 @@ class Pocket extends AudioWorkletProcessor {
       const woke = this.ex.pg_woke();                       // sounds that were off, and a hand on their dials has brought back: a step too
       while (this.back.length && this.same(this.back.at(-1)) && !(this.back.at(-1)[this.OFF] & woke)) this.back.pop();
       const b = this.back.pop(), wait = this.numbers()[11];
-      if (b) { this.put(b); this.ex.pg_set(WAIT, wait); }
+      if (b) { this.put(b); this.ex.pg_set(WAIT, b.outs ? b.outs[2] : wait); if (b.outs) this.ex.pg_outs(b.outs[0], b.outs[1]); }
       this.ex.pg_doze(b ? b[this.OFF] : 255);
       this.port.postMessage({ undone: !!b || !!woke });
     } else if (f === "sets") { this.shelf(a[0]); this.lay(a[1]); }   // (all of them at once: none, or the ones from before)
-    else if (CAUGHT.includes(f)) this.port.postMessage({ did: f, got: this.ex[f](...a) });
+    else if (CAUGHT.includes(f)) {
+      const s = this.numbers(), was = [s[18], s[46], s[11]], got = this.ex[f](...a);
+      if (f === "pg_catch" && got >= 0 && this.back.length) this.back.at(-1).outs = was;   // (who was off or alone is in the loop now: UNDO puts them off again)
+      this.port.postMessage({ did: f, got });
+    }
     else if (f.startsWith("pg_")) this.ex[f](...a);
     else return false;
     this.saveIn = 25;
