@@ -1646,7 +1646,7 @@ static int swings(const sk_core *c)       /* does anything that is heard have a 
         if (sounds(c, l))
             for (k = 0; k < 64u; k++)
                 if ((c->b.lane[l].when.rule && c->b.lane[l].when.rule->stands) ||   /* (an echo that is struck, and not with much of a swing) */
-                    (c->b.step + k) & 1u && (k_lane_read(&c->b.lane[l], l, read + k, &o), o.c != '.')) return 1;
+                    ((c->b.step + k) & 1u && (k_lane_read(&c->b.lane[l], l, read + k, &o), o.c != '.'))) return 1;
     return 0;
 }
 int tn_quiet(const sk_core *c, int p)
