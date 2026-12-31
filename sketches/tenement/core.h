@@ -135,6 +135,9 @@ typedef struct {
     uint8_t kept;                        /* a hand brought it in: no dial takes it out */
     uint8_t held;                        /* the dials of its voice a hand has put where they are, a bit each: they do not lean */
     uint8_t rests;                       /* GENERATIVE: a hand put it out for now, so many bars ago, + 1; 0: no hand did */
+#ifdef TN_ROOMY
+    uint8_t down;                        /* it came in by itself, louder than what it replaced: held down by so many halves of a dB (comes_in, jobs.h). A preset a hand picks isn't */
+#endif
     int16_t from;                        /* the take it came from */
     int16_t kin;                         /* the cut it leans toward, or -1: it leans by itself */
     float in, turn, lean, len;           /* how far in it is; its round of leaning, 0..1; how far it leans now, 0..1; that round, bars */
@@ -262,6 +265,9 @@ typedef struct {
     float idle;                          /* seconds since the last thing that was done to them */
     tn_sound guest[KL_N];                /* and with undo: the sounds that stood in the take's places, */
     int16_t guest_of[KL_N];              /* which they were, or -1 */
+#ifdef TN_ROOMY
+    uint8_t guest_down[KL_N];            /* and how far each was held down */
+#endif
     uint8_t marked, whole, said;         /* 1: there is something to take back; 2: to put back. whole: the dials go with it. said counts the answers, */
     int8_t what, answer;                 /* to which of HO_: -1 it could not */
 #ifdef TN_ROOMY

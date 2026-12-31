@@ -74,6 +74,31 @@ static const tn_fit FIT[K_CUTS] = {      /* in the order of K_CUT. Measured in t
     { 0x01AFE000u, JB_LEAD, 1 },    /* TANNOY */
     { 0x003AF200u, JB_BED, 14 },    /* PLATFORM HUM */
 };
+#ifdef TN_ROOMY
+/* COMING IN. lf1m, 2026-12-30: "often there's something that comes in a bit loud and there's no way for a quick lower volume". Of the sounds GENERATIVE or
+ * CHANGE NOW put in another's place a quarter came in more than 3 dB louder than what they replaced, one in ten more than 6, the worst 24. So one that
+ * would is held down, most of the way: of what is over 1 dB, TN_COMES is left, and no more than 12 dB is taken. Never up: what is quieter comes in quieter.
+ * It is that sound's for as long as it stands there (tn_drift.down), and nothing is written into the preset: picked by hand it is as written.
+ * Not the kick, nor DROWNED, which is the kick through its room: the floor is as it is written (and no kick is more than 4 dB over another).
+ * How loud each is, by itself, with LEVEL at 70: dB under full scale, as an ear has it (K-weighted), the mean of the 2440 that came in, in all the takes */
+static const uint8_t UNDER[K_CUTS] = {   /* in the order of K_CUT, a line for each place */
+    16, 13, 11, 12, 13, 11, 10,
+    17, 21, 13, 16, 16, 22, 15, 20,
+    30, 21, 22, 22, 23, 24, 22, 22, 12, 11, 15, 12, 9, 6, 10, 6, 11, 11,
+    19, 14, 19, 18, 16, 16, 15,
+    17, 16, 14, 15, 14, 17,
+    26, 31, 16, 25, 27, 22, 15, 24, 20,
+};
+#define TN_COMES 0.3f
+static float loud_db(const tn_sound *s) { return 12.0412f * lg2((float)(s->level > 1 ? s->level : 1) * (1.0f / 70.0f)) - (float)UNDER[s->cut]; }
+static float stood(const sk_core *c, int l) { return loud_db(tn_heard(c, l)) - (float)down_by(c, l); }   /* before another takes its place: as loud as it is */
+static void comes_in(sk_core *c, int l, float was)   /* it is there now, in the place of one that was that loud */
+{
+    const tn_sound *s = heard_bare(c, l);
+    const float over = loud_db(s) - was - 1.0f;
+    c->d[l].down = (uint8_t)(!l || K_CUT[s->cut].voice == KV_RUMBLE || over <= 0.0f ? 0.0f : 2.0f * p_clamp((1.0f - TN_COMES) * over, 0.0f, 12.0f) + 0.5f);
+}
+#endif
 static const float SHARE[JB_N][2] = {    /* octaves of 6 dB: more or less of the echo, of the room */
     { 0.0f, 0.0f }, { -3.0f, -1.6f }, { -2.0f, -0.8f }, { 0.0f, -1.4f }, { -0.5f, -1.0f }, { -4.0f, -1.6f }
 };
