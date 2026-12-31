@@ -81,6 +81,9 @@ And the echo, the room and the tiles step back for a sixth of a second when a vo
 out and undefined, like everything is routed into a wet room" (lf1m, 2026-12-30, of LONG DROP). Between the hits they are as wet as they were.
 At 0 it is all off, to the bit. Each sound also has an ECHO and a ROOM of its own (FX again; on the phone under Envelope), on top of what it sends anyway.
 
+**METAL has drums too**, on the phone pages (the FM-1 has no room for another voice): KNOCK, LOW TOM, OLD SKIN and DULL SNARE come right after the pipes in
+METAL's presets, with three one-bar patterns (HOLD IT, HANDS, THREE TOMS). No take has one by itself: a hand picks them. `studies/drums/` says why and how measured.
+
 **Another dust, not a louder one** (`no_louder` in `core.c`). "dust gets sounding harsh again" (lf1m, 2026-12-29). Replayed: a loop had WET
 CLOTH's LENGTH at five times what it was made at, and GRIT turned to drops with little VARY was a 1.5 kHz whistle 17 dB over the dust before it. Not HEAT or
 DOOR. SMEAR's hats got louder with LENGTH (4 dB a doubling), GRAINS to the left (up to 11 dB) and less VARY (5 dB), and NARROW the wrong way with drops. Now what a hand or a
@@ -152,6 +155,8 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | `trim` in `core.c` | on the phone's pages: a volume for each place (DUST, not the BRUSH in it), -12 to +3 dB. It stays when the sound there changes, no loop or drift moves it, and at 0 the sound is what it was to the bit. The FM-1 has neither the knob nor the bytes in it |
 | `comes_in` in `jobs.h` | on the phone's pages: a sound that comes in by itself, or by CHANGE NOW, louder than the one it replaces is held down most of the way (12 dB at most), for as long as it stands there. Never up; never the kick or DROWNED. The preset, LEVEL and that place's volume are left alone, and one a hand picks is as written. `TN_COMES` at 1 is the way it was |
 | `tests/spot_test.c` | that volume, what comes in held down, and a hand over a catch: what a hand turns, swaps or calls back goes into the catch, one outage at a time |
+| `weight` in `core.c` | a RUMBLE (DROWNED and its kin) that a hand has thinned keeps its weight: what FROM, a short LENGTH or an envelope takes from its power is worked out and mostly given back, 15 dB at most. No dial moves, and every preset as written is untouched. What an LFO, a pattern or LEVEL takes is left as it is |
+| `tests/low_test.c` | that: DROWNED alone, thinned each way, against itself as written |
 | `tests/catch_test.c` | a caught loop against what was heard: every dial, who is in or out, the presses, how loud, and when |
 | `scenes.h` | the 36 takes, by the kit's names for its cuts and phrases |
 | `app.c` | the FM-1: its first comment lists every knob and key |

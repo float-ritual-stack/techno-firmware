@@ -67,10 +67,17 @@ static const int8_t ROLE[KV_N][3] = {
     [KV_PING] = { -1, KP_METAL, KP_LENGTH }, [KV_DRIP] = { KD_TONE, KD_RESO, KD_LENGTH }, [KV_METAL] = { KT_WITH, KT_RATTLE, KT_RING },
     [KV_BUZZ] = { KZ_TONE, KZ_HOLD, KZ_LENGTH }, [KV_HUM] = { KH_OCTAVE, KH_DRIVE, KH_LENGTH }, [KV_WALL] = { 0, 6, 3 },
     [KV_STRINGS] = { 2, 3, 7 }, [KV_HISS] = { 0, 5, 1 }, [KV_THROAT] = { KQ_SPEAKER, KQ_DRIVE, KQ_LENGTH },
+#ifdef K_DRUMS
+    [KV_DRUM] = { KN_TONE, KN_DIRT, KN_LENGTH },
+#endif
 };
 /* and the one that is its note, or -1 */
 static const int8_t NOTE[KV_N] = { [KV_KICK] = KK_REST, [KV_BASS] = 0, [KV_RUBBER] = 0, [KV_MURK] = 0, [KV_RUMBLE] = -1, [KV_GRAIN] = -1, [KV_PING] = 0,
-    [KV_DRIP] = 0, [KV_METAL] = KT_TUNE, [KV_BUZZ] = 0, [KV_HUM] = 0, [KV_WALL] = -1, [KV_STRINGS] = 0, [KV_HISS] = -1, [KV_THROAT] = KQ_TUNE };
+    [KV_DRIP] = 0, [KV_METAL] = KT_TUNE, [KV_BUZZ] = 0, [KV_HUM] = 0, [KV_WALL] = -1, [KV_STRINGS] = 0, [KV_HISS] = -1, [KV_THROAT] = KQ_TUNE,
+#ifdef K_DRUMS
+    [KV_DRUM] = KN_TUNE,
+#endif
+};
 
 /* ----------------------------------------------------------------- takes --- */
 static void put8(uint8_t *p, uint8_t v) { *(volatile uint8_t *)&p[0] = v; }   /* a plain copy loop becomes memcpy, and the FM-1 has none */
@@ -699,17 +706,26 @@ static int same_v(const int16_t *a, const int16_t *b)
             return 0;
     return 1;
 }
+#ifdef K_DRUMS
+int tn_kind(int engine) { return engine == KV_DRUM ? KV_METAL : engine; }
+#endif
 int tn_presets(const sk_core *c, int engine, uint8_t *list)
 {
     int i, n = 0;
+    engine = tn_kind(engine);
     for (i = 0; i < K_CUTS; i++)
         if (K_CUT[i].voice == engine)
             list[n++] = (uint8_t)i;
     for (i = 0; i < TN_BENDS; i++)
         if (K_CUT[TN_BEND[i].o.cut].voice == engine)
             list[n++] = (uint8_t)(200 + i);
+#ifdef K_DRUMS
+    for (i = 0; i < K_CUTS; i++)
+        if (K_CUT[i].voice != engine && tn_kind(K_CUT[i].voice) == engine)
+            list[n++] = (uint8_t)i;
+#endif
     for (i = 0; i < c->owns; i++)
-        if (K_CUT[c->own[i].cut].voice == engine)
+        if (tn_kind(K_CUT[c->own[i].cut].voice) == engine)
             list[n++] = (uint8_t)(100 + i);
     return n;
 }
@@ -755,7 +771,11 @@ int tn_lfo_is(const tn_sound *s)
 /* the props a voice reads only as it is struck (a bit each, from the first): tests/picture_test.c turns each one while it rings, and listens */
 static const uint8_t STRUCK[KV_N] = {
     [KV_KICK] = 0x7D, [KV_BASS] = 0xA3, [KV_RUBBER] = 0x7F, [KV_MURK] = 0x07, [KV_RUMBLE] = 0x80, [KV_GRAIN] = 0x8B, [KV_PING] = 0xB3,
-    [KV_DRIP] = 0x89, [KV_METAL] = 0xEF, [KV_BUZZ] = 0x87, [KV_HUM] = 0x81, [KV_WALL] = 0x88, [KV_STRINGS] = 0xC1, [KV_HISS] = 0xFF, [KV_THROAT] = 0x11 };
+    [KV_DRIP] = 0x89, [KV_METAL] = 0xEF, [KV_BUZZ] = 0x87, [KV_HUM] = 0x81, [KV_WALL] = 0x88, [KV_STRINGS] = 0xC1, [KV_HISS] = 0xFF, [KV_THROAT] = 0x11,
+#ifdef K_DRUMS
+    [KV_DRUM] = 0xFF,
+#endif
+};
 int tn_by_hits(const tn_sound *s)        /* (the voices of dust, pings and drops are over before an LFO gets anywhere: theirs all go by hits, LEVEL too) */
 {
     int v = voice_of(s), p = prop_of(v, s->lfo.to);
@@ -2269,6 +2289,68 @@ static void announce(sk_core *c, int l, const tn_sound *s, float in)
         n->every = every, n->says_for = loop;
 }
 
+/* A low RUMBLE that a hand has thinned keeps its weight. Three things take it away, each a little, and together all of it: FROM (towards 0 there is
+ * only its noise, 20 dB under the drowned floor), a short LENGTH, and an envelope: after each hit it stands aside for BACK, and that is just when a
+ * PLUCK or a TAIL ONLY is open. lf1m, 2026-12-31: "low kinda vanished and i couldnt get it back", "flipping through the presets and its like hey low
+ * where'd you go". So what is left of its power is worked out, and most of what is gone is given back, 15 dB at most. Every preset as it is written
+ * (LENGTH 100 or more, no envelope, FROM 60 and up or the cut's own) is exactly 1: DROWNED is not to change */
+static float much_from(float from)       /* its power by FROM, measured, against FROM 100 */
+{
+    static const float AT[6] = { 0.0f, 10.0f, 30.0f, 50.0f, 75.0f, 100.0f }, IS[6] = { 0.011f, 0.036f, 0.22f, 0.47f, 0.76f, 1.0f };
+    int i = 1;
+    while (i < 5 && from > AT[i]) i++;
+    return IS[i - 1] + (IS[i] - IS[i - 1]) * p_clamp((from - AT[i - 1]) / (AT[i] - AT[i - 1]), 0.0f, 1.0f);
+}
+static uint32_t weighed(const sk_core *c, const tn_sound *s)   /* never 0, which is: not yet */
+{
+    const int32_t of[10] = { s->cut, s->phrase, s->v[KU_FROM], s->v[KU_BACK], s->v[KU_DUCK], s->v[KU_LENGTH], s->env.attack, s->env.hold, s->env.fade, s->env.floor };
+    uint32_t h = (uint32_t)c->b.bpm;
+    int i;
+    for (i = 0; i < 10; i++) h = (h ^ (uint32_t)of[i]) * 16777619u;
+    return h | 1u;
+}
+static float weight(sk_core *c, int l, const tn_sound *s)
+{
+    const k_cut *k = &K_CUT[s->cut];
+    const float own = (float)k->v[KU_FROM] < 60.0f ? (float)k->v[KU_FROM] : 60.0f, from = (float)s->v[KU_FROM];
+    const float gate = 0.01f * (float)s->v[KU_LENGTH];
+    float is = 0.0f, was = 0.0f, env = 0.0f, hold = 0.0f, down = 1.0f, open = 1.0f, left, slot, ms, back, fade, shut, y;
+    const char *q = K_PHRASE[s->phrase].grid;
+    int i, hits = 0, held = 0, up = 0;
+    uint32_t key;
+    if (l != KL_LOW || k->voice != KV_RUMBLE || (from >= own && gate >= 1.0f && s->env.floor >= 100))
+        return 1.0f;
+    key = weighed(c, s);
+    if (c->weight_of == key)
+        return c->weight_is;
+    c->weight_of = key;
+    for (i = 0; i < 32 && q[i]; i++) {   /* how long its hits are, in 16ths */
+        hits += k_is_hit(q[i]);
+        held += k_is_hit(q[i]) || q[i] == '-';
+    }
+    slot = 15000.0f / c->b.bpm * (hits ? (float)held / (float)hits : 1.0f);
+    ms = slot * (1.0f / 24.0f);
+    back = 1.0f - p_exp2(-1.4427f * ms * 2.0f / (float)(s->v[KU_BACK] > 1 ? s->v[KU_BACK] : 1));
+    fade = ms / (0.145f * (float)s->env.fade + ms);
+    shut = p_exp2(-1.4427f * ms * (1.0f / 15.0f));   /* (its own gate closes in some 15 ms) */
+    for (i = 0; i < 10 * 24; i++) {      /* ten hits, from the front of one to the next: an attack longer than that goes on from where it is. The last one counts */
+        const int at = i % 24;
+        if (!at) { down = 1.0f; open = 1.0f; up = 1; hold = (float)s->env.hold; if (s->env.attack < 1) env = 1.0f; }
+        if (up && env < 1.0f) env = p_clamp(env + ms / ((float)s->env.attack + ms), 0.0f, 1.0f);
+        else if (hold > 0.0f) { hold -= ms; up = 0; }
+        else { up = 0; env += fade * (0.01f * (float)s->env.floor - env); }
+        if (((float)at + 0.5f) * ms > gate * slot) open *= shut;
+        y = 1.0f - 0.01f * (float)s->v[KU_DUCK] * down;
+        down -= back * down;
+        if (i >= 9 * 24) {
+            was += y * y;
+            is += y * y * env * env * open * open;
+        }
+    }
+    left = is / was * (from < own ? much_from(from) / much_from(own) : 1.0f);
+    return c->weight_is = 1.0f / p_sqrt(0.03f + 0.97f * p_clamp(left, 0.0f, 1.0f));
+}
+
 /* SMEAR's hats as a hand, a loop or a lean has them now: what to turn them down by to be no louder than anything here is written with that cut (the
  * kit's, a bend of it, this take's own): those play as they are, to the bit. The big dials and the LFO are not in it */
 static float no_louder(sk_core *c, int l, const k_cut *k, const k_cut *kin, float w)
@@ -2579,6 +2661,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             less *= 1.6f;                /* wet shoes in a tiled hall: more hall than shoe */
         n->walls = fresh ? less * less : n->walls + 0.12f * (less * less - n->walls);
         lev *= gives(c, l, s->cut);
+        lev *= weight(c, l, s);          /* (after LEVEL's own number too: a catch doesn't write it down, and it is worked out again) */
         if (l == KL_DUST && minds != 0.0f)
             n->send *= p_exp2(-1.2f * minds);
         if (c->near[l] < 0.99f) {        /* further off: fainter, and more of what is left is the station's */
