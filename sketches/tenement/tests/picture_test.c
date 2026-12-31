@@ -651,7 +651,7 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
     {   /* gray is what is not heard, not a number (2026-12-31: "why are soem values grayed out?", of a Swell that was heard) */
         static float block[256];
         int left[2] = { 0, 0 }, dry, wet, hiss, name = !strcmp(K_CUT[6].name, "SIMMER");
-        for (k = 0; k < 2; k++) {        /* the same LENGTH, 100%: struck all the time, and once a bar */
+        for (int k = 0; k < 2; k++) {    /* the same LENGTH, 100%: struck all the time, and once a bar */
             sk_init(&c, 7, mem);
             tn_do(&c, O_EVENT, EV_NOO, 0);
             tn_do(&c, O_TAKE, 4, 1);
@@ -663,16 +663,16 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
             for (i = 0; i < 60 * 250; i++) sk_render(&c, block, 128);
             left[k] = tn_waits(&c, KL_LOW, &c.hand.s[KL_LOW], KH_SWELL) != 0;
         }
-        tn_do(&c, O_PARAM, P_ECHO, 0);
+        tn_do(&c, O_DIAL, P_ECHO, 0);
         for (i = 0; i < 400; i++) sk_render(&c, block, 128);
         dry = tn_waits(&c, KL_LOW, &c.hand.s[KL_LOW], F_ECHO) != 0;
-        tn_do(&c, O_PARAM, P_ECHO, 60);
+        tn_do(&c, O_DIAL, P_ECHO, 60);
         for (i = 0; i < 400; i++) sk_render(&c, block, 128);
         wet = tn_waits(&c, KL_LOW, &c.hand.s[KL_LOW], F_ECHO) != 0;
         for (i = 0; K_CUT[i].voice != KV_HISS; i++) { }
         tn_do(&c, O_PICK, KL_DUST, 0);
         tn_do(&c, O_CUT, i, 0);
-        tn_do(&c, O_PARAM, P_ROOM, 0);
+        tn_do(&c, O_DIAL, P_ROOM, 0);
         hiss = tn_waits(&c, KL_DUST, &c.hand.s[KL_DUST], F_ROOM) != 0;
         printf("  hum held %d, let go %d; scene echo 0 %d, 60 %d; a hiss with no room %d; SIMMER is SIMMER %d\n", left[0], left[1], dry, wet, hiss, name);
         check(left[0] && !left[1] && dry && !wet && !hiss && name, "a dial is gray where it is silent, and not where it is heard");
