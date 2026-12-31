@@ -6,6 +6,8 @@
  *   LFO      DEPTH breaks its lines into dashes, RATE is how fast they go along, SHAPE which dashes. At rest: solid
  *   ENVELOPE ATTACK, FADE: its light comes up and goes as slowly; HOLD, FADE: what a hit leaves round it, how thick and how long
  *   START    (a pattern's) turns it, a 16th a sixteenth of the way round
+ * None of them may hide it: what is heard is plain to see, however quiet, thin or broken up (dim reads as switched off). LEVEL goes to its size and only a
+ * little to its light, the thinnest line is still a line, and a gap is never longer than its dash (tests/visible.mjs)
  * A look is eased, never jumps, and is a neutral one where nothing is given (NONE) */
 const clamp = (v, a = 0, b = 1) => Math.min(b, Math.max(a, v)), mix = (a, b, w) => a + (b - a) * w;
 const DASH = [[7, 6], [12, 3, 4, 5], [4, 5, 12, 3], [8, 8], [1, 5, 9, 4], [13, 9], [22, 7]];   // SINE, FALLS, RISES, STEPS, WANDERS, SQUARE, FLOODS
@@ -38,21 +40,21 @@ export class Look {
     this.went = (this.went + dt * mix(34, 3, this.rate ** .6)) % 1e4;
     return this;
   }
-  get thick() { return 2 ** ((this.push - .5) * 1.8); }
+  get thick() { return 2 ** ((this.push - .5) * (this.push < .5 ? .7 : 1.8)); }
   get size() { return this.level < .7 ? mix(.72, 1, this.level / .7) : mix(1, 1.06, (this.level - .7) / .3); }
-  get strong() { return mix(.4, 1, clamp(this.level / .7)); }
+  get strong() { return mix(.85, 1, clamp(this.level / .7)); }
   get far() { return mix(.7, 1.3, this.long); }
   get round() { return this.start / 16 * 2 * Math.PI; }
   dye(c) { return wheel(c, Math.round((this.tone - .5) * 16)); }
   dash(g, u = 1) {                                          // for the strokes that follow, and only along a line that is long and unbroken; solid(g) after them
     if (this.depth < .02) return;
-    g.setLineDash(DASH[this.shape].map((n, k) => n * u * (k & 1 ? 1.6 * this.depth : 1.4 - .4 * this.depth))); g.lineDashOffset = -this.went * u;
+    g.setLineDash(DASH[this.shape].map((n, k) => n * u * (k & 1 ? this.depth : 1.4 - .4 * this.depth))); g.lineDashOffset = -this.went * u;
   }
   solid(g) { if (this.depth >= .02) { g.setLineDash([]); g.lineDashOffset = 0; } }
   wave(x, y = 0) {                                          // the same for a picture made of cells: how much of this one there is, softly
     if (this.depth < .02) return 1;
     const q = x + .35 * y - this.went / 28, f = q - Math.floor(q), s = this.shape;
-    return 1 - .75 * this.depth * (s === 1 ? f : s === 2 ? 1 - f : s === 3 ? Math.floor(f * 4) / 3 : s === 5 ? clamp(.5 + 4 * Math.sin(2 * Math.PI * f)) : .5 - .5 * Math.cos(2 * Math.PI * f));
+    return 1 - .6 * this.depth * (s === 1 ? f : s === 2 ? 1 - f : s === 3 ? Math.floor(f * 4) / 3 : s === 5 ? clamp(.5 + 4 * Math.sin(2 * Math.PI * f)) : .5 - .5 * Math.cos(2 * Math.PI * f));
   }
   after(since) { const all = 200 + 2600 * (.5 * this.hold + this.fade), f = since / all; return this.left > .98 || !(f >= 0 && f < 1) ? null : { f, a: (1 - f) ** 1.6 * mix(1, .25, this.left) * clamp(f / (.02 + .3 * this.attack)), wide: 1 + 4 * this.hold }; }
 }
