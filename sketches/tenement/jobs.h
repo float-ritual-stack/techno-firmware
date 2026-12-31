@@ -73,6 +73,9 @@ static const tn_fit FIT[K_CUTS] = {      /* in the order of K_CUT. Measured in t
     { 0x000008F0u, JB_BED, 15 },    /* LONG NOTES */
     { 0x01AFE000u, JB_LEAD, 1 },    /* TANNOY */
     { 0x003AF200u, JB_BED, 14 },    /* PLATFORM HUM */
+#ifdef K_DRUMS
+    { 0x0013F800u, JB_HIT, 2 }, { 0x00013F60u, JB_HIT, 4 }, { 0x0013F800u, JB_HIT, 2 }, { 0x004AF700u, JB_HIT, 3 }, { 0x005FA300u, JB_HIT, 2 },   /* the drums: a guess, until they are in a take */
+#endif
 };
 #ifdef TN_ROOMY
 /* COMING IN. lf1m, 2026-12-30: "often there's something that comes in a bit loud and there's no way for a quick lower volume". Of the sounds GENERATIVE or
@@ -88,6 +91,9 @@ static const uint8_t UNDER[K_CUTS] = {   /* in the order of K_CUT, a line for ea
     19, 14, 19, 18, 16, 16, 15,
     17, 16, 14, 15, 14, 17,
     26, 31, 16, 25, 27, 22, 15, 24, 20,
+#ifdef K_DRUMS
+    16, 16, 16, 16, 16,
+#endif
 };
 #define TN_COMES 0.3f
 static float loud_db(const tn_sound *s) { return 12.0412f * lg2((float)(s->level > 1 ? s->level : 1) * (1.0f / 70.0f)) - (float)UNDER[s->cut]; }

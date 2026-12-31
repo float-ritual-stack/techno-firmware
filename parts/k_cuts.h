@@ -9,8 +9,15 @@
 #include "k_air.h"
 #include "k_smear.h"
 #include "k_throat.h"
+#ifdef K_DRUMS                           /* a draft (k_drum.h): not in any toy yet. The voice and its cuts come last, so without it all is as it was */
+#include "k_drum.h"
+#endif
 
-enum { KV_KICK, KV_BASS, KV_RUBBER, KV_MURK, KV_RUMBLE, KV_GRAIN, KV_PING, KV_DRIP, KV_METAL, KV_BUZZ, KV_HUM, KV_WALL, KV_STRINGS, KV_HISS, KV_THROAT, KV_N };
+enum { KV_KICK, KV_BASS, KV_RUBBER, KV_MURK, KV_RUMBLE, KV_GRAIN, KV_PING, KV_DRIP, KV_METAL, KV_BUZZ, KV_HUM, KV_WALL, KV_STRINGS, KV_HISS, KV_THROAT,
+#ifdef K_DRUMS
+    KV_DRUM,
+#endif
+    KV_N };
 
 #define TUNE_(d) { "TUNE", "ST", -24, 72, d, 0, "ITS NOTE, OVER THE KEY" }
 static const k_voice K_VOICE[KV_N] = {
@@ -149,11 +156,25 @@ static const k_voice K_VOICE[KV_N] = {
         { "GLIDE", "MS", 0, 900, 60, 0, "HOW SLOWLY ITS MOUTH MOVES" },
         { "BREATH", "%", 0, 200, 25, 0, "THE AIR IN IT" },
         { "APART", "%", 0, 100, 0, 0, "0: IT SPEAKS.  MORE: THREE OF THEM, HUMMING" } }, kv_throat_strike, kv_throat_run },
+#ifdef K_DRUMS
+    { "DRUM", "A skin with wires under it, struck and over", sizeof(kv_drum), {
+        { "TUNE", "ST", 9, 36, 20, 0, "THE NOTE OF THE SKIN" },
+        { "FALL", "%", 0, 100, 30, 0, "HOW FAR OVER ITS NOTE IT STARTS" },
+        { "LENGTH", "MS", 60, 420, 200, 0, "HOW LONG IT TAKES TO BE OVER.  NEVER MORE THAN A BEAT" },
+        { "SKIN", "%", 0, 100, 40, 0, "LEFT: ROUND.  RIGHT: A HAND ON A TIGHT SKIN" },
+        { "WIRES", "%", 0, 100, 0, 0, "FROM A TOM TO A SNARE.  THE SKIN STAYS UNDER IT" },
+        { "TONE", "HZ", 400, 3200, 1200, 0, "HOW DARK THE WIRES AND THE DIRT ARE" },
+        { "DIRT", "%", 0, 100, 20, 0, "HOW HARD IT IS PUSHED" },
+        { "HANDS", "", 1, 4, 1, 0, "MORE THAN ONE: THEY CLAP" } }, kv_drum_strike, kv_drum_run },
+#endif
 };
 
 typedef union {                          /* room for any of them */
     uint32_t u;
     kv_kick a; kv_bass b; kv_rubber c; kv_murk d; kv_rumble e; kv_grain f; kv_ping g; kv_drip h; kv_metal i; kv_buzz j; kv_hum k; kv_wall l; kv_strings m; kv_hiss n; kv_throat o;
+#ifdef K_DRUMS
+    kv_drum p;                           /* (smaller than the largest of them: no RAM of its own) */
+#endif
 } k_state;
 
 /* what a cut is for */
@@ -243,6 +264,14 @@ static const k_cut K_CUT[] = {
     /* no lane's: what a toy asks for by name. In no lane's own row, so what picks from one picks as it did */
     { "TANNOY", "DEPARTURES", KV_THROAT, KL_N, LK_BLOCKS, STATION_, -176, { 12, 420, 1050, 50, 100, 50, 25, 0 } },
     { "PLATFORM HUM", "DEPARTURES", KV_THROAT, KL_N, LK_STRING, STATION_, -250, { 24, 1600, 620, 14, 92, 420, 12, 70 } },
+#ifdef K_DRUMS
+    /* METAL's drums, to be heard first (studies/drums). As loud as LOCKER is, to an ear */
+    { "KNOCK", "DRUMS", KV_DRUM, KL_N, LK_PIPE, SWEAT_, -221, { 28, 30, 110, 80, 12, 900, 60, 1 } },
+    { "LOW TOM", "DRUMS", KV_DRUM, KL_N, LK_PIPE, SWEAT_, -160, { 13, 45, 300, 35, 8, 650, 60, 1 } },
+    { "OLD SKIN", "DRUMS", KV_DRUM, KL_N, LK_PIPE, SWEAT_, -236, { 25, 16, 190, 75, 6, 1200, 30, 1 } },
+    { "DULL SNARE", "DRUMS", KV_DRUM, KL_N, LK_PIPE, SWEAT_, -168, { 21, 35, 190, 45, 60, 1250, 45, 1 } },
+    { "DIRTY CLAP", "DRUMS", KV_DRUM, KL_N, LK_PIPE, SWEAT_, -193, { 18, 20, 180, 20, 100, 1100, 60, 4 } },
+#endif
 };
 #define K_CUTS ((int)(sizeof K_CUT / sizeof K_CUT[0]))
 
