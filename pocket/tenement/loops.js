@@ -66,7 +66,7 @@ export function why(group, dials, soft, of) {
 }
 
 /* $, el, put, pressed, soft: the page's small helpers. hand, dial: how a finger and a slider work there. send: messages for the worklet, act: one that
-   changes the sound (so it is kept). says: a line of words. kit: names. done: the last thing done was the loops'. presets: signs.js's row. nudge: nudge.js, all of it. play: the page is to be seen, for FIND. all: is it a page where CATCH takes all that was heard, not only what the hands did (Generative)?
+   changes the sound (so it is kept). says: a line of words. kit: names. done: the last thing done was the loops'. presets: signs.js's row. nudge: nudge.js, all of it. play: the page is to be seen, for FIND. all: is it a page where CATCH always takes all that was heard (Generative)? Elsewhere it takes what the hands did, and all that was heard if they did nothing, or threw it (hd_take)
    still: what it says in Generative when nothing wanders and nothing is held. always: the buttons about a loop are there with the view shut too (HANDS). seen(open): the view came or went. grew: a row more or less over what is under it */
 export function looper({ $, el, put, pressed, soft, hand, dial, send, act, says, kit, done, play = () => {}, presets, nudge, all = () => false, always = false, still = () => "", seen = () => {}, grew = () => {} }) {
   document.head.append(el("style", CSS));
@@ -103,7 +103,7 @@ const rec = () => {
   if (on) { eraseOff(); goOn(); done(); send(["mark"], ["pg_set", HS.REC, 2]); } else { if (waiting() && !loop(L.ANY)) say(`Loop ${cur() + 1} hadn't started yet: nothing is in it`); call("pg_set", HS.REC, 0); }
   if (on && !loop(L.ANY)) say(st[0] ? `Loop ${cur() + 1} starts when you press Play` : `Loop ${cur() + 1} starts on the next bar. Move a dial or hold a key`);
 };
-const line = el("div", "", { id: "loopline" }), recs = [el("button", "\u25cf Rec", { className: "key rec", onclick: rec }), $("lrec")], which = two("", { id: "which", onclick: () => { if (stuck()) make("empty"); else view(true); } }), grab = two("Catch hands", { id: "grab", onclick: () => { if (st[S.ASIDE]) make("way"); else if (always && stuck()) make("empty"); else if (all()) change("pg_catch", grabBars); else { goOn(); change("pg_grab", grabBars); } } }), roam = el("button", "Wander", { id: "roam", className: "key", onclick: () => { if (held()) call("pg_let"); } }), hold = two("", { id: "hold", onclick: () => {
+const line = el("div", "", { id: "loopline" }), recs = [el("button", "\u25cf Rec", { className: "key rec", onclick: rec }), $("lrec")], which = two("", { id: "which", onclick: () => { if (stuck()) make("empty"); else view(true); } }), grab = two("Catch the last", { id: "grab", onclick: () => { if (st[S.ASIDE]) make("way"); else if (always && stuck()) make("empty"); else if (all()) change("pg_catch", grabBars); else { change("pg_take", grabBars); goOn(); } } }), roam = el("button", "Wander", { id: "roam", className: "key", onclick: () => { if (held()) call("pg_let"); } }), hold = two("", { id: "hold", onclick: () => {
   const h = held() ? showing() : -1, k = kin();
   if (h >= 0) { if (cur() !== h) call("pg_pick", h); view(true); return; }   // (as the numbers do: again, and it is open)
   if (k < 0) return;
@@ -352,7 +352,7 @@ function write() {
     }
   }
   if (grab.offsetParent) {
-    put(grab.children[0], !all() ? "Catch hands" : "Catch the last"); put(grab.children[1], all() ? barsOf(grabBars) : `last ${barsOf(grabBars)}`); less.classList.toggle("off", grabBars === 1); more.classList.toggle("off", grabBars === 16); grab.classList.toggle("off", !st[S.ASIDE] && (all() ? !st[S.SEEN] : !st[S.LOG]));
+    put(grab.children[0], "Catch the last"); put(grab.children[1], barsOf(grabBars)); less.classList.toggle("off", grabBars === 1); more.classList.toggle("off", grabBars === 16); grab.classList.toggle("off", !st[S.ASIDE] && !st[S.SEEN]);
     const no = st[S.ASIDE] ? ["Kept safe", "Pick a loop  \u203a"] : always && stuck() ? ["Full", "Make room  \u203a"] : !free().length || tight() ? [tight() ? "Nearly full" : `All ${LOOPS} used`, grab.children[1].textContent] : null; grab.classList.toggle("ask", !!no);   // (before it is pressed: it will ask which loop makes way)
     if (no) no.forEach((t, k) => put(grab.children[k], t));
   }
@@ -369,11 +369,11 @@ function write() {
 }
 function took(d) {                                          // from the worklet
   if (d.undone !== undefined) { done(d.undone); say(d.undone ? "Back one step" : "Nothing left to take back"); return; }
-  if (d.did && d.got < 0 && d.waits && ["pg_grab", "pg_catch", "pg_aside"].includes(d.did)) { st[S.ASIDE] = d.waits; if (open) view(false); make("way"); if (d.did === "pg_aside") say("There is no room for it there. Try a longer one"); return; }   // (kept safe, and the page asks which loop makes way)
+  if (d.did && d.got < 0 && d.waits && ["pg_take", "pg_catch", "pg_aside"].includes(d.did)) { st[S.ASIDE] = d.waits; if (open) view(false); make("way"); if (d.did === "pg_aside") say("There is no room for it there. Try a longer one"); return; }   // (kept safe, and the page asks which loop makes way)
   if (d.did === "pg_home" || (d.did === "pg_here" && d.got >= 0)) return;   // (the page said it)
   if (d.did) {
-    if (d.got < 0) say({ pg_grab: "Nothing in your hands' last bars", pg_catch: "Nothing has played yet", pg_aside: "It is gone", pg_last: free().length ? "It hasn't been round once yet" : `All ${LOOPS} loops are used. Clear one first`, pg_lift: free().length ? "Nothing moves in it" : `All ${LOOPS} loops are used. Clear one first`, pg_copy: free().length ? "No room for a copy. Clear a loop first" : `All ${LOOPS} loops are used. Clear one first`, pg_here: "No room for it. Clear a loop first" }[d.did]);
-    else say({ pg_catch: `Caught in loop ${d.got + 1}. UNDO takes it back`, pg_aside: `Caught: it is loop ${d.got + 1} now. Undo brings the old one back`, pg_grab: `Caught: it goes round in loop ${d.got + 1}`, pg_last: `That round is loop ${d.got + 1} now, as it was played`, pg_lift: `Lifted into loop ${d.got + 1}. Tap ${d.got + 1}: it comes once`, pg_copy: `A copy is in loop ${d.got + 1}` }[d.did]);
+    if (d.got < 0) say({ pg_take: "Nothing has played yet", pg_catch: "Nothing has played yet", pg_aside: "It is gone", pg_last: free().length ? "It hasn't been round once yet" : `All ${LOOPS} loops are used. Clear one first`, pg_lift: free().length ? "Nothing moves in it" : `All ${LOOPS} loops are used. Clear one first`, pg_copy: free().length ? "No room for a copy. Clear a loop first" : `All ${LOOPS} loops are used. Clear one first`, pg_here: "No room for it. Clear a loop first" }[d.did]);
+    else say({ pg_catch: `Caught in loop ${d.got + 1}. UNDO takes it back`, pg_aside: `Caught: it is loop ${d.got + 1} now. Undo brings the old one back`, pg_take: d.heard ? `Caught as you heard it, in loop ${d.got + 1}. Undo takes it back` : `Caught what your hands did: loop ${d.got + 1}`, pg_last: `That round is loop ${d.got + 1} now, as it was played`, pg_lift: `Lifted into loop ${d.got + 1}. Tap ${d.got + 1}: it comes once`, pg_copy: `A copy is in loop ${d.got + 1}` }[d.did]);
     return;
   }
   if (!d.lp) return;

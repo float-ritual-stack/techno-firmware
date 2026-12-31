@@ -150,7 +150,7 @@ static void seen(sk_core *c)             /* every look: the point nearest to now
     const uint32_t at = 2u * h->was_step + (uint32_t)(2.0f * h->in + 0.5f);
     const int busy = busy_one(c);
     float pull, crowd, *big;
-    uint8_t in = 0;
+    uint8_t in = 0, kit = 0;
     int l, i;
     if (c->stopped || !c->b.step) return;
     if (at != h->newest || !h->seen) {
@@ -165,7 +165,8 @@ static void seen(sk_core *c)             /* every look: the point nearest to now
     for (l = 0; l < KL_N; l++) {
         tn_sound t, *s = &h->frame[at % (HD_BARS * HD_PT)].s[l];
         const tn_drift *d = &c->d[l];
-        int is = c->alone ? c->alone == l + 1 : !(c->mute >> l & 1) && d->in >= 0.5f && !(tn_station(c) && c->away[l] >= 0.5f);
+        const int one = c->alone == l + 1, there = one || (!(c->mute >> l & 1) && d->in >= 0.5f && !(tn_station(c) && c->away[l] >= 0.5f));   /* (there: or it would be, but for the solo) */
+        int is = c->alone ? one : there, gone = 0;
         as_heard(c, l, &t);
         if (hd_sound(c, l, &t, s) == &t) tn_copy(s, &t, sizeof t);
         caught_one(c, l, s, pull, crowd, busy);
@@ -176,7 +177,7 @@ static void seen(sk_core *c)             /* every look: the point nearest to now
             }
         if (floods(c, l)) {              /* how far in it is, not that it floods: that has its own time, and the loop another */
             const float sea = c->alone == l + 1 ? 1.0f : c->sea[l];
-            if (sea < 0.04f) is = 0;
+            if (sea < 0.04f) is = 0, gone = 1;
             if (moves(voice_of(s), s->lfo.to) == TO_LEVEL) s->level = (int16_t)lim((int)((float)s->level * p_sqrt(2.0f * sea) + 0.5f), SK_PAR[P_LEVEL].lo, SK_PAR[P_LEVEL].hi);
             if (l == KL_DUST || l == KL_METAL) s->trim = (int16_t)((int)(500.5f - sea * (100.0f - (float)s->trim)) - 400);
             s->lfo.depth = 0;
@@ -187,14 +188,17 @@ static void seen(sk_core *c)             /* every look: the point nearest to now
             if (db > 0.1f || db < -0.1f) s->level = (int16_t)lim((int)((float)s->level * k_gain(0.5f * db) + 0.5f), SK_PAR[P_LEVEL + l].lo, SK_PAR[P_LEVEL + l].hi);
         }
         in |= (uint8_t)(is << l);
+        kit |= (uint8_t)((there && !gone) << l);
     }
     h->frame[at % (HD_BARS * HD_PT)].in = in;
+    h->frame[at % (HD_BARS * HD_PT)].kit = kit;
+    h->frame[at % (HD_BARS * HD_PT)].alone = c->alone;
     h->frame[at % (HD_BARS * HD_PT)].held = TN_HELD(c);
     h->frame[at % (HD_BARS * HD_PT)].read = led_read(c, at >> 1);
 }
 
 /* ------------------------------------------------------------ it is caught --- */
-typedef struct { sk_core *c; int to, n; uint32_t end, line; } hd_net;
+typedef struct { sk_core *c; int to, n, under; uint32_t end, line; } hd_net;   /* under: the kit under a solo that was there all the time */
 static uint32_t net_slot(const hd_net *q, int i)   /* the frame of the loop's i-th point, in the order they were heard; before the first one, the first */
 {
     const uint32_t ago = (uint32_t)(q->n - 1 - i), seen = q->c->hands.seen;
@@ -258,7 +262,7 @@ static int net_down(const hd_net *q, int i, int g)   /* is it held then, and whi
 {
     const uint32_t s = net_slot(q, i);
     const uint8_t held = q->c->hands.frame[s].held;
-    if (g >= HG_N) return !(q->c->hands.frame[s].in >> (g - HG_N) & 1);
+    if (g >= HG_N) return !((q->under ? q->c->hands.frame[s].kit : q->c->hands.frame[s].in) >> (g - HG_N) & 1);
     return held & HD_KEYS[g][0] ? 1 : held & HD_KEYS[g][1] ? 2 : 0;
 }
 static void net_keys(const hd_net *q, int g)
@@ -283,6 +287,8 @@ int hd_catch(sk_core *c, int bars)
     while (bars > 1 && h->seen + HD_PT / 2 < (uint32_t)bars * HD_PT) bars--;
     if ((q.to = hd_free(h)) < 0) { h->full = 1; return hd_hold(c, HA_HEARD, bars); }
     q.c = c; q.n = bars * HD_PT; q.end = h->newest; q.line = 2u * hd_line(c);
+    q.under = h->under > 1 ? h->under - 1 : 0;   /* (the solo of when it was asked for: it may have ended while the catch waited) */
+    for (i = 0; i < q.n && q.under; i++) if (h->frame[net_slot(&q, i)].alone != q.under) q.under = 0;
     h->full = 0;
     { const hd_loop o = { (uint8_t)bars, 2, 0, HL_NEXT, 0, 0 }; h->s.loop[q.to] = o; h->s.slide[q.to] = SL_CUT; hd_full(h, q.to); }
     for (l = 0; l < KL_N && !h->full; l++) {
@@ -324,7 +330,9 @@ int hd_catch(sk_core *c, int bars)
     if (c->again) again(c, 0);
     for (l = 0; l < 4; l++) c->sway[l] = 0.0f;
     for (l = 0; l < KL_N; l++) h->bent[l] = h->kept[l] = h->ever[l] = 0;
-    c->mute = c->woke = c->alone = 0;
+    c->mute = c->woke = 0;
+    if (!q.under) c->alone = 0;
+    else if (c->alone && !c->goes_on) c->goes_on = 2;   /* (or the loop would stand still under it. 2: UNDO has it hold again) */
     h->forced = 0;
     h->rec = h->erase = h->s.wait = 0;
     h->s.cur = (uint8_t)(h->s.main < 0 ? 0 : h->s.main);

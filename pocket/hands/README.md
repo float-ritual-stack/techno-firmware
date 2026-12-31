@@ -21,7 +21,7 @@ randomly; noodle dials and held keys too; "full screen/maximized loop view"; "sh
 | the row of steps | in the open loop, up to 16: tap or drag over the ones to skip, and the preset plays there. × at the end: all back on |
 | Reset, Reset both | under the big pads: the dot goes back to where the preset has it (the small cross), and what any loop here does to it is gone. Undo brings that back. In TENEMENT two taps on a pad do it too |
 | Whole loop | under the big pads: where the dot is now holds for all of the open loop; no finger has to |
-| Catch hands, Catch last | a new loop of what was just done without Rec, as many bars as it says (- and + beside it; the open loop's own length is up at "Loop 4"); the round that has just gone by, Mutate's doing in it |
+| Catch the last bars, Catch round | a new loop of what was just done without Rec; or of all that was heard, if the hands did nothing, or a sound was thrown or put out and back in those bars; as many bars as it says (- and + beside it; the open loop's own length is up at "Loop 4"); the round that has just gone by, Mutate's doing in it |
 | Erase | held with a dial or a key: what goes by is wiped |
 | Find | then touch a dial, a key or a sound: its row |
 | Open | a row for each thing that moves. Swipe left or ×: gone. Tap: large, to draw, wipe, turn down or upside down, shift, smooth, lock, switch off, lift out |
@@ -47,7 +47,7 @@ The same looper with smaller tables (the pages are built with `-DTN_ROOMY`), in 
 | bars of movement | 512 | 192 |
 | held presses | 192 | 96 |
 | presets in loops | 96 | 40 |
-| what Catch last remembers | 1024 movements | 384 |
+| what Catch the last bars remembers | 1024 movements | 384 |
 | Undo | 16 steps, the page's own | one, there and back (in the pool) |
 
 | Button | Does |

@@ -76,12 +76,12 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
   <div id="lanes" role="group" aria-label="What the dials are about"></div>
   <div id="stage"><div id="pads"></div><div id="secs" role="group" aria-label="Which of its dials"></div><div id="flip"><button id="pprev" aria-label="The preset before">‹</button><b class="big"></b><button id="pnext" aria-label="The next preset">›</button></div><div id="dials"></div></div>
   <div id="keys" role="group" aria-label="Keys to hold"></div>
-  <div id="catch" class="bar"><button id="last" class="key">Catch last</button><button id="wait" class="key"></button></div>
+  <div id="catch" class="bar"><button id="last" class="key">Catch round</button><button id="wait" class="key"></button></div>
 </main>
 <main id="roll" class="view" hidden>
   <header><b id="lname" class="big"></b><button id="lwait"></button></header>
   <div id="rows"></div>
-  <div id="foot" class="bar"><button id="copy" class="key">Copy</button><button id="last2" class="key">Catch last</button><button id="keep" class="key">Keep</button><button id="clear" class="key">Clear</button></div>
+  <div id="foot" class="bar"><button id="copy" class="key">Copy</button><button id="last2" class="key">Catch round</button><button id="keep" class="key">Keep</button><button id="clear" class="key">Clear</button></div>
 </main>
 <section id="sheet" hidden></section>
 <button id="start"><b class="big">Hands</b><span>Play TENEMENT's dials and keys. It remembers what your hands did and goes on doing it, layer over layer.</span><em>Tap to start</em></button>
@@ -264,7 +264,7 @@ function sheet() {
     box.append(h, g); if (has) h.title = "It has loops of its own";
   });
   box.append(el("h3", "How it goes", { className: "big" }));
-  for (const [b, t] of [["Rec", "goes round and round. A dial you haven't used yet gets its own layer. One that is there already is played over only while you touch it."], ["A preset", "picked while it records comes back at that place every time round, and holds until the next. Open the loop to choose a hard cut or a glide, or to delete one."], ["Your hand", "always wins. Let go, and the loop has it again."], ["How much", "in the open loop: Amount is how far it moves the sound from the preset, Chance how often it comes at all. A step you tap out is the preset's."], ["Catch hands", "makes a new loop of what you just did, though you weren't recording. − and + set how many bars it takes."], ["Catch last", "keeps the round that has just gone by, Mutate's doing included."], ["Erase", "held, with a dial or a key held too, wipes what goes by."], ["Find", "and then a dial, a key or a sound: its row in the open loop."], ["Lift", "takes one row out into a loop that comes once when you tap it."], ["Loops", "stay with the scene they were made in, also when the page is closed."]]) { const p = el("p"); p.append(el("b", b + " "), t); box.append(p); }
+  for (const [b, t] of [["Rec", "goes round and round. A dial you haven't used yet gets its own layer. One that is there already is played over only while you touch it."], ["A preset", "picked while it records comes back at that place every time round, and holds until the next. Open the loop to choose a hard cut or a glide, or to delete one."], ["Your hand", "always wins. Let go, and the loop has it again."], ["How much", "in the open loop: Amount is how far it moves the sound from the preset, Chance how often it comes at all. A step you tap out is the preset's."], ["Catch the last bars", "makes a new loop of what you just did, though you weren't recording. If your hands did nothing, it takes the whole sound as you heard it. − and + set how many bars."], ["Catch round", "keeps the round that has just gone by, Mutate's doing included."], ["Erase", "held, with a dial or a key held too, wipes what goes by."], ["Find", "and then a dial, a key or a sound: its row in the open loop."], ["Lift", "takes one row out into a loop that comes once when you tap it."], ["Loops", "stay with the scene they were made in, also when the page is closed."]]) { const p = el("p"); p.append(el("b", b + " "), t); box.append(p); }
   const end = el("p"); end.append(el("button", "Empty every loop", { className: "key", onclick: () => { if (kept.sets) kept.before = kept.sets; kept.sets = {}; store(); call("empty"); box.hidden = true; } })); end.firstChild.style.padding = "0 14px"; box.append(end);
   box.append(log.part(el, (w) => { box.hidden = true; say(w); }));
   if (Object.keys(kept.sets ?? {}).length) { const p = el("p"); p.append(el("a", "Play this on in TENEMENT", { href: "../tenement/#hands" })); box.append(p, el("p", "All of this comes along, as it is now, and stays here too.")); }
