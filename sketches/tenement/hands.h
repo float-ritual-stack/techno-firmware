@@ -766,6 +766,9 @@ static void hd_mark(sk_core *c, int first, int whole)   /* the loops as they are
         for (l = 0; l < KL_N; l++) {     /* (and the sounds that stand in the take's places: a hand turns those too) */
             tn_copy(&h->guest[l], &c->d[l].got, sizeof h->guest[l]);
             h->guest_of[l] = (int16_t)(c->d[l].has ? c->d[l].from : -1);
+#ifdef TN_ROOMY
+            h->guest_down[l] = c->d[l].down;
+#endif
         }
         h->marked = 1; h->whole = (uint8_t)whole;
     }
@@ -787,6 +790,9 @@ static int hd_undo(sk_core *c, int way)  /* 1: it is taken back; -1: put back */
         tn_copy(&t, &h->guest[l], sizeof t);
         tn_copy(&h->guest[l], &c->d[l].got, sizeof t);
         tn_copy(&c->d[l].got, &t, sizeof t);
+#ifdef TN_ROOMY
+        { const uint8_t down = h->guest_down[l]; h->guest_down[l] = c->d[l].down; c->d[l].down = down; }
+#endif
     }
     hd_doze(c, h->s.off);
     h->idle = 9.0f;

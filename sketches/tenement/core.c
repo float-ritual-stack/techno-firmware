@@ -800,6 +800,9 @@ static void bare(sk_core *c, int l)      /* that sound as the take has it: nothi
     d->has = d->same = d->held = 0;
     d->on = !(c->hand.waits >> l & 1);
     d->wants = d->since = d->kept = 0;
+#ifdef TN_ROOMY
+    d->down = 0;
+#endif
     d->rests = !l && !d->on;             /* (the kick is in nobody's turn: out, it has its own way back) */
     d->dial = 0;
     d->lean = 0.0f;
@@ -823,6 +826,12 @@ static void calm(sk_core *c, int now)    /* no weather: the take, and nothing el
 
 /* THE TAKE IS THE HAND'S. What moves by itself (another sound in a place, leaning, the big dials' sway) is on top of it, and never written into it:
  * when a person takes over it stands still where it is, so nothing jumps, and the take is still under it. KEEP is how what is heard becomes a take */
+#ifdef TN_ROOMY
+static float down_by(const sk_core *c, int l)   /* dB: how far the sound that came in there is held down (a loop with a sound of its own there has it as loud as it was caught) */
+{
+    return TN_LED(c) >> l & 1 || (c->hands.wears[l] & 1u && !hd_away(&c->hands, l)) ? 0.0f : 0.5f * (float)c->d[l].down;
+}
+#endif
 static void leant(const sk_core *c, int l, tn_sound *s)   /* the sound that plays there, as far as it leans: what its dials say */
 {
     const tn_drift *d = &c->d[l];
@@ -842,6 +851,10 @@ static void as_heard(const sk_core *c, int l, tn_sound *s)   /* the same to KEEP
     leant(c, l, s);
     if (d->lean > 0.0f && d->kin >= 0 && !(TN_LED(c) >> l & 1) && (!(c->hands.wears[l] & 1u) || hd_away(&c->hands, l)))
         s->level = (int16_t)lim((int)((float)s->level * p_exp2(0.0083048f * d->lean * (float)(K_CUT[d->kin].db - K_CUT[s->cut].db)) + 0.5f), SK_PAR[P_LEVEL].lo, SK_PAR[P_LEVEL].hi);
+#ifdef TN_ROOMY
+    if (down_by(c, l) > 0.0f)            /* (LEVEL goes by its square) */
+        s->level = (int16_t)lim((int)((float)s->level * k_gain(-0.5f * down_by(c, l)) + 0.5f), SK_PAR[P_LEVEL].lo, SK_PAR[P_LEVEL].hi);
+#endif
 }
 static void arrive(sk_core *c)           /* a person has taken over: all of it stands still. What is on its way in goes on there, what is out waits for a tap */
 {
@@ -883,6 +896,9 @@ static void fetch(sk_core *c, int l)     /* another sound for that place, from w
     int from = c->hand.name, tries, i, best = -1;
     float least = 0.0f, w;
     tn_sound s;
+#ifdef TN_ROOMY
+    const float was = stood(c, l);
+#endif
     for (i = 0; i < (c->p[P_JOBS] && where ? LISTENS : 1); i++) {
         from = c->hand.name;
         if (where)
@@ -908,6 +924,9 @@ static void fetch(sk_core *c, int l)     /* another sound for that place, from w
         d->has = 1;
     }
     d->from = (int16_t)from;
+#ifdef TN_ROOMY
+    comes_in(c, l, was);
+#endif
     d->since = d->same = d->held = 0;
     c->snap |= (uint8_t)(1u << l);
     round_of(c, l);
@@ -966,6 +985,9 @@ static int renew(sk_core *c, int l)
     tn_sound s;
     float least = 0.0f, w;
     int from, tries, is = tn_heard(c, l)->cut, n = 0, best = -1;
+#ifdef TN_ROOMY
+    const float before = stood(c, l);
+#endif
     for (tries = 0; tries < 16; tries++) {
         from = some_take(c);
         one_of(c, &s, from, l);
@@ -990,6 +1012,9 @@ static int renew(sk_core *c, int l)
         sits(c, l, &d->got);
     d->has = 1;
     d->from = (int16_t)best;
+#ifdef TN_ROOMY
+    comes_in(c, l, before);
+#endif
     d->since = d->same = d->held = 0;
     d->wants = 0;
     c->snap |= (uint8_t)(1u << l);
@@ -1504,6 +1529,10 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
     case O_CUT:
         enter(c, EV_TURN);
         preset_in(c, s, SG_VOICE, a);
+#ifdef TN_ROOMY
+        if (!hd_writes(c))
+            c->d[c->picked].down = 0;    /* picked by hand: as it is written */
+#endif
         c->snap |= (uint8_t)(1u << c->picked);
         break;
     case O_ENV: enter(c, EV_TURN); preset_in(c, s, SG_ENV, a); break;
@@ -2085,6 +2114,10 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         if (l == KL_DUST && minds != 0.0f)
             lev *= p_exp2((minds > 0.0f ? -0.9f : -0.25f) * minds);
         lev *= k_gain(c->mix[l]);
+#ifdef TN_ROOMY
+        if (down_by(c, l) > 0.0f)
+            lev *= k_gain(-down_by(c, l));
+#endif
         plain = UP[l] * (k->voice == KV_METAL ? 1.6f : 1.0f);
         c->loud[l] = p_clamp(70.0f * p_sqrt(lev / plain), (float)SK_PAR[P_LEVEL + l].lo, (float)SK_PAR[P_LEVEL + l].hi);
         if (l == mine)
