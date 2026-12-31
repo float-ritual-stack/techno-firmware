@@ -150,5 +150,8 @@ is about: QUARTERS is a hand's movement, so here it is drawing.
     node pocket/tests/tenement.mjs http://localhost:8000/tenement/    # the same for TENEMENT
     node pocket/tests/tiles.mjs http://localhost:8000/tenement/       # Generative's tiles: names, swipes, over a catch (2 minutes)
     node pocket/tests/solo.mjs http://localhost:8000/tenement/        # a sound alone in Noodle: Hold and Live (half a minute)
+    node pocket/tests/travel.mjs FOLDER_OF_THE_BUILT_PAGE              # home moves on by itself and the loops come along (10 seconds, no browser)
     node pocket/tests/agrees.mjs build/pocket/site                   # the screen says what is heard: TENEMENT and HANDS, no browser (half a minute)
+    node pocket/tests/named.mjs build/pocket/site                    # a dial that is a list (THING, CHORD) says what it picks, at every place, no browser
+    node pocket/tests/visible.mjs                                    # TENEMENT's six pictures stay plain to see while heard, whatever the dials (seconds, no build)
     pocket/publish.sh quarters ~/projects/techno-firmware/site        # on float-box, from a worktree of its own

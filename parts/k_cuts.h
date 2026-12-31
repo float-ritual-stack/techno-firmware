@@ -169,6 +169,12 @@ static const k_voice K_VOICE[KV_N] = {
 #endif
 };
 
+/* two of these numbers aren't an amount but a place in a list: what is there is called this. 0: a number like any other */
+static inline const char *k_prop_name(int voice, int i, int v)
+{
+    return voice == KV_METAL && i == KT_THING ? KT_THE[(v - 1) & (KT_THINGS - 1)].name : voice == KV_STRINGS && i == KS_CHORD ? KS_NAME[(uint32_t)(v - 1) % KS_CHORDS] : 0;
+}
+
 typedef union {                          /* room for any of them */
     uint32_t u;
     kv_kick a; kv_bass b; kv_rubber c; kv_murk d; kv_rumble e; kv_grain f; kv_ping g; kv_drip h; kv_metal i; kv_buzz j; kv_hum k; kv_wall l; kv_strings m; kv_hiss n; kv_throat o;

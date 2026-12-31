@@ -161,7 +161,7 @@ typedef struct {                         /* all of it at one moment, to come bac
     float sway[4];
     tn_turn turn;
     int16_t p[4];
-    uint8_t mute, anchor, less, rest, rounds, backs, lead, stay, led[KL_N], dry, turns;
+    uint8_t mute, anchor, less, rest, rounds, backs, lead, stay, led[KL_N], dry, turns, loops_of;
 } tn_mark;
 #define TN_MARKS 8                       /* how many of them BACK can go through */
 #define TN_AGAIN 128u                    /* 16ths AGAIN goes round: 8 bars */
@@ -360,6 +360,10 @@ struct sk_core {
     uint8_t snap;                        /* lanes whose values are to jump, not glide: a new cut */
     uint8_t count;                       /* HOW MANY was turned: 1 it is not that many yet, 2 it is, and the last one is on its way */
     uint8_t turns;                       /* changes so far, of those that may bring another sound */
+    uint8_t way, leg;                    /* by itself: the take it is on its way to, + 1, and how many sounds of it have come (heads_for) */
+    uint16_t been;                       /* and the scenes it has been to: a bit each */
+    uint8_t left, by_itself;             /* home has moved on since a hand was last here: which mark that is, 1 the newest; the take on its way comes by itself */
+    uint8_t loops_of, loops_were;        /* the scene the person's loops are of, + 1, where that isn't the one that plays: they came along. 0: the one that plays. (As it was before the last change: UNDO) */
     uint8_t less, rest, anchor, rounds, backs;   /* GENERATIVE: it is taking away; lines to leave it alone; the sound that holds still; turns and returns so far */
     kx_kick kick;                        /* the floor, with what THUMP's SIMMER has and the kit's kick has not */
 #ifdef K_STEPS
@@ -509,6 +513,7 @@ int tn_moves(const sk_core *c);
 int tn_small(const sk_core *c, int lane);
 const char *tn_says(const sk_core *c);   /* what this state does, in words */
 static inline int tn_round(const sk_core *c, int p) { return p <= P_BIG4 && hd_looped(c, HD_BIG, p); }   /* this dial goes round */
+#define tn_loops_of(c) ((c)->loops_of ? (c)->loops_of - 1 : (c)->hand.name / TN_TAKES)
 #define tn_station(c) ((c)->hand.name / TN_TAKES == TN_STATION)
 void tn_caught(const sk_core *c, tn_take *t);   /* what is heard, all of it, as a take: KEEP's */
 int tn_can_back(const sk_core *c);       /* there is something further back */
@@ -534,6 +539,9 @@ typedef struct { int16_t voice, f, on, less, at, to, says; } tn_wait;   /* a dia
 extern const tn_wait TN_WAIT[TN_WAITS];
 const tn_wait *tn_waits(const sk_core *c, int l, const tn_sound *s, int f);   /* what it waits for with the sound like this, or 0. c: or 0, what the sound alone can tell */
 const tn_wait *tn_waits_now(const sk_core *c, int l, int f);   /* the same as it is heard, with what loops and hands do to it: what a page is to say */
+/* and why a dial of the whole (P_) does nothing just now, or 0: a solo; only the kick and the low play; nothing wanders (LINGER); no source is lit; STAY; nobody is in anybody's way (JOBS); ROOM is at 0 (ECHO); no hit between the eighths (SWING); no sound with a note plays (KEY) */
+enum { QT_HEARD, QT_SOLO, QT_FEW, QT_HOME, QT_FROM, QT_STAY, QT_ALONE, QT_ROOM, QT_EVEN, QT_NOTE, QT_N };
+int tn_quiet(const sk_core *c, int p);
 int tn_env_is(const tn_sound *s);        /* which preset it is, or -1 */
 int tn_lfo_is(const tn_sound *s);
 int tn_cut_is(const tn_sound *s);        /* its cut, if nobody has bent it, or -1 */

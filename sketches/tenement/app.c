@@ -554,8 +554,10 @@ static char *put_value(char *b, int id, int v)
             v = ui.page == PG_HAB2 ? tn_turn_stays(v) : tn_lingers(v, 1);
         return put_unit(b, v, 0, SK_PAR[id].unit);
     }
-    if (f < K_PROPS)
-        return put_unit(b, v, tn_prop(mine(), f)->dec, tn_prop(mine(), f)->unit);
+    if (f < K_PROPS) {
+        const char *name = k_prop_name(K_CUT[mine()->cut].voice, f, v);
+        return name ? put_s(b, name) : put_unit(b, v, tn_prop(mine(), f)->dec, tn_prop(mine(), f)->unit);
+    }
     switch (f) {
     case F_ATTACK: case F_HOLD: case F_FADE: return put_unit(b, v, 0, "MS");
     case F_RATE: return put_s(b, RATE[within(v, 0, TN_RATES - 1)]);
@@ -1738,6 +1740,9 @@ static void draw_line(void)              /* under the picture: what is being tur
         { "KEYS: STEPS ON AND OFF", "PRESET: WHOSE PATTERNS   ALGO: WHICH" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: THE OTHER TWO" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: WHAT ELSE THERE IS" }, { "THE ONE YOU TURN COMES TO THE FRONT", "PLAYING BY ITSELF, IT MOVES ON, SLOWLY" }, { "ALL OFF AS IT COMES.  THE PICTURE: HOW FAR", "HABIT IS THE PICKED SOUND'S.  NOODLE PICKS" }, { "IT DRIFTS TO THE ONE, HOME, TO THE OTHER", "LINGER: HOW LONG IT STAYS.  REC: STAY HERE" },
         { "THE KICK STAYS OUTSIDE THE LID", "FX AGAIN: EACH SOUND'S OWN SHARE" }, { "", "GLO AGAIN: THE LOOPS WAIT" }, { "", "" }, { "", "" }, { "", "" },
         { "THE PICKED SOUND'S.  NOODLE PICKS", "TOP BAR: ECHO   UNDER IT: ROOM" } };
+    static const char *const QUIET[QT_N] = { "", "NOT HEARD IN THIS SOLO", "HEARD ONCE MORE THAN KICK AND LOW PLAYS",
+        "NOT HEARD WHILE WANDER AND TWO MINDS ARE OFF", "NOT HEARD WHILE FROM IS NOWHERE", "NOT HEARD WHILE IT STAYS", "NOT HEARD: NOBODY IS IN THE WAY JUST NOW", "NOT HEARD WHILE ROOM IS AT NOTHING",
+        "NOT HEARD: NO HIT BETWEEN THE EIGHTHS", "NOT HEARD: NO SOUND WITH A NOTE PLAYS" };   /* (core.c, tn_quiet) */
     char t[72];
     int id = ui.turned;
     cv_begin(240, Y_DIAL - Y_LINE, GROUND);
@@ -1758,10 +1763,8 @@ static void draw_line(void)              /* under the picture: what is being tur
             s = core.hands.rec ? "RECORDED.  SEQ: ITS LINE" : "YOURS WHILE YOU TURN IT.  SEQ: ITS LINE";
         else if ((id == P_SPACE || id == P_DEPTH) && !small_ones())
             s = "HEARD ONCE MORE THAN KICK AND LOW PLAYS";
-        else if ((id == P_WANDER || id == P_REACT || id == P_MINDS || id == P_JOBS) && !small_ones())
-            s = "HEARD ONCE MORE THAN KICK AND LOW PLAYS";
-        else if (id == P_LINGER && !core.p[P_WANDER] && !core.p[P_MINDS])
-            s = "NOT HEARD WHILE WANDER AND TWO MINDS ARE OFF";
+        else if (id < D_FIELD && tn_quiet(&core, id))
+            s = QUIET[tn_quiet(&core, id)];
         else if (id == P_ROAM && !core.p[P_OFTEN] && core.p[P_ROAM] && !small_far())
             s = "NOT HEARD WHILE OFTEN IS NEVER";
         else if (id >= P_LEAN && id < P_ROAM && !core.p[P_ROAM])
