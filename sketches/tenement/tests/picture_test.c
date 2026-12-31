@@ -741,6 +741,37 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
             }
         }
     check(ok, "at every RATE and in every SHAPE, the kick's hits get TOP, DROP and HOLD in different places");
+    for (ok = 1, i = 0; TN_RATE[i] <= 128; i++)   /* lf1m, 2026-12-31: "why does 1/16th go flat line?" LOW, FLOODS on LEVEL, DEPTH 60 */
+        for (n = 0; n < 2; n++) {        /* in the mix, and alone */
+            float lo_ = 9.0f, hi_ = -9.0f, quiet = 9.0f, loud = 0.0f, jump = 0.0f, was_ = 0.0f, at;
+            int t, lap;
+            fresh();
+            tn_do(&c, O_EVENT, EV_NOO, 0);
+            tn_do(&c, O_PICK, KL_LOW, 0);
+            tn_do(&c, O_FIELD, F_SHAPE, SH_FLOODS);
+            tn_do(&c, O_FIELD, F_RATE, i);
+            tn_do(&c, O_FIELD, F_TO, tn_tos(K_CUT[c.hand.s[KL_LOW].cut].voice) - 1);
+            tn_do(&c, O_FIELD, F_DEPTH, 60);
+            if (n) tn_do(&c, O_ALONE, KL_LOW, 1);
+            go(400);
+            lap = (int)((float)TN_RATE[i] * 44100.0f * 15.0f / c.b.bpm / (float)TN_CTL) + 1;
+            for (t = 0; t < 2 * lap; t++) {
+                go(1);
+                at = c.lfo[KL_LOW];
+                jump = t && fabsf(at - was_) > jump ? fabsf(at - was_) : jump;
+                was_ = at;
+                lo_ = fminf(lo_, at);
+                hi_ = fmaxf(hi_, at);
+                at = c.b.lane[KL_LOW].level;
+                quiet = fminf(quiet, at);
+                loud = fmaxf(loud, at);
+            }
+            if (hi_ < 0.55f || lo_ > -0.55f || jump > (i ? 0.08f : 0.16f) || loud < 3.0f * quiet) {
+                printf("    rate %d%s: from %.2f to %.2f, %.2f at once, level %.3f to %.3f\n", i, n ? ", alone" : "", (double)lo_, (double)hi_, (double)jump, (double)quiet, (double)loud);
+                ok = 0;
+            }
+        }
+    check(ok, "FLOODS moves a level at every quick RATE, all the way and without steps, alone too");
     for (i = 0; i < 2; i++)              /* lf1m, 2026-12-25: "trying to tune the kick but i can't hear any changes" */
         for (ok = 1, n = 0; n <= F_LEVEL; n = n == F_FLOOR ? F_LEVEL : n + 1) {
             static float was_[OCTS][PARTS], low[OCTS][PARTS], high[OCTS][PARTS];

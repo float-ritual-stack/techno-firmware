@@ -799,8 +799,11 @@ static void round_of(sk_core *c, int l)  /* a new round of leaning */
 }
 
 static const uint8_t PAIR[KL_N] = { 0, 0, KL_AIR, KL_METAL, KL_VOICE, KL_DUST };   /* who sits in the same part of the spectrum: 0 nobody */
-/* a sound that FLOODS comes and goes by itself, all the way: the weather leaves it alone */
-static int floods(const sk_core *c, int l) { const tn_sound *s = tn_heard(c, l); return s->lfo.shape == SH_FLOODS && s->lfo.depth >= 50 && prop_of(voice_of(s), s->lfo.to) < 0; }
+/* a sound that FLOODS comes and goes by itself, all the way: the weather leaves it alone. That is a round of many bars (26 and up). At the quicker
+ * RATEs FLOODS is a shape like the others, and goes by their clock (lf1m, 2026-12-31: "why does 1/16th go flat line?" It was read once a 16th,
+ * from the 16th it began at: with a round of one 16th, always at its very start) */
+static int tidal(const tn_lfo *w) { return w->shape == SH_FLOODS && TN_RATE[w->rate] > 128; }
+static int floods(const sk_core *c, int l) { const tn_sound *s = tn_heard(c, l); return tidal(&s->lfo) && s->lfo.depth >= 50 && prop_of(voice_of(s), s->lfo.to) < 0; }
 int tn_ebbs(const sk_core *c, int l) { return floods(c, l) && c->alone != l + 1 && c->sea[l] < 0.06f; }   /* and is out just now */
 static void flood_in(sk_core *c, int l, float under)   /* a hand wants it: it is on its way in, and nearly there */
 {
@@ -1097,7 +1100,7 @@ static int renew(sk_core *c, int l)
     for (tries = 0; tries < 16; tries++) {
         from = some_take(c);
         one_of(c, &s, from, l);
-        if (s.cut == is || s.level < 20 || (s.lfo.shape == SH_FLOODS && s.lfo.depth >= 50))   /* (one that floods might not be there for minutes) */
+        if (s.cut == is || s.level < 20 || (tidal(&s.lfo) && s.lfo.depth >= 50))   /* (one that floods might not be there for minutes) */
             continue;
         if (!l || tn_station(c)) {       /* (and a train its name) */
             const tn_sound *was = tn_heard(c, l);
@@ -1931,7 +1934,7 @@ static float lfo_now(sk_core *c, const tn_sound *s, int l)   /* as deep as its D
     uint32_t n = TN_RATE[w->rate], step = c->b.step, hits = c->b.lane[l].hits, lap;
     float len = P_SR * 15.0f / c->b.bpm, deep = 0.01f * (float)w->depth, at;
     int i, many = 0;
-    if (w->shape == SH_FLOODS && prop_of(voice_of(s), w->to) < 0) {   /* a sound that comes and goes: from its own start: how far off that is says where it is */
+    if (tidal(w) && prop_of(voice_of(s), w->to) < 0) {   /* a sound that comes and goes: from its own start: how far off that is says where it is */
         uint32_t on = step - c->flood[l];
         on = on >> 31 ? 0u : on;
         c->lfo_at[l] = c->due_at[l] = at = (float)(on % n) / (float)n;
@@ -1941,6 +1944,8 @@ static float lfo_now(sk_core *c, const tn_sound *s, int l)   /* as deep as its D
     }
     if (!tn_by_hits(s)) {
         step = step ? step - 1u : 0u;
+        if (w->shape == SH_FLOODS)       /* (without a step where a swung 16th is short or long. The other shapes have always had one: what was made with them stays as it is) */
+            len *= step & 1u ? 1.0f - c->b.swing : 1.0f + c->b.swing;
         step += TN_READ(&c->b) - c->b.step;
         at = c->stopped ? 0.0f : ((float)(step % n) + p_clamp(1.0f - c->b.due / len, 0.0f, 1.0f)) / (float)n;
         c->lfo_at[l] = c->due_at[l] = at;
@@ -2289,7 +2294,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         if (n->next == n->cut && k->voice == KV_HISS)   /* longer, or turned to drops, or all hits alike: another sound, not a louder one */
             n->gain *= no_louder(c, l, k, kin, w);
         lev = UP[l] * level_of((float)s->level) * (c->alone == l + 1 ? 1.0f : p_sqrt(d->in));   /* (alone, it is there even if the weather had it out) */
-        if (to == TO_LEVEL && tn_by_hits(s) && s->lfo.shape != SH_FLOODS)
+        if (to == TO_LEVEL && tn_by_hits(s) && !tidal(&s->lfo))
             lfo = c->lfo[l];             /* (heard all through the hit: what this one got, not what is due the next) */
         if (to == TO_LEVEL)
             lev *= l ? p_clamp(1.0f + lfo, 0.0f, 2.0f) : p_clamp(1.0f + 0.8f * lfo, 0.0f, 1.8f);
