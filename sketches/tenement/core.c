@@ -1366,6 +1366,9 @@ static void hd_stamp(sk_core *c, int l, int f, float v);
 static int hd_find(const sk_core *c, int loop, int lane, int f);
 static int hd_choice(const tn_sound *s, int f);
 static void hd_note(hd_state *h, int lane, int f, int voice, float base, float v);
+#ifdef TN_ROOMY
+static void hd_odd(sk_core *c, int what, int a);
+#endif
 static void hd_adopt(sk_core *c, int l);
 static void hd_wear(sk_core *c);
 static void hd_taken(sk_core *c, int l, int part, uint32_t fields);
@@ -1975,6 +1978,9 @@ void tn_do(sk_core *c, int what, int a, int b)
 {
     const int l = c->picked, part = IS_THROW(what, a) ? a : what == O_CUT || what == O_THROW ? SG_VOICE : what == O_ENV ? SG_ENV : what == O_LFO ? SG_LFO : what == O_PHRASE ? SG_PHRASE : -1;
     tn_sound was, now;
+#ifdef TN_ROOMY
+    hd_odd(c, what, a);
+#endif
     if (part >= 0 || what == O_FIELD || what == O_STEP || IS_DRAWN(what)) {
         if (part >= 0)
             enter(c, EV_TURN);
