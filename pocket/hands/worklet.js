@@ -20,7 +20,7 @@ class Hands extends AudioWorkletProcessor {
     if (this.sets.has(scene)) { this.put(this.sets.get(scene)); ex.pg_back(1); this.scene = ex.pg_scene(); }
     if (still !== false) ex.pg_do(this.STAY, still ? 1 : 0, 0);
     this.back = [];
-    this.wait = 0; this.lines = 0; this.rev = -1; this.words = ""; this.saveIn = 0; this.saved = -1; this.gain = 0; this.want = 1;
+    this.wait = 0; this.lines = 0; this.rev = -1; this.words = []; this.bigs = -1; this.saveIn = 0; this.saved = -1; this.gain = 0; this.want = 1;
     this.port.onmessage = ({ data }) => { this.log.push([this.q, data]); for (const m of data) if (m[0] !== "note") this.call(m); };
   }
   bytes() { return new Uint8Array(this.ex.memory.buffer); }
@@ -67,20 +67,27 @@ class Hands extends AudioWorkletProcessor {
     this.ex.pg_back(0);
     this.saveIn = 5;
   }
+  /* the words about the sound in hand, all of them, when any is another one than the page was told (loops.h's pg_words); else null */
+  about() {
+    const b = this.bytes(), p = this.ex.pg_words(), was = this.words;
+    let i = 0, t = "";
+    while (b[p + i] && b[p + i] === was[i]) i++;
+    if (!b[p + i] && i === was.length) return null;
+    while (b[p + i]) i++;
+    this.words = b.slice(p, p + i);
+    for (const c of this.words) t += String.fromCharCode(c);
+    return t.split("\n");
+  }
   tell() {
     const { ex } = this;
     this.moved();
     const st = new Float32Array(ex.memory.buffer, ex.pg_state(), this.N).slice(), m = { st, undo: this.back.length || (ex.pg_woke() ? 1 : 0) };
-    const at = this.HEAD + this.LOOPS * this.LOOP, presets = [0, 1, 2].map((k) => this.text(9, k, 0)), words = [st[2], st[17], ex.pg_waits(), ...presets, ...Array.from({ length: this.FIELDS }, (_, k) => [...st.subarray(at + this.DIAL * k, at + this.DIAL * k + 3), Math.round(127 * st[at + this.DIAL * k + 4])].join())].join();
-    if (words !== this.words) {
-      this.words = words;
-      m.fields = Array.from({ length: this.FIELDS }, (_, k) => [this.text(7, k, 0), this.text(8, k, st[at + this.DIAL * k]), this.text(11, k, 0)]);
-      m.presets = presets;
-      m.bigs = [0, 1, 2, 3].map((k) => [0, 1, 2, 3].map((q) => this.text(5, k, q)));
-    }
-    const rev = ex.pg_rev() + st[5] * 1e7 + st[2] * 1e8;
-    if (rev !== this.rev && ++this.lines >= 3) {              // the rows of the loop that is open
-      this.lines = 0; this.rev = rev; this.saveIn ||= 40;
+    const words = this.about();
+    if (words) { m.presets = words.slice(0, 3); m.fields = Array.from({ length: this.FIELDS }, (_, k) => words.slice(3 + 3 * k, 6 + 3 * k)); }
+    if (st[2] >> 2 !== this.bigs) { this.bigs = st[2] >> 2; m.bigs = [0, 1, 2, 3].map((k) => [0, 1, 2, 3].map((q) => this.text(5, k, q))); }   // (a scene's own, and they never change)
+    const rev = `${ex.pg_rev()},${st[5]},${st[2]}`, is = `${rev},${ex.pg_rows_is()}`;
+    if (is !== this.rows && ++this.lines >= 3) {              // the rows of the loop that is open
+      this.lines = 0; this.rows = is; if (rev !== this.rev) { this.rev = rev; this.saveIn ||= 40; }
       const n = ex.pg_rows_n(), r = new Int32Array(ex.memory.buffer, ex.pg_rows(), n * this.ROW), rows = [], taps = [], signs = [], holes = [], points = this.PT * st[this.HEAD + this.LOOP * st[5] + 1];
       for (let i = 0; i < n; i++) [rows, taps, signs, holes][r[i * this.ROW]].push(r.slice(i * this.ROW, (i + 1) * this.ROW));
       m.rows = rows.map((q) => ({ id: q[1], lane: q[2], f: q[3], lock: q[4], smooth: q[5], rest: q[6], amount: q[7], shift: q[8], asleep: q[9], now: q[10], name: this.text(6, q[1], 0),

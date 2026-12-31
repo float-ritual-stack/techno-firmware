@@ -428,6 +428,7 @@ static void note(const char *a, const char *b)
 /* ----------------------------------------------------------------- what is --- */
 static const tn_sound *seen;             /* (the page's: another sound to say in words) */
 static const tn_sound *mine(void) { static tn_sound now; if (seen) return seen; tn_now(&core, core.picked, &now); return &now; }   /* as far as it leans: a hand goes on from what is heard */
+static const tn_sound *heard(tn_sound *own) { hd_heard(&core, core.picked, own); return own; }   /* and as it sounds, with what loops do to it too: what a screen draws of it is this one */
 static const tn_sound *named(int moved)  /* for the names of its presets */
 {
     static tn_sound own;
@@ -1504,7 +1505,8 @@ static void lights(void)
             on = much() ? k < 16 * o->bars / hd_cell(o->bars) && hd_holes(&core, k) != 1 : k < 8 ? (core.hands.s.cur == k ? blink || !loop_has(k) : loop_has(k) != 0) : k < 11 ? o->kind == k - 8 : k == 11 ? row_is() >= 0 && core.hands.s.layer[row_is()].rest : k < 15 && o->speed == k - 12;
         } else if (m == M_NOO) {
             if (ui.page == PG_SEQ) {
-                const tn_sound *q = mine();
+                tn_sound own;
+                const tn_sound *q = heard(&own);
                 k_how how = { 0, 0, 0.0f, q->off, q->add };
                 k_read_t o;
                 k_read_in(&K_PHRASE[q->phrase], core.picked, &how, (uint32_t)k, &o);
@@ -2146,7 +2148,8 @@ static void draw_voice(void)
 
 static void draw_env(void)               /* a hit, over time: the width is as long as it takes */
 {
-    const tn_env *e = &mine()->env;
+    tn_sound own;
+    const tn_env *e = &heard(&own)->env;
     const k_shape *w = &core.b.lane[core.picked].env;
     char t[24];
     float all, a = (float)e->attack, h = (float)e->hold, f = (float)e->fade, fl = 0.01f * (float)e->floor;
@@ -2179,7 +2182,9 @@ static void draw_env(void)               /* a hit, over time: the width is as lo
 static void draw_lfo(void)
 {
     const char *to;
-    const tn_lfo *w = &mine()->lfo;
+    tn_sound own;
+    const tn_sound *s = heard(&own);
+    const tn_lfo *w = &s->lfo;
     char t[24];
     uint32_t lap = core.lfo_lap[core.picked];
     int32_t x, px = 0, py = 0, y, amp = 34 * w->depth / 100;
@@ -2205,16 +2210,17 @@ static void draw_lfo(void)
     if (w->depth)
         ball(6 + (int32_t)(114.0f * core.lfo_at[core.picked]), 74 - (int32_t)(34.0f * core.lfo[core.picked]), 4, PALE);
     cv_text(X0, 19, &FONT_B, preset_name(t, PG_LFO), PALE);
-    to = tn_to_name(K_CUT[mine()->cut].voice, tn_field(mine(), F_TO));
+    to = tn_to_name(K_CUT[s->cut].voice, tn_field(s, F_TO));
     cv_text(232 - text_w(&FONT_T, to), 21, &FONT_T, to, hue(M_NOO, 100));
-    if (w->depth && tn_by_hits(mine()))   /* (the ball jumps: this dial is read as a hit begins, so each hit has a place of its own) */
+    if (w->depth && tn_by_hits(s))   /* (the ball jumps: this dial is read as a hit begins, so each hit has a place of its own) */
         cv_text(X0, 97, &FONT_T, "A NEW PLACE WITH EVERY HIT", SAND);
     cv_blit(0, Y_PIC);
 }
 
 static void draw_seq(void)
 {
-    const tn_sound *s = mine();
+    tn_sound own;
+    const tn_sound *s = heard(&own);
     char t[40];
     cv_begin(240, H_PIC, GROUND);
     draw_which();
