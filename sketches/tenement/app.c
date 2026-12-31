@@ -554,8 +554,10 @@ static char *put_value(char *b, int id, int v)
             v = ui.page == PG_HAB2 ? tn_turn_stays(v) : tn_lingers(v, 1);
         return put_unit(b, v, 0, SK_PAR[id].unit);
     }
-    if (f < K_PROPS)
-        return put_unit(b, v, tn_prop(mine(), f)->dec, tn_prop(mine(), f)->unit);
+    if (f < K_PROPS) {
+        const char *name = k_prop_name(K_CUT[mine()->cut].voice, f, v);
+        return name ? put_s(b, name) : put_unit(b, v, tn_prop(mine(), f)->dec, tn_prop(mine(), f)->unit);
+    }
     switch (f) {
     case F_ATTACK: case F_HOLD: case F_FADE: return put_unit(b, v, 0, "MS");
     case F_RATE: return put_s(b, RATE[within(v, 0, TN_RATES - 1)]);

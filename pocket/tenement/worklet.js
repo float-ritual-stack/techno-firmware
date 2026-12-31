@@ -170,7 +170,7 @@ class Pocket extends AudioWorkletProcessor {
     const says = this.text(24, 0, 0); if (says !== this.says) m.now = this.says = says;   // what the state does just now, with what FROM has in it
     if (this.why >= 0 && this.asked++ % 5 === 0) {           // some six times a second
       const is = f(ex.ph_why(this.why), 8);
-      m.why = { f: this.why, is, set: this.text(25, this.why, Math.round(is[0])), plays: this.text(25, this.why, Math.round(is[7])) };
+      m.why = { f: this.why, named: this.ex.ph_named(this.why), is, set: this.text(25, this.why, Math.round(is[0])), plays: this.text(25, this.why, Math.round(is[7])) };
     }
     const grid = new Int16Array(ex.memory.buffer, ex.ph_steps(), 6 + 6 * 32); if (!this.grid || grid.some((v, k) => v !== this.grid[k])) this.grid = m.grid = grid.slice();   // (the rows of the steps in hand)
     this.told(m);

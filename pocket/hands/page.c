@@ -98,6 +98,7 @@ const char *OUT(pg_text)(int kind, int a, int b)
     case 6: s = loop_layer(a); break;    /* what a layer moves */
     case 7: s = a < K_PROPS ? tn_prop(heard(), a)->label : FLABEL[within(a, K_PROPS, F_N - 1) - K_PROPS]; break;   /* a dial of the sound in hand */
     case 8:                              /* and that, at b */
+        if (a < K_PROPS && (s = k_prop_name(voice(c.picked), a, b)) != 0) break;   /* (a place in a list has a name) */
         if (a < K_PROPS) { put_unit(t, b, tn_prop(heard(), a)->dec, tn_prop(heard(), a)->unit); return text; }
         switch (a) {
         case F_ATTACK: case F_HOLD: case F_FADE: put_unit(t, b, 0, "MS"); return text;

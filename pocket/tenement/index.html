@@ -351,7 +351,7 @@ function ask(f, d) {
   clearTimeout(asking?.timer); asking = f < 0 ? null : { f, d, line: "" };
   node?.port.postMessage({ why: f });
 }
-function because({ is, set, plays, f }, r) {
+function because({ is, set, plays, f, named }, r) {
   const n = Array.from(is, Math.round); if (f > 7 && f < 12) n[7] = n[6];   // (an envelope's dials are read as a hit begins: until the next one that is not something else moving them)
   const some = Math.max(1, Math.min(.015 * (r.hi - r.lo), .08 * Math.abs(is[0]))), at = st[S.NAME] & ~3, by = (v) => `${v > 0 ? "+" : "\u2212"}${Math.abs(v)}`;
   let parts = [["Loops", n[1] - n[0]], ["By itself", n[2] - n[1]], ...[0, 1, 2, 3].map((i) => [soft(kit.bigs[at + i].name), n[3 + i] - n[2 + i]])].filter(([, v]) => v);
@@ -359,6 +359,7 @@ function because({ is, set, plays, f }, r) {
   if (!parts.some(([, v]) => Math.abs(v) > some)) return "";
   parts.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   if (parts.length > 3) parts = [...parts.slice(0, 2), ["Others", parts.slice(2).reduce((a, [, v]) => a + v, 0)]];
+  if (named) return set === plays ? "" : `Set to ${soft(set)} \u00b7 Playing ${soft(plays)}, by ${parts.filter(([, v]) => v).map(([k]) => k.toLowerCase()).join(" and ")}`;   // (so many places on in a list says nothing)
   return `Set to ${soft(set)} \u00b7 ${parts.filter(([, v]) => v).map(([k, v]) => `${k} ${by(v)}`).join(" \u00b7 ")} \u00b7 Playing ${/^\d+ ms$/i.test(set) ? `${n[7]} ms` : soft(plays)}`;   // (672 ms and 458 more is 1130 ms, not 1.1 s)
 }
 function answer(why) { if (!asking || asking.f !== why.f || !asking.d.isConnected) return; asking.line = because(why, fieldOf(why.f)); const g_ = asking.d.closest(".dials"); if (asking.line && g_) tip(g_, asking.line, 2600); }
