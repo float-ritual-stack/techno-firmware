@@ -34,7 +34,7 @@ extra hits to one sound and turns the other two down.
 
 **SINE WALL floods.** Its sounds are not sent away by the weather. As in the toy (`sketches/sinewall`, THE WALL), kick, clicks and hum stay, and buzz,
 wall and pips are each gone and then all there on a round of their own, 26 to 56 bars long: an LFO of the shape FLOODS on LEVEL (`FLOOD` in `scenes.h`),
-which any sound can have. Such a sound opens out, whatever `OPENS` says, and a hand on it brings it in. After lf1m on 2026-12-26: "get the one in tenant
+which any sound can have. (At a RATE of 8 bars or less FLOODS is a shape like the others: by the clock, and heard moving when it is alone.) Such a sound opens out, whatever `OPENS` says, and a hand on it brings it in. After lf1m on 2026-12-26: "get the one in tenant
 more alinged with what the older one was like".
 
 **DEPARTURES, the ninth scene** (after `web/departures`; lf1m, 2026-12-28, picked "One train at a time"). Every sound but the kick is a train, and its
