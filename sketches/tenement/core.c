@@ -693,7 +693,7 @@ const tn_bend TN_BEND[TN_BENDS] = {
     { "RAILS", { 43, { 10, 380, 70, -5, 0, 10, 110, 60 } } },
     { "STATION BELL", { 38, { 24, 1500, 30, 276, 0, 0, 60, 40 } } },
     { "LAST CALL", { 53, { 0, 900, 700, 66, 118, 160, 60, 0 } } },   /* bends TANNOY: bigger, slower, a worn speaker */
-    { "THE CROWD", { 53, { 12, 180, 1900, 30, 84, 20, 80, 34 } } },   /* bends TANNOY: three of them, short, mostly breath */
+    { "THE CROWD", { 53, { 12, 180, 700, 10, 84, 20, 36, 34 } } },   /* bends TANNOY: three of them, short, from the far end. (It was 1900, 30, 80: 13 DB more hiss than anything else in AIR) */
     { "UNDER THE HALL", { 54, { 12, 1800, 240, 8, 60, 520, 4, 60 } } },   /* bends PLATFORM HUM: an octave down, and the loudspeaker nearly shut */
     { "WET FLOOR", { 31, { 2100, 60, 9, 10, 4, 0, 0, 120 } } },   /* PUDDLES as air: the hall's more than the shoe's. The last one: TN_FLOOR */
 };
@@ -2388,6 +2388,24 @@ static float no_louder(sk_core *c, int l, const k_cut *k, const k_cut *kin, floa
     return is > was ? p_sqrt(was / is) : 1.0f;
 }
 
+/* A small loop of its own (nudges.h) that makes a sound longer, or its noise narrower, changes what it is and not how loud: over a preset of 60 ms it
+ * went to 200, and DUST came up 10 to 14 dB for a bar with no hand on anything (tests/odd.c). By energy: 3 dB for twice as long, some 5 for twice as narrow */
+static float by_itself(const sk_core *c, int l, const tn_sound *is)
+{
+    const tn_sound *was = tn_heard(c, l);
+    const int v = voice_of(is), f = ROLE[v][TO_LENGTH];
+    float g = 1.0f, x;
+    if (tn_small(c, l) != HD_LOOPS + 1 || was->cut != is->cut)
+        return 1.0f;
+    if (f >= 0 && was->v[f] > 0 && is->v[f] > was->v[f])
+        g = p_sqrt((float)was->v[f] / (float)is->v[f]);
+    if (v == KV_GRAIN && is->v[KG_NARROW] > was->v[KG_NARROW]) {
+        x = (float)(was->v[KG_NARROW] < 1 ? 1 : was->v[KG_NARROW]) / (float)is->v[KG_NARROW];
+        g *= p_sqrt(x) * p_sqrt(p_sqrt(x));
+    }
+    return g;
+}
+
 /* hit WITH something harder, a pipe's blow (3 ms of noise) opens and gets louder at once, and the two multiply: with BURY at DUG UP, a loop on it, LOCKER
  * spat clicks over the whole mix, eight times over what it is written to (lf1m, 2026-12-30: "glitch overload crunchy not just oh this sound is crunchy").
  * Its top stays what the take itself has there (its own sway and LFO and lean in it): it opens no further and is struck no harder.
@@ -2632,6 +2650,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             n->gain = k_gain(0.1f * db) * (l ? 1.6f : 1.3f);
         if (n->next == n->cut && k->voice == KV_HISS)   /* longer, or turned to drops, or all hits alike: another sound, not a louder one */
             n->gain *= no_louder(c, l, k, kin, w);
+        if (n->next == n->cut && (l == KL_DUST || l == KL_VOICE))
+            n->gain *= by_itself(c, l, home);
         lev = UP[l] * level_of((float)s->level) * (c->alone == l + 1 ? 1.0f : p_sqrt(d->in));   /* (alone, it is there even if the weather had it out) */
         if (to == TO_LEVEL && tn_by_hits(s) && !tidal(&s->lfo))
             lfo = c->lfo[l];             /* (heard all through the hit: what this one got, not what is due the next) */

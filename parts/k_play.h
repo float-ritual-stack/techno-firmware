@@ -454,6 +454,9 @@ static inline void k_band_tick(k_band *b)
         if (!n && b->ghost == 2) e.floor = b->under;
         if (!n) k_lowroom_run(&b->low, b->ghost ? b->under : b->floor, b->wet);
         if (!n && b->more) b->more(b, &e);
+#ifdef K_TAP
+        K_TAP(b, n);                     /* a check that listens to each lane by itself (sketches/tenement/tests/odd.c) */
+#endif
     }
     if (b->tile) {                       /* (as wide as its walls are; it takes the kick's push as the hits do) */
         k_tile_run(b->tile, b->hin, b->hin, tl, tr, K_TICK);
@@ -465,6 +468,9 @@ static inline void k_band_tick(k_band *b)
     b->space.early_to = b->owed && b->step + 1u == b->owed ? 0.25f : 1.0f;
     if (b->say > 0.0f) for (i = 0; i < K_TICK; i++) { ein[i] *= b->say; rin[i] *= b->tell; }
     k_space_run(&b->space, ein, rin, ml, mr, 0.5f * b->room, 0.9f * b->room, K_TICK);
+#ifdef K_TAP
+    K_TAP(b, KL_N);                      /* all of them, with the echo and the room */
+#endif
     if (b->lid > 0.0f) {                 /* (the floor is in the middle, the same in both) */
         p_svf_set(&b->lid_k, b->lid, b->lid_q);
         for (i = 0; i < K_TICK; i++) {
