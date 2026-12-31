@@ -24,7 +24,7 @@ static void write_down(const sk_core *c, tn_mark *m)
     for (i = 0; i < KL_N; i++) { m->flood[i] = c->b.step - c->flood[i]; m->led[i] = c->led[i]; }
     for (i = 0; i < 4; i++) { m->sway[i] = c->sway[i]; m->p[i] = c->p[i]; }
     m->mute = c->mute; m->anchor = c->anchor; m->less = c->less; m->rest = c->rest; m->rounds = c->rounds; m->backs = c->backs;
-    m->lead = c->lead; m->stay = c->stay; m->dry = c->dry; m->turns = c->turns;
+    m->lead = c->lead; m->stay = c->stay; m->dry = c->dry; m->turns = c->turns; m->loops_of = c->loops_of;
 }
 static void counts_back(sk_core *c, const tn_mark *m)   /* who is next, and how long that is yet */
 {
@@ -77,6 +77,9 @@ static void remember(sk_core *c)
     c->went = 0;
     c->mark_at = (uint8_t)((c->mark_at + 1) % (TN_MARKS + 1));
     c->mark_n += c->mark_n < TN_MARKS;
+    if (c->left == TN_MARKS)             /* home has moved on since a hand was here: how the hand left it stays the furthest BACK goes, and it's the one after that which goes */
+        tn_copy(mark_of(c, TN_MARKS), &c->marks[c->mark_at], sizeof *m);
+    c->left += c->left && c->left < TN_MARKS;
 }
 
 static void anew(sk_core *c) { c->again = c->laps = 0; }   /* another place: these 8 bars count from here */
@@ -125,7 +128,7 @@ static void go_back(sk_core *c)          /* it is the beat */
     for (i = 0; i < 4; i++) c->small.ask[i].at = 0;     /* (one that was asked for since is not in it) */
     c->still = c->back_to > 1 ? 1 : c->still_was;
     c->went = (uint8_t)(c->back_to > 1 ? c->back_to : 0);
-    c->land = -1;
+    c->land = -1; c->way = c->leg = 0; c->loops_of = m->loops_of;
     c->count = c->soon = 0;
     c->bpm_to = (float)c->hand.bpm;
     c->snap = 63u;

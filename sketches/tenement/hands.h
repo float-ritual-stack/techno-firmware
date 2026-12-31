@@ -1350,7 +1350,7 @@ static int hd_free(const hd_state *h)    /* the open one, if there is nothing in
 #ifdef TN_ROOMY
 /* CATCH is pressed for what has just been heard, and that is gone a moment later. So with no loop free (or no room for all of it) what it is to be made of is put
  * aside, and the page asks which loop makes way */
-static struct hd_aside *hd_mine(const sk_core *c) { return c->hands.shelf ? &c->hands.shelf->of[c->hand.name / TN_TAKES] : 0; }   /* this scene's place for it */
+static struct hd_aside *hd_mine(const sk_core *c) { return c->hands.shelf ? &c->hands.shelf->of[tn_loops_of(c)] : 0; }   /* this scene's place for it */
 static int hd_hold(sk_core *c, int kind, int bars)
 {
     hd_state *h = &c->hands;

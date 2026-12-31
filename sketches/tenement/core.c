@@ -1124,7 +1124,8 @@ static int comes(sk_core *c, int asked)  /* who comes: whoever has been away lon
 
 /* another sound for that place from where ROAM lets it look, by another name than the one that is there, and at once: it plays on. The kick keeps its
  * pattern, so the beat goes on under it. 0: there is none */
-static int renew(sk_core *c, int l)
+static int heads_for(sk_core *c);
+static int renew(sk_core *c, int l, int way)   /* way: the take it is on its way to, + 1 (heads_for); of that scene, then, and a kick with its own beat. 0: anywhere FROM looks */
 {
     tn_drift *d = &c->d[l];
     tn_sound s;
@@ -1134,11 +1135,13 @@ static int renew(sk_core *c, int l)
     const float before = stood(c, l);
 #endif
     for (tries = 0; tries < 16; tries++) {
-        from = some_take(c);
+        from = way && tries < TN_TAKES ? ((way - 1) & ~3) + ((way - 1 + tries) & 3) : some_take(c);
+        if (way && from == c->hand.name)
+            continue;
         one_of(c, &s, from, l);
         if (s.cut == is || s.level < 20 || (tidal(&s.lfo) && s.lfo.depth >= 50))   /* (one that floods might not be there for minutes) */
             continue;
-        if (!l || tn_station(c)) {       /* (and a train its name) */
+        if ((!l && !way) || tn_station(c)) {   /* (and a train its name) */
             const tn_sound *was = tn_heard(c, l);
             s.phrase = was->phrase; s.turn = was->turn; s.loop = was->loop; s.trim = was->trim; s.habit = was->habit;
             tn_steps_from(&s, was); s.near = was->near; s.late = was->late; s.stuck = was->stuck;
@@ -1148,7 +1151,7 @@ static int renew(sk_core *c, int l)
             best = from; least = w;
             tn_copy(&d->got, &s, sizeof s);
         }
-        if (++n >= (c->p[P_JOBS] && l ? LISTENS : 1))
+        if (++n >= (c->p[P_JOBS] && l ? LISTENS : 1) || (way && (!l || tries >= TN_TAKES - 1)))
             break;
     }
     if (best < 0)
@@ -1170,12 +1173,12 @@ static int renew(sk_core *c, int l)
 /* lf1m, 2026-12-29: "sounds from anywhere, and hitting change a few times, i would expect red line to change to bunker or something eventually".
  * One sound becomes another: the one that has been the same for longest, the kick and the low like the rest; or, where there is room, one more
  * comes in as something new. floor: 1 only the kick or the low, -1 not them */
-static int trade(sk_core *c, int floor)
+static int trade(sk_core *c, int floor, int way)
 {
     int l, who = -1;
     float most = -1.0f, w;
     c->turns += !floor;
-    if (!floor && playing(c) < how_many(c) && c->turns & 1u && (l = comes(c, 0)) && renew(c, l)) {
+    if (!floor && playing(c) < how_many(c) && c->turns & 1u && (l = comes(c, 0)) && renew(c, l, way)) {
         play(c, l, 1);
         who = l;
     } else {
@@ -1185,13 +1188,55 @@ static int trade(sk_core *c, int floor)
             w = 2.0f * (float)c->d[l].same + 2.0f * p_rndf(&c->dice);
             if (w > most) { most = w; who = l; }
         }
-        if (who < 0 || !renew(c, who))
+        if (who < 0 || !renew(c, who, way))
             return 0;
     }
     if (who >= KL_DUST && c->hand.name / TN_TAKES != TN_WALL) {   /* and it is heard: for a while it is the one in front */
         c->lead = (uint8_t)(who + 1);
         c->stay = 8;
     }
+    return 1;
+}
+
+/* lf1m, 2026-12-31, an hour in: "why this wander has been stuck in the same area". Every sound was another by then, each from somewhere else, over the one
+ * beat: a handful of everything is the same place all along. So left alone it is on its way somewhere: to one take of another scene (or of this one, where
+ * FROM looks no further), a sound at a time, the kick with its beat. When two to four of them have come the take itself lands, with its dials, its tempo and its
+ * picture, and it is on its way to the next; every scene once before any comes round again */
+#define LEG(c) (2 + (c)->p[P_OFTEN] / 40)   /* (two where OFTEN is low: minutes, not an hour) */
+static int own_scene(const sk_core *c) { return c->hand.name / TN_TAKES; }
+static int near_only(const sk_core *c) { return sounds_from(c) == TN_HERE; }
+static int heads_for(sk_core *c)         /* that take, + 1 */
+{
+    const int here = own_scene(c), near = near_only(c), was = c->way - 1;
+    int i, at;
+    if (!c->way || was == c->hand.name || c->leg >= LEG(c) || (was / TN_TAKES == here) != near) {
+        const int n = near ? TN_TAKES : TN_SCENES, is = near ? c->hand.name % TN_TAKES : here, from = near ? TN_SCENES : 0;   /* (where it has been: the scenes, and after them the takes of this one) */
+        const uint32_t all = (1u << n) - 1u;
+        uint32_t been = (uint32_t)c->been >> from & all;
+        been |= 1u << is;
+        if (been == all) been = 1u << is;
+        c->been = (uint16_t)((c->been & ~(all << from)) | been << from);
+        at = (int)(p_rndf(&c->dice) * (float)n) % n;
+        for (i = 0; i < n && been >> at & 1; i++) at = (at + 1) % n;
+        at = near ? here * TN_TAKES + at : at * TN_TAKES + (int)(p_rndf(&c->dice) * (float)TN_TAKES) % TN_TAKES;
+        c->way = (uint8_t)(at + 1);
+        c->leg = 0;
+    }
+    c->leg++;
+    return c->way;
+}
+static void remember(sk_core *c);
+static int hd_writes(const sk_core *c);
+static int moves_on(sk_core *c)          /* there: on the next beat home is that take. Whose loops these are stays as it was: they come along (tn_loops_of) */
+{
+    if (c->leg < LEG(c) || !c->way || c->way == c->hand.name + 1 || c->alone || c->land >= 0 || c->back_to || hd_writes(c))
+        return 0;
+    if (!c->left) {
+        remember(c);                     /* (all the way BACK is where a hand last had it, however many places ago that is) */
+        c->left = 1;
+    }
+    c->land = (int16_t)(c->way - 1);
+    c->by_itself = 1;
     return 1;
 }
 
@@ -1208,7 +1253,7 @@ static int clears(sk_core *c, int asked) /* what is left over: of those that pla
     }
     if (who < 0)
         return 0;
-    if (!sounds_from(c) || (!asked && who < KL_DUST && c->hand.name / TN_TAKES == TN_WALL) || !renew(c, who))
+    if (!sounds_from(c) || (!asked && who < KL_DUST && c->hand.name / TN_TAKES == TN_WALL) || !renew(c, who, 0))
         goes_home(c, who);
     if (asked && who >= KL_DUST && c->hand.name / TN_TAKES != TN_WALL) {
         c->lead = (uint8_t)(who + 1);
@@ -1221,7 +1266,6 @@ static int clears(sk_core *c, int asked) /* what is left over: of those that pla
  * back one by one, and leaves that alone. What comes back is what went; every other time, if ROAM lets it, something in its place. The floor never
  * goes; but if ROAM lets it, every fourth change is another kick or another low in its place. Asked for, it is always something from what FROM has
  * lit: another sound (trade), or where only loops are, a small loop at once (small_ask); and what is left over from before goes first */
-static void remember(sk_core *c);
 static int small_ask(sk_core *c);
 static void line(sk_core *c, int asked)
 {
@@ -1233,7 +1277,7 @@ static void line(sk_core *c, int asked)
     if (asked) {
         int did;
         remember(c);                     /* (BACK: to before it) */
-        did = clears(c, 1) || (sounds_from(c) && trade(c, 0));
+        did = clears(c, 1) || (sounds_from(c) && trade(c, 0, 0));
         if ((!did || !sounds_from(c)) && small_ask(c))
             did = 1;
         if (did) {
@@ -1257,7 +1301,11 @@ static void line(sk_core *c, int asked)
         return;
     }
     if (!asked && roves(c)) {
-        if (!c->rest && trade(c, c->hand.name / TN_TAKES == TN_WALL ? -1 : 0)) {
+        if (!c->rest && moves_on(c)) {
+            c->rest = 1;
+            return;
+        }
+        if (!c->rest && trade(c, c->hand.name / TN_TAKES == TN_WALL ? -1 : 0, heads_for(c))) {
             c->rest = 1;
             return;
         }
@@ -1266,10 +1314,14 @@ static void line(sk_core *c, int asked)
         c->rest--;
         return;
     }
-    if (!asked && leans(c) && c->hand.name / TN_TAKES != TN_WALL && ++c->turns % 4u == 0 && trade(c, 1))   /* (SINE WALL's kick and hum stay, as the toy's did) */
+    if (!asked && leans(c) && c->hand.name / TN_TAKES != TN_WALL && ++c->turns % 4u == 0 && trade(c, 1, 0))   /* (SINE WALL's kick and hum stay, as the toy's did) */
         return;
     c->less = n >= most ? 1 : n <= least ? 0 : c->less;
     l = c->less ? goes(c) : comes(c, 0);
+    if (!l && n > 0 && n < most) {       /* nobody can go (one that holds still, one that floods): the other way, or it waits here for ever. lf1m's hour of 2026-12-31 did, with three places out and the kick and the low in turn */
+        c->less = !c->less;
+        l = c->less ? goes(c) : comes(c, 0);
+    }
     if (!l)
         return;
     if (c->less) {
@@ -1280,10 +1332,10 @@ static void line(sk_core *c, int asked)
         play(c, l, 0);
         n--;
     } else {
-        const int by_hand = c->d[l].rests;   /* (what a hand put out for now is what comes back) */
+        const int by_hand = c->d[l].rests, new = roves(c) && !by_hand && renew(c, l, heads_for(c));   /* (what a hand put out for now is what comes back) */
         play(c, l, 0);
         c->backs++;
-        if (sounds_from(c) && !(c->backs & 1u) && !by_hand)
+        if (sounds_from(c) && !(c->backs & 1u) && !by_hand && !new)
             c->d[l].wants = 1;
         else
             c->d[l].on = 1;
@@ -1299,6 +1351,7 @@ static void line(sk_core *c, int asked)
 static void put_out(sk_core *c, int l, int good)   /* good: until a hand has it back */
 {
     c->mine |= (uint8_t)(1u << l);
+    c->leg = c->left = 0;
     c->woke &= (uint8_t)~(1u << l);
     if (good || tn_mode(c) != M_GEN || TN_LED(c) >> l & 1) {   /* (over a caught loop too: there its turn would not come) */
         if (c->d[l].rests)
@@ -1353,6 +1406,7 @@ static void note_before(sk_core *c)
     }
     c->woke = 0;
     c->had = 1;
+    c->loops_were = c->loops_of;
 }
 static void in_front(sk_core *c, int l);
 static void anew(sk_core *c);
@@ -1380,7 +1434,7 @@ static void enter(sk_core *c, int event)
 {
     int from = c->state, to = tn_next(from, event), was = TN_STATE[from].mode, is = TN_STATE[to].mode;
     if (event != EV_QUIET)
-        c->quiet = 0;
+        c->quiet = c->leg = c->left = 0; /* (a hand: what it does has a whole leg before home moves on by itself) */
     if (to == from)
         return;
     c->was[c->was_n % TN_WAS].step = c->b.step;
@@ -1519,6 +1573,7 @@ static void flaps(sk_core *c, int n);
 static void land(sk_core *c, int name)   /* a take, now */
 {
     int i, fresh = 0;
+    const int whose = tn_loops_of(c);
     for (i = 0; i < KL_N; i++)           /* (put out for now while the take was on its way: it is about this one) */
         fresh |= (c->d[i].rests == 1) << i;
     tn_load(c, &c->hand, name & 63, name >> 6 & 1);
@@ -1527,6 +1582,10 @@ static void land(sk_core *c, int name)   /* a take, now */
     c->land = -1;
     hd_fresh(c);
     c->lead = 0;                         /* a new place: nobody is in front yet */
+    c->way = c->leg = 0;
+    c->loops_of = (uint8_t)(c->by_itself && whose != name / TN_TAKES ? whose + 1 : 0);
+    if (!c->by_itself) c->left = 0;
+    c->by_itself = 0;
     c->stay = 2;
     for (i = 0; i < 4; i++)              /* its dials are where it has them. (What a loop or a finger does to one is as far from there) */
         c->p[i] = c->hand.big[i];
@@ -1822,6 +1881,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         if (c->land < 0)
             remember(c), note_before(c); /* (several on the way: back to where it was before the first) */
         c->land = (int16_t)(a + (b ? 64 : 0));
+        c->by_itself = 0;
         if (c->stopped || tn_mode(c) == M_NOO)
             land(c, c->land);
         break;
@@ -1956,6 +2016,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         tn_copy(&t, &c->hand, sizeof t);
         tn_copy(&c->hand, &c->before, sizeof t);
         tn_copy(&c->before, &t, sizeof t);
+        i = c->loops_of; c->loops_of = c->loops_were; c->loops_were = (uint8_t)i;
         for (i = 0; i < 4; i++) {        /* another scene's dials say another thing: they go back with it. What had drifted goes with what it had drifted from */
             const float x = c->sway[i];
             if (t.name == c->hand.name && c->p[i] != c->p_before[i])
