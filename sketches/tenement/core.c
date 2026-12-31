@@ -1622,6 +1622,9 @@ static void draw(k_line *d, int what, int a, int b)
 #define IS_DRAWN(what) 0
 #endif
 
+#ifdef K_STEPS
+static void th_do(sk_core *c, tn_sound *s, int part);   /* (throw.h) */
+#endif
 static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the sound in hand */
 {
     int i, lo, hi, same = 0;
@@ -1859,6 +1862,13 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         break;
     case O_THROW:
         enter(c, EV_TURN);
+#ifdef K_STEPS
+        if (a >= SG_ENV && a <= SG_PHRASE) {
+            th_do(c, s, a);
+            if (a == SG_LFO) flood_in(c, c->picked, 2.0f);
+            break;
+        }
+#endif
         i = kin_of(c, s->cut);
         cut_in(s, i < 0 ? s->cut : i);
         for (i = 0; i < 3; i++) {
@@ -1871,19 +1881,39 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
     default: break;
     }
 }
+#ifdef K_STEPS
+#include "throw.h"
+#define IS_THROW(what, a) ((what) == O_THROW && (a) >= SG_ENV && (a) <= SG_PHRASE)   /* of another part than its voice */
+#else
+#define IS_THROW(what, a) 0
+#endif
 /* a hand on a sound: it is done to a copy of what is heard, and only what that changed is written: into the take, into the sound that has the take's place
  * just now, and into the one a loop's preset is in (hd_bend). The rest goes on as it did. A preset while REC is lit goes into the loop */
 void tn_do(sk_core *c, int what, int a, int b)
 {
-    const int l = c->picked, part = what == O_CUT || what == O_THROW ? SG_VOICE : what == O_ENV ? SG_ENV : what == O_LFO ? SG_LFO : what == O_PHRASE ? SG_PHRASE : -1;
+    const int l = c->picked, part = IS_THROW(what, a) ? a : what == O_CUT || what == O_THROW ? SG_VOICE : what == O_ENV ? SG_ENV : what == O_LFO ? SG_LFO : what == O_PHRASE ? SG_PHRASE : -1;
     tn_sound was, now;
     if (part >= 0 || what == O_FIELD || what == O_STEP || IS_DRAWN(what)) {
         if (part >= 0)
-            enter(c, EV_TURN), hd_adopt(c, l);
+            enter(c, EV_TURN);
+#ifdef K_STEPS
+        if (IS_THROW(what, a))
+            th_begin(c, l, part);
+#endif
+        if (part >= 0)
+            hd_adopt(c, l);
         if (part >= 0 && what != O_THROW)
             hd_note(&c->hands, l, F_N + part, 0, 0.0f, (float)a);   /* (CATCH HANDS knows of it) */
         leant(c, l, &was);
         tn_copy(&now, &was, sizeof now);
+#ifdef K_STEPS
+        if (IS_THROW(what, a) && !hd_writes(c)) {   /* (only what it moved is a hand's: START, THIN and the rest go on as they did) */
+            hd_taken(c, l, -1, th_fields(part));
+            do_it(c, &now, what, a, b);
+            hd_bend(c, l, &was, &now, -1);
+        } else
+#endif
+        {
         if (part >= 0) hd_taken(c, l, part, 0);
         if (part >= 0 && hd_writes(c)) {
             hd_mark(c, 1, 0);
@@ -1893,6 +1923,7 @@ void tn_do(sk_core *c, int what, int a, int b)
             do_it(c, &now, what, a, b);
             if (what == O_FIELD && a >= 0 && a < F_N && !hd_writes(c)) hd_taken(c, l, -1, 1u << a);
             hd_bend(c, l, &was, &now, part);
+        }
         }
     } else {
         if (what == O_DIAL && a >= 0 && a < 4) hd_taken(c, HD_BIG, -1, 1u << a);
