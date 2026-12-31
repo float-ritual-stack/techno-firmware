@@ -107,6 +107,9 @@ static int only_struck(int voice, int p)
         memset(&a, 0, sizeof a);
         memset(&e, 0, sizeof e);
         e.floor = line_[0]; e.wet = line_[1]; e.open = 1.0f;
+#ifdef K_STEPS
+        e.bend = 1.0f;                   /* (no slide on its way: at 0 every note stands at 0 Hz and nothing is heard) */
+#endif
         for (i = 0; i < K_PROPS; i++)
             va[i] = vb[i] = (float)K_CUT[k].v[i];
         vb[p] += va[p] + far > (float)q->hi ? -far : far;
