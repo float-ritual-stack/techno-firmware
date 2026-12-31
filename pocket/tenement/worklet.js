@@ -4,7 +4,7 @@
 // The looper's own (loops.h's pg_* functions): a scene's loops are kept here while another scene plays, and so are the steps UNDO goes back.
 const EVERY = 11, STEPS = 16, WAIT = 5, OLD = 16, PLAIN = 17, CAUGHT = ["pg_take", "pg_grab", "pg_catch", "pg_aside", "pg_last", "pg_lift", "pg_copy", "pg_home", "pg_here"];
 class Pocket extends AudioWorkletProcessor {
-  constructor({ processorOptions: { module, store, fresh, sets, wait, trim, ways } }) {
+  constructor({ processorOptions: { module, store, fresh, sets, wait, trim, ways, of } }) {
     super();
     this.q = 0; this.log = []; this.busy = this.wasBusy = 0;   // blocks of sound so far, and what was asked before which of them: a session (session.js)
     const stub = new Proxy({}, { get: () => () => 0 });
@@ -25,6 +25,7 @@ class Pocket extends AudioWorkletProcessor {
     this.setN = ex.pg_kept_n(); this.OFF = ex.pg_kept_at(2); this.back = []; this.saveIn = 0; this.lines = 0;
     this.shelf(sets);
     this.anew();
+    if (of >= 0) ex.pg_scene_is(of);                        // home had moved on by itself, and the loops had come along: they still do
     this.scene = ex.pg_scene();
     this.lay(wait);
     this.keep = false;
@@ -171,6 +172,7 @@ class Pocket extends AudioWorkletProcessor {
     m.q = this.q; if (this.log.length) { m.log = this.log; this.log = []; }
     if (this.keep && ex.ph_keep()) {
       this.keep = false;
+      m.of = ex.pg_scene();
       m.store = new Uint8Array(ex.memory.buffer, ex.web_store(0), ex.web_store_len(0)).slice();
     }
     if (m.store || "scene" in m) m.stands = { set: this.take(), scene: this.scene, still: m.lp[12] ? 1 : 0, trim: this.trims(), mode: ex.ph_state_of(s[0], 0), p: Array.from({ length: this.dials }, (_, k) => ex.ph_p(k)) };   // (for whoever opens this session again: session.js)

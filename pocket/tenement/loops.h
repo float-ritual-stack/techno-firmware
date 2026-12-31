@@ -109,7 +109,8 @@ void OUT(pg_hole)(int from, int to, int on) { hd_hole(&LC, from, to, on); }   /*
 int OUT(pg_home)(int f) { return hd_home(&LC, f); }
 int OUT(pg_here)(int f, float v) { return hd_here(&LC, f, v); }
 void OUT(pg_sign_off)(int i) { hd_sign_off(&LC, i); }
-int OUT(pg_scene)(void) { return LC.hand.name / TN_TAKES; }
+int OUT(pg_scene)(void) { return tn_loops_of(&LC); }   /* whose loops these are: the scene that plays, or, where home moved on by itself, the one they came along from */
+void OUT(pg_scene_is)(int s) { LC.loops_of = (uint8_t)(s >= 0 && s < TN_SCENES && s != LC.hand.name / TN_TAKES ? s + 1 : 0); }
 uint32_t OUT(pg_rev)(void) { return LC.hands.rev; }
 int OUT(pg_waits)(void) { int f, b = 0; for (f = 0; f < F_N; f++) b |= (tn_waits_now(&LC, LC.picked, f) != 0) << f; return b; }   /* the dials of the sound in hand that do nothing just now: bits */
 

@@ -5,6 +5,7 @@
 #include "core.h"
 #include <stdio.h>
 #include <string.h>
+#include <stdlib.h>
 static sk_core a;
 static float ma[SK_MEM_FLOATS], out[64];
 static int bad, checks;
@@ -16,8 +17,45 @@ static void press(void) { tn_do(&a, O_NOW, 0, 0); bars(1); }
 static int foreign(int l, int from) { const tn_drift *d = &a.d[l]; return d->has && d->from != a.hand.name && !(from & (d->from / TN_TAKES == a.hand.name / TN_TAKES ? TN_HERE : TN_ELSEWHERE)); }
 static int left(int from) { int l, n = 0; for (l = 0; l < KL_N; l++) n += foreign(l, from) && a.d[l].on; return n; }   /* of those that play */
 static int leaving(int from, int *was) { int l, n = 0; for (l = 0; l < KL_N; l++) { n += was[l] && !(foreign(l, from) && a.d[l].on); was[l] = foreign(l, from) && a.d[l].on; } return n; }
+/* left alone for so many bars: how often home moved on, and to how many scenes */
+static int trips, scenes_, takes_;
+static void alone(int n) { uint64_t at = 0; int i, was = a.hand.name; trips = scenes_ = takes_ = 0; at |= 1ull << was;
+    for (i = 0; i < n; i++) { bars(1); if (a.hand.name != was) { was = a.hand.name; trips++; at |= 1ull << was; } }
+    for (i = 0; i < TN_SCENES * TN_TAKES; i++) { takes_ += (int)(at >> i & 1); if (!(i % TN_TAKES)) scenes_ += (at >> i & 15) != 0; } }
+/* lf1m, 2026-12-31: "any time i step away for a few minutes - it gets locked into a spot and then never evolves" */
+static void travels(void)
+{
+    static const int LIT[] = { 15, 14, 13, 3, 12, 0 };   /* FROM: all; other scenes; this scene; no small loops; no sounds; nothing */
+    int k, i, was, bpm, dials[4];
+    for (k = 0; k < 6; k++) {
+        start(9, 100); tn_do(&a, O_DIAL, P_ROAM, LIT[k]); alone(900);
+        printf("FROM %2d: home moved %d times in half an hour, %d scenes, %d takes\n", LIT[k], trips, scenes_, takes_);
+        if (k < 2) OK(scenes_ >= 7 && trips >= 7, "FROM %d: %d scenes", LIT[k], scenes_);
+        else if (k == 2) OK(scenes_ == 1 && takes_ == 4, "only this scene: %d scenes, %d takes", scenes_, takes_);
+        else OK(!trips, "FROM %d: home moved", LIT[k]);
+    }
+    for (k = 22; k < 100; k += 53) { start(9, k); tn_do(&a, O_DIAL, P_ROAM, 15); alone(900); printf("OFTEN %d: %d times\n", k, trips); OK(trips >= (k < 50 ? 1 : 3), "OFTEN %d: %d", k, trips); }
+    start(9, 0); tn_do(&a, O_DIAL, P_ROAM, 15); alone(300); OK(!trips, "OFTEN at 0, and home moved");
+    start(9, 100); tn_do(&a, O_DIAL, P_ROAM, 15); bars(40); tn_do(&a, O_STAY, 1, 0); alone(400); OK(!trips, "STAY, and home moved");
+    start(9, 100); tn_do(&a, O_DIAL, P_ROAM, 15); bars(20); tn_do(&a, O_AGAIN, 1, 0); alone(400); OK(!trips, "these 8 bars again, and home moved");
+    /* a hand that comes by now and then: it isn't pulled away from under it */
+    start(9, 100); tn_do(&a, O_DIAL, P_ROAM, 15); was = a.hand.name;
+    for (i = 0; i < 40; i++) { tn_do(&a, O_DIAL, P_SPACE, 40 + i % 5); bars(12); } OK(a.hand.name == was, "a hand was on it, and home moved");
+    /* their loops come along, and are still theirs; and BACK is where they left it */
+    start(9, 100); tn_do(&a, O_DIAL, P_ROAM, 15); OK(hd_here(&a, 2, 71.0f) >= 0, "no loop"); bars(20);
+    { static hd_set lay; lay = a.hands.s; bpm = a.hand.bpm; for (i = 0; i < 4; i++) dials[i] = a.p[i];
+      for (i = 0; i < 400 && a.hand.name == 9; i++) bars(1);
+      OK(a.hand.name != 9 && tn_loops_of(&a) == 2, "home %d, loops of %d", a.hand.name, tn_loops_of(&a));
+      OK(!memcmp(lay.pt, a.hands.s.pt, sizeof lay.pt) && !memcmp(lay.loop, a.hands.s.loop, sizeof lay.loop), "the loops are not what they were");
+      bars(300); OK(tn_loops_of(&a) == 2, "further on: loops of %d", tn_loops_of(&a)); }
+    tn_do(&a, O_BACK, 1, 0); bars(2);
+    OK(a.hand.name == 9 && a.hand.bpm == bpm && a.p[0] == dials[0] && a.p[3] == dials[3] && tn_loops_of(&a) == 2 && !a.loops_of, "BACK: take %d, loops of %d", a.hand.name, tn_loops_of(&a));
+    OK(hd_home(&a, 2) > 0, "their loop is gone");
+    tn_do(&a, O_TAKE, 20, 0); bars(2); OK(tn_loops_of(&a) == 5, "a take by hand has its own scene's loops: %d", tn_loops_of(&a));
+}
 int main(void)
 {
+    travels(); if (getenv("QUICK")) return bad != 0;
     int take, i, l, was[KL_N], total = 0;
     for (take = 0; take < TN_SCENES * TN_TAKES; take += 5) {
         static const int LIT[] = { TN_ITS, 0, TN_HERE, TN_HERE | TN_ITS };
@@ -70,9 +108,9 @@ int main(void)
         for (k = 0; k < 3; k++) {
             int from[KL_N], cut[KL_N], other = 0, news = 0, floor = take / TN_TAKES == 1 ? 4 : KL_N, n;
             start(take, OFTEN[k]); tn_do(&a, O_DIAL, P_ROAM, 15);
-            for (l = 0; l < KL_N; l++) { from[l] = a.d[l].has ? a.d[l].from : -1; cut[l] = 0; }
+            for (l = 0; l < KL_N; l++) { from[l] = a.d[l].has ? a.d[l].from : a.hand.name; cut[l] = 0; }
             n = 30 * a.hand.bpm / 4;
-            for (i = 0; i < n; i++) { bars(1); for (l = 0; l < KL_N; l++) { const int f = a.d[l].has ? a.d[l].from : -1; if (f != from[l]) { from[l] = f; news++; cut[l] = 1; } } }
+            for (i = 0; i < n; i++) { bars(1); for (l = 0; l < KL_N; l++) { const int f = a.d[l].has ? a.d[l].from : a.hand.name; if (f != from[l]) { from[l] = f; news++; cut[l] = 1; } } }
             for (l = 0; l < KL_N; l++) other += cut[l];
             printf("take %2d OFTEN %3d: %2d new sounds in half an hour, in %d places\n", take, OFTEN[k], news, other);
             OK(other >= floor - 2 && news > last && news <= n / 8, "take %d OFTEN %d: %d new, %d places", take, OFTEN[k], news, other);
