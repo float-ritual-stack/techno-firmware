@@ -29,8 +29,16 @@ int OUT(pg_copy)(void) { return hd_copy(&LC); }
 int OUT(pg_lift)(int y) { return hd_lift(&LC, y); }
 void OUT(pg_keep)(void) { hd_keep(&LC); }
 int OUT(pg_last)(void) { return hd_last(&LC); }
-int OUT(pg_grab)(int bars) { return hd_grab(&LC, bars); }
-int OUT(pg_catch)(int bars) { return hd_catch(&LC, bars); }   /* what was heard, whoever did it (catch.h) */
+static void shelve(void)                 /* a core that has just begun has nowhere for a catch to wait yet, and nothing waits */
+{
+    static hd_shelf on;
+    int i;
+    if (LC.hands.shelf) return;
+    for (i = 0; i < TN_SCENES; i++) on.of[i].kind = HA_NONE;
+    hd_shelve(&LC, &on);
+}
+int OUT(pg_grab)(int bars) { shelve(); return hd_grab(&LC, bars); }
+int OUT(pg_catch)(int bars) { shelve(); return hd_catch(&LC, bars); }   /* what was heard, whoever did it (catch.h) */
 int OUT(pg_aside)(int l) { return hd_aside_in(&LC, l); }   /* what there was no loop for, into this one now (-1: an empty one) */
 void OUT(pg_aside_off)(void) { hd_aside_off(&LC); }
 void OUT(pg_empty)(int l) { hd_empty(&LC, l); }
@@ -141,7 +149,7 @@ float *OUT(pg_state)(void)
     for (i = 0; i < 4; i++) s[40 + i] = LC.hand.big[i];   /* where the preset has them */
     s[44] = TN_LED(&LC); s[45] = (float)(h->seen / HD_PT); s[46] = LC.alone;   /* the sounds a caught loop has all of; the bars that can be caught; the one that is alone */
     for (s[47] = 0.0f, i = 0; i < HD_LOOPS; i++) s[47] += (float)(hd_caught(&LC, i) << i);   /* the loops that are catches */
-    s[48] = h->aside.scene == LC.hand.name / TN_TAKES ? h->aside.kind : 0; s[49] = (float)hd_tight(&LC);   /* a catch that waits for a loop to make way: HA_; there is little room left, however many loops are free */
+    s[48] = (float)hd_waits(&LC); s[49] = (float)hd_tight(&LC);   /* a catch that waits for a loop to make way: HA_; there is little room left, however many loops are free */
     for (s = lp.st + HEAD, i = 0; i < HD_LOOPS; i++, s += LOOP) {
         const hd_loop *o = &h->s.loop[i];
         const int all = hd_period(&LC, i);

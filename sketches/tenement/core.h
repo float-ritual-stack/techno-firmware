@@ -299,16 +299,18 @@ typedef struct {
     uint8_t led, outs, forced, was_out;  /* bits, a sound each: a caught loop has it; that has it out just now; a hand had it back all the same; as it was a moment ago */
     uint32_t seen, newest;               /* how many points in a row, the last of them: newest */
     struct hd_frame { tn_sound s[KL_N]; float big[4]; uint8_t in, held; uint32_t read; } frame[HD_BARS * HD_PT];
-    struct {                             /* a catch there was no loop for: what it was to be made of, safe until one is chosen for it (hd_aside_in) */
-        uint8_t kind, bars, scene, to;   /* HA_; scene: whose loops it may be among; to: the loop it goes into, + 1, while it does */
-        uint32_t seen, newest, log_n, now;
-        struct hd_frame frame[HD_BARS * HD_PT];
-        hd_was log[HD_LOG];
-        hd_set s;                        /* and the loops as they were, if it doesn't fit after all */
-        uint8_t used[HD_PAGES];
-    } aside;
+    struct hd_shelf *shelf;              /* where a catch waits that there was no loop for, or 0: then there is nowhere (hd_shelve) */
+    uint8_t into;                        /* the loop one of those goes into, + 1, while it does */
 #endif
 } hd_state;
+#ifdef TN_ROOMY
+typedef struct hd_shelf {                /* a catch there was no loop for: what it was to be made of, safe until one is chosen for it (hd_aside_in). A place for each scene, so none has to
+                                            make way for another. Beside the core and not in it: it is large, and tn_why copies the core */
+    struct hd_aside { uint8_t kind, bars; uint32_t seen, newest, log_n, now; struct hd_frame frame[HD_BARS * HD_PT]; hd_was log[HD_LOG]; } of[TN_SCENES];   /* kind: HA_ */
+    hd_set s;                            /* and the loops as they were, if it doesn't fit after all */
+    uint8_t used[HD_PAGES], on[HD_LOOPS], fire[HD_LOOPS];
+} hd_shelf;
+#endif
 
 /* FROM (P_ROAM), a bit each: what may come and play by itself. The first two: which sounds take another's place. The other two: what nudges the dials (nudges.h).
  * None: the preset, and nothing else. Only sounds: GENERATIVE as it was before there were small loops, to the bit, lean and wandering dials and all */
@@ -427,6 +429,8 @@ int hd_grab(sk_core *c, int bars);
 int hd_catch(sk_core *c, int bars);      /* the last bars as they were heard, whoever did it, into a loop. -1: no room, or nothing was heard yet */
 #ifdef TN_ROOMY
 int hd_aside_in(sk_core *c, int l);      /* a catch there was no loop for goes into this one now: what was in it makes way. -1 for l: into an empty one. Gives which; -1: it has no room even so, and all is as it was */
+void hd_shelve(sk_core *c, hd_shelf *on); /* after sk_init, and all of it 0: what is caught with no loop free can wait there */
+int hd_waits(const sk_core *c);          /* does one, for this scene: HA_ */
 void hd_aside_off(sk_core *c);           /* or it isn't wanted after all */
 void hd_empty(sk_core *c, int l);        /* a loop, whichever is open: nothing in it any more */
 int hd_tight(const sk_core *c);          /* there is less room left than a big catch takes */
