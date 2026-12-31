@@ -207,7 +207,7 @@ function view(on) {
   if (on && !st) return;
   open = on; send(["note", "loops", on ? "open" : "shut"]); $("roll").hidden = !on; if (on) finding = false;
   call("pg_set", HS.PIN, on ? 1 : 0);                      // (the loop you look at isn't sent away by the order)
-  if (!on) lit = -1;
+  if (!on) { lit = -1; signRow.shut(); }
   seen(on); rowsNow(); write(); measure();
 }
 
@@ -227,8 +227,8 @@ function here(p, v) {
 }
 
 /* ---- the open loop: a row for each thing that moves */
-const rowNodes = new Map(), signRow = presets({ el, put, pressed, soft, lanes: kit.lanes, now: () => ({ bars: loop(L.BARS), at: loop(L.AT), sounds: loop(L.SOUNDS), slide: loop(L.SLIDE) }), turned: () => rowsNow(),
-  way: (k) => change("pg_set", HS.SLIDE, k), off: (ids) => { done(); send(["mark"], ...ids.map((i) => ["pg_sign_off", i])); say("Gone. Undo brings it back"); } });
+const rowNodes = new Map(), signRow = presets({ el, put, pressed, soft, hand, dial, say, lanes: kit.lanes, now: () => ({ bars: loop(L.BARS), at: loop(L.AT), sounds: loop(L.SOUNDS), slide: loop(L.SLIDE) }), turned: () => rowsNow(),
+  call, change: (...calls) => { done(); send(["mark"], ...calls); } });
 const stepsRow = stepRow({ el, put, hand, say, mark: () => { done(); call("mark"); }, set: (from, to, out) => call("pg_hole", from, to, out), now: () => ({ bars: loop(L.BARS), at: loop(L.AT), sounds: loop(L.SOUNDS), holes, any: loop(L.ANY) }) });
 $("rows").before(stepsRow);
 function rowsNow() {
@@ -237,8 +237,7 @@ function rowsNow() {
   const list = [...rows].sort((a, b) => (b.lane === KEYS) - (a.lane === KEYS) || (b.lane === ROOM) - (a.lane === ROOM) || a.lane - b.lane || a.f - b.f);
   for (const [id, n] of rowNodes) { const r = rows.find((q) => q.id === id); if (!r || r.lane !== n.r.lane || r.f !== n.r.f || n.wide !== (wide === id)) { n.remove(); rowNodes.delete(id); } }
   box.querySelector(":scope > p")?.remove();
-  const first = signs.length ? 1 : 0;                       // the presets' row is the first of them
-  if (first) { signRow.fill(signs); if (box.firstChild !== signRow) box.prepend(signRow); signRow.sync(); } else { signRow?.remove(); signRow?.open(false); }
+  const order = signRow.rows(signs).map(([n, lane, part]) => [n, lane, part, -1]), first = order.length;   // a part's presets, and under them the lines of its dials
   if (!list.length && !first) box.append(el("p", `Nothing in loop ${cur() + 1} yet. Press Rec, then Play, and move a dial, hold a key or pick a preset. Each one gets a row here.`));
   list.forEach((r, k) => {
     let n = rowNodes.get(r.id);
@@ -246,8 +245,10 @@ function rowsNow() {
     n.r = r;
     put(n.name, r.lane === KEYS && r.f >= OUTS ? "Out" : soft(r.name)); put(n.sub, `${soft(kit.lanes[r.lane === KEYS && r.f >= OUTS ? r.f - OUTS : r.lane])}${r.asleep ? ", asleep" : r.rest ? ", off" : r.lock ? ", locked" : ""}`);
     n.classList.toggle("away", !!(r.rest || r.asleep)); n.classList.toggle("lit", lit === r.id);
-    if (box.children[k + first] !== n) box.insertBefore(n, box.children[k + first] ?? null);
+    order.push([n, r.lane, r.part, k]);
   });
+  const high = (l) => (l === KEYS ? -2 : l === ROOM ? -1 : l);
+  order.sort((a, b) => high(a[1]) - high(b[1]) || a[2] - b[2] || a[3] - b[3]).forEach(([n], k) => { if (box.children[k] !== n) box.insertBefore(n, box.children[k] ?? null); });
   measure();
 }
 const away = (id) => { change("pg_wipe", id, 0, 1e6); rows = rows.filter((r) => r.id !== id); if (wide === id) wide = -1; rowsNow(); say("Gone. Undo brings it back"); };
@@ -395,7 +396,7 @@ function took(d) {                                          // from the worklet
   if (was && st[S.FULL] && !was[S.FULL] && st[S.REC]) say("No room for this. Tap Full to make some");   // (once, as it happens: the button goes on saying so)
   if (was && was[S.FULL] && !st[S.FULL] && was[S.REC]) hush();
   if (making === "empty" && was && was[S.TIGHT] && !tight()) make(null);   // (there is room now, whichever loop it was)
-  if (d.rows) { const n = signs.length; rows = d.rows; signs = d.signs; holes = d.holes; rowsNow(); if (signs.length > n && st[S.REC]) say(`${soft(signs.reduce((a, b) => (sawSigns.has(b.id) ? a : b)).name)} is in loop ${cur() + 1} from ${waiting() ? "its start" : "here"}`); sawSigns = new Set(signs.map((q) => q.id)); }
+  if (d.rows) { const n = signs.length; rows = d.rows; signs = d.signs; holes = d.holes; rowsNow(); signRow.took(d.block); if (signs.length > n && st[S.REC]) say(`${soft(signs.reduce((a, b) => (sawSigns.has(b.id) ? a : b)).name)} is in loop ${cur() + 1} from ${waiting() ? "its start" : "here"}`); sawSigns = new Set(signs.map((q) => q.id)); }
   if (was && (was[S.CUR] !== st[S.CUR] || was[S.NAME] >> 2 !== st[S.NAME] >> 2)) { trail.clear(); if (was[S.NAME] >> 2 !== st[S.NAME] >> 2) wide = -1; }
   const at = loop(L.AT);
   for (const r of rows) { let T = trail.get(r.id); if (!T || (T.length && at < T.at(-1)[0])) trail.set(r.id, T = []); T.push([at, st[IS + r.id]]); }

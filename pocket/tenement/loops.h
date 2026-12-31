@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* The looper (sketches/tenement/hands.h) as a page asks for it: pg_* functions, one set of them for TENEMENT's page (web.c) and HANDS' (page.c).
- * Whoever includes this says what LOOPS_CORE is, how a function is exported (OUT), and has mine(), FLABEL, words_at() and row_says(). */
+ * Whoever includes this says what LOOPS_CORE is, how a function is exported (OUT), and has mine(), FLABEL, words_at(), row_says(), sound_says() and sound_is(). */
 #ifndef PH_LOOPS_H
 #define PH_LOOPS_H
 #define LC LOOPS_CORE
@@ -115,6 +115,97 @@ int OUT(pg_one_n)(void) { return (int)sizeof one; }
 void OUT(pg_one_was)(void) { hd_one_was(&LC, &one); }
 int OUT(pg_here)(int f, float v) { return hd_here(&LC, f, v); }
 void OUT(pg_sign_off)(int i) { hd_sign_off(&LC, i); }
+
+/* the presets as blocks (blocks.h). One is open at a time: what it is made of is asked for here */
+enum { BK_HEAD = 11, BK_DIAL = 6 };
+static struct { int is, f; float at; int32_t n[BK_HEAD + BK_DIAL * K_PROPS]; uint8_t line[HD_BARS * HD_PT]; } bk = { .is = -1 };
+void OUT(pg_block_edge)(int i, int by) { hd_block_edge(&LC, i, by); }
+void OUT(pg_block_order)(int i, int to) { hd_block_order(&LC, i, to); }
+int OUT(pg_block_split)(int i) { return hd_block_split(&LC, i); }
+void OUT(pg_block_off)(int i) { hd_block_off(&LC, i); }
+void OUT(pg_block_swap)(int i, int what) { hd_block_swap(&LC, i, what); }
+void OUT(pg_block_plain)(int i) { hd_block_plain(&LC, i); }
+void OUT(pg_block_step)(int i, int a) { hd_block_step(&LC, i, a); }
+void OUT(pg_block_set)(int i, int f, int v) { bk.f = -1; hd_block_set(&LC, i, f, v); }
+void OUT(pg_block_draw)(int i, int f, int from, int to, float a, float b) { bk.f = f; bk.at = b; hd_block_draw(&LC, i, f, from, to, a, b); }
+void OUT(pg_block_open)(int i) { bk.is = i; bk.f = -1; if (i >= 0) hd_block_hear(&LC, i); LC.hands.rev++; }
+static const hd_sign *bk_sign(void) { return bk.is >= 0 && bk.is < HD_SIGNS && LC.hands.s.sign[bk.is].on == LC.hands.s.cur + 1 && LC.hands.s.sign[bk.is].part <= SG_PHRASE && hd_block(&LC, bk.is) ? &LC.hands.s.sign[bk.is] : 0; }
+static int bk_part_of(int f, int part) { return part == SG_VOICE ? f < K_PROPS : part == SG_ENV ? f >= F_ATTACK && f <= F_FLOOR : part == SG_LFO ? f >= F_RATE && f <= F_TO : f == F_LOOP || f == F_TURN; }
+/* the open one: its id, sound, part, start, points, bent, whether its preset is known, how many dials; a pattern's steps as bits, as many as were written, and as come
+ * round; then its dials, 6 each: which, least, most, where it stands, one of a list, drawn on. 0 for the id - 1: none is open */
+int32_t *OUT(pg_block)(void)
+{
+    const hd_sign *q = bk_sign();
+    int32_t *r = bk.n;
+    tn_sound t, was;
+    int f, lo, hi;
+    for (f = 0; f < BK_HEAD; f++) r[f] = 0;
+    r[0] = -1;
+    if (!q) return r;
+    hd_sign_is(&LC, bk.is, &t);
+    r[0] = bk.is; r[1] = q->lane; r[2] = q->part; r[3] = q->at; r[4] = hd_block(&LC, bk.is); r[5] = hd_block_bent(&LC, bk.is); r[6] = hd_block_came(&LC, bk.is, &was);
+    if (q->part == SG_PHRASE) {
+        const k_phrase *p = &K_PHRASE[t.phrase];
+        const int len = k_length(p);
+        for (f = 0; f < 32; f++) if (((f < len && k_is_hit(p->grid[f])) || t.add >> f & 1u) && !(t.off >> f & 1u)) r[8] |= (int32_t)(1u << f);
+        r[9] = len; r[10] = t.loop > 0 && t.loop < 33 ? t.loop : len;
+    }
+    for (f = 0, r += BK_HEAD; f < F_N; f++) {
+        if (!bk_part_of(f, q->part) || (f < K_PROPS && !tn_prop(&t, f)->label[0])) continue;
+        tn_ends(&t, f, &lo, &hi);
+        r[0] = f; r[1] = lo; r[2] = hi; r[3] = tn_field(&t, f); r[4] = f == F_SHAPE || f == F_TO || (f < K_PROPS && hi - lo < 8) || (f < K_PROPS && k_prop_name(K_CUT[t.cut].voice, f, hi)) || q->part == SG_PHRASE; r[5] = hd_block_lined(&LC, bk.is, f);
+        r += BK_DIAL; bk.n[7]++;
+    }
+    return bk.n;
+}
+uint8_t *OUT(pg_block_line)(int f)       /* a dial all along it, a number a point, 0..255 of its way */
+{
+    const int n = hd_block(&LC, bk.is);
+    int i;
+    for (i = 0; i < n; i++) bk.line[i] = (uint8_t)(255.0f * hd_block_at(&LC, bk.is, f, i) + 0.5f);
+    return bk.line;
+}
+static int bk_what_is(int k)             /* the k-th preset that could be there instead, in preset_in's numbers. -1: no more */
+{
+    const hd_sign *q = bk_sign();
+    uint8_t all[TN_MANY];
+    if (!q || k < 0) return -1;
+    if (q->part == SG_VOICE) { const int n = tn_presets(&LC, K_CUT[q->cut].voice, all); return k < n ? all[k] : -1; }
+    if (q->part == SG_PHRASE) { const int lane = K_PHRASE[q->v[0]].lane; return k < k_phrase_count(lane) ? k_phrase_first(lane) + k : -1; }
+    { const int own = q->part == SG_ENV ? TN_ENVS : TN_LFOS, more = q->part == SG_ENV ? LC.owns_env : LC.owns_lfo; return k < own ? k : k < own + more ? 100 + k - own : -1; }
+}
+int OUT(pg_block_what)(int k) { return bk_what_is(k); }
+const char *OUT(pg_block_says)(int kind, int a, int b)   /* 0 a dial's name; 1 its value, or where the finger that draws it is; 2 a dial at b; 3 the a-th preset it could be; 4 what it is called */
+{
+    static char t[64];
+    const hd_sign *q = bk_sign();
+    const char *s = "";
+    tn_sound own;
+    int i;
+    if (q) {
+        hd_sign_is(&LC, bk.is, &own);
+        if (kind == 0) s = a == F_LOOP ? "LENGTH" : a == F_TURN ? "STARTS ON" : sound_says(&own, q->lane, 0, a, 0);
+        if (kind == 1) {
+            int v = tn_field(&own, a);
+            if (a == bk.f) v = hd_block_value(&LC, bk.is, a, bk.at);
+            s = sound_says(&own, q->lane, 1, a, v);
+        }
+        if (kind == 2) s = sound_says(&own, q->lane, 1, a, b);
+        if (kind == 3 && (i = bk_what_is(a)) >= 0) { hd_as(&LC, &own, q->part, i); s = sound_is(q->part, &own); }
+        if (kind == 4) s = row_says(1, bk.is);
+    }
+    for (i = 0; s[i] && i < (int)sizeof t - 1; i++) t[i] = s[i];
+    t[i] = 0;
+    return t;
+}
+static const char *sign_says(int i)      /* what a preset in a loop is called: the one it came from, bent or not (the row says that it is) */
+{
+    const int part = LC.hands.s.sign[i].part;
+    tn_sound own;
+    if (part > SG_PHRASE) return "";     /* (the rest of a sound, caught, has no name) */
+    if (!hd_block_came(&LC, i, &own)) hd_sign_is(&LC, i, &own);
+    return sound_is(part, &own);
+}
 int OUT(pg_scene)(void) { return tn_loops_of(&LC); }   /* whose loops these are: the scene that plays, or, where home moved on by itself, the one they came along from */
 void OUT(pg_scene_is)(int s) { LC.loops_of = (uint8_t)(s >= 0 && s < TN_SCENES && s != LC.hand.name / TN_TAKES ? s + 1 : 0); }
 uint32_t OUT(pg_rev)(void) { return LC.hands.rev; }
@@ -214,7 +305,7 @@ int32_t *OUT(pg_heard)(int lane)
     is[F_N] = own.cut; is[F_N + 1] = own.phrase;
     return is;
 }
-/* the rows of the open loop: its layers, 0 id lane f lock smooth rest amount shift asleep voice; its presses, 1 id layer from length which; its presets, 2 id lane part from playing; its holes, 3 and two bars a number */
+/* the rows of the open loop: its layers, 0 id lane f lock smooth rest amount shift asleep now part; its presses, 1 id layer from length which; its presets, 2 id lane part from playing bent; its holes, 3 and two bars a number */
 int32_t *OUT(pg_rows)(void) { return lp.row; }
 int OUT(pg_rows_n)(void)
 {
@@ -226,6 +317,7 @@ int OUT(pg_rows_n)(void)
         if (!y->on || y->loop != h->s.cur) continue;
         r[0] = 0; r[1] = i; r[2] = y->lane; r[3] = y->f; r[4] = y->lock; r[5] = y->smooth; r[6] = y->rest; r[7] = y->amount; r[8] = y->shift;
         r[9] = hd_target(&LC, i) < 0; r[10] = hd_target(&LC, i);
+        r[11] = bk_part_of(y->f, SG_VOICE) ? 0 : bk_part_of(y->f, SG_ENV) ? 1 : bk_part_of(y->f, SG_LFO) ? 2 : bk_part_of(y->f, SG_PHRASE) || y->f == F_NAME ? 3 : 4;
         r += ROW; k++;
     }
     for (i = 0; i < HD_TAPS; i++) {
@@ -237,7 +329,7 @@ int OUT(pg_rows_n)(void)
     for (i = 0; i < HD_SIGNS; i++) {
         const hd_sign *q = &h->s.sign[i];
         if (q->on != h->s.cur + 1 || q->at >= HD_PT * h->s.loop[h->s.cur].bars) continue;
-        r[0] = 2; r[1] = i; r[2] = q->lane; r[3] = q->part; r[4] = q->at; r[5] = h->by[q->lane][q->part] == i;
+        r[0] = 2; r[1] = i; r[2] = q->lane; r[3] = q->part; r[4] = q->at; r[5] = h->by[q->lane][q->part] == i; r[6] = hd_block_bent(&LC, i);
         r += ROW; k++;
     }
     r[0] = 3;

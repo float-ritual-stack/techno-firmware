@@ -59,6 +59,7 @@ sketch: sketch-host sketch-web
 	@if [ -f $(SKD)/tests/take_test.c ]; then $(CC) $(SK_CFLAGS) $(SKD)/core.c $(SKD)/tests/take_test.c -o $(SKB)/take_test -lm && $(SKB)/take_test; fi   # the take is a hand's: nothing that moves by itself writes in it
 	@if [ -f $(SKD)/tests/catch_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/catch_test.c -o $(SKB)/catch_test -lm && $(SKB)/catch_test; fi   # a caught loop is what was heard
 	@if [ -f $(SKD)/tests/spot_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/spot_test.c -o $(SKB)/spot_test -lm && $(SKB)/spot_test; fi   # the volume of a place
+	@if [ -f $(SKD)/tests/blocks_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/blocks_test.c -o $(SKB)/blocks_test -lm && $(SKB)/blocks_test; fi   # a preset in a loop, bent, is bent there only
 	@if [ -f $(SKD)/tests/low_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/low_test.c -o $(SKB)/low_test -lm && $(SKB)/low_test; fi   # Low is still there after a hand on it
 	@if [ -f $(SKD)/tests/reset_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/reset_test.c -o $(SKB)/reset_test -lm && $(SKB)/reset_test; fi   # one sound as its preset made it, and back
 	@if [ -f $(SKD)/tests/now_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/now_test.c -o $(SKB)/now_test -lm && $(SKB)/now_test; fi   # CHANGE NOW brings what FROM has lit

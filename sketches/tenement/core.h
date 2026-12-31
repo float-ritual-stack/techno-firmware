@@ -486,6 +486,26 @@ void tn_now(const sk_core *c, int lane, tn_sound *s);   /* the same as far as it
 void hd_named(const sk_core *c, int lane, int moved, tn_sound *own);   /* that, for its presets' names: on its way from one to another it is the one that was put in. moved: and with what loops and hands do to it */
 void hd_sign_is(const sk_core *c, int i, tn_sound *own);   /* a sound with that preset in it */
 void hd_sign_off(sk_core *c, int i);
+#ifdef TN_ROOMY
+/* the same as blocks (blocks.h): i a sign; f a dial of its part; a point: from its own start, a 32nd of a bar */
+int hd_block(const sk_core *c, int i);   /* how many points it holds. 0: it is none */
+void hd_as(const sk_core *c, tn_sound *t, int part, int what);   /* a preset of a part (SG_) onto a sound: what as O_CUT, O_ENV, O_LFO, O_PHRASE take it */
+int hd_block_came(const sk_core *c, int i, tn_sound *own);   /* a sound with the preset it came from. 0: nobody knows that */
+int hd_block_bent(const sk_core *c, int i);
+void hd_block_edge(sk_core *c, int i, int by);   /* it begins so much later */
+void hd_block_order(sk_core *c, int i, int to);  /* it is the to-th of its ring */
+int hd_block_split(sk_core *c, int i);
+void hd_block_off(sk_core *c, int i);
+void hd_block_swap(sk_core *c, int i, int what);
+void hd_block_plain(sk_core *c, int i);
+void hd_block_set(sk_core *c, int i, int f, int v);
+void hd_block_step(sk_core *c, int i, int a);
+void hd_block_draw(sk_core *c, int i, int f, int from, int to, float a, float b);
+float hd_block_at(const sk_core *c, int i, int f, int x);
+int hd_block_value(const sk_core *c, int i, int f, float at);
+int hd_block_lined(const sk_core *c, int i, int f);
+void hd_block_hear(sk_core *c, int i);
+#endif
 int hd_loops_on(const sk_core *c, int lane);   /* bits: the loops that sound now and have something of that sound */
 int hd_layer_of(const sk_core *c, int lane, int f);   /* the open loop's layer for that, or -1 */
 int hd_looped(const sk_core *c, int lane, int f);   /* a loop that is to be heard moves it */
