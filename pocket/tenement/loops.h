@@ -89,7 +89,7 @@ static const char *loop_layer(int a)     /* what a layer moves */
     const hd_layer *y = &LC.hands.s.layer[a < 0 ? 0 : a >= HD_LAYERS ? HD_LAYERS - 1 : a];
     const int f = hd_target(&LC, (int)(y - LC.hands.s.layer));
     return y->lane == HD_KEY ? (y->f < HG_N ? LOOP_KEYS[y->f] : "OUT") : y->lane == HD_BIG ? TN_BIG[LC.hand.name / TN_TAKES][y->f & 3].name
-        : y->f >= K_PROPS ? FLABEL[y->f - K_PROPS] : f >= 0 ? tn_prop_of(K_CUT[tn_heard(&LC, y->lane)->cut].voice, f)->label : tn_prop_of(y->voice, y->f)->label;
+        : y->f == F_LOOP ? "LENGTH" : y->f == F_TURN ? "STARTS ON" : y->f == F_TRIM ? "THIN OUT" : y->f >= K_PROPS ? FLABEL[y->f - K_PROPS] : f >= 0 ? tn_prop_of(K_CUT[tn_heard(&LC, y->lane)->cut].voice, f)->label : tn_prop_of(y->voice, y->f)->label;
 }
 
 float *OUT(pg_state)(void)
