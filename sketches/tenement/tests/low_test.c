@@ -34,6 +34,11 @@ int main(void)
     for (i = 0; i < 5; i++) { d = low(cut, 0, KU_FROM, FROM[i]) - as; printf("FROM %d: %+.1f dB\n", FROM[i], d); OK(d > -9.0 && d < 1.0, "FROM %d: %.1f", FROM[i], d); OK(top < 1.0, "over the top"); }
     for (i = 0; i < 3; i++) { d = low(cut, 0, KU_LENGTH, LENGTH[i]) - as; printf("LENGTH %d: %+.1f dB\n", LENGTH[i], d); OK(d > -9.0 && d < 1.5, "LENGTH %d: %.1f", LENGTH[i], d); }
     for (e = 1; e < 8; e++) { d = low(cut, e, -1, 0) - as; printf("envelope %d: %+.1f dB\n", e, d); OK(d > -12.0 && d < 1.5, "envelope %d: %.1f", e, d); OK(top < 1.0, "over the top"); }
+    /* two at once: FROM at nothing under the envelopes that lf1m went through, and the ones that shut soonest */
+    { static const int E[] = { 1, 2, 7 }; for (i = 0; i < 3; i++) { d = low(cut, E[i], KU_FROM, 0) - as; printf("envelope %d, FROM 0: %+.1f dB\n", E[i], d); OK(d > -14.0 && d < 1.0, "envelope %d, FROM 0: %.1f", E[i], d); OK(top < 1.0, "over the top"); } }
+    /* GRAVEL's noise is driven: what FROM takes from it is little, and so is what it gets */
+    for (e = 0; e < TN_BENDS && strcmp(TN_BEND[e].name, "GRAVEL"); e++) { }
+    { const double own = low(200 + e, 0, -1, 0); d = low(200 + e, 0, KU_FROM, 0) - own; printf("GRAVEL, FROM 0: %+.1f dB\n", d); OK(d > -4.0 && d < 1.0, "GRAVEL, FROM 0: %.1f", d); }
     printf(bad ? "%d wrong\n" : "Low: still there\n", bad);
     return bad != 0;
 }
