@@ -175,6 +175,7 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | `board.h` | what each row of DEPARTURES' board says: one place for the FM-1's screen and the phone's |
 | `tests/take_test.c` | the take is a hand's: modes, loops, mutes and leans leave it as it was, and it plays as written |
 | `tests/air_test.c` | AIR stays behind the rest: none of its presets stands out over the others, no take's noise is brighter than the take, and noise does not open by itself in GENERATIVE |
+| `tests/odd.c` | the odd ones out: every preset against the others of its place, every take against the others, LOW under every envelope, and every take left alone for eight minutes. Run it before publishing a change to a sound (`build/sketch/tenement/odd`, under two minutes; `alone`, `takes`, `low`, `left` for one part, `-v` for its numbers, `dials` for every dial at both ends). What is odd on purpose goes in its `ALLOW`, with why |
 | `tests/harsh.c` | METAL does not turn harsh by itself: its presets under HEAT, and its blow in every take under the dial that digs it up |
 | `tests/knobs.c` | every knob of a scene, turned with everything in it playing: is it heard, and does it stay when the hand has gone |
 | `tests/basic.txt` | the host simulator's script, with the screens |

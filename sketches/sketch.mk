@@ -68,6 +68,7 @@ sketch: sketch-host sketch-web
 	@if [ -f $(SKD)/tests/throw_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/throw_test.c -o $(SKB)/throw_test -lm && $(SKB)/throw_test; fi   # THROW IT on a pattern, an envelope, an LFO
 	@if [ -f $(SKD)/tests/harsh.c ]; then $(CC) $(SK_CFLAGS) $(SKD)/core.c $(SKD)/tests/harsh.c -o $(SKB)/harsh -lm && $(SKB)/harsh; fi   # its pipes do not spit
 	@if [ -f $(SKD)/tests/air_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/air_test.c -o $(SKB)/air_test -lm && $(SKB)/air_test; fi   # its noise stays behind the rest
+	@if [ -f $(SKD)/tests/odd.c ]; then $(CC) $(filter-out -O2 -std=%,$(SK_CFLAGS)) -std=gnu99 -O3 -ffast-math -DTN_ROOMY $(SKD)/tests/odd.c -o $(SKB)/odd -lm && $(SKB)/odd; fi   # no preset and no take far outside the rest
 	@$(NODE) tests/sketch_emu_test.mjs $(SKB)/build/emu
 
 # (a sketch that is more than its core.c brings its own renderer and its own check: sketches/flip/tests/render.sh, check.sh)
