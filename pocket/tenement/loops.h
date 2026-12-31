@@ -158,7 +158,7 @@ float *OUT(pg_state)(void)
     hd_heard(&LC, LC.picked, &heard);
     for (i = 0; i < F_N; i++, s += DIAL) {
         int lo, hi;
-        tn_ends(mine(), i, &lo, &hi);
+        tn_ends_of(&LC, LC.picked, mine(), i, &lo, &hi);
         s[0] = (float)tn_field(mine(), i); s[1] = (float)lo; s[2] = (float)hi; s[3] = tn_field_live(&LC, i); s[4] = 0.0f;   /* and how far hands and loops have it, of its whole way */
         for (k = 0; k < HD_OUTS; k++) if (h->out[k].used && h->out[k].lane == LC.picked && h->out[k].f == i) s[4] = h->out[k].now;
         if (i <= F_DEPTH) {              /* a dial that one of them woke, as a hand does (Attack in a loop, and there is an envelope): it stands where it is heard */

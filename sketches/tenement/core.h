@@ -194,7 +194,7 @@ enum { HC_STAY, HC_ORDER, HC_WANDER };
 enum { HL_NEXT, HL_UNDER, HL_ONCE };     /* a loop is the one that goes round; or goes on under whichever that is; or comes once and leaves */
 enum { HE_AMOUNT, HE_SHIFT, HE_SMOOTH, HE_LOCK, HE_REST };
 enum { HO_PICK, HO_FIRE, HO_BARS, HO_WIPE, HO_KEEP, HO_GRAB, HO_LIFT, HO_BACK, HO_REST, HO_SIGN, HO_HOLE, HO_HOME, HO_CATCH, HO_LET };   /* what O_LOOP asks */
-enum { HS_SPEED, HS_MUTATE, HS_REC, HS_CHAIN, HS_ROUNDS, HS_WAIT, HS_ERASE, HS_KIND, HS_OFTEN, HS_REST, HS_PIN, HS_SPEEDS, HS_SLIDE, HS_PULL, HS_CHANCE, HS_ROLL };   /* SPEEDS: all of them */
+enum { HS_SPEED, HS_MUTATE, HS_REC, HS_CHAIN, HS_ROUNDS, HS_WAIT, HS_ERASE, HS_KIND, HS_OFTEN, HS_REST, HS_PIN, HS_SPEEDS, HS_SLIDE, HS_PULL, HS_CHANCE, HS_ROLL, HS_OLD };   /* SPEEDS: all of them */
 enum { SG_VOICE, SG_ENV, SG_LFO, SG_PHRASE, SG_MIX,   /* the four parts of a sound that have presets; and the rest of it, with whether it plays at all: only a caught loop has that (catch.h) */
 #ifdef TN_ROOMY
        SG_N };
@@ -261,6 +261,7 @@ typedef struct {
     float in, t, glide;
     int16_t queue;                       /* the loop on its way, or -1 */
     uint8_t rec, erase, held, by_hand, full, ran, pin;
+    uint8_t old;                         /* a dial turns others on, as it did until 2026-12-31 (HS_OLD): sessions from before */
     uint8_t top, due, had;               /* REC has an empty loop begin at its start (HS_REC 2); it waits for its bar; there was something in it at the last look */
     uint32_t had_rev;
     int8_t tmp[HD_BARS * HD_PT];
@@ -316,6 +317,7 @@ enum { TN_HERE = 1, TN_ELSEWHERE = 2, TN_YOURS = 4, TN_ITS = 8 };
 int tn_from_kept(int v);
 
 struct sk_core {
+    struct { int16_t cut; uint16_t has; int16_t v[F_FADE + 1]; } past[KL_N];   /* where a dial was that a preset had set past its ends, when a hand took it from there: it can go back (tn_ends_of) */
     k_band b;
     k_tile tile;
     tn_take hand, before;                /* what a person has; what they had */
@@ -504,9 +506,14 @@ int tn_presets(const sk_core *c, int engine, uint8_t *list);   /* all of a voice
 int tn_preset_is(const sk_core *c, const tn_sound *s);         /* the one it is now, or -1: bent by hand */
 int tn_field(const tn_sound *s, int f);
 void tn_ends(const tn_sound *s, int f, int *lo, int *hi);   /* the least and the most it can be */
+void tn_ends_of(const sk_core *c, int l, const tn_sound *s, int f, int *lo, int *hi);   /* the same for a hand on lane l: and as far as where it took the dial from */
 const k_prop *tn_prop(const tn_sound *s, int i);
 const k_prop *tn_prop_of(int voice, int i);
 int tn_role(int voice, int to);          /* the prop that is a voice's TONE, PUSH or LENGTH; -1 - prop: by semitones */
+typedef struct { int16_t voice, f, on, less, at, to; } tn_wait;   /* a dial that does nothing by itself: of which voice (-1: any), which, the one it needs, less of that (1) or more (0), than what. to: where the old way put it */
+#define TN_WAITS 15
+extern const tn_wait TN_WAIT[TN_WAITS];
+const tn_wait *tn_waits(const tn_sound *s, int f);   /* what it waits for as the sound is now, or 0 */
 int tn_env_is(const tn_sound *s);        /* which preset it is, or -1 */
 int tn_lfo_is(const tn_sound *s);
 int tn_cut_is(const tn_sound *s);        /* its cut, if nobody has bent it, or -1 */

@@ -195,7 +195,7 @@ expect f11 100
 turn K1 15
 wait 200
 expect env -1
-expect f11 0
+expect f11 100
 shot env_bent.png
 tap LFO
 wait 100

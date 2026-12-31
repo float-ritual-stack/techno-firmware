@@ -46,6 +46,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .dial span { color: var(--sand); } .dial b { font-weight: 400; font-size: calc(12 * var(--u)); overflow: hidden; }
 .dial::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(10 * var(--u)); height: calc(2 * var(--u)); background: linear-gradient(90deg, var(--ac) calc(var(--at) * 1%), var(--rim) 0); }
 .dial::after { content: ""; position: absolute; left: calc(var(--at) * 1%); bottom: calc(6 * var(--u)); width: calc(6 * var(--u)); height: calc(10 * var(--u)); margin-left: calc(-3 * var(--u)); background: var(--pale); }
+.dial.waits > span, .dial.waits > b { opacity: .5; }
 .dial i { display: none; position: absolute; left: 0; right: 0; bottom: calc(5 * var(--u)); height: calc(12 * var(--u)); pointer-events: none; } .dial.moved i { display: block; }
 .dial i::before, .dial i::after { content: ""; position: absolute; top: 0; bottom: 0; } .dial i::before { left: calc(var(--lo) * 1%); width: calc((var(--hi) - var(--lo)) * 1%); border: 1px solid var(--else); opacity: .7; }
 .dial i::after { left: calc(var(--now) * 1%); width: calc(8 * var(--u)); margin-left: calc(-4 * var(--u)); border: calc(1.6 * var(--u)) solid var(--else); }
@@ -318,7 +319,7 @@ function dial(read, put, h = {}) {
     if (was.n !== r.name) { n.textContent = soft(r.name); d.ariaLabel = soft(r.name); }
     if (was.t !== r.text) { t.textContent = soft(r.text); d.ariaValueText = r.text; d.ariaValueNow = r.v; d.ariaValueMin = r.lo; d.ariaValueMax = r.hi; }
     way = went(way, `${r.name}${r.of ?? ""}`, place(r.v, r.lo, r.hi), place(r.now ?? r.v, r.lo, r.hi));
-    d.classList.toggle("moved", way.on);
+    d.classList.toggle("moved", way.on); d.classList.toggle("waits", !!r.waits);
     if (way.on) for (const k of ["lo", "hi", "now"]) d.style.setProperty("--" + k, (100 * way[k]).toFixed(1));
     d.was = { x, n: r.name, t: r.text };
     if (told !== null && (r.say !== told || hold !== null && d.closest(".dials")?.dataset.tip === "")) tell(r);
@@ -338,8 +339,9 @@ function ask(f, d) {
   clearTimeout(asking?.timer); asking = f < 0 ? null : { f, d, line: "" };
   node?.port.postMessage({ why: f });
 }
-function because({ is, set, plays }, r) {
-  const n = Array.from(is, Math.round), some = Math.max(1, Math.min(.015 * (r.hi - r.lo), .08 * Math.abs(is[0]))), at = st[S.NAME] & ~3, by = (v) => `${v > 0 ? "+" : "\u2212"}${Math.abs(v)}`;
+function because({ is, set, plays, f }, r) {
+  const n = Array.from(is, Math.round); if (f > 7 && f < 12) n[7] = n[6];   // (an envelope's dials are read as a hit begins: until the next one that is not something else moving them)
+  const some = Math.max(1, Math.min(.015 * (r.hi - r.lo), .08 * Math.abs(is[0]))), at = st[S.NAME] & ~3, by = (v) => `${v > 0 ? "+" : "\u2212"}${Math.abs(v)}`;
   let parts = [["Loops", n[1] - n[0]], ["By itself", n[2] - n[1]], ...[0, 1, 2, 3].map((i) => [soft(kit.bigs[at + i].name), n[3 + i] - n[2 + i]])].filter(([, v]) => v);
   const rest = n[7] - n[0] - parts.reduce((a, [, v]) => a + v, 0); if (rest) { const own_ = parts.find(([k]) => k === "By itself"); if (own_) own_[1] += rest; else parts.push(["By itself", rest]); }   // (what a hit got, and what the next will)
   if (!parts.some(([, v]) => Math.abs(v) > some)) return "";
@@ -350,7 +352,7 @@ function because({ is, set, plays }, r) {
 function answer(why) { if (!asking || asking.f !== why.f || !asking.d.isConnected) return; asking.line = because(why, fieldOf(why.f)); const g_ = asking.d.closest(".dials"); if (asking.line && g_) tip(g_, asking.line, 2600); }
 const minded = () => lane(3, L.MIX) + Math.abs(lane(5, L.HOLDS)) * (100 - 2 * lane(3, L.MIX));   // REACT as TWO MINDS has it just now (turns.h)
 const all = (p, at, name, now) => dial(() => ({ v: at(), now: now?.(), lo: kit.ends[p][0], hi: kit.ends[p][1], name: name ?? kit.dials[p], text: own.text(16, p, at()), say: kit.says[p] }), (v) => order(DO.DIAL, p, v));
-const field = (f) => { const d = dial(() => ({ ...fieldOf(f), asks: f !== HABIT, of: st[S.PICKED], now: nowOf(f), name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[2], off: offOf(f) }), (v, g_) => act("pg_move", 10 + g_.n, v),
+const field = (f) => { const d = dial(() => ({ ...fieldOf(f), asks: f !== HABIT, of: st[S.PICKED], now: nowOf(f), name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[2], waits: !!fields[f]?.[3], off: offOf(f) }), (v, g_) => act("pg_move", 10 + g_.n, v),
   { down: (g_) => { if (L_.found(st[S.PICKED], f)) return false; touch(10 + g_.n, st[S.PICKED], f); ask(f === HABIT ? -1 : f, d); }, up: (g_) => { act("pg_off", 10 + g_.n); if (asking?.d === d) asking.timer = setTimeout(() => ask(-1), 1500); } }); return d; };
 /* FROM: a bit each (core.h), and nothing lit is just the preset */
 const FROM_P = 7, SMALL = 12, from = () => st[S.WEATHER + 3], froms = [], FROM = [
@@ -508,13 +510,12 @@ hand($("name"), { up: (f, lost) => { const d = f.x - f.x0; if (!lost && Math.abs
 /* the figure's dot: across and up, two values that are among the dials under it. It goes where the finger is */
 /* where its plot is in it: off the glass's edges and off the buttons under it, which would take the finger; its two names go below */
 const plot = (w, h) => ({ x: 24 * U, y: 11 * U, w: w - 48 * U, h: h - 35 * U });
-const AXES = [null, [10, 11], [12, 13], [17, 19], [21, 20]];          // (the voice's: its tone and its push) fade and left, rate and depth, start and thin, late and near
-const RISE = .4, STAYS = .15;                               // how much of the plot's width the longest attack takes, and the longest hold
+const AXES = [null, [10, 11], [12, 13], [17, 19], [21, 20]];          // (the voice's: its tone and its push) decay and sustain, rate and depth, start and thin, late and near
+const RISE = .4, STAYS = .15, LEAST = .12;                  // how much of the plot's width the longest attack takes, and the longest hold; and the shortest decay, so its dot is beside the attack's
 function spot() {
   const [a, b] = section ? AXES[section].map((f) => ({ f, ...fieldOf(f) })) : [role(0), role(1)], at = (q) => clamp(place(q.v, q.lo, q.hi) + (offOf(q.f) ?? 0));   // (a loop that has it moves the dot)
-  const idle = section === 1 ? at(b) > .995 : section === 2 && at(b) < .005;   // (an envelope or an LFO that does nothing as it is heard, whoever has it: the dot waits in the middle)
-  const c = section === 1 ? { f: 8, ...fieldOf(8) } : null, peak = c ? RISE * at(c) : 0, from = c && !idle ? peak + STAYS * at({ f: 9, ...fieldOf(9) }) : 0;   // where it is all there, and where the fade begins
-  return { a, b, c, idle, peak, from, x: idle ? .5 : from + (1 - from) * at(a), y: idle ? .5 : at(b) };
+  const c = section === 1 ? { f: 8, ...fieldOf(8) } : null, peak = c ? RISE * at(c) : 0, from = c ? peak + STAYS * at({ f: 9, ...fieldOf(9) }) : 0, least = c ? LEAST : 0;   // where it is all there, and where the decay begins
+  return { a, b, c, peak, from, least, x: from + least + (1 - from - least) * at(a), y: at(b) };
 }
 hand($("figure"), {
   down: (f) => {
@@ -536,14 +537,13 @@ hand($("figure"), {
       if (x !== f.vx) act("pg_move", f.ids[0], f.vx = x);
       return;
     }
-    const { a, b } = f.s, { from } = spot(), q = f.q,    // (where the fade begins may change as the envelope wakes)
-      x = value(((f.x - f.dx - f.box.left - q.x) / q.w - from) / (1 - from), a.lo, a.hi);
-    let y = value(1 - (f.y - f.dy - f.box.top - q.y) / q.h, b.lo, b.hi);
-    if (section === 1) y = Math.min(y, 95); else if (section === 2) y = Math.max(y, 5);   // (a finger on it never turns it off)
+    const { a, b } = f.s, { from, least } = spot(), q = f.q,
+      x = value(((f.x - f.dx - f.box.left - q.x) / q.w - from - least) / (1 - from - least), a.lo, a.hi),
+      y = value(1 - (f.y - f.dy - f.box.top - q.y) / q.h, b.lo, b.hi);
     if (!f.ids) { f.ids = [10 + f.n, 20 + f.n]; f.ids.forEach((id, i) => touch(id, st[S.PICKED], [a, b][i].f)); }
     $("figure").classList.add("held");
     if (x !== f.vx) act("pg_move", 10 + f.n, f.vx = x);
-    if (y !== f.vy) act("pg_move", 20 + f.n, f.vy = y);       // (after the other: that one may have woken it)
+    if (y !== f.vy) act("pg_move", 20 + f.n, f.vy = y);
   },
   up: (f, lost) => { letIt(f); $("figure").classList.remove("held"); if (f.far < 6 && !lost && !f.no) order(DO.NOTE, [-12, -7, -5, 0, 3, 5, 7, 12][Math.min(7, Math.floor(8 * (f.x - f.box.left) / f.box.width))]); },
 });
@@ -754,8 +754,8 @@ function write() {
     big($("name").firstChild, section === TRAIN ? says[st[S.PICKED]]?.[0] ?? "" : names[section], 23, 400);
     const e = kit.engine[lane(st[S.PICKED], L.CUT)], w = st[S.WHERE + 2 * section], n = st[S.WHERE + 2 * section + 1], of = `${w || "-"}/${n}`;
     put($("kind"), section === TRAIN ? (off(st[S.PICKED]) && !st[S.ALONE] ? "> Call it back" : "> Send it off") : section === 0 ? `> ${soft(kit.engines[e])} ${of}` : section === 1 ? `> ${w > 4 ? "Long ones" : "Short ones"} ${of}` : section === 2 ? `> Moves ${soft(fields[15]?.[1] ?? "")} ${of}` : `> ${kit.lanes[st[S.WHERE + 8]] ? soft(kit.lanes[st[S.WHERE + 8]]) + " patterns" : "Names"} ${of}`);
-    const p = spot(), named = (q) => `${soft(fields[q.f]?.[0] ?? "")}${p.idle ? "" : " " + soft(fields[q.f]?.[1] ?? "")}`;
-    $("figure").dataset.dot = [p.x.toFixed(3), p.y.toFixed(3), +p.idle]; $("figure").dataset.peak = p.c ? p.peak.toFixed(3) : "";
+    const p = spot(), named = (q) => `${soft(fields[q.f]?.[0] ?? "")} ${soft(fields[q.f]?.[1] ?? "")}`;
+    $("figure").dataset.dot = [p.x.toFixed(3), p.y.toFixed(3)]; $("figure").dataset.peak = p.c ? p.peak.toFixed(3) : "";
     put($("figure").firstChild, `\u2191 ${named(p.b)}`); put($("figure").lastChild, `\u2192 ${named(p.a)}`);
     const t = lane(st[S.PICKED], L.TRIM); $("set").hidden = !t; if (t) { put($("set"), `${dB(t)} dB`); $("set").ariaLabel = `${soft(kit.lanes[st[S.PICKED]])} is set to ${dB(t)} dB in Generative. Put it back to 0`; }
     if (section === 3) rowSync();
@@ -921,18 +921,15 @@ function drawNoo(now) {
     const [x, y] = [p.a, p.b].map((q) => clamp(place(nowOf(q.f), q.lo, q.hi)));
     if (Math.abs(x - p.x) > .1 || Math.abs(y - p.y) > .1 || document.querySelector("#panel .moved")) { g.strokeStyle = ELSE; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(y), 9 * U, 0, TAU); g.stroke(); }
   }
-  if (p.c) { g.beginPath(); g.arc(X(p.peak), Y(1), 6.5 * U, 0, TAU); g.fillStyle = "#08070c"; g.fill(); g.lineWidth = 2.5; g.strokeStyle = p.idle ? "#f4efe48c" : "#f4efe4"; g.stroke(); }
-  g.globalAlpha = p.idle ? .55 : 1; dot(X(p.x), Y(p.y), kit.hues[2]); g.globalAlpha = 1;
+  if (p.c) { g.beginPath(); g.arc(X(p.peak), Y(1), 6.5 * U, 0, TAU); g.fillStyle = "#08070c"; g.fill(); g.lineWidth = 2.5; g.strokeStyle = "#f4efe4"; g.stroke(); }
+  dot(X(p.x), Y(p.y), kit.hues[2]);
 }
 const dot = (x, y, c) => { g.beginPath(); g.arc(x, y, 9 * U, 0, TAU); g.fillStyle = c; g.fill(); g.lineWidth = 2; g.strokeStyle = "#f4efe4"; g.stroke(); g.beginPath(); g.arc(x, y, 2.5 * U, 0, TAU); g.fillStyle = "#08070c"; g.fill(); };
-function envelope(X, Y, color, p) {                         // a hit, as parts/k_play.h does it: straight up from what is left of the last one, it stays, and fades to where the dot is
-  const r = p.y, fade = (from) => { for (let k = 1; k <= 24; k++) g.lineTo(X(mix(from, p.x, k / 24)), Y(mix(r, 1, Math.exp(-k / 24 / .145)))); g.lineTo(X(1), Y(r)); g.stroke(); };
+function envelope(X, Y, color, p) {                         // a hit, as every envelope is drawn: up over the attack, full over the hold, down over the decay to the sustain, and there it stays. The same numbers, the same line
   g.strokeStyle = color; g.lineWidth = 3; g.beginPath();
-  if (p.idle) {                                             // nothing: the sound as it is made, all the way along. And, in dashes, what waits in the dot
-    g.globalAlpha = .6; g.moveTo(X(0), Y(1)); g.lineTo(X(1), Y(1)); g.stroke();
-    g.globalAlpha = .45; g.lineWidth = 2; g.setLineDash([5 * U, 5 * U]); g.beginPath(); g.moveTo(X(p.peak), Y(1)); fade(p.peak); g.setLineDash([]); g.globalAlpha = 1; return;
-  }
-  g.moveTo(X(0), Y(r)); g.lineTo(X(p.peak), Y(1)); g.lineTo(X(p.from), Y(1)); fade(p.from);
+  if (p.peak) { g.moveTo(X(0), Y(0)); g.lineTo(X(p.peak), Y(1)); } else g.moveTo(X(0), Y(1));
+  g.lineTo(X(p.from), Y(1)); for (let k = 1; k <= 24; k++) g.lineTo(X(mix(p.from, p.x, k / 24)), Y(mix(p.y, 1, Math.exp(-k / 24 / .145))));
+  g.lineTo(X(1), Y(p.y)); g.stroke();
 }
 function wave(X, Y, l) {                                    // what the LFO does now, going past
   const n = trail.length; trail.copyWithin(0, 1); trail[n - 1] = lane(l, L.LFO);
@@ -1108,7 +1105,7 @@ async function begins() {
     late.catch(() => {});
     const mod = await within(wasm);
     await within(ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`));
-    const from = { store: bytes(kept.store), fresh: clean, sets: sets(), wait: clean || !!kept.wait, trim: clean ? undefined : kept.trim };
+    const from = { store: bytes(kept.store), fresh: clean, sets: sets(), wait: clean || !!kept.wait, trim: clean ? undefined : kept.trim, ways: 2 };   // (ways 2: a dial moves itself and no other. A session without it is from before)
     node = new AudioWorkletNode(ac, "pocket", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, ...from } }); log.begins(from, ac.sampleRate);
     if (clean && kept.store) { kept.before = kept.store; kept.trimBefore = kept.trim; delete kept.trim; keep(); since = 0; }   // (Undo, first thing, brings it back)
     await new Promise((res, no) => {
