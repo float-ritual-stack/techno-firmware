@@ -171,7 +171,7 @@ await page.tap("#secs button:nth-child(1)"); await wait(200);
   const now = seen_.map((e) => e.now); check(seen_.every((e) => e.on && e.at === seen_[0].at) && Math.max(...now) - Math.min(...now) > 15, `an LFO on a dial: an outline goes ${Math.min(...now)} to ${Math.max(...now)}, the handle stays at ${seen_[0].at.toFixed(1)}`);
   await page.evaluate(() => port.postMessage([["ph_do", 4, 13, 0]])); await wait(4000); const rest = []; for (let k = 0; k < 8; k++) { rest.push((await look()).now); await wait(250); } check(Math.max(...rest) - Math.min(...rest) < 1.5, `the LFO off: it rests where the big dials have it (${rest[0]})`); }
 await mode(3); check(await where() === "Open", "Performance");
-const LP = () => page.evaluate(() => seen.lp), R = () => page.evaluate(() => seen.rows), loopOf = (s, k, i = s[5]) => s[44 + 18 * i + k], hasRow = (r, lane, f) => r.find((q) => q.lane === lane && (f === undefined || q.f === f)), way = (r) => r?.line?.filter((v) => Math.abs(v) > 2).length ?? 0;
+const LP = () => page.evaluate(() => seen.lp), R = () => page.evaluate(() => seen.rows), loopOf = (s, k, i = s[5]) => s[47 + 18 * i + k], hasRow = (r, lane, f) => r.find((q) => q.lane === lane && (f === undefined || q.f === f)), way = (r) => r?.line?.filter((v) => Math.abs(v) > 2).length ?? 0;
 const goes = async (k, n = 85) => { const v = []; for (let i = 0; i < n; i++) { v.push((await S())[k]); await wait(110); } return Math.max(...v) - Math.min(...v); }, chip = page.locator("#loops");
 { // one loop, layer over layer: both pads, one after the other, then a key
   check(await page.locator("#per .slots button").count() === 8 && !(await chip.isVisible()), "eight empty loops in Performance, and no button for them at the top");
