@@ -57,6 +57,7 @@ sketch: sketch-host sketch-web
 	   tail -1 $(SKB)/host-test.log; else echo "(no sketches/$(S)/tests/basic.txt: no host test)"; fi
 	@if [ -f $(SKD)/tests/picture_test.c ]; then $(CC) $(SK_CFLAGS) $(SKD)/core.c $(SKD)/tests/picture_test.c -o $(SKB)/picture_test -lm && $(SKB)/picture_test; fi
 	@if [ -f $(SKD)/tests/take_test.c ]; then $(CC) $(SK_CFLAGS) $(SKD)/core.c $(SKD)/tests/take_test.c -o $(SKB)/take_test -lm && $(SKB)/take_test; fi   # the take is a hand's: nothing that moves by itself writes in it
+	@if [ -f $(SKD)/tests/harsh.c ]; then $(CC) $(SK_CFLAGS) $(SKD)/core.c $(SKD)/tests/harsh.c -o $(SKB)/harsh -lm && $(SKB)/harsh; fi   # its pipes do not spit
 	@$(NODE) tests/sketch_emu_test.mjs $(SKB)/build/emu
 
 # (a sketch that is more than its core.c brings its own renderer and its own check: sketches/flip/tests/render.sh, check.sh)

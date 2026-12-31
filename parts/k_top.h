@@ -172,6 +172,7 @@ typedef struct {
     uint32_t i, nz;
     float thud, tl, tr, tc, ty, ry, env;
     float held;                          /* how much of the rattle is held back, 0..0.8: a toy's to say, 0 in the kit */
+    float hush;                          /* and how much of the blow, 0..1: the same */
 } kv_metal;
 
 static const struct { const char *name; float hz, s; uint8_t kind; } KT_THE[KT_THINGS] = {
@@ -182,6 +183,10 @@ static const struct { const char *name; float hz, s; uint8_t kind; } KT_THE[KT_T
 };
 static const float KT_RATIO[3][KT_MODES] = { { 1.0f, 1.47f, 2.09f, 2.56f, 3.39f }, { 1.0f, 1.0041f, 2.756f, 5.404f, 8.933f }, { 1.0f, 1.19f, 1.71f, 2.43f, 3.83f } };
 static const float KT_WEIGHT[3][KT_MODES] = { { 1.0f, 0.7f, 0.6f, 0.45f, 0.4f }, { 0.75f, 0.55f, 0.8f, 0.5f, 0.35f }, { 0.8f, 0.7f, 0.8f, 0.65f, 0.55f } };
+
+/* the blow is noise under a low-pass that opens with WITH: where that stands. Its top is that much, times what the noise is */
+static inline float kv_metal_over(float hand) { return hand > 100.0f ? 1.0f + 0.07f * (hand - 100.0f) : 1.0f; }   /* over the kit's range it grows faster */
+static inline float kv_metal_thud(float with) { return p_op_coef(p_clamp(2.4f * with, 80.0f, 5000.0f)); }
 
 static void kv_metal_strike(void *s, const float *v, const k_env *e, const k_hit *h)
 {
@@ -215,10 +220,10 @@ static void kv_metal_strike(void *s, const float *v, const k_env *e, const k_hit
     q->sh = 1.0f;
     q->loose = LOOSE[kind];
     k_pan(k_side(h, v[KT_WIDE], 31u), &q->l, &q->r);
-    t->thud += h->vel * 0.008f * v[KT_HAND] * (v[KT_HAND] > 100.0f ? 1.0f + 0.07f * (v[KT_HAND] - 100.0f) : 1.0f);   /* the hand itself */
+    t->thud += h->vel * 0.008f * v[KT_HAND] * kv_metal_over(v[KT_HAND]) * (1.0f - t->hush);   /* the hand itself */
     t->tl = q->l;
     t->tr = q->r;
-    t->tc = p_op_coef(p_clamp(2.4f * with, 80.0f, 5000.0f));
+    t->tc = kv_metal_thud(with);
 }
 
 static int kv_metal_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
