@@ -428,6 +428,7 @@ static void note(const char *a, const char *b)
 /* ----------------------------------------------------------------- what is --- */
 static const tn_sound *seen;             /* (the page's: another sound to say in words) */
 static const tn_sound *mine(void) { static tn_sound now; if (seen) return seen; tn_now(&core, core.picked, &now); return &now; }   /* as far as it leans: a hand goes on from what is heard */
+static const tn_sound *heard(tn_sound *own) { hd_heard(&core, core.picked, own); return own; }   /* and as it sounds, with what loops do to it too: what a screen draws of it is this one */
 static const tn_sound *named(int moved)  /* for the names of its presets */
 {
     static tn_sound own;
@@ -553,8 +554,10 @@ static char *put_value(char *b, int id, int v)
             v = ui.page == PG_HAB2 ? tn_turn_stays(v) : tn_lingers(v, 1);
         return put_unit(b, v, 0, SK_PAR[id].unit);
     }
-    if (f < K_PROPS)
-        return put_unit(b, v, tn_prop(mine(), f)->dec, tn_prop(mine(), f)->unit);
+    if (f < K_PROPS) {
+        const char *name = k_prop_name(K_CUT[mine()->cut].voice, f, v);
+        return name ? put_s(b, name) : put_unit(b, v, tn_prop(mine(), f)->dec, tn_prop(mine(), f)->unit);
+    }
     switch (f) {
     case F_ATTACK: case F_HOLD: case F_FADE: return put_unit(b, v, 0, "MS");
     case F_RATE: return put_s(b, RATE[within(v, 0, TN_RATES - 1)]);
@@ -1504,7 +1507,8 @@ static void lights(void)
             on = much() ? k < 16 * o->bars / hd_cell(o->bars) && hd_holes(&core, k) != 1 : k < 8 ? (core.hands.s.cur == k ? blink || !loop_has(k) : loop_has(k) != 0) : k < 11 ? o->kind == k - 8 : k == 11 ? row_is() >= 0 && core.hands.s.layer[row_is()].rest : k < 15 && o->speed == k - 12;
         } else if (m == M_NOO) {
             if (ui.page == PG_SEQ) {
-                const tn_sound *q = mine();
+                tn_sound own;
+                const tn_sound *q = heard(&own);
                 k_how how = { 0, 0, 0.0f, q->off, q->add };
                 k_read_t o;
                 k_read_in(&K_PHRASE[q->phrase], core.picked, &how, (uint32_t)k, &o);
@@ -1736,6 +1740,9 @@ static void draw_line(void)              /* under the picture: what is being tur
         { "KEYS: STEPS ON AND OFF", "PRESET: WHOSE PATTERNS   ALGO: WHICH" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: THE OTHER TWO" }, { "BLACK KEYS: OFF AND ON.  HOLD: SOLO", "SEL AGAIN: WHAT ELSE THERE IS" }, { "THE ONE YOU TURN COMES TO THE FRONT", "PLAYING BY ITSELF, IT MOVES ON, SLOWLY" }, { "ALL OFF AS IT COMES.  THE PICTURE: HOW FAR", "HABIT IS THE PICKED SOUND'S.  NOODLE PICKS" }, { "IT DRIFTS TO THE ONE, HOME, TO THE OTHER", "LINGER: HOW LONG IT STAYS.  REC: STAY HERE" },
         { "THE KICK STAYS OUTSIDE THE LID", "FX AGAIN: EACH SOUND'S OWN SHARE" }, { "", "GLO AGAIN: THE LOOPS WAIT" }, { "", "" }, { "", "" }, { "", "" },
         { "THE PICKED SOUND'S.  NOODLE PICKS", "TOP BAR: ECHO   UNDER IT: ROOM" } };
+    static const char *const QUIET[QT_N] = { "", "NOT HEARD IN THIS SOLO", "HEARD ONCE MORE THAN KICK AND LOW PLAYS",
+        "NOT HEARD WHILE WANDER AND TWO MINDS ARE OFF", "NOT HEARD WHILE FROM IS NOWHERE", "NOT HEARD WHILE IT STAYS", "NOT HEARD: NOBODY IS IN THE WAY JUST NOW", "NOT HEARD WHILE ROOM IS AT NOTHING",
+        "NOT HEARD: NO HIT BETWEEN THE EIGHTHS", "NOT HEARD: NO SOUND WITH A NOTE PLAYS" };   /* (core.c, tn_quiet) */
     char t[72];
     int id = ui.turned;
     cv_begin(240, Y_DIAL - Y_LINE, GROUND);
@@ -1756,10 +1763,8 @@ static void draw_line(void)              /* under the picture: what is being tur
             s = core.hands.rec ? "RECORDED.  SEQ: ITS LINE" : "YOURS WHILE YOU TURN IT.  SEQ: ITS LINE";
         else if ((id == P_SPACE || id == P_DEPTH) && !small_ones())
             s = "HEARD ONCE MORE THAN KICK AND LOW PLAYS";
-        else if ((id == P_WANDER || id == P_REACT || id == P_MINDS || id == P_JOBS) && !small_ones())
-            s = "HEARD ONCE MORE THAN KICK AND LOW PLAYS";
-        else if (id == P_LINGER && !core.p[P_WANDER] && !core.p[P_MINDS])
-            s = "NOT HEARD WHILE WANDER AND TWO MINDS ARE OFF";
+        else if (id < D_FIELD && tn_quiet(&core, id))
+            s = QUIET[tn_quiet(&core, id)];
         else if (id == P_ROAM && !core.p[P_OFTEN] && core.p[P_ROAM] && !small_far())
             s = "NOT HEARD WHILE OFTEN IS NEVER";
         else if (id >= P_LEAN && id < P_ROAM && !core.p[P_ROAM])
@@ -2145,7 +2150,8 @@ static void draw_voice(void)
 
 static void draw_env(void)               /* a hit, over time: the width is as long as it takes */
 {
-    const tn_env *e = &mine()->env;
+    tn_sound own;
+    const tn_env *e = &heard(&own)->env;
     const k_shape *w = &core.b.lane[core.picked].env;
     char t[24];
     float all, a = (float)e->attack, h = (float)e->hold, f = (float)e->fade, fl = 0.01f * (float)e->floor;
@@ -2178,7 +2184,9 @@ static void draw_env(void)               /* a hit, over time: the width is as lo
 static void draw_lfo(void)
 {
     const char *to;
-    const tn_lfo *w = &mine()->lfo;
+    tn_sound own;
+    const tn_sound *s = heard(&own);
+    const tn_lfo *w = &s->lfo;
     char t[24];
     uint32_t lap = core.lfo_lap[core.picked];
     int32_t x, px = 0, py = 0, y, amp = 34 * w->depth / 100;
@@ -2204,16 +2212,17 @@ static void draw_lfo(void)
     if (w->depth)
         ball(6 + (int32_t)(114.0f * core.lfo_at[core.picked]), 74 - (int32_t)(34.0f * core.lfo[core.picked]), 4, PALE);
     cv_text(X0, 19, &FONT_B, preset_name(t, PG_LFO), PALE);
-    to = tn_to_name(K_CUT[mine()->cut].voice, tn_field(mine(), F_TO));
+    to = tn_to_name(K_CUT[s->cut].voice, tn_field(s, F_TO));
     cv_text(232 - text_w(&FONT_T, to), 21, &FONT_T, to, hue(M_NOO, 100));
-    if (w->depth && tn_by_hits(mine()))   /* (the ball jumps: this dial is read as a hit begins, so each hit has a place of its own) */
+    if (w->depth && tn_by_hits(s))   /* (the ball jumps: this dial is read as a hit begins, so each hit has a place of its own) */
         cv_text(X0, 97, &FONT_T, "A NEW PLACE WITH EVERY HIT", SAND);
     cv_blit(0, Y_PIC);
 }
 
 static void draw_seq(void)
 {
-    const tn_sound *s = mine();
+    tn_sound own;
+    const tn_sound *s = heard(&own);
     char t[40];
     cv_begin(240, H_PIC, GROUND);
     draw_which();

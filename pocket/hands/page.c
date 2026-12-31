@@ -32,7 +32,9 @@ static const char *const LANE[KL_N + 2] = { "KICK", "LOW", "DUST", "VOICE", "MET
 static const char *const FLABEL[F_N - K_PROPS] = { "ATTACK", "HOLD", "DECAY", "SUSTAIN", "RATE", "DEPTH", "SHAPE", "MOVES", "LEVEL", "START", "LOOP", "THIN", "NEAR", "LATE", "NAME", "STUCK", "HABIT", "ECHO", "ROOM" };
 static const char *const RATE[TN_RATES] = { "1/16", "1/8", "3/16", "1 BEAT", "3/8", "HALF", "1 BAR", "2 BARS", "4 BARS", "8 BARS", "26 BARS", "34 BARS", "40 BARS", "56 BARS" };
 static const char *const SHAPE[SH_N] = { "SINE", "FALLS", "RISES", "STEPS", "WANDERS", "SQUARE", "FLOODS" };
-static const tn_sound *mine(void) { static tn_sound now; tn_now(&c, c.picked, &now); return &now; }
+static const tn_sound *mine(void) { static tn_sound now; tn_now(&c, c.picked, &now); return &now; }   /* where a hand goes on from */
+static const tn_sound *heard(void) { static tn_sound now; hd_heard(&c, c.picked, &now); return &now; }   /* and as it sounds, with what loops and hands do to it: what is said of it is about this one */
+static const char *words_at(int i), *row_says(int preset, int i);
 static int voice(int lane) { return K_CUT[tn_heard(&c, lane)->cut].voice; }
 #define LOOPS_CORE c
 /* HANDS has loops of your own only. The small ones GENERATIVE plays by itself (nudges.h) are TENEMENT's: here the room drifts as it did before them */
@@ -94,9 +96,10 @@ const char *OUT(pg_text)(int kind, int a, int b)
     case 4: s = TN_HOLD_SAY[within(a, 0, TN_HOLDS - 1)]; break;
     case 5: { const tn_big *q = &TN_BIG[c.hand.name / TN_TAKES][a & 3]; s = b == 0 ? q->name : b == 1 ? q->lo : b == 2 ? q->hi : q->say; break; }
     case 6: s = loop_layer(a); break;    /* what a layer moves */
-    case 7: s = a < K_PROPS ? tn_prop(mine(), a)->label : FLABEL[within(a, K_PROPS, F_N - 1) - K_PROPS]; break;   /* a dial of the sound in hand */
+    case 7: s = a < K_PROPS ? tn_prop(heard(), a)->label : FLABEL[within(a, K_PROPS, F_N - 1) - K_PROPS]; break;   /* a dial of the sound in hand */
     case 8:                              /* and that, at b */
-        if (a < K_PROPS) { put_unit(t, b, tn_prop(mine(), a)->dec, tn_prop(mine(), a)->unit); return text; }
+        if (a < K_PROPS && (s = k_prop_name(voice(c.picked), a, b)) != 0) break;   /* (a place in a list has a name) */
+        if (a < K_PROPS) { put_unit(t, b, tn_prop(heard(), a)->dec, tn_prop(heard(), a)->unit); return text; }
         switch (a) {
         case F_ATTACK: case F_HOLD: case F_FADE: put_unit(t, b, 0, "MS"); return text;
         case F_RATE: s = RATE[within(b, 0, TN_RATES - 1)]; break;
@@ -110,7 +113,7 @@ const char *OUT(pg_text)(int kind, int a, int b)
         break;
     case 9: { tn_sound own; hd_named(&c, c.picked, 1, &own); s = preset_of(a, &own); break; }   /* the preset of the sound in hand, a part of it */
     case 11: { const tn_wait *w = tn_waits_now(&c, c.picked, a);   /* a dial of the sound in hand that does nothing as things are: which other one it needs */
-        if (w) put_s(put_s(t, w->less ? "NEEDS LESS " : "NEEDS MORE "), w->on >= TN_PLACE ? w->on == TN_PLACE + P_ECHO ? "SCENE ECHO" : "SCENE ROOM" : w->on < K_PROPS ? tn_prop(mine(), w->on)->label : FLABEL[w->on - K_PROPS]);
+        if (w) put_s(put_s(t, w->less ? "NEEDS LESS " : "NEEDS MORE "), w->on >= TN_PLACE ? w->on == TN_PLACE + P_ECHO ? "SCENE ECHO" : "SCENE ROOM" : w->on < K_PROPS ? tn_prop(heard(), w->on)->label : FLABEL[w->on - K_PROPS]);
         return text; }
     case 10: { tn_sound own; a = within(a, 0, HD_SIGNS - 1); hd_sign_is(&c, a, &own); s = preset_of(c.hands.s.sign[a].part & 3, &own); break; }   /* and of one in a loop */
     default: break;
@@ -118,3 +121,9 @@ const char *OUT(pg_text)(int kind, int a, int b)
     put_s(t, s ? s : "");
     return text;
 }
+static const char *words_at(int i)       /* loops.h's pg_words: the names of its presets, then three of each dial: its name, its value, what it waits for */
+{
+    const int f = i / 3 - 1;
+    return i < 3 ? pg_text(9, i, 0) : f >= F_N ? 0 : i % 3 == 0 ? pg_text(7, f, 0) : i % 3 == 1 ? pg_text(8, f, tn_field(heard(), f)) : pg_text(11, f, 0);
+}
+static const char *row_says(int preset, int i) { return pg_text(preset ? 10 : 6, i, 0); }   /* and what a row of a loop is called */

@@ -539,6 +539,9 @@ typedef struct { int16_t voice, f, on, less, at, to, says; } tn_wait;   /* a dia
 extern const tn_wait TN_WAIT[TN_WAITS];
 const tn_wait *tn_waits(const sk_core *c, int l, const tn_sound *s, int f);   /* what it waits for with the sound like this, or 0. c: or 0, what the sound alone can tell */
 const tn_wait *tn_waits_now(const sk_core *c, int l, int f);   /* the same as it is heard, with what loops and hands do to it: what a page is to say */
+/* and why a dial of the whole (P_) does nothing just now, or 0: a solo; only the kick and the low play; nothing wanders (LINGER); no source is lit; STAY; nobody is in anybody's way (JOBS); ROOM is at 0 (ECHO); no hit between the eighths (SWING); no sound with a note plays (KEY) */
+enum { QT_HEARD, QT_SOLO, QT_FEW, QT_HOME, QT_FROM, QT_STAY, QT_ALONE, QT_ROOM, QT_EVEN, QT_NOTE, QT_N };
+int tn_quiet(const sk_core *c, int p);
 int tn_env_is(const tn_sound *s);        /* which preset it is, or -1 */
 int tn_lfo_is(const tn_sound *s);
 int tn_cut_is(const tn_sound *s);        /* its cut, if nobody has bent it, or -1 */

@@ -48,6 +48,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .dial::after { content: ""; position: absolute; left: calc(var(--at) * 1%); bottom: calc(6 * var(--u)); width: calc(6 * var(--u)); height: calc(10 * var(--u)); margin-left: calc(-3 * var(--u)); background: var(--pale); }
 .dial.waits > span, .dial.waits > b { opacity: .5; }   /* it does nothing as things are; and blue, the one in its way (loops.js, why) */
 .dial.waits::after { background: var(--ground); box-shadow: inset 0 0 0 calc(1.2 * var(--u)) var(--way); } .dial.waits::before { opacity: .45; }
+.band.waits { opacity: .5; } button.blocks { color: var(--way) !important; } button.blocks[aria-pressed=true], #solo.blocks { background: var(--way) !important; color: var(--ground) !important; }
 .dial.blocks span { color: var(--way); } .dial.blocks::after { background: var(--way); } .dial.blocks::before { background: linear-gradient(90deg, var(--way) calc(var(--at) * 1%), var(--rim) 0); }
 .dial i { display: none; position: absolute; left: 0; right: 0; bottom: calc(5 * var(--u)); height: calc(12 * var(--u)); pointer-events: none; } .dial.moved i { display: block; }
 .dial i::before, .dial i::after { content: ""; position: absolute; top: 0; bottom: 0; } .dial i::before { left: calc(var(--lo) * 1%); width: calc((var(--hi) - var(--lo)) * 1%); border: 1px solid var(--else); opacity: .7; }
@@ -221,7 +222,7 @@ const css = (n) => "#" + n.toString(16).padStart(6, "0");
 let kept = {};
 try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* a page that may not keep anything */ }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* the same */ } };
-let ac, node, st = null, names = ["", "", "", ""], fields = [], own = null, kit = null, says = [], nowSays = "", playing = false, open = null, section = 0;
+let ac, node, st = null, names = ["", "", "", ""], fields = [], own = null, kit = null, says = [], quiet = [], nowSays = "", playing = false, open = null, section = 0;
 const lane = (l, k) => st[ABOUT + EACH * l + k], TURN = 17, LONG = 18, HABIT = 24, within = (f, v) => (f === LONG ? v || st[S.LENGTH] : f === TURN ? v % st[S.LENGTH] : v),
   fieldOf = (f) => ({ v: within(f, st[FIELD + 3 * f]), lo: f === LONG ? 1 : st[FIELD + 3 * f + 1], hi: f === TURN ? st[S.LENGTH] - 1 : st[FIELD + 3 * f + 2] }),   // (a pattern's length and its first step, in the steps there are: its own length is a number too)
   nowOf = (f) => within(f, st[S.FIELD_NOW + f]), offOf = (f) => { const off = L_?.fieldOff(f), q = off && (f === TURN || f === LONG) && fieldOf(f); return q ? place(nowOf(f), q.lo, q.hi) - place(q.v, q.lo, q.hi) : off; };
@@ -351,7 +352,7 @@ function ask(f, d) {
   clearTimeout(asking?.timer); asking = f < 0 ? null : { f, d, line: "" };
   node?.port.postMessage({ why: f });
 }
-function because({ is, set, plays, f }, r) {
+function because({ is, set, plays, f, named }, r) {
   const n = Array.from(is, Math.round); if (f > 7 && f < 12) n[7] = n[6];   // (an envelope's dials are read as a hit begins: until the next one that is not something else moving them)
   const some = Math.max(1, Math.min(.015 * (r.hi - r.lo), .08 * Math.abs(is[0]))), at = st[S.NAME] & ~3, by = (v) => `${v > 0 ? "+" : "\u2212"}${Math.abs(v)}`;
   let parts = [["Loops", n[1] - n[0]], ["By itself", n[2] - n[1]], ...[0, 1, 2, 3].map((i) => [soft(kit.bigs[at + i].name), n[3 + i] - n[2 + i]])].filter(([, v]) => v);
@@ -359,13 +360,15 @@ function because({ is, set, plays, f }, r) {
   if (!parts.some(([, v]) => Math.abs(v) > some)) return "";
   parts.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
   if (parts.length > 3) parts = [...parts.slice(0, 2), ["Others", parts.slice(2).reduce((a, [, v]) => a + v, 0)]];
+  if (named) return set === plays ? "" : `Set to ${soft(set)} \u00b7 Playing ${soft(plays)}, by ${parts.filter(([, v]) => v).map(([k]) => k.toLowerCase()).join(" and ")}`;   // (so many places on in a list says nothing)
   return `Set to ${soft(set)} \u00b7 ${parts.filter(([, v]) => v).map(([k, v]) => `${k} ${by(v)}`).join(" \u00b7 ")} \u00b7 Playing ${/^\d+ ms$/i.test(set) ? `${n[7]} ms` : soft(plays)}`;   // (672 ms and 458 more is 1130 ms, not 1.1 s)
 }
 function answer(why) { if (!asking || asking.f !== why.f || !asking.d.isConnected) return; asking.line = because(why, fieldOf(why.f)); const g_ = asking.d.closest(".dials"); if (asking.line && g_) tip(g_, asking.line, 2600); }
 const minded = () => lane(3, L.MIX) + Math.abs(lane(5, L.HOLDS)) * (100 - 2 * lane(3, L.MIX));   // REACT as TWO MINDS has it just now (turns.h)
 /* how long that is, in minutes: core.c's `every`, a line of eight bars at a time. "it ... hasnt moved on from it tho" (lf1m, half an hour in): the dial says what to expect */
 const often = (v) => { const f = st[S.WEATHER + 3]; if (!(f & 3) || stands()) return ""; if (!v) return "No new sounds by itself"; const m = (1 + Math.floor((100 - v) / (f < 4 ? 15 : 8))) * 32 / st[S.BPM]; const on = Math.round(m * 2.5 * (2 + Math.floor(v / 40))); return `Something comes, goes or changes ${m < .75 ? "twice a minute or more" : m < 1.5 ? "about every minute" : `about every ${Math.round(m)} minutes`}${f < 4 ? "" : `. It moves on to another ${f & 2 ? "scene" : "preset"} in ${on} minutes or so`}`; };
-const all = (p, at, name, now) => dial(() => ({ v: at(), now: now?.(), lo: kit.ends[p][0], hi: kit.ends[p][1], name: name ?? kit.dials[p], text: own.text(16, p, at()), say: p === 5 && often(at()) || kit.says[p] }), (v) => order(DO.DIAL, p, v));
+const whole = (p, d) => Object.assign(d, { p });            // (which of the dials of the whole it is)
+const all = (p, at, name, now) => whole(p, dial(() => ({ v: at(), now: now?.(), lo: kit.ends[p][0], hi: kit.ends[p][1], name: name ?? kit.dials[p], text: own.text(16, p, at()), say: p === 5 && often(at()) || kit.says[p] }), (v) => order(DO.DIAL, p, v)));
 const field = (f) => { const d = dial(() => ({ ...fieldOf(f), asks: f !== HABIT, of: st[S.PICKED], now: nowOf(f), name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[3] && d.closest(".dials")?.dataset.why || fields[f]?.[2], off: offOf(f) }), (v, g_) => act("pg_move", 10 + g_.n, v),
   { down: (g_) => { if (L_.found(st[S.PICKED], f)) return false; touch(10 + g_.n, st[S.PICKED], f); ask(f === HABIT ? -1 : f, d); }, up: (g_) => { act("pg_off", 10 + g_.n); if (asking?.d === d) asking.timer = setTimeout(() => ask(-1), 1500); } }); d.f = f; return d; };
 /* FROM: a bit each (core.h), and nothing lit is just the preset */
@@ -376,8 +379,8 @@ const FROM_P = 7, SMALL = 12, from = () => st[S.WEATHER + 3], froms = [], FROM =
   [4, "My loops", "Yours that aren't playing pass now and then, softer", "Yours play only when you play them"],
   [8, "Its own loops", "It makes small loops of its own, and goes home again", "It makes up none of its own"]];
 /* how far from home. With no small loops in FROM it is what it was before them: LEAN. In COFFEE TABLE, turned up without them, they come */
-const howFar = (table) => dial(() => { const on = from() & SMALL, v = on || !table ? st[S.WEATHER] : 0; return { v, lo: 0, hi: 100, name: on || table ? "HOW FAR FROM HOME" : "LEAN", text: on ? own.text(16, 4, v) : table ? "OFF" : `${v}%`,
-  say: on || table ? "HOW FAR THE SMALL LOOPS GO FROM HOME, WHICH IS THE PRESET" : "HOW FAR A SOUND LEANS TOWARD ITS RELATIVES" }; }, (v) => { if (table && !(from() & SMALL)) order(DO.DIAL, FROM_P, from() | SMALL); order(DO.DIAL, 4, v); });
+const howFar = (table) => whole(4, dial(() => { const on = from() & SMALL, v = on || !table ? st[S.WEATHER] : 0; return { v, lo: 0, hi: 100, name: on || table ? "HOW FAR FROM HOME" : "LEAN", text: on ? own.text(16, 4, v) : table ? "OFF" : `${v}%`,
+  say: on || table ? "HOW FAR THE SMALL LOOPS GO FROM HOME, WHICH IS THE PRESET" : "HOW FAR A SOUND LEANS TOWARD ITS RELATIVES" }; }, (v) => { if (table && !(from() & SMALL)) order(DO.DIAL, FROM_P, from() | SMALL); order(DO.DIAL, 4, v); }));
 const pressed = (b, on) => { if (b.ariaPressed !== String(!!on)) b.ariaPressed = String(!!on); return b; };
 
 /* ---- the four modes' own hands */
@@ -706,7 +709,7 @@ function openSheet(what) {
     const m = el("div"), md = el("div", "", { className: "dials" }), front = el("p", "", { className: "cap" });   /* the mixer */
     md.append(...[0, 1, 2].map((k) => all(8 + k, () => lane(k, L.MIX))), all(28, () => st[S.JOBS])); m.append(el("h3", "Mixer"), md, front);
     const hd = el("div", "", { className: "dials" }), far = el("p", "", { className: "cap" }), turn = el("p", "", { className: "cap" });   /* what they do by themselves: off as it comes */
-    hd.append(...[4, 5].map((k) => all(8 + k, () => lane(k, L.MIX))), dial(() => { const r = kit.reacts[st[S.NAME] >> 2], v = lane(3, L.MIX); return { v, now: minded(), lo: 0, hi: 100, name: r[0], text: own.text(16, 11, v), say: r[1] }; }, (v) => order(DO.DIAL, 11, v)), all(14, () => lane(4, L.HOLDS), undefined, () => 100 * Math.abs(lane(5, L.HOLDS))));
+    hd.append(...[4, 5].map((k) => all(8 + k, () => lane(k, L.MIX))), whole(11, dial(() => { const r = kit.reacts[st[S.NAME] >> 2], v = lane(3, L.MIX); return { v, now: minded(), lo: 0, hi: 100, name: r[0], text: own.text(16, 11, v), say: r[1] }; }, (v) => order(DO.DIAL, 11, v))), all(14, () => lane(4, L.HOLDS), undefined, () => 100 * Math.abs(lane(5, L.HOLDS))));
     m.append(el("h3", "Habits"), hd, turn, far);
     sheet.sync = () => {
       its.forEach((b, l) => pressed(b, st[S.ALONE] === l + 1));
@@ -801,7 +804,13 @@ function write() {
   if (m === PER) pads.forEach((d, p) => { put(d.nx, `${soft(kit.dials[2 * p])} ${Math.round(st[S.DIAL + 2 * p])}`); put(d.ny, `${soft(kit.dials[2 * p + 1])} ${Math.round(st[S.DIAL + 2 * p + 1])}`); });
   if (m === PER && L_?.ready) holds.forEach((b, k) => { b.classList.toggle("down", !!(L_.held >> k & 1)); b.classList.toggle("by", !!(L_.held >> k & 1) && !(L_.mine >> k & 1)); });
   for (const d of sliders) d.sync();
-  if (m === NOO) for (const g_ of $("panel").querySelectorAll(".dials")) why(g_, [...g_.children].filter((d) => d.f !== undefined).map((d) => [d, fields[d.f]?.[0] ?? "", fields[d.f]?.[3]]), soft, st[S.PICKED]);
+  if (m === NOO) { const none = lane(st[S.PICKED], L.LEVEL_NOW) < 1; for (const g_ of $("panel").querySelectorAll(".dials")) why(g_, [...g_.children].filter((d) => d.f !== undefined).map((d) => [d, fields[d.f]?.[0] ?? "", none ? "level" : fields[d.f]?.[3]]), soft, st[S.PICKED]); }
+  /* and the dials of the whole: core.c's tn_quiet says which, loops.js in what words */
+  const wholes = (g_, more = []) => why(g_, [...[...g_.children].filter((d) => d.p !== undefined).map((d) => [d, d.was?.n ?? "", d.p === 4 && m === TAB && quiet[4] === 4 ? 0 : quiet[d.p]]), ...more], soft, open);
+  if (m === GEN) wholes($("gen").querySelector(".dials"), [...froms.map((b) => [b, "FROM"]), [staying[0][0], "STAY"]]);
+  if (m === TAB) wholes(far, bands.map((b, k) => [b, kit.dials[k], quiet[k]]));
+  if (open === "sound") for (const g_ of $("sheet").querySelectorAll(".dials")) wholes(g_);
+  $("solo").classList.toggle("blocks", !!document.querySelector(".waits") && quiet.includes(1) && (m !== NOO || open === "sound"));
   sheet.sync?.(); if ($("side").offsetParent) side();
 }
 /* put out by a hand; and that, or in the take but not playing now */
@@ -832,6 +841,7 @@ function lookAt(now) {
     k.ease({ tone, push, long, level: lane(l, L.LEVEL_NOW) / 100, attack: slow_(lane(l, L.ATTACK), 2000), hold: slow_(lane(l, L.HOLD), 2000), fade: slow_(lane(l, L.FADE), 6000), left: lane(l, L.LEFT) / 100, rate: lane(l, L.RATE) / 13, depth: lane(l, L.DEPTH) / 100, shape: clamp(lane(l, L.SHAPE), 0, 6), start: lane(l, L.START), lit: off(l) ? 0 : lane(l, L.LIT) }, now);
   });
 }
+const light = (l, out) => (shut(l) ? out : .12 + .88 * Math.sqrt(clamp(lane(l, L.IN))));   // how far in a sound is, as the engine turns it up (core.c: by the root), so what is half in is seen as much as it is heard
 function shape(l, cx, cy, rx, ry, dim, now, big) {
   const e = kit.engine[lane(l, L.HEARD)], v = calmly[l], lit = off(l) ? 0 : clamp(lane(l, L.LIT)), kin = lane(l, L.KIN), lean = lane(l, L.LEAN), h = struck[l];
   order_(e).forEach((q, k) => { const to = norm(e, q, lane(l, L.V + q)); if (Number.isFinite(to)) v[k] += .25 * (to - v[k]); });   // (what is no number would stay)
@@ -857,7 +867,7 @@ function drawBare(now) {
   const only = st[S.ALONE] - 1, across = only >= 0 ? 1 : W > H ? 3 : 2, down = only >= 0 ? 1 : 6 / across, w = W / across, h = H / down;
   for (let l = 0; l < 6; l++) {
     if (only >= 0 && l !== only) { thrown[l].length = 0; continue; }
-    const k = only >= 0 ? 0 : l, cx = w * (k % across + .5), cy = h * (Math.floor(k / across) + .5), size = Math.min(w, h) * (only >= 0 ? .43 : .46), color = tint(l), lit = off(l) ? 0 : lane(l, L.LIT), dim = shut(l) ? .1 : .12 + .88 * lane(l, L.IN), rings = thrown[l];
+    const k = only >= 0 ? 0 : l, cx = w * (k % across + .5), cy = h * (Math.floor(k / across) + .5), size = Math.min(w, h) * (only >= 0 ? .43 : .46), color = tint(l), lit = off(l) ? 0 : lane(l, L.LIT), dim = light(l, .1), rings = thrown[l];
     if (lit > hitBefore[l] + .12 && now - (rings.at(-1) ?? 0) > 90) rings.push(now);
     hitBefore[l] = lit;
     while (rings.length && now - rings[0] > 1500) rings.shift();
@@ -891,7 +901,7 @@ function drawGen(now) {
     return;
   }
   spots.cells.forEach((c, l) => {
-    const dim = shut(l) ? .15 : .12 + .88 * lane(l, L.IN);
+    const dim = light(l, .15);
     shape(l, c.x + c.w / 2, c.y + c.h * .47, c.w * .4, Math.min(c.w * .4, c.h * .28), dim, now);
     marks(l, c.x + 10 * U, c.y + c.h - 46 * U, c.w - 20 * U, 7 * U, tint(l), dim);
     volume(l, c, 32 * U, c.h - 42 * U, true);
@@ -1113,7 +1123,7 @@ const wasm = fetch(`app.wasm?b=${BUILD}`).then((r) => { if (!r.ok) throw new Err
 wasm.then((mod) => {
   if (kept.store) offer("Pick up where you left off", true);
   own = boot(mod, bytes(kept.store)); own.ex.ph_fresh(); own.ex.web_render(128); learn();
-  const { ex, text } = own, look = () => { st = new Float32Array(ex.memory.buffer, ex.ph_state(), ex.ph_state_n()).slice(); names = [0, 1, 2, 3].map((k) => text(15, k)); says = kit.lanes.map((_, l) => [text(19, l, 0), text(19, l, 1)]); fields = Array.from({ length: kit.fields }, (_, k) => [12, 13, 14].map((q) => text(q, k))); };
+  const { ex, text } = own, look = () => { st = new Float32Array(ex.memory.buffer, ex.ph_state(), ex.ph_state_n()).slice(); names = [0, 1, 2, 3].map((k) => text(15, k)); says = kit.lanes.map((_, l) => [text(19, l, 0), text(19, l, 1)]); fields = Array.from({ length: kit.fields }, (_, k) => [12, 13, 14].map((q) => text(q, k))); quiet = Array.from({ length: ex.pg_quiet(-1) }, (_, p) => ex.pg_quiet(p)); };
   look(); build(); write(); measure();
   (function early() { if (playing) return; for (let k = 0; k < 6; k++) ex.web_render(128); look(); write(); requestAnimationFrame(early); })();
 }).catch((e) => { console.error(e); $("start").querySelector("span").textContent = "It didn't load. Check the connection and open it again."; });
@@ -1156,7 +1166,7 @@ async function begins() {
         if ("set" in d) keepLoops(d);
         L_.took(d); if (!d.st) return;
         if (st && fingers.size) for (let l = 0; l < 6; l++) if (st[S.MUTE] >> l & 1 && !(d.st[S.MUTE] >> l & 1) && st[S.PICKED] === l && !st[S.ALONE] && [NOO, PER].includes(mode())) say(`${soft(kit.lanes[l])} is back on. Undo: off again`, 2000);
-        st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.grid) drawn_ = d.grid; if (d.board) says = d.board; if (d.now) nowSays = d.now;
+        st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.grid) drawn_ = d.grid; if (d.board) says = d.board; if (d.now) nowSays = d.now; if (d.quiet) quiet = d.quiet;
         if (d.why) answer(d.why);
         loose();
         if (d.stands) asItIs = d.stands;
