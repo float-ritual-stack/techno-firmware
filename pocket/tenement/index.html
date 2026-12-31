@@ -248,13 +248,16 @@ const sandy = () => { const c = parseInt(kit.sceneHues[kit.station].slice(1), 16
 /* ---- what is asked goes to the worklet; it saves by itself a little later */
 let keepTimer = 0;
 const send = (...m) => node?.port.postMessage(m), call = (...m) => send(m);
-const act = (...m) => { if (!playing) return; call(...m); clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
+const act = (...m) => { if (!playing) return; order.threw = null; call(...m); clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
 const order = (what, a = 0, b = 0) => {
   if (![DO.EVENT, DO.PICK, DO.ALONE, DO.MUTE, DO.OUT, DO.ALL, DO.STOP, DO.TRIM].includes(what)) byLoops = false;
-  if ([DO.FIELD, DO.STEP, DO.THROW, DO.PITCH, DO.HIT, DO.SLIDE, DO.ROW].includes(what)) into();
+  const again = what === DO.THROW && a && `${st[S.PICKED]}/${a}/${L_.rec}/${inLed(st[S.PICKED])}`;
+  if (again && again === order.threw) byLoops = L_.rec || inLed(st[S.PICKED]);   // (thrown again, it is the same seed: one step back has it, in a loop too)
+  else if ([DO.FIELD, DO.STEP, DO.THROW, DO.PITCH, DO.HIT, DO.SLIDE, DO.ROW].includes(what)) into();
   else if (what === DO.MUTE && !st[S.ALONE] && lane(a, L.AWAY) && lane(a, L.LOOPS)) into(a);   // (a loop has it out, and the hand wins: that rest goes from the catch)
   else if (what === DO.DIAL && a >= 22 && a < 28) { const now = performance.now(); if (now - (into.at ?? -1e9) < 700 && into.dial === a) { if (inLed(a - 22)) byLoops = true; } else if (inLed(a - 22)) into(a - 22); into.at = now; into.dial = a; }   // (one drag, one step back)
   act("ph_do", what, a, b);
+  if (again) order.threw = again;
 };
 /* a catch that plays has the whole of a sound, so what a hand does to it is done to the catch: a step UNDO can take back */
 const inLed = (l) => l < 6 && !!((L_?.led ?? 0) >> l & 1);
@@ -512,7 +515,14 @@ $("title").onclick = (e) => { if (!e.detail) openSheet("scenes"); };
 const flip = (by, kind = 0) => { if (section === TRAIN) { if (kind) tapped(st[S.PICKED]); else { const { v, hi } = fieldOf(NAME); order(DO.FIELD, NAME, (v + by + hi + 1) % (hi + 1)); } return; } into(); act("ph_wheel", section, kind, by); };
 $("prev").onclick = () => flip(-1); $("next").onclick = () => flip(1);
 $("kind").onclick = () => flip(1, 1);
-$("throw").onclick = () => { order(DO.THROW); say("Another of its kind, bent a little. Undo brings it back"); };
+/* what the open tab has is thrown: a voice for another of its kind, a pattern, an envelope or an LFO for another take of what was there. What it did is said when it is done */
+$("throw").onclick = () => { const part = section < TRAIN ? section : 0; order(DO.THROW, part); if (!part) say("Another of its kind, bent a little. Undo brings it back"); };
+function threw([part, , ...did], of) {
+  const n = (k, one, more) => did[k] ? [`${did[k]} ${did[k] > 1 ? more : one}`] : [];
+  const what = part === 3 ? [...n(0, "ghost hit", "ghost hits"), ...n(1, "gap", "gaps"), ...n(2, "hit moved", "hits moved"), ...n(4, "new note", "new notes"), ...n(5, "slide", "slides"), ...n(3, "hit level", "hit levels")].slice(0, 3).join(", ")
+    : did[0] ? `${part === 1 ? "Envelope" : "LFO"} on: ${of[0].toLowerCase()} ${soft(of[2])}` : `${soft(of[0])} ${soft(of[2])}, was ${soft(of[1])}`;
+  say(`${what}. Undo: as it was`, 2600);
+}
 $("mine").onclick = () => { act("ph_mine", section > 2 ? 4 : section); say(section > 2 ? "Kept, with the take" : "Kept. It's among its presets now, as yours", 2200); };
 hand($("name"), { up: (f, lost) => { const d = f.x - f.x0; if (!lost && Math.abs(d) > 24) flip(d < 0 ? 1 : -1); } });
 /* the figure's dot: across and up, two values that are among the dials under it. It goes where the finger is */
@@ -1005,7 +1015,7 @@ function draw(now) {
 /* ---- undo, and a clean slate with the way back: what was is kept beside it, a reload long too */
 let since = null, moving = null;
 const b64 = (a) => { let s = ""; for (const x of a) s += String.fromCharCode(x); return btoa(s); }, bytes = (s) => (s ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) : null);
-$("undo").onclick = () => { if (!playing) return; if (justCaught()) { L_.undo(); return; } if (goesOn() && more()) { order(DO.BACK, 1); say("As it was before this, and it stays. Again: further", 2200); return; } if (!goesOn() && byLoops && L_.steps) { L_.undo(); return; } if (since === st[S.WAS_N] && !st[S.HAD] && (justOpened || kept.before)) { if (justOpened) swap(); else back(); return; } if (goesOn()) { say(goneBack() ? "That is as far back as it goes" : "Nothing to go back to yet"); return; } if (!st[S.HAD]) { if (L_.steps) L_.undo(); else say("Nothing to undo"); return; } order(DO.UNDO); say("As it was before you started on it. Again: put it back"); };
+$("undo").onclick = () => { if (!playing) return; order.threw = null; if (justCaught()) { L_.undo(); return; } if (goesOn() && more()) { order(DO.BACK, 1); say("As it was before this, and it stays. Again: further", 2200); return; } if (!goesOn() && byLoops && L_.steps) { L_.undo(); return; } if (since === st[S.WAS_N] && !st[S.HAD] && (justOpened || kept.before)) { if (justOpened) swap(); else back(); return; } if (goesOn()) { say(goneBack() ? "That is as far back as it goes" : "Nothing to go back to yet"); return; } if (!st[S.HAD]) { if (L_.steps) L_.undo(); else say("Nothing to undo"); return; } order(DO.UNDO); say("As it was before you started on it. Again: put it back"); };
 function over(store, words, stash, fresh = false, set) { if (moving) return; gone(); openSheet(null); clearTimeout(keepTimer); moving = { store, words, stash, ...set }; justOpened = false; L_.view(false); call("over", bytes(store), true, DO.STOP, fresh, set ? !!set.wait : fresh || !!kept.wait, set?.sets, set?.guest, set?.trim); }
 function arrived(was, mine, trims) {
   const m = moving; moving = null; if (!m) return;
@@ -1136,6 +1146,7 @@ async function begins() {
       woke.then(() => { awoke = true; if (heard) res(); }, no);
       node.port.onmessage = ({ data: d }) => {
         told = performance.now(); log.add(d);
+        if (d.threw) { threw(d.threw, d.of); return; }
         if (d.over) { arrived(d.before, d.mine, d.trims); return; }
         if ("set" in d) keepLoops(d);
         L_.took(d); if (!d.st) return;

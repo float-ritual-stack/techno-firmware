@@ -194,12 +194,7 @@ static uint32_t steps_of(const tn_sound *s)
     return bits;
 }
 
-/* what of a line its voice can do: 1 a pitch, 2 a slide. Noise has neither, and what is struck rings as it was struck */
-static int line_can(int cut)
-{
-    const int v = cut < 0 ? KV_HISS : K_CUT[cut].voice;
-    return v == KV_GRAIN || v == KV_HISS || v == KV_WALL || v == KV_RUMBLE ? 0 : v == KV_METAL ? 1 : 3;
-}
+PH_EXPORT const int16_t *ph_threw(void) { return core.threw; }   /* what the last throw of a pattern, an envelope or an LFO did (core.h) */
 /* what its preset has on the steps, before a hand is on them: which play, and what is drawn on them. The page's marks, its line and its square all go by this and by nothing else */
 static uint32_t preset_has(const tn_sound *s, k_line *drawn)
 {
@@ -223,7 +218,7 @@ PH_EXPORT const int16_t *ph_steps(void)
     k_line had;
     const uint32_t own = preset_has(s, &had);
     int i;
-    o[0] = (int16_t)line_can(s->cut);
+    o[0] = (int16_t)tn_line_can(s->cut);
     o[1] = s->line.pitch_n; o[2] = s->line.hit_n;
     o[3] = (int16_t)(((core.b.step ? core.b.step - 1u : 0u) + core.b.ahead) & 0x7FFFu);
     o[4] = had.pitch_n; o[5] = had.hit_n;

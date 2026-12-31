@@ -39,7 +39,7 @@ class Pocket extends AudioWorkletProcessor {
         if (f === "keep") this.keep = true;
         else if (this.loops(f, a)) { /* (the looper's) */ }
         else if (f === "over") { ex.ph_do(a[2], 0, 1); this.turn = { in: 45, store: a[0], keep: a[1], fresh: a[3], wait: a[4], sets: a[5], guest: a[6], trim: a[7] }; }
-        else { ex[f](...a); if (f === "ph_mine") this.words = ""; }   // (it has a name now, though none of its values moved)
+        else { ex[f](...a); if (f === "ph_mine") this.words = ""; if (f === "ph_do" && a[0] === 22 && a[1]) this.threw(); }   // (it has a name now, though none of its values moved)
       }
     };
   }
@@ -107,6 +107,10 @@ class Pocket extends AudioWorkletProcessor {
       m.holes = Array.from({ length: 16 }, (_, b) => holes[0][1 + (b >> 1)] >>> (b & 1 ? 16 : 0) & 0xffff);   // the 16ths left out, bit by bit, a number a bar
     }
     if (this.saveIn && !--this.saveIn) { m.set = this.any() ? this.take() : null; m.scene = this.scene; m.wait = lp[11]; }
+  }
+  threw() {                                                 // what a throw did, for the page's quiet line: numbers, and of an envelope or an LFO the dial that went furthest, as it was and as it is
+    const d = Array.from(new Int16Array(this.ex.memory.buffer, this.ex.ph_threw(), 8));
+    this.port.postMessage({ threw: d, of: d[0] < 3 ? [this.text(12, d[3], 0), this.text(25, d[3], d[4]), this.text(25, d[3], d[5])] : null });
   }
   text(...a) {
     const p = this.ex.ph_text(...a), b = new Uint8Array(this.ex.memory.buffer);
