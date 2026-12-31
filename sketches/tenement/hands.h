@@ -244,7 +244,8 @@ static int hd_new(sk_core *c, int loop, int lane, int f)
     for (i = 0; i < HD_LAYERS; i++)
         if (!h->s.layer[i].on) {
             hd_layer *y = &h->s.layer[i];
-            y->on = 1; y->loop = (uint8_t)loop; y->lane = (uint8_t)lane; y->f = (uint8_t)f;
+            y->on = h->old ? 1 : 2; y->loop = (uint8_t)loop;   /* (1: recorded the old way, its dials turn others on: HS_OLD) */
+            y->lane = (uint8_t)lane; y->f = (uint8_t)f;
             y->voice = (uint8_t)(lane < HD_BIG ? voice_of(tn_heard(c, lane)) : 0);
             y->lock = y->smooth = y->rest = 0;
             y->amount = 100; y->shift = 0;
@@ -425,7 +426,7 @@ static void hd_stepped(sk_core *c)       /* a step back, or on: what was tuned i
 #endif
     for (l = 0; l < HD_OUTS; l++)
         if (!h->out[l].used && h->out[l].had != 0.0f && hd_stands_at(c, h->out[l].lane, h->out[l].f) == h->out[l].of) {
-            h->out[l].used = h->out[l].on = 1;
+            h->out[l].on = 1; h->out[l].used = h->old ? 3 : 1;
             h->out[l].to = h->out[l].had;
             h->out[l].now = h->out[l].had = 0.0f;
         }
@@ -1235,6 +1236,7 @@ void hd_set_to(sk_core *c, int what, int v)
     case HS_OFTEN: o->often = (uint8_t)lim(v, 0, 16); break;
     case HS_REST: o->rest = v != 0; h->glide = 1.0f; break;
     case HS_PIN: h->pin = v != 0; break;
+    case HS_OLD: h->old = v != 0; break;
     default: break;
     }
 }
@@ -1324,7 +1326,7 @@ static int hd_layer_to(sk_core *c, int i, int to)   /* a layer again, in another
     int b, j, k = hd_new(c, to, y->lane, y->f);
     if (k < 0) return -1;
     z = &h->s.layer[k];
-    z->voice = y->voice; z->lock = y->lock; z->smooth = y->smooth; z->rest = y->rest; z->amount = y->amount; z->shift = y->shift;
+    z->on = y->on; z->voice = y->voice; z->lock = y->lock; z->smooth = y->smooth; z->rest = y->rest; z->amount = y->amount; z->shift = y->shift;
     for (b = 0; b < HD_BARS; b++)
         if (y->page[b] && (j = hd_page(h))) { z->page[b] = (uint16_t)j; tn_copy(h->s.pt[j - 1], h->s.pt[y->page[b] - 1], HD_PT); }
     for (b = 0; b < HD_TAPS; b++)
@@ -1580,7 +1582,7 @@ float hd_line_at(const sk_core *c, int layer, int i)   /* a layer as it is writt
 }
 
 /* ------------------------------------------------------------ as it plays --- */
-static void hd_aim(hd_state *h, int lane, int f, float to, int rank)   /* what a loop, one that came ONCE or a hand has a dial do (HW_, who.h). Loops add up; the others take it over */
+static void hd_aim(hd_state *h, int lane, int f, float to, int rank, int old)   /* what a loop, one that came ONCE or a hand has a dial do (HW_, who.h). Loops add up; the others take it over. old: it turns on what it waits for */
 {
     int i, at = -1;
     for (i = 0; i < HD_OUTS; i++) {
@@ -1589,7 +1591,7 @@ static void hd_aim(hd_state *h, int lane, int f, float to, int rank)   /* what a
     }
     if (at < 0) return;
     if (!h->out[at].used) h->out[at].now = h->out[at].had = 0.0f;
-    h->out[at].used = 1;
+    h->out[at].used |= old ? 3 : 1;
     if (rank < h->out[at].on) return;
     h->out[at].to = rank == h->out[at].on && rank < HW_HAND ? p_clamp(h->out[at].to + to, -1.0f, 1.0f) : to;
     h->out[at].on = (uint8_t)rank;
@@ -1614,7 +1616,7 @@ static const tn_sound *hd_sound(const sk_core *c, int l, const tn_sound *s, tn_s
         tn_ends(s, f, &lo, &hi);
         x = hd_value(hd_place((float)tn_field(s, f), (float)lo, (float)hi) + h->out[i].now, (float)lo, (float)hi);
         v = lim((int)(x + (x < 0.0f ? -0.5f : 0.5f)), lo, hi);
-        if (h->out[i].on && !(TN_LED(c) >> l & 1 && h->out[i].on < 3)) wake(own, f, v);   /* (a caught loop is what was heard, dials that wait for others and all) */
+        if (h->out[i].used & 2 && h->out[i].on && !(TN_LED(c) >> l & 1 && h->out[i].on < 3)) wake(own, f, v);   /* (a caught loop is what was heard, dials that wait for others and all) */
         if (f == F_TO) { v = to_prop(voice_of(s), v); v = v < 0 ? TO_LEVEL : to_of(voice_of(s), v); }
         if (f == F_NAME) v += k_phrase_first(KL_N);
         *field(own, f) = (int16_t)v;
@@ -1704,7 +1706,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
         for (i = 0; i < HD_OUTS; i++) h->out[i].had = 0.0f;
     }
     h->stood = (uint8_t)still;
-    for (i = 0; i < HD_OUTS && !still; i++) h->out[i].on = 0, h->out[i].to = 0.0f;
+    for (i = 0; i < HD_OUTS && !still; i++) h->out[i].on = 0, h->out[i].used &= 1, h->out[i].to = 0.0f;
     h->idle += (float)TN_CTL / P_SR;
     for (i = 0; i < HD_HANDS; i++)
         if (h->hand[i].on && h->hand[i].knob && (h->hand[i].still += (float)TN_CTL / P_SR) > 0.35f) hd_let(c, i);
@@ -1718,7 +1720,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
         if (h->play[l].off > 0.0f) h->is[i] *= 1.0f - h->play[l].off;
         f = hd_field(c, y);
         h->asleep[i] = f < 0;
-        if (f >= 0 && on[l] && !y->rest && h->play[l].off < 1.0f && !still) hd_aim(h, y->lane, f, h->is[i], h->s.loop[l].kind == HL_ONCE ? HW_ONCE : HW_LOOP);
+        if (f >= 0 && on[l] && !y->rest && h->play[l].off < 1.0f && !still) hd_aim(h, y->lane, f, h->is[i], h->s.loop[l].kind == HL_ONCE ? HW_ONCE : HW_LOOP, y->on == 1);
     }
     if (!still) small_look(c, step, in, by);
     h->pass = 0;
@@ -1731,7 +1733,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
         hd_ends(c, lane, f, &lo, &hi, &base);
         x = hd_place(h->hand[i].v, lo, hi) - hd_place(base, lo, hi);
         if (h->erase) x = 0.0f, h->hand[i].wiped = 1;
-        hd_aim(h, lane, f, x, HW_HAND);
+        hd_aim(h, lane, f, x, HW_HAND, h->old);
         if (!(h->rec || h->erase) || h->due || h->hand[i].gi == gi) continue;
         w = x;                           /* what is written is what the other loops don't do already */
         for (j = 0; j < HD_LAYERS && !h->erase && h->s.loop[cur].kind != HL_ONCE; j++) {
@@ -1868,7 +1870,7 @@ static void hd_stamp(sk_core *c, int l, int f, float v)
     hd_adopt(c, l);
     hd_ends(c, l, f, &lo, &hi, &at);
     x = hd_place(v, lo, hi) - hd_place(at, lo, hi);
-    if (tn_stands_still(c)) hd_aim(h, l, f, x, HW_HAND);
+    if (tn_stands_still(c)) hd_aim(h, l, f, x, HW_HAND, h->old);
     for (i = 0; i < HD_LAYERS && h->s.loop[cur].kind != HL_ONCE; i++) {   /* (less what the other loops do already) */
         const hd_layer *o = &h->s.layer[i];
         if (o->on && o->lane == l && o->loop != cur && hd_sounds(c, o->loop) && !o->rest && h->s.loop[o->loop].kind != HL_ONCE && hd_field(c, o) == f) x -= h->is[i];
@@ -1940,7 +1942,7 @@ int hd_back(sk_core *c, int all)         /* what was put in hands.s is what is s
     for (i = 0; i < HD_LAYERS; i++) {
         hd_layer *y = &h->s.layer[i];
         if (!y->on) continue;
-        y->on = 1;
+        y->on = y->on == 2 ? 2 : 1;
         if (y->loop >= HD_LOOPS || y->lane > HD_KEY || y->voice >= KV_N || y->f >= (y->lane == HD_KEY ? HG_MANY : y->lane == HD_BIG ? 4 : F_N)) y->on = 0;
         for (b = 0; b < HD_BARS; b++) {
             const int g = y->page[b];

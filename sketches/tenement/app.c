@@ -457,7 +457,7 @@ static int dial(int id) { return id >= D_FIELD ? tn_field(mine(), id - D_FIELD) 
 static void ends(int id, int *lo, int *hi)
 {
     if (id >= D_FIELD) {
-        tn_ends(mine(), id - D_FIELD, lo, hi);
+        tn_ends_of(&core, core.picked, mine(), id - D_FIELD, lo, hi);
         return;
     }
     *lo = SK_PAR[id].lo;
@@ -512,6 +512,15 @@ static char *put_from(char *b, int v)
 }
 static const char *label(int id) { return id <= P_BIG4 ? big(id)->name : id == P_LEAN && small_far() ? "HOW FAR" : id == P_REACT ? TN_REACT[core.hand.name / TN_TAKES].name : id < D_FIELD ? LABEL[id] : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->label : FLABEL[id - D_FIELD - K_PROPS]; }
 static const char *says(int id) { return id <= P_BIG4 ? big(id)->say : id == P_REACT ? TN_REACT[core.hand.name / TN_TAKES].say : id == P_LINGER && ui.page == PG_HAB2 ? "HOW LONG IT STAYS HERE, AND OVER THERE" : id == P_LEAN && !small_far() ? "HOW FAR A SOUND LEANS TOWARD ITS RELATIVES" : id == P_ROAM ? "SEL + KEYS 13-16: SCENE OTHERS YOURS ITS OWN" : id == D_FIELD + F_HABIT ? TN_HABIT[within(mine()->habit, 0, TN_HABITS - 1)].say : id < D_FIELD ? SK_PAR[id].say : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->say : FSAY[id - D_FIELD - K_PROPS]; }
+
+static const char *needs(int id)         /* a dial of the sound in hand that does nothing as things are: which other one it needs, or 0 */
+{
+    static char t[32];
+    const tn_wait *w = id >= D_FIELD && id < D_FIELD + F_N ? tn_waits(mine(), id - D_FIELD) : 0;
+    if (!w) return 0;
+    put_s(put_s(t, w->less ? "NEEDS LESS " : "NEEDS MORE "), label(D_FIELD + w->on));
+    return t;
+}
 
 static char *put_unit(char *b, int v, int dec, const char *unit)
 {
@@ -1738,6 +1747,8 @@ static void draw_line(void)              /* under the picture: what is being tur
             s = station() ? "IT HAS LEFT.  ITS KEY CALLS IT BACK" : id >= D_FIELD ? "IT IS OFF.  TURN ON, AND IT COMES BACK" : "NOT HEARD: IT IS OFF (BLACK KEYS)";
         else if (id >= D_FIELD && id < D_FIELD + F_LEVEL && !mine()->level)
             s = "NOT HEARD: ITS LEVEL IS AT NOTHING";
+        else if (needs(id))
+            s = needs(id);
         else if (ui.edge)
             s = "THAT IS AS FAR AS IT GOES";
         else if (hand_on(id) >= 0)
@@ -2137,27 +2148,25 @@ static void draw_env(void)               /* a hit, over time: the width is as lo
     const k_shape *w = &core.b.lane[core.picked].env;
     char t[24];
     float all, a = (float)e->attack, h = (float)e->hold, f = (float)e->fade, fl = 0.01f * (float)e->floor;
-    int32_t x, px = 6, py = 106 - (int32_t)(66.0f * fl), y;   /* (it starts from what the last hit left) */
+    int32_t x, px = 6, py = a > 0.0f ? 106 : 40, y;   /* up over ATTACK, HOLD, down over DECAY to SUSTAIN, there it stays */
+    const int flat = !e->attack && e->floor >= 100;
     cv_begin(240, H_PIC, GROUND);
     draw_which();
     cv_rect(2, 17, 236, 94, FAINT);
     all = a + h + f * 1.15f;
     all = all < 60.0f ? 60.0f : all;
-    if (e->floor >= 100)
-        cv_rect(6, 40, 228, 2, hue(M_NOO, 55));
-    else
-        for (x = 0; x < 228; x += 3) {
-            float at = all * (float)x / 228.0f, v = at < a ? fl + (1.0f - fl) * at / a : at < a + h ? 1.0f : fl + (1.0f - fl) * p_exp2(-10.0f * (at - a - h) / (f > 1.0f ? f : 1.0f));
-            y = 106 - (int32_t)(66.0f * v);
-            cv_rect(6 + x, y, 3, 107 - y, hue(M_NOO, 24));
-            line(px, py, 6 + x, y, 2, hue(M_NOO, 100));
-            px = 6 + x;
-            py = y;
-        }
+    for (x = 0; x < 228; x += 3) {
+        float at = all * (float)x / 228.0f, v = at < a ? at / a : at < a + h ? 1.0f : fl + (1.0f - fl) * p_exp2(-10.0f * (at - a - h) / (f > 1.0f ? f : 1.0f));
+        y = 106 - (int32_t)(66.0f * v);
+        cv_rect(6 + x, y, 3, 107 - y, hue(M_NOO, 24));
+        line(px, py, 6 + x, y, 2, hue(M_NOO, 100));
+        px = 6 + x;
+        py = y;
+    }
     y = 106 - (int32_t)(66.0f * p_clamp(w->now, 0.0f, 1.0f));   /* where it is, now */
-    cv_rect(2, y, 236, 1, e->floor >= 100 ? RIM : PALE);
+    cv_rect(2, y, 236, 1, flat ? RIM : PALE);
     cv_text(X0, 19, &FONT_B, preset_name(t, PG_ENV), PALE);
-    if (e->floor < 100) {
+    if (!flat) {
         char u[16];
         put_unit(u, (int)all, 0, "MS");
         cv_text(232 - text_w(&FONT_T, u), 21, &FONT_T, u, SAND);

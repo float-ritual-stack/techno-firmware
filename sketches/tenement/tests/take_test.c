@@ -462,9 +462,87 @@ static void their_dials(void)
     check(swift < 16 * 4, "how many is answered at once all the same");
 }
 
+/* lf1m, 2026-12-31: "i touch attack, and put it back to 0 --- to me, the settings in both the screenshots are the same - so that curve should look the same" */
+static float rise(int floor, int attack, int old)   /* the least that is left of any 40 ms of the kick with this attack, against none */
+{
+    static float e[2][256];
+    float least = 9.0f;
+    uint32_t n;
+    int k, i;
+    for (k = 0; k < 2; k++) {
+        open_take(0, M_NOO); hd_set_to(&c, HS_OLD, old);
+        tn_do(&c, O_PICK, KL_FLOOR, 0); tn_do(&c, O_ENV, 0, 0); tn_do(&c, O_ALONE, KL_FLOOR, 1);
+        c.hand.s[KL_FLOOR].env.floor = (int16_t)floor; c.hand.s[KL_FLOOR].env.attack = (int16_t)(k ? attack : 0);
+        bars(8.0f);
+        for (i = 0; i < 200; i++) { e[k][i] = 0.0f; for (int j = 0; j < 14; j++) { sk_render(&c, out, TN_CTL); for (n = 0; n < 2u * TN_CTL; n++) e[k][i] += out[n] * out[n]; } }
+    }
+    for (i = 0; i < 200; i++) if (e[0][i] > 10.0f) least = fminf(least, e[1][i] / e[0][i]);
+    return least;
+}
+static int first_off(const void *a, const void *b, size_t n) { size_t i = 0; while (i < n && ((const char *)a)[i] == ((const char *)b)[i]) i++; return (int)i; }
+static void put_back(void)
+{
+    static tn_take was;
+    static float band[2][KL_N][K_PROPS + 5];
+    int t, l, f, i, n, one = 1, back = 1, plays = 1, loop = 1, tried = 0, waits = 1, l_ = 0, f_ = 0;
+    for (t = 0; t < TAKES; t += 5) {
+        for (n = 0; n < 2; n++) {        /* a turn there and back, and one that never was */
+            open_take(t, M_NOO); was = c.hand;
+            for (l = 0; l < KL_N; l++) {
+                tn_do(&c, O_PICK, l, 0);
+                if (l & 1) { tn_do(&c, O_ENV, 0, 0); tn_do(&c, O_LFO, 0, 0); }   /* (AS MADE and OFF: the ones that used to wake) */
+                was = c.hand;
+                for (f = 0; f < F_N && n; f++) {
+                    int lo, hi, v = tn_field(&c.hand.s[l], f), off;
+                    if (f == F_NAME || f == F_STUCK) continue;   /* (a train's: another name is another pattern) */
+                    tn_ends(&c.hand.s[l], f, &lo, &hi);
+                    if (v < lo || v > hi || lo == hi) continue;
+                    tn_do(&c, O_FIELD, f, v > (lo + hi) / 2 ? lo : hi); bars(0.0625f);
+                    off = fields_off(&was, &c.hand, &l_, &f_);
+                    if (off > 1 || (off && (l_ != l || f_ != f))) { if (one) printf("     take %d, sound %d, dial %d moved %d, dial %d too\n", t, l, f, l_, f_); one = 0; }
+                    tn_do(&c, O_FIELD, f, v); tried++;
+                    if (f == F_TO && tn_field(&was.s[l], f) == tn_field(&c.hand.s[l], f)) c.hand.s[l].lfo.to = was.s[l].lfo.to;   /* (METAL keeps "its tone" and "its note" apart, and they are one dial) */
+                    if (!same(was.s, c.hand.s, sizeof was.s)) { if (back) printf("     take %d, sound %d, dial %d is not back (byte %d)\n", t, l, f, first_off(&was, &c.hand, sizeof was)); back = 0; c.hand = was; }   /* (one that waited has come in: that is not a dial) */
+                }
+            }
+            while (c.b.step < 16u * 80u) bars(0.0625f);
+            for (l = 0; l < KL_N; l++) {
+                const k_shape *e = &c.b.lane[l].env;
+                for (i = 0; i < K_PROPS; i++) band[n][l][i] = c.hand.s[l].lfo.depth ? 0.0f : c.b.lane[l].v[i];
+                band[n][l][K_PROPS] = e->attack; band[n][l][K_PROPS + 1] = e->hold; band[n][l][K_PROPS + 2] = e->fade; band[n][l][K_PROPS + 3] = e->floor; band[n][l][K_PROPS + 4] = e->dip;
+            }
+        }
+        for (l = 0; l < KL_N; l++) for (i = 0; i < K_PROPS + 5; i++) if (fabsf(band[0][l][i] - band[1][l][i]) > 0.5f + 0.01f * fabsf(band[0][l][i])) { if (plays) printf("     take %d, sound %d, %d plays %.2f, was %.2f\n", t, l, i, (double)band[1][l][i], (double)band[0][l][i]); plays = 0; }
+    }
+    check(one && tried > 500, "a hand on a dial, whichever it is: that one moves, and no other");
+    check(back, "put back where it was, the sound is as it was, to the byte");
+    check(plays, "and so is what the band gets");
+    for (l = 0; l < KL_N; l++) {         /* the same with a loop, and with a finger that goes over what plays */
+        tn_sound s;
+        open_take(4, M_NOO); tn_do(&c, O_PICK, l, 0); tn_do(&c, O_ENV, 0, 0); tn_do(&c, O_LFO, 0, 0); bars(0.5f);
+        a_loop(l, F_ATTACK);
+        for (i = 0; i < 64; i++) { bars(0.0625f); hd_heard(&c, l, &s); loop &= s.env.hold == 0 && s.env.fade == 20 && s.env.floor == 100; }
+    }
+    check(loop, "a loop with ATTACK in it moves ATTACK");
+    { const float a = rise(100, 120, 0), b = rise(60, 120, 0), z = rise(100, 120, 1); printf("     what is left of the kick's front: %.3f at SUSTAIN 100, %.3f at 60; as it was before: %.3f\n", (double)a, (double)b, (double)z);
+      check(a < 0.1f && b < 0.3f, "ATTACK is heard at any SUSTAIN");
+      check(z > 0.99f, "and the old way it was not"); }
+    open_take(4, M_NOO); hd_set_to(&c, HS_OLD, 1); tn_do(&c, O_PICK, KL_LOW, 0); tn_do(&c, O_ENV, 0, 0); tn_do(&c, O_FIELD, F_ATTACK, 100);
+    check(c.hand.s[KL_LOW].env.floor == 0 && c.hand.s[KL_LOW].env.fade == 300, "a session from before is played as it was");
+    for (n = 0; n < 2; n++) {            /* and so is a loop from before, on a page of today */
+        tn_sound s; int woke = 0;
+        static hd_set k;
+        open_take(4, M_NOO); hd_set_to(&c, HS_OLD, !n); tn_do(&c, O_PICK, KL_VOICE, 0); tn_do(&c, O_ENV, 0, 0); a_loop(KL_VOICE, F_ATTACK);
+        k = *hd_kept(&c); hd_set_to(&c, HS_OLD, 0); c.hands.s = k; hd_back(&c, 1);
+        for (i = 0; i < 32; i++) { bars(0.0625f); hd_heard(&c, KL_VOICE, &s); woke += s.env.floor < 100; }
+        waits &= n ? !woke : woke > 16;
+    }
+    check(waits, "a loop recorded then goes on as it was; one of today moves its own dial");
+}
+
 int main(int argc, char **argv)
 {
-    static void (*const PART[])(void) = { nothing_on, metal, loops_off, nudges, modes, one_dial, undo, hands, jobs_do, dust, small, their_dials };
+    static void (*const PART[])(void) = { nothing_on, metal, loops_off, nudges, modes, one_dial, undo, hands, jobs_do, dust, small, their_dials, put_back };
     int i, only = argc > 1 ? atoi(argv[1]) : -1;
     for (i = 0; i < (int)(sizeof PART / sizeof PART[0]); i++)
         if (only < 0 || only == i) PART[i]();
