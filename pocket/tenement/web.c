@@ -193,6 +193,32 @@ static uint32_t steps_of(const tn_sound *s)
     return bits;
 }
 
+/* what of a line its voice can do: 1 a pitch, 2 a slide. Noise has neither, and what is struck rings as it was struck */
+static int line_can(int cut)
+{
+    const int v = cut < 0 ? KV_HISS : K_CUT[cut].voice;
+    return v == KV_GRAIN || v == KV_HISS || v == KV_WALL || v == KV_RUMBLE ? 0 : v == KV_METAL ? 1 : 3;
+}
+/* what the steps of the sound in hand hold, for its rows. 4 numbers of all of them: it has a pitch to draw 1, and can slide 2; how long the pitch row is and the hit row, 0 the
+ * pattern's; which 16th since the start it is. Then 4 of each step: how hard it is written, as it would be drawn (0: a rest), how hard and how high it is drawn, and whether it is slid into */
+PH_EXPORT const int16_t *ph_steps(void)
+{
+    static int16_t o[4 + 4 * 32];
+    const tn_sound *s = mine();
+    const k_phrase *q = &K_PHRASE[s->phrase];
+    const uint32_t bits = steps_of(s);
+    int i;
+    o[0] = (int16_t)line_can(s->cut);
+    o[1] = s->line.pitch_n; o[2] = s->line.hit_n;
+    o[3] = (int16_t)(((core.b.step ? core.b.step - 1u : 0u) + core.b.ahead) & 0x7FFFu);
+    for (i = 0; i < 32; i++) {
+        int16_t *p = o + 4 + 4 * i;
+        p[0] = (int16_t)(!(bits >> i & 1u) ? 0 : i < k_length(q) && k_is_hit(q->grid[i]) ? k_hit_of(q->grid[i]) : k_hit_of('x'));
+        p[1] = s->line.hit[i]; p[2] = s->line.pitch[i]; p[3] = (int16_t)(s->line.slide >> i & 1u);
+    }
+    return o;
+}
+
 /* and how it is read: how many of them come round, and which one plays now (-1: none). LENGTH, START and what loops do to them are in it, a name goes
  * a letter at a time, and one that is announced has none till it is said again */
 static int read_of(const tn_sound *s, float *here)

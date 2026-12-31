@@ -93,7 +93,15 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #flip > button { height: calc(48 * var(--u)); display: grid; place-items: center; } #flip svg { width: calc(12 * var(--u)); height: calc(18 * var(--u)); fill: none; stroke: var(--ac); stroke-width: 2; }
 #name { min-width: 0; text-align: center; touch-action: none; } #name .big { font-size: calc(23 * var(--u)); white-space: nowrap; padding: calc(3 * var(--u)) 0; }
 #under { display: flex; justify-content: space-between; margin: calc(-3 * var(--u)) calc(16 * var(--u)) 0; } #under button { min-height: calc(32 * var(--u)); font-size: calc(11 * var(--u)); color: var(--sand); } #under button::first-letter { color: var(--ac); }
-#panel { --dh: 33; height: calc(150 * var(--u)); }
+#panel { --dh: 33; height: calc(150 * var(--u)); } #panel.four { height: calc(178 * var(--u)); } #noo:has(#panel.four) #figure { min-height: calc(28 * var(--u)); }
+/* what a pattern's steps are drawn with, one at a time and all in the same sixteen columns: which play, how hard, how high, which slide */
+#drawn { display: flex; gap: calc(22 * var(--u)); padding: 0 calc(16 * var(--u)); } #drawn button { position: relative; height: calc(28 * var(--u)); min-width: calc(30 * var(--u)); font-size: calc(11 * var(--u)); color: var(--sand); } #drawn [aria-pressed=true] { color: var(--ac); } #drawn button[hidden] { display: none; }
+#drawn .drawn::after { content: ""; position: absolute; top: calc(6 * var(--u)); right: calc(-7 * var(--u)); width: calc(4 * var(--u)); height: calc(4 * var(--u)); background: var(--ac); }
+#panel .dials.one { align-items: center; } #panel .dials.one .key { min-height: calc(28 * var(--u)); } #panel .dials.one .key:disabled { color: var(--sand); opacity: .5; } #panel .dials.one p { margin: 0; color: var(--sand); font-size: calc(10.5 * var(--u)); line-height: 1.25; }
+#grid.tall button { height: calc(94 * var(--u)); } #grid.tall.two button { height: calc(45.5 * var(--u)); }
+#grid.hit button:not(.out), #grid.pitch button:not(.out) { --bar: color-mix(in srgb, var(--ac) 45%, var(--up)); } #grid.hit button.set:not(.out), #grid.pitch button.set:not(.out) { --bar: var(--ac); } #grid.hit button.rest:not(.out), #grid.pitch button.rest:not(.out) { --bar: var(--rim); }
+#grid.slide button:not(.on, .rest, .out) { background: color-mix(in srgb, var(--ac) 22%, var(--up)); } #grid.slide button.on.rest:not(.out) { background: var(--rim); }
+#grid.hit button:not(.out), #grid.pitch button:not(.out) { background: linear-gradient(0deg, transparent calc(var(--from) * 1%), var(--bar) 0 calc(var(--to) * 1%), transparent 0) var(--up); }
 #grid { display: grid; grid-template-columns: repeat(16, 1fr); gap: calc(3 * var(--u)); padding: 0 calc(16 * var(--u)) calc(6 * var(--u)); touch-action: none; }
 #grid button { position: relative; height: calc(61 * var(--u)); background: var(--up); box-shadow: inset 0 0 0 1px var(--rim); } #grid button:nth-child(4n+1) { box-shadow: inset 0 0 0 1px var(--sand); }
 #grid button.on { background: var(--ac); box-shadow: none; } #grid button.now { box-shadow: inset 0 0 0 2px var(--pale); } #grid.two button { height: calc(29 * var(--u)); } #grid:not(.two) button:nth-child(n+17) { display: none; }   /* (one row or two: as high, so nothing under it moves as Length is dragged) */
@@ -192,7 +200,7 @@ const BUILD = "{{BUILD}}", KEY = "tenement-pocket";
 const $ = (id) => document.getElementById(id), stage = $("stage"), canvas = $("c"), g = canvas.getContext("2d"), sheet = $("sheet"), word = $("word");
 const el = (tag, text = "", props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
 /* the firmware's own numbers: core.h's orders, modes.h's events, web.c's state */
-const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, THROW: 22, STAY: 23, BACK: 24, AGAIN: 25, OUT: 28, TRIM: 29, LIVE: 30 };
+const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, THROW: 22, STAY: 23, BACK: 24, AGAIN: 25, OUT: 28, TRIM: 29, LIVE: 30, PITCH: 31, HIT: 32, SLIDE: 33, ROW: 34 };
 const EV = { GEN: 1 }, GEN = 0, TAB = 1, NOO = 2, PER = 3;
 const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, HOLD: 11, HERE: 12, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46, JOBS: 47, SET: 48, TIME_NOW: 52, FIELD_NOW: 60 };
 const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, FROM: 34, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39, AT: 40, HIT: 41, HERE: 42, NEAR: 43, ASTRAY: 44, HOLDS: 45, LOOPS: 46, ATTACK: 47, HOLD: 48, FADE: 49, LEFT: 50, RATE: 51, DEPTH: 52, SHAPE: 53, START: 54, SMALL: 55, ALSO: 56, TRIM: 57 };
@@ -238,7 +246,7 @@ const send = (...m) => node?.port.postMessage(m), call = (...m) => send(m);
 const act = (...m) => { if (!playing) return; call(...m); clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
 const order = (what, a = 0, b = 0) => {
   if (![DO.EVENT, DO.PICK, DO.ALONE, DO.MUTE, DO.OUT, DO.ALL, DO.STOP, DO.TRIM].includes(what)) byLoops = false;
-  if ([DO.FIELD, DO.STEP, DO.THROW].includes(what)) into();
+  if ([DO.FIELD, DO.STEP, DO.THROW, DO.PITCH, DO.HIT, DO.SLIDE, DO.ROW].includes(what)) into();
   else if (what === DO.MUTE && !st[S.ALONE] && lane(a, L.AWAY) && lane(a, L.LOOPS)) into(a);   // (a loop has it out, and the hand wins: that rest goes from the catch)
   else if (what === DO.DIAL && a >= 22 && a < 28) { const now = performance.now(); if (now - (into.at ?? -1e9) < 700 && into.dial === a) { if (inLed(a - 22)) byLoops = true; } else if (inLed(a - 22)) into(a - 22); into.at = now; into.dial = a; }   // (one drag, one step back)
   act("ph_do", what, a, b);
@@ -547,6 +555,8 @@ let steps = [], trainy = false;                             // trainy: the one i
 function panel() {
   const p = $("panel"); p.replaceChildren(); steps = [];
   [...$("secs").children].forEach((b, k) => { pressed(b, k === section); b.hidden = k === TRAIN && !trainy; }); $("secs").classList.toggle("five", trainy);
+  p.classList.toggle("four", section === 3);
+  if (section === 3) { const c = el("div", "", { id: "drawn" }); c.append(...ROWS.map((t, r) => el("button", t, { onclick: () => { rowOn = r; panel(); }, hidden: !can(r) }))); p.append(c); if (rowOn && can(rowOn)) { rowGrid(p); rowSync(); return; } }
   if (section === 3) {
     const gr = el("div", "", { id: "grid" });
     for (let k = 0; k < 32; k++) { const i = el("button", "", { ariaLabel: `Step ${k + 1}`, onclick: (e) => { if (!e.detail && reach(k)) order(DO.STEP, k); } }); steps.push(i); gr.append(i); }   // (buttons: a phone that helps a finger to the nearest one finds these)
@@ -557,6 +567,51 @@ function panel() {
   }
   const d = el("div", "", { className: "dials" });
   d.append(...OF[section].map(field)); p.append(d);
+}
+/* the rows a hand draws on the steps. A finger goes across and up and down; one that is quick leaves no step out. m.grid: web.c's ph_steps */
+const ROWS = ["Steps", "Hit", "Pitch", "Slide"], HIGH = 12; let rowOn = 0, drawn_ = null;
+const G = (k, i) => drawn_?.[4 + 4 * k + i] ?? 0, can = (r) => r < 2 || !!((drawn_?.[0] ?? 0) & (r === 2 ? 1 : 2)), rowOwn = () => (rowOn === 1 ? drawn_?.[2] : rowOn === 2 ? drawn_?.[1] : 0) || 0, rowLong = () => rowOwn() || st[S.LENGTH];
+const hasRow = (r) => !!drawn_ && r > 0 && (!!(r === 1 ? drawn_[2] : r === 2 ? drawn_[1] : 0) || steps.some((_, k) => G(k, r)));
+const hitOf = (k) => G(k, 1) || (rowOwn() ? 80 : G(k, 0)), signed = (v) => (v > 0 ? `+${v}` : v < 0 ? `\u2212${-v}` : "0");
+const drawStep = (k, v) => { order(rowOn === 1 ? DO.HIT : DO.PITCH, k, v); if (drawn_) drawn_[4 + 4 * k + rowOn] = v; say(rowOn === 1 ? `Step ${k + 1} hits at ${v}` : `Step ${k + 1}: ${v ? `${signed(v)} semitone${Math.abs(v) > 1 ? "s" : ""}` : "as written"}`); };
+function rowGrid(p) {
+  const gr = el("div", "", { id: "grid", className: `tall ${["", "hit", "pitch", "slide"][rowOn]}` });
+  const flip = (k) => order(DO.SLIDE, k, G(k, 3) ? 0 : 1);
+  for (let k = 0; k < 32; k++) {
+    const i = el("button", "", { onclick: (e) => { if (!e.detail && rowOn === 3 && k < rowLong()) flip(k); } });
+    if (rowOn < 3) { i.setAttribute("role", "slider"); i.ariaValueMin = rowOn === 1 ? 1 : -HIGH; i.ariaValueMax = rowOn === 1 ? 100 : HIGH; }
+    i.onkeydown = (e) => { const d = { ArrowUp: 1, ArrowDown: -1 }[e.key]; if (!d || rowOn > 2 || k >= rowLong()) return; e.preventDefault(); e.stopPropagation(); drawStep(k, rowOn === 1 ? clamp((hitOf(k) || 80) + 4 * d, 1, 100) : clamp(G(k, 2) + d, -HIGH, HIGH)); };
+    steps.push(i); gr.append(i);
+  }
+  const at = (f) => { const two = rowLong() > 16, b = steps[0].getBoundingClientRect(); f.line ??= two && f.y > (b.bottom + steps[16].getBoundingClientRect().top) / 2 ? 16 : 0;   // (a finger stays on the line it came down on, however far it goes)
+    const top = steps[f.line].getBoundingClientRect(), y = clamp((top.bottom - f.y) / top.height);
+    return { k: f.line + clamp(Math.floor(16 * (f.x - f.box.left - 6) / (f.box.width - 12)), 0, 15), v: rowOn === 1 ? Math.max(1, Math.round(100 * y)) : Math.round(HIGH * (2 * y - 1)) }; };
+  const paint = (f) => {
+    const { k, v } = at(f), n = rowLong();
+    if (rowOn === 3) { if (f.k === k) return; const from = f.k ?? k, step = Math.sign(k - from); f.k = k; for (let q = from; ; q += step) { if (q < n) { f.to ??= !G(q, 3); if (!!G(q, 3) !== f.to) { flip(q); if (drawn_) drawn_[4 + 4 * q + 3] = +f.to; } } if (q === k) return; } }
+    if (f.k === k && f.v === v) return;
+    const from = f.k ?? k, was = f.v ?? v, far_ = Math.abs(k - from); f.k = k; f.v = v;
+    for (let j = far_ ? 1 : 0; j <= far_; j++) { const q = from + Math.sign(k - from) * j; if (q < n) drawStep(q, Math.round(mix(was, v, far_ ? j / far_ : 1)) || (rowOn === 1 ? 1 : 0)); }
+  };
+  hand(gr, { down: paint, move: paint });
+  const d = el("div", "", { className: "dials one" }), clear = el("button", "Clear", { className: "key", ariaLabel: `Clear the ${ROWS[rowOn].toLowerCase()} row`, onclick: () => { order(DO.ROW, [0, 1, 0, 2][rowOn], -1); say(rowOn === 1 ? "Every step as hard as it is written" : rowOn === 2 ? "Every step as high as it is written" : "No step slides"); } });
+  d.append(rowOn === 3 ? el("p", "A lit step slides in from the one before") : dial(() => ({ v: rowLong(), lo: 1, hi: 32, of: rowOn, name: "Repeats", text: `${rowLong()} step${rowLong() > 1 ? "s" : ""}`, say: rowOwn() ? `It drifts against the pattern, which has ${st[S.LENGTH]}` : "Together with the pattern" }), (v) => { const n = v === st[S.LENGTH] ? 0 : v; order(DO.ROW, rowOn === 1 ? 1 : 0, n); if (drawn_) drawn_[rowOn === 1 ? 2 : 1] = n; }), clear);
+  p.append(gr, d);
+}
+function rowSync() {                                        // the rows, as they stand
+  const chosen = $("drawn"); if (!chosen || !drawn_) return;
+  if (!can(rowOn)) { rowOn = 0; panel(); return; }
+  [...chosen.children].forEach((b, r) => { b.hidden = !can(r); pressed(b, r === rowOn); b.classList.toggle("drawn", hasRow(r)); });
+  if (!rowOn) return;
+  const n = rowLong(), own_ = rowOwn(), here = st[S.HERE] < 0 ? -1 : own_ ? drawn_[3] % own_ : st[S.HERE]; $("grid").classList.toggle("two", n > 16);
+  $("panel").querySelector(".key").disabled = !hasRow(rowOn);
+  steps.forEach((i, k) => {
+    const hit = hitOf(k), v = G(k, rowOn), rest = !own_ && !G(k, 0), out = k >= n;
+    i.className = `${rowOn === 3 && v ? "on" : ""}${rowOn < 3 && v ? " set" : ""}${rest ? " rest" : ""}${k === here ? " now" : ""}${out ? " out" : ""}`; i.ariaDisabled = out;
+    const from = rowOn === 1 ? 0 : 50 + 48 * Math.min(0, clamp(v, -HIGH, HIGH) / HIGH) - 2, to = rowOn === 1 ? hit : 50 + 48 * Math.max(0, clamp(v, -HIGH, HIGH) / HIGH) + 2, key = `${from},${to},${rowOn},${v}`;
+    if (i.was === key) return; i.was = key; i.style.setProperty("--from", from); i.style.setProperty("--to", to);
+    i.ariaLabel = `Step ${k + 1}, ${ROWS[rowOn].toLowerCase()}`; if (rowOn < 3) i.ariaValueNow = rowOn === 1 ? hit : v; else pressed(i, !!v);
+  });
 }
 const bit = (k) => !!((k < 16 ? st[S.LO] >> k : st[S.HI] >> (k - 16)) & 1);
 
@@ -702,8 +757,9 @@ function write() {
     $("figure").dataset.dot = [p.x.toFixed(3), p.y.toFixed(3), +p.idle]; $("figure").dataset.peak = p.c ? p.peak.toFixed(3) : "";
     put($("figure").firstChild, `\u2191 ${named(p.b)}`); put($("figure").lastChild, `\u2192 ${named(p.a)}`);
     const t = lane(st[S.PICKED], L.TRIM); $("set").hidden = !t; if (t) { put($("set"), `${dB(t)} dB`); $("set").ariaLabel = `${soft(kit.lanes[st[S.PICKED]])} is set to ${dB(t)} dB in Generative. Put it back to 0`; }
-    $("grid")?.classList.toggle("two", st[S.LENGTH] > 16); const first = nowOf(TURN);
-    steps.forEach((i, k) => { pressed(i, bit(k)); i.ariaDisabled = k >= st[S.LENGTH]; i.className = `${bit(k) ? "on" : ""}${k === st[S.HERE] ? " now" : ""}${k >= st[S.LENGTH] ? " out" : ""}${first && k === first ? " first" : ""}`; });
+    if (section === 3) rowSync();
+    if (!rowOn) $("grid")?.classList.toggle("two", st[S.LENGTH] > 16); const first = nowOf(TURN);
+    if (!rowOn) steps.forEach((i, k) => { pressed(i, bit(k)); i.ariaDisabled = k >= st[S.LENGTH]; i.className = `${bit(k) ? "on" : ""}${k === st[S.HERE] ? " now" : ""}${k >= st[S.LENGTH] ? " out" : ""}${first && k === first ? " first" : ""}`; });
   }
   if (m === PER) pads.forEach((d, p) => { put(d.nx, `${soft(kit.dials[2 * p])} ${Math.round(st[S.DIAL + 2 * p])}`); put(d.ny, `${soft(kit.dials[2 * p + 1])} ${Math.round(st[S.DIAL + 2 * p + 1])}`); });
   if (m === PER && L_?.ready) holds.forEach((b, k) => { b.classList.toggle("down", !!(L_.held >> k & 1)); b.classList.toggle("by", !!(L_.held >> k & 1) && !(L_.mine >> k & 1)); });
@@ -1064,7 +1120,7 @@ async function begins() {
         if ("set" in d) keepLoops(d);
         L_.took(d); if (!d.st) return;
         if (st && fingers.size) for (let l = 0; l < 6; l++) if (st[S.MUTE] >> l & 1 && !(d.st[S.MUTE] >> l & 1) && st[S.PICKED] === l && !st[S.ALONE] && [NOO, PER].includes(mode())) say(`${soft(kit.lanes[l])} is back on. Undo: off again`, 2000, true);
-        st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.board) says = d.board; if (d.now) nowSays = d.now;
+        st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.grid) drawn_ = d.grid; if (d.board) says = d.board; if (d.now) nowSays = d.now;
         if (d.why) answer(d.why);
         loose();
         if (d.stands) asItIs = d.stands;
