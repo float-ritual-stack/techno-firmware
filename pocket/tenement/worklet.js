@@ -166,7 +166,7 @@ class Pocket extends AudioWorkletProcessor {
       const is = f(ex.ph_why(this.why), 8);
       m.why = { f: this.why, is, set: this.text(25, this.why, Math.round(is[0])), plays: this.text(25, this.why, Math.round(is[7])) };
     }
-    const grid = new Int16Array(ex.memory.buffer, ex.ph_steps(), 4 + 4 * 32); if (!this.grid || grid.some((v, k) => v !== this.grid[k])) this.grid = m.grid = grid.slice();   // (the rows of the steps in hand)
+    const grid = new Int16Array(ex.memory.buffer, ex.ph_steps(), 6 + 6 * 32); if (!this.grid || grid.some((v, k) => v !== this.grid[k])) this.grid = m.grid = grid.slice();   // (the rows of the steps in hand)
     this.told(m);
     m.q = this.q; if (this.log.length) { m.log = this.log; this.log = []; }
     if (this.keep && ex.ph_keep()) {
