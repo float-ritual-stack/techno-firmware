@@ -2,7 +2,7 @@
 // TENEMENT's firmware in an AudioWorklet, for the page beside it. The page's messages are calls to web.c's ph_* functions, made between two
 // quanta; what it draws from goes back some thirty times a second, the words and the open loop's rows only when they have changed.
 // The looper's own (loops.h's pg_* functions): a scene's loops are kept here while another scene plays, and so are the steps UNDO goes back.
-const EVERY = 11, STEPS = 16, WAIT = 5, CAUGHT = ["pg_grab", "pg_catch", "pg_last", "pg_lift", "pg_copy", "pg_home", "pg_here"];
+const EVERY = 11, STEPS = 16, WAIT = 5, CAUGHT = ["pg_grab", "pg_catch", "pg_aside", "pg_last", "pg_lift", "pg_copy", "pg_home", "pg_here"];
 class Pocket extends AudioWorkletProcessor {
   constructor({ processorOptions: { module, store, fresh, sets, wait, trim } }) {
     super();
@@ -72,9 +72,9 @@ class Pocket extends AudioWorkletProcessor {
       this.port.postMessage({ undone: !!b || !!woke });
     } else if (f === "sets") { this.shelf(a[0]); this.lay(a[1]); }   // (all of them at once: none, or the ones from before)
     else if (CAUGHT.includes(f)) {
-      const s = this.numbers(), was = [s[18], s[46], s[11]], got = this.ex[f](...a);
-      if (f === "pg_catch" && got >= 0 && this.back.length) this.back.at(-1).outs = was;   // (who was off or alone is in the loop now: UNDO puts them off again)
-      this.port.postMessage({ did: f, got });
+      const s = this.numbers(), was = [s[18], s[46], s[11]], heard = f === "pg_catch" || s[48] === 1, got = this.ex[f](...a);
+      if (["pg_catch", "pg_aside"].includes(f) && heard && got >= 0 && this.back.length) this.back.at(-1).outs = was;   // (who was off or alone is in the loop now: UNDO puts them off again)
+      this.port.postMessage({ did: f, got, waits: this.numbers()[48] });   // (waits: there was no loop for it, and it is kept until one makes way)
     }
     else if (f.startsWith("pg_")) this.ex[f](...a);
     else return false;

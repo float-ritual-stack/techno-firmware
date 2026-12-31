@@ -211,7 +211,7 @@ await page.tap("#secs button:nth-child(1)"); await wait(200);
   const now = seen_.map((e) => e.now); check(seen_.every((e) => e.on && e.at === seen_[0].at) && Math.max(...now) - Math.min(...now) > 15, `an LFO on a dial: an outline goes ${Math.min(...now)} to ${Math.max(...now)}, the handle stays at ${seen_[0].at.toFixed(1)}`);
   await page.evaluate(() => port.postMessage([["ph_do", 4, 13, 0]])); await wait(4000); const rest = []; for (let k = 0; k < 8; k++) { rest.push((await look()).now); await wait(250); } check(Math.max(...rest) - Math.min(...rest) < 1.5, `the LFO off: it rests where the big dials have it (${rest[0]})`); }
 await mode(3); check(await where() === "Open", "Performance");
-const LP = () => page.evaluate(() => seen.lp), R = () => page.evaluate(() => seen.rows), loopOf = (s, k, i = s[5]) => s[48 + 18 * i + k], hasRow = (r, lane, f) => r.find((q) => q.lane === lane && (f === undefined || q.f === f)), way = (r) => r?.line?.filter((v) => Math.abs(v) > 2).length ?? 0;
+const LP = () => page.evaluate(() => seen.lp), R = () => page.evaluate(() => seen.rows), loopOf = (s, k, i = s[5]) => s[50 + 18 * i + k], hasRow = (r, lane, f) => r.find((q) => q.lane === lane && (f === undefined || q.f === f)), way = (r) => r?.line?.filter((v) => Math.abs(v) > 2).length ?? 0;
 const goes = async (k, n = 85) => { const v = []; for (let i = 0; i < n; i++) { v.push((await S())[k]); await wait(110); } return Math.max(...v) - Math.min(...v); }, chip = page.locator("#loops");
 { // lf1m, 2026-12-31: "envelope line can still end up looking funny". A loop with Attack in it opens the envelope of a sound that has none, on every sound: then its dials stand where their numbers say, and the line has a shape
   const pose = () => page.evaluate(() => ({ idle: document.getElementById("figure").dataset.dot.endsWith(",1"), dials: [...document.querySelectorAll("#panel .dial")].slice(0, 4).map((d) => [d.querySelector("b").textContent, +d.style.getPropertyValue("--at")]) })), was = (await S())[2];
@@ -228,7 +228,7 @@ const goes = async (k, n = 85) => { const v = []; for (let i = 0; i < n; i++) { 
   if ((await S())[2] !== was) await page.tap(`#lanes button:nth-child(${was + 1})`); await page.tap("#secs button:nth-child(1)"); await wait(200); await mode(3);
 }
 { // one loop, layer over layer: both pads, one after the other, then a key
-  check(await page.locator("#per .slots button").count() === 8 && !(await chip.isVisible()), "eight empty loops in Performance, and no button for them at the top");
+  check(await page.locator("#per .slots button").count() === 16 && await page.locator("#per .slots button:visible").count() === 8 && !(await chip.isVisible()), "eight empty loops in Performance, and no button for them at the top");
   await page.tap("#loopline .rec"); await wait(250); const over = await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect(); return y("#loopline").bottom <= y("#pads").top && y("#per .slots").bottom <= y("#pads").top; });
   for (let k = 0; k < 80 && (await LP())[7] !== 1; k++) await wait(50); const top = await LP(); check(top[1] % 16 < 3 && loopOf(top, 10) < .1, `a new loop begins on the bar, at its start (step ${top[1] % 16}, ${loopOf(top, 10).toFixed(2)} round)`);
   check(top[7] === 1 && over && await page.locator("#per .slots button.rec").count() === 1 && !(await chip.isVisible()), "Rec: loop 1 is written; its own box says so, over the pads, and nothing at the top says it twice");

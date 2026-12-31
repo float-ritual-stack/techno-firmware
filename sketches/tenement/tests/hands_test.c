@@ -18,6 +18,7 @@ static void bars(sk_core *c, float n) { on(c, (uint32_t)(n * 16.0f * (float)six(
 static void start(sk_core *c, float *m, int take) { memset(m, 0, sizeof ma); sk_init(c, 1u, m); c->p[P_ROAM] = TN_HERE; tn_do(c, O_TAKE, take, 0); tn_do(c, O_STAY, 1, 0); on(c, 22050); to_bar(c); }
 static int pages(const sk_core *c) { int i, n = 0; for (i = 0; i < HD_PAGES; i++) n += c->hands.used[i]; return n; }
 static int layers(const sk_core *c, int loop) { int i, n = 0; for (i = 0; i < HD_LAYERS; i++) n += c->hands.s.layer[i].on && c->hands.s.layer[i].loop == loop; return n; }
+static int hd_find_in(const sk_core *c, int loop, int lane, int f) { int i; for (i = 0; i < HD_LAYERS; i++) if (c->hands.s.layer[i].on && c->hands.s.layer[i].loop == loop && c->hands.s.layer[i].lane == lane && c->hands.s.layer[i].f == f) return 1; return 0; }
 static float kat(const sk_core *c, int l) { int all = hd_period(c, l), r = (int)(2u * (c->b.step - 1u - c->hands.play[l].begun)) % all; return (float)(r < 0 ? r + all : r) + 2.0f * c->hands.in; }
 static int signs(const sk_core *c, int loop) { int i, n = 0; for (i = 0; i < HD_SIGNS; i++) n += c->hands.s.sign[i].on == loop + 1; return n; }
 static const tn_sound *called(const sk_core *c) { static tn_sound t; hd_named(c, c->picked, 0, &t); return &t; }
@@ -211,8 +212,17 @@ int main(int argc, char **argv)     /* 1: all but the long mix at the end; 2: on
     start(&a, ma, 0); hd_bars(&a, 16); hd_set_to(&a, HS_REC, 1); for (i = 0; i < 6 * HD_SIGNS / 5 && !a.hands.full; i++) { tn_do(&a, O_PICK, i % 6, 0); tn_do(&a, O_ENV, i % 5, 0); tn_do(&a, O_LFO, i % 5, 0); on(&a, 3 * six(&a)); } OK(a.hands.full && signs(&a, 0) == HD_SIGNS, "full of presets: %d", signs(&a, 0));
 
     /* full: it says so and stays whole */
-    start(&a, ma, 0); for (k = 0; k < HD_LOOPS; k++) { hd_pick(&a, k); if (k) { to_bar(&a); on(&a, 256); } hd_bars(&a, 16); hd_set_to(&a, HS_REC, 1); for (i = 0; i < 12; i++) { hd_touch(&a, 1, i % 6, i < 6 ? F_LEVEL : F_TRIM); hd_move(&a, 1, 40.0f + (float)i); on(&a, six(&a)); hd_lift_off(&a, 1); } hd_set_to(&a, HS_REC, 0); }
-    OK(a.hands.full, "full, and it doesn't say"); bars(&a, 4);
+    start(&a, ma, 0); for (k = 0; k < HD_LOOPS; k++) { hd_pick(&a, k); if (k) { to_bar(&a); on(&a, 256); } hd_bars(&a, 16); hd_set_to(&a, HS_REC, 1); for (i = 0; i < 12; i++) { hd_touch(&a, 1, i % 6, i < 6 ? F_LEVEL : F_TRIM); hd_move(&a, 1, 40.0f + (float)i); on(&a, six(&a)); hd_lift_off(&a, 1); } k == HD_LOOPS - 1 ? (void)0 : hd_set_to(&a, HS_REC, 0); }
+    OK(a.hands.full, "full, and it doesn't say"); hd_set_to(&a, HS_REC, 0); bars(&a, 4);
+    /* what it says is about the last thing a hand did: a new one that finds room (or needs none) is not refused */
+    hd_touch(&a, 1, KL_LOW, F_LEVEL); OK(!a.hands.full, "a new touch, and it still says so"); hd_lift_off(&a, 1);
+#ifdef TN_ROOMY
+    /* hands caught with no loop free: kept, and into the one that makes way */
+    start(&a, ma, 0); for (k = 0; k < HD_LOOPS; k++) { hd_pick(&a, k); hd_here(&a, 1, 20.0f + (float)k); }
+    hd_set_to(&a, HS_WAIT, 1); hd_touch(&a, 1, KL_VOICE, F_FADE); for (i = 0; i < 16; i++) { hd_move(&a, 1, 100.0f + 90.0f * (float)i); on(&a, six(&a)); } hd_lift_off(&a, 1);
+    OK(hd_grab(&a, 1) < 0 && a.hands.aside.kind == HA_HANDS, "hands, and no loop free: %d", a.hands.aside.kind); bars(&a, 20);
+    OK(hd_aside_in(&a, 9) == 9 && hd_find_in(&a, 9, KL_VOICE, F_FADE), "they are in the loop that made way");
+#endif
 
     /* a knob: a finger that comes with the first detent and goes by itself; the FM-1's step back */
     start(&a, ma, 0); a.hands.undo = &before; hd_bars(&a, 2); hd_set_to(&a, HS_REC, 1); bars(&a, 0.25f);
