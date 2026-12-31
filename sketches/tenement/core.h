@@ -199,7 +199,7 @@ enum { HC_STAY, HC_ORDER, HC_WANDER };
 enum { HL_NEXT, HL_UNDER, HL_ONCE };     /* a loop is the one that goes round; or goes on under whichever that is; or comes once and leaves */
 enum { HE_AMOUNT, HE_SHIFT, HE_SMOOTH, HE_LOCK, HE_REST };
 enum { HO_PICK, HO_FIRE, HO_BARS, HO_WIPE, HO_KEEP, HO_GRAB, HO_LIFT, HO_BACK, HO_REST, HO_SIGN, HO_HOLE, HO_HOME, HO_CATCH, HO_LET };   /* what O_LOOP asks */
-enum { HS_SPEED, HS_MUTATE, HS_REC, HS_CHAIN, HS_ROUNDS, HS_WAIT, HS_ERASE, HS_KIND, HS_OFTEN, HS_REST, HS_PIN, HS_SPEEDS, HS_SLIDE, HS_PULL, HS_CHANCE, HS_ROLL, HS_OLD };   /* SPEEDS: all of them */
+enum { HS_SPEED, HS_MUTATE, HS_REC, HS_CHAIN, HS_ROUNDS, HS_WAIT, HS_ERASE, HS_KIND, HS_OFTEN, HS_REST, HS_PIN, HS_SPEEDS, HS_SLIDE, HS_PULL, HS_CHANCE, HS_ROLL, HS_OLD, HS_PLAIN };   /* SPEEDS: all of them */
 enum { SG_VOICE, SG_ENV, SG_LFO, SG_PHRASE, SG_MIX,   /* the four parts of a sound that have presets; and the rest of it, with whether it plays at all: only a caught loop has that (catch.h) */
 #ifdef TN_ROOMY
        SG_N };
@@ -231,7 +231,7 @@ typedef struct { uint32_t bar[HD_BARS], late; uint16_t cut, on; } hd_from;   /* 
 #endif
 typedef struct {                         /* what is kept: a scene's loops */
     uint32_t magic;
-    uint8_t cur, chain, rounds, wait, still, off, spare;   /* off: the sounds that were switched off then (an undo asks) */
+    uint8_t cur, chain, rounds, wait, still, off, rows;   /* off: the sounds that were switched off then (an undo asks). rows (K_STEPS): kept since some takes have rows (scenes.h); loops from before go over their own scene's takes as those were */
     int8_t main;                         /* the loop that goes round, or -1. cur: the one that is open: that is seen, changed, recorded into */
     int16_t p[P_REACT];
     tn_take hand;
@@ -267,6 +267,9 @@ typedef struct {
     int16_t queue;                       /* the loop on its way, or -1 */
     uint8_t rec, erase, held, by_hand, full, ran, pin;
     uint8_t old;                         /* a dial turns others on, as it did until 2026-12-31 (HS_OLD): sessions from before */
+#ifdef K_STEPS
+    uint8_t plain;                       /* takes come without the rows some of them have (ROWS in scenes.h), as they did until then too (HS_PLAIN) */
+#endif
     uint8_t top, due, had;               /* REC has an empty loop begin at its start (HS_REC 2); it waits for its bar; there was something in it at the last look */
     uint32_t had_rev;
     int8_t tmp[HD_BARS * HD_PT];
@@ -490,7 +493,7 @@ enum {
     O_LIVE,                              /* the solo in NOODLE: a 1 the loops go on under it, 0 all stands as it was heard (who.h), 2 the other */
 #ifdef K_STEPS
     O_PITCH, O_HIT, O_GLIDE,             /* step a of what is drawn on its pattern: b semitones; b 1..100 as hard, 0 as written; slid into, or not: b */
-    O_ROW,                               /* a: of ROW_: b places long, 0 as the pattern; or b -1: nothing is drawn there */
+    O_ROW,                               /* a: of ROW_: b places long, 0 as the pattern; or b -1: nothing is drawn there; -2: what the preset has there */
 #endif
     O_N
 };
@@ -540,6 +543,7 @@ void tn_why(const sk_core *c, sk_core *spare, int f, float *is);   /* why it is 
 void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came);
 #ifdef K_STEPS
 void tn_line_held(k_line *d);            /* one that was kept, or shared: within what there is */
+int tn_line_came(const sk_core *c, const tn_sound *s, int l, k_line *d);   /* what the take in hand came with on that sound's steps, while it has the pattern it came with. 0: nothing, and d is empty */
 #endif
 void tn_copy(void *to, const void *from, uint32_t bytes);
 #define tn_mode(c) (TN_STATE[(c)->state].mode)

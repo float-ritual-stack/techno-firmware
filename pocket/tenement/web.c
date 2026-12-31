@@ -201,7 +201,7 @@ static uint32_t preset_has(const tn_sound *s, k_line *drawn)
     const k_phrase *q = &K_PHRASE[s->phrase];
     uint32_t bits = 0;
     int k, len = k_length(q);
-    sk_zero(drawn, sizeof *drawn);       /* (nothing: as hard and as high as it is written, and no slide) */
+    tn_line_came(&core, s, core.picked, drawn);   /* (most have nothing: as hard and as high as it is written, and no slide) */
     for (k = 0; k < 32; k++)
         bits |= (uint32_t)(k < len && k_is_hit(q->grid[k])) << k;
     return bits;

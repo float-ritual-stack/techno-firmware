@@ -260,6 +260,7 @@ static void lines_out(void)
     uint32_t at;
     int k, j;
     for (k = 0; k < KEEPS; k++) for (j = 0; j < KL_N; j++) sk_zero(&kept[k].s[j].line, sizeof(k_line));
+    for (j = 0; j < KL_N; j++) sk_zero(&core.hand.s[j].line, sizeof(k_line));   /* (a take that has rows of its own was kept without them) */
     drawn_at = 0;
     while ((at = bits_out(6)) && at <= (1u + KEEPS) * KL_N) {
         const int t = (int)(at - 1u) / KL_N, l = (int)(at - 1u) % KL_N;

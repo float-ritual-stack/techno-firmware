@@ -220,4 +220,23 @@ static const tn_room ROOM[TN_SCENES] = {
             { "PUDDLES", "COAT CHECK", 96, 0, 0, TO_LEVEL, 0, 20 }, { "STATION BELL", "DEAD AIR", 96, 0, 0, TO_LEVEL, 0, 10 },
             { "RAILS", "PIPE ORGAN", 58, 0, 0, TO_LEVEL, 0, 20 }, { "PLATFORM HUM", "THE LONG WAY", 82, 0, W_TIDE, TO_TONE, 0, 0 } } } } },
 };
+#ifdef K_STEPS
+/* What a few takes have drawn on the steps of one sound (k_line; on a phone only, the FM-1 has no room for it and plays them as they are written above).
+ * Few on purpose: the ones whose pattern was one note, or one strength, over and over. PITCH and HIT with a length go round by themselves, against the
+ * pattern. Picking the pattern by its name is the plain one; so is a session from before 2026-12-31's second half (HS_PLAIN) */
+typedef struct { uint8_t name, lane, pitch_n, hit_n; uint32_t slide; int8_t pitch[16], hit[16]; } tn_rows;
+static const tn_rows ROWS[] = {
+    /* LINE OUT, ONE LINE on the off beats: three notes over its four hits, home every three bars, and the last of the bar slides */
+    { 7, KL_LOW, 12, 0, 1u << 14, { 0, 0, 0, 0, 0, 0, -2, 0, 0, 0, 3, 0 }, { 0, 0, 80, 0, 0, 0, 62, 0, 0, 0, 86, 0, 0, 0, 52, 0 } },
+    /* LIGHTS UP, HATS on every 16th: twelve strengths over sixteen steps, so the one that leans walks from beat to beat */
+    { 11, KL_DUST, 0, 12, 0, { 0 }, { 78, 26, 62, 40, 92, 22, 70, 46, 76, 32, 58, 42 } },
+    /* THE STONES, THREES: each three leans on its last, and the fourth sinks and slides home */
+    { 17, KL_LOW, 0, 0, 1u << 13 | 1u << 15, { 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, -2, -2, 0 }, { 0, 68, 52, 92, 0, 72, 48, 94, 0, 64, 54, 88, 0, 82, 92, 44 } },
+    /* GENERATOR, THREES again: as even as it was, but every fifth 16th sags, so the dip never falls where it did */
+    { 18, KL_LOW, 5, 0, 0, { 0, 0, 0, -2, 0 }, { 0 } },
+    /* SCRAP, LATEX in twelve: rubber. It is pulled into the soft one and into the last */
+    { 21, KL_LOW, 0, 0, 1u << 6 | 1u << 9, { 0 }, { 86, 0, 0, 60, 0, 0, 44, 0, 0, 74 } },
+};
+#define TN_ROWS ((int)(sizeof ROWS / sizeof ROWS[0]))
+#endif
 #endif
