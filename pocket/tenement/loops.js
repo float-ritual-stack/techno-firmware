@@ -79,7 +79,7 @@ const rec = () => {
 const line = el("div", "", { id: "loopline" }), recs = [el("button", "\u25cf Rec", { className: "key rec", onclick: rec }), $("lrec")], which = two("", { id: "which", onclick: () => view(true) }), grab = two("Catch hands", { id: "grab", onclick: () => { if (all()) change("pg_catch", grabBars); else { goOn(); change("pg_grab", grabBars); } } }), roam = el("button", "Wander", { id: "roam", className: "key", onclick: () => { if (held()) call("pg_let"); } }), hold = two("", { id: "hold", onclick: () => {
   const h = held() ? showing() : -1, k = kin();
   if (h >= 0) { if (cur() !== h) call("pg_pick", h); view(true); return; }   // (as the eight do: again, and it is open)
-  if (k < 0) { say("Nothing is caught yet"); return; }
+  if (k < 0) return;
   goOn(); if (cur() !== k || st[S.MAIN] !== k) call("pg_pick", k); if (loop(L.KIND, k) === UNDER) call("pg_set", HS.REST, 0); if (loop(L.KIND, k) === ONCE) call("pg_fire", k);
 } }), both = el("div", "", { id: "both", ariaLabel: "What plays" });
 hold.append(el("i")); both.append(roam, hold); both.setAttribute("role", "group");
