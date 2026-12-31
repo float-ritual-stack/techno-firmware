@@ -276,6 +276,33 @@ int main(int argc, char **argv)     /* 1: all but the long mix at the end; 2: on
 
 mix:
     if (part != 1)
+    /* a new loop: REC (2) has it begin at its start, on the next bar, and what is in it already goes on as it is */
+    { int l, y; const int kinds[3] = { HL_NEXT, HL_UNDER, HL_ONCE };
+      for (k = 0; k < 3; k++) {
+        start(&a, ma, 0); a.hands.undo = &before; if (k) { hd_pick(&a, 1); hd_set_to(&a, HS_KIND, kinds[k]); } l = a.hands.s.cur; hd_bars(&a, 2); to_bar(&a); bars(&a, 0.4f);
+        OK(hd_parked(&a) && !hd_wait(&a), "%d: empty, it stands", k); hd_set_to(&a, HS_REC, 2); OK(hd_wait(&a) == 3, "%d: beats to go: %d", k, hd_wait(&a));
+        hd_touch(&a, 1, HD_BIG, 0); hd_move(&a, 1, 90.0f); on(&a, 4096); OK(near(a.dial[0], 90.0f) < 12.0f && !layers(&a, l), "%d: heard, not written yet: %f, %d rows", k, a.dial[0], layers(&a, l));
+        OK(a.hands.play[l].at == 0.0f, "%d: it stands at %f", k, a.hands.play[l].at); to_bar(&a); on(&a, 1024);
+        OK(!hd_wait(&a) && !hd_parked(&a) && kat(&a, l) < 2.0f && a.hands.play[l].at < 2.0f, "%d: the bar, and it begins: %f", k, kat(&a, l)); bars(&a, 0.5f); hd_lift_off(&a, 1); on(&a, 512);
+        for (y = 0; y < HD_LAYERS && !(a.hands.s.layer[y].on && a.hands.s.layer[y].loop == l); y++) { }
+        OK(y < HD_LAYERS && hd_line_at(&a, y, 0) > 0.05f && near(hd_line_at(&a, y, 0), hd_line_at(&a, y, 10)) < 0.02f, "%d: from the first point on", k);
+        hd_set_to(&a, HS_REC, 0); if (k == 2) continue; upto(&a, 20.0f); i = (int)a.hands.play[l].begun; hd_set_to(&a, HS_REC, 2); OK(!hd_wait(&a) && (int)a.hands.play[l].begun == i, "%d: there is something in it: it goes on", k);
+        /* emptied under REC, in each way: a new one again */
+        for (j = 0; j < 3; j++) {
+          upto(&a, 12.0f); if (j == 0) hd_ask(&a, HO_WIPE, -1); if (j == 1) { hd_touch(&a, 1, HD_BIG, 1); hd_move(&a, 1, 80.0f); bars(&a, 0.2f); hd_lift_off(&a, 1); hd_ask(&a, HO_BACK, 1); } if (j == 2) hd_wipe(&a, y, 0, 1000000);
+          on(&a, 256); OK(!layers(&a, l) && hd_wait(&a), "%d, %d: emptied, it waits: %d rows", k, j, layers(&a, l)); to_bar(&a); on(&a, 1024); OK(!hd_wait(&a) && kat(&a, l) < 2.0f, "%d, %d: and begins", k, j);
+          if (j == 2) break; hd_touch(&a, 1, HD_BIG, 0); hd_move(&a, 1, 80.0f); bars(&a, 0.3f); hd_lift_off(&a, 1); for (y = 0; y < HD_LAYERS && !(a.hands.s.layer[y].on && a.hands.s.layer[y].loop == l); y++) { }
+          if (j == 0) { hd_ask(&a, HO_WIPE, -1); on(&a, 256); to_bar(&a); on(&a, 1024); } }
+      }
+      /* a preset while it waits is there from its start; REC off again, and it stands; the band stopped: with its first beat; just on the one: at once */
+      start(&a, ma, 0); tn_do(&a, O_PICK, KL_VOICE, 0); bars(&a, 0.5f); hd_set_to(&a, HS_REC, 2); tn_do(&a, O_ENV, 5, 0); on(&a, 256); for (i = 0; i < HD_SIGNS && !a.hands.s.sign[i].on; i++) { }
+      OK(i < HD_SIGNS && a.hands.s.sign[i].at == 0 && hd_wait(&a), "a preset, and it waits on"); to_bar(&a); on(&a, 1024); OK(!hd_wait(&a) && kat(&a, 0) < 2.0f && signs(&a, 0) == 1, "and begins with it");
+      start(&a, ma, 0); bars(&a, 0.5f); hd_set_to(&a, HS_REC, 2); hd_set_to(&a, HS_REC, 0); to_bar(&a); on(&a, 1024); OK(hd_parked(&a) && !hd_wait(&a), "REC off: it stands");
+      tn_do(&a, O_STOP, 0, 1); hd_set_to(&a, HS_REC, 2); OK(hd_wait(&a) == 5, "stopped: %d", hd_wait(&a)); on(&a, 40000); OK(hd_wait(&a) == 5, "stopped, still: %d", hd_wait(&a)); tn_do(&a, O_STOP, 0, 0); on(&a, 1024); OK(!hd_wait(&a) && kat(&a, 0) < 2.0f, "with the first beat: %d, %f", hd_wait(&a), kat(&a, 0));
+      start(&a, ma, 0); on(&a, 512); hd_set_to(&a, HS_REC, 2); OK(!hd_wait(&a) && kat(&a, 0) < 2.0f, "on the one: %d", hd_wait(&a));
+      /* a key that is held over the bar; and the loop before goes round until this one begins */
+      hd_key(&a, 0, 1); bars(&a, 0.3f); hd_key(&a, 0, 0); on(&a, 512); hd_pick(&a, 1); OK(a.hands.s.main == 0 && hd_wait(&a), "another empty one, REC on: %d plays", a.hands.s.main); hd_key(&a, 3, 1); to_bar(&a); on(&a, 1024); OK(a.hands.s.main == 1 && !hd_wait(&a), "its turn: %d", a.hands.s.main);
+      bars(&a, 0.25f); hd_key(&a, 3, 0); on(&a, 512); for (i = 0; i < HD_TAPS && !(a.hands.s.tap[i].layer && a.hands.s.layer[a.hands.s.tap[i].layer - 1].loop == 1); i++) { } OK(i < HD_TAPS && a.hands.s.tap[i].a == 0 && a.hands.s.tap[i].n > 6, "the key: from its start"); }
     /* the same whatever the block size, with hands on it, for a while; and all of it at once for ten minutes */
     { uint32_t r = 7, n; float x[2 * 128], y[2 * 128]; int same = 1; start(&a, ma, 0); start(&b, mb, 0);
       for (k = 0; k < 2; k++) { sk_core *c = k ? &b : &a; tn_do(c, O_STAY, 0, 0); hd_bars(c, 3); hd_set_to(c, HS_REC, 1); hd_set_to(c, HS_MUTATE, 70); }

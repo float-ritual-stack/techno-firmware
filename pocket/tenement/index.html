@@ -615,7 +615,7 @@ function write() {
     const own_ = m === PER ? $("per") : m === NOO ? $("noo") : null, gen_ = $("gen"); if (m === GEN && L_.line.parentNode !== gen_) { gen_.prepend(L_.line); measure(); } if (own_ && L_.line.parentNode !== own_) { if (m === PER) own_.firstChild.after(L_.line); else own_.prepend(L_.line); measure(); }   // over what the hands are on: they would cover it
     const b = $("loops"), busy = L_.rec || L_.erase; b.hidden = L_.open || !!L_.rec && !!own_ || !busy && (!L_.any() || !!st[S.ALONE]);   // (a solo is the more pressing thing to get out of)
     if (busy) $("solo").hidden = true;
-    if (!b.hidden) { put(b, L_.rec ? `\u25cf Loop ${L_.cur + 1}` : L_.erase ? "Erasing  \u00d7" : L_.waits ? "Loops wait" : "Loops on"); b.classList.toggle("rec", !!busy); pressed(b, !busy && !L_.waits); }
+    if (!b.hidden) { put(b, L_.rec ? `\u25cf Loop ${L_.cur + 1}${L_.beats && L_.beats < 5 ? ` in ${L_.beats}` : ""}` : L_.erase ? "Erasing  \u00d7" : L_.waits ? "Loops wait" : "Loops on"); b.classList.toggle("rec", !!busy); pressed(b, !busy && !L_.waits); }
     L_.write(); if (m === PER) spotRow.sync();
   }
   pressed($("one"), !!st[S.ALONE]);

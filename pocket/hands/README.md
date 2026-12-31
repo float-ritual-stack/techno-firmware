@@ -8,7 +8,8 @@ randomly; noodle dials and held keys too; "full screen/maximized loop view"; "sh
 
 | On the page | What |
 | --- | --- |
-| Rec | goes round and round. A dial not used yet gets a layer; one that has one is played over only while it is touched |
+| Rec on an empty loop | an empty loop stands at its start. Rec counts to the next bar (● in 3) and it begins there, at step 1; what you hold on that bar goes in from the start. Emptied while Rec is lit, it does so again |
+| Rec on a loop with something in it | records from wherever it is, and goes round and round. A dial not used yet gets a layer; one that has one is played over only while it is touched |
 | ‹ a preset › with Rec lit | put into the loop at that moment, with every value of that part of the sound. It holds until the next one; the last holds over the loop's end. In the open loop all of them are one row: tap it to delete one, or to choose how they change over: cut, glide over a beat, over a bar, or all the way to the next. What has no way between two values (another kind of voice, an LFO's shape) switches |
 | A choice (LFO's Shape, Moves) with Rec lit | stays where it was put; only sweeps go round |
 | The numbers | eight loops. Tap: that one next, on the bar |
@@ -51,7 +52,7 @@ The same looper with smaller tables (the pages are built with `-DTN_ROOMY`), in 
 
 | Button | Does |
 | --- | --- |
-| REC, in PERFORMANCE, NOODLE and THE LOOP | records, layer over layer: the big dials, a sound's own dials, the levels, the held keys. Again: it only plays |
+| REC, in PERFORMANCE, NOODLE and THE LOOP | records, layer over layer (a new loop begins on the next bar: REC IN 3): the big dials, a sound's own dials, the levels, the held keys. Again: it only plays |
 | REC, held | catches the bars just played as a new loop, whether REC was lit or not |
 | OCT-, OCT+ | the loops as they were; put back (in PERFORMANCE and THE LOOP, and in NOODLE while REC is lit) |
 | SEQ, in PERFORMANCE | THE LOOP: all eight on top, the open one's lines under them. SEQ again: out. In NOODLE, SEQ twice |

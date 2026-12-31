@@ -242,6 +242,8 @@ typedef struct {
     float in, t, glide;
     int16_t queue;                       /* the loop on its way, or -1 */
     uint8_t rec, erase, held, by_hand, full, ran, pin;
+    uint8_t top, due, had;               /* REC has an empty loop begin at its start (HS_REC 2); it waits for its bar; there was something in it at the last look */
+    uint32_t had_rev;
     int8_t tmp[HD_BARS * HD_PT];
     /* a knob for a hand: nobody feels it being let go, so a moment without a detent is that (hd_knob) */
     uint32_t young[HD_LAYERS];           /* until when a layer is in its first time round */
@@ -349,6 +351,8 @@ void hd_move(sk_core *c, int id, float v);
 void hd_lift_off(sk_core *c, int id);
 void hd_key(sk_core *c, int k, int down);
 void hd_pick(sk_core *c, int to);
+int hd_wait(const sk_core *c);
+int hd_parked(const sk_core *c);
 void hd_fire(sk_core *c, int l);
 void hd_bars(sk_core *c, int bars);
 void hd_wipe(sk_core *c, int layer, int from, int to);
