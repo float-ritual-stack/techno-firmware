@@ -354,12 +354,106 @@ static int hd_sign_put(sk_core *c, int loop, int l, int part, int at, const tn_s
     return to;
 }
 void hd_sign_off(sk_core *c, int i) { if (i >= 0 && i < HD_SIGNS) c->hands.s.sign[i].on = 0, c->hands.rev++; }
+static uint32_t hd_tuned(const hd_state *h, int l, int p, const hd_sign *q, const tn_sound *t)   /* what a hand tuned in a solo, of the part a loop's preset is about to be: that stays. (One dial of a voice only on the same kind of voice) */
+{
+    const uint32_t k = h->kept[l] & HD_PART[p];
+    return p == SG_VOICE && k != HD_PART[p] && K_CUT[q->cut].voice != voice_of(t) ? 0u : k;
+}
+#ifdef TN_ROOMY
+#define HD_EVER(x) (x)
+#else
+#define HD_EVER(x) ((void)0)
+#endif
+static void hd_dressed(sk_core *c, int l, int part, int i)   /* in a solo no loop is read: a preset that goes into one is put on here, and stays */
+{
+    hd_state *h = &c->hands;
+    const hd_sign *q = &h->s.sign[i];
+    const int had = tn_heard(c, l)->cut;
+    if (!h->wears[l]) tn_copy(&h->worn[l], heard_bare(c, l), sizeof h->worn[l]);
+    hd_sign_on(q, &h->worn[l], 0);
+    h->wears[l] |= (uint8_t)(1u << part);
+    h->by[l][part] = (int16_t)i;
+    h->since[l][part] = 0.0f;
+    if (part == SG_VOICE) c->d[l].lean = 0.0f;
+    if (part == SG_LFO && q->v[2] == SH_FLOODS) flood_in(c, l, 2.0f);
+    if (h->worn[l].cut != had) c->snap |= (uint8_t)(1u << l);
+}
+static int hd_stands_at(const sk_core *c, int l, int f) { return l == HD_BIG ? c->p[f] : *field((tn_sound *)(uintptr_t)heard_bare(c, l), f); }
+static void hd_taken(sk_core *c, int l, int part, uint32_t fields)   /* a hand sets those in a solo, or all of a part: where the loops had them is over, it is what the hand says */
+{
+    hd_state *h = &c->hands;
+    int i;
+    if (!tn_stands_still(c)) return;
+    if (part >= 0) fields = HD_PART[part];
+    for (i = 0; i < HD_OUTS; i++) {
+        if (!h->out[i].used || h->out[i].lane != l || !(fields >> h->out[i].f & 1u)) continue;
+        h->out[i].had = h->out[i].to;
+        h->out[i].of = (int16_t)hd_stands_at(c, l, h->out[i].f);
+        h->out[i].used = 0;
+    }
+}
+static void hd_fresh(sk_core *c)         /* another place: nothing in it is tuned yet, and the loops are read once */
+{
+    hd_state *h = &c->hands;
+    int l;
+    for (l = 0; l < KL_N; l++) { h->kept[l] = 0; HD_EVER(h->ever[l] = 0); }
+    for (l = 0; l < HD_OUTS; l++) h->out[l].had = 0.0f;
+    h->pass = 1;
+}
+static void hd_stepped(sk_core *c)       /* a step back, or on: what was tuned in a solo is what still differs from before it; where a dial stands as it did, the loops have it as they had */
+{
+    hd_state *h = &c->hands;
+    int l;
+#ifdef TN_ROOMY
+    int f;
+    for (l = 0; l < KL_N; l++) {
+        const tn_sound *is = &c->hand.s[l], *was = &h->first[l];
+        h->kept[l] = 0;
+        for (f = 0; f < F_N && h->ever[l]; f++)
+            if (h->ever[l] >> f & 1u && (*field((tn_sound *)(uintptr_t)is, f) != *field((tn_sound *)(uintptr_t)was, f) || (f == F_NAME && (is->add != was->add || is->off != was->off)))) h->kept[l] |= 1u << f;
+        if (h->ever[l] && is->cut != was->cut) h->kept[l] |= HD_PART[SG_VOICE];
+    }
+#else
+    for (l = 0; l < KL_N; l++) h->kept[l] = 0;
+#endif
+    for (l = 0; l < HD_OUTS; l++)
+        if (!h->out[l].used && h->out[l].had != 0.0f && hd_stands_at(c, h->out[l].lane, h->out[l].f) == h->out[l].of) {
+            h->out[l].used = h->out[l].on = 1;
+            h->out[l].to = h->out[l].had;
+            h->out[l].now = h->out[l].had = 0.0f;
+        }
+    h->dress = 1;
+}
+static int hd_worn_still(sk_core *c)     /* a solo: the sounds are as they are. 0: there is none, or one of the presets they are made of is gone, and they are read again */
+{
+    hd_state *h = &c->hands;
+    int l, p;
+    if (!tn_stands_still(c)) { h->dress = 0; return 0; }
+    for (l = 0; l < KL_N; l++) for (p = 0; p < SG_N; p++) if (h->wears[l] >> p & 1) {
+        const hd_sign *q = h->by[l][p] >= 0 ? &h->s.sign[h->by[l][p]] : 0;
+        if (!q || !q->on || q->lane != l || q->part != p) { h->dress = 0; return 0; }
+    }
+    for (l = 0; l < KL_N && h->dress; l++) if (h->wears[l]) {
+        const int had = h->worn[l].cut;
+        h->bent[l] = 0;
+        tn_copy(&h->worn[l], heard_bare(c, l), sizeof h->worn[l]);
+        for (p = 0; p < SG_N; p++) if (h->wears[l] >> p & 1) {
+            const hd_sign *q = &h->s.sign[h->by[l][p]];
+            h->bent[l] |= hd_tuned(h, l, p, q, &h->worn[l]);
+            hd_sign_on(q, &h->worn[l], h->bent[l]);
+        }
+        if (h->worn[l].cut != had) c->snap |= (uint8_t)(1u << l);
+    }
+    h->dress = 0;
+    return 1;
+}
 static void hd_press(sk_core *c, int l, int part, const tn_sound *t)   /* a preset, REC lit: it is so from here on, so what the loop did with those dials from here to the next one is over */
 {
     hd_state *h = &c->hands;
     const int cur = h->s.cur, at = (int)h->play[cur].at, n = hd_len(&h->s.loop[cur]);
     int i, j, next, some;
-    if (hd_sign_put(c, cur, l, part, at, t) < 0) return;
+    const int is = hd_sign_put(c, cur, l, part, at, t);
+    if (is < 0) return;
     next = hd_sign_next(h, cur, l, part, at, 1, 0);
     next = next < 0 ? n : h->s.sign[next].at;
     for (i = 0; i < HD_LAYERS; i++) {
@@ -371,6 +465,9 @@ static void hd_press(sk_core *c, int l, int part, const tn_sound *t)   /* a pres
         if (!some) hd_drop(h, i);
     }
     h->bent[l] &= ~HD_PART[part];
+    h->kept[l] &= ~HD_PART[part];
+    HD_EVER(h->ever[l] &= ~HD_PART[part]);
+    if (tn_stands_still(c)) hd_dressed(c, l, part, is);
 }
 static int hd_int_of(float v) { return (int)(v + (v < 0.0f ? -0.5f : 0.5f)); }
 static int hd_moved(const hd_state *h, int lane, int f)   /* a loop has that dial somewhere else just now */
@@ -396,7 +493,12 @@ static void hd_bend(sk_core *c, int l, const tn_sound *was, const tn_sound *now,
 {
     hd_state *h = &c->hands;
     const int cut = now->cut != was->cut || whole == SG_VOICE, steps = now->phrase != was->phrase || now->add != was->add || now->off != was->off || whole == SG_PHRASE;
+    const int alone = tn_who_is(c, WHO_SOLO);
     int f, p, i;
+#ifdef TN_ROOMY
+    if (alone && !h->ever[l]) tn_copy(&h->first[l], &c->hand.s[l], sizeof h->first[l]);
+#endif
+    if (whole >= 0 && !alone) h->kept[l] &= ~HD_PART[whole];
     for (f = 0; f < F_N; f++) {
         if (*field((tn_sound *)(uintptr_t)now, f) == *field((tn_sound *)(uintptr_t)was, f) && !(steps && f == F_NAME) && !(cut && f < K_PROPS) && !(whole >= 0 && hd_part(f) == whole)) continue;
         p = hd_part(f);
@@ -410,6 +512,8 @@ static void hd_bend(sk_core *c, int l, const tn_sound *was, const tn_sound *now,
             continue;
         }
         if (i >= 0) h->bent[l] |= 1u << f;
+        if (alone) h->kept[l] |= 1u << f;
+        HD_EVER(h->ever[l] |= alone ? 1u << f : 0u);
         hd_put_in(&c->hand.s[l], now, f, cut);
         if (c->d[l].has) hd_put_in(&c->d[l].got, now, f, cut);
         if (h->wears[l]) hd_put_in(&h->worn[l], now, f, cut);
@@ -460,6 +564,7 @@ static void hd_wear(sk_core *c)          /* the sounds with the loops' presets i
 #endif
     for (l = 0; l < KL_N; l++) any |= h->wears[l];
     if (!any) return;
+    if (hd_worn_still(c)) return;
     for (l = 0; l < HD_LOOPS; l++) on[l] = (uint8_t)hd_sounds(c, l);
     for (l = 0; l < KL_N; l++) for (p = 0; p < SG_N; p++) by[l][p] = under[l][p] = -1, ago[l][p] = ago2[l][p] = 0.0f;
     for (i = 0; i < HD_SIGNS; i++) {     /* which one it is: what came last; one that came ONCE before the others */
@@ -494,7 +599,7 @@ static void hd_wear(sk_core *c)          /* the sounds with the loops' presets i
             d = h->play[loop].at - (float)q->at;
             d = d < 0.0f ? d + (float)n : d;
             if (h->by[l][p] != i || d < h->since[l][p] - 1.0f) {   /* it has just come: what a hand did to the one before is over */
-                if (h->by[l][p] != i || !(TN_LED(c) >> l & 1)) h->bent[l] &= ~HD_PART[p];   /* (but in a caught loop, which has all of it, a hand's own stays for as long as there is no other) */
+                if (h->by[l][p] != i || !(TN_LED(c) >> l & 1)) h->bent[l] = (h->bent[l] & ~HD_PART[p]) | hd_tuned(h, l, p, q, h->wears[l] ? t : &is);   /* (but in a caught loop, which has all of it, a hand's own stays for as long as there is no other) */
                 if (p == SG_LFO && q->v[2] == SH_FLOODS && h->by[l][p] != i) flood_in(c, l, 2.0f);
                 h->by[l][p] = (int16_t)i;
             }
@@ -670,7 +775,7 @@ int hd_sounds(const sk_core *c, int l)   /* is it to be heard now */
 {
     const hd_state *h = &c->hands;
     if ((h->rec || h->erase) && l == h->s.cur) return 1;
-    if (h->s.wait) return 0;
+    if (tn_who_is(c, WHO_WAIT)) return 0;
     return h->s.loop[l].kind == HL_NEXT ? l == h->s.main : h->s.loop[l].kind == HL_UNDER ? !h->s.loop[l].rest : h->play[l].on;
 }
 int hd_period(const sk_core *c, int l) { return hd_long(&c->hands.s.loop[l]); }
@@ -756,7 +861,7 @@ void hd_move(sk_core *c, int id, float v)   /* it moves: now the dial is the han
                 hd_ends(c, l, f, &lo, &hi, &at);
                 h->hand[i].base = at;
                 h->hand[i].over = h->erase || (h->rec && !(l < HD_BIG && hd_choice(tn_heard(c, l), f)));   /* (REC writes ways; a choice stays) */
-                for (k = 0; k < HD_LOOPS; k++) h->hand[i].over |= hd_sounds(c, k) && hd_find(c, k, l, f) >= 0;
+                for (k = tn_stands_still(c) && !h->rec ? HD_LOOPS : 0; k < HD_LOOPS; k++) h->hand[i].over |= hd_sounds(c, k) && hd_find(c, k, l, f) >= 0;
                 h->hand[i].on = 2;
             }
             c->quiet = 0;
@@ -837,6 +942,7 @@ static void hd_go(sk_core *c, int to)    /* that is the loop that goes round, fr
     h->play[to].kept_to = 0.0f;
     h->queue = -1;
     h->glide = 1.0f;
+    h->pass |= !h->rec;                  /* (a hand asked for it: in a solo too, that is how it is from here on) */
     h->turns++;
     for (i = 0; i < HD_HANDS; i++) h->hand[i].layer = h->hand[i].gi = -1;
 }
@@ -1392,7 +1498,7 @@ float hd_line_at(const sk_core *c, int layer, int i)   /* a layer as it is writt
 }
 
 /* ------------------------------------------------------------ as it plays --- */
-static void hd_aim(hd_state *h, int lane, int f, float to, int rank)   /* what a loop (1), one that came ONCE (2) or a hand (3) has a dial do. Loops add up; the others take it over */
+static void hd_aim(hd_state *h, int lane, int f, float to, int rank)   /* what a loop, one that came ONCE or a hand has a dial do (HW_, who.h). Loops add up; the others take it over */
 {
     int i, at = -1;
     for (i = 0; i < HD_OUTS; i++) {
@@ -1400,10 +1506,10 @@ static void hd_aim(hd_state *h, int lane, int f, float to, int rank)   /* what a
         if (!h->out[i].used && at < 0) at = i;
     }
     if (at < 0) return;
-    if (!h->out[at].used) h->out[at].now = 0.0f;
+    if (!h->out[at].used) h->out[at].now = h->out[at].had = 0.0f;
     h->out[at].used = 1;
     if (rank < h->out[at].on) return;
-    h->out[at].to = rank == h->out[at].on && rank < 3 ? p_clamp(h->out[at].to + to, -1.0f, 1.0f) : to;
+    h->out[at].to = rank == h->out[at].on && rank < HW_HAND ? p_clamp(h->out[at].to + to, -1.0f, 1.0f) : to;
     h->out[at].on = (uint8_t)rank;
     h->out[at].lane = (uint8_t)lane; h->out[at].f = (uint8_t)f;
 }
@@ -1440,8 +1546,7 @@ static void hd_bar(sk_core *c)           /* at a bar line: which loops */
     if (h->rec && h->due) hd_start(c);
     const int main = h->s.main;
     const uint32_t round = main >= 0 ? hd_round(&h->s.loop[main]) : 64u, been = main >= 0 ? line - h->play[main].begun : line, in = been % round;
-    int i, to = -1, n = 0, busy = h->rec || h->pin || h->s.wait;
-    for (i = 0; i < HD_HANDS; i++) busy |= h->hand[i].on;
+    int i, to = -1, n = 0, busy = !tn_lets(c, WM_TURN);   /* (who.h) */
     if (h->queue >= 0) hd_go(c, h->queue);
     else if (!in && been) {
         h->turns++;
@@ -1459,8 +1564,8 @@ static void hd_bar(sk_core *c)           /* at a bar line: which loops */
     for (i = 0; i < HD_LOOPS; i++) {     /* what comes ONCE ends where the one that goes round does */
         const hd_loop *o = &h->s.loop[i];
         const uint32_t mine = (hd_round(o) + 15u) & ~15u;
-        if (o->kind != HL_ONCE || h->play[i].on || h->s.wait || (h->rec && i == h->s.cur)) continue;
-        if (!h->play[i].fire && !(o->often && (h->turns + 1u) % o->often == 0u && (mine >= round ? !in : round - in == mine) && hd_any(h, i))) continue;
+        if (o->kind != HL_ONCE || h->play[i].on || tn_who_is(c, WHO_WAIT) || (h->rec && i == h->s.cur)) continue;
+        if (!h->play[i].fire && !(o->often && tn_lets(c, WM_ONCE) && (h->turns + 1u) % o->often == 0u && (mine >= round ? !in : round - in == mine) && hd_any(h, i))) continue;
         h->play[i].fire = 0;
         h->play[i].on = 1;
         h->play[i].begun = line;
@@ -1476,7 +1581,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
     const uint32_t step = c->b.step ? c->b.step - 1u : 0u;
     const int cur = h->s.cur;
     float in, q;
-    int i, g, l;
+    int i, g, l, still;
     if (h->rec && h->top && !h->due && h->rev != h->had_rev) {   /* emptied while REC is lit (CLEAR, UNDO, its last row): it is a new loop again */
         const int had = h->had;
         h->had = hd_any(h, cur) != 0;
@@ -1511,7 +1616,13 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
         hd_room(h, l, on[l], step - h->play[l].begun, 16.0f * k);
     }
     hd_wear(c);
-    for (i = 0; i < HD_OUTS; i++) h->out[i].on = 0, h->out[i].to = 0.0f;
+    still = tn_stands_still(c);          /* (what the loops did last stays, and only a hand is asked) */
+    if (h->stood && !still) {            /* it is let go: over a beat */
+        h->glide = 1.0f;
+        for (i = 0; i < HD_OUTS; i++) h->out[i].had = 0.0f;
+    }
+    h->stood = (uint8_t)still;
+    for (i = 0; i < HD_OUTS && !still; i++) h->out[i].on = 0, h->out[i].to = 0.0f;
     h->idle += (float)TN_CTL / P_SR;
     for (i = 0; i < HD_HANDS; i++)
         if (h->hand[i].on && h->hand[i].knob && (h->hand[i].still += (float)TN_CTL / P_SR) > 0.35f) hd_let(c, i);
@@ -1525,9 +1636,10 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
         if (h->play[l].off > 0.0f) h->is[i] *= 1.0f - h->play[l].off;
         f = hd_field(c, y);
         h->asleep[i] = f < 0;
-        if (f >= 0 && on[l] && !y->rest && h->play[l].off < 1.0f) hd_aim(h, y->lane, f, h->is[i], h->s.loop[l].kind == HL_ONCE ? 2 : 1);
+        if (f >= 0 && on[l] && !y->rest && h->play[l].off < 1.0f && !still) hd_aim(h, y->lane, f, h->is[i], h->s.loop[l].kind == HL_ONCE ? HW_ONCE : HW_LOOP);
     }
-    small_look(c, step, in, by);
+    if (!still) small_look(c, step, in, by);
+    h->pass = 0;
     /* the hands: heard, and written into the open loop */
     for (i = 0; i < HD_HANDS; i++) {
         float lo, hi, base, x, w;
@@ -1537,7 +1649,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
         hd_ends(c, lane, f, &lo, &hi, &base);
         x = hd_place(h->hand[i].v, lo, hi) - hd_place(base, lo, hi);
         if (h->erase) x = 0.0f, h->hand[i].wiped = 1;
-        hd_aim(h, lane, f, x, 3);
+        hd_aim(h, lane, f, x, HW_HAND);
         if (!(h->rec || h->erase) || h->due || h->hand[i].gi == gi) continue;
         w = x;                           /* what is written is what the other loops don't do already */
         for (j = 0; j < HD_LAYERS && !h->erase && h->s.loop[cur].kind != HL_ONCE; j++) {
@@ -1627,7 +1739,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
         y = &h->s.layer[t->layer - 1];
         l = y->loop;
         g = y->f;
-        if (!on[l] || y->rest || (g < HG_N && h->key[g].tap == i) || !hd_tap_is(h, t, &a, &n)) continue;
+        if (!on[l] || still || y->rest || (g < HG_N && h->key[g].tap == i) || !hd_tap_is(h, t, &a, &n)) continue;
         all = hd_long(&h->s.loop[l]);
         rel = (int)(h->now - 2u * h->play[l].begun);
         was = rel - a >= 0 ? (rel - a) / all : -((a - rel + all - 1) / all);
@@ -1656,6 +1768,9 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
     if (held & 48u && !(h->held & 48u))
         c->b.loop_at = again_from(c) & (held & 16u ? ~1u : ~3u);
     h->held = held;
+#ifdef TN_ROOMY
+    if (still) outs = h->outs;
+#endif
     led_on(c, outs);
     seen(c);
 }
@@ -1671,6 +1786,7 @@ static void hd_stamp(sk_core *c, int l, int f, float v)
     hd_adopt(c, l);
     hd_ends(c, l, f, &lo, &hi, &at);
     x = hd_place(v, lo, hi) - hd_place(at, lo, hi);
+    if (tn_stands_still(c)) hd_aim(h, l, f, x, HW_HAND);
     for (i = 0; i < HD_LAYERS && h->s.loop[cur].kind != HL_ONCE; i++) {   /* (less what the other loops do already) */
         const hd_layer *o = &h->s.layer[i];
         if (o->on && o->lane == l && o->loop != cur && hd_sounds(c, o->loop) && !o->rest && h->s.loop[o->loop].kind != HL_ONCE && hd_field(c, o) == f) x -= h->is[i];
@@ -1721,7 +1837,7 @@ int hd_back(sk_core *c, int all)         /* what was put in hands.s is what is s
     int i, b, ok = h->s.magic == HD_MAGIC;
     for (i = 0; i < HD_PAGES; i++) h->used[i] = 0;
     for (i = 0; i < HD_HANDS; i++) h->hand[i].on = 0, h->hand[i].layer = -1;
-    if (!ok) { sk_zero(&h->s, sizeof h->s); hd_init(c); return 0; }
+    if (!ok) { sk_zero(&h->s, sizeof h->s); hd_init(c); h->pass = 1; return 0; }
     h->s.cur = (uint8_t)lim(h->s.cur, 0, HD_LOOPS - 1);
     h->s.chain = (uint8_t)lim(h->s.chain, 0, 2);
     h->s.rounds = (uint8_t)lim(h->s.rounds, 1, 8);
@@ -1771,7 +1887,7 @@ int hd_back(sk_core *c, int all)         /* what was put in hands.s is what is s
         if (q->part == SG_LFO) { q->v[0] = (int16_t)lim(q->v[0], 0, TN_RATES - 1); q->v[1] = (int16_t)lim(q->v[1], 0, 100); q->v[2] = (int16_t)lim(q->v[2], 0, SH_N - 1); q->v[3] = (int16_t)lim(q->v[3], 0, TO_N + K_PROPS - 1); }
         if (q->part == SG_VOICE && q->on) for (b = 0; b < K_PROPS; b++) q->v[b] = (int16_t)lim(q->v[b], tn_prop_of(K_CUT[q->cut].voice, b)->lo, tn_prop_of(K_CUT[q->cut].voice, b)->hi);
     }
-    for (i = 0; i < KL_N; i++) for (b = 0, h->bent[i] = 0; b < SG_N; b++) h->since[i][b] = 0, h->by[i][b] = -1;
+    if (!tn_who_is(c, WHO_SOLO)) for (i = 0; i < KL_N; i++) for (b = 0, h->bent[i] = 0; b < SG_N; b++) h->since[i][b] = 0, h->by[i][b] = -1;
     if (all && h->s.hand.name >= 0 && h->s.hand.name < TN_SCENES * TN_TAKES) {
         for (i = 0; i < KL_N; i++) if (h->s.hand.s[i].cut < 0 || h->s.hand.s[i].cut >= K_CUTS || h->s.hand.s[i].phrase < 0 || h->s.hand.s[i].phrase >= K_PHRASES) return 1;
         if (c->hand.name != h->s.hand.name) land(c, h->s.hand.name);
@@ -1780,6 +1896,7 @@ int hd_back(sk_core *c, int all)         /* what was put in hands.s is what is s
         c->bpm_to = (float)c->hand.bpm;
         c->still = h->s.still != 0;
     }
+    hd_stepped(c);
     h->full = 0;
     h->rev++;
     return 1;

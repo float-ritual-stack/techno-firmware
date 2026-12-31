@@ -87,7 +87,7 @@ static int lim(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 /* an announcer: a throat that speaks, and does not hum */
 static int speaks(const tn_sound *s) { return K_CUT[s->cut].voice == KV_THROAT && s->v[KQ_APART] < 50; }
 static float mixed(const sk_core *c, int l, int lead, float hush, float *echo);
-static int tn_stands(const sk_core *c) { return (c->still || TN_LED(c)) && !c->again; }   /* nothing changes by itself: STAY says so, or a caught loop has it all */
+static int tn_stands(const sk_core *c) { return !tn_lets(c, WM_PLACE); }   /* nothing changes by itself: STAY says so, or a caught loop has it all (who.h) */
 #include "turns.h"
 const char *tn_take_name(int name) { return ROOM[lim(name / TN_TAKES, 0, TN_SCENES - 1)].take[name & 3].name; }
 int tn_scene_bpm(int scene) { return ROOM[lim(scene, 0, TN_SCENES - 1)].bpm; }
@@ -1158,6 +1158,9 @@ static int hd_choice(const tn_sound *s, int f);
 static void hd_note(hd_state *h, int lane, int f, int voice, float base, float v);
 static void hd_adopt(sk_core *c, int l);
 static void hd_wear(sk_core *c);
+static void hd_taken(sk_core *c, int l, int part, uint32_t fields);
+static void hd_fresh(sk_core *c);
+static void hd_stepped(sk_core *c);
 static void hd_press(sk_core *c, int l, int part, const tn_sound *t);
 static void hd_bend(sk_core *c, int l, const tn_sound *was, const tn_sound *now, int whole);
 static void enter(sk_core *c, int event)
@@ -1309,6 +1312,7 @@ static void land(sk_core *c, int name)   /* a take, now */
     c->snap = 63u;
     c->bpm_to = (float)c->hand.bpm;
     c->land = -1;
+    hd_fresh(c);
     c->lead = 0;                         /* a new place: nobody is in front yet */
     c->stay = 2;
     for (i = 0; i < 4; i++)              /* its dials are where it has them. (What a loop or a finger does to one is as far from there) */
@@ -1540,8 +1544,10 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         break;
     case O_ALONE:
         a = lim(a, 0, KL_N - 1) + 1;
+        if (!c->alone) c->goes_on = 0;      /* (a solo holds, until it is told otherwise) */
         c->alone = (uint8_t)(b == 2 || (!b && c->alone == a) ? 0 : a);
         break;
+    case O_LIVE: c->goes_on = (uint8_t)(a == 2 ? !c->goes_on : a != 0); break;
     case O_OUT:
         if (!c->alone && (b == 1 || b == 2)) {
             put_out(c, lim(a, 0, KL_N - 1), b == 2);
@@ -1585,6 +1591,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         c->snap = 63u;
         for (i = 0; i < KL_N; i++)
             c->hands.bent[i] = 0;
+        hd_stepped(c);
         for (i = 0; i < KL_N; i++) {     /* and what was on top of it then */
             tn_drift d, *q = &c->d[i];
             tn_copy(&d, q, sizeof d);
@@ -1653,16 +1660,20 @@ void tn_do(sk_core *c, int what, int a, int b)
             hd_note(&c->hands, l, F_N + part, 0, 0.0f, (float)a);   /* (CATCH HANDS knows of it) */
         leant(c, l, &was);
         tn_copy(&now, &was, sizeof now);
+        if (part >= 0) hd_taken(c, l, part, 0);
         if (part >= 0 && hd_writes(c)) {
             hd_mark(c, 1, 0);
             do_it(c, &now, what, a, b);
             hd_press(c, l, part, &now);
         } else {
             do_it(c, &now, what, a, b);
+            if (what == O_FIELD && a >= 0 && a < F_N && !hd_writes(c)) hd_taken(c, l, -1, 1u << a);
             hd_bend(c, l, &was, &now, part);
         }
-    } else
+    } else {
+        if (what == O_DIAL && a >= 0 && a < 4) hd_taken(c, HD_BIG, -1, 1u << a);
         do_it(c, &c->hand.s[l], what, a, b);
+    }
     hd_wear(c);
 }
 
@@ -2393,7 +2404,7 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
             c->push[i] -= 1.0f;
         if (moves & MV_SWAY)             /* two slow waves that never fall together, some 40 and 90 bars long */
             to = (q->mode == M_GEN ? 14.0f : 18.0f) * (0.6f * p_sin((uint32_t)i * 0x31000000u + (c->b.step << 21) / (uint32_t)(5 + i)) + 0.4f * p_sin((uint32_t)i * 0x57000000u + c->b.step * (1234567u + 211111u * (uint32_t)i)));
-        if ((moves & MV_SWAY || q->mode == M_GEN || !leans(c)) && !c->still && !c->again && !TN_LED(c))
+        if ((moves & MV_SWAY || q->mode == M_GEN || !leans(c)) && tn_lets(c, WM_SWAY))
             c->sway[i] += (moves & MV_SWAY || (!leans(c) && TN_STATE[c->state].moves & MV_SWAY) ? 0.0006f : 0.0f) * (to - c->sway[i]);
         v += c->sway[i] + hd_big(&c->hands, i);
         c->dial[i] += 0.12f * (p_clamp(v, 0.0f, 100.0f) - c->dial[i]);
