@@ -117,6 +117,11 @@ await shot("2-coffee-table");
   { const p = await text("#name .big"); await page.tap("#next"); await wait(250); check(p !== await text("#name .big"), `the arrow: another name (${p} to ${await text("#name .big")})`); }
   { const p = await S(); await page.tap("#lanes button:nth-child(2)"); await wait(250); const q = await S(); await page.tap("#kind"); await wait(250); const r = await S(); await touch("touchStart", [await at("#lanes button:nth-child(2)")]); await wait(600); await touch("touchEnd", []); await wait(200); const t = await S(); await page.tap("#solo"); await wait(200);
     check(!(p[4] & 2) && q[4] & 2 && q[5] === 0 && !(r[4] & 2) && t[5] === 2, "a second tap on its label sends it off, the button calls it back, a press that stays plays it alone"); }
+  { // Pattern on a sound that spells a name: the page stopped drawing here, at the line that says whose pattern it is (until 2026-12-31). It is said now and then, so this waits for it
+    await page.tap("#lanes button:nth-child(4)"); await page.tap("#secs button:nth-child(4)"); await wait(300); const at_ = new Set(); let fits = true, live = 0;
+    for (let k = 0; k < 600 && at_.size < 4; k++) { const [n, m] = await page.evaluate(() => { const g = [...document.querySelectorAll("#grid button")]; return [g.findIndex((b) => b.classList.contains("now")), g.filter((b) => !b.classList.contains("out")).length]; }); live = m; if (n >= 0) at_.add(n); fits &&= n < m; await wait(70); }
+    check(at_.size >= 4 && fits && /name/i.test(await text("#kind")), `its pattern is its name, and the grid goes along (${live} steps, the mark on ${[...at_].join(", ")}; ${await text("#kind")})`); await shot("5-grid-name"); await page.tap("#secs button:nth-child(1)"); await wait(200);
+  }
   await page.tap("#lanes button:nth-child(1)"); await wait(250); check(!await page.isVisible("#secs button:nth-child(5)") && await page.locator("#panel .dial").count() === 8, "the kick is the clock and no train: it has its voice");
   await mode(1); for (let k = 0; k < 9 && (await S())[8] >> 2 !== first; k++) { await page.tap("#snext"); await wait(1300); } check(!await page.locator("#cells.board").count(), "another scene: its own cells again");
   const [n, m, fields] = await page.evaluate(async () => { const w = await import("./worlds.js"), q = await WebAssembly.compile(await (await fetch("app.wasm")).arrayBuffer()), s = new Proxy({}, { get: () => () => 0 }), x = new WebAssembly.Instance(q, { wasi_snapshot_preview1: s, env: s }).exports; return [x.ph_count(3), w.GRIP.length, x.ph_count(13)]; });
@@ -160,10 +165,6 @@ await mode(1); await mode(2);
   }
   await set([LONG, 31], [TURN, 31]); await page.evaluate(() => port.postMessage([["ph_do", 9, 18, 1], ["ph_do", 9, 22, 1]])); const theirs = await watch(5000); check(theirs.live === 31 && all(theirs) >= 29 && await page.locator("#grid .on:not(.out)").count() === 6, `lf1m's own: START 31, LENGTH 31 and two hits in the second row, lit (${say(theirs)})`); await shot("5-grid-31");
   await page.evaluate(() => port.postMessage([["ph_do", 9, 18, 0], ["ph_do", 9, 22, 0]])); await set([TURN, was[FIELD + 3 * TURN]], [LONG, was[FIELD + 3 * LONG]]);
-  // where names are spelled the page stopped drawing here, at the line that says whose pattern it is
-  const home = (await S())[8]; await page.evaluate(() => port.postMessage([["ph_do", 2, 32, 0]])); for (let k = 0; k < 100 && (await S())[8] !== 32; k++) await wait(100); await page.tap("#lanes button:nth-child(4)"); await page.tap("#secs button:nth-child(4)"); await wait(300); const word = await watch(9000);
-  check(all(word) >= 4 && word.at.every(([, n]) => n < word.live) && /name/i.test(await text("#kind")), `DEPARTURES: a name's grid goes along with it (${say(word)}; ${await text("#kind")})`); await shot("5-grid-name");
-  await page.evaluate((n) => port.postMessage([["ph_do", 2, n, 0]]), home); for (let k = 0; k < 100 && (await S())[8] !== home; k++) await wait(100);
   await page.tap(`#lanes button:nth-child(${was0 + 1})`); await page.tap("#secs button:nth-child(4)"); await wait(200);
 }
 await page.tap("#secs button:nth-child(1)"); await wait(200);
