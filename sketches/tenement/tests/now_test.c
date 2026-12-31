@@ -63,6 +63,22 @@ int main(void)
             bars(8); OK(!a.small.asked, "take %d: what was asked for never ends", take);
         }
     }
+    /* left alone for half an hour with the small loops and every sound lit: it has become something else, and at OFTEN's pace */
+    for (take = 1; take < TN_SCENES * TN_TAKES; take += 7) {
+        static const int OFTEN[] = { 22, 75, 100 };
+        int k, last = 0;
+        for (k = 0; k < 3; k++) {
+            int from[KL_N], cut[KL_N], other = 0, news = 0, floor = take / TN_TAKES == 1 ? 4 : KL_N, n;
+            start(take, OFTEN[k]); tn_do(&a, O_DIAL, P_ROAM, 15);
+            for (l = 0; l < KL_N; l++) { from[l] = a.d[l].has ? a.d[l].from : -1; cut[l] = 0; }
+            n = 30 * a.hand.bpm / 4;
+            for (i = 0; i < n; i++) { bars(1); for (l = 0; l < KL_N; l++) { const int f = a.d[l].has ? a.d[l].from : -1; if (f != from[l]) { from[l] = f; news++; cut[l] = 1; } } }
+            for (l = 0; l < KL_N; l++) other += cut[l];
+            printf("take %2d OFTEN %3d: %2d new sounds in half an hour, in %d places\n", take, OFTEN[k], news, other);
+            OK(other >= floor - 2 && news > last && news <= n / 8, "take %d OFTEN %d: %d new, %d places", take, OFTEN[k], news, other);
+            last = news;
+        }
+    }
     OK(total > 40, "only %d left over in all: this proves little", total);
     /* only theirs, and there are none: nothing to bring. BACK: to before it */
     start(0, 0); tn_do(&a, O_DIAL, P_ROAM, TN_YOURS); bars(2); press(); OK(!a.small.asked, "a loop of theirs, and they have none");
