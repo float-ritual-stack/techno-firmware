@@ -18,6 +18,7 @@
 #include "sk.h"
 #ifdef TN_ROOMY
 #define K_AHEAD                          /* (a caught loop has the patterns where they were: catch.h) */
+#define K_STEPS                          /* (a hand can draw on a pattern's steps: how hard, how high, which slide. k_phrase.h) */
 #endif
 #include "k_play.h"
 #include "k_kick.h"
@@ -57,9 +58,13 @@ typedef struct {
     int16_t habit;                       /* TN_HABIT's: 0, as written */
     int16_t echo, room;                  /* its own share of each, %, more or less than it sends anyway: 0, as written; -100 none, 100 four times as much */
     uint32_t add, off;                   /* steps put in and taken out by hand */
+#ifdef K_STEPS
+    k_line line;                         /* and what a hand has drawn on them. It goes wherever add and off go: tn_steps_from, tn_steps_same, tn_steps_none */
+#endif
 } tn_sound;
 typedef struct { tn_sound s[KL_N]; int16_t bpm, key, swing, room, echo, lid, ring, name, big[4], waits; } tn_take;   /* name: scene * 4 + take; big: where its four dials start; waits: bits, the sounds it has and doesn't play yet */
 
+enum { ROW_PITCH, ROW_HIT, ROW_GLIDE };
 /* the fields of a sound, for tn_do(O_FIELD) and the dials */
 enum { F_V0, F_ATTACK = K_PROPS, F_HOLD, F_FADE, F_FLOOR, F_RATE, F_DEPTH, F_SHAPE, F_TO, F_LEVEL, F_TURN, F_LOOP, F_TRIM, F_NEAR, F_LATE, F_NAME, F_STUCK, F_HABIT, F_ECHO, F_ROOM, F_N };   /* F_NAME: which of the kit's names its pattern is */
 enum { TO_TONE, TO_PUSH, TO_LENGTH, TO_LEVEL, TO_PITCH, TO_N };   /* what an LFO moves, as the takes have it; TO_N + a prop: that one of the voice's */
@@ -210,7 +215,12 @@ typedef struct { uint8_t bars, speed, mutate, kind, often, rest; } hd_loop;   /*
 enum { HA_NONE, HA_HEARD, HA_HANDS };  /* what waits for a loop: what was heard (CATCH), or what the hands did (CATCH HANDS) */
 enum { HR_BAR, HR_BEAT, HR_LOOP };      /* how much of a loop CHANCE asks about at a time */
 typedef struct { uint8_t less, miss, roll, spare; uint16_t hole[HD_BARS]; } hd_nudge;   /* how a loop leaves room for the preset. All of it 0: it plays whole. less: 100 - AMOUNT; miss: 100 - CHANCE; roll: HR_; hole: the 16ths of each bar in which the preset plays, a bit each */
-typedef struct { uint8_t on, lane, part, spare; int16_t at, cut, v[K_PROPS]; } hd_sign;   /* a preset that was put in: its loop + 1 (0: none), its sound, which part of it, from which point of the loop on; and all its values, as they are kept in a tn_sound */
+#ifdef K_STEPS
+#define HD_SIGN_LINE k_line line;        /* (SG_PHRASE) */
+#else
+#define HD_SIGN_LINE
+#endif
+typedef struct { uint8_t on, lane, part, spare; int16_t at, cut, v[K_PROPS]; HD_SIGN_LINE } hd_sign;   /* a preset that was put in: its loop + 1 (0: none), its sound, which part of it, from which point of the loop on; and all its values, as they are kept in a tn_sound */
 #ifdef TN_ROOMY
 typedef struct { uint32_t bar[HD_BARS], late; uint16_t cut, on; } hd_from;   /* the 16th of the patterns that each bar of a caught loop began at. It was caught in the middle of one: the rest of that is from the round before, and began at late */
 #endif
@@ -338,6 +348,10 @@ struct sk_core {
     uint8_t turns;                       /* changes so far, of those that may bring another sound */
     uint8_t less, rest, anchor, rounds, backs;   /* GENERATIVE: it is taking away; lines to leave it alone; the sound that holds still; turns and returns so far */
     kx_kick kick;                        /* the floor, with what THUMP's SIMMER has and the kit's kick has not */
+#ifdef K_STEPS
+    k_line drawn[KL_N];                  /* what is drawn on the pattern each plays now */
+    float kick_force, kick_pitch;        /* its last hit, as a hand has drawn it: -1..1, and so many times its note, less 1 */
+#endif
     kv_rumble under;
     kv_metal pipes;                      /* REACT in SWEATBOX: the building itself, which nobody strikes */
     float shiver, shaken, pipes_of[3], roar;   /* how far the kick has set it going, 0..1; the same without steps; which pipe it is; how loud it rings */
@@ -461,6 +475,10 @@ enum {
     O_OUT,                               /* sound a: b 1 out for now, and it comes back by itself (GENERATIVE; elsewhere it is off), 2 off until a hand has it back */
     O_TRIM,                              /* place a: b dB, TN_TRIM_LO .. TN_TRIM_HI. Over the mixer, its LEVEL and what is caught, and in none of them */
     O_LIVE,                              /* the solo in NOODLE: a 1 the loops go on under it, 0 all stands as it was heard (who.h), 2 the other */
+#ifdef K_STEPS
+    O_PITCH, O_HIT, O_GLIDE,             /* step a of what is drawn on its pattern: b semitones; b 1..100 as hard, 0 as written; slid into, or not: b */
+    O_ROW,                               /* a: of ROW_: b places long, 0 as the pattern; or b -1: nothing is drawn there */
+#endif
     O_N
 };
 #define TN_TRIM_LO -12
@@ -502,6 +520,9 @@ enum { WHY_SET, WHY_LOOPS, WHY_ITSELF, WHY_BIG, WHY_PLAYS = WHY_BIG + 4, WHY_N }
 void tn_why(const sk_core *c, sk_core *spare, int f, float *is);   /* why it is there: where the hand left it, then with each thing on top of the last (WHY_), and what plays. Only looks: it tries them on a spare */
 #endif
 void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came);
+#ifdef K_STEPS
+void tn_line_held(k_line *d);            /* one that was kept, or shared: within what there is */
+#endif
 void tn_copy(void *to, const void *from, uint32_t bytes);
 #define tn_mode(c) (TN_STATE[(c)->state].mode)
 #endif

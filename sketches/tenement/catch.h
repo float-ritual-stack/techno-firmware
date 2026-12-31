@@ -206,7 +206,7 @@ static int net_other(const tn_sound *a, const tn_sound *b, int part)   /* it tur
 {
     int f;
     if (part == SG_VOICE && a->cut != b->cut) return 1;
-    if (part == SG_PHRASE && (a->phrase != b->phrase || a->add != b->add || a->off != b->off || a->turn != b->turn || a->loop != b->loop)) return 1;
+    if (part == SG_PHRASE && (a->phrase != b->phrase || !tn_steps_same(a, b) || a->turn != b->turn || a->loop != b->loop)) return 1;
     for (f = 0; f < F_N; f++)
         if (hd_part(f) == part && (f == F_RATE || f == F_STUCK || f == F_TRIM || hd_choice(a, f)) && tn_field(a, f) != tn_field(b, f)
             && (f != F_TRIM || tn_field(a, f) - tn_field(b, f) > 6 || tn_field(b, f) - tn_field(a, f) > 6)) return 1;

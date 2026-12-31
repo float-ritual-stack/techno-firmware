@@ -41,42 +41,55 @@ void OUT(pg_outs)(int mute, int alone) { LC.mute = (uint8_t)mute; LC.alone = (ui
 uint8_t *OUT(pg_kept)(void) { hd_set *s = hd_kept(&LC); LOOPS_KEPT; return (uint8_t *)s; }
 int OUT(pg_kept_n)(void) { return (int)sizeof(hd_set); }
 int OUT(pg_kept_at)(int what) { return what == 2 ? (int)__builtin_offsetof(hd_set, off) : what ? (int)__builtin_offsetof(hd_set, loop) : (int)__builtin_offsetof(hd_set, chain); }
-/* bytes just put there that are n long: kept before a loop had room for the preset, which reads as 0; and kept before a sound had its own share of echo and room, they have to be moved apart (0: as written). 1: it can be read */
-#define WAS_SET(LAYERS, PAGES, SIGNS) \
-    uint8_t head[__builtin_offsetof(hd_set, loop)]; \
-    hd_loop loop[8]; \
-    hd_layer layer[LAYERS]; \
-    hd_tap tap[192]; \
-    int8_t pt[PAGES][HD_PT]; \
-    hd_sign sign[SIGNS]; \
-    uint8_t slide[8]; \
-    hd_nudge nudge[8];
-typedef struct { WAS_SET(72, 512, 96) } hd_was_set;   /* a set as it was until there were caught loops: less of everything, and no from */
-typedef struct { WAS_SET(144, 1024, 256) hd_from from[8]; } hd_eight;   /* and until there were sixteen loops */
-enum { SET_WAS1 = sizeof(hd_was_set), SET_WAS = SET_WAS1 - sizeof(((hd_was_set *)0)->nudge), SET_WAS2 = SET_WAS - 4 * KL_N, SET_EIGHT = sizeof(hd_eight) };
-int OUT(pg_fits)(int n) { return n == (int)sizeof(hd_set) || n == SET_EIGHT || n == SET_WAS1 || n == SET_WAS || n == SET_WAS2; }
-#define PUT(what) for (i = 0; i < (int)sizeof old->what; i++) ((uint8_t *)LC.hands.s.what)[i] = ((const uint8_t *)old->what)[i]
-#define PUT_ALL PUT(loop); PUT(layer); PUT(tap); PUT(pt); PUT(sign); PUT(slide); PUT(nudge)
+/* Bytes just put there that are n long, kept by a page before this one. Oldest first: before a sound had its own share of echo and room; before a loop had
+ * room for the preset; before there were caught loops, less of everything; before a hand could draw on the steps of a pattern (k_line); and before there
+ * were sixteen loops. What wasn't there reads as 0: as written. pg_fits: it can be read. pg_fit: and is moved to where it is now */
+typedef struct { uint32_t w[__builtin_offsetof(tn_sound, line) / 4]; } hd_was_sound;
+typedef struct { hd_was_sound s[KL_N]; uint8_t rest[sizeof(tn_take) - __builtin_offsetof(tn_take, bpm)]; } hd_was_take;
+typedef struct { uint8_t b[__builtin_offsetof(hd_sign, line)]; } hd_was_sign;
+#define HD_WAS(layers, taps, pages, signs) \
+    uint32_t head[__builtin_offsetof(hd_set, hand) / 4]; hd_was_take hand; hd_loop loop[8]; \
+    hd_layer layer[layers]; hd_tap tap[taps]; int8_t pt[pages][HD_PT]; hd_was_sign sign[signs]; uint8_t slide[8]; hd_nudge nudge[8]
+typedef struct { HD_WAS(72, 192, 512, 96); } hd_was_small;
+typedef struct { HD_WAS(144, 192, 1024, 256); hd_from from[8]; } hd_was_plain;
+typedef struct {
+    uint8_t head[__builtin_offsetof(hd_set, loop)]; hd_loop loop[8]; hd_layer layer[144]; hd_tap tap[192]; int8_t pt[1024][HD_PT];
+    hd_sign sign[256]; uint8_t slide[8]; hd_nudge nudge[8]; hd_from from[8];
+} hd_was_eight;
+enum { SET_EIGHT = sizeof(hd_was_eight), SET_PLAIN = sizeof(hd_was_plain), SET_WAS1 = sizeof(hd_was_small), SET_WAS = SET_WAS1 - sizeof(((hd_was_small *)0)->nudge), SET_WAS2 = SET_WAS - 4 * KL_N };
+static int fits(int n) { return n == (int)sizeof(hd_set) || n == SET_EIGHT || n == SET_PLAIN || n == SET_WAS1 || n == SET_WAS || n == SET_WAS2; }
+int OUT(pg_fits)(int n) { return fits(n); }
+static void fit_put(void *to, const void *from, uint32_t n) { uint32_t i; for (i = 0; i < n; i++) ((uint8_t *)to)[i] = ((const uint8_t *)from)[i]; }
+#define PUT(what) fit_put(t->what, old->what, sizeof old->what)
+#define FIT_SAME PUT(loop); PUT(layer); PUT(tap); PUT(pt); PUT(slide); PUT(nudge); fit_put(t, old->head, sizeof old->head)
+#define FIT_OLD(old) do { \
+    FIT_SAME; \
+    for (i = 0; i < KL_N; i++) fit_put(&t->hand.s[i], &old->hand.s[i], sizeof(hd_was_sound)); \
+    fit_put(&t->hand.bpm, old->hand.rest, sizeof old->hand.rest); \
+    for (i = 0; i < (int)(sizeof old->sign / sizeof old->sign[0]); i++) fit_put(&t->sign[i], &old->sign[i], sizeof(hd_was_sign)); } while (0)
 void OUT(pg_fit)(int n)
 {
-    static union { hd_was_set was; hd_eight eight; uint8_t b[SET_EIGHT]; } o;
-    uint8_t *b = (uint8_t *)&LC.hands.s;
+    static union { hd_was_small small; hd_was_plain plain; hd_was_eight eight; uint8_t b[sizeof(hd_was_eight)]; } was;
+    hd_set *t = &LC.hands.s;
+    uint8_t *b = (uint8_t *)t;
     int i, l, to = SET_WAS - 1, from = n - 1;
-    if (n == (int)sizeof(hd_set)) return;
+    if (n == (int)sizeof(hd_set) || !fits(n)) return;
     if (n == SET_WAS2)
         for (l = KL_N - 1; l >= 0; l--) {
-            const int gap = (int)(__builtin_offsetof(hd_set, hand) + sizeof(tn_sound) * (uint32_t)l + __builtin_offsetof(tn_sound, echo));
+            const int gap = (int)(__builtin_offsetof(hd_set, hand) + sizeof(hd_was_sound) * (uint32_t)l + __builtin_offsetof(tn_sound, echo));
             while (to >= gap + 4) b[to--] = b[from--];
             for (i = 0; i < 4; i++) b[to--] = 0;
         }
     if (n == SET_WAS2) n = SET_WAS;
-    for (i = 0; i < SET_EIGHT; i++) o.b[i] = i < n ? b[i] : 0;
-    for (i = (int)sizeof o.was.head; i < (int)sizeof(hd_set); i++) b[i] = 0;
-    if (n == SET_EIGHT) { const hd_eight *old = &o.eight; PUT_ALL; PUT(from); }
-    else { const hd_was_set *old = &o.was; PUT_ALL; }
-    for (i = 8; i < HD_LOOPS; i++) { LC.hands.s.loop[i].bars = 4; LC.hands.s.loop[i].speed = 2; }   /* (as hd_init has them) */
+    for (i = 0; i < (int)sizeof was; i++) was.b[i] = i < n ? b[i] : 0;
+    for (i = 0; i < (int)sizeof(hd_set); i++) b[i] = 0;
+    if (n == SET_EIGHT) { const hd_was_eight *old = &was.eight; FIT_SAME; PUT(sign); PUT(from); }
+    else if (n == SET_PLAIN) { const hd_was_plain *old = &was.plain; FIT_OLD(old); PUT(from); }
+    else { const hd_was_small *old = &was.small; FIT_OLD(old); }
+    for (i = 8; i < HD_LOOPS; i++) { t->loop[i].bars = 4; t->loop[i].speed = 2; }   /* (as hd_init has them) */
 }
-#undef PUT_ALL
+#undef FIT_OLD
+#undef FIT_SAME
 #undef PUT
 int OUT(pg_back)(int all) { int ok = hd_back(&LC, all); LC.hands.rev++; LOOPS_BACK; return ok; }
 /* the sounds that were off and a hand's move has brought back since that was last asked: bits. And a step back, with which were off then */

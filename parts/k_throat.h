@@ -33,6 +33,7 @@ static void kv_throat_strike(void *s, const float *v, const k_env *e, const k_hi
         q->hz = 1.2f * q->to;
         q->at = 0.0f;
     }
+    if (K_GLIDES(h)) q->hz = q->to;
     q->e = 1.0f;
     q->t = 0.0f;
     q->amp = h->vel;
@@ -54,6 +55,7 @@ static int kv_throat_run(void *s, const float *v, const k_env *e, float *l, floa
     q->hz += g * (q->to - q->hz);
     q->t += tick;
     bend = 1.0f + (1.0f - three) * (0.06f - 0.22f * (q->t < 0.8f ? q->t : 0.8f)) + 0.012f * p_sin((uint32_t)(q->t * 5.3f * 65536.0f) << 16);
+    bend = K_BENT(e, bend);
     inc[0] = p_hz(q->hz * bend);
     inc[1] = p_hz(q->hz * bend * (1.0f + 0.012f * apart));
     inc[2] = p_hz(q->hz * bend * 1.4983f);

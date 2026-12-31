@@ -18,7 +18,9 @@ static void bars(sk_core *c, float n) { on(c, (uint32_t)(n * 16.0f * (float)six(
 static void start(sk_core *c, float *m, int take) { memset(m, 0, sizeof ma); sk_init(c, 1u, m); c->p[P_ROAM] = TN_HERE; tn_do(c, O_TAKE, take, 0); tn_do(c, O_STAY, 1, 0); on(c, 22050); to_bar(c); }
 static int pages(const sk_core *c) { int i, n = 0; for (i = 0; i < HD_PAGES; i++) n += c->hands.used[i]; return n; }
 static int layers(const sk_core *c, int loop) { int i, n = 0; for (i = 0; i < HD_LAYERS; i++) n += c->hands.s.layer[i].on && c->hands.s.layer[i].loop == loop; return n; }
+#ifdef TN_ROOMY
 static int hd_find_in(const sk_core *c, int loop, int lane, int f) { int i; for (i = 0; i < HD_LAYERS; i++) if (c->hands.s.layer[i].on && c->hands.s.layer[i].loop == loop && c->hands.s.layer[i].lane == lane && c->hands.s.layer[i].f == f) return 1; return 0; }
+#endif
 static float kat(const sk_core *c, int l) { int all = hd_period(c, l), r = (int)(2u * (c->b.step - 1u - c->hands.play[l].begun)) % all; return (float)(r < 0 ? r + all : r) + 2.0f * c->hands.in; }
 static int signs(const sk_core *c, int loop) { int i, n = 0; for (i = 0; i < HD_SIGNS; i++) n += c->hands.s.sign[i].on == loop + 1; return n; }
 static const tn_sound *called(const sk_core *c) { static tn_sound t; hd_named(c, c->picked, 0, &t); return &t; }

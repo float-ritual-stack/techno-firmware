@@ -6,19 +6,37 @@
  * Reading one is a pure function of the 16th: nothing is kept, so it can be asked ahead (the screen), backwards, or late.
  * A NAME is a phrase too (its lane is KL_N: anybody's): the vowels of what is written on the board are the hits, a letter a 16th, and
  * k_read_in reads it for a lane, which gives each vowel its note there and says how slowly that lane spells.
- * What can be done to it without writing another: TURN it, SHORTen the loop, TRIM the least of its hits, cut or add one by hand. */
+ * What can be done to it without writing another: TURN it, SHORTen the loop, TRIM the least of its hits, cut or add one by hand; and in a toy
+ * that has room (K_STEPS), draw on its steps: how hard, how high, and which of them slide (k_line). */
 #ifndef K_PHRASE_H
 #define K_PHRASE_H
 #include "k_voice.h"
 #include "k_cuts.h"
 
 typedef struct { const char *name, *grid; uint8_t lane, nn; int8_t note[8]; } k_phrase;
+#ifdef K_STEPS
+/* what a hand has drawn on the steps. All 0: nothing, and it is played as written to the bit */
+typedef struct {
+    int8_t pitch[32];                    /* semitones over the note that is written */
+    int8_t hit[32];                      /* how hard, 1..100; 0: as written. 80 is a plain hit, 92 a loud one, 40 a soft one */
+    uint32_t slide;                      /* bits: that step is slid into */
+    uint8_t pitch_n, hit_n, spare[2];    /* a row of its own length goes round by itself, a place a 16th, whatever the pattern does; 0: it is the pattern's own steps */
+} k_line;
+#endif
 typedef struct {                         /* how it is read */
     int turn, loop;                      /* loop 0: its own */
     float trim;                          /* 0..1: this much of it is gone, the least of it first */
     uint32_t add, cut;                   /* bit i: a hit by hand, or one taken out, at place i of the loop */
+#ifdef K_STEPS
+    const k_line *line;                  /* or 0 */
+#endif
 } k_how;
-typedef struct { char c; uint8_t at; int8_t note; uint8_t hold; uint32_t lap; uint8_t vowel; float part; } k_read_t;   /* c '.': nothing. hold: 16ths. vowel: 1..5, in a name. part: 0..1, of the one that THIN takes next */
+#ifdef K_STEPS
+#define K_READ_DRAWN int8_t pitch, hit; uint8_t slide;   /* of the hit that is read, as in a k_line */
+#else
+#define K_READ_DRAWN
+#endif
+typedef struct { char c; uint8_t at; int8_t note; uint8_t hold; uint32_t lap; uint8_t vowel; float part; K_READ_DRAWN } k_read_t;   /* c '.': nothing. hold: 16ths. vowel: 1..5, in a name. part: 0..1, of the one that THIN takes next */
 
 static const k_phrase K_PHRASE[] = {
     { "FOUR", "X...x...x...x...", KL_FLOOR, 1, { 0 } },
@@ -115,6 +133,25 @@ static inline float k_weight(char c, int i)
     return (c == 'X' ? 3.0f : c == 'o' ? 1.0f : 2.0f) + (i % 16 == 0 ? 1.2f : i % 4 == 0 ? 0.6f : i % 2 == 0 ? 0.25f : 0.0f) + 0.2f * k_hash((uint32_t)i, 5u, 9u);
 }
 
+#ifdef K_STEPS
+static inline int k_row_at(uint32_t n, int own, int i) { return (own ? (int)(n % (uint32_t)own) : i) & 31; }   /* which place of a row is read at 16th n, where the pattern is at its place i */
+static inline float k_hard(int hit) { return 0.0125f * (float)hit; }
+static inline int k_hit_of(char c) { return c == 'X' ? 92 : c == 'o' ? 40 : 80; }   /* where a row begins: what is written, as it would be drawn */
+/* the same as k_weight, for one a hand has drawn: it weighs what is drawn, on the same scale: at an o's, an x's or an X's place, exactly what they do. Quieter than an o, the beat it is on hardly saves it */
+static inline float k_weight_drawn(int hit, int i)
+{
+    const float v = k_hard(hit);
+    return (v < 1.0f ? 2.0f * v : 2.0f + (v - 1.0f) * (1.0f / 0.15f)) + (v < 0.5f ? 2.0f * v : 1.0f) * (k_weight('o', i) - 1.0f);
+}
+static inline float k_weighs(const k_how *h, char c, int j, uint32_t n)   /* place j of the loop, which comes at 16th n */
+{
+    const int hit = h->line ? h->line->hit[k_row_at(n, h->line->hit_n, j)] : 0;
+    return hit ? k_weight_drawn(hit, j) : k_weight(c, j);
+}
+#else
+#define k_weighs(h, c, j, n) k_weight(c, j)
+#endif
+
 /* what is played at 16th n since the start (n may be anything) */
 static inline void k_read(const k_phrase *p, const k_how *h, uint32_t n, k_read_t *o)
 {
@@ -134,14 +171,14 @@ static inline void k_read(const k_phrase *p, const k_how *h, uint32_t n, k_read_
         o->c = '.';
         return;
     }
-    w = k_weight(c, i);
+    w = k_weighs(h, c, i, n);
     for (j = 0; j < loop; j++) {
         char d = k_written(p, len, h, j);
         if (!k_is_hit(d))
             continue;
         hits++;
         before += j < i;
-        over += k_weight(d, j) > w;
+        over += k_weighs(h, d, j, n + (uint32_t)(j - i)) > w;
     }
     keep = (int)((float)hits * (1.0f - h->trim) + 0.999f);
     if (over >= keep) {
@@ -151,6 +188,14 @@ static inline void k_read(const k_phrase *p, const k_how *h, uint32_t n, k_read_
     w = (float)hits * (1.0f - h->trim) - (float)over;
     o->part = w < 1.0f ? w : 1.0f;       /* (it goes quieter before it goes: no steps in the dial. A name has three hits or so) */
     o->note = p->note[(o->lap * (uint32_t)hits + (uint32_t)before) % p->nn];
+#ifdef K_STEPS
+    o->pitch = o->hit = 0; o->slide = 0;
+    if (h->line) {
+        o->pitch = h->line->pitch[k_row_at(n, h->line->pitch_n, i)];
+        o->hit = h->line->hit[k_row_at(n, h->line->hit_n, i)];
+        o->slide = h->line->slide >> i & 1u;
+    }
+#endif
     for (o->hold = 1; i + o->hold < loop && k_written(p, len, h, i + o->hold) == '-'; o->hold++)
         ;
 }
@@ -172,6 +217,9 @@ static inline void k_read_in(const k_phrase *p, int lane, const k_how *h, uint32
     }
     own.turn = h->turn; own.trim = h->trim; own.add = h->add; own.cut = h->cut;
     own.loop = h->loop ? h->loop : lane == KL_LOW ? 16 : 0;
+#ifdef K_STEPS
+    own.line = h->line;
+#endif
     k_read(p, &own, n >> slow, o);
     if (o->c == '.')
         return;

@@ -17,7 +17,7 @@ static void kv_hum_strike(void *s, const float *v, const k_env *e, const k_hit *
     kv_hum *u = (kv_hum *)s;
     (void)e;
     u->to = h->hz * k_semis(v[KH_TUNE]);
-    if (u->e < 1e-4f || u->f <= 0.0f)
+    if (u->e < 1e-4f || u->f <= 0.0f || K_GLIDES(h))
         u->f = u->to;
     u->a = h->vel;
     u->left = h->len * 0.01f * v[KH_LENGTH];
@@ -32,10 +32,11 @@ static int kv_hum_run(void *s, const float *v, const k_env *e, float *l, float *
     if (u->left <= 0.0f && u->e < 1e-5f)
         return 0;
     u->f += (u->to - u->f) * 0.01f;
-    a = p_hz(u->f);
-    b = p_hz(1.4983f * u->f);
-    c = p_hz(2.003f * u->f);
-    d = p_hz(u->f + bt);
+    w = K_BENT(e, u->f);
+    a = p_hz(w);
+    b = p_hz(1.4983f * w);
+    c = p_hz(2.003f * w);
+    d = p_hz(w + bt);
     for (i = 0; i < n; i++) {
         to = u->left > 0.0f ? u->a : 0.0f;
         u->left -= 1.0f;
@@ -141,6 +142,7 @@ static void kv_strings_strike(void *s, const float *v, const k_env *e, const k_h
     uint32_t i;
     (void)e;
     t->to = h->hz * k_semis(v[KS_TUNE]);
+    if (K_GLIDES(h)) t->f = t->to;
     if (t->e < 1e-4f || t->f <= 0.0f) {
         t->f = t->to;
         if (!t->p[1][0])
@@ -163,7 +165,7 @@ static int kv_strings_run(void *s, const float *v, const k_env *e, float *l, flo
         return 0;
     t->f += (t->to - t->f) * 0.006f;
     for (j = 0; j < 4u && c[j] > -99; j++, m++) {
-        a = t->f * k_semis((float)c[j]);
+        a = K_BENT(e, t->f) * k_semis((float)c[j]);
         in[j][0] = p_hz(a * ap);
         in[j][1] = p_hz(a / ap);
     }
