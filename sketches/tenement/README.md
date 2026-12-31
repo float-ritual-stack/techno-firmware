@@ -53,6 +53,10 @@ hall; RAILS are a thud; STATION BELL is an octave down and plainer; the hum is U
 shut (PLATFORM HUM itself is as it was: a sound of lf1m's depends on it). In GENERATIVE the hum doesn't come in while the voice or the bell is there,
 nor they while it is, unless nobody else is left (`TWO_TONES` in `core.c`). TANNOY's right end is half as strong as it was: it put
 the bell over everything.
+Later the same day, of a clip of the kick, the low and WET FLOOR: "it might just be a boring beat also", and "why this sound for the high end". That
+puff was the high end of all four takes. Two have their own now: FIRST TRAIN has SMEAR's hats, each hit a little different, over a kick that leans;
+LAST TRAIN has LONG DROP on the back beat of its half time, a drip where a snare would be, and LOCKER with it as the crack to its whoop: near, dry and
+over at once ("its like all 'whiiiii' of a whip, but no crack to make it actually connect"). Its LID is higher than the others', or nobody would hear it. The other two keep WET FLOOR.
 
 **From THUMP and SMEAR.** The kicks run on `k_kick.h`; SIMMER is THUMP's, with its bend, glue, dark top and its own rumble under it, so its takes leave
 the low to it, and the rumble steps back when LOW comes in. The hats play the bar lf1m kept in SMEAR (`BAR` in `core.c`): each of the sixteen a little

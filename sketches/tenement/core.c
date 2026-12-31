@@ -480,6 +480,7 @@ static void one_in(tn_sound *s, int name, int l)   /* one sound of a take, as it
         flood_on(s, f);
     if (name / TN_TAKES == TN_STATION) {
         s->near = TRAIN[name & 3][l][0]; s->late = TRAIN[name & 3][l][1]; s->stuck = TRAIN[name & 3][l][2];
+        s->echo = s->room = (int16_t)-TRAIN[name & 3][l][3];
     }
 }
 
@@ -2616,7 +2617,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         n->late = 0.95f * p_clamp(0.01f * (float)s->late + aim[A_LATE] * LATER[l], 0.0f, 1.0f);
         n->stuck = s->stuck ? (uint32_t)letters(s) << k_spells(&K_PHRASE[s->phrase], l) : 0u;
         announce(c, l, s, c->alone == l + 1 ? 1.0f : d->in * (1.0f - c->away[l]));
-        n->twice = tn_station(c) && k->voice == KV_METAL ? 7500.0f / b->bpm : 0.0f;   /* a train goes over a joint with both its wheels */
+        n->twice = tn_station(c) && k->voice == KV_METAL && s->near < 100 ? 7500.0f / b->bpm : 0.0f;   /* a train goes over a joint with both its wheels; one that is right here is one blow */
         v = p_clamp(0.01f * (float)s->near + aim[A_NEAR], 0.0f, 1.0f);
         if (tn_station(c))               /* gone, or not there yet: off down the line */
             v = l ? (0.12f + 0.88f * v) * (1.0f - 0.9f * (1.0f - d->in > c->away[l] && c->alone != l + 1 ? 1.0f - d->in : c->away[l])) : 1.0f;
