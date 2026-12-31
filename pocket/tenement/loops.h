@@ -100,7 +100,7 @@ float *OUT(pg_state)(void)
     int i, k, n;
     tn_sound heard;
     s[0] = LC.stopped; s[1] = (float)(step & 63u); s[2] = LC.hand.name; s[3] = LC.land < 0 ? -1.0f : (float)(LC.land & 63);
-    s[4] = h->s.main; s[5] = h->s.cur; s[6] = h->queue; s[7] = h->rec; s[8] = h->erase; s[9] = h->s.chain; s[10] = h->s.rounds; s[11] = h->s.wait;
+    s[4] = h->s.main; s[5] = h->s.cur; s[6] = h->queue; s[7] = h->rec ? (float)(1 + hd_wait(&LC)) : 0.0f; s[8] = h->erase; s[9] = h->s.chain; s[10] = h->s.rounds; s[11] = h->s.wait;
     s[12] = LC.still; s[13] = h->full; s[14] = TN_HELD(&LC); s[15] = h->by_hand; s[16] = (float)(h->rev & 0xFFFFFu); s[17] = LC.picked; s[18] = LC.mute; s[19] = LC.b.bpm;
     s[20] = 0.0f;                        /* how many bars back CATCH HANDS has something: 0 nothing */
     for (n = 0, i = 0; i < HD_LOG && (uint32_t)i < h->log_n; i++) {
@@ -121,12 +121,13 @@ float *OUT(pg_state)(void)
     for (s = lp.st + HEAD, i = 0; i < HD_LOOPS; i++, s += LOOP) {
         const hd_loop *o = &h->s.loop[i];
         const int all = hd_period(&LC, i);
-        const uint32_t been = step - h->play[i].begun;
+        const int parked = i == h->s.cur && hd_parked(&LC);   /* (an empty loop stands at its start) */
+        const uint32_t been = parked ? 0u : step - h->play[i].begun;
         s[0] = o->kind; s[1] = o->bars; s[2] = o->speed; s[3] = o->mutate; s[4] = o->often; s[5] = o->rest;
         for (k = n = 0; k < HD_LAYERS; k++) n += h->s.layer[k].on && h->s.layer[k].loop == i;
         for (k = 0; k < HD_SIGNS; k++) n += h->s.sign[k].on == i + 1;
         s[6] = (float)n; s[7] = h->play[i].on; s[8] = h->play[i].fire; s[9] = (float)hd_sounds(&LC, i);
-        s[10] = (2.0f * (float)(been % (uint32_t)(all / 2)) + h->in) / (float)all;   /* how far round, 0..1 */
+        s[10] = (2.0f * (float)(been % (uint32_t)(all / 2)) + (parked ? 0.0f : h->in)) / (float)all;   /* how far round, 0..1 */
         s[11] = (float)all; s[12] = (float)(been / (uint32_t)(all / 2) & 1023u); s[13] = h->s.slide[i];
         s[14] = 100.0f - h->s.nudge[i].less; s[15] = 100.0f - h->s.nudge[i].miss; s[16] = h->s.nudge[i].roll; s[17] = 1.0f - h->play[i].off;   /* and how much of it is there now */
     }

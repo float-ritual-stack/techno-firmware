@@ -131,7 +131,7 @@ static struct {
     uint32_t turned_at, note_at, drawn_at, spun_at, btn, keys, save_at;
     int save_page;                       /* the page SAVE was let go on, and the last order given before that */
     uint32_t save_order;
-    uint8_t redraw, edge, saving, used, stay;   /* used: SEL was held for something, so its letting go is not a tap */
+    uint8_t redraw, edge, saving, used, stay, beats;   /* used: SEL was held for something, so its letting go is not a tap */
     uint8_t bare;                        /* just the picture; the page it lies over is still ui.page, and the knobs are that one's */
     uint32_t named_at;                   /* when SELECT changed the picture: its name is on it a while */
     uint32_t rec_at;                     /* the same, REC's, where it is STAY and AGAIN */
@@ -801,6 +801,10 @@ static void loop_key(int k)              /* a white key on THE LOOP */
 static void loop_told(void)              /* what the looper made of it, a moment later */
 {
     const hd_state *h = &core.hands;
+    if (hd_wait(&core) != ui.beats) {    /* an empty loop, counted in */
+        ui.beats = (uint8_t)hd_wait(&core);
+        ui.redraw = 1;
+    }
     if (h->full && !ui.full)
         note("NO ROOM LEFT: EMPTY A LOOP FIRST", "");
     ui.full = h->full;
@@ -1013,8 +1017,8 @@ static void rec_key(int down)
     if (!stays()) {                      /* it records, or no longer; held: what was just played, whether it did or not */
         if (!down) {
             ui.rec_at = 0;
-            ask(O_LOOP_SET, HS_REC, !core.hands.rec);
-            note(core.hands.rec ? "IT GOES ROUND.  SEQ: WHAT IS IN IT" : "REC: WHAT YOU TURN AND HOLD GOES ROUND", "");
+            ask(O_LOOP_SET, HS_REC, core.hands.rec ? 0 : 2);
+            note(core.hands.rec ? "IT GOES ROUND.  SEQ: WHAT IS IN IT" : loop_has(core.hands.s.cur) ? "REC: WHAT YOU TURN AND HOLD GOES ROUND" : "A NEW LOOP BEGINS ON THE NEXT BAR", "");
         } else if (since(ui.rec_at) > 500) {
             ui.rec_at = 0;
             ask(O_LOOP, HO_GRAB, loop_open()->bars);
@@ -1568,6 +1572,8 @@ static void fit(int32_t x, int32_t y, int32_t w, const char *s, uint16_t c)   /*
     cv_text(x, y, &FONT_T, t, c);
 }
 
+static const char *const REC_IN[4] = {"REC IN 1", "REC IN 2", "REC IN 3", "REC IN 4"};   /* a new loop begins on the bar */
+
 static void draw_head(void)
 {
     char t[64];
@@ -1589,7 +1595,7 @@ static void draw_head(void)
         x += X0 + 7 + text_w(&FONT_T, s);
         s = core.hands.s.wait ? "LOOPS WAIT" : "LOOPS";
         if (core.hands.rec)
-            s = "REC";
+            s = !ui.beats ? "REC" : ui.beats > 4 ? "REC: START" : REC_IN[ui.beats - 1];
         if ((core.hands.rec || loops_any()) && x + 8 + text_w(&FONT_T, s) < 199)   /* there are some: they go round in every mode */
             cv_text(198 - text_w(&FONT_T, s), 3, &FONT_T, s, core.hands.rec ? RED : core.hands.s.wait ? SAND : hue(M_PER, 100));
         s = t;
@@ -1605,7 +1611,7 @@ static void draw_head(void)
         }
         cv_text(X0 + x + 13 + text_w(&FONT_XS, g->name), 2, &FONT_T, s, SAND);
         if (core.hands.rec)
-            cv_text(198 - text_w(&FONT_T, "REC"), 3, &FONT_T, "REC", RED);
+            cv_text(198 - text_w(&FONT_T, ui.beats ? "WAIT" : "REC"), 3, &FONT_T, ui.beats ? "WAIT" : "REC", RED);
     }
     for (i = 0; i < M_N; i++)            /* four squares: which of the modes it is */
         cv_rect(203 + 8 * i, 5, 6, 6, i == m ? hue(i, 100) : hue(i, 28));

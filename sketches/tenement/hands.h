@@ -839,6 +839,36 @@ static void hd_go(sk_core *c, int to)    /* that is the loop that goes round, fr
     h->turns++;
     for (i = 0; i < HD_HANDS; i++) h->hand[i].layer = h->hand[i].gi = -1;
 }
+/* A loop with nothing in it isn't going round: it stands at its start. REC has it begin there, on the next bar (or on this one, if it is only just here), so what is
+ * put in first is where the loop starts. What a hand does while it waits is heard, and what is still held then is written from the first point on; a preset is
+ * there from the start. One that has something in it goes on round, and REC comes in wherever it is */
+static void hd_start(sk_core *c)         /* the bar is here */
+{
+    hd_state *h = &c->hands;
+    const int cur = h->s.cur;
+    int i;
+    h->due = 0;
+    if (h->s.loop[cur].kind == HL_NEXT && h->s.main != cur) hd_go(c, cur);
+    h->play[cur].begun = hd_line(c);
+    h->play[cur].kept_to = 0.0f;
+    for (i = 0; i < HD_HANDS; i++) h->hand[i].layer = h->hand[i].gi = -1;
+}
+static int hd_top(sk_core *c)            /* the open loop is empty and REC is to begin it: 1, and it waits, or has begun */
+{
+    hd_state *h = &c->hands;
+    h->had = hd_any(h, h->s.cur) != 0;
+    h->had_rev = h->rev;
+    h->due = h->rec && h->top && !h->had;
+    if (!h->due) return 0;
+    h->play[h->s.cur].at = 0.0f;
+    if (!c->stopped && c->b.step && ((c->b.step - 1u) & 15u) == 0u) hd_start(c);
+    return 1;
+}
+int hd_parked(const sk_core *c) { return c->hands.rec ? c->hands.due : !hd_any(&c->hands, c->hands.s.cur); }   /* for a picture of it */
+int hd_wait(const sk_core *c)            /* the beats until it begins, 4..1; 5: when the band plays again; 0: it isn't waiting */
+{
+    return !c->hands.rec || !c->hands.due ? 0 : c->stopped ? 5 : 4 - (int)((c->b.step ? c->b.step - 1u : 0u) >> 2 & 3u);
+}
 void hd_pick(sk_core *c, int to)         /* open it. If it is one that goes round, it does from the next bar */
 {
     hd_state *h = &c->hands;
@@ -848,6 +878,7 @@ void hd_pick(sk_core *c, int to)         /* open it. If it is one that goes roun
     for (i = 0; i < HG_N; i++) h->key[i].down = 0;
     h->s.cur = (uint8_t)to;
     h->queue = -1;
+    if (hd_top(c)) return;
     if (h->s.loop[to].kind == HL_NEXT && to != h->s.main) {
         if (c->stopped || h->rec) hd_go(c, to);
         else h->queue = (int16_t)to;
@@ -989,8 +1020,10 @@ void hd_set_to(sk_core *c, int what, int v)
     case HS_MUTATE: o->mutate = (uint8_t)lim(v, 0, 100); break;
     case HS_REC:
         h->rec = v != 0;
-        if (v && o->kind == HL_ONCE && !h->play[h->s.cur].on) h->play[h->s.cur].begun = hd_line(c);
-        if (v && h->queue >= 0) hd_go(c, h->queue);
+        h->top = v == 2;                 /* (1: it comes in wherever the loop is, empty or not: sessions from before) */
+        if (hd_top(c)) { }
+        else if (v && o->kind == HL_ONCE && !h->play[h->s.cur].on) h->play[h->s.cur].begun = hd_line(c);
+        if (v && !h->due && h->queue >= 0) hd_go(c, h->queue);
         for (i = 0; i < HG_N; i++) h->key[i].down = 0;
         for (i = 0; i < HD_HANDS; i++) if (h->hand[i].on) hd_let(c, i), h->hand[i].on = 1, h->hand[i].layer = h->hand[i].gi = -1, h->hand[i].fresh = h->hand[i].round = h->hand[i].wiped = 0, h->hand[i].wrote = 0;   /* a finger already down begins again with its next move */
         break;
@@ -1338,6 +1371,7 @@ int hd_grab(sk_core *c, int bars)
         h->s.loop[to].kind = HL_UNDER;
         h->s.cur = (uint8_t)to;
         h->play[to].begun = hd_line(c);
+        h->due = 0; h->had = 1;
         h->glide = 1.0f;
     } else {
         h->s.cur = (uint8_t)(h->s.main < 0 ? 0 : h->s.main);
@@ -1402,6 +1436,7 @@ static void hd_bar(sk_core *c)           /* at a bar line: which loops */
 {
     hd_state *h = &c->hands;
     const uint32_t line = hd_line(c);
+    if (h->rec && h->due) hd_start(c);
     const int main = h->s.main;
     const uint32_t round = main >= 0 ? hd_round(&h->s.loop[main]) : 64u, been = main >= 0 ? line - h->play[main].begun : line, in = been % round;
     int i, to = -1, n = 0, busy = h->rec || h->pin || h->s.wait;
@@ -1441,6 +1476,12 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
     const int cur = h->s.cur;
     float in, q;
     int i, g, l;
+    if (h->rec && h->top && !h->due && h->rev != h->had_rev) {   /* emptied while REC is lit (CLEAR, UNDO, its last row): it is a new loop again */
+        const int had = h->had;
+        h->had = hd_any(h, cur) != 0;
+        h->had_rev = h->rev;
+        if (had && !h->had) hd_top(c);
+    }
     uint8_t held = 0, outs = 0, on[HD_LOOPS];
     if (h->was_step != step || !h->ran) {
         if (h->ran && step - h->was_step > 64u) {   /* the band's own count was moved: the loops go along, and the diary begins again */
@@ -1465,6 +1506,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
         on[l] = (uint8_t)hd_sounds(c, l);
         q = 2.0f * ((float)hd_mod((int32_t)(step - h->play[l].begun), hd_round(o)) + in) * hd_speed(o);
         h->play[l].at = q < (float)hd_len(o) - 0.001f ? q : (float)hd_len(o) - 0.001f;
+        if (l == cur && h->rec && h->due) h->play[l].at = 0.0f;
         hd_room(h, l, on[l], step - h->play[l].begun, 16.0f * k);
     }
     hd_wear(c);
@@ -1495,7 +1537,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
         x = hd_place(h->hand[i].v, lo, hi) - hd_place(base, lo, hi);
         if (h->erase) x = 0.0f, h->hand[i].wiped = 1;
         hd_aim(h, lane, f, x, 3);
-        if (!(h->rec || h->erase) || h->hand[i].gi == gi) continue;
+        if (!(h->rec || h->erase) || h->due || h->hand[i].gi == gi) continue;
         w = x;                           /* what is written is what the other loops don't do already */
         for (j = 0; j < HD_LAYERS && !h->erase && h->s.loop[cur].kind != HL_ONCE; j++) {
             const hd_layer *y = &h->s.layer[j];
@@ -1561,7 +1603,7 @@ static void hd_look(sk_core *c, float by)   /* every TN_CTL samples, before the 
         if (is != h->key[g].down) {
             h->key[g].down = 0;
             h->key[g].tap = -1;
-            if (is && h->rec) {
+            if (is && h->rec && !h->due) {
                 hd_mark(c, 1, 0);
                 if (y < 0) y = hd_new(c, cur, HD_KEY, g);
                 if (y >= 0) {

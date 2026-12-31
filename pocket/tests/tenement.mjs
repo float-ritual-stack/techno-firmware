@@ -178,7 +178,7 @@ const goes = async (k, n = 85) => { const v = []; for (let i = 0; i < n; i++) { 
   await mode(2); await page.tap("#secs button:nth-child(2)"); await wait(200);
   for (let l = 0; l < 6; l++) {
     if ((await S())[2] !== l) await page.tap(`#lanes button:nth-child(${l + 1})`); await page.evaluate(() => port.postMessage([["ph_do", 6, 0, 0]])); await wait(250);
-    const before = await pose(); await page.tap("#loopline .rec"); await wait(150); await drag("#panel .dial:nth-child(1)", [.1, .5], [.6, .5], 20); await wait(150);
+    const before = await pose(); await page.tap("#loopline .rec"); for (let k = 0; k < 80 && (await LP())[7] !== 1; k++) await wait(50); await wait(150); await drag("#panel .dial:nth-child(1)", [.1, .5], [.6, .5], 20); await wait(150);
     const a = await S(), z = await pose(), left = parseFloat(z.dials[3][0]); await page.tap("#loopline .rec"); await wait(150); if (l === 0) await shot("5-envelope-woken");
     check(before.idle && a[FIELD + 33] === 100 && !z.idle && left < 100 && Math.abs(z.dials[3][1] - left) < 2, `sound ${l + 1}: Attack in a loop opens the envelope, and Left stands where it says (${z.dials[3]}, line ${z.idle ? "flat" : "shaped"})`);
     await page.tap("#which"); await wait(500); await page.tap("#lundo"); await wait(300); await page.tap("#shut"); await wait(300);
@@ -190,7 +190,8 @@ const goes = async (k, n = 85) => { const v = []; for (let i = 0; i < n; i++) { 
 { // one loop, layer over layer: both pads, one after the other, then a key
   check(await page.locator("#per .slots button").count() === 8 && !(await chip.isVisible()), "eight empty loops in Performance, and no button for them at the top");
   await page.tap("#loopline .rec"); await wait(250); const over = await page.evaluate(() => { const y = (q) => document.querySelector(q).getBoundingClientRect(); return y("#loopline").bottom <= y("#pads").top && y("#per .slots").bottom <= y("#pads").top; });
-  check((await LP())[7] === 1 && over && await page.locator("#per .slots button.rec").count() === 1 && !(await chip.isVisible()), "Rec: loop 1 is written; its own box says so, over the pads, and nothing at the top says it twice");
+  for (let k = 0; k < 80 && (await LP())[7] !== 1; k++) await wait(50); const top = await LP(); check(top[1] % 16 < 3 && loopOf(top, 10) < .1, `a new loop begins on the bar, at its start (step ${top[1] % 16}, ${loopOf(top, 10).toFixed(2)} round)`);
+  check(top[7] === 1 && over && await page.locator("#per .slots button.rec").count() === 1 && !(await chip.isVisible()), "Rec: loop 1 is written; its own box says so, over the pads, and nothing at the top says it twice");
   await mode(0); await wait(300); check(await chip.isVisible() && /Loop 1/.test(await chip.textContent()), "in Generative the top of the page says it"); await mode(3);
   for (const p of [1, 2]) {
     const c = (k) => at(`.pad:nth-child(${p})`, .5 + .3 * Math.cos(k), .5 + .3 * Math.sin(k)); await touch("touchStart", [await c(0)]); for (let k = 1; k <= 45; k++) { await touch("touchMove", [await c(k * .14)]); await wait(14); } if (p === 1) await shot("4-drawing"); await touch("touchEnd", []); await wait(300);
@@ -227,7 +228,7 @@ const goes = async (k, n = 85) => { const v = []; for (let i = 0; i < n; i++) { 
 { // presets while it records: each one stays from where it was picked to the next
   const M = () => page.evaluate(() => seen.signs ?? []), name = () => text("#name .big"), pos = async () => loopOf(await LP(), 10), till = async (f) => { for (let k = 0; k < 300 && !f(await pos()); k++) await wait(50); };
   await page.tap("#per .slots button:nth-child(4)"); for (let k = 0; k < 300 && (await LP())[4] !== 3; k++) await wait(50); await mode(2); await page.tap("#lanes button:nth-child(4)"); await wait(200); await page.tap("#secs button:nth-child(1)"); await wait(200); const was = await name();
-  await page.tap("#loopline .rec"); await till((p) => p > .1 && p < .2); await page.tap("#next"); await wait(400); const one = await name(); await till((p) => p > .5 && p < .6); await page.tap("#next"); await wait(400); const two = await name(); await page.tap("#loopline .rec"); await wait(300);
+  await page.tap("#loopline .rec"); for (let k = 0; k < 80 && (await LP())[7] !== 1; k++) await wait(50); await till((p) => p > .1 && p < .2); await page.tap("#next"); await wait(400); const one = await name(); await till((p) => p > .5 && p < .6); await page.tap("#next"); await wait(400); const two = await name(); await page.tap("#loopline .rec"); await wait(300);
   const m = await M(), all = 32 * loopOf(await LP(), 1); check(m.length === 2 && m[0].at < m[1].at && new Set([was, one, two]).size === 3, `two presets picked while it records (${was}; ${m.map((q) => `${q.name} at ${q.at} of ${all}`)})`); await shot("7-preset-in-a-loop");
   const heard = []; for (let k = 0; k < 90; k++) { heard.push([all * await pos(), await name()]); await wait(110); }
   const off = heard.filter(([p, n]) => { const by = p >= m[1].at || p < m[0].at ? two : one, near = Math.min(p, all - p, ...m.map((q) => Math.abs(p - q.at))); return near > 6 && n !== by; }); check(!off.length && new Set(heard.map((q) => q[1])).size === 2, `they stay: each in its place every round, the last over the end (${off.length} of ${heard.length} wrong; ${[...new Set(heard.map((q) => q[1]))]})`);

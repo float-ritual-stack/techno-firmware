@@ -45,11 +45,14 @@ await shot("1-play");
 
 // record: one bar, a pad, a key and a sound's dial, layer over layer
 await about(1, "1"); s = await S(); check(loop(s, 1) === 1, "its length by a tap: 1 bar");
-await page.tap("#rec"); await wait(100);
+{ // a new loop stands at its start, and Rec has it begin there, on the bar
+  const q = []; for (let k = 0; k < 8; k++) { q.push(loop(await S(), 10)); await wait(90); } check(q.every((v) => v === 0), "empty: it stands at its start");
+  await until((v) => v[1] % 16 > 3 && v[1] % 16 < 8); await page.tap("#rec"); await wait(60); const a = await S(), words = await page.textContent("#rec"); await shot("1-waits"); check(a[7] > 1 && loop(a, 10) === 0 && /● in [1-4]/.test(words), `Rec on it: ${words}`);
+  const cut = await page.evaluate(() => { const b = document.querySelector("#rec"); return b.scrollWidth > b.clientWidth + 1; }), b = await until((v) => v[7] === 1); check(!cut && b && b[1] % 16 < 2 && loop(b, 10) < .13 && /Rec/.test(await page.textContent("#rec")), `it begins on the bar, at its start (step ${b?.[1] % 16}, ${loop(b, 10).toFixed(2)} round)`); }
 await drag("#pads .pad:nth-child(1)", [.2, .8], [.9, .1], 1100); await wait(500);
 r = await R(); check(moves(has(r, 6, 0)) > 5 && moves(has(r, 6, 1)) > 5, `a finger in a pad is two layers (${r.length} rows)`);
 const first = has(r, 6, 0).line;
-await hold("#keys button:nth-child(1)", 450); await wait(400);
+await until((q) => loop(q, 10) > .1 && loop(q, 10) < .3); await hold("#keys button:nth-child(1)", 450); await wait(400);
 r = await R(); check(has(r, 7, 0)?.taps.length === 1, "a held key is a press in a row of its own");
 await page.tap("#lanes button:nth-child(5)"); await wait(200); await drag("#dials .dial:nth-child(2)", [.5, .5], [.95, .5], 700); await wait(400);
 r = await R(); check(has(r, 3) && JSON.stringify(has(r, 6, 0).line) === JSON.stringify(first), "a sound's dial is another layer, and the first is as it was");
@@ -132,7 +135,7 @@ await page.tap("#slots button:nth-child(1)"); await until((q) => q[4] === 0, 500
 s = await S(); const loops1 = [...Array(8).keys()].map((i) => loop(s, 6, i)).join();
 await page.tap("#scene"); await wait(200); await shot("9-scenes"); await page.locator(".takes").nth(2).locator("button").nth(0).tap(); await until((q) => q[2] === 8, 5000); await wait(500); s = await S();
 check(s[2] === 8 && [...Array(8).keys()].every((i) => !loop(s, 6, i)), "another scene: its own loops, none yet");
-await page.tap("#rec"); await drag("#pads .pad:nth-child(2)", [.2, .2], [.8, .8]); await page.tap("#rec"); await wait(1500);
+await page.tap("#rec"); await until((q) => q[7] === 1); await drag("#pads .pad:nth-child(2)", [.2, .2], [.8, .8]); await page.tap("#rec"); await wait(1500);
 await page.reload(); await page.waitForFunction(() => document.querySelector("#keys button")); check(await page.isVisible("#anew"), "opened again: a clean start is offered"); await go(); s = await S(); check(s[2] === 8 && loop(s, 6) === 2, "it goes on in that scene, with its loop");
 await page.tap("#scene"); await page.locator(".takes").nth(0).locator("button").nth(1).tap(); await until((q) => q[2] === 1, 5000); await wait(500); s = await S(); check([...Array(8).keys()].map((i) => loop(s, 6, i)).join() === loops1, "and the first scene's are there too");
 { const l = await page.evaluate(() => level()); check(l[0] > .01 && l[1] < 1, `it sounds (rms ${l[0].toFixed(3)}, peak ${l[1].toFixed(2)})`); }
@@ -147,7 +150,7 @@ await page.tap("#scene"); await page.locator(".takes").nth(0).locator("button").
 await page.reload(); await page.waitForFunction(() => !document.querySelector("#anew").hidden); await page.tap("#anew"); await page.waitForFunction(() => document.getElementById("start").hidden); await wait(400); s = await S(); check(s[2] === 0 && !loop(s, 6), "start clean: empty");
 { // presets while it records: each holds from where it was picked to the next
   const M = () => page.evaluate(() => seen.signs ?? []), name = () => page.textContent("#flip b");
-  await about(1, "2"); await page.tap("#lanes button:nth-child(5)"); await wait(150); const was = await name(); await page.tap("#rec"); await until((q) => loop(q, 10) > .1 && loop(q, 10) < .2); await page.tap("#pnext"); await wait(300); const one = await name();
+  await about(1, "2"); await page.tap("#lanes button:nth-child(5)"); await wait(150); const was = await name(); await page.tap("#rec"); await until((q) => q[7] === 1); await until((q) => loop(q, 10) > .1 && loop(q, 10) < .2); await page.tap("#pnext"); await wait(300); const one = await name();
   await until((q) => loop(q, 10) > .55 && loop(q, 10) < .7); await page.tap("#pnext"); await wait(300); const two = await name(); await page.tap("#rec"); await wait(300);
   let m = await M(); check(m.length === 2 && m[0].at < m[1].at && was !== one && one !== two, `two presets, two places (${m.map((q) => `${q.name} at ${q.at}`)})`);
   const heard = []; for (let k = 0; k < 40; k++) { heard.push([loop(await S(), 10), await name()]); await wait(110); }

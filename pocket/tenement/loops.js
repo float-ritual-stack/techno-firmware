@@ -16,7 +16,7 @@ const CSS = `
 @keyframes next { 50% { background: var(--rim); } }
 .two { position: relative; line-height: 1.25; } .two span, .two b { display: block; font-weight: 400; } .two span { font-size: ${U(9.5)}; color: var(--sand); white-space: pre; } .two i { position: absolute; left: 0; bottom: 0; height: ${U(5)}; width: 0; background: var(--ac); } .two[aria-pressed=true] span, .two:active span, .two.off span { color: inherit; } .key.off { color: #746c7c; } .key.off[aria-pressed=true] { color: var(--ground); }
 .on > .two span, .on > .two b { position: relative; z-index: 1; } .on > .two i { height: 100%; background: var(--rec); opacity: .6; }
-.key.rec { color: var(--rec); } .key.rec[aria-pressed=true] { background: var(--rec); color: var(--ground); }
+.key.rec { color: var(--rec); } .key.rec[aria-pressed=true] { background: var(--rec); color: var(--ground); } .key.rec.waits[aria-pressed=true] { background: none; color: var(--rec); box-shadow: inset 0 0 0 ${U(1.5)} var(--rec); }
 #loopline { flex: none; display: flex; gap: ${U(5)}; padding: ${U(6)} ${U(16)} 0; } #loopline .key { min-width: 0; min-height: 0; height: ${U(34)}; padding: 0 ${U(3)}; overflow: hidden; } #loopline .rec { flex: .8; } #loopline .n { flex: none; width: ${U(38)}; font-size: ${U(17)}; } #loopline .n + .n { margin-left: ${U(-5)}; }
 #loopline.by .key { flex: 1 1 0; } #loopline.by #grab { flex: 1.15 1 0; } #loopline.by .n { flex: none; } #both { flex: 2.1 1 0; min-width: 0; display: flex; } #both[hidden] { display: none; } #both .key { box-shadow: inset 0 0 0 1px var(--rim); } #both .key + .key { margin-left: -1px; } #both .key[aria-pressed=true] { box-shadow: none; } #both .key[aria-pressed=true] i { background: var(--ground); opacity: .55; }
 #roll button { text-align: center; white-space: nowrap; }
@@ -70,11 +70,12 @@ const key = (k, down) => { if (down && writes()) { done(); send(["mark"]); } act
 const strips = [], about = [], ABOUT = ["bars", "speed", "much", "kind", "order", "mutate"];
 function strip() { const n = el("div", "", { className: "slots" }); n.ariaLabel = "The eight loops"; n.setAttribute("role", "group"); for (let i = 0; i < 8; i++) { const b = el("button"); b.append(el("b", String(i + 1), { className: "big" }), el("span"), el("i")); b.onclick = () => slot(i); n.append(b); } strips.push(n); return n; }
 const two = (caption, props) => { const b = el("button", "", { className: "key two", ...props }); b.append(el("span", caption), el("b")); return b; };
+const waiting = () => (st[S.REC] > 1 ? st[S.REC] - 1 : 0);   // a new loop stands at its start until the bar comes: the beats left, 5 with the band stopped
 const anyLoop = () => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => loop(L.ANY, i));
 const rec = () => {
   const on = !st[S.REC];
-  if (on) { eraseOff(); goOn(); done(); send(["mark"], ["pg_set", HS.REC, 1], ...(!loop(L.ANY) && loop(L.KIND) === NEXT ? [["pg_pick", cur()]] : [])); } else call("pg_set", HS.REC, 0);
-  if (on && !anyLoop()) say("Move a dial or hold a key. It goes round");   // (the first one; after that REC and its loop say it)
+  if (on) { eraseOff(); goOn(); done(); send(["mark"], ["pg_set", HS.REC, 2]); } else { if (waiting()) say(`Loop ${cur() + 1} hadn't started yet: nothing is in it`); call("pg_set", HS.REC, 0); }
+  if (on && !loop(L.ANY)) say(st[0] ? `Loop ${cur() + 1} starts when you press Play` : `Loop ${cur() + 1} starts on the next bar. Move a dial or hold a key`);
 };
 const line = el("div", "", { id: "loopline" }), recs = [el("button", "\u25cf Rec", { className: "key rec", onclick: rec }), $("lrec")], which = two("", { id: "which", onclick: () => view(true) }), grab = two("Catch hands", { id: "grab", onclick: () => { if (all()) change("pg_catch", grabBars); else { goOn(); change("pg_grab", grabBars); } } }), roam = el("button", "Wander", { id: "roam", className: "key", onclick: () => { if (held()) call("pg_let"); } }), hold = two("", { id: "hold", onclick: () => {
   const h = held() ? showing() : -1, k = kin();
@@ -292,11 +293,11 @@ function write() {
   const i = cur();
   for (const n of strips) if (n.offsetParent) [...n.children].forEach((b, k) => {
     const any = loop(L.ANY, k), on = any && loop(L.SOUNDS, k) || (st[S.REC] && k === i), kind = loop(L.KIND, k);
-    b.className = [!any && "none", on && "on", k === i && "cur", (st[S.QUEUE] === k || loop(L.FIRE, k)) && "soon", k === i && st[S.REC] && "rec"].filter(Boolean).join(" ");
+    b.className = [!any && "none", on && "on", k === i && "cur", (st[S.QUEUE] === k || loop(L.FIRE, k)) && "soon", k === i && st[S.REC] && "rec", k === i && waiting() && "soon"].filter(Boolean).join(" ");
     put(b.children[1], !any && k !== i ? "\u00a0" : kind === UNDER ? (loop(L.REST, k) ? "off" : "under") : kind === ONCE ? "once" : barsOf(loop(L.BARS, k)));
     b.children[2].style.width = on ? `${100 * loop(L.AT, k)}%` : "0"; b.ariaLabel = `Loop ${k + 1}${any ? "" : ", empty"}`; pressed(b, k === i);
   });
-  for (const b of recs) pressed(b, st[S.REC]);
+  for (const b of recs) { pressed(b, st[S.REC]); put(b, waiting() ? (waiting() > 4 ? "Waits" : `● in ${waiting()}`) : "\u25cf Rec"); b.classList.toggle("waits", !!waiting()); }
   if (line.offsetParent) {
     const near = strips.some((n) => n.offsetParent), by = all(); recs[0].hidden = which.hidden = by; both.hidden = !by; line.classList.toggle("by", by);          // (the eight are right over it: they say how far round it is)
     put(which.children[0], near ? "Open" : `Loop ${i + 1}  \u203a`); put(which.children[1], near ? `Loop ${i + 1}  \u203a` : barsOf(loop(L.BARS))); line.classList.toggle("on", !!st[S.REC]); which.children[2].style.width = !near && (loop(L.SOUNDS) || st[S.REC]) ? `${100 * loop(L.AT)}%` : "0";
@@ -330,7 +331,7 @@ function took(d) {                                          // from the worklet
   }
   if (!d.lp) return;
   const was = st; st = d.lp; steps = d.steps;
-  if (d.rows) { const n = signs.length; rows = d.rows; signs = d.signs; holes = d.holes; rowsNow(); if (signs.length > n && st[S.REC]) say(`${soft(signs.reduce((a, b) => (sawSigns.has(b.id) ? a : b)).name)} is in loop ${cur() + 1} from here`); sawSigns = new Set(signs.map((q) => q.id)); }
+  if (d.rows) { const n = signs.length; rows = d.rows; signs = d.signs; holes = d.holes; rowsNow(); if (signs.length > n && st[S.REC]) say(`${soft(signs.reduce((a, b) => (sawSigns.has(b.id) ? a : b)).name)} is in loop ${cur() + 1} from ${waiting() ? "its start" : "here"}`); sawSigns = new Set(signs.map((q) => q.id)); }
   if (was && (was[S.CUR] !== st[S.CUR] || was[S.NAME] >> 2 !== st[S.NAME] >> 2)) { trail.clear(); if (was[S.NAME] >> 2 !== st[S.NAME] >> 2) wide = -1; }
   const at = loop(L.AT);
   for (const r of rows) { let T = trail.get(r.id); if (!T || (T.length && at < T.at(-1)[0])) trail.set(r.id, T = []); T.push([at, st[IS + r.id]]); }
@@ -339,7 +340,7 @@ window.addEventListener("resize", () => { measure(); requestAnimationFrame(measu
 return {
   took, write, draw, view, touch, key, found, strip, line, catches: [grab, less, more],
   foundSign: () => { finding = false; if (signs.length) view(true); else { say(`Loop ${cur() + 1} has no presets`); write(); } },   // (FIND, and then the presets' own buttons)
-  get open() { return open; }, get finding() { return finding; }, get steps() { return steps; }, get ready() { return !!st; }, get rec() { return st[S.REC]; }, get erase() { return st[S.ERASE]; }, get led() { return st ? st[S.LED] : 0; }, get waits() { return st[S.WAIT]; }, get holds() { return !!st && held(); }, get aCatch() { return !!st && (held() || (st[S.MAIN] >= 0 && isCaught(st[S.MAIN])) || [0, 1, 2, 3, 4, 5, 6, 7].every((i) => !loop(L.ANY, i) || isCaught(i))); },
+  get open() { return open; }, get finding() { return finding; }, get steps() { return steps; }, get ready() { return !!st; }, get rec() { return st[S.REC]; }, get beats() { return waiting(); }, get erase() { return st[S.ERASE]; }, get led() { return st ? st[S.LED] : 0; }, get waits() { return st[S.WAIT]; }, get holds() { return !!st && held(); }, get aCatch() { return !!st && (held() || (st[S.MAIN] >= 0 && isCaught(st[S.MAIN])) || [0, 1, 2, 3, 4, 5, 6, 7].every((i) => !loop(L.ANY, i) || isCaught(i))); },
   get cur() { return cur(); }, get held() { return st[S.HELD]; }, get mine() { return st[S.BY]; },
   any: anyLoop, sounds: () => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => loop(L.ANY, i) && loop(L.SOUNDS, i)),
   home, here, preset: (k) => (st ? st[S.HOME + k] : 0), away: (p) => !!st && four(p).some((k) => moved(k) || Math.abs(st[S.SET + k] - st[S.HOME + k]) > 3), moves: (p) => !!st && (!!st[S.REC] || four(p).some(moved)),
