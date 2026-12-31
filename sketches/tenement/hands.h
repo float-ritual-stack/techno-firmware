@@ -687,6 +687,7 @@ static int hd_undo(sk_core *c, int way)  /* 1: it is taken back; -1: put back */
     }
     hd_doze(c, h->s.off);
     h->idle = 9.0f;
+    if (hd_any(h, h->s.cur)) h->due = 0;  /* a loop that is back goes on as if it had never been away */
     return hd_back(c, h->whole);
 }
 
@@ -1440,13 +1441,13 @@ int hd_grab(sk_core *c, int bars)
         h->s.loop[to].kind = HL_UNDER;
         h->s.cur = (uint8_t)to;
         h->play[to].begun = hd_line(c);
-        h->due = 0; h->had = 1;
         h->glide = 1.0f;
     } else {
         h->s.cur = (uint8_t)(h->s.main < 0 ? 0 : h->s.main);
         hd_go(c, to);
         h->s.cur = (uint8_t)to;
     }
+    h->due = 0; h->had = 1;              /* (whatever waited for its bar: this one is there now) */
     h->log_n = 0;                        /* (once is enough: the same hands again would be a loop of this loop) */
     h->rev++;
     return to;
