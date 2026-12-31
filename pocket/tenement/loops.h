@@ -4,7 +4,7 @@
 #ifndef PH_LOOPS_H
 #define PH_LOOPS_H
 #define LC LOOPS_CORE
-enum { HEAD = 47, LOOP = 18, DIAL = 5, ROW = 14 };   /* the numbers of all of it; of a loop; of a dial of the sound in hand; of a layer or a press */
+enum { HEAD = 48, LOOP = 18, DIAL = 5, ROW = 14 };   /* the numbers of all of it; of a loop; of a dial of the sound in hand; of a layer or a press */
 static struct {
     float st[HEAD + HD_LOOPS * LOOP + F_N * DIAL + HD_LAYERS];
     int32_t row[(HD_LAYERS + HD_TAPS + HD_SIGNS + 1) * ROW];
@@ -117,6 +117,7 @@ float *OUT(pg_state)(void)
     }
     for (i = 0; i < 4; i++) s[40 + i] = LC.hand.big[i];   /* where the preset has them */
     s[44] = TN_LED(&LC); s[45] = (float)(h->seen / HD_PT); s[46] = LC.alone;   /* the sounds a caught loop has all of; the bars that can be caught; the one that is alone */
+    for (s[47] = 0.0f, i = 0; i < HD_LOOPS; i++) s[47] += (float)(hd_caught(&LC, i) << i);   /* the loops that are catches */
     for (s = lp.st + HEAD, i = 0; i < HD_LOOPS; i++, s += LOOP) {
         const hd_loop *o = &h->s.loop[i];
         const int all = hd_period(&LC, i);

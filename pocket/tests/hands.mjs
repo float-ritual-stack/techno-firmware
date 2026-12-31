@@ -27,7 +27,7 @@ await page.addInitScript(() => {
 });
 const wait = (ms) => page.waitForTimeout(ms), shot = (n) => shots && page.screenshot({ path: `${shots}/${n}.png` });
 const go = async () => { await page.tap("#start"); await page.waitForFunction(() => window.seen?.st && document.getElementById("start").hidden, null, { timeout: 15000 }); await wait(400); };
-const S = () => page.evaluate(() => seen.st), R = () => page.evaluate(() => seen.rows), loop = (s, k, i = s[5]) => s[47 + 18 * i + k];
+const S = () => page.evaluate(() => seen.st), R = () => page.evaluate(() => seen.rows), loop = (s, k, i = s[5]) => s[48 + 18 * i + k];
 const until = async (f, ms = 12000) => { const t = Date.now(); while (Date.now() - t < ms) { const s = await S(); if (f(s)) return s; await wait(40); } return null; };
 const touch = (type, pts) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: pts.map((p, id) => ({ x: p.x, y: p.y, id: p.id ?? id })) });
 const at = async (q, x = .5, y = .5, id = 0) => { const b = await page.locator(q).first().boundingBox(); return { x: b.x + x * b.width, y: b.y + y * b.height, id }; };

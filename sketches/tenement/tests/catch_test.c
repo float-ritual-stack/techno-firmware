@@ -123,6 +123,27 @@ int main(int n_, char **v)
     /* kept, and opened again */
     start(&a, ma, 5); bars(&a, 6, -1); hd_catch(&a, 2); bars(&a, 2, -1);
     start(&b, mb, 5); memcpy(&b.hands.s, hd_kept(&a), sizeof b.hands.s); OK(hd_back(&b, 1) == 1, "back"); bars(&b, 2, -1); OK(b.hands.led == 63, "it leads there too: %d", b.hands.led);
+    /* it goes round until it is let go, or until the next has its turn, where turns were asked for */
+    { int one, two, moved = 0;
+      start(&a, ma, 5); bars(&a, 6, -1); one = hd_catch(&a, 1); bars(&a, 2, -1); two = hd_catch(&a, 1);
+      OK(one >= 0 && two >= 0 && hd_caught(&a, one) && hd_caught(&a, two) && !hd_caught(&a, 7), "both are catches, an empty one is not");
+      a.hands.s.chain = HC_ORDER; a.hands.s.rounds = 1;
+      for (i = 0; i < 8; i++) { to_bar(&a); moved |= a.hands.s.main != two; }
+      OK(moved, "turns are turns, in GENERATIVE too"); a.hands.s.wait = 0; hd_let_go(&a); OK(a.hands.s.wait, "let go with turns: all of them wait");
+      a.hands.s.chain = 0; a.hands.s.wait = 0; hd_pick(&a, two); for (moved = 0, i = 0; i < 2; i++) to_bar(&a); for (i = 0; i < 6; i++) { to_bar(&a); moved |= a.hands.s.main != two; } OK(!moved, "with none it goes on");
+      /* and let go whatever its CHANCE does with it just now, or before it has come back */
+      start(&a, ma, 5); bars(&a, 6, -1); one = hd_catch(&a, 1); bars(&a, 1, -1);
+      /* AMOUNT and CHANCE are about what moves in it: the kit, and who is in it, stays (it used to swap whole, a beat at a time) */
+      { uint32_t end = a.hands.newest; int k, less = 0;
+        keep(&a); a.hands.s.nudge[one].miss = 60; a.hands.s.nudge[one].roll = HR_BEAT;
+        for (k = 0; k < 256; k++) { step(&a); less += a.hands.led != 63; }
+        against(&a, end, HD_PT);
+        OK(!less && !wrong && !parts_wrong, "CHANCE by the beat: %d of 256 without it, %d in or out, %d another sound", less, wrong, parts_wrong);
+        a.hands.s.nudge[one].miss = 0; a.hands.s.nudge[one].less = 80; for (k = 0; k < 64; k++) { step(&a); less += a.hands.led != 63; } OK(!less, "nor does AMOUNT let go of it");
+        a.hands.s.nudge[one].less = 0; a.hands.s.nudge[one].hole[0] = 0x00F0; bars(&a, 1, -1); for (k = 0; k < 64; k++) { step(&a); less += !a.hands.led; } OK(less >= 14 && less <= 18, "a beat skipped by hand is a beat without it: %d of 64", less); }
+      hd_let_go(&a); OK(a.hands.s.wait, "and it can be let go");
+      start(&a, ma, 5); bars(&a, 6, -1); one = hd_catch(&a, 1); bars(&a, 1, -1); hd_pick(&a, 7); bars(&a, 2, -1); step(&a); hd_pick(&a, one);
+      OK(a.hands.queue == one, "it comes at the next bar"); hd_let_go(&a); bars(&a, 2, -1); OK(!a.hands.led && a.hands.s.main == 7, "or not, let go before that"); }
     printf("%d checks, %d failed; %u B of frames\n", checks, bad, (unsigned)sizeof a.hands.frame);
     return bad != 0;
 }

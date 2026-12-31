@@ -646,9 +646,19 @@ int tn_by_hits(const tn_sound *s)        /* (the voices of dust, pings and drops
     return v == KV_GRAIN || v == KV_PING || v == KV_DRIP || (p >= 0 && (STRUCK[v] >> p & 1));
 }
 
+/* how much of a loop's sounds isn't there now, by its AMOUNT, its CHANCE and its steps, 0..1. A catch is a whole kit, and who is in and who is out with it:
+ * there only the steps skipped by hand take it away. By the beat, CHANCE swapped all six sounds and back (lf1m, 2026-12-30: "without touching anything in the ui this flipped
+ * between roams / in a loop several times"). So of a catch AMOUNT and CHANCE are about what moves: dials and held keys come and go, and the sounds stay */
+#ifdef TN_ROOMY
+#define hd_kit(h, loop) ((h)->catches >> (loop) & 1)
+static float hd_away_by(const hd_state *h, int loop) { return h->catches >> loop & 1 ? h->gone[loop] : h->play[loop].off; }
+#else
+#define hd_kit(h, loop) 0
+#define hd_away_by(h, loop) ((h)->play[loop].off)
+#endif
 static int hd_away(const hd_state *h, int l)   /* the loop whose voice this sound has isn't there now: the sound is as it is without */
 {
-    return h->by[l][SG_VOICE] >= 0 && h->s.sign[h->by[l][SG_VOICE]].on && h->play[h->s.sign[h->by[l][SG_VOICE]].on - 1].off >= 1.0f;
+    return h->by[l][SG_VOICE] >= 0 && h->s.sign[h->by[l][SG_VOICE]].on && hd_away_by(h, h->s.sign[h->by[l][SG_VOICE]].on - 1) >= 1.0f;
 }
 static const tn_sound *heard_bare(const sk_core *c, int lane) { return c->d[lane].has ? &c->d[lane].got : &c->hand.s[lane]; }   /* without what the loops' presets do */
 const tn_sound *tn_heard(const sk_core *c, int lane) { return c->hands.wears[lane] ? &c->hands.worn[lane] : heard_bare(c, lane); }

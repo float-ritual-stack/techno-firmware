@@ -260,6 +260,10 @@ typedef struct {
     int8_t what, answer;                 /* to which of HO_: -1 it could not */
 #ifdef TN_ROOMY
     /* what was heard, to catch it after it was: a frame a point (catch.h) */
+    uint8_t catches;                     /* bits, a loop each: it is a catch (hd_away_by) */
+#ifdef TN_ROOMY
+    float gone[HD_LOOPS];                /* how much of a catch's sounds is left out now, by the steps skipped by hand alone */
+#endif
     uint8_t led, outs, forced, was_out;  /* bits, a sound each: a caught loop has it; that has it out just now; a hand had it back all the same; as it was a moment ago */
     uint32_t seen, newest;               /* how many points in a row, the last of them: newest */
     struct { tn_sound s[KL_N]; float big[4]; uint8_t in, held; uint32_t read; } frame[HD_BARS * HD_PT];
@@ -370,6 +374,7 @@ int hd_last(sk_core *c);
 int hd_grab(sk_core *c, int bars);
 int hd_catch(sk_core *c, int bars);      /* the last bars as they were heard, whoever did it, into a loop. -1: no room, or nothing was heard yet */
 void hd_let_go(sk_core *c);              /* a caught loop waits, and what moves by itself goes on */
+int hd_caught(const sk_core *c, int l);  /* is that loop a catch */
 void hd_heard(const sk_core *c, int lane, tn_sound *own);   /* a sound with what loops and hands do to it */
 float hd_off_by(const tn_sound *own, const tn_sound *heard, int f);   /* how far one of its dials is heard from where it stands, of its whole way */
 hd_set *hd_kept(sk_core *c);
