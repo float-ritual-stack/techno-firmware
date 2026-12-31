@@ -31,8 +31,12 @@ check(await moves() > 1, "a loop moves the low sound's FADE");
 await page.tap("#one"); await wait(500); check(await page.isVisible("#stand") && await text("#stand") === "Hold" && await page.getAttribute("#stand", "aria-pressed") === "true" && await moves() === 0, "alone: it holds, and says so"); await shot("hold");
 await page.tap("#stand"); await wait(700); check(await text("#stand") === "Live" && await page.getAttribute("#stand", "aria-pressed") === "false" && await moves() > 1, "Live: the loop goes on under it"); await shot("live");
 await page.tap("#stand"); await wait(700); check(await text("#stand") === "Hold" && await moves() === 0, "and holds again");
+const line = () => page.evaluate(() => document.querySelector("#panel .dials").dataset.tip ?? ""), said = [];
 const knob = "#panel .dial:nth-of-type(3)", was = (await S())[FADE]; await drag(knob, 60); const tuned = (await S())[FADE]; check(tuned !== was && await moves() === 0, `a finger tunes it, and it stays: ${was} to ${tuned}`); await shot("tuned");
 await page.tap("#undo"); await wait(700); const back = (await S())[FADE]; check(Math.abs(back - was) < 2 && await moves() === 0, `Undo: ${back}, and it still holds`);
+{ const b = await page.locator(knob).boundingBox(), t = (type, touchPoints) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints }), at = { x: b.x + b.width / 2, y: b.y + b.height / 2, id: 1 };
+  const fog = (await S())[21]; await send(["ph_do", 1, 3, 100]); await wait(300); await t("touchStart", [at]); await wait(900); said.push(await line()); await shot("why"); await t("touchEnd", []); await wait(4500); said.push(await line()); await send(["ph_do", 1, 3, fog]); await wait(300); }
+check(/^Set to .+ \u00b7 .+ [+\u2212]\d+ \u00b7 Playing .+/.test(said[0]) && !said[1], `a finger on it, and it says why it is there, then goes: "${said[0]}"`);
 await page.tap("#one"); await wait(800); check(!await page.isVisible("#stand") && await moves() > 1, "all six again: the loop goes on");
 const wide = await page.evaluate(() => { const u = document.querySelector("#under"); return u.scrollWidth <= u.clientWidth + 1; }); check(wide, "the row fits");
 check(!errors.length, `no errors ${errors.slice(0, 3).join("; ")}`);

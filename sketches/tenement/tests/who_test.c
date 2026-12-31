@@ -154,6 +154,12 @@ int main(void)
     check(v > 0 && !a, "and is in the catch, wherever in its round that sound comes (what moves it there rides on that)");
     /* another place */
     scene(); solo(1); turn(F_FADE, 333.0f); tn_do(&c, O_TAKE, 9, 1); bars(1.0f); check(!c.hands.kept[KL_LOW] && still(3.0f), "another preset of the kit: what was tuned in the last one is not taken along");
+    /* why a dial is where it is: FOG melts, and a FADE is longer by it. What the hand set, and each thing on top */
+    { static sk_core spare; float w[WHY_N]; int k;
+      scene(); hd_set_to(&c, HS_WAIT, 1); solo(1); tn_do(&c, O_ENV, 1, 0); tn_do(&c, O_FIELD, F_FADE, 400); for (k = 0; k < 3; k++) tn_do(&c, O_DIAL, k, 50); tn_do(&c, O_DIAL, 3, 100); bars(1.0f);
+      tn_why(&c, &spare, F_FADE, w); if (bad) printf("%g %g %g %g %g %g %g %g\n", w[0], w[1], w[2], w[3], w[4], w[5], w[6], w[7]);
+      check(w[WHY_SET] == 400.0f && fabsf(w[WHY_LOOPS] - 400.0f) < 1.0f && fabsf(w[WHY_BIG + 2] - 400.0f) < 1.0f, "a FADE set to 400 with FOG in the middle is 400");
+      check(w[WHY_BIG + 3] > 600.0f && fabsf(w[WHY_BIG + 3] - w[WHY_PLAYS]) < 1.0f, "all of FOG, and it is longer, and that is what plays"); printf("a FADE of 400 and all of FOG: %.0f\n", w[WHY_PLAYS]); }
     printf(bad ? "%d FAILED\n" : "all ok\n", bad);
     return bad != 0;
 }
