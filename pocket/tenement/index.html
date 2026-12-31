@@ -1115,7 +1115,7 @@ async function begins() {
     late.catch(() => {});
     const mod = await within(wasm);
     await within(ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`));
-    const from = { store: bytes(kept.store), fresh: clean, sets: sets(), wait: clean || !!kept.wait, trim: clean ? undefined : kept.trim, ways: 2 };   // (ways 2: a dial moves itself and no other. A session without it is from before)
+    const from = { store: bytes(kept.store), fresh: clean, sets: sets(), wait: clean || !!kept.wait, trim: clean ? undefined : kept.trim, ways: 3 };   // (ways 2: a dial moves itself and no other. 3: some takes come with steps drawn. A session without it is from before)
     node = new AudioWorkletNode(ac, "pocket", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, ...from } }); log.begins(from, ac.sampleRate);
     if (clean && kept.store) { kept.before = kept.store; kept.trimBefore = kept.trim; delete kept.trim; keep(); since = 0; }   // (Undo, first thing, brings it back)
     await new Promise((res, no) => {
