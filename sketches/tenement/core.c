@@ -476,6 +476,38 @@ static void one_in(tn_sound *s, int name, int l)   /* one sound of a take, as it
     }
 }
 
+#ifdef K_STEPS
+static void rows_in(const sk_core *c, tn_sound *s, int name, int l)   /* and what that take has drawn on its steps, if it has */
+{
+    int i, k;
+    if (c && (c->hands.plain || (!c->hands.s.rows && name / TN_TAKES == c->hand.name / TN_TAKES))) return;
+    for (k = 0; k < TN_ROWS; k++) {
+        const tn_rows *q = &ROWS[k];
+        if (q->name != name || q->lane != l) continue;
+        for (i = 0; i < 16; i++) { s->line.pitch[i] = q->pitch[i]; s->line.hit[i] = q->hit[i]; }
+        s->line.slide = q->slide; s->line.pitch_n = q->pitch_n; s->line.hit_n = q->hit_n;
+    }
+}
+int tn_line_came(const sk_core *c, const tn_sound *own, int l, k_line *d)
+{
+    static const k_line none;
+    tn_sound s;
+    int k;
+    *d = none;
+    for (k = -1; k < TN_ROWS; k++) {                             /* the take in hand; or the one GENERATIVE has this sound from */
+        const int name = k < 0 ? c->hand.name : ROWS[k].name;
+        if (k >= 0 && ROWS[k].lane != l) continue;
+        one_in(&s, name, l);
+        if (s.phrase != own->phrase || s.cut != own->cut) continue;
+        rows_in(c, &s, name, l); *d = s.line;
+        break;
+    }
+    return !tn_line_same(d, &none);
+}
+#else
+#define rows_in(c, s, name, l) ((void)0)
+#endif
+
 void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came)
 {
     const tn_room *r = &ROOM[lim(name / TN_TAKES, 0, TN_SCENES - 1)];
@@ -486,8 +518,10 @@ void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came)
         t->name = (int16_t)name;
         return;
     }
-    for (l = 0; l < KL_N; l++)
+    for (l = 0; l < KL_N; l++) {
         one_in(&t->s[l], name, l);
+        rows_in(c, &t->s[l], name, l);
+    }
     for (l = 0; l < 4; l++)
         t->big[l] = START[name][l];
     t->bpm = r->bpm; t->key = q->key; t->swing = q->swing; t->room = (int16_t)(0.5f + 100.0f * far_off(0.01f * (float)q->room)); t->echo = (int16_t)(0.5f + 0.0104f * (float)(q->echo * q->echo)); t->lid = q->lid; t->ring = q->ring;
@@ -960,8 +994,10 @@ static void one_of(const sk_core *c, tn_sound *s, int from, int l)   /* that pla
 {
     if (c->kept[from])
         tn_copy(s, &c->kept[from]->s[l], sizeof *s);
-    else
+    else {
         one_in(s, from, l);
+        rows_in(c, s, from, l);
+    }
 }
 #define LISTENS 6                        /* how many it listens to before it brings one in (JOBS) */
 static int some_take(sk_core *c)         /* one of those FROM lets a sound come from */
@@ -1606,8 +1642,16 @@ static void preset_in(const sk_core *c, tn_sound *s, int part, int a)   /* a pre
 }
 
 #ifdef K_STEPS
-static void draw(k_line *d, int what, int a, int b)
+static void draw(const sk_core *c, const tn_sound *s, k_line *d, int what, int a, int b)
 {
+    if (what == O_ROW && b == -2) {                              /* as the preset had it: most have nothing there */
+        k_line was;
+        tn_line_came(c, s, c->picked, &was);
+        if (a == ROW_GLIDE) d->slide = was.slide;
+        if (a == ROW_PITCH) { tn_copy(d->pitch, was.pitch, sizeof d->pitch); d->pitch_n = was.pitch_n; }
+        if (a == ROW_HIT) { tn_copy(d->hit, was.hit, sizeof d->hit); d->hit_n = was.hit_n; }
+        return;
+    }
     if (what == O_ROW) {
         if (b < 0 && a == ROW_GLIDE) d->slide = 0;
         if (b < 0 && a != ROW_GLIDE) sk_zero(a == ROW_PITCH ? d->pitch : d->hit, sizeof d->hit);
@@ -1743,7 +1787,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
 #ifdef K_STEPS
     case O_PITCH: case O_HIT: case O_GLIDE: case O_ROW:
         enter(c, EV_TURN);
-        draw(&s->line, what, a, b);
+        draw(c, s, &s->line, what, a, b);
         break;
 #endif
     case O_NOTE:

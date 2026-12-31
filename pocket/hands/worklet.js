@@ -10,6 +10,7 @@ class Hands extends AudioWorkletProcessor {
     const ex = this.ex = new WebAssembly.Instance(module, {}).exports;
     this.lr = ex.pg_init(1);
     if (!ways) ex.pg_set(16, 1);                             // (a session from before 2026-12-31: a dial turned others on then)
+    if (!(ways >= 3)) ex.pg_set(17, 1);                      // (and before ways 3 no take had anything drawn on its steps)
     [this.N, this.HEAD, this.LOOP, this.LOOPS, this.DIAL, this.FIELDS, this.LAYERS, this.ROW] = Array.from({ length: 8 }, (_, k) => ex.pg_count(k));
     [this.STAY, this.PT] = [17, 20].map((k) => ex.pg_count(k));
     this.setN = ex.pg_kept_n(); this.OFF = ex.pg_kept_at(2);

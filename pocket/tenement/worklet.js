@@ -2,7 +2,7 @@
 // TENEMENT's firmware in an AudioWorklet, for the page beside it. The page's messages are calls to web.c's ph_* functions, made between two
 // quanta; what it draws from goes back some thirty times a second, the words and the open loop's rows only when they have changed.
 // The looper's own (loops.h's pg_* functions): a scene's loops are kept here while another scene plays, and so are the steps UNDO goes back.
-const EVERY = 11, STEPS = 16, WAIT = 5, OLD = 16, CAUGHT = ["pg_take", "pg_grab", "pg_catch", "pg_aside", "pg_last", "pg_lift", "pg_copy", "pg_home", "pg_here"];
+const EVERY = 11, STEPS = 16, WAIT = 5, OLD = 16, PLAIN = 17, CAUGHT = ["pg_take", "pg_grab", "pg_catch", "pg_aside", "pg_last", "pg_lift", "pg_copy", "pg_home", "pg_here"];
 class Pocket extends AudioWorkletProcessor {
   constructor({ processorOptions: { module, store, fresh, sets, wait, trim, ways } }) {
     super();
@@ -18,7 +18,7 @@ class Pocket extends AudioWorkletProcessor {
     ex.web_master(2800);                                    // as loud as the FM-1 page starts: the two are to sound the same
     ex.web_boot();
     if (fresh) ex.ph_fresh();
-    this.old = !ways; this.asBefore();
+    this.old = !ways; this.plain = !(ways >= 3); this.asBefore();
     this.trim(trim);
     this.beat = 0;
     [this.N, this.HEAD, this.LOOP, this.LOOPS, , this.FIELDS, , this.ROW, this.PT] = Array.from({ length: 9 }, (_, k) => ex.pg_size(k));
@@ -44,7 +44,7 @@ class Pocket extends AudioWorkletProcessor {
     };
   }
   trim(t) { for (let l = 0; l < 6; l++) this.ex.ph_do(29, l, Math.round(+t?.[l]) || 0); }   // how loud each of the six places is, whatever sound is in it: the page keeps it
-  asBefore() { if (this.old) this.ex.pg_set(OLD, 1); }       // a session from before 2026-12-31 (it says no ways): a dial turned others on then, and it is played as it was
+  asBefore() { if (this.old) this.ex.pg_set(OLD, 1); if (this.plain) this.ex.pg_set(PLAIN, 1); }   // a session from before 2026-12-31 (it says no ways): a dial turned others on then. One from its first half (ways 2): no take had steps drawn (scenes.h, ROWS). They are played as they were
   trims() { const s = new Float32Array(this.ex.memory.buffer, this.ex.ph_state(), this.ex.ph_state_n()); return [0, 1, 2, 3, 4, 5].map((l) => s[this.ABOUT + this.EACH * l + 57]); }
   anew() { this.words = ""; this.board = ""; this.rev = -1; }
   /* the loops of every scene, as bytes: the one that plays has its own in the engine, the rest are here */
