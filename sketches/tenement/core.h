@@ -65,6 +65,11 @@ typedef struct {
 typedef struct { tn_sound s[KL_N]; int16_t bpm, key, swing, room, echo, lid, ring, name, big[4], waits; } tn_take;   /* name: scene * 4 + take; big: where its four dials start; waits: bits, the sounds it has and doesn't play yet */
 
 enum { ROW_PITCH, ROW_HIT, ROW_GLIDE };
+#ifdef K_STEPS
+typedef struct { uint8_t on; tn_sound seed, last; } tn_thrown;   /* a part of a sound that was thrown (throw.h): what it was before, and what the last throw made of it */
+#define TN_THREW 8
+int tn_line_can(int cut);                /* what can be drawn on the steps of a cut, besides how hard: 1 a pitch, 2 a slide */
+#endif
 /* the fields of a sound, for tn_do(O_FIELD) and the dials */
 enum { F_V0, F_ATTACK = K_PROPS, F_HOLD, F_FADE, F_FLOOR, F_RATE, F_DEPTH, F_SHAPE, F_TO, F_LEVEL, F_TURN, F_LOOP, F_TRIM, F_NEAR, F_LATE, F_NAME, F_STUCK, F_HABIT, F_ECHO, F_ROOM, F_N };   /* F_NAME: which of the kit's names its pattern is */
 enum { TO_TONE, TO_PUSH, TO_LENGTH, TO_LEVEL, TO_PITCH, TO_N };   /* what an LFO moves, as the takes have it; TO_N + a prop: that one of the voice's */
@@ -358,6 +363,8 @@ struct sk_core {
     kx_kick kick;                        /* the floor, with what THUMP's SIMMER has and the kit's kick has not */
 #ifdef K_STEPS
     k_line drawn[KL_N];                  /* what is drawn on the pattern each plays now */
+    tn_thrown thrown[KL_N][3];           /* its envelope, its LFO, its pattern */
+    int16_t threw[TN_THREW];             /* what the last throw did, for whoever says so: which part (SG_); 1 if it was the same seed again; of a pattern how many ghosts, gaps, moves, other hits, notes and slides, of the others 1 if it was off */
     float kick_force, kick_pitch;        /* its last hit, as a hand has drawn it: -1..1, and so many times its note, less 1 */
 #endif
     kv_rumble under;
@@ -477,7 +484,7 @@ enum {
     O_MIDDLE,                            /* dial a back to where the take has it */
     O_CALM, O_NOW,                       /* the weather gone, the take as it is; the next change at the next line */
     O_HAND, O_LOOP,                      /* a knob for a hand: a = lane * 64 + its dial (HD_BIG: one of the big four), b detents; HO_ a, b */
-    O_THROW,                             /* the picked sound: another relative, bent a little */
+    O_THROW,                             /* the picked sound: another relative, bent a little. Where there is room (throw.h), a: which part of it, SG_VOICE .. SG_PHRASE: another take of what is there */
     O_STAY,                              /* a: 1 nothing changes by itself any more, 0 it may again, 2 the other */
     O_BACK,                              /* a: 1 to how it was before this, further each time; -1 the other way */
     O_AGAIN,                             /* a: 1 the last 8 bars go round, 0 on from here, 2 the other */
