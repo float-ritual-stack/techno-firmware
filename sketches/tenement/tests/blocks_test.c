@@ -4,6 +4,7 @@
 #include "core.h"
 #include <stdio.h>
 #include <string.h>
+#include <math.h>
 static sk_core a;
 static float ma[SK_MEM_FLOATS], out[256];
 static int bad, checks;
@@ -24,6 +25,79 @@ static int nth(int l, int part, int k)   /* the k-th block of a ring by where it
 static int layers(void) { int i, n = 0; for (i = 0; i < HD_LAYERS; i++) n += a.hands.s.layer[i].on != 0; return n; }
 static int at(int i) { return a.hands.s.sign[i].at; }
 static float gap(float x, float y) { return x > y ? x - y : y - x; }
+static sk_core b;
+static float mb[SK_MEM_FLOATS];
+static float db_of(sk_core *c, uint32_t n) { double s = 0; uint32_t i, k = n; while (k) { sk_render(c, out, 128); for (i = 0; i < 256; i++) s += (double)out[i] * out[i]; k -= k > 128 ? 128 : k; } return 10.0f * log10f((float)(s / (2.0 * n)) + 1e-12f); }
+static float apart(uint32_t n) { static float o[256]; double d = 0, s = 0; uint32_t i, k; for (k = 0; k < n; k += 128) { sk_render(&a, out, 128); sk_render(&b, o, 128); for (i = 0; i < 256; i++) { d += (double)(out[i] - o[i]) * (out[i] - o[i]); s += (double)o[i] * o[i]; } } return 10.0f * log10f((float)(d / (s + 1e-12)) + 1e-12f); }
+static int hd_owned_is(const sk_core *c, int l) { int i, is = 0; for (i = 0; i < HD_SIGNS; i++) if (c->hands.s.sign[i].on == c->hands.s.cur + 1 && c->hands.s.sign[i].lane == l && c->hands.s.sign[i].part == SG_MIX) is |= c->hands.s.sign[i].spare; return is; }
+static int of(const sk_core *c, int l, int part) { int i, n = 0; for (i = 0; i < HD_SIGNS; i++) n += c->hands.s.sign[i].on == c->hands.s.cur + 1 && c->hands.s.sign[i].lane == l && c->hands.s.sign[i].part == part; return n; }
+/* two that play the same: in one a preset is opened */
+static void opened(void)
+{
+    int L = KL_N;
+    sk_core *const two[2] = { &a, &b };
+    int j, i, l, one = -1, x, y;
+    for (j = 0; j < 2; j++) {
+        sk_core *c = two[j];
+        sk_init(c, 3u, j ? mb : ma);
+        tn_do(c, O_TAKE, 0, 0); db_of(c, 9 * 44100);
+        x = hd_catch(c, 2); hd_pick(c, x); hd_set_to(c, HS_PIN, 1); db_of(c, 44100);
+    }
+    OK(x >= 0 && apart(44100) < -100.0f, "the two aren't the same to begin with");
+    for (l = KL_DUST; l < KL_N && L == KL_N; l++) if (of(&a, l, SG_VOICE)) L = l;
+    for (i = 0; i < HD_SIGNS && one < 0; i++) if (a.hands.s.sign[i].on == x + 1 && a.hands.s.sign[i].lane == L && a.hands.s.sign[i].part == SG_VOICE) one = i;
+    OK(one >= 0, "nothing small in it"); if (one < 0) return;
+    hd_block_hear(&a, one);
+    { const float how = apart(88200); OK(how > -12.0f, "opened, it is as good as the same: %f dB", how); }
+    for (l = 0; l < KL_N; l++) {
+        OK(l == L ? a.b.lane[l].ear >= 1.0f : a.b.lane[l].ear < 0.4f, "sound %d: %f", l, a.b.lane[l].ear);
+        OK(a.mix[l] == b.mix[l] && a.loud[l] == b.loud[l] && a.b.lane[l].level == b.b.lane[l].level, "the mix was moved: %d", l);
+    }
+    OK(a.alone == b.alone && a.mute == b.mute, "a solo or a mute was");
+    /* a catch meanwhile is the one there would have been */
+    x = hd_catch(&a, 2); y = hd_catch(&b, 2);
+    OK(x >= 0 && x == y && !memcmp(&a.hands.s, &b.hands.s, sizeof a.hands.s), "and it was caught");
+    /* a hand has the sound off, or alone: that goes first */
+    hd_pick(&a, a.hands.s.sign[one].on - 1); hd_pick(&b, a.hands.s.cur); hd_set_to(&a, HS_PIN, 1);
+    a.mute = b.mute = 1u << L; OK(hd_ear(&a, L) == 1.0f && hd_ear(&a, 0) == 1.0f, "off, the others went"); a.mute = b.mute = 0;
+    /* the view shut, whatever the page forgot; and closed */
+    hd_set_to(&a, HS_PIN, 0); OK(hd_ear(&a, 0) == 1.0f, "the loop isn't looked at"); hd_set_to(&a, HS_PIN, 1); OK(hd_ear(&a, 0) < 1.0f, "looked at again");
+    hd_block_hear(&a, -1); db_of(&a, 12 * 44100); db_of(&b, 12 * 44100);
+    for (l = 0; l < KL_N; l++) OK(a.b.lane[l].ear == 1.0f, "sound %d stayed at %f", l, a.b.lane[l].ear);
+    { const float how = apart(4 * 44100); OK(how < -60.0f, "closed, it is another mix: %f dB", how); }
+}
+/* a preset pressed over a catch */
+static void pressed(int old)
+{
+    int L;
+    static hd_set was;
+    int k, p, l, e[KL_N][SG_N], at_, cut;
+    sk_init(&a, 3u, ma);
+    if (old) hd_set_to(&a, HS_BURIED, 1);
+    tn_do(&a, O_TAKE, 0, 0); on(9 * 44100);
+    k = hd_catch(&a, 2); hd_pick(&a, k);
+    for (L = KL_DUST; L < KL_N - 1 && !of(&a, L, SG_VOICE); L++) { }
+    tn_do(&a, O_PICK, L, 0); on(44100);
+    was = a.hands.s;
+    for (l = 0; l < KL_N; l++) for (p = 0; p < SG_N; p++) e[l][p] = of(&a, l, p);
+    OK(e[L][SG_VOICE] > 0, "nothing small caught");
+    { uint8_t all[TN_MANY]; const int n = tn_presets(&a, K_CUT[tn_heard(&a, L)->cut].voice, all); cut = all[0] == tn_heard(&a, L)->cut ? all[1] : all[0]; OK(n > 1, "%d", n); }
+    hd_set_to(&a, HS_REC, 1); upto(20.0f); tn_do(&a, O_CUT, cut, 0); on(64);
+    if (old) { OK(of(&a, L, SG_VOICE) == e[L][SG_VOICE] + 1, "the old way: %d, was %d", of(&a, L, SG_VOICE), e[L][SG_VOICE]); return; }
+    OK(of(&a, L, SG_VOICE) == 1, "%d of them", of(&a, L, SG_VOICE));
+    for (l = 0; l < KL_N; l++) for (p = 0; p < SG_N; p++) if (l != L || p != SG_VOICE) OK(of(&a, l, p) == e[l][p], "sound %d part %d: %d, was %d", l, p, of(&a, l, p), e[l][p]);
+    for (at_ = 0; at_ < 40; at_++) { on(6000); if (tn_heard(&a, L)->cut != cut) break; }
+    OK(at_ == 40, "the caught one came back after %d", at_);
+    /* the next is one among them, and so is one of another part the first */
+    upto(44.0f); { uint8_t all[TN_MANY]; const int n = tn_presets(&a, K_CUT[cut].voice, all); tn_do(&a, O_CUT, all[n - 1] == cut ? all[n - 2] : all[n - 1], 0); } on(64);
+    OK(of(&a, L, SG_VOICE) == 2, "a second: %d", of(&a, L, SG_VOICE));
+    tn_do(&a, O_ENV, 2, 0); on(64); OK(of(&a, L, SG_ENV) == 1 && of(&a, L, SG_LFO) == e[L][SG_LFO], "an envelope");
+    /* what Undo puts back is all of it (the page keeps the bytes) */
+    a.hands.s = was; hd_back(&a, 0); on(64); OK(of(&a, L, SG_VOICE) == e[L][SG_VOICE] && hd_owned_is(&a, L) == 0, "undone, it isn't as it was caught");
+    /* a caught one that a hand has cut in two is a hand's: a preset pressed goes in beside it */
+    for (p = 0; p < HD_SIGNS && !(a.hands.s.sign[p].on == k + 1 && a.hands.s.sign[p].lane == L && a.hands.s.sign[p].part == SG_VOICE); p++) { }
+    hd_block_split(&a, p); l = of(&a, L, SG_VOICE); upto(24.0f); tn_do(&a, O_CUT, cut, 0); on(64); OK(of(&a, L, SG_VOICE) >= l, "it took a hand's: %d, was %d", of(&a, L, SG_VOICE), l);
+}
 static int whole(int l, int part)        /* the ring fills the loop once */
 {
     int k, i, n = 0;
@@ -114,6 +188,7 @@ int main(void)
     /* what isn't one is left alone */
     hd_block_edge(&a, -1, 4); hd_block_draw(&a, HD_SIGNS, F_RATE, 0, 9, 0, 1); hd_block_set(&a, id[0], F_ATTACK, 9); hd_block_off(&a, 400);
     on(44100);
+    opened(); pressed(0); pressed(1);
     printf("%d checks, %d failed\n", checks, bad);
     return bad != 0;
 }

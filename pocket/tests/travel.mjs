@@ -10,7 +10,7 @@ globalThis.AudioWorkletProcessor = class { constructor() { this.port = { postMes
 globalThis.registerProcessor = (_, k) => { Made = k; };
 (0, eval)(`{${readFileSync(`${dir}/worklet.js`, "utf8")}\n}`);
 const module = new WebAssembly.Module(readFileSync(`${dir}/app.wasm`)), out = [[new Float32Array(128), new Float32Array(128)]];
-const page = (o) => new Made({ processorOptions: { module, wait: false, ways: 3, sets: {}, ...o } });
+const page = (o) => new Made({ processorOptions: { module, wait: false, ways: 4, sets: {}, ...o } });
 const run = (e, s, until) => { for (let q = 0; q < s * 344.5; q++) { e.process([], out); if (until && q % 40 === 0 && until()) return true; } return !until; };
 const at = (e) => new Float32Array(e.ex.memory.buffer, e.ex.ph_state(), e.ex.ph_state_n())[8] >> 2, send = (e, ...m) => e.port.onmessage({ data: m });
 const TAKE = 2;

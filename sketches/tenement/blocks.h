@@ -4,6 +4,9 @@
  * and opened: a dial of one is set for all of it, or drawn along it. What is drawn is a line of the loop's own (a layer), so whatever plays loops plays this. The
  * preset it came from is never touched: what is bent is this block, and it knows what it came from (spare), so it can go back.
  * (lf1m, 2026-12-31: "break out the name into the values ... so whatever settings make up 'dot' ... i could then go and wiggle and draw on it") */
+#define EAR_TOPS 0.6f                    /* the open one's sound: its hits up to here, */
+#define EAR_NEAR 7.0f                    /* + 17 dB at most, and never down */
+#define EAR_REST 0.3f                    /* the others, - 10 dB */
 #define BK_LEAST 2                       /* a 16th of the loop's own is as short as one gets */
 #define BK_FROM 0x7Fu                    /* spare: what it came from + 1, as below; 0: its voice's cut, or nobody has bent it */
 
@@ -52,6 +55,7 @@ static int bk_span(const sk_core *c, int i, int *next)   /* how many points it h
 }
 static int bk_mine(const hd_layer *y, const hd_sign *q) { return y->on && y->loop == q->on - 1 && y->lane == q->lane && q->lane < KL_N && hd_part(y->f) == q->part; }
 static int bk_moves(const hd_layer *y, const hd_sign *q, int f) { return bk_mine(y, q) && hd_field_on(y, q->part == SG_VOICE ? K_CUT[q->cut].voice : y->voice) == f; }
+static void bk_own(sk_core *c, int i) { hd_owned(c, c->hands.s.sign[i].on - 1, c->hands.s.sign[i].lane, c->hands.s.sign[i].part, 1); }   /* whoever shoves one about has made that row theirs: a preset pressed later is one among them, also in a catch (hd_press) */
 static int bk_alone(const sk_core *c, int i) { int k; bk_span(c, i, &k); return k < 0 || k == i; }
 
 static void bk_told(sk_core *c, int i, uint32_t fields)   /* it is another one now: where it plays, a hand's own on those dials is over */
@@ -133,6 +137,7 @@ void hd_block_edge(sk_core *c, int i, int by)
     l = hd_sign_next(h, q->on - 1, q->lane, q->part, q->at, -1, 1);
     by = lim(by, BK_LEAST - (int)hd_mod(q->at - h->s.sign[l].at, (uint32_t)n), bk_span(c, i, 0) - BK_LEAST);
     if (!by) return;
+    bk_own(c, i);
     was = q->at;
     for (l = 0; l < HD_LAYERS; l++) {
         hd_layer *y = &h->s.layer[l];
@@ -163,6 +168,7 @@ void hd_block_order(sk_core *c, int i, int to)
     }
     to = lim(to, 0, k - 1);
     if (to == from) return;
+    bk_own(c, i);
     at = was[0];
     { const int16_t a1 = id[from], a2 = was[from], a3 = len[from];
       for (j = from; j != to; j += to > from ? 1 : -1) { const int g = j + (to > from ? 1 : -1); id[j] = id[g]; was[j] = was[g]; len[j] = len[g]; }
@@ -186,6 +192,7 @@ int hd_block_split(sk_core *c, int i)    /* in two, the same twice. Gives the se
     for (j = 0; j < HD_SIGNS && h->s.sign[j].on; j++) { }
     if (j == HD_SIGNS) { h->full = 1; return -1; }
     h->s.sign[j] = h->s.sign[i];
+    bk_own(c, i);
     h->s.sign[j].at = (int16_t)((h->s.sign[i].at + len / 2 / BK_LEAST * BK_LEAST) % hd_len(&h->s.loop[h->s.sign[i].on - 1]));
     h->rev++;
     return j;
@@ -193,6 +200,7 @@ int hd_block_split(sk_core *c, int i)    /* in two, the same twice. Gives the se
 void hd_block_off(sk_core *c, int i)     /* gone: the one before goes on. (The last of its ring takes nothing with it: what hands recorded there is theirs) */
 {
     if (!bk_is(c, i)) return;
+    bk_own(c, i);
     if (!bk_alone(c, i)) bk_flat(c, i, HD_PART[c->hands.s.sign[i].part]);
     hd_sign_off(c, i);
 }
@@ -202,6 +210,7 @@ void hd_block_swap(sk_core *c, int i, int what)   /* another preset in its place
     tn_sound t;
     if (!bk_is(c, i) || c->hands.s.sign[i].part > SG_PHRASE) return;
     q = &c->hands.s.sign[i];
+    bk_own(c, i);
     bk_flat(c, i, HD_PART[q->part]);
     hd_sign_is(c, i, &t);
     preset_in(c, &t, q->part, what);
@@ -227,6 +236,7 @@ void hd_block_set(sk_core *c, int i, int f, int v)   /* a dial of it, all along 
     if (!bk_is(c, i) || f < 0 || f >= F_N || hd_part(f) != c->hands.s.sign[i].part || f == F_NAME) return;
     q = &c->hands.s.sign[i];
     if (f < K_PROPS && !is_prop(K_CUT[q->cut].voice, f)) return;
+    bk_own(c, i);
     bk_from(c, q);
     hd_sign_is(c, i, &t);
     tn_ends(&t, f, &lo, &hi);
@@ -244,6 +254,7 @@ void hd_block_step(sk_core *c, int i, int a)   /* a step of its pattern, on or o
     int len;
     if (!bk_is(c, i) || c->hands.s.sign[i].part != SG_PHRASE || a < 0 || a > 31) return;
     q = &c->hands.s.sign[i];
+    bk_own(c, i);
     hd_sign_is(c, i, &t);
     len = k_length(&K_PHRASE[t.phrase]); bit = 1u << a;
     if (a < len && k_is_hit(K_PHRASE[t.phrase].grid[a])) t.off ^= bit; else t.add ^= bit;
@@ -308,6 +319,7 @@ void hd_block_draw(sk_core *c, int i, int f, int from, int to, float a, float b)
     }
     y = &h->s.layer[l];
     hd_bake(h, y);
+    bk_own(c, i);
     bk_from(c, q);
     n = hd_len(&h->s.loop[q->on - 1]); len = bk_span(c, i, 0);
     is = bk_stands(c, i, f);
@@ -321,7 +333,20 @@ void hd_block_draw(sk_core *c, int i, int f, int from, int to, float a, float b)
     bk_empty(c, l);
     bk_told(c, i, 1u << f);
 }
-void hd_block_hear(sk_core *c, int i)    /* it is opened: where a solo stands still it is put on, so what is done to it is heard */
+/* Bends of a sound that sits 25 dB under the rest can't be heard (lf1m's session, 2026-12-31: METAL's DRUNK bent for a minute, and the mix as good as the same).
+ * So while one is open its sound is nearer to whoever listens, and the rest further off. That is done after everything that knows a level: the mixer, a solo, what a
+ * catch writes down, what the sounds make of each other. Closed, it is as it was */
+float hd_ear(const sk_core *c, int l)
 {
+    const hd_state *h = &c->hands;
+    const int i = h->open - 1;
+    if (h->buried || !h->pin || !bk_is(c, i) || h->s.sign[i].on != h->s.cur + 1 || h->s.sign[i].part > SG_PHRASE) return 1.0f;
+    if (c->alone || c->mute >> h->s.sign[i].lane & 1) return 1.0f;   /* (it is alone already, or a hand has it off) */
+    if (h->s.sign[i].lane != l) return EAR_REST;
+    { const float tops = c->b.lane[l].tops; return tops * EAR_NEAR < EAR_TOPS ? EAR_NEAR : tops > EAR_TOPS ? 1.0f : EAR_TOPS / tops; }
+}
+void hd_block_hear(sk_core *c, int i)    /* it is opened (-1: closed): where a solo stands still it is put on, so what is done to it is heard */
+{
+    c->hands.open = (int16_t)(i < 0 || i >= HD_SIGNS ? 0 : i + 1);
     if (bk_is(c, i) && c->hands.s.sign[i].part <= SG_PHRASE && tn_stands_still(c)) hd_dressed(c, c->hands.s.sign[i].lane, c->hands.s.sign[i].part, i);
 }

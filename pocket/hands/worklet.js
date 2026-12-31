@@ -11,6 +11,7 @@ class Hands extends AudioWorkletProcessor {
     this.lr = ex.pg_init(1);
     if (!ways) ex.pg_set(16, 1);                             // (a session from before 2026-12-31: a dial turned others on then)
     if (!(ways >= 3)) ex.pg_set(17, 1);                      // (and before ways 3 no take had anything drawn on its steps)
+    if (!(ways >= 4)) ex.pg_set(18, 1);                      // (and before ways 4 an open preset stayed where it was in the mix, and a caught one came back over one that was pressed)
     [this.N, this.HEAD, this.LOOP, this.LOOPS, this.DIAL, this.FIELDS, this.LAYERS, this.ROW] = Array.from({ length: 8 }, (_, k) => ex.pg_count(k));
     [this.STAY, this.PT] = [17, 20].map((k) => ex.pg_count(k));
     this.setN = ex.pg_kept_n(); this.OFF = ex.pg_kept_at(2);
@@ -80,15 +81,15 @@ class Hands extends AudioWorkletProcessor {
     return t.split("\n");
   }
   opened() {                                                // the preset that is open in the loop, and what it is made of (loops.h's pg_block); null: none is
-    const { ex } = this, r = new Int32Array(ex.memory.buffer, ex.pg_block(), 11).slice(), [id, lane, part, at, len, bent, , many, bits, written, round] = r;
+    const { ex } = this, r = new Int32Array(ex.memory.buffer, ex.pg_block(), 12).slice(), [id, lane, part, at, len, bent, , many, bits, written, round, front] = r;
     if (id < 0) return null;
-    const says = (...a) => this.read(ex.pg_block_says(...a)), all = new Int32Array(ex.memory.buffer, ex.pg_block(), 11 + 6 * many).slice(11), dials = [], list = [];
+    const says = (...a) => this.read(ex.pg_block_says(...a)), all = new Int32Array(ex.memory.buffer, ex.pg_block(), 12 + 6 * many).slice(12), dials = [], list = [];
     for (let i = 0; i < many; i++) {
       const [f, lo, hi, v, pick, lined] = all.slice(6 * i, 6 * i + 6);
       dials.push({ f, lo, hi, v, pick, lined: !!lined, name: says(0, f, 0), says: says(1, f, 0), line: pick ? null : new Uint8Array(ex.memory.buffer, ex.pg_block_line(f), len).slice() });
     }
     for (let k = 0, w; (w = ex.pg_block_what(k)) >= 0; k++) list.push([w, says(3, k, 0)]);
-    return { id, lane, part, at, len, bent: !!bent, bits, written, round, name: says(4, 0, 0), dials, list };
+    return { id, lane, part, at, len, bent: !!bent, bits, written, round, front: !!front, name: says(4, 0, 0), dials, list };
   }
   tell() {
     const { ex } = this;

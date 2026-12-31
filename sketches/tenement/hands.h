@@ -455,12 +455,34 @@ static int hd_worn_still(sk_core *c)     /* a solo: the sounds are as they are. 
     h->dress = 0;
     return 1;
 }
+#ifdef TN_ROOMY
+/* A catch says where each part of a sound is a hand's own by now, not what was caught: a bit a part, in what its SG_MIX signs have to spare */
+static int hd_owned(sk_core *c, int loop, int l, int part, int set)   /* 1: it is, 0: it is as it was caught, -1: that is no caught sound. set: now it is */
+{
+    hd_state *h = &c->hands;
+    int i, is = -1;
+    for (i = 0; i < HD_SIGNS; i++) {
+        hd_sign *q = &h->s.sign[i];
+        if (q->on != loop + 1 || q->lane != l || q->part != SG_MIX) continue;
+        if (is < 1) is = q->spare >> part & 1;
+        if (set) q->spare |= (uint8_t)(1u << part);
+    }
+    return is;
+}
+#endif
 static void hd_press(sk_core *c, int l, int part, const tn_sound *t)   /* a preset, REC lit: it is so from here on, so what the loop did with those dials from here to the next one is over */
 {
     hd_state *h = &c->hands;
     const int cur = h->s.cur, at = (int)h->play[cur].at, n = hd_len(&h->s.loop[cur]);
-    int i, j, next, some;
-    const int is = hd_sign_put(c, cur, l, part, at, t);
+    int i, j, next, some, is;
+#ifdef TN_ROOMY
+    const int first = !h->buried && part < SG_MIX && hd_owned(c, cur, l, part, 1) == 0;
+    /* The first one over a catch is in the place of what was caught there, all the way round, or that would be back a moment later. (lf1m's session, 2026-12-31:
+     * BRUSH pressed, the caught SHARP CLICK there again after a second, BRUSH pressed again) From then on they are a hand's, and each holds until the next */
+    if (first)
+        for (i = 0; i < HD_SIGNS; i++) if (h->s.sign[i].on == cur + 1 && h->s.sign[i].lane == l && h->s.sign[i].part == part) h->s.sign[i].on = 0;
+#endif
+    is = hd_sign_put(c, cur, l, part, at, t);
     if (is < 0) return;
     next = hd_sign_next(h, cur, l, part, at, 1, 0);
     next = next < 0 ? n : h->s.sign[next].at;
@@ -468,6 +490,9 @@ static void hd_press(sk_core *c, int l, int part, const tn_sound *t)   /* a pres
         hd_layer *y = &h->s.layer[i];
         if (!y->on || y->loop != cur || y->lane != l || hd_part(y->f) != part) continue;
         hd_bake(h, y);
+#ifdef TN_ROOMY
+        if (first) { hd_drop(h, i); continue; }   /* (what moved was the caught one's) */
+#endif
         for (j = at; j < next; j++) hd_put(h, y, j, 0);
         for (j = some = 0; j < n && !some; j++) some = hd_raw(h, y, j);
         if (!some) hd_drop(h, i);
@@ -1260,6 +1285,7 @@ void hd_set_to(sk_core *c, int what, int v)
     case HS_OLD: h->old = v != 0; break;
 #ifdef K_STEPS
     case HS_PLAIN: h->plain = v != 0; break;
+    case HS_BURIED: h->buried = v != 0; break;
 #endif
     default: break;
     }

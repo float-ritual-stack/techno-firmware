@@ -201,7 +201,7 @@ enum { HC_STAY, HC_ORDER, HC_WANDER };
 enum { HL_NEXT, HL_UNDER, HL_ONCE };     /* a loop is the one that goes round; or goes on under whichever that is; or comes once and leaves */
 enum { HE_AMOUNT, HE_SHIFT, HE_SMOOTH, HE_LOCK, HE_REST };
 enum { HO_PICK, HO_FIRE, HO_BARS, HO_WIPE, HO_KEEP, HO_GRAB, HO_LIFT, HO_BACK, HO_REST, HO_SIGN, HO_HOLE, HO_HOME, HO_CATCH, HO_LET };   /* what O_LOOP asks */
-enum { HS_SPEED, HS_MUTATE, HS_REC, HS_CHAIN, HS_ROUNDS, HS_WAIT, HS_ERASE, HS_KIND, HS_OFTEN, HS_REST, HS_PIN, HS_SPEEDS, HS_SLIDE, HS_PULL, HS_CHANCE, HS_ROLL, HS_OLD, HS_PLAIN };   /* SPEEDS: all of them */
+enum { HS_SPEED, HS_MUTATE, HS_REC, HS_CHAIN, HS_ROUNDS, HS_WAIT, HS_ERASE, HS_KIND, HS_OFTEN, HS_REST, HS_PIN, HS_SPEEDS, HS_SLIDE, HS_PULL, HS_CHANCE, HS_ROLL, HS_OLD, HS_PLAIN, HS_BURIED };   /* SPEEDS: all of them */
 enum { SG_VOICE, SG_ENV, SG_LFO, SG_PHRASE, SG_MIX,   /* the four parts of a sound that have presets; and the rest of it, with whether it plays at all: only a caught loop has that (catch.h) */
 #ifdef TN_ROOMY
        SG_N };
@@ -271,6 +271,8 @@ typedef struct {
     uint8_t old;                         /* a dial turns others on, as it did until 2026-12-31 (HS_OLD): sessions from before */
 #ifdef K_STEPS
     uint8_t plain;                       /* takes come without the rows some of them have (ROWS in scenes.h), as they did until then too (HS_PLAIN) */
+    uint8_t buried;                      /* a preset that is open stays where it is in the mix, and one put into a catch only holds until the catch's own comes round, as until 2026-12-31, 1 PM (HS_BURIED) */
+    int16_t open;                        /* the preset that is open, + 1: its sound is in front while it is (listened) */
 #endif
     uint8_t top, due, had;               /* REC has an empty loop begin at its start (HS_REC 2); it waits for its bar; there was something in it at the last look */
     uint32_t had_rev;
@@ -505,6 +507,7 @@ float hd_block_at(const sk_core *c, int i, int f, int x);
 int hd_block_value(const sk_core *c, int i, int f, float at);
 int hd_block_lined(const sk_core *c, int i, int f);
 void hd_block_hear(sk_core *c, int i);
+float hd_ear(const sk_core *c, int l);   /* times how loud that sound is, for whoever listens: not 1 while a preset is open */
 #endif
 int hd_loops_on(const sk_core *c, int lane);   /* bits: the loops that sound now and have something of that sound */
 int hd_layer_of(const sk_core *c, int lane, int f);   /* the open loop's layer for that, or -1 */
