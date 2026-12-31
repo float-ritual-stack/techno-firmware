@@ -11,7 +11,8 @@ static sk_core c;
 static float mem[SK_MEM_FLOATS];
 int main(int argc, char **argv)
 {
-    const int take = atoi(argv[1]), bars = atoi(argv[2]), lanes = atoi(argv[3]);
+    if (argc < 3) return fprintf(stderr, "drum-clip TAKE BARS [LANES] [BAR WHAT A B]...\n"), 1;
+    const int take = atoi(argv[1]), bars = atoi(argv[2]), lanes = argc > 3 ? atoi(argv[3]) : 0;
     const double bar = 240.0 / tn_scene_bpm(take / TN_TAKES) * P_SR;
     float b[128]; long t; int i, k = 4, l;
     sk_init(&c, 7u, mem);

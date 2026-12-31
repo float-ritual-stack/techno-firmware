@@ -1,6 +1,6 @@
-#!/bin/sh
+#!/bin/bash
 # The before / after clips, into $1. Needs build/drum-clip and ffmpeg. "Before" is the take as it is on the page, "after" the same take with only the drum changed
-set -e
+set -eo pipefail
 o=$1; mkdir -p "$o"
 c() { n=$1; shift; build/drum-clip "$@" | ffmpeg -v error -y -f f32le -ar 44100 -ac 2 -i - -af "volume=${V:-2.5dB},alimiter=limit=0.95:level=0" -b:a 192k "$o/$n.mp3"; }
 P="-4 pick 4 0"

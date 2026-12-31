@@ -14,7 +14,8 @@ Measured, not heard by Claude. The five drums, their names and their dials are C
 - `parts/k_drum.h`: the voice. Its cuts (KNOCK, LOW TOM, OLD SKIN, DULL SNARE; DIRTY CLAP with `-DK_CLAP`) are at the end of
   `parts/k_cuts.h`, three one-bar patterns at the end of `parts/k_phrase.h`.
 - `sweep.c`: every dial at seven places, then all of them thrown 60 times. A hit is lost when it is more than 9 dB
-  quieter than written, or when half a beat later it has fallen less than 12 dB.
+  quieter or louder than written, when half a beat later it has fallen less than 12 dB, or when over half of it has
+  become high hiss that wasn't there as written.
 - `clips.sh OUTDIR`: the before and after clips. `look.py`: spectrum and decay of each drum. `fit.py`: the numbers in
   `jobs.h`, how each one sits beside the other sounds.
 

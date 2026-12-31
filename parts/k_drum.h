@@ -33,7 +33,8 @@ static void kv_drum_strike(void *st, const float *v, const k_env *e, const k_hit
     kv_drum *d = (kv_drum *)st;
     float hz = p_clamp(h->hz * k_semis(v[KN_TUNE]), 55.0f, 520.0f), wires = kv_drum_wires(v), skin = 0.01f * v[KN_SKIN], dirt = 0.01f * v[KN_DIRT];
     float tone = p_clamp(v[KN_TONE] * e->open, 300.0f, 4200.0f), len = v[KN_LENGTH] * (0.92f + 0.16f * k_hash(h->n, 3u, 41u));
-    d->rest = d->last;                   /* what still sounds goes in a millisecond, not at once */
+    d->rest += d->last;                  /* what still sounds goes in a millisecond, not at once: and from here only, not from y too */
+    d->y = d->last = 0.0f;
     d->p1 = d->p2 = 0;
     d->hz = hz;
     d->a = h->vel;
