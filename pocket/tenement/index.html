@@ -85,6 +85,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .six { display: grid; grid-template-columns: repeat(6, 1fr); margin: 0 calc(16 * var(--u)); } .six button { height: calc(38 * var(--u)); text-align: center; font-size: calc(11 * var(--u)); color: var(--sand); border: 1px solid var(--rim); border-width: 1px 0; } .six [aria-pressed=true] { color: var(--ground); background: var(--pale); }
 #figure { flex: 1; min-height: calc(90 * var(--u)); position: relative; cursor: crosshair; }
 #figure span { position: absolute; bottom: calc(4 * var(--u)); font-size: calc(10.5 * var(--u)); line-height: calc(14 * var(--u)); color: var(--sand); } #figure .x { left: calc(24 * var(--u)); } #figure .y { right: calc(24 * var(--u)); } #figure.held span { color: var(--pale); }
+#set { position: absolute; right: 0; top: 0; min-height: max(44px, calc(36 * var(--u))); padding: 0 calc(24 * var(--u)) 0 calc(16 * var(--u)); font-size: calc(10.5 * var(--u)); color: var(--pale); text-shadow: 0 0 4px #08070c, 0 0 8px #08070c; } #set[hidden] { display: none; } #set::after { content: "  \d7"; white-space: pre; color: var(--sand); }
 #secs { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 calc(16 * var(--u)); border-top: 1px solid var(--pale); }
 #secs.five { grid-template-columns: repeat(5, 1fr); } #secs button[hidden] { display: none; }
 #secs button { height: calc(32 * var(--u)); text-align: center; font-size: calc(11 * var(--u)); color: var(--sand); } #secs [aria-pressed=true] { color: var(--ac); }
@@ -158,7 +159,7 @@ body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start
 <main id="stage"><canvas id="c" aria-hidden="true"></canvas>
   <section class="mode" id="gen" hidden><div id="cells" class="touch"></div><div class="dials"></div><div class="row" id="from" role="group" aria-label="What comes by itself"></div><div class="row"><button class="key" id="now">Change now</button><button class="key" id="calm">Back to the preset</button></div><div class="row holds"></div></section>
   <section class="mode touch" id="tab" hidden></section>
-  <section class="mode" id="noo" hidden><div id="lanes" role="group" aria-label="Which sound"></div><div id="figure" class="touch"><span class="y"></span><span class="x"></span></div>
+  <section class="mode" id="noo" hidden><div id="lanes" role="group" aria-label="Which sound"></div><div id="figure" class="touch"><span class="y"></span><button id="set" hidden></button><span class="x"></span></div>
     <div id="secs" role="group" aria-label="Which part of it"></div><div id="flip"><button id="prev" aria-label="The preset before"><svg viewBox="0 0 12 18"><path d="M10 1L2 9L10 17"/></svg></button><div id="name"><div class="big"></div></div><button id="next" aria-label="The next preset"><svg viewBox="0 0 12 18"><path d="M2 1L10 9L2 17"/></svg></button></div>
     <div id="under"><button id="kind"></button><button id="one">Solo</button><button id="stand" hidden>Hold</button><button id="throw">~ Throw it</button><button id="mine">+ Make it mine</button></div><div id="panel"></div><button class="key" id="home" hidden>&#8249; Back to Generative</button></section>
   <section class="mode" id="per" hidden><div class="dials line1"></div><div id="pads"></div><div id="keys"></div></section>
@@ -377,13 +378,16 @@ function loud(l, to) { order(DO.TRIM, l, to); say(to ? `${soft(kit.lanes[l])}: $
 let played = -1e9, byDoor = false;                          // byDoor: in Noodle by a tile's name, so there is a way straight back
 function enter(l) { byDoor = true; if (l !== st[S.PICKED]) order(DO.PICK, l); if (section !== TRAIN) section = 0; order(DO.EVENT, EV.GEN + NOO); openSheet(null); panel(); }
 $("home").onclick = () => order(DO.EVENT, EV.GEN);
+$("set").onclick = () => loud(st[S.PICKED], 0); $("set").onpointerdown = $("set").ontouchstart = (e) => e.stopPropagation();   // (it sits on the picture, which a finger plays)
+/* a mode picked by hand. The open loop goes: a wide window has the modes beside it, and it would stay over the new one. Rec, or Erase, goes on, and says so where it always does */
+function goTo(m) { if (L_?.open) L_.view(false); order(DO.EVENT, EV.GEN + m); }
 $("loops").onclick = () => { if (L_.rec || L_.erase) { L_.recOff(); return; } L_.wait(!L_.waits); };
 $("solo").onclick = () => solo(st[S.ALONE] - 1, false);
 $("one").onclick = () => solo(st[S.PICKED], !st[S.ALONE]);
 $("stand").onclick = () => { const on = st[S.HOLD] !== 2; order(DO.LIVE, on ? 0 : 1); say(on ? "It stands as it is now. Only your hand moves it" : "The loops move it again", 1800); };   // (who.h)
 const ELSE = "#ffa860";                                      // (what something else moves: --else)
 function build() {
-  for (let m = 0; m < 4; m++) { const b = el("button", soft(kit.modes[m]), { onclick: () => { byDoor = false; order(DO.EVENT, EV.GEN + m); openSheet(null); } }); b.style.setProperty("--hue", kit.hues[m]); $("modes").append(b); }
+  for (let m = 0; m < 4; m++) { const b = el("button", soft(kit.modes[m]), { onclick: () => { byDoor = false; goTo(m); openSheet(null); } }); b.style.setProperty("--hue", kit.hues[m]); $("modes").append(b); }
   for (let l = 0; l < 6; l++) {
     /* the picture plays it: a tap, a press that stays, and up or down is how loud that place is. Its name is a door to that sound in Noodle */
     const c = el("div", "", { className: "cell" }), n = el("span", "", { className: "big" }), w = el("span", "", { className: "cap" }), tile = el("button", "", { className: "tile" }), door = el("button", "", { className: "door" });
@@ -697,6 +701,7 @@ function write() {
     const p = spot(), named = (q) => `${soft(fields[q.f]?.[0] ?? "")}${p.idle ? "" : " " + soft(fields[q.f]?.[1] ?? "")}`;
     $("figure").dataset.dot = [p.x.toFixed(3), p.y.toFixed(3), +p.idle]; $("figure").dataset.peak = p.c ? p.peak.toFixed(3) : "";
     put($("figure").firstChild, `\u2191 ${named(p.b)}`); put($("figure").lastChild, `\u2192 ${named(p.a)}`);
+    const t = lane(st[S.PICKED], L.TRIM); $("set").hidden = !t; if (t) { put($("set"), `${dB(t)} dB`); $("set").ariaLabel = `${soft(kit.lanes[st[S.PICKED]])} is set to ${dB(t)} dB in Generative. Put it back to 0`; }
     $("grid")?.classList.toggle("two", st[S.LENGTH] > 16); const first = nowOf(TURN);
     steps.forEach((i, k) => { pressed(i, bit(k)); i.ariaDisabled = k >= st[S.LENGTH]; i.className = `${bit(k) ? "on" : ""}${k === st[S.HERE] ? " now" : ""}${k >= st[S.LENGTH] ? " out" : ""}${first && k === first ? " first" : ""}`; });
   }
@@ -985,7 +990,7 @@ addEventListener("keydown", (e) => {
   else if (k === "v") show(!bare);
   else if (k === " " && (e.target === document.body || !e.target.matches("button, a, [role=slider]"))) { e.preventDefault(); $("stop").click(); }
   else if (!playing || e.repeat) return;
-  else if (k >= "1" && k <= "4") order(DO.EVENT, EV.GEN + Number(k) - 1);
+  else if (k >= "1" && k <= "4") goTo(Number(k) - 1);
   else if (k === "z") $("undo").click();
   else if (k === "arrowleft" || k === "arrowright") scene(k === "arrowright" ? 1 : -1);
   else if (k === "arrowup" || k === "arrowdown") take((coming() & ~3) + ((coming() + (k === "arrowdown" ? 1 : -1)) & 3));
