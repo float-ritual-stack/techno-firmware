@@ -47,7 +47,7 @@ const soft = (s) => s.toLowerCase().replace(/^./, (c) => c.toUpperCase()), clock
 for (const [i, run] of runs.entries()) {
   let Made = null;
   globalThis.sampleRate = run.rate;
-  globalThis.AudioWorkletProcessor = class { constructor() { this.port = { postMessage() {}, onmessage: null }; } };
+  globalThis.AudioWorkletProcessor = class { constructor() { this.port = { postMessage: (m) => { if (m?.did) this.came = m; }, onmessage: null }; } };
   globalThis.registerProcessor = (_, k) => { Made = k; };
   (0, eval)(`{${readFileSync(join(dir, "worklet.js"), "utf8")}\n}`);
   const module = new WebAssembly.Module(readFileSync(join(dir, hands ? "hands.wasm" : "app.wasm")));
@@ -82,7 +82,7 @@ for (const [i, run] of runs.entries()) {
     const w = { load: () => `sound took ${a[0]}% of the time it had`, note: () => (a[0] === "tab" ? `(looks at ${a[1]})` : a[0] === "loops" ? (a[1] === "open" ? "opens the loop" : "closes the loop") : a[1] ? (sheet = true, `(opens the ${a[1]} sheet)`) : sheet ? (sheet = false, "(closes the sheet)") : null),
       undo: () => "undo, a loop's step", sets: () => "every loop of every scene: emptied, or put back", empty: () => "every loop emptied", over: () => (a[5] || a[6] ? "a shared session opened, or their own again" : a[3] ? "FRESH: a clean start" : "another state is put back"),
       pg_pick: () => `loop ${a[0] + 1} opened`, pg_fire: () => `loop ${a[0] + 1} played once`, pg_bars: () => `loop ${cur()}: ${a[0]} bars`, pg_wipe: () => (a[1] ? `loop ${cur()}: a stretch rubbed out` : `loop ${cur()}: ${a[0] < 0 ? "emptied" : "a row deleted"}`), pg_draw: () => null,
-      pg_tap_add: () => `loop ${cur()}: a press drawn in`, pg_tap_off: () => `loop ${cur()}: a press taken out`, pg_copy: () => `loop ${cur()} copied`, pg_lift: () => `loop ${cur()}: a row lifted into a loop of its own`, pg_keep: () => `loop ${cur()} kept into the sounds`, pg_last: () => "Catch last", pg_grab: () => `Catch hands, the last ${a[0]} bars`,
+      pg_tap_add: () => `loop ${cur()}: a press drawn in`, pg_tap_off: () => `loop ${cur()}: a press taken out`, pg_copy: () => `loop ${cur()} copied`, pg_lift: () => `loop ${cur()}: a row lifted into a loop of its own`, pg_keep: () => `loop ${cur()} kept into the sounds`, pg_last: () => "Catch last", pg_catch: () => `Catch, the last ${a[0]} bars`, pg_grab: () => `Catch hands, the last ${a[0]} bars`,
       pg_edit: () => `loop ${cur()}: a row's ${["amount", "shift", "smoothing", "lock", "switch"][a[1]]}: ${a[2]}`,
       pg_set: () => ({ 0: `loop ${cur()}: ${SPEED[a[1]]}`, 1: `loop ${cur()}: mutate ${a[1]}%`, 2: a[1] ? `REC on, ${loopIs()}` : "REC off", 3: `all loops: ${["stay", "in order", "wander"][a[1]]}`, 5: a[1] ? "loops wait" : "loops on", 6: a[1] ? "erasing" : "erasing over", 7: `loop ${cur()}: ${["next", "under", "once"][a[1]]}`, 9: `loop ${cur()}: ${a[1] ? "off" : "on"}`, 10: "", 11: `all loops: ${SPEED[a[1]]}`, 13: `loop ${cur()}: amount ${a[1]}%`, 14: `loop ${cur()}: chance ${a[1]}%`, 15: `loop ${cur()}: a new chance each ${["bar", "beat", "round"][a[1]]}`, 12: `loop ${cur()}: presets ${["cut", "glide over a beat", "glide over a bar", "glide all the way"][a[1]]}` }[a[0]] ?? `loops: ${a}`),
       pg_aside: () => `what waited for a loop goes into ${a[0] < 0 ? "an empty one" : `loop ${a[0] + 1}`}`, pg_aside_off: () => "what waited for a loop is let go", pg_empty: () => `loop ${a[0] + 1} emptied`,
@@ -100,6 +100,7 @@ for (const [i, run] of runs.entries()) {
       const [, f, ...a] = run.log[j++], wheel = f === "ph_wheel" || f === "pg_wheel"; if (wheel) flips ??= { n: names(), q };
       before(q, f, a);
       if (f !== "note" && f !== "load") e.port.onmessage({ data: [[f, ...a]] });
+      if (["pg_catch", "pg_grab", "pg_aside"].includes(f)) { const d = e.came; if (d?.did === f) say(q, d.got >= 0 ? `caught: loop ${d.got + 1}` : d.waits ? "caught, and it waits for a loop to make way" : "nothing caught"); }
       if (f === "ph_do" && a[0] === 0 && a[1] >= 1 && a[1] <= 4 && a[1] - 1 !== mode) say(q, MODE[mode = a[1] - 1]);
     }
     e.log.length = 0;
