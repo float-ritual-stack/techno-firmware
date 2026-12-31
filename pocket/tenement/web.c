@@ -107,6 +107,24 @@ static void field_says(char *t, int f, int v)
         put_value(t, D_FIELD + f, v);
 }
 
+/* what a dial of the sound in hand does. One that is a list says which of how many this is, and what that means: the name alone doesn't say that a
+ * locker is sheet metal (lf1m, 2026-12-31: "i dont get how, ducts, pipes, sheet maps to values of 0-16") */
+static const char *field_does(char *t, int f)
+{
+    static const char *const KIND[3] = { "HOLLOW, LIKE A DUCT: SHORT RING, SOME RATTLE", "A PIPE: LONG RING, HARDLY RATTLES", "SHEET METAL: SHORT RING, RATTLES MOST" };   /* (k_top.h's) */
+    const int engine = K_CUT[mine()->cut].voice, v = dial(D_FIELD + f);
+    if (f >= K_PROPS || !k_prop_name(engine, f, v))
+        return says(D_FIELD + f);
+    put_s(put_s(put_n(put_s(put_n(t, v, 0), " OF "), tn_prop(mine(), f)->hi, 0), ", "), engine == KV_METAL ? KIND[KT_THE[(v - 1) & (KT_THINGS - 1)].kind] : says(D_FIELD + f));
+    return t;
+}
+PH_EXPORT int ph_named(int f)            /* is that dial of the sound in hand a list of things, and not an amount */
+{
+    tn_sound now;
+    hd_heard(&core, core.picked, &now);
+    return f < K_PROPS ? k_prop_name(K_CUT[now.cut].voice, f, 1) != 0 : f == F_SHAPE || f == F_TO || f == F_HABIT;
+}
+
 /* words, the firmware's own. The first dozen never change; from 12 on they are about the sound in hand, and that is always the one that is heard:
  * whatever is said of it here goes by hd_heard (a loop may have its dials), and none of these picks for itself. Where a hand set a dial, or takes it on
  * from, is mine(), and only the dials' own three numbers are that (ph_state's last) */
@@ -144,7 +162,7 @@ static const char *text_of(int kind, int a, int b)
     case 19: s = b ? board_says(t, a) : board_name(a); break;   /* a row of the station's board */
     case 12: s = a == F_LOOP ? "LENGTH" : a == F_TURN ? "STARTS ON" : a == F_TRIM ? "THIN OUT" : label(D_FIELD + a); break;   /* (the FM-1's START, LOOP and THIN, as a step sequencer says them. And here a loop is what a hand records) */
     case 13: field_says(t, a, dial(D_FIELD + a)); break;
-    case 14: s = a == F_LOOP ? "HOW MANY STEPS BEFORE IT GOES ROUND" : a == F_TURN ? "THE STEP IT PLAYS FIRST" : needs(D_FIELD + a) ? needs(D_FIELD + a) : says(D_FIELD + a); break;
+    case 14: s = a == F_LOOP ? "HOW MANY STEPS BEFORE IT GOES ROUND" : a == F_TURN ? "THE STEP IT PLAYS FIRST" : needs(D_FIELD + a) ? needs(D_FIELD + a) : field_does(t, a); break;
     case 26: s = needs(D_FIELD + a); break;   /* what it waits for, if it does */
     case 15: s = preset_name(t, SECTION[a]); break;
     case 17: s = voice_name(t, a); break;
