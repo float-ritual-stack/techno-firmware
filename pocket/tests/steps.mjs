@@ -71,6 +71,14 @@ await send("ph_do", 4, 18, 32); await wait(500); await row(1); check(await page.
 await page.focus("#grid button:nth-child(17)"); await page.keyboard.press("ArrowUp"); await wait(200); check((await G()).hit[16] === two.hit[16] + 4, "a keyboard's arrows move a step too");
 for (const [k, r] of [[1, "hit"], [2, "pitch"], [3, "slide"]]) { await row(k); await page.tap("#panel .key"); await wait(250); const g = await G(); check(none(g[r]) && await page.isDisabled("#panel .key"), `Clear takes the ${r}s away`); }
 check(!(await G()).pitchN, "and the row's own length with them");
+// a preset that comes with a row drawn (ROWS in scenes.h): LINE OUT's Low has pitches. The button takes them off, and puts them back
+{ const key = "#panel .key", word = () => text(key), was = (await S()).length && 0;
+  await send("ph_do", 2, 7, was); await wait(3200); await lane(1); await row(2); const own = await G(), marks = await mine();
+  check(own.pitch.some((v) => v) && own.pitchN === 12 && !marks.length && await word() === "Make plain" && await page.isEnabled(key) && !await page.locator("#drawn .drawn").count(), `it comes drawn, and nothing in it is marked (${own.pitch.slice(0, 12)}; ${await word()})`); await shot("preset-row");
+  await page.tap(key); await wait(300); const plain = await G(); check(none(plain.pitch) && !plain.pitchN && await word() === "Put back" && (await mine()).length > 0, `Make plain takes the row off (${await word()})`);
+  await page.tap(key); await wait(300); check(same((await G()).pitch, own.pitch) && (await G()).pitchN === 12 && !(await mine()).length && await word() === "Make plain", "Put back has the preset's again");
+  await draw([1, .9], [2, .9]); check(await word() === "Put back" && (await mine()).length === 2, "a step drawn on it is marked, and the button puts it back"); await shot("preset-row-changed"); await page.tap(key); await wait(300); check(same((await G()).pitch, own.pitch), "all of it");
+  await row(1); await page.tap(key); await wait(200); check(none((await G()).hit) && same((await G()).pitch, own.pitch), "its hits by themselves"); await row(0); await send("ph_do", 2, 0, 1); await wait(3200); await lane(3); }
 // into a loop
 await row(1); await page.tap("#loopline .rec"); await page.waitForFunction(() => window.lp_?.[2] === 1 || window.lp_?.[3] === 1, null, { timeout: 3000 }).catch(() => {}); await wait(2600); await draw([0, .3], [3, .3]); check((await G()).hit[1] > 0, "with Rec on it can be drawn too"); await page.tap("#loopline .rec"); await wait(300);
 /* the picture is drawn where it stands: its handle and its line stay over the names under it, on every tab */
