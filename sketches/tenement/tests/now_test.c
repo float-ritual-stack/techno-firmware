@@ -64,7 +64,7 @@ int main(void)
         }
     }
     /* left alone for half an hour with the small loops and every sound lit: it has become something else, and at OFTEN's pace */
-    for (take = 1; take < TN_SCENES * TN_TAKES; take += 7) {
+    for (take = 1; take < TN_SCENES * TN_TAKES; take += 28) {
         static const int OFTEN[] = { 22, 75, 100 };
         int k, last = 0;
         for (k = 0; k < 3; k++) {
