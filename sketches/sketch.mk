@@ -67,6 +67,7 @@ sketch: sketch-host sketch-web
 	@if [ -f $(SKD)/tests/steps_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/steps_test.c -o $(SKB)/steps_test -lm && $(SKB)/steps_test; fi   # what is drawn on a pattern's steps
 	@if [ -f $(SKD)/tests/throw_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/throw_test.c -o $(SKB)/throw_test -lm && $(SKB)/throw_test; fi   # THROW IT on a pattern, an envelope, an LFO
 	@if [ -f $(SKD)/tests/harsh.c ]; then $(CC) $(SK_CFLAGS) $(SKD)/core.c $(SKD)/tests/harsh.c -o $(SKB)/harsh -lm && $(SKB)/harsh; fi   # its pipes do not spit
+	@if [ -f $(SKD)/tests/air_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/air_test.c -o $(SKB)/air_test -lm && $(SKB)/air_test; fi   # its noise stays behind the rest
 	@$(NODE) tests/sketch_emu_test.mjs $(SKB)/build/emu
 
 # (a sketch that is more than its core.c brings its own renderer and its own check: sketches/flip/tests/render.sh, check.sh)

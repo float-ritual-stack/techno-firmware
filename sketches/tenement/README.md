@@ -84,6 +84,13 @@ At 0 it is all off, to the bit. Each sound also has an ECHO and a ROOM of its ow
 **METAL has drums too**, on the phone pages (the FM-1 has no room for another voice): KNOCK, LOW TOM, OLD SKIN and DULL SNARE come right after the pipes in
 METAL's presets, with three one-bar patterns (HOLD IT, HANDS, THREE TOMS). No take has one by itself: a hand picks them. `studies/drums/` says why and how measured.
 
+**Air behind the rest, not in front of it.** "the air is starting to sound a bit harsh and not sitting well in the mix - some of the presets are, but even the good
+ones are feeling a little out of place" (lf1m, 2026-12-31, after an hour mostly hands off). Replayed, with AIR alone and with everything but AIR. STEAM PIPE had 13 dB
+more at 2 to 7 KHZ than any other AIR preset: it bent THE AC, which is made up for being shut at 420 HZ; it bends WHITE WALL now, lower and softer. SPECKS is an octave duller here
+than in PLATTER (`K_SPECKS`), and quieter in its takes. TEST TONE and LINE OUT have WHITE WALL, as lf1m set that by hand; ONE HEARTBEAT keeps FULL WALL as the toy has it. And
+noise (`KV_WALL`) opens no further by itself: a stray and a lean only shut it, an LFO opens it an octave at most, a dial that clears the water does so a third as far. Before,
+it stood open over its preset for up to two thirds of the time. JOBS leaves a bed its share of the room: it was 10 dB drier than the room everybody else is in.
+
 **Another dust, not a louder one** (`no_louder` in `core.c`). "dust gets sounding harsh again" (lf1m, 2026-12-29). Replayed: a loop had WET
 CLOTH's LENGTH at five times what it was made at, and GRIT turned to drops with little VARY was a 1.5 kHz whistle 17 dB over the dust before it. Not HEAT or
 DOOR. SMEAR's hats got louder with LENGTH (4 dB a doubling), GRAINS to the left (up to 11 dB) and less VARY (5 dB), and NARROW the wrong way with drops. Now what a hand or a
@@ -167,6 +174,7 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | `tests/picture_test.c` | every state with every event; the diary; undo to the byte; every preset of every voice sounds; loops; what an LFO does to each hit |
 | `board.h` | what each row of DEPARTURES' board says: one place for the FM-1's screen and the phone's |
 | `tests/take_test.c` | the take is a hand's: modes, loops, mutes and leans leave it as it was, and it plays as written |
+| `tests/air_test.c` | AIR stays behind the rest: none of its presets stands out over the others, no take's noise is brighter than the take, and noise does not open by itself in GENERATIVE |
 | `tests/harsh.c` | METAL does not turn harsh by itself: its presets under HEAT, and its blow in every take under the dial that digs it up |
 | `tests/knobs.c` | every knob of a scene, turned with everything in it playing: is it heard, and does it stay when the hand has gone |
 | `tests/basic.txt` | the host simulator's script, with the screens |

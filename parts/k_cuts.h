@@ -19,6 +19,9 @@ enum { KV_KICK, KV_BASS, KV_RUBBER, KV_MURK, KV_RUMBLE, KV_GRAIN, KV_PING, KV_DR
 #endif
     KV_N };
 
+#ifndef K_SPECKS                         /* (TENEMENT has it duller: core.h there) */
+#define K_SPECKS { 3400, 7, 300, 100, 60, 90, 0, 40 }
+#endif
 #define TUNE_(d) { "TUNE", "ST", -24, 72, d, 0, "ITS NOTE, OVER THE KEY" }
 static const k_voice K_VOICE[KV_N] = {
     { "KICK", "A sine that falls, a grain of noise on its front", sizeof(kv_kick), {
@@ -261,7 +264,7 @@ static const k_cut K_CUT[] = {
     { "CRUSHED", "SINE WALL", KV_BUZZ, KL_METAL, LK_BAR, SINE_, -219, { 7, 171, 45, 14, 200, 2400, 20, 60 } },
     /* air */
     { "WHITE WALL", "SINE WALL", KV_WALL, KL_AIR, LK_BAR, SINE_, -296, { 1183, 47, 213, 64, 370, 91, 26, 41 } },   /* as lf1m left it, 2026-12-23, and as loud as it was there: its level is set by hand (kit_level says -271) */
-    { "SPECKS", "PLATTER", KV_WALL, KL_AIR, LK_SPECK, PLAT_, -196, { 3400, 7, 300, 100, 60, 90, 0, 40 } },
+    { "SPECKS", "PLATTER", KV_WALL, KL_AIR, LK_SPECK, PLAT_, -196, K_SPECKS },
     { "THE AC", "SWEATBOX", KV_WALL, KL_AIR, LK_PIPE, SWEAT_, -133, { 420, 9, 60, 100, 400, 0, 0, 10 } },
     { "BOWED", "UNDERPASS", KV_STRINGS, KL_AIR, LK_STRING, UNDER_, -241, { 24, 6, 620, 14, 700, 1400, 40, 100 } },
     { "REACH", "NOCTURNAL", KV_STRINGS, KL_AIR, LK_RAMP, NOCT_, -222, { 24, 4, 620, 10, 8, 180, 24, 70 } },

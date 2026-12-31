@@ -21,6 +21,7 @@
 #define K_DRUMS                          /* (METAL's place has drums too: k_drum.h. The FM-1 has no room for another voice) */
 #define K_STEPS                          /* (a hand can draw on a pattern's steps: how hard, how high, which slide. k_phrase.h) */
 #endif
+#define K_SPECKS { 1900, 7, 240, 100, 60, 90, 0, 40 }   /* PLATTER's dust stands in front of a whole room here: an octave less of its top */
 #include "k_play.h"
 #include "k_kick.h"
 #include "modes.h"
