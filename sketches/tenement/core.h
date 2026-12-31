@@ -392,7 +392,7 @@ struct sk_core {
     tn_mark lap[2];                      /* AGAIN: how these 8 bars began, and the ones before */
     uint8_t laps, again, mine;  /* laps: how many of them there are; again: 1 it goes round, 2 it will at the next bar; mine: bits, sounds a hand has had since */
     uint32_t again_at, again_lap, lined; /* the 16th it goes round from; the lap it is in; the last 8-bar line it saw */
-    struct { uint16_t at; uint8_t of[2], who[2], big; float in; } small;   /* the small loops: which four bars these are; what passes, up to two: 1 .. 8 a loop of the person's, 9 its own, and a bit for each sound it is on; a bit for each big dial that only this moves; how much of it, 0..1 */
+    struct { uint16_t at, nth; uint8_t of[2], who[2], big, asked; float in; uint32_t from; struct { uint32_t step; uint16_t at; } ask[4]; } small;   /* the small loops: which four bars these are, and the 16th they are counted from; the last four that were asked for (CHANGE NOW), how many there were, and whether this is one; what passes, up to two: 1 .. 8 a loop of the person's, 9 its own, and a bit for each sound it is on; a bit for each big dial that only this moves; how much of it, 0..1 */
 #ifdef TN_ROOMY
     int8_t trim[KL_N];                   /* how loud each PLACE is, dB, whatever sound sits there: a hand's (O_TRIM), and nothing else moves it. 0: as if it weren't there. (The FM-1 has no knob for it yet) */
 #endif

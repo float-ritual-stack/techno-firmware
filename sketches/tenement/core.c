@@ -827,6 +827,9 @@ static void led_in(sk_core *c, int l);
 #define led_back(c, l) ((void)0)
 #define led_in(c, l) ((void)0)
 #endif
+/* lf1m, 2026-12-31, after half an hour alone with it, small loops and every sound lit and OFTEN at 22: "it ... hasnt moved on from it tho". One sound of six
+ * had changed. So there every other change is another sound, and none is let pass: left alone it ends up somewhere else, as slowly as OFTEN says */
+static int roves(const sk_core *c) { return sounds_from(c) && !leans(c); }
 static int own_moves(const sk_core *c)   /* what the state lets move by itself, and FROM too */
 {
     return TN_STATE[c->state].moves & ~((leans(c) ? 0 : MV_SWAY) | (c->p[P_ROAM] ? 0 : MV_WEATHER) | (small_on(c) ? 0 : MV_NUDGE));
@@ -1011,6 +1014,29 @@ static void fetch(sk_core *c, int l)     /* another sound for that place, from w
     c->snap |= (uint8_t)(1u << l);
     round_of(c, l);
 }
+/* lf1m, 2026-12-31, with only ITS OWN LOOPS lit: "low from platter - even though source sare this scene / my loops -- mind you this groove sounds kinda
+ * good, but if it had landed there because i had 'from other scenes' selected --- would be better". What a source brought stays when its light goes
+ * out, and is the first to go: at the next change, asked for or not */
+static int left_over(const sk_core *c, int l)
+{
+    const tn_drift *d = &c->d[l];
+    return d->has && d->from != c->hand.name && !(sounds_from(c) & (d->from / TN_TAKES == c->hand.name / TN_TAKES ? TN_HERE : TN_ELSEWHERE));
+}
+static void goes_home(sk_core *c, int l) /* the take's own sound is in its place again, at once */
+{
+    tn_drift *d = &c->d[l];
+#ifdef TN_ROOMY
+    const float was = stood(c, l);
+#endif
+    d->has = 0;
+    d->from = c->hand.name;
+#ifdef TN_ROOMY
+    comes_in(c, l, was);
+#endif
+    d->since = d->same = d->held = 0;
+    c->snap |= (uint8_t)(1u << l);
+    round_of(c, l);
+}
 
 static int playing(const sk_core *c)     /* (two that flood count as one: they are hardly ever both there) */
 {
@@ -1104,7 +1130,7 @@ static int renew(sk_core *c, int l)
 
 /* lf1m, 2026-12-29: "sounds from anywhere, and hitting change a few times, i would expect red line to change to bunker or something eventually".
  * One sound becomes another: the one that has been the same for longest, the kick and the low like the rest; or, where there is room, one more
- * comes in as something new. floor: only the kick or the low */
+ * comes in as something new. floor: 1 only the kick or the low, -1 not them */
 static int trade(sk_core *c, int floor)
 {
     int l, who = -1;
@@ -1114,7 +1140,7 @@ static int trade(sk_core *c, int floor)
         play(c, l, 1);
         who = l;
     } else {
-        for (l = 0; l < (floor ? KL_DUST : KL_N); l++) {
+        for (l = floor < 0 ? KL_DUST : 0; l < (floor > 0 ? KL_DUST : KL_N); l++) {
             if (c->mute >> l & 1 || !c->d[l].on || (floods(c, l) && (floor || c->sea[l] < 0.3f)))
                 continue;
             w = 2.0f * (float)c->d[l].same + 2.0f * p_rndf(&c->dice);
@@ -1130,10 +1156,34 @@ static int trade(sk_core *c, int floor)
     return 1;
 }
 
+static int clears(sk_core *c, int asked) /* what is left over: of those that play the one that has been here longest, for one from where FROM looks now, or the take's own; the silent ones go unheard. 0: nobody */
+{
+    int l, who = -1, most = -1, w;
+    for (l = 0; l < KL_N; l++) {
+        tn_drift *d = &c->d[l];
+        if (!left_over(c, l) || c->mute >> l & 1)   /* (one that a hand put out is the hand's, until it is back) */
+            continue;
+        if (!d->on && !d->wants && d->in <= 0.0f)
+            goes_home(c, l);
+        else if (d->on && (w = d->same + (floods(c, l) && c->sea[l] < 0.3f ? 0 : 100)) > most) { most = w; who = l; }
+    }
+    if (who < 0)
+        return 0;
+    if (!sounds_from(c) || (!asked && who < KL_DUST && c->hand.name / TN_TAKES == TN_WALL) || !renew(c, who))
+        goes_home(c, who);
+    if (asked && who >= KL_DUST && c->hand.name / TN_TAKES != TN_WALL) {
+        c->lead = (uint8_t)(who + 1);
+        c->stay = 8;
+    }
+    return 1;
+}
+
 /* at an 8-bar line, if it is time: one thing, and only one. It takes sounds away one by one, leaves what is left alone for a while, brings them
  * back one by one, and leaves that alone. What comes back is what went; every other time, if ROAM lets it, something in its place. The floor never
- * goes; but if ROAM lets it, every fourth change is another kick or another low in its place. Asked for, it is always another sound (trade) */
+ * goes; but if ROAM lets it, every fourth change is another kick or another low in its place. Asked for, it is always something from what FROM has
+ * lit: another sound (trade), or where only loops are, a small loop at once (small_ask); and what is left over from before goes first */
 static void remember(sk_core *c);
+static int small_ask(sk_core *c);
 static void line(sk_core *c, int asked)
 {
     int l, n = playing(c), most = how_many(c), least = most > 2 ? most - 2 : most - 1;
@@ -1141,9 +1191,13 @@ static void line(sk_core *c, int asked)
         c->d[l].since += c->d[l].since < 50;
     for (l = 0; l < KL_N; l++)
         c->d[l].same += c->d[l].same < 50;
-    if (asked && sounds_from(c)) {
+    if (asked) {
+        int did;
         remember(c);                     /* (BACK: to before it) */
-        if (trade(c, 0)) {
+        did = clears(c, 1) || (sounds_from(c) && trade(c, 0));
+        if ((!did || !sounds_from(c)) && small_ask(c))
+            did = 1;
+        if (did) {
             c->rest = 1;
             return;
         }
@@ -1159,11 +1213,21 @@ static void line(sk_core *c, int asked)
         c->rest = 1;
         return;
     }
-    if (c->rest && !asked && n >= least && n <= most) {
+    if (!asked && clears(c, 0)) {
+        c->rest = 1;
+        return;
+    }
+    if (!asked && roves(c)) {
+        if (!c->rest && trade(c, c->hand.name / TN_TAKES == TN_WALL ? -1 : 0)) {
+            c->rest = 1;
+            return;
+        }
+        c->rest = 0;                     /* (and the next one is a sound again) */
+    } else if (c->rest && !asked && n >= least && n <= most) {
         c->rest--;
         return;
     }
-    if (!asked && sounds_from(c) && c->hand.name / TN_TAKES != TN_WALL && ++c->turns % 4u == 0 && trade(c, 1))   /* (SINE WALL's kick and hum stay, as the toy's did) */
+    if (!asked && leans(c) && c->hand.name / TN_TAKES != TN_WALL && ++c->turns % 4u == 0 && trade(c, 1))   /* (SINE WALL's kick and hum stay, as the toy's did) */
         return;
     c->less = n >= most ? 1 : n <= least ? 0 : c->less;
     l = c->less ? goes(c) : comes(c, 0);
@@ -1186,7 +1250,7 @@ static void line(sk_core *c, int asked)
             c->d[l].on = 1;
         n++;
     }
-    c->rest = n <= least || n >= most;
+    c->rest = !roves(c) && (n <= least || n >= most);
 }
 
 /* lf1m, 2026-12-29: "is it possible to set 'off for now' myself?" A sound that a hand put out for now is out as if the weather had taken it, and comes
@@ -2570,7 +2634,7 @@ static void look(sk_core *c)             /* every TN_CTL samples: what moves by 
     if ((moves & MV_WEATHER || (q->mode == M_GEN && c->soon)) && !c->stopped) {   /* (asked for just after a dial was turned: all the same) */
         uint32_t at = c->b.step / 128u;
         if (at != c->last_line && moves & MV_WEATHER) {
-            const int every = c->p[P_OFTEN] ? 1 + (100 - c->p[P_OFTEN]) / (leans(c) ? 15 : 4) : 0;   /* (under the small loops who plays is the slow part: minutes, but with OFTEN all the way up) */
+            const int every = c->p[P_OFTEN] ? 1 + (100 - c->p[P_OFTEN]) / (leans(c) ? 15 : roves(c) ? 8 : 4) : 0;   /* (under the small loops who plays is the slow part: from two minutes and a half down to 8 bars) */
             c->last_line = at;
             if (TN_LED(c) || (!c->soon && !c->still && !c->again && is_due(c))) { }   /* (one thing at a line) */
             else if (c->soon || (every && !c->still && !c->again && (at % (uint32_t)every == 0u || (!leans(c) && low_due(c, 0)))))   /* (the low is not away that long) */
