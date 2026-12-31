@@ -296,7 +296,7 @@ function dial(read, put, h = {}) {
   const d = el("div", "", { className: "dial", tabIndex: 0 }), n = el("span"), t = el("b");
   d.setAttribute("role", "slider"); d.append(n, t, el("i"));
   let hold = null, way = null;
-  const tell = (f) => { const g_ = d.closest(".dials"), t = soft(f.r.say); if (g_) tip(g_, t); else say(t, 2600, true); };
+  const tell = (f) => { const g_ = d.closest(".dials"), t = f.r.asks && asking?.line || soft(f.r.say); if (g_) tip(g_, t); else say(t, 2600, true); };
   d.sync = () => {
     if (!d.isConnected) { sliders.delete(d); return; }
     const r = read(), x = hold ?? clamp(place(r.v, r.lo, r.hi) + (r.off ?? 0)), was = d.was ?? {};
@@ -317,10 +317,26 @@ function dial(read, put, h = {}) {
   sliders.add(d);
   return d;
 }
+/* why a dial is where it is, while a finger is on it: what it was set to, what each thing adds to that, and what plays. In the line that says what the dial does, and only if something else has it */
+let asking = null;
+function ask(f, d) {
+  clearTimeout(asking?.timer); asking = f < 0 ? null : { f, d, line: "" };
+  node?.port.postMessage({ why: f });
+}
+function because({ is, set, plays }, r) {
+  const n = Array.from(is, Math.round), some = Math.max(1, Math.min(.015 * (r.hi - r.lo), .08 * Math.abs(is[0]))), at = st[S.NAME] & ~3, by = (v) => `${v > 0 ? "+" : "\u2212"}${Math.abs(v)}`;
+  let parts = [["Loops", n[1] - n[0]], ["By itself", n[2] - n[1]], ...[0, 1, 2, 3].map((i) => [soft(kit.bigs[at + i].name), n[3 + i] - n[2 + i]])].filter(([, v]) => v);
+  const rest = n[7] - n[0] - parts.reduce((a, [, v]) => a + v, 0); if (rest) { const own_ = parts.find(([k]) => k === "By itself"); if (own_) own_[1] += rest; else parts.push(["By itself", rest]); }   // (what a hit got, and what the next will)
+  if (!parts.some(([, v]) => Math.abs(v) > some)) return "";
+  parts.sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  if (parts.length > 3) parts = [...parts.slice(0, 2), ["Others", parts.slice(2).reduce((a, [, v]) => a + v, 0)]];
+  return `Set to ${soft(set)} \u00b7 ${parts.filter(([, v]) => v).map(([k, v]) => `${k} ${by(v)}`).join(" \u00b7 ")} \u00b7 Playing ${/^\d+ ms$/i.test(set) ? `${n[7]} ms` : soft(plays)}`;   // (672 ms and 458 more is 1130 ms, not 1.1 s)
+}
+function answer(why) { if (!asking || asking.f !== why.f || !asking.d.isConnected) return; asking.line = because(why, fieldOf(why.f)); const g_ = asking.d.closest(".dials"); if (asking.line && g_) tip(g_, asking.line, 2600); }
 const minded = () => lane(3, L.MIX) + Math.abs(lane(5, L.HOLDS)) * (100 - 2 * lane(3, L.MIX));   // REACT as TWO MINDS has it just now (turns.h)
 const all = (p, at, name, now) => dial(() => ({ v: at(), now: now?.(), lo: kit.ends[p][0], hi: kit.ends[p][1], name: name ?? kit.dials[p], text: own.text(16, p, at()), say: kit.says[p] }), (v) => order(DO.DIAL, p, v));
-const field = (f) => dial(() => ({ ...fieldOf(f), of: st[S.PICKED], now: st[S.FIELD_NOW + f], name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[2], off: L_?.fieldOff(f) }), (v, g_) => act("pg_move", 10 + g_.n, v),
-  { down: (g_) => { if (L_.found(st[S.PICKED], f)) return false; touch(10 + g_.n, st[S.PICKED], f); }, up: (g_) => act("pg_off", 10 + g_.n) });
+const field = (f) => { const d = dial(() => ({ ...fieldOf(f), asks: true, of: st[S.PICKED], now: st[S.FIELD_NOW + f], name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[2], off: L_?.fieldOff(f) }), (v, g_) => act("pg_move", 10 + g_.n, v),
+  { down: (g_) => { if (L_.found(st[S.PICKED], f)) return false; touch(10 + g_.n, st[S.PICKED], f); ask(f, d); }, up: (g_) => { act("pg_off", 10 + g_.n); if (asking?.d === d) asking.timer = setTimeout(() => ask(-1), 1500); } }); return d; };
 /* FROM: a bit each (core.h), and nothing lit is just the preset */
 const FROM_P = 7, SMALL = 12, from = () => st[S.WEATHER + 3], froms = [], FROM = [
   [1, "This scene", "Now and then a sound from this scene takes another's place", "No sounds from this scene"],
@@ -1039,6 +1055,7 @@ async function begins() {
         L_.took(d); if (!d.st) return;
         if (st && fingers.size) for (let l = 0; l < 6; l++) if (st[S.MUTE] >> l & 1 && !(d.st[S.MUTE] >> l & 1) && st[S.PICKED] === l && !st[S.ALONE] && [NOO, PER].includes(mode())) say(`${soft(kit.lanes[l])} is back on. Undo: off again`, 2000, true);
         st = d.st; if (d.names) { names = d.names; fields = d.fields; } if (d.board) says = d.board; if (d.now) nowSays = d.now;
+        if (d.why) answer(d.why);
         loose();
         if (d.stands) asItIs = d.stands;
         if (d.store && !moving) { kept.store = b64(d.store); kept.trim = [0, 1, 2, 3, 4, 5].map((l) => lane(l, L.TRIM)); clean = false; keep(); }

@@ -481,6 +481,10 @@ int tn_by_hits(const tn_sound *s);       /* its LFO has a place for each hit, no
 int tn_dial(const sk_core *c, int p);
 float tn_live(const sk_core *c, int p);        /* where it is now, whatever moves it */
 float tn_field_live(const sk_core *c, int f);   /* the same, for the sound in hand */
+#ifdef TN_ROOMY
+enum { WHY_SET, WHY_LOOPS, WHY_ITSELF, WHY_BIG, WHY_PLAYS = WHY_BIG + 4, WHY_N };
+void tn_why(const sk_core *c, sk_core *spare, int f, float *is);   /* why it is there: where the hand left it, then with each thing on top of the last (WHY_), and what plays. Only looks: it tries them on a spare */
+#endif
 void tn_load(const sk_core *c, tn_take *t, int name, int as_it_came);
 void tn_copy(void *to, const void *from, uint32_t bytes);
 #define tn_mode(c) (TN_STATE[(c)->state].mode)

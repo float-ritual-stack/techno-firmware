@@ -2194,6 +2194,24 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     by_turns(c);
 }
 
+#ifdef TN_ROOMY
+void tn_why(const sk_core *c, sk_core *spare, int f, float *is)
+{
+    tn_sound own;
+    int k, i;
+    is[WHY_SET] = (float)tn_field(&c->hand.s[c->picked], f);
+    is[WHY_LOOPS] = (float)tn_field(hd_sound(c, c->picked, tn_heard(c, c->picked), &own), f);
+    for (k = 0; k <= 4; k++) {           /* the big dials in the middle, where they pull at nothing, and then one after the other as they are */
+        tn_copy(spare, c, sizeof *c);
+        for (i = k; i < 4; i++) spare->dial[i] = 50.0f;
+        spare->live_of = 255;            /* (what is due, not what the last hit got) */
+        hear(spare);
+        is[WHY_ITSELF + k] = spare->live[f];
+    }
+    is[WHY_PLAYS] = c->live[f];
+}
+#endif
+
 /* how much further a hand, or its loop, has the scene's dials pull at one thing than they did when the take opened (what sways or passes by itself brings nobody in) */
 static float further(const sk_core *c, int a)
 {

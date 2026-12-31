@@ -36,6 +36,13 @@ PH_EXPORT void ph_mine(int section)
     ui.page = SECTION[within(section, 0, 4)];
     keep();
 }
+PH_EXPORT float *ph_why(int f)           /* why a dial of the sound in hand is where it is: core.h's WHY_ */
+{
+    static sk_core spare;
+    static float is[WHY_N];
+    tn_why(&core, &spare, within(f, 0, F_N - 1), is);
+    return is;
+}
 PH_EXPORT int ph_keep(void) { return save(); }
 PH_EXPORT void ph_begin(int mode) { core.state = (uint8_t)tn_next(core.state, EV_GEN + within(mode, 0, M_N - 1)); }   /* there from the start, as app_init has it: no step to take back */
 /* the dials of all of it, as a shared session has them (worklet.js's guest) */
@@ -133,6 +140,7 @@ static const char *text_of(int kind, int a, int b)
         break;
     }
     case 22: put_unit(t, tn_turn_stays(a), 0, "BARS"); break;   /* how long TWO MINDS stays, with LINGER at a */
+    case 25: put_value(t, D_FIELD + a, b); break;   /* a dial of the sound in hand, at b */
     default: break;
     }
     if (s && s != t)

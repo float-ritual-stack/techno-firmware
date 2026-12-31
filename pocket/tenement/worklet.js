@@ -29,7 +29,9 @@ class Pocket extends AudioWorkletProcessor {
     this.keep = false;
     this.dials = ex.ph_count(10);
     this.turn = null;                                       // another state to go over to, when what plays has faded out
+    this.why = -1;                                          // the dial a finger is on: the page says why it is where it is
     this.port.onmessage = ({ data }) => {
+      if ("why" in data) { this.why = data.why; this.asked = 0; return; }   // (only looks: no part of a session)
       this.log.push([this.q, data]);
       for (const [f, ...a] of data) {
         if (f === "note") continue;                          // (for the session only: where on the page they are)
@@ -153,6 +155,10 @@ class Pocket extends AudioWorkletProcessor {
       if (board.join() !== this.board) { this.board = board.join(); m.board = board; }
     }
     const says = this.text(24, 0, 0); if (says !== this.says) m.now = this.says = says;   // what the state does just now, with what FROM has in it
+    if (this.why >= 0 && this.asked++ % 5 === 0) {           // some six times a second
+      const is = f(ex.ph_why(this.why), 8);
+      m.why = { f: this.why, is, set: this.text(25, this.why, Math.round(is[0])), plays: this.text(25, this.why, Math.round(is[7])) };
+    }
     this.told(m);
     m.q = this.q; if (this.log.length) { m.log = this.log; this.log = []; }
     if (this.keep && ex.ph_keep()) {
