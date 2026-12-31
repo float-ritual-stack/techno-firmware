@@ -83,7 +83,7 @@ static void kv_bass_strike(void *s, const float *v, const k_env *e, const k_hit 
     kv_bass *b = (kv_bass *)s;
     (void)e;
     b->to = h->hz * k_semis(v[KB_TUNE]);
-    if (!b->on || b->f <= 0.0f)
+    if (!b->on || b->f <= 0.0f || K_GLIDES(h))
         b->f = b->to;
     b->a = h->vel;
     b->left = h->len * 0.01f * v[KB_LENGTH];
@@ -108,7 +108,7 @@ static int kv_bass_run(void *s, const float *v, const k_env *e, float *l, float 
         b->left -= 1.0f;
         b->e += (on - b->e) * (on > 0.0f ? up : 0.0016f);
         b->f += (b->to - b->f) * gl;
-        b->ph += p_hz(b->f);
+        b->ph += p_hz(K_BENT(e, b->f));
         y = p_soft(d * (p_sin(b->ph) + co * k_tri(b->ph)) * b->e);
         b->y1 += b->c * (y - b->y1);
         b->y2 += b->c * (b->y1 - b->y2);
@@ -139,7 +139,7 @@ static void kv_rubber_strike(void *s, const float *v, const k_env *e, const k_hi
     kv_rubber *b = (kv_rubber *)s;
     float acc = h->accent ? 0.01f * v[KR_ACCENT] : 0.0f, len = h->len * 0.01f * v[KR_LENGTH];
     b->to = h->hz * k_semis(v[KR_TUNE]);
-    if (!h->slide || b->hz <= 0.0f)
+    if (!h->slide || b->hz <= 0.0f || K_GLIDES(h))
         b->hz = b->to;
     b->k = 1.0f - p_fall(0.00033f * v[KR_SLIDE] + 0.00003f);
     b->fc = p_clamp(k_open(e, v[KR_CUT]) * (0.01f * v[KR_OPENS] + 1.9f * acc), 60.0f, 12000.0f);
@@ -168,7 +168,7 @@ static int kv_rubber_run(void *s, const float *v, const k_env *e, float *l, floa
     for (i = 0; i < n; i++) {
         b->hz += (b->to - b->hz) * b->k;
         b->fc = b->fend + (b->fc - b->fend) * b->fk;
-        inc = p_hz(b->hz);
+        inc = p_hz(K_BENT(e, b->hz));
         b->ph += inc;
         b->at += b->at < 1.0f ? 1.0f / 130.0f : 0.0f;
         y = k_saw_soft(b->ph, inc);
@@ -206,7 +206,7 @@ static void kv_murk_strike(void *s, const float *v, const k_env *e, const k_hit 
     kv_murk_v *q = &m->v[++m->i & 1u];
     (void)e;
     q->to = h->hz * k_semis(v[KM_TUNE]);
-    q->hz = h->slide && was > 0.0f ? was : q->to;
+    q->hz = h->slide && was > 0.0f && !K_GLIDES(h) ? was : q->to;
     q->k = 0.00012f;
     q->a = h->vel;
     q->e = 1.0f;
@@ -231,8 +231,8 @@ static int kv_murk_run(void *s, const float *v, const k_env *e, float *l, float 
         q->w *= 0.984f;
         for (i = 0; i < n; i++) {
             q->hz += (q->to - q->hz) * q->k;
-            a = p_hz(q->hz);
-            b = p_hz(q->hz * det);
+            a = p_hz(K_BENT_IF(e, j == (m->i & 1u), q->hz));
+            b = p_hz(K_BENT_IF(e, j == (m->i & 1u), q->hz) * det);
             q->p1 += a;
             q->p2 += b;
             y = p_svf_run(&q->f, &q->c, 0.6f * k_saw(q->p1) + 0.6f * k_tri(q->p2)).lp;

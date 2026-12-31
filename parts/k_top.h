@@ -90,9 +90,9 @@ static int kv_ping_run(void *s, const float *v, const k_env *e, float *l, float 
         uint32_t two;
         if (q->e < 1e-5f && q->sk < 1e-5f)   /* (the hand on a short one outlasts its note) */
             continue;
-        two = p_hz(q->hz * 0.01f * v[KP_RATIO]);
+        two = p_hz(K_BENT_IF(e, j == (p->i & 1u), q->hz) * 0.01f * v[KP_RATIO]);
         for (i = 0; i < n; i++) {
-            q->p1 += p_hz(q->hz * (1.0f + q->b));
+            q->p1 += p_hz(K_BENT_IF(e, j == (p->i & 1u), q->hz) * (1.0f + q->b));
             q->p2 += two;
             q->b *= 0.99932f;            /* 33 ms */
             if (q->at < 1.0f)
@@ -143,7 +143,7 @@ static int kv_drip_run(void *s, const float *v, const k_env *e, float *l, float 
     p_svf_set(&d->k, k_open(e, v[KD_TONE] * (0.25f + 1.2f * d->w)), 0.1f * v[KD_RESO]);
     d->w *= 1.0f - 0.7f / (0.03f * v[KD_FALL] * (0.001f * P_SR) + 1.0f);
     for (i = 0; i < n; i++) {
-        d->ph += d->inc;
+        d->ph += k_bent_inc(e, d->inc);
         d->at += up * (1.0f - d->at);
         y = p_sin(d->ph) + b * (0.4f * p_sin(2u * d->ph) + 0.25f * p_sin(3u * d->ph) + 0.18f * p_sin(5u * d->ph));
         y = p_svf_run(&d->f, &d->k, y * d->e * d->at).lp;
@@ -327,13 +327,13 @@ static int kv_buzz_run(void *s, const float *v, const k_env *e, float *l, float 
         z->left -= 1.0f;
         z->e += (on - z->e) * (on > 0.0f ? up : 0.003f);
         if (!z->h) {
-            y = (z->ph < 0x80000000u ? 1.0f : -1.0f) + k_edge(z->ph, z->inc) - k_edge(z->ph + 0x80000000u, z->inc);
+            y = (z->ph < 0x80000000u ? 1.0f : -1.0f) + k_edge(z->ph, k_bent_inc(e, z->inc)) - k_edge(z->ph + 0x80000000u, k_bent_inc(e, z->inc));
             z->x = y * p_sin(z->rp);
             z->h = (uint32_t)v[KZ_HOLD];
         }
         z->h--;
-        z->ph += z->inc;
-        z->rp += z->ri;
+        z->ph += k_bent_inc(e, z->inc);
+        z->rp += k_bent_inc(e, z->ri);
         z->y += c * (p_svf_run(&z->f, &z->k, z->x).hp - z->y);
         y = z->y * z->e * z->a;
         l[i] += y * z->l;

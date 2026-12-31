@@ -40,6 +40,7 @@ static uint8_t asked;                    /* the audio side has not answered yet:
 
 /* the store: a take in as few bytes as it needs */
 #define KEEPS 8
+#define DRAWN 760
 typedef struct {
     uint32_t add, off;
     int16_t v[K_PROPS], attack, hold, fade;
@@ -57,7 +58,15 @@ static struct {
     int8_t more[4];                      /* REACT, WANDER, LINGER, TWO MINDS: put at the end, so that what was kept before them is still read */
     int8_t jobs, spare[3];               /* and later still: JOBS, */
     int8_t sends[1 + KEEPS][KL_N][2];    /* and each sound's ECHO and ROOM: the take in hand's, then those of what was kept */
+#ifdef TN_ROOMY
+    uint8_t drawn[DRAWN];                /* and what is drawn on their steps, a bit after a bit: lines_in (the FM-1 has no room for them) */
+#endif
 } set;
+#ifdef TN_ROOMY
+#define SET_3 ((int)__builtin_offsetof(__typeof__(set), drawn))
+#else
+#define SET_3 ((int)sizeof set)
+#endif
 #define SET_2 ((int)__builtin_offsetof(__typeof__(set), jobs))   /* how long it was before those, and before that */
 #define SET_1 ((int)__builtin_offsetof(__typeof__(set), more))
 typedef char set_fits[sizeof set <= PLAT_STORE_MAX ? 1 : -1];
@@ -216,6 +225,58 @@ static void unpack(tn_take *f, const small_take *t, int8_t sends[KL_N][2])
         f->big[i] = (int16_t)within(t->big[i], 0, 100);
 }
 
+#ifdef TN_ROOMY
+/* What a hand has drawn, of the sounds that have any: which one (its take * KL_N + its place, + 1; 0: no more), the two rows' own lengths, how many steps
+ * follow, 6 bits each; and a step in 14: how hard, how high + 24, slid into. The take in hand's always fit (6 * 59 bytes); then the kept ones', the last
+ * that was kept first, for as long as there is room: a bar drawn on takes 31 bytes, so two sounds in every one of them do */
+static uint32_t drawn_at;
+static void bits_in(uint32_t v, int n) { for (; n--; drawn_at++, v >>= 1) set.drawn[drawn_at >> 3] = (uint8_t)(set.drawn[drawn_at >> 3] | (v & 1u) << (drawn_at & 7u)); }
+static uint32_t bits_out(int n) { uint32_t v = 0; int i; for (i = 0; i < n && drawn_at < 8u * DRAWN; i++, drawn_at++) v |= (uint32_t)(set.drawn[drawn_at >> 3] >> (drawn_at & 7u) & 1u) << i; return v; }
+static void lines_of(int at, const tn_take *f)
+{
+    int l, i, n;
+    for (l = 0; l < KL_N; l++) {
+        const k_line *d = &f->s[l].line;
+        for (n = 32; n && !d->pitch[n - 1] && !d->hit[n - 1] && !(d->slide >> (n - 1) & 1u); n--) { }
+        if (!n && !d->pitch_n && !d->hit_n) continue;
+        if (drawn_at + 24u + 14u * (uint32_t)n > 8u * DRAWN) continue;
+        bits_in((uint32_t)(at * KL_N + l + 1), 6); bits_in(d->pitch_n, 6); bits_in(d->hit_n, 6); bits_in((uint32_t)n, 6);
+        for (i = 0; i < n; i++) { bits_in((uint32_t)d->hit[i], 7); bits_in((uint32_t)(d->pitch[i] + 24), 6); bits_in(d->slide >> i & 1u, 1); }
+    }
+}
+static void lines_in(void)
+{
+    int i;
+    sk_zero(set.drawn, sizeof set.drawn);
+    drawn_at = 0;
+    lines_of(0, &core.hand);
+    for (i = 0; i < set.keeps; i++) {    /* (set.next is the one kept longest ago, once all are full) */
+        const int k = ((set.keeps < KEEPS ? set.keeps : set.next) - 1 - i + 2 * KEEPS) % KEEPS;
+        lines_of(1 + k, &kept[k]);
+    }
+}
+static void lines_out(void)
+{
+    uint32_t at;
+    int k, j;
+    for (k = 0; k < KEEPS; k++) for (j = 0; j < KL_N; j++) sk_zero(&kept[k].s[j].line, sizeof(k_line));
+    drawn_at = 0;
+    while ((at = bits_out(6)) && at <= (1u + KEEPS) * KL_N) {
+        const int t = (int)(at - 1u) / KL_N, l = (int)(at - 1u) % KL_N;
+        k_line d = { { 0 }, { 0 }, 0, 0, 0, { 0, 0 } };
+        int i, n;
+        d.pitch_n = (uint8_t)bits_out(6); d.hit_n = (uint8_t)bits_out(6); n = within((int)bits_out(6), 0, 32);
+        for (i = 0; i < n; i++) { d.hit[i] = (int8_t)bits_out(7); d.pitch[i] = (int8_t)((int)bits_out(6) - 24); d.slide |= bits_out(1) << i; }
+        tn_line_held(&d);
+        if (!t) core.hand.s[l].line = d;
+        else if (t <= set.keeps) kept[t - 1].s[l].line = d;
+    }
+}
+#else
+#define lines_in() ((void)0)
+#define lines_out() ((void)0)
+#endif
+
 static void owns_in(void)                /* a person's presets, from the store's form to the core's */
 {
     int i, k;
@@ -234,7 +295,7 @@ static void owns_in(void)                /* a person's presets, from the store's
 void app_init(void)
 {
     const int size = plat_store_size(OBJ_SETTINGS), old = size == SET_1, older = old || size == SET_2;
-    int i, ok = (older || size == (int)sizeof set) && plat_store_load(OBJ_SETTINGS, &set, (uint32_t)size) == size && set.magic == SET_MAGIC;
+    int i, ok = (older || size == SET_3 || size == (int)sizeof set) && plat_store_load(OBJ_SETTINGS, &set, (uint32_t)size) == size && set.magic == SET_MAGIC;
     sk_init(&core, 1u, sk_mem);
 #ifndef TN_ROOMY
     core.hands.undo = &loops_before;
@@ -255,6 +316,7 @@ void app_init(void)
         core.dial[i] = (float)core.p[i];
     core.p[P_JOBS] = (int16_t)(older ? SK_PAR[P_JOBS].def : within(set.jobs, 0, 100));
     unpack(&core.hand, &set.hand, set.sends[0]);
+    lines_out();
     tn_do(&core, O_CALM, 0, 0);         /* who plays and who waits, as it was kept */
     core.b.bpm = (float)core.hand.bpm;
     core.snap = 63u;
@@ -266,6 +328,7 @@ static int save(void)
     int i;
     set.magic = SET_MAGIC;
     pack(&set.hand, set.sends[0], &core.hand);
+    lines_in();
     set.jobs = (int8_t)core.p[P_JOBS];
     for (i = 0; i < P_TEMPO; i++)
         *(i < P_REACT ? &set.p[i] : &set.more[i - P_REACT]) = (int8_t)(core.p[i] | (i == P_ROAM ? TN_FROM_KEPT : 0));
@@ -949,6 +1012,9 @@ static void keep(void)                   /* SAVE, let go soon: on a sound's own 
         tn_caught(&core, &heard);        /* as it is heard, and it starts from where the dials are now */
         pack(&set.kept[k], set.sends[1 + k], &heard);
         unpack(&kept[k], &set.kept[k], set.sends[1 + k]);
+#ifdef TN_ROOMY
+        for (int l = 0; l < KL_N; l++) kept[k].s[l].line = heard.s[l].line;
+#endif
         core.kept[name] = &kept[k];
         if (k >= set.keeps)
             set.keeps = (uint8_t)(k + 1);
