@@ -2911,8 +2911,7 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
 {
     const float step = by * (c->quick ? 24.0f : 2.2f);
     const int wall = c->hand.name / TN_TAKES == TN_WALL;
-    const int lead = c->alone ? c->alone : c->lead;   /* (whatever a loop, the weather or a new take says) */
-    const float hush = lead ? 7.0f * (0.02f * (float)c->p[P_SPACE]) * p_clamp(0.25f * c->hush, 0.0f, 1.0f) : 0.0f;   /* a sound under the hand: the rest makes way for four bars, and takes four to come back */
+    const float hush = c->alone || c->lead ? 7.0f * (0.02f * (float)c->p[P_SPACE]) * p_clamp(0.25f * c->hush, 0.0f, 1.0f) : 0.0f;   /* a sound under the hand: the rest makes way for four bars, and takes four to come back */
     int l;
     if (c->b.step / 16u != c->mix_bar) {
         c->mix_bar = c->b.step / 16u;
@@ -2930,8 +2929,8 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
         c->hush = c->hush > by ? c->hush - by : 0.0f;
     if (tn_mode(c) > M_TAB && !c->stay && !c->alone)   /* where only a hand moves the front: after ten bars it is mixed as it was written */
         c->lead = 0;
-    for (l = 0; l < KL_N; l++) {
-        float far, to = mixed(c, l, lead, hush, &far);
+    for (l = 0; l < KL_N; l++) {   /* (one that is alone is in front, whatever a loop, the weather or a new take says) */
+        float far, to = mixed(c, l, c->alone ? c->alone : c->lead, hush, &far);
         to -= c->mix[l];
         c->mix[l] += p_clamp(to, -step, step);
         c->far[l] += p_clamp(far - c->far[l], -0.3f * step, 0.3f * step);
