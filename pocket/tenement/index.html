@@ -94,8 +94,10 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #under { display: flex; justify-content: space-between; margin: calc(-3 * var(--u)) calc(16 * var(--u)) 0; } #under button { min-height: calc(32 * var(--u)); font-size: calc(11 * var(--u)); color: var(--sand); } #under button::first-letter { color: var(--ac); }
 #panel { --dh: 33; height: calc(150 * var(--u)); }
 #grid { display: grid; grid-template-columns: repeat(16, 1fr); gap: calc(3 * var(--u)); padding: 0 calc(16 * var(--u)) calc(6 * var(--u)); touch-action: none; }
-#grid button { height: calc(29 * var(--u)); background: var(--up); box-shadow: inset 0 0 0 1px var(--rim); } #grid button:nth-child(4n+1) { box-shadow: inset 0 0 0 1px var(--sand); }
-#grid button.on { background: var(--ac); box-shadow: none; } #grid button.now { box-shadow: inset 0 0 0 2px var(--pale); } #grid button.out { opacity: .3; }
+#grid button { position: relative; height: calc(61 * var(--u)); background: var(--up); box-shadow: inset 0 0 0 1px var(--rim); } #grid button:nth-child(4n+1) { box-shadow: inset 0 0 0 1px var(--sand); }
+#grid button.on { background: var(--ac); box-shadow: none; } #grid button.now { box-shadow: inset 0 0 0 2px var(--pale); } #grid.two button { height: calc(29 * var(--u)); } #grid:not(.two) button:nth-child(n+17) { display: none; }   /* (one row or two: as high, so nothing under it moves as Length is dragged) */
+#grid button.out { background: none; box-shadow: none; } #grid button.out::before { content: ""; position: absolute; left: 50%; top: 50%; width: calc(4 * var(--u)); height: calc(4 * var(--u)); margin: calc(-2 * var(--u)); background: var(--rim); } #grid button.out.on::before { background: var(--ac); opacity: .6; }   /* past the end: a dot, brighter where a hit waits */
+#grid button.first::after { content: ""; position: absolute; left: 0; right: 0; top: calc(-4 * var(--u)); height: calc(2 * var(--u)); background: var(--pale); }
 /* performance */
 #per > .spots { padding: calc(6 * var(--u)) calc(16 * var(--u)) 0; }
 #pads { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; gap: calc(8 * var(--u)); padding: 0 calc(16 * var(--u)); } #per > .slots { padding-top: calc(6 * var(--u)); }
@@ -191,10 +193,10 @@ const el = (tag, text = "", props = {}) => Object.assign(document.createElement(
 /* the firmware's own numbers: core.h's orders, modes.h's events, web.c's state */
 const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, THROW: 22, STAY: 23, BACK: 24, AGAIN: 25, OUT: 28, TRIM: 29, LIVE: 30 };
 const EV = { GEN: 1 }, GEN = 0, TAB = 1, NOO = 2, PER = 3;
-const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, HOLD: 11, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46, JOBS: 47, SET: 48, TIME_NOW: 52, FIELD_NOW: 60 };
+const S = { STATE: 0, STOPPED: 1, PICKED: 2, HELD: 3, MUTE: 4, ALONE: 5, STEP: 6, LAND: 7, NAME: 8, HAD: 9, WAS_N: 10, HOLD: 11, HERE: 12, BPM: 13, LO: 14, HI: 15, BAD: 16, LENGTH: 17, DIAL: 18, WEATHER: 26, TIME: 30, WHERE: 37, SOON: 46, JOBS: 47, SET: 48, TIME_NOW: 52, FIELD_NOW: 60 };
 const L = { CUT: 0, HEARD: 1, KIN: 2, LEAN: 3, IN: 4, LIT: 5, LFO: 6, PRESET: 7, V: 8, BAR: 16, LEVEL: 32, OUT: 33, FROM: 34, AWAY: 35, LEVEL_NOW: 37, FRONT: 38, MIX: 39, AT: 40, HIT: 41, HERE: 42, NEAR: 43, ASTRAY: 44, HOLDS: 45, LOOPS: 46, ATTACK: 47, HOLD: 48, FADE: 49, LEFT: 50, RATE: 51, DEPTH: 52, SHAPE: 53, START: 54, SMALL: 55, ALSO: 56, TRIM: 57 };
 let ABOUT, EACH, FIELD, WAS;                                 // where they are in it: web.c says (learn)
-const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN", "TRAIN"], TRAIN = 4, NAME = 22, OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16, 25, 26], [12, 13, 14, 15], [17, 18, 19, 24], [20, 21, 22, 23]];   // (a train, at DEPARTURES only: near, late, its name, stuck)
+const SECTION = ["VOICE", "ENVELOPE", "LFO", "PATTERN", "TRAIN"], TRAIN = 4, NAME = 22, OF = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16, 25, 26], [12, 13, 14, 15], [18, 17, 19, 24], [20, 21, 22, 23]];   // (a train, at DEPARTURES only: near, late, its name, stuck)
 const clamp = (v, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v)), mix = (a, b, w) => a + (b - a) * w, TAU = 2 * Math.PI;
 const soft = (s) => { s = s.toLowerCase().replace(/\bkhz\b/, "kHz").replace(/\bhz\b/, "Hz").replace(/\bbpm\b/, "BPM").replace(/\blfo/g, "LFO"); return s[0] ? s[0].toUpperCase() + s.slice(1) : s; };
 const css = (n) => "#" + n.toString(16).padStart(6, "0");
@@ -202,7 +204,9 @@ let kept = {};
 try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* a page that may not keep anything */ }
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* the same */ } };
 let ac, node, st = null, names = ["", "", "", ""], fields = [], own = null, kit = null, says = [], nowSays = "", playing = false, open = null, section = 0;
-const lane = (l, k) => st[ABOUT + EACH * l + k], fieldOf = (f) => ({ v: st[FIELD + 3 * f], lo: st[FIELD + 3 * f + 1], hi: st[FIELD + 3 * f + 2] });
+const lane = (l, k) => st[ABOUT + EACH * l + k], TURN = 17, LONG = 18, HABIT = 24, within = (f, v) => (f === LONG ? v || st[S.LENGTH] : f === TURN ? v % st[S.LENGTH] : v),
+  fieldOf = (f) => ({ v: within(f, st[FIELD + 3 * f]), lo: f === LONG ? 1 : st[FIELD + 3 * f + 1], hi: f === TURN ? st[S.LENGTH] - 1 : st[FIELD + 3 * f + 2] }),   // (a pattern's length and its first step, in the steps there are: its own length is a number too)
+  nowOf = (f) => within(f, st[S.FIELD_NOW + f]), offOf = (f) => { const off = L_?.fieldOff(f), q = off && (f === TURN || f === LONG) && fieldOf(f); return q ? place(nowOf(f), q.lo, q.hi) - place(q.v, q.lo, q.hi) : off; };
 const mode = () => kit.states[st[S.STATE]].mode, coming = () => (st[S.LAND] >= 0 ? st[S.LAND] : st[S.NAME]);
 
 let asItIs = null;                                         // how it is now, for a session's end (the worklet says, whenever it keeps)
@@ -295,8 +299,8 @@ function went(w, name, set, now) {                          // how far it has be
 function dial(read, put, h = {}) {
   const d = el("div", "", { className: "dial", tabIndex: 0 }), n = el("span"), t = el("b");
   d.setAttribute("role", "slider"); d.append(n, t, el("i"));
-  let hold = null, way = null;
-  const tell = (f) => { const g_ = d.closest(".dials"), t = f.r.asks && asking?.line || soft(f.r.say); if (g_) tip(g_, t); else say(t, 2600, true); };
+  let hold = null, way = null, told = null;                 // told: what the line under a finger says of it. Some dials say another thing at each place (a habit): it goes along, and stays as long as the finger does
+  const tell = (r) => { told = r.say; if (!told) return; const g_ = d.closest(".dials"), t = r.asks && asking?.line || soft(told); if (g_) tip(g_, t); else say(t, 2600, true); };
   d.sync = () => {
     if (!d.isConnected) { sliders.delete(d); return; }
     const r = read(), x = hold ?? clamp(place(r.v, r.lo, r.hi) + (r.off ?? 0)), was = d.was ?? {};
@@ -307,11 +311,12 @@ function dial(read, put, h = {}) {
     d.classList.toggle("moved", way.on);
     if (way.on) for (const k of ["lo", "hi", "now"]) d.style.setProperty("--" + k, (100 * way[k]).toFixed(1));
     d.was = { x, n: r.name, t: r.text };
+    if (told !== null && (r.say !== told || hold !== null && d.closest(".dials")?.dataset.tip === "")) tell(r);
   };
   hand(d, {
-    down: (f) => { const r = read(); f.from = clamp(place(r.v, r.lo, r.hi) + (r.off ?? 0)); f.r = r; f.no = h.down?.(f) === false; },
-    move: (f) => { if (f.no || f.far < 4) return; hold = clamp(f.from + (f.x - f.x0) / f.box.width); const v = value(hold, f.r.lo, f.r.hi); if (v !== f.v) { f.v = v; put(v, f); if (f.r.say) tell(f); } },
-    up: (f) => { if (f.no) return; h.up?.(f); setTimeout(() => { hold = null; }, 120); if (f.r.say) tell(f); },
+    down: (f) => { const r = read(); clearTimeout(d.off); hold = null; f.from = clamp(place(r.v, r.lo, r.hi) + (r.off ?? 0)); f.r = r; f.no = h.down?.(f) === false; },
+    move: (f) => { if (f.no || f.far < 4) return; hold = clamp(f.from + (f.x - f.x0) / f.box.width); const v = value(hold, f.r.lo, f.r.hi); if (v !== f.v) { f.v = v; put(v, f); tell(read()); } },
+    up: (f) => { if (f.no) return; h.up?.(f); clearTimeout(d.off); d.off = setTimeout(() => { hold = null; told = null; }, 250); tell(read()); },
   });
   d.onkeydown = (e) => { const s = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!s) return; e.preventDefault(); e.stopPropagation(); const r = read(), f = { n: 9, r }; if (h.down?.(f) === false) return; let v = value(clamp(place(r.v, r.lo, r.hi) + (r.off ?? 0)) + s * .02, r.lo, r.hi); if (v === r.v) v += s; put(clamp(v, r.lo, r.hi), f); h.up?.(f); };
   sliders.add(d);
@@ -335,8 +340,8 @@ function because({ is, set, plays }, r) {
 function answer(why) { if (!asking || asking.f !== why.f || !asking.d.isConnected) return; asking.line = because(why, fieldOf(why.f)); const g_ = asking.d.closest(".dials"); if (asking.line && g_) tip(g_, asking.line, 2600); }
 const minded = () => lane(3, L.MIX) + Math.abs(lane(5, L.HOLDS)) * (100 - 2 * lane(3, L.MIX));   // REACT as TWO MINDS has it just now (turns.h)
 const all = (p, at, name, now) => dial(() => ({ v: at(), now: now?.(), lo: kit.ends[p][0], hi: kit.ends[p][1], name: name ?? kit.dials[p], text: own.text(16, p, at()), say: kit.says[p] }), (v) => order(DO.DIAL, p, v));
-const field = (f) => { const d = dial(() => ({ ...fieldOf(f), asks: true, of: st[S.PICKED], now: st[S.FIELD_NOW + f], name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[2], off: L_?.fieldOff(f) }), (v, g_) => act("pg_move", 10 + g_.n, v),
-  { down: (g_) => { if (L_.found(st[S.PICKED], f)) return false; touch(10 + g_.n, st[S.PICKED], f); ask(f, d); }, up: (g_) => { act("pg_off", 10 + g_.n); if (asking?.d === d) asking.timer = setTimeout(() => ask(-1), 1500); } }); return d; };
+const field = (f) => { const d = dial(() => ({ ...fieldOf(f), asks: f !== HABIT, of: st[S.PICKED], now: nowOf(f), name: fields[f]?.[0] ?? "", text: fields[f]?.[1] ?? "", say: fields[f]?.[2], off: offOf(f) }), (v, g_) => act("pg_move", 10 + g_.n, v),
+  { down: (g_) => { if (L_.found(st[S.PICKED], f)) return false; touch(10 + g_.n, st[S.PICKED], f); ask(f === HABIT ? -1 : f, d); }, up: (g_) => { act("pg_off", 10 + g_.n); if (asking?.d === d) asking.timer = setTimeout(() => ask(-1), 1500); } }); return d; };
 /* FROM: a bit each (core.h), and nothing lit is just the preset */
 const FROM_P = 7, SMALL = 12, from = () => st[S.WEATHER + 3], froms = [], FROM = [
   [1, "This scene", "Now and then a sound from this scene takes another's place", "No sounds from this scene"],
@@ -493,7 +498,7 @@ const plot = (w, h) => ({ x: 24 * U, y: 11 * U, w: w - 48 * U, h: h - 35 * U });
 const AXES = [null, [10, 11], [12, 13], [17, 19], [21, 20]];          // (the voice's: its tone and its push) fade and left, rate and depth, start and thin, late and near
 const RISE = .4, STAYS = .15;                               // how much of the plot's width the longest attack takes, and the longest hold
 function spot() {
-  const [a, b] = section ? AXES[section].map((f) => ({ f, ...fieldOf(f) })) : [role(0), role(1)], at = (q) => clamp(place(q.v, q.lo, q.hi) + (L_?.fieldOff(q.f) ?? 0));   // (a loop that has it moves the dot)
+  const [a, b] = section ? AXES[section].map((f) => ({ f, ...fieldOf(f) })) : [role(0), role(1)], at = (q) => clamp(place(q.v, q.lo, q.hi) + (offOf(q.f) ?? 0));   // (a loop that has it moves the dot)
   const idle = section === 1 ? at(b) > .995 : section === 2 && at(b) < .005;   // (an envelope or an LFO that does nothing as it is heard, whoever has it: the dot waits in the middle)
   const c = section === 1 ? { f: 8, ...fieldOf(8) } : null, peak = c ? RISE * at(c) : 0, from = c && !idle ? peak + STAYS * at({ f: 9, ...fieldOf(9) }) : 0;   // where it is all there, and where the fade begins
   return { a, b, c, idle, peak, from, x: idle ? .5 : from + (1 - from) * at(a), y: idle ? .5 : at(b) };
@@ -540,9 +545,9 @@ function panel() {
   [...$("secs").children].forEach((b, k) => { pressed(b, k === section); b.hidden = k === TRAIN && !trainy; }); $("secs").classList.toggle("five", trainy);
   if (section === 3) {
     const gr = el("div", "", { id: "grid" });
-    for (let k = 0; k < 32; k++) { const i = el("button", "", { ariaLabel: `Step ${k + 1}`, onclick: (e) => { if (!e.detail) order(DO.STEP, k); } }); steps.push(i); gr.append(i); }   // (buttons: a phone that helps a finger to the nearest one finds these)
-    const at = (f) => clamp(Math.floor(16 * (f.x - f.box.left - 6) / (f.box.width - 12)), 0, 15) + 16 * (f.y - f.box.top > f.box.height / 2);
-    const paint = (f) => { const k = at(f), on = bit(k); if (f.k === k) return; f.to ??= !on; f.k = k; if (on !== f.to) order(DO.STEP, k); };
+    for (let k = 0; k < 32; k++) { const i = el("button", "", { ariaLabel: `Step ${k + 1}`, onclick: (e) => { if (!e.detail && reach(k)) order(DO.STEP, k); } }); steps.push(i); gr.append(i); }   // (buttons: a phone that helps a finger to the nearest one finds these)
+    const at = (f) => clamp(Math.floor(16 * (f.x - f.box.left - 6) / (f.box.width - 12)), 0, 15) + 16 * (st[S.LENGTH] > 16 && f.y - f.box.top > f.box.height / 2), reach = (k) => k < st[S.LENGTH] || (say(`It goes round after ${st[S.LENGTH]}. Make Length longer to use step ${k + 1}`, 2600), false);
+    const paint = (f) => { const k = at(f), on = bit(k); if (f.k === k) return; f.k = k; if (f.to === undefined ? !reach(k) : k >= st[S.LENGTH]) return; f.to ??= !on; if (on !== f.to) order(DO.STEP, k); };
     hand(gr, { down: paint, move: paint });
     p.append(gr);
   }
@@ -688,12 +693,12 @@ function write() {
     chips.forEach((b, l) => { pressed(b, l === st[S.PICKED]); b.classList.toggle("off", off(l)); });
     big($("name").firstChild, section === TRAIN ? says[st[S.PICKED]]?.[0] ?? "" : names[section], 23, 400);
     const e = kit.engine[lane(st[S.PICKED], L.CUT)], w = st[S.WHERE + 2 * section], n = st[S.WHERE + 2 * section + 1], of = `${w || "-"}/${n}`;
-    put($("kind"), section === TRAIN ? (off(st[S.PICKED]) && !st[S.ALONE] ? "> Call it back" : "> Send it off") : section === 0 ? `> ${soft(kit.engines[e])} ${of}` : section === 1 ? `> ${w > 4 ? "Long ones" : "Short ones"} ${of}` : section === 2 ? `> Moves ${soft(fields[15]?.[1] ?? "")} ${of}` : `> For ${soft(kit.lanes[st[S.WHERE + 8]])} ${of}`);
+    put($("kind"), section === TRAIN ? (off(st[S.PICKED]) && !st[S.ALONE] ? "> Call it back" : "> Send it off") : section === 0 ? `> ${soft(kit.engines[e])} ${of}` : section === 1 ? `> ${w > 4 ? "Long ones" : "Short ones"} ${of}` : section === 2 ? `> Moves ${soft(fields[15]?.[1] ?? "")} ${of}` : `> ${kit.lanes[st[S.WHERE + 8]] ? soft(kit.lanes[st[S.WHERE + 8]]) + " patterns" : "Names"} ${of}`);
     const p = spot(), named = (q) => `${soft(fields[q.f]?.[0] ?? "")}${p.idle ? "" : " " + soft(fields[q.f]?.[1] ?? "")}`;
     $("figure").dataset.dot = [p.x.toFixed(3), p.y.toFixed(3), +p.idle]; $("figure").dataset.peak = p.c ? p.peak.toFixed(3) : "";
     put($("figure").firstChild, `\u2191 ${named(p.b)}`); put($("figure").lastChild, `\u2192 ${named(p.a)}`);
-    const here = st[S.STEP] >= 0 ? st[S.STEP] % st[S.LENGTH] : -1;
-    steps.forEach((i, k) => { pressed(i, bit(k)); i.className = `${bit(k) ? "on" : ""}${k === here ? " now" : ""}${k >= st[S.LENGTH] ? " out" : ""}`; });
+    $("grid")?.classList.toggle("two", st[S.LENGTH] > 16); const first = nowOf(TURN);
+    steps.forEach((i, k) => { pressed(i, bit(k)); i.ariaDisabled = k >= st[S.LENGTH]; i.className = `${bit(k) ? "on" : ""}${k === st[S.HERE] ? " now" : ""}${k >= st[S.LENGTH] ? " out" : ""}${first && k === first ? " first" : ""}`; });
   }
   if (m === PER) pads.forEach((d, p) => { put(d.nx, `${soft(kit.dials[2 * p])} ${Math.round(st[S.DIAL + 2 * p])}`); put(d.ny, `${soft(kit.dials[2 * p + 1])} ${Math.round(st[S.DIAL + 2 * p + 1])}`); });
   if (m === PER && L_?.ready) holds.forEach((b, k) => { b.classList.toggle("down", !!(L_.held >> k & 1)); b.classList.toggle("by", !!(L_.held >> k & 1) && !(L_.mine >> k & 1)); });
@@ -851,7 +856,7 @@ function drawNoo(now) {
   if (section === 1) envelope(X, Y, color, p); else if (section === 2) wave(X, Y, l);
   else { g.strokeStyle = "#f4efe466"; g.beginPath(); g.moveTo(X(p.x), Y(1)); g.lineTo(X(p.x), Y(0)); g.moveTo(X(0), Y(p.y)); g.lineTo(X(1), Y(p.y)); g.stroke(); }
   if (!section) {                                           // where the two of them are now, with what moves them
-    const [x, y] = [p.a, p.b].map((q) => clamp(place(st[S.FIELD_NOW + q.f], q.lo, q.hi)));
+    const [x, y] = [p.a, p.b].map((q) => clamp(place(nowOf(q.f), q.lo, q.hi)));
     if (Math.abs(x - p.x) > .1 || Math.abs(y - p.y) > .1 || document.querySelector("#panel .moved")) { g.strokeStyle = ELSE; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(y), 9 * U, 0, TAU); g.stroke(); }
   }
   if (p.c) { g.beginPath(); g.arc(X(p.peak), Y(1), 6.5 * U, 0, TAU); g.fillStyle = "#08070c"; g.fill(); g.lineWidth = 2.5; g.strokeStyle = p.idle ? "#f4efe48c" : "#f4efe4"; g.stroke(); }
