@@ -287,8 +287,8 @@ int hd_catch(sk_core *c, int bars)
     while (bars > 1 && h->seen + HD_PT / 2 < (uint32_t)bars * HD_PT) bars--;
     if ((q.to = hd_free(h)) < 0) { h->full = 1; return hd_hold(c, HA_HEARD, bars); }
     q.c = c; q.n = bars * HD_PT; q.end = h->newest; q.line = 2u * hd_line(c);
-    q.under = h->under && c->alone;
-    for (i = 0; i < q.n && q.under; i++) q.under = h->frame[net_slot(&q, i)].alone == c->alone;
+    q.under = h->under > 1 ? h->under - 1 : 0;   /* (the solo of when it was asked for: it may have ended while the catch waited) */
+    for (i = 0; i < q.n && q.under; i++) if (h->frame[net_slot(&q, i)].alone != q.under) q.under = 0;
     h->full = 0;
     { const hd_loop o = { (uint8_t)bars, 2, 0, HL_NEXT, 0, 0 }; h->s.loop[q.to] = o; h->s.slide[q.to] = SL_CUT; hd_full(h, q.to); }
     for (l = 0; l < KL_N && !h->full; l++) {
@@ -332,7 +332,7 @@ int hd_catch(sk_core *c, int bars)
     for (l = 0; l < KL_N; l++) h->bent[l] = h->kept[l] = h->ever[l] = 0;
     c->mute = c->woke = 0;
     if (!q.under) c->alone = 0;
-    else if (!c->goes_on) c->goes_on = 2;   /* (or the loop would stand still under it. 2: UNDO has it hold again) */
+    else if (c->alone && !c->goes_on) c->goes_on = 2;   /* (or the loop would stand still under it. 2: UNDO has it hold again) */
     h->forced = 0;
     h->rec = h->erase = h->s.wait = 0;
     h->s.cur = (uint8_t)(h->s.main < 0 ? 0 : h->s.main);

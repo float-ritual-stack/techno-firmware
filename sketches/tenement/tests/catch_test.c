@@ -145,6 +145,16 @@ int main(int n_, char **v)
       /* out and back is played, too */
       start(&a, ma, 5); hd_shelve(&a, &shelf); tn_do(&a, O_EVENT, EV_NOO, 0); bars(&a, 2, -1); for (k = 0; k < 4; k++) { tn_do(&a, O_MUTE, KL_FLOOR, 0); step(&a); step(&a); step(&a); }
       to = hd_take(&a, 1); OK(to >= 0 && hd_caught(&a, to) && count(&a, to, 2) >= 2, "a rhythm of mutes: %d", to < 0 ? -1 : count(&a, to, 2)); }
+    /* a dial, a throw and a solo at one point: the throw is what counts. And a catch in a solo that waits, while the solo ends: the others are in it */
+    { int k, to, others = 0;
+      start(&a, ma, 5); hd_shelve(&a, &shelf); tn_do(&a, O_EVENT, EV_NOO, 0); bars(&a, 2, -1);
+      hd_touch(&a, 1, KL_LOW, F_FADE); hd_move(&a, 1, 300.0f); step(&a); hd_lift_off(&a, 1); tn_do(&a, O_PICK, KL_VOICE, 0); tn_do(&a, O_THROW, 0, 0); tn_do(&a, O_ALONE, KL_VOICE, 1);
+      to = hd_take(&a, 2); OK(to >= 0 && hd_caught(&a, to), "a throw at the point of a solo is lost: %d", to);
+      start(&a, ma, 5); hd_shelve(&a, &shelf); tn_do(&a, O_EVENT, EV_NOO, 0); tn_do(&a, O_ALONE, KL_VOICE, 1); bars(&a, 5, -1);
+      for (k = 0; k < HD_LOOPS; k++) a.hands.s.layer[k] = (hd_layer){ .on = 1, .loop = (uint8_t)k, .lane = KL_LOW, .f = F_FADE };
+      OK(hd_take(&a, 2) < 0 && hd_waits(&a) == HA_HEARD, "in a solo, no loop free: it waits"); tn_do(&a, O_ALONE, KL_VOICE, 2);
+      to = hd_aside_in(&a, 3); OK(to == 3 && hd_caught(&a, 3) && !a.alone, "it goes in when the solo has ended: %d", to);
+      bars(&a, 1, -1); for (k = 0; k < KL_N; k++) others += k != KL_VOICE && tn_plays(&a, k); OK(others > 1, "and only the solo is in it: %d others", others); }
     /* kept, and opened again */
     start(&a, ma, 5); bars(&a, 6, -1); hd_catch(&a, 2); bars(&a, 2, -1);
     start(&b, mb, 5); memcpy(&b.hands.s, hd_kept(&a), sizeof b.hands.s); OK(hd_back(&b, 1) == 1, "back"); bars(&b, 2, -1); OK(b.hands.led == 63, "it leads there too: %d", b.hands.led);

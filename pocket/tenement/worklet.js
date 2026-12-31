@@ -69,12 +69,12 @@ class Pocket extends AudioWorkletProcessor {
       const woke = this.ex.pg_woke();                       // sounds that were off, and a hand on their dials has brought back: a step too
       while (this.back.length && this.same(this.back.at(-1)) && !(this.back.at(-1)[this.OFF] & woke)) this.back.pop();
       const b = this.back.pop(), wait = this.numbers()[11];
-      if (b) { this.put(b); this.ex.pg_set(WAIT, b.outs ? b.outs[2] : wait); if (b.outs) this.ex.pg_outs(b.outs[0], b.outs[1]); }
+      if (b) { this.put(b); this.ex.pg_set(WAIT, b.outs ? b.outs[2] : wait); if (b.outs) this.ex.pg_outs(b.outs[0], b.outs[1], b.outs[3]); }
       this.ex.pg_doze(b ? b[this.OFF] : 255);
       this.port.postMessage({ undone: !!b || !!woke });
     } else if (f === "sets") { this.shelf(a[0]); this.lay(a[1]); }   // (all of them at once: none, or the ones from before)
     else if (CAUGHT.includes(f)) {
-      const s = this.numbers(), was = [s[18], s[46], s[11]], got = this.ex[f](...a), heard = got >= 0 && !!(this.numbers()[47] >> got & 1);
+      const s = this.numbers(), was = [s[18], s[46], s[11], this.ex.pg_goes()], got = this.ex[f](...a), heard = got >= 0 && !!(this.numbers()[47] >> got & 1);
       if (["pg_take", "pg_catch", "pg_aside"].includes(f) && heard && this.back.length) this.back.at(-1).outs = was;   // (who was off or alone is in the loop now: UNDO puts them off again)
       this.port.postMessage({ did: f, got, heard, waits: this.numbers()[48] });   // (waits: there was no loop for it, and it is kept until one makes way)
     }

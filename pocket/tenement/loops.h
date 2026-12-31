@@ -44,7 +44,8 @@ int OUT(pg_aside)(int l) { return hd_aside_in(&LC, l); }   /* what there was no 
 void OUT(pg_aside_off)(void) { hd_aside_off(&LC); }
 void OUT(pg_empty)(int l) { hd_empty(&LC, l); }
 void OUT(pg_let)(void) { hd_let_go(&LC); }
-void OUT(pg_outs)(int mute, int alone) { LC.mute = (uint8_t)mute; LC.alone = (uint8_t)alone; if (LC.goes_on == 2) LC.goes_on = 0; }   /* a catch taken back: who was off and who was alone, before it was in the loop */
+int OUT(pg_goes)(void) { return LC.goes_on; }
+void OUT(pg_outs)(int mute, int alone, int goes) { LC.mute = (uint8_t)mute; LC.alone = (uint8_t)alone; LC.goes_on = (uint8_t)goes; }   /* a catch taken back: who was off and who was alone, before it was in the loop */
 
 /* what is kept: a scene's loops, as bytes. The page puts them back where pg_kept said they are, and says so */
 uint8_t *OUT(pg_kept)(void) { hd_set *s = hd_kept(&LC); LOOPS_KEPT; return (uint8_t *)s; }

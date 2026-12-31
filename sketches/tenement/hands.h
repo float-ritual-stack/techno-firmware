@@ -879,11 +879,11 @@ static void hd_note(hd_state *h, int lane, int f, int voice, float base, float v
 }
 #ifdef TN_ROOMY
 /* and what the diary can't say as a dial, a key or a preset: a throw (whatever it threw); a sound put out or back. So the bars it was done in are caught as they were heard (hd_take) */
-enum { HD_ODD = F_N + SG_N, HO_THROWN = 2, HO_OUT = 1 };
+enum { HD_ODD = F_N + SG_N, HD_THROWN };   /* (two kinds: both can be in one point) */
 static void hd_odd(sk_core *c, int what, int a)
 {
-    if (what == O_THROW) hd_note(&c->hands, c->picked, HD_ODD, 0, 0.0f, (float)HO_THROWN);
-    else if (what == O_MUTE || what == O_ALONE || (what == O_OUT && !c->alone)) hd_note(&c->hands, lim(a, 0, KL_N - 1), HD_ODD, 0, 0.0f, (float)HO_OUT);
+    if (what == O_THROW) hd_note(&c->hands, c->picked, HD_THROWN, 0, 0.0f, 1.0f);
+    else if (what == O_MUTE || what == O_ALONE || (what == O_OUT && !c->alone)) hd_note(&c->hands, lim(a, 0, KL_N - 1), HD_ODD, 0, 0.0f, 1.0f);
 }
 #endif
 static void hd_adopt(sk_core *c, int l)  /* a hand is on that sound: it is there to be heard */
@@ -1607,7 +1607,7 @@ int hd_grab(sk_core *c, int bars)
         float lo = 0.0f, hi = 100.0f, x;
         uint32_t t, k, till = end, base = j, after = first;
 #ifdef TN_ROOMY
-        if (w->f == HD_ODD) continue;
+        if (w->f >= HD_ODD) continue;
 #endif
         if (w->lane < HD_BIG && w->f >= F_N) {   /* a preset */
             tn_sound s;
@@ -1695,10 +1695,10 @@ int hd_take(sk_core *c, int bars)
     for (j = h->log_n > HD_LOG ? h->log_n - HD_LOG : 0u; j < h->log_n; j++) {
         const hd_was *w = &h->log[j % HD_LOG];
         if ((int32_t)(h->now - w->at) >= (int32_t)n) continue;
-        if (w->f == HD_ODD) odd += (uint32_t)w->v; else hands++;
+        if (w->f >= HD_ODD) odd += w->f == HD_THROWN ? 2u : 1u; else hands++;
     }
-    if (hands && odd < HO_THROWN && ((is = hd_grab(c, bars)) >= 0 || h->full)) return is;
-    h->under = 1;
+    if (hands && odd < 2u && ((is = hd_grab(c, bars)) >= 0 || h->full)) return is;
+    h->under = (uint8_t)(1 + c->alone);
     is = hd_catch(c, bars);
     h->under = 0;
     return is;

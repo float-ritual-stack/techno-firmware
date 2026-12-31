@@ -301,7 +301,7 @@ typedef struct {
     struct hd_frame { tn_sound s[KL_N]; float big[4]; uint8_t in, held, kit, alone; uint32_t read; } frame[HD_BARS * HD_PT];
     struct hd_shelf *shelf;              /* where a catch waits that there was no loop for, or 0: then there is nowhere (hd_shelve) */
     uint8_t into;                        /* the loop one of those goes into, + 1, while it does */
-    uint8_t under;                       /* hd_take: a solo stays on top of what is caught (frame: kit, who plays under it) */
+    uint8_t under;                       /* hd_take, 1 + the solo then: it stays on top of what is caught (frame: kit, who plays under it) */
 #endif
 } hd_state;
 #ifdef TN_ROOMY
