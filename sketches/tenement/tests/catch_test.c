@@ -129,13 +129,14 @@ int main(int n_, char **v)
       to = hd_take(&a, 4); OK(to >= 0 && hd_caught(&a, to), "hands still: it is what was heard (%d)", to);
       bars(&a, 4, -1); against(&a, end, 4 * HD_PT); OK(!wrong && !parts_wrong && worst < 0.1f, "and that comes round: %d %d %.3f %s", wrong, parts_wrong, worst, where);
       /* a throw, and another two bars later: both, each in its place */
-      for (v = 0; v < 2; v++) {          /* and the same in a solo, which stays one */
+      for (v = 0; v < 5; v++) {          /* and the same in a solo, which stays one; and its pattern, its envelope, its LFO */
+          const int part = v < 2 ? SG_VOICE : v == 2 ? SG_PHRASE : v == 3 ? SG_ENV : SG_LFO;
           start(&a, ma, 5); hd_shelve(&a, &shelf); tn_do(&a, O_PICK, KL_VOICE, 0); tn_do(&a, O_EVENT, EV_NOO, 0); if (!tn_plays(&a, KL_VOICE)) tn_do(&a, O_MUTE, KL_VOICE, 0);
-          if (v) tn_do(&a, O_ALONE, KL_VOICE, 1);
-          bars(&a, 4, -1); { int off = 0; tn_do(&a, O_THROW, 0, 0); bars(&a, 2, -1); cut[0] = tn_heard(&a, KL_VOICE)->v[0]; tn_do(&a, O_THROW, 0, 0); bars(&a, 2, -1); cut[1] = tn_heard(&a, KL_VOICE)->v[0]; keep(&a); end = a.hands.newest;
+          if (v == 1) tn_do(&a, O_ALONE, KL_VOICE, 1);
+          bars(&a, 4, -1); { int off = 0; tn_do(&a, O_THROW, part, 0); bars(&a, 2, -1); cut[0] = tn_heard(&a, KL_VOICE)->v[0]; tn_do(&a, O_THROW, part, 0); bars(&a, 2, -1); cut[1] = tn_heard(&a, KL_VOICE)->v[0]; keep(&a); end = a.hands.newest;
             to = hd_take(&a, 4); OK(to >= 0 && hd_caught(&a, to), "%d: thrown, and not caught (%d; %d %d)", v, to, cut[0], cut[1]);
             bars(&a, 4, -1); against(&a, end, 4 * HD_PT); OK(!wrong && !parts_wrong && worst < 0.1f, "%d: thrown twice, as it was: %d %d %.3f %s", v, wrong, parts_wrong, worst, where);
-            if (v) { OK(a.alone == KL_VOICE + 1 && a.goes_on == 2, "the solo is one yet: %d %d", a.alone, a.goes_on); tn_do(&a, O_ALONE, KL_VOICE, 2); bars(&a, 5, -1);
+            if (v == 1) { OK(a.alone == KL_VOICE + 1 && a.goes_on == 2, "the solo is one yet: %d %d", a.alone, a.goes_on); tn_do(&a, O_ALONE, KL_VOICE, 2); bars(&a, 5, -1);
                 for (k = 1; k < 4 * HD_PT; k++) off += a.hands.frame[(end + (uint32_t)(5 * HD_PT + k)) % N].in != was[(end - (uint32_t)(4 * HD_PT) + (uint32_t)(HD_PT + k) % (4 * HD_PT)) % N].kit;
                 OK(off < 8, "after the solo the others aren't who they were: %d points", off); } } }
       /* hands alone: just those, as ever. With one mute too */
