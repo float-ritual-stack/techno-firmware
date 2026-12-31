@@ -42,9 +42,9 @@ static float spit(int take, int dial, int at, float *kit)   /* the most of the b
     int i;
     sk_init(&c, 7u, mem);
     tn_do(&c, O_TAKE, take, 0); tn_do(&c, O_ALONE, KL_METAL, 1);
-    for (i = 0; i < (int)(P_SR * 0.6f) / TN_CTL; i++) sk_render(&c, b, TN_CTL);
+    for (i = 0; i < (int)(P_SR * 0.6f / (float)TN_CTL); i++) sk_render(&c, b, TN_CTL);
     if (dial >= 0) tn_do(&c, O_DIAL, P_BIG + dial, at);
-    for (i = 0; i < (int)(P_SR * 7.0f) / TN_CTL; i++) {
+    for (i = 0; i < (int)(P_SR * 7.0f / (float)TN_CTL); i++) {
         sk_render(&c, b, TN_CTL);
         if (n->cut < 0 || K_CUT[n->cut].voice != KV_METAL) continue;
         x = ((const kv_metal *)(const void *)&n->s)->thud * ((const kv_metal *)(const void *)&n->s)->tc;
