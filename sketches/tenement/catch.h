@@ -74,6 +74,35 @@ static void led_on(sk_core *c, uint8_t outs)   /* whether each of them plays */
     c->b.ahead = h->led ? led_read(c, c->b.step) - c->b.step : 0u;
 }
 static void led_back(sk_core *c, int l) { if (TN_LED(c) >> l & 1) c->hands.forced |= (uint8_t)(1u << l); }
+static void led_in(sk_core *c, int l)    /* a tap on a sound that the catch has out just now: this time out is over, every time round. The others stay */
+{
+    hd_state *h = &c->hands;
+    hd_sign *q;
+    int y, i, all, from, to, more;
+    if (!(TN_LED(c) >> l & 1) || h->forced >> l & 1) return;
+    q = &h->s.sign[h->by[l][SG_MIX]];
+    if (q->cut && !(h->outs >> l & 1)) return;
+    hd_mark(c, 1, 1);
+    h->rev++;
+    if (!q->cut) { q->cut = 1; return; }   /* it was out all the way */
+    if ((y = hd_find(c, q->on - 1, HD_KEY, HG_N + l)) < 0) return;
+    all = hd_long(&h->s.loop[q->on - 1]);
+    from = (int)hd_mod((int32_t)(h->now - 2u * h->play[q->on - 1].begun), (uint32_t)all);
+    to = from + 1;
+    for (more = 1; more && to - from < all;)   /* one that goes over the loop's end can be two presses, end to end: what touches it goes with it */
+        for (more = i = 0; i < HD_TAPS; i++) {
+            int a, n, back, end;
+            if (h->s.tap[i].layer != y + 1 || !hd_tap_is(h, &h->s.tap[i], &a, &n)) continue;
+            back = (int)hd_mod(from - a, (uint32_t)all);
+            end = (int)hd_mod(a - from, (uint32_t)all);
+            if (back > n && end > to - from) continue;
+            h->s.tap[i].layer = 0;
+            end = back <= n ? from - back + n : from + end + n;
+            if (back <= n) from -= back;
+            if (end > to) to = end;
+            more = 1;
+        }
+}
 static void led_level(sk_core *c, int l, int v)   /* a fader over a caught loop: it is that loud in there now, every time round */
 {
     hd_state *h = &c->hands;

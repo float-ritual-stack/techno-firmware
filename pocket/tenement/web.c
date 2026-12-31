@@ -11,7 +11,7 @@
 #include "loops.h"                       /* the looper for the hands (sketches/tenement/hands.h): pg_* */
 
 #define ABOUT (60 + F_N)                 /* numbers about all of it (the last of them: the fields as they are heard), */
-#define EACH 57                          /* then these many a sound (the page's L names them; the page and its worklet ask for all three, ph_count), */
+#define EACH 58                          /* then these many a sound (the page's L names them; the page and its worklet ask for all three, ph_count), */
 #define FIELDS (3 * F_N)                 /* then the picked sound's fields: where each is, its lowest and its highest, */
 #define PH_N (ABOUT + KL_N * EACH + FIELDS + 3 * TN_WAS)   /* and the diary, newest first: from, event, to */
 static struct { float st[PH_N]; char text[96]; } ph;
@@ -265,6 +265,7 @@ PH_EXPORT const float *ph_state(void)
     for (i = 0; i < KL_N; i++) {
         s[ABOUT + EACH * i + 55] = (float)tn_small(&core, i);   /* the small loop that passes there by itself: 1 .. 8 one of theirs, 9 its own */
         s[ABOUT + EACH * i + 56] = (float)(i == 0 ? tn_small(&core, KL_N) : i == 1 ? tn_moves(&core) : 0);   /* (nobody's own: on the big dials; what moves by itself) */
+        s[ABOUT + EACH * i + 57] = (float)core.trim[i];   /* that place's own volume, in dB: whatever sound is in it */
     }
     s += ABOUT + KL_N * EACH;
     for (i = 0; i < F_N; i++) {

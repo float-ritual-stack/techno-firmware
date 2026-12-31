@@ -230,7 +230,11 @@ typedef struct { uint32_t at; uint8_t lane, f, voice; float base, v; } hd_was;  
 typedef struct {
     hd_set s;
     uint8_t used[HD_PAGES];
-    struct { uint8_t on, id, lane, f, over, fresh, round, wiped, knob; int16_t layer, gi, start, wrote; float v, base, last, still; } hand[HD_HANDS];   /* on: 1 there, 2 it moves; over: over a loop, or into one */
+    struct { uint8_t on, id, lane, f, over, fresh, round, wiped, knob; int16_t layer, gi, start, wrote; float v, base, last, still;
+#ifdef TN_ROOMY
+        float tug;                       /* how far a catch had it from where it stands when the hand came */
+#endif
+    } hand[HD_HANDS];   /* on: 1 there, 2 it moves; over: over a loop, or into one */
     struct { uint8_t used, on, lane, f; float now, to; } out[HD_OUTS];   /* how far each dial is moved, of its whole way. on: 1 by loops, 2 by one that came ONCE, 3 by a hand */
     struct { uint32_t begun; uint8_t on, fire, was; float at, kept_to, off; } play[HD_LOOPS];   /* begun: the 16th it began at; at: the point its dials are at; off: how much of it is left out now, 0 none .. 1 all (hd_room); was: it was to be heard a moment ago */
     struct { uint8_t down; int16_t tap; uint32_t from; } key[HG_N];   /* a hand's press as it is written */
@@ -347,6 +351,9 @@ struct sk_core {
     uint8_t laps, again, mine;  /* laps: how many of them there are; again: 1 it goes round, 2 it will at the next bar; mine: bits, sounds a hand has had since */
     uint32_t again_at, again_lap, lined; /* the 16th it goes round from; the lap it is in; the last 8-bar line it saw */
     struct { uint16_t at; uint8_t of[2], who[2], big; float in; } small;   /* the small loops: which four bars these are; what passes, up to two: 1 .. 8 a loop of the person's, 9 its own, and a bit for each sound it is on; a bit for each big dial that only this moves; how much of it, 0..1 */
+#ifdef TN_ROOMY
+    int8_t trim[KL_N];                   /* how loud each PLACE is, dB, whatever sound sits there: a hand's (O_TRIM), and nothing else moves it. 0: as if it weren't there. (The FM-1 has no knob for it yet) */
+#endif
     hd_state hands;
 };
 #define TN_HELD(c) ((c)->hands.held)
@@ -421,8 +428,11 @@ enum {
     O_LOOP_SET,                          /* HS_ a, b */
     O_LOOP_EDIT,                         /* a = layer * 8 + HE_, b */
     O_OUT,                               /* sound a: b 1 out for now, and it comes back by itself (GENERATIVE; elsewhere it is off), 2 off until a hand has it back */
+    O_TRIM,                              /* place a: b dB, TN_TRIM_LO .. TN_TRIM_HI. Over the mixer, its LEVEL and what is caught, and in none of them */
     O_N
 };
+#define TN_TRIM_LO -12
+#define TN_TRIM_HI 3
 void tn_do(sk_core *c, int what, int a, int b);
 void tn_try(sk_core *c, int p);
 /* what moves by itself now: the state's own, and the loops */
