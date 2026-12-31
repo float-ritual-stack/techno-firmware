@@ -117,7 +117,7 @@ lean, the big dials' sway, the loops, the LFO, is worked out on top in `hear`, a
 
 `tests/take_test.c` holds to this. A new thing that moves the sounds gets its line there: with it off, nothing changes.
 
-**No dial waits for another.** Turning an envelope's ATTACK, HOLD or FADE opens it (LEFT to 0), an LFO's RATE, SHAPE or MOVES gives it a depth, and
+**No dial waits for another.** Turning an envelope's ATTACK, HOLD or DECAY opens it (SUSTAIN to 0), an LFO's RATE, SHAPE or MOVES gives it a depth, and
 a few of a voice's own do the same for the one they need (`WAITS` in `core.c`). `FAR` there says which dials reach further than the kit's. An LFO can
 move any dial its sound has on EDIT, or its LEVEL. Some dials are read only as a hit begins (the kick's TOP, DROP and HOLD; `STRUCK` in `core.c`), and some
 sounds are over before an LFO gets anywhere: there it has a place for each hit, on the clock while three hits or more fit in a round, else counting hits. What the envelope shapes is how loud each hit is, over its own length.

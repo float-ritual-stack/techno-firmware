@@ -130,7 +130,7 @@ static void to(int lane, int f, int v, int solo)
 }
 
 static const char *const P_NAME[P_LEVEL] = { 0, 0, 0, 0, 0, 0, 0, 0, "SPACE", "WEIGHT", "DEPTH", "TEMPO", "KEY", "SWING", "ROOM", "ECHO", "LID", "RING" };
-static const char *const F_NAMES[F_N - K_PROPS] = { "ATTACK", "HOLD", "FADE", "FLOOR", "RATE", "AMOUNT", "SHAPE", "TO", "LEVEL", "TURN", "LOOP", "TRIM", "NEAR", "LATE", "NAME", "STUCK", "HABIT", "ECHO", "ROOM" };
+static const char *const F_NAMES[F_N - K_PROPS] = { "ATTACK", "HOLD", "DECAY", "SUSTAIN", "RATE", "AMOUNT", "SHAPE", "TO", "LEVEL", "TURN", "LOOP", "TRIM", "NEAR", "LATE", "NAME", "STUCK", "HABIT", "ECHO", "ROOM" };
 static const char *const L_NAME[KL_N] = { "KICK", "LOW", "HATS", "VOICE", "METAL", "AIR" };
 
 int main(int argc, char **argv)
