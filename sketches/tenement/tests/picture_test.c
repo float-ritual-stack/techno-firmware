@@ -642,12 +642,41 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
             s = tn_field(&c.hand.s[i], f);
             tn_do(&c, O_FIELD, f, s);
             ok &= c.hand.s[i].env.floor == 100 && !c.hand.s[i].lfo.depth;
-            ok &= (tn_waits(&c.hand.s[i], f) != 0) == (f != F_ATTACK);   /* (ATTACK is heard at any SUSTAIN) */
+            ok &= (tn_waits(0, i, &c.hand.s[i], f) != 0) == (f != F_ATTACK);   /* (ATTACK is heard at any SUSTAIN) */
             tn_do(&c, O_FIELD, f, s == lo ? lo + 1 : lo);
             ok &= (f <= F_FADE ? c.hand.s[i].env.floor < 100 : c.hand.s[i].lfo.depth > 0) == old;
         }
     hd_set_to(&c, HS_OLD, 0);
     check(ok, "a dial of an envelope or an LFO that is off moves itself alone");
+    {   /* gray is what is not heard, not a number (2026-12-31: "why are soem values grayed out?", of a Swell that was heard) */
+        static float block[256];
+        int left[2] = { 0, 0 }, dry, wet, hiss, name = !strcmp(K_CUT[6].name, "SIMMER");
+        for (int k = 0; k < 2; k++) {    /* the same LENGTH, 100%: struck all the time, and once a bar */
+            sk_init(&c, 7, mem);
+            tn_do(&c, O_EVENT, EV_NOO, 0);
+            tn_do(&c, O_TAKE, 4, 1);
+            tn_do(&c, O_PICK, KL_LOW, 0);
+            tn_do(&c, O_ALONE, KL_LOW, 1);
+            for (i = 0; K_CUT[i].voice != KV_HUM; i++) { }
+            tn_do(&c, O_CUT, i, 0);
+            tn_do(&c, O_FIELD, KH_LENGTH, k ? 10 : 100);
+            for (i = 0; i < 60 * 250; i++) sk_render(&c, block, 128);
+            left[k] = tn_waits(&c, KL_LOW, &c.hand.s[KL_LOW], KH_SWELL) != 0;
+        }
+        tn_do(&c, O_DIAL, P_ECHO, 0);
+        for (i = 0; i < 400; i++) sk_render(&c, block, 128);
+        dry = tn_waits(&c, KL_LOW, &c.hand.s[KL_LOW], F_ECHO) != 0;
+        tn_do(&c, O_DIAL, P_ECHO, 60);
+        for (i = 0; i < 400; i++) sk_render(&c, block, 128);
+        wet = tn_waits(&c, KL_LOW, &c.hand.s[KL_LOW], F_ECHO) != 0;
+        for (i = 0; K_CUT[i].voice != KV_HISS; i++) { }
+        tn_do(&c, O_PICK, KL_DUST, 0);
+        tn_do(&c, O_CUT, i, 0);
+        tn_do(&c, O_DIAL, P_ROOM, 0);
+        hiss = tn_waits(&c, KL_DUST, &c.hand.s[KL_DUST], F_ROOM) != 0;
+        printf("  hum held %d, let go %d; scene echo 0 %d, 60 %d; a hiss with no room %d; SIMMER is SIMMER %d\n", left[0], left[1], dry, wet, hiss, name);
+        check(left[0] && !left[1] && dry && !wet && !hiss && name, "a dial is gray where it is silent, and not where it is heard");
+    }
     for (ok = 1, i = 0; i < K_CUTS; i++) {   /* "why can't i target top / tune / drop or hold?": every dial of every sound, and nothing else moves */
         int l = K_VOICE[K_CUT[i].voice].strike == K_VOICE[KV_KICK].strike ? KL_FLOOR : KL_VOICE, at, k, n_ = tn_tos(K_CUT[i].voice);
         for (at = 0; at < n_; at++) {

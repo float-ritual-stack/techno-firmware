@@ -2022,6 +2022,13 @@ void hd_heard(const sk_core *c, int l, tn_sound *own)   /* a sound with what loo
     leant(c, l, &s);
     if (hd_sound(c, l, &s, own) == &s) tn_copy(own, &s, sizeof *own);
 }
+/* lf1m, 2026-12-31, with a loop holding DEPTH at 85: "moves also stays grayed out". Where the hand left it says nothing about what is heard */
+const tn_wait *tn_waits_now(const sk_core *c, int l, int f)
+{
+    tn_sound heard;
+    hd_heard(c, l, &heard);
+    return f < K_PROPS && voice_of(&heard) != voice_of(tn_heard(c, l)) ? 0 : tn_waits(c, l, &heard, f);   /* (a loop has another voice there: these aren't its dials) */
+}
 float hd_off_by(const tn_sound *own, const tn_sound *heard, int f)   /* (more than the loops' own way there: one that turns a dial can wake another, as a hand does) */
 {
     int lo, hi;

@@ -54,6 +54,15 @@ r = await R(); check(moves(has(r, 6, 0)) > 5 && moves(has(r, 6, 1)) > 5, `a fing
 const first = has(r, 6, 0).line;
 await until((q) => loop(q, 10) > .1 && loop(q, 10) < .3); await hold("#keys button:nth-child(1)", 450); await wait(400);
 r = await R(); check(has(r, 7, 0)?.taps.length === 1, "a held key is a press in a row of its own");
+{ // a sound's dials: each handle where its number is (2026-12-30 to 31 the page read them from the wrong places), and what a gray one waits for, said before a hand is there
+  const dials = () => page.evaluate(() => [...document.querySelectorAll("#dials .dial")].map((d) => ({ n: d.querySelector("span").textContent, t: d.querySelector("b").textContent, at: parseFloat(d.style.getPropertyValue("--at")), v: +d.ariaValueNow, lo: +d.ariaValueMin, hi: +d.ariaValueMax, waits: d.classList.contains("waits") }))), all = [], whys = [];
+  await page.tap("#lanes button:nth-child(2)");
+  for (const k of [1, 2, 3]) { await page.tap(`#secs button:nth-child(${k})`); await wait(900); all.push(...await dials()); whys.push(await page.evaluate(() => document.getElementById("dials").dataset.why ?? "")); await shot(`1-dials-${k}`); }
+  const wrong = all.filter((d) => !(d.hi > d.lo && d.v >= d.lo && d.v <= d.hi) || /^\d+%$/.test(d.t) && (parseFloat(d.t) !== d.v || d.lo === 0 && d.hi === 100 && Math.abs(d.at - d.v) > 1));
+  check(all.length === 20 && !wrong.length, `every handle stands at its number (${wrong.map((d) => `${d.n} ${d.t} at ${d.at}`).join(", ") || all.slice(8, 13).map((d) => `${d.n} ${d.t} at ${d.at}`).join(", ")})`);
+  check(whys[1] === "Turn down Sustain to hear Hold and Decay" && whys[2] === "Turn up Depth to hear Rate, Shape and Moves", `gray dials say why ("${whys[1]}", "${whys[2]}")`);
+  await page.tap("#secs button:nth-child(1)");
+}
 await page.tap("#lanes button:nth-child(5)"); await wait(200); await drag("#dials .dial:nth-child(2)", [.5, .5], [.95, .5], 700); await wait(400);
 r = await R(); check(has(r, 3) && JSON.stringify(has(r, 6, 0).line) === JSON.stringify(first), "a sound's dial is another layer, and the first is as it was");
 await shot("2-recorded"); await page.tap("#rec"); await wait(100);

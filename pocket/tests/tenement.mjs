@@ -201,7 +201,7 @@ await page.tap("#secs button:nth-child(1)"); await wait(200);
     if ((await S())[2] !== was) await page.tap(`#lanes button:nth-child(${was + 1})`); await wait(200); await shot("3-attack");
   }
   await page.tap("#secs button:nth-child(2)"); await wait(150); const p = await at("#panel .dial:nth-child(2)", .3), z = await at("#panel .dial:nth-child(2)", .6); await touch("touchStart", [p]); for (let k = 1; k < 9; k++) { await touch("touchMove", [{ x: p.x + (z.x - p.x) * k / 8, y: p.y }]); await wait(16); } await wait(300);
-  const t = await page.evaluate(() => ({ tip: document.querySelector("#panel .dials").dataset.tip, box: document.getElementById("word").classList.contains("on") })); await shot("3-tip"); await touch("touchEnd", []); check(/full|needs less sustain/i.test(t.tip) && !t.box, `what a dial is for: a line over the dials, no box (${t.tip})`);
+  const t = await page.evaluate(() => ({ tip: document.querySelector("#panel .dials").dataset.tip, box: document.getElementById("word").classList.contains("on") })); await shot("3-tip"); await touch("touchEnd", []); check(/full|turn down sustain/i.test(t.tip) && !t.box, `what a dial is for: a line over the dials, no box (${t.tip})`);
   await page.tap("#secs button:nth-child(1)"); await wait(150);
 }
 { // an LFO on the kick's first dial: a thin outline on that dial, that goes to and fro while its handle stays
@@ -226,9 +226,10 @@ const goes = async (k, n = 85) => { const v = []; for (let i = 0; i < n; i++) { 
     await page.tap("#which"); await wait(500); await page.tap("#lundo"); await wait(300); await page.tap("#shut"); await wait(300);
   }
   // a dial that does nothing as things are is dim and says why; once it does something, it isn't
-  const low = async () => (await pose()).dials.map((d) => +d[2]).join(""), tip = () => page.evaluate(() => document.querySelector("#panel .dials").dataset.tip); const w = await low(); await drag("#panel .dial:nth-child(3)", [.3, .5], [.6, .5]); const t = await tip();
-  await page.evaluate(() => port.postMessage([["ph_do", 4, 11, 40]])); await wait(300); const o = await low(); await page.tap("#secs button:nth-child(3)"); await wait(200); await page.evaluate(() => port.postMessage([["ph_do", 7, 0, 0]])); await wait(300); const d = await low(); await drag("#panel .dial:nth-child(1)", [.3, .5], [.6, .5]); const t2 = await tip();
-  check(w === "0110" && o === "0000" && d === "1011" && /needs less sustain/i.test(t) && /needs more depth/i.test(t2), `dials that wait are dim and say for what (${w}, ${o}; ${d}: "${t}", "${t2}")`);
+  const low = async () => (await pose()).dials.map((d) => +d[2]).join(""), tip = () => page.evaluate(() => document.querySelector("#panel .dials").dataset.tip); const why_ = () => page.evaluate(() => { const g = document.querySelector("#panel .dials"); return g.dataset.why ?? ""; }); await wait(800); const w = await low(), x0 = await why_(); await drag("#panel .dial:nth-child(3)", [.3, .5], [.6, .5]); const t = await tip();
+  await page.evaluate(() => port.postMessage([["ph_do", 4, 11, 40]])); await wait(300); const o = await low(), y0 = await why_(); await page.tap("#secs button:nth-child(3)"); await wait(200); await page.evaluate(() => port.postMessage([["ph_do", 7, 0, 0]])); await wait(300); await wait(700); const d = await low(), x1 = await why_(); await shot("3-why"); await drag("#panel .dial:nth-child(1)", [.3, .5], [.6, .5]); const t2 = await tip();
+  check(w === "0110" && o === "0000" && d === "1011" && /^turn down sustain to hear hold and decay$/i.test(t) && /^turn up depth to hear rate, shape and moves$/i.test(t2), `dials that wait are dim and say for what (${w}, ${o}; ${d}: "${t}", "${t2}")`);
+  check(x0 === "Turn down Sustain to hear Hold and Decay" && y0 === "" && x1 === "Turn up Depth to hear Rate, Shape and Moves", `and it is said over them before a hand is there, and gone once they are heard ("${x0}", "${y0}", "${x1}")`);
   await page.evaluate(() => port.postMessage([["ph_do", 6, 0, 0], ["ph_do", 7, 0, 0]])); await wait(200);
   if ((await S())[2] !== was) await page.tap(`#lanes button:nth-child(${was + 1})`); await page.tap("#secs button:nth-child(1)"); await wait(200); await mode(3);
 }

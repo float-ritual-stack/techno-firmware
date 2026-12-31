@@ -111,6 +111,7 @@ int OUT(pg_here)(int f, float v) { return hd_here(&LC, f, v); }
 void OUT(pg_sign_off)(int i) { hd_sign_off(&LC, i); }
 int OUT(pg_scene)(void) { return LC.hand.name / TN_TAKES; }
 uint32_t OUT(pg_rev)(void) { return LC.hands.rev; }
+int OUT(pg_waits)(void) { int f, b = 0; for (f = 0; f < F_N; f++) b |= (tn_waits_now(&LC, LC.picked, f) != 0) << f; return b; }   /* the dials of the sound in hand that do nothing just now: bits */
 
 int OUT(pg_size)(int what)               /* 0 all the numbers, then how they are laid out */
 {

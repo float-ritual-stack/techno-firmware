@@ -1557,22 +1557,60 @@ static void land(sk_core *c, int name)   /* a take, now */
 /* a dial that needs another one to be heard. It says so (tn_waits) and leaves that one alone: a hand moves the dial it is on, and no other.
  * lf1m, 2026-12-31: "i touch attack, and put it back to 0 --- to me, the settings in both the screenshots are the same" */
 const tn_wait TN_WAIT[TN_WAITS] = {
-    { KV_GRAIN, KG_AT, KG_BODY, 0, 90, 130 },         /* where the body is: there is none */
-    { KV_PING, KP_RATIO, KP_METAL, 0, 40, 80 },       /* which bell: it is no bell */
-    { KV_RUMBLE, KU_WIDTH, KU_FROM, 1, 40, 10 },      /* the noise's width: there is no noise */
-    { KV_BASS, KB_SOFT, KB_LENGTH, 1, 100, 60 },      /* how a note comes and goes: it is still there when the next one comes */
-    { KV_HUM, KH_SWELL, KH_LENGTH, 1, 70, 50 }, { KV_HUM, KH_FADE, KH_LENGTH, 1, 70, 50 },
-    { KV_STRINGS, KS_SWELL, KS_LENGTH, 1, 70, 50 }, { KV_STRINGS, KS_FADE, KS_LENGTH, 1, 70, 50 },
-    { KV_WALL, KW_SOFT, KW_LENGTH, 1, 70, 50 }, { KV_WALL, KW_SOFT, KW_SPECKS, 1, 70, 40 },   /* (a hiss swells, a crack does not) */
-    { -1, F_HOLD, F_FLOOR, 1, 99, 0 }, { -1, F_FADE, F_FLOOR, 1, 99, 0 },   /* nothing to fall to */
-    { -1, F_RATE, F_DEPTH, 0, 1, 70 }, { -1, F_SHAPE, F_DEPTH, 0, 1, 70 }, { -1, F_TO, F_DEPTH, 0, 1, 70 },
+    /* `says`: from where on it is silent, measured on every sound of the 36 takes. (`at`: when the old way turned it on. That was a guess, and it had dials gray that were heard) */
+    { KV_GRAIN, KG_AT, KG_BODY, 0, 90, 130, 10 },     /* where the body is: there is none */
+    { KV_PING, KP_RATIO, KP_METAL, 0, 40, 80, 6 },   /* which bell: it is no bell */
+    { KV_RUMBLE, KU_WIDTH, KU_FROM, 1, 40, 10, 65 },  /* the noise's width: there is no noise */
+    { KV_KICK, KK_TONE, KK_CLICK, 0, -1, 0, 10 },     /* where the click is: there is none */
+    { KV_METAL, KT_WITH, KT_HAND, 0, -1, 0, 62 },     /* what it is hit with: too deep a duct to ring any other way (only THING 1), so only the hand itself tells */
+    /* how a note comes and goes: it is still there when the next one comes */
+    { KV_BASS, KB_SOFT, KB_LENGTH, 1, 100, 60, TN_TOUCH },
+    { KV_HUM, KH_SWELL, KH_LENGTH, 1, 70, 50, TN_TOUCH }, { KV_HUM, KH_FADE, KH_LENGTH, 1, 70, 50, TN_TOUCH },
+    { KV_STRINGS, KS_SWELL, KS_LENGTH, 1, 70, 50, TN_TOUCH }, { KV_STRINGS, KS_FADE, KS_LENGTH, 1, 70, 50, TN_TOUCH },
+    { KV_WALL, KW_SOFT, KW_LENGTH, 1, 70, 50, TN_TOUCH }, { KV_WALL, KW_SOFT, KW_SPECKS, 1, 70, 40, 100 },   /* (specks: it is heard all the way) */
+    { -1, F_HOLD, F_FLOOR, 1, 99, 0, 99 }, { -1, F_FADE, F_FLOOR, 1, 99, 0, 99 },   /* nothing to fall to */
+    { -1, F_RATE, F_DEPTH, 0, 1, 70, 1 }, { -1, F_SHAPE, F_DEPTH, 0, 1, 70, 1 }, { -1, F_TO, F_DEPTH, 0, 1, 70, 1 },
+    { -1, F_ECHO, TN_PLACE + P_ECHO, 0, -1, 0, 1 }, { -1, F_ROOM, TN_PLACE + P_ROOM, 0, -1, 0, 1 },   /* its share of what the scene has next to none of */
 };
-const tn_wait *tn_waits(const tn_sound *s, int f)
+/* the note of a voice that is held open, is it over? (Any other: always) */
+static int let_go(const k_lane *n)
+{
+    switch (n->cut < 0 || n->next != n->cut ? -1 : (int)K_CUT[n->cut].voice) {
+    case KV_BASS: return n->s.b.left <= 0.0f;
+    case KV_HUM: return n->s.k.left <= 0.0f;
+    case KV_WALL: return n->s.l.left <= 0.0f;
+    case KV_STRINGS: return n->s.m.left <= 0.0f;
+    default: return 1;
+    }
+}
+#define TN_SIMMER 6                      /* in K_CUT (picture_test sees that it is) */
+/* the low ones send little and lie over what comes back, and SIMMER is all skin: more is needed before there is a thing to hear. So many times what it says */
+static float hides(const tn_sound *s, const tn_wait *w)
+{
+    const int v = voice_of(s), away = w->on >= TN_PLACE;
+    if (v == KV_KICK && s->cut == TN_SIMMER) return away ? 45.0f : 7.0f;
+    return !away || v != KV_RUMBLE ? 1.0f : w->f == F_ECHO ? 36.0f : 6.0f;
+}
+/* as a sound is written, or with c as it is heard there: s is what is heard */
+const tn_wait *tn_waits(const sk_core *c, int l, const tn_sound *s, int f)
 {
     int i;
     for (i = 0; i < TN_WAITS; i++) {
         const tn_wait *w = &TN_WAIT[i];
-        if (f == w->f && (w->voice < 0 || w->voice == voice_of(s)) && (w->less ? tn_field(s, w->on) > w->at : tn_field(s, w->on) < w->at)) return w;
+        float is;
+        if (f != w->f || (w->voice >= 0 && w->voice != voice_of(s)) || (w->voice == KV_METAL && s->v[KT_THING] != 1)) continue;
+        if (w->on >= TN_PLACE) {
+            if (!c || tn_station(c) || (f == F_ROOM && voice_of(s) == KV_HISS)) continue;   /* (a hall is another room, and a hiss brings its own) */
+            is = c->walls[w->on == TN_PLACE + P_ECHO];
+        } else if (w->says == TN_TOUCH) {
+            if (c && (int32_t)(c->b.step - c->let[l]) >= 64) return w;   /* four bars without a gap */
+            continue;
+        } else {
+            is = (float)tn_field(s, w->on);
+            if (c && !w->less && w->voice >= 0 && c->b.lane[l].v[w->on] > 3.5f * (float)w->says * hides(s, w)) continue;   /* (its dial is down, but something else is pushing it) */
+        }
+        if (w->voice >= 0 && s->lfo.depth && tn_role(w->voice, s->lfo.to) == w->on) continue;   /* its LFO goes there and back */
+        if (w->less ? is > (float)w->says : is < (float)w->says * hides(s, w)) return w;
     }
     return 0;
 }
@@ -2181,6 +2219,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     far = p_clamp(aim[A_FAR], -1.1f, 1.1f);
     push = aim[A_PUSH] > 0.0f ? aim[A_PUSH] * (0.4f + 0.6f * p_clamp(0.9f * aim[A_PUSH], 0.0f, 1.0f)) : aim[A_PUSH];   /* (METAL's: most of it comes late, or HEAT alone turns it to brass) */
     heavy = p_clamp(aim[A_HEAVY] + (sink > 0.0f ? 0.5f * sink : 0.0f), -1.2f, 1.5f);   /* (what goes under gets heavier, not only duller) */
+    for (l = 0; l < KL_N; l++) if (let_go(&b->lane[l])) c->let[l] = b->step;
     if (c->lfo_step != b->step) {
         c->lfo_step = b->step;
         for (l = 0; l < KL_N; l++) {
@@ -2401,6 +2440,8 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         shares(c, l, s, &more, &less);
         n->to_echo = fresh ? more : n->to_echo + 0.12f * (more - n->to_echo);
         n->to_room = fresh ? less : n->to_room + 0.12f * (less - n->to_room);
+        less = 1.0f + 0.01f * (float)s->room;   /* (ROOM did nothing on a hiss: it brings its own) */
+        n->walls = fresh ? less * less : n->walls + 0.12f * (less * less - n->walls);
         lev *= gives(c, l, s->cut);
         if (l == KL_DUST && minds != 0.0f)
             n->send *= p_exp2(-1.2f * minds);
