@@ -6,6 +6,8 @@
  * four small sounds sent the same share into one echo and one room, which filled what was left between them. So:
  *   sends        a job has its own share of the echo and of the room: a tick next to none, a stab the echo, a bed nearly dry (it fills the bar as it is)
  *   making way   what lies under the rest dips for a moment when something is struck in the same part of the spectrum
+ *                (the echo, the room and the tiles do so too when a voice or a pipe is struck: `parts`. lf1m, 2026-12-30: "like everything is routed
+ *                into a wet room and standing around soggy")
  *   taking turns in GENERATIVE, two that would start on the same 16th in the same part of the spectrum: one lets it go by. Never twice in a row, so no
  *                pattern is gone; never METAL, nor the one in front. In the other modes a pattern plays as a hand wrote it
  *   choosing     GENERATIVE listens before it brings something in: of a few it could bring, the one that covers least of what plays, on 16ths that are free
@@ -174,6 +176,19 @@ static float gives(const sk_core *c, int l, int cut)   /* how loud what lies und
         most = w > most ? w : most;
     }
     return 1.0f - p_clamp(0.55f * jobs(c), 0.0f, 0.85f) * c->throng * most;
+}
+static float parts(const sk_core *c)     /* how loud the echo, the room and the tiles are, just now: they step back where a voice or a pipe is struck, as far as they stand in its way */
+{
+    float most = 0.0f, w, hit;
+    int m;
+    if (!c->p[P_JOBS] || c->alone || tn_station(c))
+        return 1.0f;
+    for (m = KL_VOICE; m <= KL_METAL; m++) {
+        hit = 0.25f * c->b.lane[m].lit;  /* (its peak: k_play.h's SEE) */
+        w = c->gave[m] * p_clamp(4.0f * c->b.space.wet / (hit + 0.02f), 0.0f, 1.0f);
+        most = w > most ? w : most;
+    }
+    return 1.0f - p_clamp(0.7f * jobs(c), 0.0f, 0.85f) * most;
 }
 static void shares(const sk_core *c, int l, const tn_sound *s, float *echo, float *room)   /* of the echo and of the room, times what it sends anyway */
 {

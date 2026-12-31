@@ -1807,13 +1807,16 @@ static float no_louder(sk_core *c, int l, const k_cut *k, const k_cut *kin, floa
 
 /* hit WITH something harder, a pipe's blow (3 ms of noise) opens and gets louder at once, and the two multiply: with BURY at DUG UP, a loop on it, LOCKER
  * spat clicks over the whole mix, eight times over what it is written to (lf1m, 2026-12-30: "glitch overload crunchy not just oh this sound is crunchy").
- * How much of the blow to hold back so that its top is what the take itself has there, its own sway and LFO and lean in it. As written: nothing, to the bit */
-static float spat(const sk_core *c, int l, const tn_sound *home, float w, float oct, float hand, int rises)
+ * Its top stays what the take itself has there (its own sway and LFO and lean in it): it opens no further and is struck no harder.
+ * Under that it is all there: held back as a whole, the pipe lost its body and the room was left standing ("washed out", "soggy", the same evening).
+ * A softer pipe than LOCKER may open some 4 dB more, up to where LOCKER is as written, or digging BOILER's up did next to nothing.
+ * As written: nothing, to the bit */
+static void spat(const sk_core *c, int l, const tn_sound *home, float w, float oct, float hand, int rises, kv_metal *t)
 {
     const k_cut *k = &K_CUT[home->cut], *kin = c->d[l].kin >= 0 ? &K_CUT[c->d[l].kin] : k;
     const k_prop *q = tn_prop_of(KV_METAL, KT_WITH);
     const float as = (float)k->v[KT_WITH], now = by_oct(q, c->shown[l][KT_WITH], oct);
-    float made = as, was, less;
+    float made = as, was, less, more;
     int r;
     for (r = 0; r < TN_BENDS; r++)       /* (a bend of the kit's is written too) */
         if (TN_BEND[r].o.cut == home->cut && TN_BEND[r].o.v[KT_WITH] == home->v[KT_WITH])
@@ -1821,9 +1824,11 @@ static float spat(const sk_core *c, int l, const tn_sound *home, float w, float 
     was = by_oct(q, w > 0.0f ? between(q, made, (float)kin->v[KT_WITH], w) : made, oct + 1.5f * further(c, A_SINK) + 0.4f * further(c, A_FAR));
     was = was > as ? was : as;
     if (now <= 1.001f * was)             /* (what further() cannot tell from nothing) */
-        return 0.0f;
+        { t->hush = t->dull = 0.0f; return; }
     less = rises ? hand - 90.0f * as * (1.0f / was - 1.0f / now) : hand;
-    return 1.0f - kv_metal_thud(was) * less * kv_metal_over(less) / (kv_metal_thud(now) * hand * kv_metal_over(hand) + 1e-9f);
+    t->hush = 1.0f - less * kv_metal_over(less) / (hand * kv_metal_over(hand) + 1e-9f);
+    more = p_clamp(4.6f / (0.008f * less * kv_metal_over(less) * kv_metal_thud(was) + 1e-9f), 1.0f, 1.6f) * kv_metal_thud(was) / kv_metal_thud(now);
+    t->dull = more < 1.0f ? 1.0f - more : 0.0f;
 }
 
 static void hear(sk_core *c)             /* every TN_CTL samples: the layers, one on the other, into the band */
@@ -1871,6 +1876,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
     minds = react == RE_YIELDS ? 0.01f * much * (2.0f * c->talk - 1.0f) : 0.0f;   /* over 0: the dust holds back; under: it has the place to itself */
     busy = busy_one(c);
     jobs_look(c);
+    b->space.part_to = parts(c);
     for (l = 0; l < KL_N; l++) {
         tn_drift *d = &c->d[l];
         tn_sound own, at;
@@ -1992,7 +1998,7 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         if (k->voice == KV_METAL && to != TO_TONE && to != TO_N + KT_WITH && n->v[KT_WITH] > (float)k->v[KT_WITH])   /* harder than it was made: all of it rings already, so it is the blow that is heard */
             n->v[KT_HAND] += (by_hits == KT_HAND ? 1.0f : 0.12f) * 90.0f * (1.0f - (float)k->v[KT_WITH] / n->v[KT_WITH]);
         if (k->voice == KV_METAL && n->next == n->cut)
-            ((kv_metal *)(void *)&n->s)->hush = spat(c, l, home, w, oct[TO_TONE], n->v[KT_HAND], to != TO_TONE && to != TO_N + KT_WITH);
+            spat(c, l, home, w, oct[TO_TONE], n->v[KT_HAND], to != TO_TONE && to != TO_N + KT_WITH, (kv_metal *)(void *)&n->s);
         /* its pattern */
         less = fewer(crowd, l, busy);
         less = 1.0f - (1.0f - less) * (1.0f - 0.01f * (float)s->trim) * (1.0f - (l ? 0.72f : 0.5f) * (h[6] > 0.5f ? 1.0f : 0.0f));

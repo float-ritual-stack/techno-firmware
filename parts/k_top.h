@@ -172,7 +172,7 @@ typedef struct {
     uint32_t i, nz;
     float thud, tl, tr, tc, ty, ry, env;
     float held;                          /* how much of the rattle is held back, 0..0.8: a toy's to say, 0 in the kit */
-    float hush;                          /* and how much of the blow, 0..1: the same */
+    float hush, dull;                    /* and how much of the blow, 0..1, and of how far it opens, 0..1: the same */
 } kv_metal;
 
 static const struct { const char *name; float hz, s; uint8_t kind; } KT_THE[KT_THINGS] = {
@@ -223,7 +223,7 @@ static void kv_metal_strike(void *s, const float *v, const k_env *e, const k_hit
     t->thud += h->vel * 0.008f * v[KT_HAND] * kv_metal_over(v[KT_HAND]) * (1.0f - t->hush);   /* the hand itself */
     t->tl = q->l;
     t->tr = q->r;
-    t->tc = kv_metal_thud(with);
+    t->tc = kv_metal_thud(with) * (1.0f - t->dull);
 }
 
 static int kv_metal_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
