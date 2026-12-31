@@ -12,7 +12,11 @@ const clamp = (v, l = 0, h = 1) => min(h, max(l, v)), mix = (a, b, t) => a + t *
 const hash = (a, b = 0) => { let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 7, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 let g;
 const path = (p, close) => { g.moveTo(p[0], p[1]); for (let k = 2; k < p.length; k += 2) g.lineTo(p[k], p[k + 1]); if (close) g.closePath(); };
-const stroke = (a, w, dashed) => { g.globalAlpha = dim * clamp(a); g.lineWidth = w * k_.thick; if (dashed) k_.dash(g, u_); g.stroke(); if (dashed) k_.solid(g); };
+const stroke = (a, w, dashed) => {                           // never under a pixel, and as wide as the page is big; a dashed one has its whole line faintly under it, so the form stays
+  g.globalAlpha = dim * clamp(a); g.lineWidth = max(1.1, w * k_.thick) * max(1, u_) / k_.size;
+  if (dashed && k_.depth >= .02) { g.globalAlpha *= .4; g.stroke(); g.globalAlpha = dim * clamp(a); k_.dash(g, u_); }
+  g.stroke(); if (dashed) k_.solid(g);
+};
 const fill = (a) => { g.globalAlpha = dim * clamp(a); g.fill(); };
 let dim = 1, k_, u_ = 1, other;                              // this one's look, a pixel of the design, its second color
 const PLAIN = { thick: 1, size: 1, strong: 1, round: 0, depth: 0, dye: (c) => c, dash() {}, solid() {}, wave: () => 1, after: () => null };
@@ -29,7 +33,7 @@ function eclipse(f) {
   }
   g.save(); g.rotate(spin); g.beginPath(); g.arc(0, 0, r, 0, TAU); stroke(.75 + .3 * f.lit, 1.6 + 1.5 * f.lit, true); g.restore();
   g.fillStyle = g.strokeStyle = other;
-  g.beginPath(); g.arc(0, 0, r * (.08 + .3 * c + (.82 - .3 * c) * hit), 0, TAU); fill(.25 + .75 * f.lit);
+  g.beginPath(); g.arc(0, 0, r * (.16 + .3 * c + (.74 - .3 * c) * hit), 0, TAU); fill(.5 + .5 * f.lit);
   g.rotate(-spin); g.beginPath(); g.arc(0, 0, R, 0, TAU); g.setLineDash([1, R * TAU / (24 + floor(48 * e)) - 1]); g.globalAlpha = dim * .6; g.lineWidth = mix(2, 6, d); g.stroke(); g.setLineDash([]); g.rotate(spin); g.fillStyle = g.strokeStyle = own;
 }
 
@@ -68,7 +72,7 @@ function cloth(f) {
     }
   }
   g.beginPath(); full.forEach((t) => path(small(t, t.w ?? 1, style === 2 ? .62 : 1), true)); if (style === 1) { g.save(); g.clip(); g.beginPath(); const gap = mix(6.5, 3.8, tone) * u_, run = f.now * .004 % gap; for (let q = -f.rx - 2 * f.ry; q < f.rx; q += gap) { g.moveTo(q + run, f.ry); g.lineTo(q + run + 2 * f.ry, -f.ry); } stroke(.8 + .2 * f.lit, 1.7); g.restore(); } else fill(mix(.4, .62, tone) + .3 * f.lit);
-  g.beginPath(); out.forEach((t) => path(small(t, t.w ?? 1, 1), true)); stroke(.7 + .3 * f.lit, 1.2);
+  g.beginPath(); out.forEach((t) => path(small(t, t.w ?? 1, 1), true)); stroke(.85 + .15 * f.lit, 1.3);
   const was = g.fillStyle; g.fillStyle = "#f4efe4"; g.beginPath(); lit.forEach((t) => path(t, true)); fill(.35 + .65 * hot); g.fillStyle = was;
 }
 
@@ -98,16 +102,16 @@ function cage(f) {
     g.beginPath(); belt.forEach((p, k) => g[k ? "lineTo" : "moveTo"](...p)); g.closePath(); belt.forEach((p) => { g.moveTo(...up); g.lineTo(...p); g.lineTo(...under); });
   };
   for (let k = 3; k > 0; k--) if (echo < 1) { const s = 1 + echo * k * mix(.06, .22, push); g.save(); g.translate(R * .05 * k * echo, R * .04 * k * echo); g.scale(s, s); solid(sides, .92, top * .94, spin); stroke((1 - echo) * .5 / k, 1); g.restore(); }
-  solid(sides, .92, top * .94, spin); stroke(.75 + .35 * f.lit, 1.4 + f.lit, true);
+  solid(sides, .92, top * .94, spin); stroke(.9 + .1 * f.lit, 1.7 + f.lit, true);
   const own = g.strokeStyle; g.strokeStyle = g.fillStyle = other;
   g.beginPath(); for (let k = 1; k <= min(3, floor(4 * d)); k++) for (const way of [-1, 1]) { const y = way * k * .2 * top; ringOf(sides, .92 * (1 - k * .2), .12 + y, spin).forEach((p, i) => g[i ? "lineTo" : "moveTo"](...p)); g.closePath(); }   // the hands: more belts, up and down it
-  stroke(.5 + .3 * f.lit, 1);
+  stroke(.7 + .3 * f.lit, 1.2);
   const m = f.big ? 9 : 6; g.beginPath();                    // the hill inside, in slices
   for (let k = 0; k < m; k++) {
     const z = k / (m - 1), r = mix(.6, .06, z) * (1 + .15 * f.lit), y = mix(.34, -.42 * mix(.4, 1, push), z);
     for (let i = 0; i <= 28; i++) { const t = i / 28 * TAU, q = r * (1 + .4 * c * sin(sides * t + z * 6 * d + spin * 4) + .12 * e * sin(7 * t)), x = R * q * cos(t) * wide, w = R * (y + q * sin(t) * tilt * .5); g[i ? "lineTo" : "moveTo"](x, w); }
   }
-  stroke(.45 + .55 * f.lit, 1.1, true);
+  stroke(.65 + .35 * f.lit, 1.2, true);
   g.beginPath(); for (const p of ringOf(sides, .92, .12, spin)) { g.moveTo(p[0] + 3, p[1]); g.arc(p[0], p[1], 3, 0, TAU); } fill(.7 + .3 * f.lit); g.strokeStyle = g.fillStyle = own;
 }
 
@@ -116,11 +120,11 @@ function wind(f) {
   const three = [[], [], []], at = min(3, floor(4 * b));       // squares, diamonds, dots, bars
   const kind = (x, y, s) => { const h = s / 2; if (at === 0) g.rect(x, y, s, s); else if (at === 1) { g.moveTo(x + h, y - .15 * s); g.lineTo(x + 1.15 * s, y + h); g.lineTo(x + h, y + 1.15 * s); g.lineTo(x - .15 * s, y + h); g.closePath(); } else if (at === 2) { g.moveTo(x + s, y + h); g.arc(x + h, y + h, h, 0, TAU); } else g.rect(x - .3 * s, y + .3 * s, 1.6 * s, .4 * s); };
   for (let j = -down; j <= down; j++) for (let i = -across; i <= across; i++) {
-    const w = sin(i * kx + t * 2 + bent * sin(j * ky + t)) * .5 + .5, h = sin(j * ky * 1.7 - t * 1.3 + i * .13 * (1 + 4 * c)) * .5 + .5, front = abs((i + across) / (2 * across) - far), v = mix(w, w * h, mix(.3, 1, d)) * mix(.45, 1, push) + .7 * hit * Math.exp(-front * front * 30) + .25 * f.lit - .2 * e * hash(i + 99, j + 99);
-    const s = step * .86 * clamp(v * k_.wave((i + across) / (2 * across), (j + down) / (2 * down)), .1, 1) * mix(.8, 1.1, k_.push ?? .67); three[v < .35 ? 0 : v < .7 ? 1 : 2].push(i * step - s / 2, j * step - s / 2, s);
+    const w = sin(i * kx + t * 2 + bent * sin(j * ky + t)) * .5 + .5, h = sin(j * ky * 1.7 - t * 1.3 + i * .13 * (1 + 4 * c)) * .5 + .5, front = abs((i + across) / (2 * across) - far), v = mix(w, w * h, mix(.3, 1, d)) * mix(.75, 1, push) + .7 * hit * Math.exp(-front * front * 30) + .25 * f.lit - .2 * e * hash(i + 99, j + 99);
+    const s = step * .86 * clamp(v * k_.wave((i + across) / (2 * across), (j + down) / (2 * down)), .36, 1) * mix(.9, 1.1, k_.push ?? .67); three[v < .35 ? 0 : v < .7 ? 1 : 2].push(i * step - s / 2, j * step - s / 2, s);
   }
   g.transform(1, 0, .5 * (e - .4), 1, 0, 0);
-  three.forEach((l, q) => { g.beginPath(); for (let k = 0; k < l.length; k += 3) kind(l[k], l[k + 1], l[k + 2]); fill([.6, .8, 1][q] + .2 * f.lit); });
+  three.forEach((l, q) => { g.beginPath(); for (let k = 0; k < l.length; k += 3) kind(l[k], l[k + 1], l[k + 2]); fill([.75, .9, 1][q] + .2 * f.lit); });
 }
 
 const DRAW = [eclipse, throat, cloth, seeds, cage, wind];
