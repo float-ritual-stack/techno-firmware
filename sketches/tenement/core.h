@@ -376,6 +376,7 @@ int hd_catch(sk_core *c, int bars);      /* the last bars as they were heard, wh
 void hd_let_go(sk_core *c);              /* a caught loop waits, and what moves by itself goes on */
 int hd_caught(const sk_core *c, int l);  /* is that loop a catch */
 void hd_heard(const sk_core *c, int lane, tn_sound *own);   /* a sound with what loops and hands do to it */
+float hd_off_by(const tn_sound *own, const tn_sound *heard, int f);   /* how far one of its dials is heard from where it stands, of its whole way */
 hd_set *hd_kept(sk_core *c);
 int hd_back(sk_core *c, int all);
 int hd_sounds(const sk_core *c, int l);
