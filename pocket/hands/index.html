@@ -13,7 +13,7 @@
 @font-face { font-family: Grotesk; font-weight: 700; src: url(fonts/Grotesk.woff) format("woff"); font-display: swap; }
 @font-face { font-family: Draft; font-weight: 400; src: url(fonts/Draft.woff) format("woff"); font-display: swap; }
 /* TENEMENT's page's units and colours: 400 of --u wide. --ac: the scene's; --rec: what is being written; --else: what something else moves */
-:root { --u: min(100vw / 400, 100dvh / 664); --ground: #08070c; --pale: #f4efe4; --sand: #a29ba6; --rim: #3b3644; --up: #121018; --ac: #c4d670; --else: #ffa860; --rec: #ff5a4d; color-scheme: dark; }
+:root { --u: min(100vw / 400, 100dvh / 664); --ground: #08070c; --pale: #f4efe4; --sand: #a29ba6; --rim: #3b3644; --up: #121018; --ac: #c4d670; --else: #ffa860; --way: #4fc3ff; --rec: #ff5a4d; color-scheme: dark; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--ground); }
 body { position: fixed; inset: 0; color: var(--pale); font: calc(11 * var(--u))/1.3 Draft, ui-monospace, monospace; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
@@ -45,9 +45,11 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #flip { display: grid; grid-template-columns: calc(52 * var(--u)) 1fr calc(52 * var(--u)); align-items: center; flex: none; text-align: center; } #flip button { height: calc(38 * var(--u)); font-size: calc(24 * var(--u)); color: var(--ac); } #flip b { font-size: calc(17 * var(--u)); overflow: hidden; white-space: nowrap; }
 #dials { flex: 1; min-height: 0; display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: minmax(0, calc(54 * var(--u))); grid-template-rows: calc(16 * var(--u)); column-gap: calc(18 * var(--u)); padding: 0 calc(16 * var(--u)); align-content: start; }
 /* what the gray ones wait for (loops.js, why) */
-#dials::before { content: attr(data-why); grid-column: 1 / -1; font-size: calc(10.5 * var(--u)); line-height: calc(15 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--sand); }
+#dials::before { content: attr(data-why); grid-column: 1 / -1; font-size: calc(10.5 * var(--u)); line-height: calc(15 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; color: var(--way); }
 .dial { position: relative; min-width: 0; min-height: calc(36 * var(--u)); display: flex; justify-content: space-between; gap: 4px; touch-action: none; cursor: ew-resize; padding-top: calc(6 * var(--u)); white-space: nowrap; }
 .dial span { color: var(--sand); } .dial b { font-weight: 400; overflow: hidden; } .dial.waits:not(:active) > span, .dial.waits:not(:active) > b { opacity: .5; } .dial.has span { color: var(--else); }
+.dial.waits::after { background: var(--ground); box-shadow: inset 0 0 0 calc(1.2 * var(--u)) var(--way); } .dial.waits::before { opacity: .45; }
+.dial.blocks span { color: var(--way); } .dial.blocks::after { background: var(--way); } .dial.blocks::before { background: linear-gradient(90deg, var(--way) calc(var(--at) * 1%), var(--rim) 0); }
 .dial::before { content: ""; position: absolute; left: 0; right: 0; bottom: calc(10 * var(--u)); height: calc(2 * var(--u)); background: linear-gradient(90deg, var(--ac) calc(var(--at) * 1%), var(--rim) 0); }
 .dial::after { content: ""; position: absolute; left: calc(var(--at) * 1%); bottom: calc(6 * var(--u)); width: calc(6 * var(--u)); height: calc(10 * var(--u)); margin-left: calc(-3 * var(--u)); background: var(--pale); }
 .dial i { display: none; position: absolute; left: calc(var(--now) * 1%); bottom: calc(4 * var(--u)); width: calc(9 * var(--u)); height: calc(14 * var(--u)); margin-left: calc(-4.5 * var(--u)); border: calc(1.6 * var(--u)) solid var(--else); pointer-events: none; } .dial.moved i { display: block; }
@@ -145,7 +147,7 @@ function dial(read, h) {
     if (!d.isConnected) { sliders.delete(d); return; }
     const r = read(), x = place(r.v, r.lo, r.hi);
     d.style.setProperty("--at", (100 * clamp(hold ?? x)).toFixed(1)); d.style.setProperty("--now", (100 * clamp(x + (r.off ?? 0))).toFixed(1));
-    d.classList.toggle("moved", hold === null && Math.abs(r.off ?? 0) > .004); d.classList.toggle("has", !!r.has); d.classList.toggle("waits", !!r.waits);
+    d.classList.toggle("moved", hold === null && Math.abs(r.off ?? 0) > .004); d.classList.toggle("has", !!r.has);
     put(n, r.name); put(t, hold !== null && r.say ? r.say(value(hold, r.lo, r.hi)) : r.text); d.ariaLabel = r.name; d.ariaValueText = r.text; d.ariaValueNow = r.v; d.ariaValueMin = r.lo; d.ariaValueMax = r.hi;
   };
   hand(d, {
@@ -160,7 +162,7 @@ function dial(read, h) {
 
 /* a dial the engine has: a finger on it is a hand */
 const played = (l, f) => ({ down: (q) => { if (L_.found(l, f)) return false; send(["mark"], ["pg_touch", 10 + q.n, l, f]); }, move: (q, v) => call("pg_move", 10 + q.n, v), up: (q) => call("pg_off", 10 + q.n) });
-const field = (f) => dial(() => { const k = FIELD + DIAL * f, l = st[S.PICKED]; return { v: st[k], lo: st[k + 1], hi: st[k + 2], off: st[k + 4], name: soft(fields[f]?.[0]), text: soft(fields[f]?.[1]), waits: !!fields[f]?.[2], has: L_.has(l, f) }; }, played(lane, f));
+const field = (f) => dial(() => { const k = FIELD + DIAL * f, l = st[S.PICKED]; return { v: st[k], lo: st[k + 1], hi: st[k + 2], off: st[k + 4], name: soft(fields[f]?.[0]), text: soft(fields[f]?.[1]), has: L_.has(l, f) }; }, played(lane, f));
 
 /* ---- what never changes */
 const PADS = [[0, 1], [2, 3]], SECS = ["Voice", "Envelope", "LFO"], IN = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16, 17, 18, 19], [12, 13, 14, 15]];
@@ -232,7 +234,7 @@ function write() {
   L_.write();
   for (const d of [...sliders]) d.sync();
   if (!$("play").hidden) {
-    if (lane !== ROOM) why($("dials"), IN[section].map((f) => [fields[f]?.[0], fields[f]?.[2]]), soft);
+    if (lane !== ROOM) why($("dials"), IN[section].map((f, k) => [$("dials").children[k], fields[f]?.[0] ?? "", fields[f]?.[2]]), soft, `${lane} ${section}`);
     lanes.forEach((b) => { pressed(b, b.lane === lane); b.classList.toggle("has", L_.has(b.lane)); });
     put($("flip").children[1], soft(names[section]));
     pads.forEach((p) => { put(p.sx, `${soft(bigs[p.dx]?.[0])} ${Math.round(st[S.LIVE + p.dx])}`); put(p.sy, `${soft(bigs[p.dy]?.[0])} ${Math.round(st[S.LIVE + p.dy])}`); });

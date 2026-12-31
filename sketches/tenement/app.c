@@ -518,9 +518,9 @@ static const char *says(int id) { return id <= P_BIG4 ? big(id)->say : id == P_R
 static const char *needs(int id)         /* a dial of the sound in hand that does nothing as things are: which other one it needs, or 0 */
 {
     static char t[32];
-    const tn_wait *w = id >= D_FIELD && id < D_FIELD + F_N ? tn_waits(mine(), id - D_FIELD) : 0;
+    const tn_wait *w = id >= D_FIELD && id < D_FIELD + F_N ? tn_waits_now(&core, core.picked, id - D_FIELD) : 0;
     if (!w) return 0;
-    put_s(put_s(t, w->less ? "NEEDS LESS " : "NEEDS MORE "), label(D_FIELD + w->on));
+    put_s(put_s(t, w->less ? "NEEDS LESS " : "NEEDS MORE "), w->on >= TN_PLACE ? w->on == TN_PLACE + P_ECHO ? "SCENE ECHO" : "SCENE ROOM" : label(D_FIELD + w->on));
     return t;
 }
 
