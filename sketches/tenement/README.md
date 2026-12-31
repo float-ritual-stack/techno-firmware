@@ -78,6 +78,11 @@ DOOR. SMEAR's hats got louder with LENGTH (4 dB a doubling), GRAINS to the left 
 loop makes of them comes to no more than a dB or two over the loudest that cut is written here (LONG DROP's length: 7). Everything written, presets and takes, is
 untouched, to the bit; so is what the big dials and the LFO do.
 
+**A pipe struck harder, not a spit** (`spat` in `core.c`). "glitch overload crunchy not just oh this sound is crunchy" (lf1m, 2026-12-30). Replayed: LONG
+DROP, a loop on BURY, and LOCKER clicked eight times in twelve seconds, 40 dB over what was round it above 4 kHz. METAL's WITH opens the filter its blow goes
+through and raised the blow too, and past 100 the kit's HAND law multiplies: with BURY at DUG UP, or the dial that lifts the lid in most other scenes, the
+blow's top came to 2 to 14 times what the preset has. Now it stays what the preset has there; the pipe still opens. As written it is the same, to the bit.
+
 **Every knob is heard, with all the rest playing.** (2026-12-29, after lf1m: "been a few times have been trying to adjust a sound but nothing seems to
 be changing until i solo it".) Each knob was turned in fifths of its way with all six sounds on, and what moved was listened for during the turn and
 twelve bars after. Dials have no flat ends (`ENDS`, `FAR` in `core.c`); an envelope longer than its sound lengthens the sound (`wake`); THIN fades a hit
@@ -127,6 +132,7 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | `tests/picture_test.c` | every state with every event; the diary; undo to the byte; every preset of every voice sounds; loops; what an LFO does to each hit |
 | `board.h` | what each row of DEPARTURES' board says: one place for the FM-1's screen and the phone's |
 | `tests/take_test.c` | the take is a hand's: modes, loops, mutes and leans leave it as it was, and it plays as written |
+| `tests/harsh.c` | METAL does not turn harsh by itself: its presets under HEAT, and its blow in every take under the dial that digs it up |
 | `tests/knobs.c` | every knob of a scene, turned with everything in it playing: is it heard, and does it stay when the hand has gone |
 | `tests/basic.txt` | the host simulator's script, with the screens |
 
