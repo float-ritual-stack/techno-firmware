@@ -39,14 +39,14 @@ class Pocket extends AudioWorkletProcessor {
         if (f === "keep") this.keep = true;
         else if (this.loops(f, a)) { /* (the looper's) */ }
         else if (f === "over") { ex.ph_do(a[2], 0, 1); this.turn = { in: 45, store: a[0], keep: a[1], fresh: a[3], wait: a[4], sets: a[5], guest: a[6], trim: a[7] }; }
-        else { ex[f](...a); if (f === "ph_mine") this.words = ""; }   // (it has a name now, though none of its values moved)
+        else ex[f](...a);
       }
     };
   }
   trim(t) { for (let l = 0; l < 6; l++) this.ex.ph_do(29, l, Math.round(+t?.[l]) || 0); }   // how loud each of the six places is, whatever sound is in it: the page keeps it
   asBefore() { if (this.old) this.ex.pg_set(OLD, 1); }       // a session from before 2026-12-31 (it says no ways): a dial turned others on then, and it is played as it was
   trims() { const s = new Float32Array(this.ex.memory.buffer, this.ex.ph_state(), this.ex.ph_state_n()); return [0, 1, 2, 3, 4, 5].map((l) => s[this.ABOUT + this.EACH * l + 57]); }
-  anew() { this.words = ""; this.board = ""; this.rev = -1; }
+  anew() { this.words = []; this.board = ""; this.rev = -1; }
   /* the loops of every scene, as bytes: the one that plays has its own in the engine, the rest are here */
   shelf(sets) { this.sets = new Map(); for (const [s, b] of Object.entries(sets ?? {})) if (this.ex.pg_fits(b.length)) this.sets.set(+s, b); }
   bytes() { return new Uint8Array(this.ex.memory.buffer); }
@@ -54,7 +54,6 @@ class Pocket extends AudioWorkletProcessor {
   take() { const p = this.ex.pg_kept(); return this.bytes().slice(p, p + this.setN); }
   lay(wait) { this.put(this.sets.get(this.scene)); this.back = []; this.ex.pg_set(WAIT, wait ? 1 : 0); }
   numbers() { return new Float32Array(this.ex.memory.buffer, this.ex.pg_state(), this.N); }
-  moves() { this.ex.pg_state(); const s = this.numbers(), at = this.HEAD + this.LOOP * this.LOOPS; return Array.from({ length: this.FIELDS }, (_, f) => Math.round(127 * s[at + 5 * f + 4])); }   // how far the loops have each dial of the sound in hand
   any() { const s = this.numbers(); for (let i = 0; i < this.LOOPS; i++) if (s[this.HEAD + this.LOOP * i + 6]) return true; return false; }
   same(a) {                                                 // the loops, not which one is open or how the dials stand
     const b = this.take(), from = this.ex.pg_kept_at(1), at = this.ex.pg_kept_at(0);
@@ -93,11 +92,10 @@ class Pocket extends AudioWorkletProcessor {
   }
   told(m) {                                                 // what the page draws the looper from
     const { ex } = this;
-    this.moved();
-    const lp = m.lp = this.numbers().slice(), rev = `${ex.pg_rev()},${lp[5]},${lp[2]}`;
+    const lp = m.lp = this.numbers().slice(), rev = `${ex.pg_rev()},${lp[5]},${lp[2]}`, is = `${rev},${ex.pg_rows_is()}`;
     m.steps = this.back.length || (ex.pg_woke() ? 1 : 0);
-    if (rev !== this.rev && ++this.lines >= 3) {            // the rows of the loop that is open
-      this.lines = 0; this.rev = rev; this.saveIn ||= 40;
+    if (is !== this.rows && ++this.lines >= 3) {            // the rows of the loop that is open
+      this.lines = 0; this.rows = is; if (rev !== this.rev) { this.rev = rev; this.saveIn ||= 40; }
       const n = ex.pg_rows_n(), r = new Int32Array(ex.memory.buffer, ex.pg_rows(), n * this.ROW), rows = [], taps = [], signs = [], holes = [], points = this.PT * lp[this.HEAD + this.LOOP * lp[5] + 1];
       for (let i = 0; i < n; i++) [rows, taps, signs, holes][r[i * this.ROW]].push(r.slice(i * this.ROW, (i + 1) * this.ROW));
       m.rows = rows.map((q) => ({ id: q[1], lane: q[2], f: q[3], lock: q[4], smooth: q[5], rest: q[6], amount: q[7], shift: q[8], asleep: q[9], now: q[10], name: this.text(23, q[1], 0),
@@ -145,14 +143,22 @@ class Pocket extends AudioWorkletProcessor {
     this.port.postMessage({ before, mine, trims, over: true });
     this.keep = true;                                       // and what is here now is what is kept
   }
+  /* the words about the sound in hand, all of them, when any is another one than the page was told (loops.h's pg_words); else null */
+  about() {
+    const b = this.bytes(), p = this.ex.pg_words(), was = this.words;
+    let i = 0, t = "";
+    while (b[p + i] && b[p + i] === was[i]) i++;
+    if (!b[p + i] && i === was.length) return null;
+    while (b[p + i]) i++;
+    this.words = b.slice(p, p + i);
+    for (const c of this.words) t += String.fromCharCode(c);
+    return t.split("\n");
+  }
   tell() {
+    this.moved();                                            // (first: all of a message is about one moment)
     const { ex, FIELDS, ABOUT, EACH } = this, f = (p, n) => new Float32Array(ex.memory.buffer, p, n).slice(), m = { st: f(ex.ph_state(), ex.ph_state_n()) }, s = m.st;
-    const fields = s.subarray(s.length - 48 - 3 * FIELDS, s.length - 48), words = [s[2], s[ABOUT + EACH * s[2]], s[37], s[39], s[41], s[43], s[45], ...fields, ...this.moves()].join();
-    if (words !== this.words) {
-      this.words = words;
-      m.names = [0, 1, 2, 3].map((k) => this.text(15, k, 0));
-      m.fields = Array.from({ length: FIELDS }, (_, k) => [this.text(12, k, 0), this.text(13, k, 0), this.text(14, k, 0), this.text(26, k, 0)]);
-    }
+    const words = this.about();
+    if (words) { m.names = words.slice(0, 4); m.fields = Array.from({ length: FIELDS }, (_, k) => words.slice(4 + 4 * k, 8 + 4 * k)); }
     if (s[8] >> 2 === this.station) {                       // what the station's board says
       const board = [0, 1, 2, 3, 4, 5].map((l) => [this.text(19, l, 0), this.text(19, l, 1)]);
       if (board.join() !== this.board) { this.board = board.join(); m.board = board; }

@@ -160,7 +160,7 @@ function dial(read, h) {
 
 /* a dial the engine has: a finger on it is a hand */
 const played = (l, f) => ({ down: (q) => { if (L_.found(l, f)) return false; send(["mark"], ["pg_touch", 10 + q.n, l, f]); }, move: (q, v) => call("pg_move", 10 + q.n, v), up: (q) => call("pg_off", 10 + q.n) });
-const field = (f) => dial(() => { const k = FIELD + DIAL * f, l = st[S.PICKED]; return { v: st[k], lo: st[k + 1], hi: st[k + 2], off: st[k + 4], name: soft(fields[f]?.[0]), text: soft(fields[f]?.[1]), waits: !!fields[f]?.[2], say: (v) => soft(own.text(8, f, Math.round(v), l)), has: L_.has(l, f) }; }, played(lane, f));
+const field = (f) => dial(() => { const k = FIELD + DIAL * f, l = st[S.PICKED]; return { v: st[k], lo: st[k + 1], hi: st[k + 2], off: st[k + 4], name: soft(fields[f]?.[0]), text: soft(fields[f]?.[1]), waits: !!fields[f]?.[2], has: L_.has(l, f) }; }, played(lane, f));
 
 /* ---- what never changes */
 const PADS = [[0, 1], [2, 3]], SECS = ["Voice", "Envelope", "LFO"], IN = [[0, 1, 2, 3, 4, 5, 6, 7], [8, 9, 10, 11, 16, 17, 18, 19], [12, 13, 14, 15]];
@@ -247,7 +247,7 @@ function took(d) {                                          // from the worklet
   if (d.store) { (kept.sets ??= {})[d.scene] = packLoops(d.store); if (!d.aside) { kept.scene = d.scene; kept.still = d.still; } store(); }
   if (!d.st) return;
   const was = st; st = d.st;
-  if (d.fields) { fields = d.fields; bigs = d.bigs; names = d.presets; }
+  if (d.fields) { fields = d.fields; names = d.presets; } if (d.bigs) bigs = d.bigs;
   if (was && was[S.NAME] >> 2 !== st[S.NAME] >> 2) for (const p of pads) p.left = null;
 }
 function sheet() {
@@ -275,7 +275,7 @@ const wasm = fetch(`hands.wasm?b=${BUILD}`).then((r) => { if (!r.ok) throw new E
 wasm.then((mod) => {                                         // one of its own for the page, for its words
   const ex = new WebAssembly.Instance(mod, {}).exports, list = (n, f) => Array.from({ length: n }, (_, k) => f(k));
   ex.pg_init(1);
-  const text = (...a) => { if (a.length > 3) { if (st && ex.pg_scene() !== st[S.NAME] >> 2) { ex.pg_do(ex.pg_count(18), st[S.NAME], 1); ex.pg_render(128); } ex.pg_do(O.PICK, a.pop(), 0); } const p = ex.pg_text(...a, 0), b = new Uint8Array(ex.memory.buffer); let s = ""; for (let i = p; b[i]; i++) s += String.fromCharCode(b[i]); return s; };
+  const text = (...a) => { const p = ex.pg_text(...a, 0), b = new Uint8Array(ex.memory.buffer); let s = ""; for (let i = p; b[i]; i++) s += String.fromCharCode(b[i]); return s; };
   own = { ex, text }; O = { STOP: ex.pg_count(16), STAY: ex.pg_count(17), TAKE: ex.pg_count(18), PICK: ex.pg_count(22) };
   kit = { scenes: list(9, (k) => text(1, k)), takes: list(36, (k) => text(2, k)), holds: list(8, (k) => text(3, k)), lanes: list(8, (k) => text(0, k)), hues: list(9, (k) => hex(ex.pg_hue(k))) };
   build(); if (kept.sets && Object.keys(kept.sets).length) $("anew").hidden = false;

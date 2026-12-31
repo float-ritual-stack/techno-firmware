@@ -8,6 +8,7 @@
 #define LOOPS_CORE core
 #define LOOPS_BACK (void)0
 #define LOOPS_KEPT (void)0
+static const char *words_at(int i), *row_says(int preset, int i);
 #include "loops.h"                       /* the looper for the hands (sketches/tenement/hands.h): pg_* */
 
 #define ABOUT (60 + F_N)                 /* numbers about all of it (the last of them: the fields as they are heard), */
@@ -106,15 +107,14 @@ static void field_says(char *t, int f, int v)
         put_value(t, D_FIELD + f, v);
 }
 
-/* words, the firmware's own. The first dozen never change; from 12 on they are about the sound in hand */
+/* words, the firmware's own. The first dozen never change; from 12 on they are about the sound in hand, and that is always the one that is heard:
+ * whatever is said of it here goes by hd_heard (a loop may have its dials), and none of these picks for itself. Where a hand set a dial, or takes it on
+ * from, is mine(), and only the dials' own three numbers are that (ph_state's last) */
 static const char *text_of(int kind, int a, int b);
-/* the values and the presets of the sound in hand are said as they are heard: a loop may have them */
 PH_EXPORT const char *ph_text(int kind, int a, int b)
 {
     tn_sound now;
     const char *t;
-    if (kind != 13)
-        return text_of(kind, a, b);
     hd_heard(&core, core.picked, &now);
     seen = &now;
     t = text_of(kind, a, b);
@@ -167,6 +167,14 @@ static const char *text_of(int kind, int a, int b)
     return t;
 }
 
+static const char *words_at(int i)       /* loops.h's pg_words: the names of its presets, then four of each dial */
+{
+    static const uint8_t OF[4] = { 12, 13, 14, 26 };   /* its name, its value, what it does, what it waits for */
+    return i < 4 ? ph_text(15, i, 0) : i < 4 + 4 * F_N ? ph_text(OF[i & 3], (i >> 2) - 1, 0) : 0;
+}
+
+static const char *row_says(int preset, int i) { return ph_text(preset ? 20 : 23, i, 0); }   /* and what a row of a loop is called */
+
 /* the bar that plays now, as it is played and not as it is written: 16 places, 0 nothing, 1 soft, 2 a hit, 3 loud */
 static void bar_of(int lane, float *s)
 {
@@ -205,7 +213,8 @@ static int line_can(int cut)
 PH_EXPORT const int16_t *ph_steps(void)
 {
     static int16_t o[4 + 4 * 32];
-    const tn_sound *s = mine();
+    tn_sound own;
+    const tn_sound *s = heard(&own);
     const k_phrase *q = &K_PHRASE[s->phrase];
     const uint32_t bits = steps_of(s);
     int i;
@@ -227,23 +236,22 @@ static int read_of(const tn_sound *s, float *here)
     const k_lane *n = &core.b.lane[core.picked];
     const uint32_t now = core.b.step - 1u + core.b.ahead;
     k_lane as = *n;
-    tn_sound own;
     k_read_t r;
-    hd_heard(&core, core.picked, &own);
     if (n->cut < 0 || n->phrase != s->phrase)   /* (not in, or on its way from another pattern: where it would be) */
         as.every = as.stuck = 0u;
     as.phrase = s->phrase;
-    as.how.turn = own.turn;
-    as.how.loop = own.loop;
+    as.how.turn = s->turn;
+    as.how.loop = s->loop;
     *here = core.stopped || !core.b.step || !k_lane_read(&as, core.picked, now, &r) || r.at > 31 ? -1.0f : (float)r.at;
-    return steps_in(s, own.loop);
+    return steps_in(s, s->loop);
 }
 
 PH_EXPORT int ph_state_n(void) { return PH_N; }
 PH_EXPORT const float *ph_state(void)
 {
     float *s = ph.st;
-    const tn_sound *m = mine(), *nm = named(1);
+    tn_sound own;
+    const tn_sound *m = heard(&own), *nm = named(1);
     uint8_t all[TN_MANY];
     uint32_t bits = steps_of(m);
     int i, k, n;
@@ -299,6 +307,8 @@ PH_EXPORT const float *ph_state(void)
         const tn_sound *h = tn_heard(&core, i);
         const tn_drift *d = &core.d[i];
         float *o = s + ABOUT + EACH * i;
+        tn_sound is;
+        hd_heard(&core, i, &is);         /* (h: with its presets, where its mixer dial stands; is: with what loops and hands do to its dials) */
         o[0] = core.hands.wears[i] ? h->cut : core.hand.s[i].cut;
         o[1] = h->cut;
         o[2] = d->kin;
@@ -314,7 +324,7 @@ PH_EXPORT const float *ph_state(void)
         o[33] = core.b.lane[i].level;
         o[34] = d->has ? (float)d->from : -1.0f;
         o[35] = (float)(is_away(i) ? d->rests ? 2 : 1 : 0);   /* 2: a hand put it out for now */
-        o[36] = h->lfo.to;
+        o[36] = is.lfo.to;
         o[37] = tn_live(&core, P_LEVEL + i);
         o[38] = core.lead == i + 1 ? 2.0f : 1.0f;   /* the mixer: this one is in front */
         n = 0;                           /* the station's board: which letter it is at, does that one sound, how much of the row stands, how near it is */
@@ -325,14 +335,14 @@ PH_EXPORT const float *ph_state(void)
         o[39] = (float)core.p[P_SPACE + i];   /* SPACE, WEIGHT, DEPTH, REACT, WANDER, LINGER */
         o[44] = (float)tn_astray(&core, i);
         o[46] = (float)hd_loops_on(&core, i);
-        o[47] = (float)h->env.attack;    /* what its picture is drawn from, besides (look.js) */
-        o[48] = (float)h->env.hold;
-        o[49] = (float)h->env.fade;
-        o[50] = (float)h->env.floor;
-        o[51] = (float)h->lfo.rate;
-        o[52] = (float)h->lfo.depth;
-        o[53] = (float)h->lfo.shape;
-        o[54] = (float)h->turn;
+        o[47] = (float)is.env.attack;    /* what its picture is drawn from, besides (look.js) */
+        o[48] = (float)is.env.hold;
+        o[49] = (float)is.env.fade;
+        o[50] = (float)is.env.floor;
+        o[51] = (float)is.lfo.rate;
+        o[52] = (float)is.lfo.depth;
+        o[53] = (float)is.lfo.shape;
+        o[54] = (float)is.turn;
         o[45] = (float)(i == 0 ? core.still : i == 1 ? core.again : i == 2 ? core.went : i == 3 ? tn_can_back(&core) : i == 4 ? core.p[P_MINDS] : tn_turned(&core));   /* (nobody's own: STAY, AGAIN, how far BACK, is there more; TWO MINDS, and where it is) */
     }
     for (i = 0; i < KL_N; i++) {

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* The looper (sketches/tenement/hands.h) as a page asks for it: pg_* functions, one set of them for TENEMENT's page (web.c) and HANDS' (page.c).
- * Whoever includes this says what LOOPS_CORE is, how a function is exported (OUT), and has mine() and FLABEL. */
+ * Whoever includes this says what LOOPS_CORE is, how a function is exported (OUT), and has mine(), FLABEL, words_at() and row_says(). */
 #ifndef PH_LOOPS_H
 #define PH_LOOPS_H
 #define LC LOOPS_CORE
@@ -177,6 +177,33 @@ float *OUT(pg_state)(void)
     for (i = 0; i < HD_LAYERS; i++) s[i] = h->is[i];
     return lp.st;
 }
+/* all the words about the sound in hand, a line each (words_at's, the host's). The worklet holds them against the ones it told the page last, and tells it when
+ * they differ: what they depend on is nobody's to know, so nothing that changes them can be forgotten */
+const char *OUT(pg_words)(void)
+{
+    static char all[8192];
+    char *b = all;
+    const char *s;
+    int i;
+    for (i = 0; (s = words_at(i)) != 0; i++) {
+        while (*s && b < all + sizeof all - 2) *b++ = *s++;
+        if (b < all + sizeof all - 2) *b++ = '\n';
+    }
+    *b = 0;
+    return all;
+}
+/* a sound as it is heard, with what loops, presets in them and hands do to it: its fields, which sound it is, its pattern. The check that holds all of the page to it asks (pocket/tests/agrees.mjs) */
+int32_t *OUT(pg_heard)(int lane)
+{
+    static int32_t is[F_N + 2];
+    tn_sound own;
+    int i;
+    lane = lane < 0 ? 0 : lane >= KL_N ? KL_N - 1 : lane;
+    hd_heard(&LC, lane, &own);
+    for (i = 0; i < F_N; i++) is[i] = tn_field(&own, i);
+    is[F_N] = own.cut; is[F_N + 1] = own.phrase;
+    return is;
+}
 /* the rows of the open loop: its layers, 0 id lane f lock smooth rest amount shift asleep voice; its presses, 1 id layer from length which; its presets, 2 id lane part from playing; its holes, 3 and two bars a number */
 int32_t *OUT(pg_rows)(void) { return lp.row; }
 int OUT(pg_rows_n)(void)
@@ -206,6 +233,19 @@ int OUT(pg_rows_n)(void)
     r[0] = 3;
     for (i = 0; i < HD_BARS / 2; i++) r[1 + i] = (int32_t)(h->s.nudge[h->s.cur].hole[2 * i] | (uint32_t)h->s.nudge[h->s.cur].hole[2 * i + 1] << 16);
     return k + 1;
+}
+/* the same rows and what they are called as one number: another one, and the page has old ones. (A row falls asleep when its sound becomes another kind of voice, though nobody touched the loop) */
+uint32_t OUT(pg_rows_is)(void)
+{
+    const int n = pg_rows_n();
+    uint32_t is = 2166136261u;
+    int i;
+    const char *s;
+    for (i = 0; i < n * ROW; i++) is = (is ^ (uint32_t)lp.row[i]) * 16777619u;
+    for (i = 0; i < n; i++)
+        if (lp.row[i * ROW] == 0 || lp.row[i * ROW] == 2)
+            for (s = row_says(lp.row[i * ROW], lp.row[i * ROW + 1]); *s; s++) is = (is ^ (uint8_t)*s) * 16777619u;
+    return is;
 }
 int8_t *OUT(pg_line)(int y)              /* a layer as it is written and edited, a number a point, -127..127 */
 {
