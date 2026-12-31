@@ -67,11 +67,17 @@ class Pocket extends AudioWorkletProcessor {
     if (f === "mark") this.mark();
     else if (f === "undo") {
       const woke = this.ex.pg_woke();                       // sounds that were off, and a hand on their dials has brought back: a step too
-      while (this.back.length && this.same(this.back.at(-1)) && !(this.back.at(-1)[this.OFF] & woke)) this.back.pop();
+      while (this.back.length && !this.back.at(-1).one && this.same(this.back.at(-1)) && !(this.back.at(-1)[this.OFF] & woke)) this.back.pop();
       const b = this.back.pop(), wait = this.numbers()[11];
       if (b) { this.put(b); this.ex.pg_set(WAIT, b.outs ? b.outs[2] : wait); if (b.outs) this.ex.pg_outs(b.outs[0], b.outs[1], b.outs[3]); }
+      if (b?.one) { this.bytes().set(b.one, this.ex.pg_one(-1)); this.ex.pg_one_was(); }
       this.ex.pg_doze(b ? b[this.OFF] : 255);
       this.port.postMessage({ undone: !!b || !!woke });
+    } else if (f === "pg_reset") {                          // one sound as its preset made it. The step back has that sound too, not only the loops
+      const b = this.take(), p = this.ex.pg_one(a[0]); b.one = this.bytes().slice(p, p + this.ex.pg_one_n());
+      const got = this.ex.pg_reset(a[0]);
+      if (got >= 0) { this.back.push(b); if (this.back.length > STEPS) this.back.shift(); }
+      this.port.postMessage({ reset: got, lane: a[0] });
     } else if (f === "sets") { this.shelf(a[0]); this.lay(a[1]); }   // (all of them at once: none, or the ones from before)
     else if (CAUGHT.includes(f)) {
       const s = this.numbers(), was = [s[18], s[46], s[11], this.ex.pg_goes()], got = this.ex[f](...a), heard = got >= 0 && !!(this.numbers()[47] >> got & 1);

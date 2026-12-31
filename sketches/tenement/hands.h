@@ -1279,6 +1279,92 @@ int hd_home(sk_core *c, int f)
     for (i = 0; i < 4; i++) if (f < 0 || f == i) n += hd_off_it(c, i, 1), tn_do(c, O_MIDDLE, i, 0);
     return n;
 }
+#ifdef TN_ROOMY
+/* One sound back as its preset made it, in one press. lf1m, 2026-12-31, after every preset of Low's voice and envelope, its LFO and Throw it: "try
+ * everything to get it back". Each of those is a quarter of a sound, and with Rec on a loop brought all of it round again */
+int hd_reset(sk_core *c, int l)
+{
+    hd_state *h = &c->hands;
+    tn_drift *d;
+    tn_sound home, was;
+    int i, let, off, differs;
+    if (l < 0 || l >= KL_N) return -1;
+    d = &c->d[l];
+    let = hd_loops_on(c, l);
+    leant(c, l, &was);
+    one_of(c, &home, d->has ? d->from : c->hand.name, l);
+    differs = was.cut != home.cut || !tn_steps_same(&was, &home);
+    for (i = 0; i < F_N; i++) differs |= *field(&was, i) != *field(&home, i);
+    if (!differs && !let && d->on && !(c->mute >> l & 1)) return -1;
+    enter(c, EV_TURN);
+    wake_up(c, l); bring(c, l); in_front(c, l);
+    for (i = 0; i < HD_LAYERS; i++) {
+        hd_layer *y = &h->s.layer[i];
+        if (!y->on || y->lane != l || !(let >> y->loop & 1)) continue;
+        if (y->loop == h->s.cur) hd_drop(h, i);
+        else y->rest = 1;
+    }
+    for (i = 0; i < HD_SIGNS; i++)
+        if (h->s.sign[i].on && h->s.sign[i].lane == l && let >> (h->s.sign[i].on - 1) & 1) h->s.sign[i].on = 0;
+    for (i = 0; i < HD_HANDS; i++) if (h->hand[i].on && h->hand[i].lane == l) h->hand[i].on = 0;
+    hd_taken(c, l, -1, ~0u);
+    off = tn_who_is(c, WHO_SOLO);
+    if (off && !h->ever[l]) tn_copy(&h->first[l], &c->hand.s[l], sizeof h->first[l]);
+    h->kept[l] = off ? ~0u : 0u;         /* (in a solo it stays that way, as whatever a hand does there) */
+    h->ever[l] |= h->kept[l];
+    h->bent[l] = 0;
+    h->wears[l] = 0;
+    for (i = 0; i < SG_N; i++) h->by[l][i] = -1, h->since[l][i] = 0.0f;
+    tn_copy(d->has ? &d->got : &c->hand.s[l], &home, sizeof home);
+    d->lean = 0.0f;
+    d->held = d->down = 0;
+    round_of(c, l);
+    c->snap |= (uint8_t)(1u << l);
+    if (home.lfo.shape == SH_FLOODS) flood_in(c, l, 2.0f);
+    remember(c); note_before(c);         /* (what a hand does next has its own step back, and that is to here) */
+    h->rev++;
+    hd_wear(c);
+    return let;
+}
+void hd_one_is(const sk_core *c, int l, hd_one *o)
+{
+    const hd_state *h = &c->hands;
+    int i;
+    sk_zero(o, sizeof *o);
+    o->lane = (uint8_t)lim(l, 0, KL_N - 1); l = o->lane;
+    tn_copy(&o->before, &c->before, sizeof o->before); tn_copy(&o->d, &c->d[l], sizeof o->d); tn_copy(&o->d_before, &c->d_before[l], sizeof o->d);
+    tn_copy(&o->s, &c->hand.s[l], sizeof o->s); tn_copy(&o->worn, &h->worn[l], sizeof o->s); tn_copy(&o->first, &h->first[l], sizeof o->s);
+    o->bent = h->bent[l]; o->kept = h->kept[l]; o->ever = h->ever[l]; o->wears = h->wears[l]; o->had = c->had;
+    for (i = 0; i < SG_N; i++) o->by[i] = h->by[l][i], o->since[i] = h->since[l][i];
+    for (i = 0; i < HD_OUTS && o->outs < F_N; i++)
+        if (h->out[i].lane == l && (h->out[i].used || h->out[i].had != 0.0f)) {
+            const int k = o->outs++;
+            o->out[k].on = (uint8_t)(h->out[i].used ? h->out[i].used : 128u); o->out[k].f = h->out[i].f;
+            o->out[k].now = h->out[i].now; o->out[k].to = h->out[i].to; o->out[k].had = h->out[i].had; o->out[k].of = h->out[i].of;
+        }
+}
+void hd_one_was(sk_core *c, const hd_one *o)
+{
+    hd_state *h = &c->hands;
+    const int l = lim(o->lane, 0, KL_N - 1);
+    int i, k;
+    tn_copy(&c->before, &o->before, sizeof c->before); tn_copy(&c->d[l], &o->d, sizeof o->d); tn_copy(&c->d_before[l], &o->d_before, sizeof o->d);
+    tn_copy(&c->hand.s[l], &o->s, sizeof o->s); tn_copy(&h->worn[l], &o->worn, sizeof o->s); tn_copy(&h->first[l], &o->first, sizeof o->s);
+    h->bent[l] = o->bent; h->kept[l] = o->kept; h->ever[l] = o->ever; h->wears[l] = o->wears; c->had = o->had;
+    for (i = 0; i < SG_N; i++) h->by[l][i] = o->by[i], h->since[l][i] = o->since[i];
+    for (i = 0; i < HD_OUTS; i++) if (h->out[i].lane == l) h->out[i].used = 0, h->out[i].had = 0.0f;
+    for (i = k = 0; i < HD_OUTS && k < o->outs; i++) {
+        if (h->out[i].used || h->out[i].had != 0.0f) continue;
+        h->out[i].lane = (uint8_t)l; h->out[i].f = o->out[k].f;
+        h->out[i].used = h->out[i].on = (uint8_t)(o->out[k].on & 127u);
+        h->out[i].now = o->out[k].now; h->out[i].to = o->out[k].to; h->out[i].had = o->out[k].had; h->out[i].of = o->out[k].of;
+        k++;
+    }
+    c->snap |= (uint8_t)(1u << l);
+    h->rev++;
+    hd_wear(c);
+}
+#endif
 int hd_here(sk_core *c, int f, float v)
 {
     hd_state *h = &c->hands;

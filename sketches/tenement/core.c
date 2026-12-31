@@ -2287,21 +2287,22 @@ static void announce(sk_core *c, int l, const tn_sound *s, float in)
 /* A low RUMBLE that a hand has thinned keeps its weight. Three things take it away, each a little, and together all of it: FROM (towards 0 there is
  * only its noise, 20 dB under the drowned floor), a short LENGTH, and an envelope: after each hit it stands aside for BACK, and that is just when a
  * PLUCK or a TAIL ONLY is open. lf1m, 2026-12-31: "low kinda vanished and i couldnt get it back", "flipping through the presets and its like hey low
- * where'd you go". So what is left of its power is worked out, and most of what is gone is given back, 15 dB at most. Every preset as it is written
+ * where'd you go". So what is left of its power is worked out, and most of what is gone is given back, 15 dB at most for the envelope and LENGTH, whose
+ * front is as high as ever, and as much again for FROM, which takes the front too (less with GRIT, which lifts the noise). Every preset as it is written
  * (LENGTH 100 or more, no envelope, FROM 60 and up or the cut's own) is exactly 1: DROWNED is not to change */
-static float much_from(float from)       /* its power by FROM, measured, against FROM 100 */
+static float much_from(float from)       /* its power by FROM, measured, against FROM 100: how many times it doubles */
 {
-    static const float AT[6] = { 0.0f, 10.0f, 30.0f, 50.0f, 75.0f, 100.0f }, IS[6] = { 0.011f, 0.036f, 0.22f, 0.47f, 0.76f, 1.0f };
+    static const float AT[6] = { 0.0f, 10.0f, 30.0f, 50.0f, 75.0f, 100.0f }, IS[6] = { -6.51f, -4.80f, -2.18f, -1.09f, -0.40f, 0.0f };
     int i = 1;
     while (i < 5 && from > AT[i]) i++;
     return IS[i - 1] + (IS[i] - IS[i - 1]) * p_clamp((from - AT[i - 1]) / (AT[i] - AT[i - 1]), 0.0f, 1.0f);
 }
 static uint32_t weighed(const sk_core *c, const tn_sound *s)   /* never 0, which is: not yet */
 {
-    const int32_t of[10] = { s->cut, s->phrase, s->v[KU_FROM], s->v[KU_BACK], s->v[KU_DUCK], s->v[KU_LENGTH], s->env.attack, s->env.hold, s->env.fade, s->env.floor };
+    const int32_t of[11] = { s->v[KU_GRIT], s->cut, s->phrase, s->v[KU_FROM], s->v[KU_BACK], s->v[KU_DUCK], s->v[KU_LENGTH], s->env.attack, s->env.hold, s->env.fade, s->env.floor };
     uint32_t h = (uint32_t)c->b.bpm;
     int i;
-    for (i = 0; i < 10; i++) h = (h ^ (uint32_t)of[i]) * 16777619u;
+    for (i = 0; i < 11; i++) h = (h ^ (uint32_t)of[i]) * 16777619u;
     return h | 1u;
 }
 static float weight(sk_core *c, int l, const tn_sound *s)
@@ -2342,8 +2343,8 @@ static float weight(sk_core *c, int l, const tn_sound *s)
             is += y * y * env * env * open * open;
         }
     }
-    left = is / was * (from < own ? much_from(from) / much_from(own) : 1.0f);
-    return c->weight_is = 1.0f / p_sqrt(0.03f + 0.97f * p_clamp(left, 0.0f, 1.0f));
+    left = from < own ? p_exp2((much_from(from) - much_from(own)) * p_clamp(1.0f - 0.0073f * (float)(s->v[KU_GRIT] - 14), 0.3f, 1.0f)) : 1.0f;
+    return c->weight_is = 1.0f / p_sqrt((0.03f + 0.97f * p_clamp(is / was, 0.0f, 1.0f)) * (0.03f + 0.97f * left));
 }
 
 /* SMEAR's hats as a hand, a loop or a lean has them now: what to turn them down by to be no louder than anything here is written with that cut (the
