@@ -119,7 +119,7 @@ export function presets({ el, put, pressed, soft, hand, dial, lanes, now, change
   const off = (id) => { if (open === id) { open = -1; call("pg_block_open", -1); } change(["pg_block_off", id]); say("Gone. Undo brings it back"); };
 
   /* ---- the open one: what it is made of. A line for each dial, as long as the block; what is a choice and no amount has a slider with its names */
-  let lines = [], picks = [], keysOf = [], beats = [], swaps = null, ways = null, says = null, plain = null;
+  let lines = [], picks = [], keysOf = [], beats = [], swaps = null, ways = null, says = null, plain = null, near = null;
   const has = (f) => block?.dials.find((d) => d.f === f);
   function along(f) {
     const n = el("div", "", { className: "along" }), what = el("div", "", { className: "what" }), t = el("span"), v = el("b"), on = el("div", "", { className: "in" }), svg = document.createElementNS(SVG, "svg"), path = document.createElementNS(SVG, "path"), head = el("i");
@@ -151,14 +151,16 @@ export function presets({ el, put, pressed, soft, hand, dial, lanes, now, change
     lines = block.dials.filter((d) => !d.pick).map((d) => along(d.f));
     picks = block.dials.filter((d) => d.pick).map((d) => dial(() => { const q = has(d.f) ?? d; return { v: q.v, lo: q.lo, hi: q.hi, name: soft(q.name), text: soft(q.says) }; }, (v) => { const q = has(d.f); if (q) q.v = v; call("pg_block_set", id, d.f, v); }, { down: () => { change(); }, up: () => {} }));
     pickRow.append(...picks);
+    near = el("p", `${soft(lanes[block.lane])} is in front while this is open. Close it and the mix is yours again.`, { className: "near" });
     if (block.part === 3) { const g = el("div", "", { className: "beats" }); for (let i = 0; i < 32; i++) { const k = el("button", "", { onclick: () => change(["pg_block_step", id, i]), ariaLabel: `Step ${i + 1}` }); k.sync = () => { if (!block) return; k.hidden = i >= Math.max(block.written, block.round); k.classList.toggle("past", i >= block.round); pressed(k, block.bits >>> i & 1); }; beats.push(k); g.append(k); } edit.replaceChildren(swaps, bar, g, pickRow); }
     else edit.replaceChildren(swaps, bar, ...lines, pickRow);
     plain = b("As it was", () => change(["pg_block_plain", id])); plain.sync = () => { plain.disabled = !block?.bent; plain.classList.toggle("off", !block?.bent); }; keysOf.push(plain);
     bar.append(b("Split", () => { if (block && block.len < 2 * LEAST) say("It is as short as it gets"); else change(["pg_block_split", id]); }), plain, b("Delete", () => off(id)));
     ways = WAYS.map(([t], k) => b(t, () => change(["pg_set", 12, k]), () => now().slide === k)); wayRow.append(...ways); says = el("p");
+    bar.after(near);
     edit.append(el("p", "From one to the next, in this loop:"), wayRow, says);
   }
-  const fresh = () => { for (const n of [...lines, ...picks, ...keysOf, ...beats]) n.sync?.(); const { slide } = now(); if (says) put(says, `${WAYS[slide][1]}${slide ? " Another kind of voice still cuts." : ""}`); };
+  const fresh = () => { if (near) near.hidden = !block?.front; for (const n of [...lines, ...picks, ...keysOf, ...beats]) n.sync?.(); const { slide } = now(); if (says) put(says, `${WAYS[slide][1]}${slide ? " Another kind of voice still cuts." : ""}`); };
 
   const it = {
     /* the rows there are now, in their order: [node, lane, part] */

@@ -66,6 +66,8 @@ typedef struct {
     uint8_t says;                        /* they are not all 1 */
 #ifdef K_STEPS
     float bend, bend_k, bend_hz;         /* a slide by hand: how many times the note it goes to it is now; how much of the way a tick; the note it was struck at last */
+    float ear;                           /* for whoever listens only: times the level where it is heard, and nothing that goes by the level knows of it */
+    float tops;                          /* how loud its hits have been lately, without that */
 #endif
 } k_lane;
 
@@ -129,6 +131,9 @@ static inline void k_band_init(k_band *b, float *mem)
     b->bpm = 122.0f; b->room = 0.35f; b->key = 0.0f; b->again = 0.5f;
     b->at = K_TICK;
     for (l = 0; l < KL_N; l++) { b->lane[l].cut = b->lane[l].next = -1; b->lane[l].level = b->lane[l].now = b->lane[l].send = b->lane[l].to_echo = b->lane[l].to_room = b->lane[l].walls = b->lane[l].env.floor = b->lane[l].env.now = 1.0f; }
+#ifdef K_STEPS
+    for (l = 0; l < KL_N; l++) b->lane[l].ear = 1.0f;
+#endif
 #ifdef K_STEPS
     for (l = 0; l < KL_N; l++) b->lane[l].bend = 1.0f;
 #endif
@@ -357,7 +362,11 @@ static inline void k_band_tick(k_band *b)
 #endif
     for (n = 0; n < KL_N; n++) {
         k_lane *l = &b->lane[n];
+#ifdef K_STEPS
+        l->now += 0.03f * (l->level * l->ear - l->now);
+#else
         l->now += 0.03f * (l->level - l->now);
+#endif
         if (l->next != l->cut) {
             l->amp -= 0.2f;
             if (l->amp <= 0.0f || l->cut < 0) k_lane_swap(l, n == KL_FLOOR);
@@ -437,6 +446,10 @@ static inline void k_band_tick(k_band *b)
         e.open = 1.0f;
         top *= SEE[n];
         if (l->when.rule) { x = top / SEE[n]; l->peak = x > l->peak ? x : l->peak * 0.9998f; }   /* (half of it in 2.5 s) */
+#ifdef K_STEPS
+        x = top / (SEE[n] * l->ear);
+        l->tops = x > l->tops ? l->tops + 0.05f * (x - l->tops) : l->tops * 0.99998f;   /* (half of it in 25 s: a pause isn't quieter) */
+#endif
         l->lit = top > l->lit ? (top > 1.0f ? 1.0f : top) : l->lit * 0.985f;
         if (!n && b->ghost == 2) e.floor = b->under;
         if (!n) k_lowroom_run(&b->low, b->ghost ? b->under : b->floor, b->wet);

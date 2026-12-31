@@ -13,7 +13,7 @@ for (const name of ["tenement", "hands"]) {
   globalThis.AudioWorkletProcessor = class { constructor() { this.port = { postMessage() {} }; } };
   globalThis.registerProcessor = (_, k) => { Made = k; };
   (0, eval)(`{${readFileSync(join(dir, name, "worklet.js"), "utf8")}\n}`);
-  const e = new Made({ processorOptions: { module: new WebAssembly.Module(readFileSync(join(dir, name, hands ? "hands.wasm" : "app.wasm"))), ways: 3 } }), { ex } = e;
+  const e = new Made({ processorOptions: { module: new WebAssembly.Module(readFileSync(join(dir, name, hands ? "hands.wasm" : "app.wasm"))), ways: 4 } }), { ex } = e;
   const order = (...a) => e.port.onmessage({ data: [[hands ? "pg_do" : "ph_do", ...a]] }), L = [new Float32Array(128), new Float32Array(128)];
   const ends = (f) => new Float32Array(ex.memory.buffer, ex.pg_state(), e.N).slice(e.HEAD + e.LOOP * e.LOOPS + 5 * f, e.HEAD + e.LOOP * e.LOOPS + 5 * f + 3);
   const says = (f, v) => hands ? e.text(8, f, v) : e.text(25, f, v), seen = {}, wrong = [];

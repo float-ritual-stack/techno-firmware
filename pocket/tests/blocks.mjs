@@ -53,7 +53,7 @@ await Promise.all(["phone", "desk"].map(async (kind) => {
   const a0 = m[1].at; await drag(W, [at(m, 1) + .004, .5], [at(m, 1) + .1, .5]); m = await voices(); check(m[1].at > a0 + 3 && m[1].at < a0 + .16 * long && m[1].name === was[1], `${kind}: its edge pulled, ${a0} to ${m[1].at}`);
   // open
   await page.locator(`${V} .block:not(.tail)`).nth(1).click(); await wait(500); let b = await B();
-  check(b && b.id === m[1].id && !b.bent && await page.locator(".along").count() > 3 && await page.locator(".swaps .key").count() > 2, `${kind}: touched, it opens: ${b?.name}, ${b?.dials.map((d) => `${d.name} ${d.says}`).join(", ")}`); await shot("3-open");
+  check(b && b.id === m[1].id && !b.bent && b.front && await page.locator(".presets .near").isVisible() && await page.locator(".along").count() > 3 && await page.locator(".swaps .key").count() > 2, `${kind}: touched, it opens, in front (${await page.locator(".presets .near").textContent()}): ${b?.name}, ${b?.dials.map((d) => `${d.name} ${d.says}`).join(", ")}`); await shot("3-open");
   const f = b.dials.filter((d) => !d.pick)[0], fold = await page.evaluate(() => { const r = document.querySelector("#rows"); return [r.scrollWidth, r.clientWidth]; }); check(fold[0] <= fold[1], `${kind}: nothing hangs over the side`);
   await drag(".along .in", [.05, .9], [.95, .1]); b = await B(); const L = b.dials.find((d) => d.f === f.f); check(b.bent && L.lined && L.line.at(L.line.length * .1) < 90 && L.line.at(L.line.length * .9) > 180, `${kind}: drawn on, it is bent: ${L.name} is ${L.line.filter((_, i) => i % 4 === 0)}`); await shot("4-bent");
   m = await voices(); check(m[1].bent && !m[0].bent && !m[2].bent && m[1].name === was[1], `${kind}: only this one, and it keeps its name`);

@@ -18,7 +18,7 @@ function run(name, seed) {
   globalThis.AudioWorkletProcessor = class { constructor() { this.port = { postMessage: (m) => { Object.assign(told, m); if (m.st) sent.push(m); } }; } };
   globalThis.registerProcessor = (_, k) => { Made = k; };
   (0, eval)(`{${readFileSync(join(dir, name, "worklet.js"), "utf8")}\n}`);
-  const e = new Made({ processorOptions: { module: new WebAssembly.Module(readFileSync(join(dir, name, hands ? "hands.wasm" : "app.wasm"))), ways: 1 } }), { ex } = e, N = e.FIELDS;
+  const e = new Made({ processorOptions: { module: new WebAssembly.Module(readFileSync(join(dir, name, hands ? "hands.wasm" : "app.wasm"))), ways: 4 } }), { ex } = e, N = e.FIELDS;
   let z = seed * 7919; const rnd = (n) => { z = (Math.imul(z, 1103515245) + 12345) >>> 0; return Math.floor((z >>> 8) / 16777216 * n); };
   const ask = (...list) => e.port.onmessage({ data: list }), order = (...a) => ask([hands ? "pg_do" : "ph_do", ...a]);
   const lp = () => new Float32Array(ex.memory.buffer, ex.pg_state(), e.N), heard = (l) => new Int32Array(ex.memory.buffer, ex.pg_heard(l), N + 2).slice();

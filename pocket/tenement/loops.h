@@ -117,7 +117,7 @@ int OUT(pg_here)(int f, float v) { return hd_here(&LC, f, v); }
 void OUT(pg_sign_off)(int i) { hd_sign_off(&LC, i); }
 
 /* the presets as blocks (blocks.h). One is open at a time: what it is made of is asked for here */
-enum { BK_HEAD = 11, BK_DIAL = 6 };
+enum { BK_HEAD = 12, BK_DIAL = 6 };
 static struct { int is, f; float at; int32_t n[BK_HEAD + BK_DIAL * K_PROPS]; uint8_t line[HD_BARS * HD_PT]; } bk = { .is = -1 };
 void OUT(pg_block_edge)(int i, int by) { hd_block_edge(&LC, i, by); }
 void OUT(pg_block_order)(int i, int to) { hd_block_order(&LC, i, to); }
@@ -128,11 +128,11 @@ void OUT(pg_block_plain)(int i) { hd_block_plain(&LC, i); }
 void OUT(pg_block_step)(int i, int a) { hd_block_step(&LC, i, a); }
 void OUT(pg_block_set)(int i, int f, int v) { bk.f = -1; hd_block_set(&LC, i, f, v); }
 void OUT(pg_block_draw)(int i, int f, int from, int to, float a, float b) { bk.f = f; bk.at = b; hd_block_draw(&LC, i, f, from, to, a, b); }
-void OUT(pg_block_open)(int i) { bk.is = i; bk.f = -1; if (i >= 0) hd_block_hear(&LC, i); LC.hands.rev++; }
+void OUT(pg_block_open)(int i) { bk.is = i; bk.f = -1; hd_block_hear(&LC, i); LC.hands.rev++; }
 static const hd_sign *bk_sign(void) { return bk.is >= 0 && bk.is < HD_SIGNS && LC.hands.s.sign[bk.is].on == LC.hands.s.cur + 1 && LC.hands.s.sign[bk.is].part <= SG_PHRASE && hd_block(&LC, bk.is) ? &LC.hands.s.sign[bk.is] : 0; }
 static int bk_part_of(int f, int part) { return part == SG_VOICE ? f < K_PROPS : part == SG_ENV ? f >= F_ATTACK && f <= F_FLOOR : part == SG_LFO ? f >= F_RATE && f <= F_TO : f == F_LOOP || f == F_TURN; }
 /* the open one: its id, sound, part, start, points, bent, whether its preset is known, how many dials; a pattern's steps as bits, as many as were written, and as come
- * round; then its dials, 6 each: which, least, most, where it stands, one of a list, drawn on. 0 for the id - 1: none is open */
+ * round; whether its sound is in front meanwhile (hd_ear); then its dials, 6 each: which, least, most, where it stands, one of a list, drawn on. 0 for the id - 1: none is open */
 int32_t *OUT(pg_block)(void)
 {
     const hd_sign *q = bk_sign();
@@ -144,6 +144,7 @@ int32_t *OUT(pg_block)(void)
     if (!q) return r;
     hd_sign_is(&LC, bk.is, &t);
     r[0] = bk.is; r[1] = q->lane; r[2] = q->part; r[3] = q->at; r[4] = hd_block(&LC, bk.is); r[5] = hd_block_bent(&LC, bk.is); r[6] = hd_block_came(&LC, bk.is, &was);
+    r[11] = hd_ear(&LC, q->lane ? 0 : 1) < 1.0f;
     if (q->part == SG_PHRASE) {
         const k_phrase *p = &K_PHRASE[t.phrase];
         const int len = k_length(p);

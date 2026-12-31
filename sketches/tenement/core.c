@@ -2686,6 +2686,11 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
             lev *= k_gain((float)c->trim[l]);
 #endif
         n->level = lev;
+#ifdef TN_ROOMY
+        more = hd_ear(c, l);
+        n->ear += 0.12f * (more - n->ear);
+        if (fresh || (n->ear - more < 0.002f && more - n->ear < 0.002f)) n->ear = more;
+#endif
     }
     c->snap = 0;
     b->ghost = c->alone > 1 || c->mute & 1u || (!c->alone && !tn_plays(c, 0)) ? 2 : 1;   /* the kick is off or somebody else is alone: what lives by it lives on */

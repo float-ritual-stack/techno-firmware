@@ -301,7 +301,7 @@ async function begins() {
     const mod = await within(wasm);
     await within(ac.audioWorklet.addModule(`worklet.js?b=${BUILD}`));
     if (fresh) { if (kept.sets) kept.before = kept.sets; delete kept.sets; delete kept.scene; delete kept.still; store(); fresh = false; }
-    const from = { sets: Object.fromEntries(Object.entries(kept.sets ?? {}).map(([s, b]) => [s, unpackLoops(b)])), scene: kept.scene, still: !!kept.still, ways: 3 };
+    const from = { sets: Object.fromEntries(Object.entries(kept.sets ?? {}).map(([s, b]) => [s, unpackLoops(b)])), scene: kept.scene, still: !!kept.still, ways: 4 };
     node = new AudioWorkletNode(ac, "hands", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module: mod, ...from } }); log.begins(from, ac.sampleRate);
     await new Promise((res, no) => {
       node.onprocessorerror = () => { quit(); halt("The sound broke. Tap to go on"); $("anew").hidden = false; no(new Error("the sound broke")); };
