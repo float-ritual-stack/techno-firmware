@@ -1637,6 +1637,12 @@ void hd_heard(const sk_core *c, int l, tn_sound *own)   /* a sound with what loo
     leant(c, l, &s);
     if (hd_sound(c, l, &s, own) == &s) tn_copy(own, &s, sizeof *own);
 }
+float hd_off_by(const tn_sound *own, const tn_sound *heard, int f)   /* (more than the loops' own way there: one that turns a dial can wake another, as a hand does) */
+{
+    int lo, hi;
+    tn_ends(own, f, &lo, &hi);
+    return hd_place((float)tn_field(heard, f), (float)lo, (float)hi) - hd_place((float)tn_field(own, f), (float)lo, (float)hi);
+}
 
 /* ---------------------------------------------------------------- kept --- */
 static void hd_init(sk_core *c)

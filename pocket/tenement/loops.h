@@ -98,6 +98,7 @@ float *OUT(pg_state)(void)
     const uint32_t step = LC.b.step ? LC.b.step - 1u : 0u;
     float *s = lp.st;
     int i, k, n;
+    tn_sound heard;
     s[0] = LC.stopped; s[1] = (float)(step & 63u); s[2] = LC.hand.name; s[3] = LC.land < 0 ? -1.0f : (float)(LC.land & 63);
     s[4] = h->s.main; s[5] = h->s.cur; s[6] = h->queue; s[7] = h->rec; s[8] = h->erase; s[9] = h->s.chain; s[10] = h->s.rounds; s[11] = h->s.wait;
     s[12] = LC.still; s[13] = h->full; s[14] = TN_HELD(&LC); s[15] = h->by_hand; s[16] = (float)(h->rev & 0xFFFFFu); s[17] = LC.picked; s[18] = LC.mute; s[19] = LC.b.bpm;
@@ -128,11 +129,16 @@ float *OUT(pg_state)(void)
         s[11] = (float)all; s[12] = (float)(been / (uint32_t)(all / 2) & 1023u); s[13] = h->s.slide[i];
         s[14] = 100.0f - h->s.nudge[i].less; s[15] = 100.0f - h->s.nudge[i].miss; s[16] = h->s.nudge[i].roll; s[17] = 1.0f - h->play[i].off;   /* and how much of it is there now */
     }
+    hd_heard(&LC, LC.picked, &heard);
     for (i = 0; i < F_N; i++, s += DIAL) {
         int lo, hi;
         tn_ends(mine(), i, &lo, &hi);
         s[0] = (float)tn_field(mine(), i); s[1] = (float)lo; s[2] = (float)hi; s[3] = tn_field_live(&LC, i); s[4] = 0.0f;   /* and how far hands and loops have it, of its whole way */
         for (k = 0; k < HD_OUTS; k++) if (h->out[k].used && h->out[k].lane == LC.picked && h->out[k].f == i) s[4] = h->out[k].now;
+        if (i <= F_DEPTH) {              /* a dial that one of them woke, as a hand does (Attack in a loop, and there is an envelope): it stands where it is heard */
+            const float x = hd_off_by(mine(), &heard, i), d = x - s[4];
+            if ((d < 0.0f ? -d : d) * (float)(hi - lo) > 1.0f && (d < 0.0f ? -d : d) > 0.02f) s[4] = x;
+        }
     }
     for (i = 0; i < HD_LAYERS; i++) s[i] = h->is[i];
     return lp.st;
