@@ -34,7 +34,7 @@
 
 #define K_BAND_FLOATS (KR_SPACE_FLOATS + KR_LOW_FLOATS)
 
-typedef struct { float attack, hold, fade, floor, now, left; uint8_t up; } k_shape;   /* ms; floor 0..1; now: where it is; left: ms of the hold to go */
+typedef struct { float attack, hold, fade, floor, now, left; uint8_t up, dip; } k_shape;   /* ms; floor 0..1; now: where it is; left: ms of the hold to go */
 
 typedef struct {
     k_state s;
@@ -63,6 +63,9 @@ typedef struct {
     uint32_t last;                       /* the 16th of its last hit that was heard (kept while the band has an about()) */
     float say[4], to[4];                 /* this hit's own: heard, to the echo, to the room, open; and where each is on its way to */
     uint8_t says;                        /* they are not all 1 */
+#ifdef K_STEPS
+    float bend, bend_k, bend_hz;         /* a slide by hand: how many times the note it goes to it is now; how much of the way a tick; the note it was struck at last */
+#endif
 } k_lane;
 
 typedef struct k_band k_band;
@@ -125,6 +128,9 @@ static inline void k_band_init(k_band *b, float *mem)
     b->bpm = 122.0f; b->room = 0.35f; b->key = 0.0f; b->again = 0.5f;
     b->at = K_TICK;
     for (l = 0; l < KL_N; l++) { b->lane[l].cut = b->lane[l].next = -1; b->lane[l].level = b->lane[l].now = b->lane[l].send = b->lane[l].to_echo = b->lane[l].to_room = b->lane[l].env.floor = b->lane[l].env.now = 1.0f; }
+#ifdef K_STEPS
+    for (l = 0; l < KL_N; l++) b->lane[l].bend = 1.0f;
+#endif
 }
 
 static inline void k_lane_swap(k_lane *l, int floor)   /* the old one has faded out: the new one, from nothing */
@@ -139,11 +145,13 @@ static inline void k_lane_swap(k_lane *l, int floor)   /* the old one has faded 
     l->gain = k_gain(0.1f * (float)K_CUT[l->cut].db) * (floor ? 1.3f : 1.6f);
 }
 
-static inline void k_shape_hit(k_shape *s) { s->up = 1; s->left = s->hold; if (s->attack < 1.0f) s->now = 1.0f; }
+/* dip: with a high floor a hit finds the last one still up, and an attack has nowhere to rise from. So it goes down first, by so many hundredths, in one tick. 0: it rises from where it is */
+static inline void k_shape_hit(k_shape *s) { s->up = 1; s->left = s->hold; if (s->attack < 1.0f) s->now = 1.0f; else if (s->dip) s->up = 2; }
 static inline float k_shape_tick(k_shape *s)   /* a tick further: where it is at the end of it */
 {
     const float ms = 1000.0f * (float)K_TICK / P_SR;
-    if (s->floor >= 1.0f) s->now += 0.1f * (1.0f - s->now);
+    if (s->up == 2) { s->up = 1; s->now *= 1.0f - 0.01f * (float)s->dip; }
+    else if (s->floor >= 1.0f && !(s->dip && s->up)) s->now += 0.1f * (1.0f - s->now);
     else if (s->up && s->now < 1.0f) s->now = s->now + ms / (s->attack + ms) < 1.0f ? s->now + ms / (s->attack + ms) : 1.0f;
     else if (s->left > 0.0f) { s->left -= ms; s->up = 0; }
     else { s->up = 0; s->now += ms / (0.145f * s->fade + ms) * (s->floor - s->now); }
@@ -184,6 +192,9 @@ static __attribute__((noinline)) void k_lane_say(k_lane *l, const k_hit *h)   /*
     l->to[1] = k_when_x(h->echo);
     l->to[2] = k_when_x(h->room);
     l->to[3] = l->say[3] = h->how & KW_HAND ? K_HAND[((h->how & KW_HAND) - 1u) % KW_HANDS] : 1.0f;
+#ifdef K_STEPS
+    if (h->drawn) l->to[3] = l->say[3] *= p_exp2(h->force > 0.0f ? 0.7f * h->force : 0.95f * h->force);
+#endif
     l->says = 1;
 }
 
@@ -254,8 +265,17 @@ static __attribute__((noinline)) int k_lane_ask(k_band *b, k_lane *l, int n, uin
 
 static __attribute__((noinline)) void k_lane_strike(k_band *b, k_lane *l, const k_voice *v, const k_env *e, const k_hit *h, int n)
 {
+#ifdef K_STEPS
+    if (h->glide && l->bend_hz > 0.0f) {
+        l->bend = p_clamp(l->bend * l->bend_hz / h->hz, 0.0625f, 16.0f);
+        l->bend_k = (float)K_TICK / (p_clamp(0.33f * h->len, 0.02f * P_SR, 0.25f * P_SR) + (float)K_TICK);   /* (a third of the step it lasts) */
+    } else l->bend = 1.0f;
+    l->bend_hz = h->hz;
+    if (h->drawn) k_lane_say(l, h);
+    else
+#endif
     if (l->says || h->echo || h->room || h->how) k_lane_say(l, h);
-    if (l->env.floor < 1.0f) k_shape_hit(&l->env);
+    if (l->env.floor < 1.0f || l->env.dip) k_shape_hit(&l->env);
     else l->env.now = 1.0f;              /* switched off while it was down: it shapes nothing */
     if (l->says) {
         k_env own = *e;
@@ -331,6 +351,9 @@ static inline void k_band_tick(k_band *b)
     b->due -= (float)K_TICK;
     for (i = 0; i < K_TICK; i++) b->floor[i] = ml[i] = mr[i] = ein[i] = rin[i] = b->hin[i] = b->under[i] = 0.0f;
     e.floor = b->floor; e.wet = b->wet; e.open = 1.0f; e.bright = p_sin(b->step << 23); e.bar = b->bar;
+#ifdef K_STEPS
+    e.bend = 1.0f;
+#endif
     for (n = 0; n < KL_N; n++) {
         k_lane *l = &b->lane[n];
         l->now += 0.03f * (l->level - l->now);
@@ -348,7 +371,17 @@ static inline void k_band_tick(k_band *b)
                 if (o.c != '.') {
                     if (!l->stuck) l->from = l->every ? (read - l->since) % l->every : read;
                     k_hit h = { o.c == 'X' ? 1.15f : o.c == 'o' ? 0.5f : 1.0f, 43.6535f * k_semis(n ? (float)o.note + b->key : 0.0f),
-                                (float)o.hold * len + 300.0f, (uint8_t)(read & 15u), o.c == '~', o.c == 'X', l->hits++, 43.6535f * k_semis(b->key), o.vowel, 0, 0, 0 };
+                                (float)o.hold * len + 300.0f, (uint8_t)(read & 15u), o.c == '~', o.c == 'X', l->hits++, 43.6535f * k_semis(b->key), o.vowel, 0, 0, 0 K_UNDRAWN };
+#ifdef K_STEPS
+                    if (o.hit) {         /* as hard as it is drawn */
+                        h.vel = k_hard(o.hit);
+                        h.accent = o.hit >= 90;
+                        h.drawn = 1;
+                        h.force = h.vel < 1.0f ? h.vel - 1.0f : 4.0f * (h.vel - 1.0f);
+                    }
+                    if (o.pitch) { h.hz *= k_semis((float)o.pitch); h.root *= k_semis((float)o.pitch); }   /* (what speaks, too) */
+                    if (o.slide) h.slide = h.glide = 1;
+#endif
                     if (b->fades || k_is_name(&K_PHRASE[l->phrase])) h.vel *= o.part;
                     if (l->every && !k_lane_last(l, n, read)) h.echo = KW_X(0.125f);
                     if (!l->when.rule || k_lane_ask(b, l, n, read, &o, (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send * l->to_echo, len, &h)) {
@@ -358,7 +391,7 @@ static inline void k_band_tick(k_band *b)
                 }
             }
             if (l->poke > 0.0f && l->next == l->cut) {
-                k_hit h = { l->poke, 43.6535f * k_semis(n ? l->poke_note + b->key : 0.0f), 2.0f * len + 300.0f, (uint8_t)(read & 15u), 0, 0, l->hits++, 0.0f, 0, 0, 0, 0 };
+                k_hit h = { l->poke, 43.6535f * k_semis(n ? l->poke_note + b->key : 0.0f), 2.0f * len + 300.0f, (uint8_t)(read & 15u), 0, 0, l->hits++, 0.0f, 0, 0, 0, 0 K_UNDRAWN };
                 k_lane_strike(b, l, v, &e, &h, n);
             }
             l->poke = 0.0f;
@@ -368,11 +401,15 @@ static inline void k_band_tick(k_band *b)
                     if (l->next == l->cut) k_lane_strike(b, l, v, &e, &l->wait[i], n);
                 }
             if (l->says) e.open = l->say[3];
+#ifdef K_STEPS
+            e.bend = l->bend;
+            if (l->bend != 1.0f) { l->bend += (1.0f - l->bend) * l->bend_k; if (k_abs(l->bend - 1.0f) < 1e-4f) l->bend = 1.0f; }
+#endif
             hiss = v->run == kv_hiss_run && b->tile;
             if (hiss ? kv_hiss_in(&l->s, tl, tr, b->hin, K_TICK) : v->run(l->as ? l->at : &l->s, l->next == l->cut ? l->v : l->was, &e, tl, tr, K_TICK)) {
                 float g = l->gain * l->amp * l->now * (n ? 1.0f - 0.3f * b->duck : 1.0f), send = (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, w = l->env.now, dw, room = send * l->to_room;
                 send *= l->to_echo;
-                if (l->env.floor < 1.0f || w < 0.999f) {   /* (joined by straight lines: a tick is 0.7 ms) */
+                if (l->env.floor < 1.0f || w < 0.999f || l->env.up == 2) {   /* (joined by straight lines: a tick is 0.7 ms) */
                     dw = (k_shape_tick(&l->env) - w) * (1.0f / (float)K_TICK);
                     for (i = 0; i < K_TICK; i++) { w += dw; tl[i] *= w; tr[i] *= w; if (hiss) b->hin[i] *= w; }   /* (hin: only by the lane that put it there) */
                 }
@@ -392,7 +429,7 @@ static inline void k_band_tick(k_band *b)
                     if (!n) b->floor[i] = x;
                     ein[i] += 0.4f * send * x; rin[i] += 0.35f * room * x;
                 }
-            } else if (l->env.floor < 1.0f)
+            } else if (l->env.floor < 1.0f || (l->env.dip && l->env.up))
                 k_shape_tick(&l->env);   /* the sound is over, its envelope is not: or the next hit would find it still up */
         }
         e.open = 1.0f;

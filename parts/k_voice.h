@@ -38,7 +38,16 @@ typedef struct {
     float root;                          /* the same without the phrase's own note in it: what speaks does not sing. (Only where vowel is not 0) */
     uint8_t vowel;                       /* 1..5, A E I O U: what a name says here (k_phrase.h), for what has a throat. 0: nothing in particular */
     uint8_t echo, room, how;             /* how this one hit is played (k_when.h). 0, 0, 0: as they all are */
+#ifdef K_STEPS                           /* a hand has drawn on its step (k_phrase.h) */
+    uint8_t drawn, glide;                /* how hard is a hand's; it comes sliding from the note before, whatever the voice does by itself */
+    float force;                         /* drawn: -1 hardly .. 0 as a plain hit .. 1 as hard as it goes. It opens with it, not only gets louder */
+#endif
 } k_hit;
+#ifdef K_STEPS
+#define K_UNDRAWN , 0, 0, 0.0f          /* the end of one that is written out */
+#else
+#define K_UNDRAWN
+#endif
 
 typedef struct {
     const float *floor;                  /* what the floor lane plays in these samples: what shakes the metal */
@@ -46,7 +55,21 @@ typedef struct {
     float open;                          /* 1: as it is. More: every filter opens. Another lane's loudness can be on it */
     float bright;                        /* -1..1: the bar's slow lean, for what breathes */
     const float (*bar)[16];              /* or 0. What makes the bar's sixteen hits differ, when it is to be the same bar each time (k_smear.h) */
+#ifdef K_STEPS
+    float bend;                          /* the newest note is this many times where it is going: a slide on its way there. 1: it is there */
+#endif
 } k_env;
+#ifdef K_STEPS
+#define K_BENT(e, hz) ((hz) * (e)->bend)
+#define K_BENT_IF(e, newest, hz) ((newest) ? (hz) * (e)->bend : (hz))   /* where notes ring on beside each other only the newest slides */
+#define K_GLIDES(h) ((h)->glide)
+static inline uint32_t k_bent_inc(const k_env *e, uint32_t inc) { return e->bend == 1.0f ? inc : (uint32_t)((float)inc * e->bend); }
+#else
+#define K_BENT(e, hz) (hz)
+#define K_BENT_IF(e, newest, hz) (hz)
+#define K_GLIDES(h) 0
+#define k_bent_inc(e, inc) (inc)
+#endif
 
 typedef struct {
     const char *name, *about;

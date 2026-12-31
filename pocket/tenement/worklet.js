@@ -2,9 +2,9 @@
 // TENEMENT's firmware in an AudioWorklet, for the page beside it. The page's messages are calls to web.c's ph_* functions, made between two
 // quanta; what it draws from goes back some thirty times a second, the words and the open loop's rows only when they have changed.
 // The looper's own (loops.h's pg_* functions): a scene's loops are kept here while another scene plays, and so are the steps UNDO goes back.
-const EVERY = 11, STEPS = 16, WAIT = 5, CAUGHT = ["pg_grab", "pg_catch", "pg_last", "pg_lift", "pg_copy", "pg_home", "pg_here"];
+const EVERY = 11, STEPS = 16, WAIT = 5, OLD = 16, CAUGHT = ["pg_grab", "pg_catch", "pg_last", "pg_lift", "pg_copy", "pg_home", "pg_here"];
 class Pocket extends AudioWorkletProcessor {
-  constructor({ processorOptions: { module, store, fresh, sets, wait, trim } }) {
+  constructor({ processorOptions: { module, store, fresh, sets, wait, trim, ways } }) {
     super();
     this.q = 0; this.log = []; this.busy = this.wasBusy = 0;   // blocks of sound so far, and what was asked before which of them: a session (session.js)
     const stub = new Proxy({}, { get: () => () => 0 });
@@ -18,6 +18,7 @@ class Pocket extends AudioWorkletProcessor {
     ex.web_master(2800);                                    // as loud as the FM-1 page starts: the two are to sound the same
     ex.web_boot();
     if (fresh) ex.ph_fresh();
+    this.old = !ways; this.asBefore();
     this.trim(trim);
     this.beat = 0;
     [this.N, this.HEAD, this.LOOP, this.LOOPS, , this.FIELDS, , this.ROW, this.PT] = Array.from({ length: 9 }, (_, k) => ex.pg_size(k));
@@ -43,6 +44,7 @@ class Pocket extends AudioWorkletProcessor {
     };
   }
   trim(t) { for (let l = 0; l < 6; l++) this.ex.ph_do(29, l, Math.round(+t?.[l]) || 0); }   // how loud each of the six places is, whatever sound is in it: the page keeps it
+  asBefore() { if (this.old) this.ex.pg_set(OLD, 1); }       // a session from before 2026-12-31 (it says no ways): a dial turned others on then, and it is played as it was
   trims() { const s = new Float32Array(this.ex.memory.buffer, this.ex.ph_state(), this.ex.ph_state_n()); return [0, 1, 2, 3, 4, 5].map((l) => s[this.ABOUT + this.EACH * l + 57]); }
   anew() { this.words = ""; this.board = ""; this.rev = -1; }
   /* the loops of every scene, as bytes: the one that plays has its own in the engine, the rest are here */
@@ -134,6 +136,7 @@ class Pocket extends AudioWorkletProcessor {
       ex.web_store_set_len(0, store ? store.length : 0);
       ex.ph_again();
     }
+    this.asBefore();
     const mine = sets || guest ? Object.fromEntries(this.sets) : null;   // (the loops go too: the page has them now, and what was still to be told of them is in there)
     if (mine) { this.saveIn = 0; if (sets) this.shelf(sets); }
     this.anew();
@@ -148,7 +151,7 @@ class Pocket extends AudioWorkletProcessor {
     if (words !== this.words) {
       this.words = words;
       m.names = [0, 1, 2, 3].map((k) => this.text(15, k, 0));
-      m.fields = Array.from({ length: FIELDS }, (_, k) => [this.text(12, k, 0), this.text(13, k, 0), this.text(14, k, 0)]);
+      m.fields = Array.from({ length: FIELDS }, (_, k) => [this.text(12, k, 0), this.text(13, k, 0), this.text(14, k, 0), this.text(26, k, 0)]);
     }
     if (s[8] >> 2 === this.station) {                       // what the station's board says
       const board = [0, 1, 2, 3, 4, 5].map((l) => [this.text(19, l, 0), this.text(19, l, 1)]);
@@ -159,6 +162,7 @@ class Pocket extends AudioWorkletProcessor {
       const is = f(ex.ph_why(this.why), 8);
       m.why = { f: this.why, is, set: this.text(25, this.why, Math.round(is[0])), plays: this.text(25, this.why, Math.round(is[7])) };
     }
+    const grid = new Int16Array(ex.memory.buffer, ex.ph_steps(), 4 + 4 * 32); if (!this.grid || grid.some((v, k) => v !== this.grid[k])) this.grid = m.grid = grid.slice();   // (the rows of the steps in hand)
     this.told(m);
     m.q = this.q; if (this.log.length) { m.log = this.log; this.log = []; }
     if (this.keep && ex.ph_keep()) {

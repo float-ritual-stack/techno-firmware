@@ -4,11 +4,12 @@
 // Kept here: a scene's loops while another scene plays, and the steps UNDO goes back.
 const EVERY = 11, STEPS = 16;
 class Hands extends AudioWorkletProcessor {
-  constructor({ processorOptions: { module, sets, scene, still } }) {
+  constructor({ processorOptions: { module, sets, scene, still, ways } }) {
     super();
     this.q = 0; this.log = [];                               // blocks of sound so far, and what was asked before which of them: a session (session.js)
     const ex = this.ex = new WebAssembly.Instance(module, {}).exports;
     this.lr = ex.pg_init(1);
+    if (!ways) ex.pg_set(16, 1);                             // (a session from before 2026-12-31: a dial turned others on then)
     [this.N, this.HEAD, this.LOOP, this.LOOPS, this.DIAL, this.FIELDS, this.LAYERS, this.ROW] = Array.from({ length: 8 }, (_, k) => ex.pg_count(k));
     [this.STAY, this.PT] = [17, 20].map((k) => ex.pg_count(k));
     this.setN = ex.pg_kept_n(); this.OFF = ex.pg_kept_at(2);
@@ -71,7 +72,7 @@ class Hands extends AudioWorkletProcessor {
     const at = this.HEAD + this.LOOPS * this.LOOP, presets = [0, 1, 2].map((k) => this.text(9, k, 0)), words = [st[2], st[17], ...presets, ...Array.from({ length: this.FIELDS }, (_, k) => [...st.subarray(at + this.DIAL * k, at + this.DIAL * k + 3), Math.round(127 * st[at + this.DIAL * k + 4])].join())].join();
     if (words !== this.words) {
       this.words = words;
-      m.fields = Array.from({ length: this.FIELDS }, (_, k) => [this.text(7, k, 0), this.text(8, k, st[at + this.DIAL * k])]);
+      m.fields = Array.from({ length: this.FIELDS }, (_, k) => [this.text(7, k, 0), this.text(8, k, st[at + this.DIAL * k]), this.text(11, k, 0)]);
       m.presets = presets;
       m.bigs = [0, 1, 2, 3].map((k) => [0, 1, 2, 3].map((q) => this.text(5, k, q)));
     }

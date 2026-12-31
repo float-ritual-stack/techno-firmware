@@ -5,7 +5,7 @@ Which of the four you are in is one variable in one table, and it is always on t
 
 | Mode | What it is for | What moves by itself |
 | --- | --- | --- |
-| GENERATIVE | leave it on | small loops pass over the preset and go home again ([below](#small-loops-generative-and-coffee-table-go-home-again)). Every few minutes, at a line of eight bars, one sound leaves or one comes back, and nothing else: it thins out to one over the kick, holds, fills up to HOW MANY (3), holds (at 1 that is one sound, then the kick alone, then another). What comes back is what went; every other time something in its place, if FROM lets it, and every fourth change another kick or low takes over where the one before was. CHANGE NOW always brings another sound, from where FROM says: the one that has been the same for longest becomes another, the kick too (it keeps its pattern). With no small loops in FROM it is as it was before them: changes four times as often, and the sounds lean toward a relative and come back, the kick and one more holding still |
+| GENERATIVE | leave it on | small loops pass over the preset and go home again ([below](#small-loops-generative-and-coffee-table-go-home-again)). At a line of eight bars, as often as OFTEN says (every line at the top, every three or four minutes at the bottom), one thing changes: one time a sound becomes another, the longest unchanged first, the next time one leaves or one comes back. So half an hour alone at a low OFTEN has changed most of the kit, and at the middle all of it. Who leaves and who comes: it thins out to one over the kick, holds, fills up to HOW MANY (3), holds (at 1 that is one sound, then the kick alone, then another). What comes back is what went, or every other time something in its place, if FROM lets it. CHANGE NOW always brings another sound, from where FROM says: the one that has been the same for longest becomes another, the kick too (it keeps its pattern). With no small loops in FROM it is as it was before them: changes nearly twice as often, every fourth one another kick or low, and the sounds lean toward a relative and come back, the kick and one more holding still |
 | COFFEE TABLE | the place the scene is, with four dials in it, other ones in every scene | nothing but the small loops, as far as HOW FAR FROM HOME says |
 | NOODLE | one sound at a time: its voice, envelope, LFO, pattern | only its own LFO |
 | PERFORMANCE | keys that do something while they are held, and dials that go round | the loops you recorded; they go on in the other modes too |
@@ -88,7 +88,7 @@ the whole blow was held back, and the pipe lost its body with its spit; now only
 
 **Every knob is heard, with all the rest playing.** (2026-12-29, after lf1m: "been a few times have been trying to adjust a sound but nothing seems to
 be changing until i solo it".) Each knob was turned in fifths of its way with all six sounds on, and what moved was listened for during the turn and
-twelve bars after. Dials have no flat ends (`ENDS`, `FAR` in `core.c`); an envelope longer than its sound lengthens the sound (`wake`); THIN fades a hit
+twelve bars after. Dials have no flat ends (`ENDS`, `FAR` in `core.c`); an envelope longer than its sound lengthens the sound; THIN fades a hit
 out before it takes it; ECHO is how much goes into the echo as well as how often it comes round. In GENERATIVE the sound a hand was last on holds still,
 lean and all, and the weather takes others out first. Still hard to hear: most of the drowned low's dials (RUMBLE), under the kick, and ECHO in DOOR SHUT.
 
@@ -104,7 +104,7 @@ SWEATBOX has its bears, and there SELECT walks the pages as it does elsewhere.
 been lately, its dot where it is now; the dial itself stays where it was set.
 
 **Only a hand writes the take.** (lf1m's pick, 2026-12-29, after "some of the sounds are not behaving quite as they used to even when nothing is being
-automated".) A hand writes the one dial it moved (and one that dial cannot be heard without: `WAITS`), from where it was heard. What moves by itself, the
+automated".) A hand writes the one dial it moved, from where it was heard. What moves by itself, the
 lean, the big dials' sway, the loops, the LFO, is worked out on top in `hear`, and adds exactly nothing when it is not there. So:
 - leaving GENERATIVE stops the lean where it is and stores nothing; UNDO takes it away, big dials too; KEEP keeps what is heard. A reload gives the take as written.
 - a sound that leans to a relative of another kind keeps its own pipe, chord or wave (`between`): only what can go there gradually does.
@@ -117,14 +117,19 @@ lean, the big dials' sway, the loops, the LFO, is worked out on top in `hear`, a
 
 `tests/take_test.c` holds to this. A new thing that moves the sounds gets its line there: with it off, nothing changes.
 
-**No dial waits for another.** Turning an envelope's ATTACK, HOLD or DECAY opens it (SUSTAIN to 0), an LFO's RATE, SHAPE or MOVES gives it a depth, and
-a few of a voice's own do the same for the one they need (`WAITS` in `core.c`). `FAR` there says which dials reach further than the kit's. An LFO can
+**One hand, one dial.** (2026-12-31, lf1m: "i touch attack, and put it back to 0 [...] the settings in both the screenshots are the same - so that
+curve should look the same".) A dial moves itself and no other, and put back where it was, everything is as it was. The envelope is the usual one: up over
+ATTACK, full over HOLD, down over DECAY to SUSTAIN. ATTACK is heard at any SUSTAIN: a hit goes down first by as much as SUSTAIN is over 25 (`dip` in
+`parts/k_play.h`). A dial that does nothing as things are is dim and says which one it needs (`TN_WAIT` in `core.c`): HOLD and DECAY want less SUSTAIN,
+RATE, SHAPE and MOVES more DEPTH. A dial that a preset has set past its ends can go back there (`tn_ends_of`). Before that a hand on one of these moved
+the other as well (`wake`, from PR 45); a session or a loop from then is still played so (`HS_OLD`). `FAR` there says which dials reach further than the kit's. An LFO can
 move any dial its sound has on EDIT, or its LEVEL. Some dials are read only as a hit begins (the kick's TOP, DROP and HOLD; `STRUCK` in `core.c`), and some
 sounds are over before an LFO gets anywhere: there it has a place for each hit, on the clock while three hits or more fit in a round, else counting hits. What the envelope shapes is how loud each hit is, over its own length.
 
 | Where | What |
 | --- | --- |
 | `modes.h` | the machine: nine states, nine events, where each leads, and what may move by itself in each. Included by the core, the app, the phone page and the test |
+| `k_line` in `parts/k_phrase.h` | on the phone's page only (`K_STEPS`): what a hand has drawn on a pattern's steps, how hard (HIT), how high (PITCH) and which are slid into (SLIDE). HIT and PITCH can each go round at a length of their own; a harder hit opens the sound too, and THIN takes the quietest drawn first. A step nobody drew is as written. Orders 31 to 34; `tests/steps_test.c`, `pocket/tests/steps.mjs` |
 | `who.h` | who may move a sound: a row for each thing that can be so (a solo in NOODLE, a hand, REC, ERASE, PIN, loops that wait, AGAIN, STAY, a catch), in the order in which they win, and what each stops or lets through. A new "may this move now" goes in there (`tn_lets`), not in an if of its own; `tests/who_test.c` walks it |
 | `core.c`, `core.h` | the layers a value goes through: the take in hand, the weather, the four dials, the LFO, a held key. The takes, the loops, undo, the diary |
 | `hands.h` | the looper |

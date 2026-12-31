@@ -61,6 +61,7 @@ sketch: sketch-host sketch-web
 	@if [ -f $(SKD)/tests/spot_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/spot_test.c -o $(SKB)/spot_test -lm && $(SKB)/spot_test; fi   # the volume of a place
 	@if [ -f $(SKD)/tests/now_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/now_test.c -o $(SKB)/now_test -lm && $(SKB)/now_test; fi   # CHANGE NOW brings what FROM has lit
 	@if [ -f $(SKD)/tests/who_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/who_test.c -o $(SKB)/who_test -lm && $(SKB)/who_test; fi   # who may move a sound, and what a solo in NOODLE holds
+	@if [ -f $(SKD)/tests/steps_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/steps_test.c -o $(SKB)/steps_test -lm && $(SKB)/steps_test; fi   # what is drawn on a pattern's steps
 	@if [ -f $(SKD)/tests/harsh.c ]; then $(CC) $(SK_CFLAGS) $(SKD)/core.c $(SKD)/tests/harsh.c -o $(SKB)/harsh -lm && $(SKB)/harsh; fi   # its pipes do not spit
 	@$(NODE) tests/sketch_emu_test.mjs $(SKB)/build/emu
 

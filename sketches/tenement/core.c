@@ -117,6 +117,18 @@ static void floor_is(sk_core *c)         /* another kick starts from nothing: be
     }
 }
 static float click_ms(const sk_core *c) { return c->hand.name / TN_TAKES == TN_WALL ? 5.0f : 3.0f; }   /* SINE WALL's kick has a longer one: "the clicky kick" */
+#ifdef K_STEPS
+static float floor_drawn(const sk_core *c, kx_vals *x, float bend)   /* the hit a hand has drawn: harder it knocks and is dirtier, softer it keeps its lows; and all of it is as high as it is drawn */
+{
+    float much = 1.0f, up = (1.0f + c->kick_pitch) * bend;
+    if (c->kick_force != 0.0f) {
+        const kx_vals was = *x;
+        much = kx_touch(x, &was, c->kick_force);
+    }
+    if (up > 1.0001f || up < 0.9999f) { x->top *= up; x->rest *= up; }
+    return much;
+}
+#endif
 static void floor_strike(void *st, const float *v, const k_env *e, const k_hit *h)
 {
     static const float RUM[K_PROPS] = { [KU_LENGTH] = 100.0f };
@@ -125,7 +137,13 @@ static void floor_strike(void *st, const float *v, const k_env *e, const k_hit *
     kx_vals x;
     floor_is(c);
     simmer(v, &x, is_simmer(c->b.lane[0].cut), click_ms(c));
+#ifdef K_STEPS
+    c->kick_force = h->drawn ? h->force : 0.0f;
+    c->kick_pitch = h->hz * (1.0f / 43.6535f) - 1.0f;
+    kx_strike(&c->kick, &x, h->vel * floor_drawn(c, &x, 1.0f));
+#else
     kx_strike(&c->kick, &x, h->vel);
+#endif
     far.len = 8.0f * P_SR;
     if (is_simmer(c->b.lane[0].cut))
         kv_rumble_strike(&c->under, RUM, e, &far);
@@ -139,6 +157,9 @@ static int floor_run(void *st, const float *v, const k_env *e, float *l, float *
     (void)e;
     floor_is(c);
     simmer(v, &x, is_simmer(c->kick_is), click_ms(c));
+#ifdef K_STEPS
+    (void)floor_drawn(c, &x, e->bend);
+#endif
     heard = kx_run(&c->kick, &x, l, n, 0u);
     for (i = 0; i < n; i++)
         r[i] = l[i];
@@ -191,7 +212,7 @@ static __attribute__((noinline)) void building(sk_core *c)
     k_env e;
     if (metal) { v[KT_THING] = m->v[KT_THING]; v[KT_TUNE] = m->v[KT_TUNE]; }
     if (c->pipes_of[0] != v[KT_THING] || c->pipes_of[1] != v[KT_TUNE] || c->pipes_of[2] != b->key) {   /* another pipe: its notes, and what rings goes on in them */
-        k_hit h = { 0.0f, 43.6535f * k_semis(b->key), 1000.0f, 0, 0, 0, 7u, 43.6535f, 0, 0, 0, 0 };
+        k_hit h = { 0.0f, 43.6535f * k_semis(b->key), 1000.0f, 0, 0, 0, 7u, 43.6535f, 0, 0, 0, 0 K_UNDRAWN };
         float a[2 * KT_MODES];
         for (i = 0; i < KT_MODES; i++) { a[2 * i] = q->x[i]; a[2 * i + 1] = q->y[i]; }
         c->pipes_of[0] = v[KT_THING]; c->pipes_of[1] = v[KT_TUNE]; c->pipes_of[2] = b->key;
@@ -351,6 +372,43 @@ static void cut_in(tn_sound *s, int cut)
         s->v[i] = K_CUT[cut].v[i];
 }
 
+/* all of a pattern that is a hand's: what is put in, taken out, and drawn on it */
+static void tn_steps_from(tn_sound *s, const tn_sound *from)
+{
+    s->add = from->add; s->off = from->off;
+#ifdef K_STEPS
+    tn_copy(&s->line, &from->line, sizeof s->line);
+#endif
+}
+#ifdef K_STEPS
+static int tn_line_same(const k_line *a, const k_line *b)
+{
+    int i;
+    for (i = 0; i < 32; i++) if (a->pitch[i] != b->pitch[i] || a->hit[i] != b->hit[i]) return 0;
+    return a->slide == b->slide && a->pitch_n == b->pitch_n && a->hit_n == b->hit_n;
+}
+void tn_line_held(k_line *d)
+{
+    int i;
+    for (i = 0; i < 32; i++) { d->pitch[i] = (int8_t)lim(d->pitch[i], -24, 24); d->hit[i] = (int8_t)lim(d->hit[i], 0, 100); }
+    d->pitch_n = (uint8_t)lim(d->pitch_n, 0, 32); d->hit_n = (uint8_t)lim(d->hit_n, 0, 32);
+}
+#endif
+static int tn_steps_same(const tn_sound *a, const tn_sound *b)
+{
+#ifdef K_STEPS
+    if (!tn_line_same(&a->line, &b->line)) return 0;
+#endif
+    return a->add == b->add && a->off == b->off;
+}
+static void tn_steps_none(tn_sound *s)
+{
+    s->add = s->off = 0;
+#ifdef K_STEPS
+    sk_zero(&s->line, sizeof s->line);
+#endif
+}
+
 static void line_in(tn_sound *s, const tn_line *q)   /* (its sound is one of the kit's cuts, or one of TENEMENT's own) */
 {
     int i = k_cut_at(q->cut), j = k_phrase_at(q->phrase), r;
@@ -376,7 +434,7 @@ static void line_in(tn_sound *s, const tn_line *q)   /* (its sound is one of the
     s->turn = s->loop = s->trim = 0;
     s->near = 100;
     s->late = s->stuck = s->habit = s->echo = s->room = 0;
-    s->add = s->off = 0;
+    tn_steps_none(s);
 }
 
 static const tn_flood *flood_of(int name, int lane)
@@ -537,6 +595,28 @@ void tn_ends(const tn_sound *s, int f, int *lo, int *hi)
         *lo = v < *lo ? v : *lo;
         *hi = v > *hi ? v : *hi;
     }
+}
+
+void tn_ends_of(const sk_core *c, int l, const tn_sound *s, int f, int *lo, int *hi)
+{
+    tn_ends(s, f, lo, hi);
+    if (f <= F_FADE && c->past[l].cut == s->cut && c->past[l].has >> f & 1u) {
+        const int v = c->past[l].v[f];
+        *lo = v < *lo ? v : *lo;
+        *hi = v > *hi ? v : *hi;
+    }
+}
+static void past_ends(sk_core *c, int l, const tn_sound *s, int f, int was)   /* s has just been turned: was where it stood past the ends the dial has now? */
+{
+    int lo, hi;
+    tn_ends_of(c, l, s, f, &lo, &hi);
+    if (f > F_FADE || (was >= lo && was <= hi))
+        return;
+    if (c->past[l].cut != s->cut)
+        c->past[l].has = 0;
+    c->past[l].cut = s->cut;
+    c->past[l].has |= (uint16_t)(1u << f);
+    c->past[l].v[f] = (int16_t)was;
 }
 
 /* every generator has at least four to flip through: the kit's cuts are one or two for some of them. Each is
@@ -1022,7 +1102,7 @@ static int renew(sk_core *c, int l)
         if (!l || tn_station(c)) {       /* (and a train its name) */
             const tn_sound *was = tn_heard(c, l);
             s.phrase = was->phrase; s.turn = was->turn; s.loop = was->loop; s.trim = was->trim; s.habit = was->habit;
-            s.add = was->add; s.off = was->off; s.near = was->near; s.late = was->late; s.stuck = was->stuck;
+            tn_steps_from(&s, was); s.near = was->near; s.late = was->late; s.stuck = was->stuck;
         }
         w = c->p[P_JOBS] ? clash(c, l, &s, s.turn) : 0.0f;
         if (best < 0 || w < least) {     /* (the first one there is, or of a few the one that lies over the others least) */
@@ -1432,9 +1512,9 @@ static void land(sk_core *c, int name)   /* a take, now */
     flaps(c, 9);
 }
 
-/* a hand on a dial of something that is off turns it on: a dial that waits for another one is a dial that does nothing.
- * The voice's own: { voice, the dial, the one it waits for, 1 if that is too far up and 0 if too far down, from where on, where it is put } */
-static const int16_t WAITS[][6] = {
+/* a dial that needs another one to be heard. It says so (tn_waits) and leaves that one alone: a hand moves the dial it is on, and no other.
+ * lf1m, 2026-12-31: "i touch attack, and put it back to 0 --- to me, the settings in both the screenshots are the same" */
+const tn_wait TN_WAIT[TN_WAITS] = {
     { KV_GRAIN, KG_AT, KG_BODY, 0, 90, 130 },         /* where the body is: there is none */
     { KV_PING, KP_RATIO, KP_METAL, 0, 40, 80 },       /* which bell: it is no bell */
     { KV_RUMBLE, KU_WIDTH, KU_FROM, 1, 40, 10 },      /* the noise's width: there is no noise */
@@ -1442,14 +1522,25 @@ static const int16_t WAITS[][6] = {
     { KV_HUM, KH_SWELL, KH_LENGTH, 1, 70, 50 }, { KV_HUM, KH_FADE, KH_LENGTH, 1, 70, 50 },
     { KV_STRINGS, KS_SWELL, KS_LENGTH, 1, 70, 50 }, { KV_STRINGS, KS_FADE, KS_LENGTH, 1, 70, 50 },
     { KV_WALL, KW_SOFT, KW_LENGTH, 1, 70, 50 }, { KV_WALL, KW_SOFT, KW_SPECKS, 1, 70, 40 },   /* (a hiss swells, a crack does not) */
+    { -1, F_HOLD, F_FLOOR, 1, 99, 0 }, { -1, F_FADE, F_FLOOR, 1, 99, 0 },   /* nothing to fall to */
+    { -1, F_RATE, F_DEPTH, 0, 1, 70 }, { -1, F_SHAPE, F_DEPTH, 0, 1, 70 }, { -1, F_TO, F_DEPTH, 0, 1, 70 },
 };
-static void wake(tn_sound *s, int f, int to)
+const tn_wait *tn_waits(const tn_sound *s, int f)
+{
+    int i;
+    for (i = 0; i < TN_WAITS; i++) {
+        const tn_wait *w = &TN_WAIT[i];
+        if (f == w->f && (w->voice < 0 || w->voice == voice_of(s)) && (w->less ? tn_field(s, w->on) > w->at : tn_field(s, w->on) < w->at)) return w;
+    }
+    return 0;
+}
+static void wake(tn_sound *s, int f, int to)   /* the old way (HS_OLD, and layers recorded then): a hand on a dial of something that is off turns it on */
 {
     uint32_t i;
-    for (i = 0; i < sizeof WAITS / sizeof WAITS[0]; i++) {
-        const int16_t *w = WAITS[i];
-        if (voice_of(s) == w[0] && f == w[1] && (w[3] ? s->v[w[2]] > w[4] : s->v[w[2]] < w[4]))
-            s->v[w[2]] = w[5];
+    for (i = 0; i < TN_WAITS; i++) {
+        const tn_wait *w = &TN_WAIT[i];
+        if (voice_of(s) == w->voice && f == w->f && (w->less ? s->v[w->on] > w->at : s->v[w->on] < w->at))
+            s->v[w->on] = w->to;
     }
     if (f >= F_ATTACK && f <= F_FADE && s->env.floor == 100) {
         if (!tn_env_is(s)) {             /* AS MADE: nothing in it yet, so room for the one that is turned to be heard in */
@@ -1503,16 +1594,36 @@ static void preset_in(const sk_core *c, tn_sound *s, int part, int a)   /* a pre
         s->lfo.rate = w->rate; s->lfo.depth = w->depth; s->lfo.shape = w->shape;
     } else {
         s->phrase = (int16_t)lim(a, 0, K_PHRASES - 1);
-        s->add = s->off = 0;
+        tn_steps_none(s);
         s->turn = s->loop = 0;
     }
 }
+
+#ifdef K_STEPS
+static void draw(k_line *d, int what, int a, int b)
+{
+    if (what == O_ROW) {
+        if (b < 0 && a == ROW_GLIDE) d->slide = 0;
+        if (b < 0 && a != ROW_GLIDE) sk_zero(a == ROW_PITCH ? d->pitch : d->hit, sizeof d->hit);
+        if (a == ROW_PITCH) d->pitch_n = (uint8_t)lim(b, 0, 32);
+        if (a == ROW_HIT) d->hit_n = (uint8_t)lim(b, 0, 32);
+        return;
+    }
+    if (a < 0 || a > 31) return;
+    if (what == O_PITCH) d->pitch[a] = (int8_t)lim(b, -24, 24);
+    else if (what == O_HIT) d->hit[a] = (int8_t)lim(b, 0, 100);
+    else d->slide = (d->slide & ~(1u << a)) | (uint32_t)(b != 0) << a;
+}
+#define IS_DRAWN(what) ((what) >= O_PITCH && (what) <= O_ROW)
+#else
+#define IS_DRAWN(what) 0
+#endif
 
 static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the sound in hand */
 {
     int i, lo, hi, same = 0;
     if (what == O_FIELD && a >= 0 && a < F_N && !hd_writes(c)) {   /* a dial put where it is: nobody did a thing */
-        tn_ends(s, a, &lo, &hi);
+        tn_ends_of(c, c->picked, s, a, &lo, &hi);
         same = lim(b, lo, hi) == tn_field(s, a);
     }
     if (what == O_DIAL && a >= 0 && a < P_ALL)
@@ -1521,11 +1632,11 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         c->quiet = 0;
         return;
     }
-    if ((what == O_FIELD || (what >= O_CUT && what <= O_NOTE) || what == O_THROW) && !(what == O_NOTE && c->mute >> c->picked & 1))   /* (a note is no wish to have it back: it stays off) */
+    if ((what == O_FIELD || (what >= O_CUT && what <= O_NOTE) || what == O_THROW || IS_DRAWN(what)) && !(what == O_NOTE && c->mute >> c->picked & 1))   /* (a note is no wish to have it back: it stays off) */
         wake_up(c, c->picked), bring(c, c->picked);   /* a hand on a sound that waits, or is off: it would hear nothing of what it does */
     if (what == O_DIAL && P_IS_LEVEL(a))
         wake_up(c, a - P_LEVEL);
-    if ((what >= O_FIELD && what <= O_STEP) || what == O_THROW)
+    if ((what >= O_FIELD && what <= O_STEP) || what == O_THROW || IS_DRAWN(what))
         in_front(c, c->picked);
     if ((what == O_DIAL && P_IS_LEVEL(a)) || (what == O_ALONE && b != 2))
         in_front(c, what == O_DIAL ? a - P_LEVEL : lim(a, 0, KL_N - 1));
@@ -1564,7 +1675,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         if (a < 0 || a >= F_N)
             break;
         enter(c, EV_TURN);
-        tn_ends(s, a, &lo, &hi);
+        tn_ends_of(c, c->picked, s, a, &lo, &hi);
         b = lim(b, lo, hi);
         if (hd_writes(c) && a != F_STUCK && (!hd_choice(s, a) || hd_find(c, c->hands.s.cur, c->picked, a) >= 0)) {   /* (a choice stays where it is put, unless this loop has it already) */
             hd_stamp(c, c->picked, a, (float)b);
@@ -1574,19 +1685,22 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
             break;
         if (hd_choice(s, a))
             hd_note(&c->hands, c->picked, a, voice_of(s), (float)tn_field(s, a), (float)b);
-        wake(s, a, b);
+        if (c->hands.old) wake(s, a, b);
         if (a == F_TO) {
             i = to_prop(voice_of(s), b);
             b = i < 0 ? TO_LEVEL : to_of(voice_of(s), i);
         }
         if (a == F_NAME) {               /* another name on the board: as it is spelled */
             b += k_phrase_first(KL_N);
-            s->add = s->off = 0;
+            tn_steps_none(s);
             s->turn = s->loop = 0;
         }
         if (a >= F_NEAR && a <= F_STUCK)
             flaps(c, a == F_NAME ? 9 : 0);
+        i = tn_field(s, a);
         *field(s, a) = (int16_t)b;
+        if (!c->hands.old)
+            past_ends(c, c->picked, s, a, i);
         if (a >= F_RATE && a <= F_TO)
             flood_in(c, c->picked, 2.0f);
         break;
@@ -1620,6 +1734,12 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
                 s->add ^= bit;
         }
         break;
+#ifdef K_STEPS
+    case O_PITCH: case O_HIT: case O_GLIDE: case O_ROW:
+        enter(c, EV_TURN);
+        draw(&s->line, what, a, b);
+        break;
+#endif
     case O_NOTE:
         c->b.lane[c->picked].poke = 1.0f;
         c->b.lane[c->picked].poke_note = (float)a;
@@ -1754,7 +1874,7 @@ void tn_do(sk_core *c, int what, int a, int b)
 {
     const int l = c->picked, part = what == O_CUT || what == O_THROW ? SG_VOICE : what == O_ENV ? SG_ENV : what == O_LFO ? SG_LFO : what == O_PHRASE ? SG_PHRASE : -1;
     tn_sound was, now;
-    if (part >= 0 || what == O_FIELD || what == O_STEP) {
+    if (part >= 0 || what == O_FIELD || what == O_STEP || IS_DRAWN(what)) {
         if (part >= 0)
             enter(c, EV_TURN), hd_adopt(c, l);
         if (part >= 0 && what != O_THROW)
@@ -2143,11 +2263,16 @@ static void hear(sk_core *c)             /* every TN_CTL samples: the layers, on
         n->how.cut = s->off | (TN_LED(c) >> l & 1 ? 0u : c->stray[l].cut);
         n->how.add = s->add | (TN_LED(c) >> l & 1 ? 0u : c->stray[l].add);
         n->how.add |= extra(crowd, l, busy) & ~(uint32_t)s->off;
+#ifdef K_STEPS
+        tn_copy(&c->drawn[l], &s->line, sizeof c->drawn[l]);
+        n->how.line = &c->drawn[l];
+#endif
         /* its envelope */
         n->env.attack = (float)s->env.attack;
         n->env.hold = (float)s->env.hold;
         n->env.fade = (float)s->env.fade * p_exp2(1.5f * melt);
         n->env.floor = 0.01f * (float)s->env.floor;
+        n->env.dip = (uint8_t)(c->hands.old || s->env.attack < 1 || s->env.floor <= 25 ? 0 : (s->env.floor - 25) * 100 / 75);   /* (none for the presets: 25 and under) */
         if (l == mine) {
             for (i = F_ATTACK; i < F_N; i++)
                 c->live[i] = (float)tn_field(s, i);

@@ -47,6 +47,8 @@ static void hear_kick(int cut, int f, int v, float g[OCTS][PARTS])
     tn_do(&c, O_PICK, KL_FLOOR, 0);
     tn_do(&c, O_CUT, cut, 0);
     tn_do(&c, O_ALONE, KL_FLOOR, 0);
+    if (f == F_HOLD || f == F_FADE)      /* (they need less SUSTAIN, and say so) */
+        tn_do(&c, O_FIELD, F_FLOOR, 0);
     if (f >= 0)
         tn_do(&c, O_FIELD, f, v);
     go(400);
@@ -624,24 +626,28 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
         check(ok && jump == 1 && moves > 4, "GENERATIVE changes one thing at a time, and never the floor");
         check(most_on <= c.p[P_FULL] && fewest == 1, "it thins out to one sound over the kick, and never fills up past HOW MANY");
     }
-    for (ok = 1, i = 0; i < KL_N; i++)   /* a dial of an envelope or an LFO that is off turns it on: none of them waits for another */
-        for (n = F_ATTACK; n <= F_TO; n++) {
+    for (ok = 1, i = 0; i < KL_N; i++)   /* a dial of an envelope or an LFO that is off moves itself and no other, and says which one it waits for. In a session from before, it turned it on */
+        for (n = 2 * F_ATTACK; n <= 2 * F_TO + 1; n++) {
+            const int old = n & 1, f = n >> 1;
             int lo, hi;
-            if (n == F_FLOOR || n == F_DEPTH)
+            if (f == F_FLOOR || f == F_DEPTH)
                 continue;
             fresh();
+            hd_set_to(&c, HS_OLD, old);
             tn_do(&c, O_EVENT, EV_NOO, 0);
             tn_do(&c, O_PICK, i, 0);
             tn_do(&c, O_ENV, 0, 0);
             tn_do(&c, O_LFO, 0, 0);
-            tn_ends(&c.hand.s[i], n, &lo, &hi);
-            s = tn_field(&c.hand.s[i], n);
-            tn_do(&c, O_FIELD, n, s);
+            tn_ends(&c.hand.s[i], f, &lo, &hi);
+            s = tn_field(&c.hand.s[i], f);
+            tn_do(&c, O_FIELD, f, s);
             ok &= c.hand.s[i].env.floor == 100 && !c.hand.s[i].lfo.depth;
-            tn_do(&c, O_FIELD, n, s == lo ? lo + 1 : lo);
-            ok &= n <= F_FADE ? c.hand.s[i].env.floor < 100 : c.hand.s[i].lfo.depth > 0;
+            ok &= (tn_waits(&c.hand.s[i], f) != 0) == (f != F_ATTACK);   /* (ATTACK is heard at any SUSTAIN) */
+            tn_do(&c, O_FIELD, f, s == lo ? lo + 1 : lo);
+            ok &= (f <= F_FADE ? c.hand.s[i].env.floor < 100 : c.hand.s[i].lfo.depth > 0) == old;
         }
-    check(ok, "a dial of an envelope or an LFO that is off turns it on");
+    hd_set_to(&c, HS_OLD, 0);
+    check(ok, "a dial of an envelope or an LFO that is off moves itself alone");
     for (ok = 1, i = 0; i < K_CUTS; i++) {   /* "why can't i target top / tune / drop or hold?": every dial of every sound, and nothing else moves */
         int l = K_VOICE[K_CUT[i].voice].strike == K_VOICE[KV_KICK].strike ? KL_FLOOR : KL_VOICE, at, k, n_ = tn_tos(K_CUT[i].voice);
         for (at = 0; at < n_; at++) {
@@ -744,8 +750,8 @@ int main(int argc, char **argv)          /* (anything: only STAY and what goes w
             tn_ends(&c.hand.s[KL_FLOOR], n, &lo, &hi);
             hear_kick(cut, n, lo, low);
             hear_kick(cut, n, n >= F_ATTACK && n <= F_FADE ? hi / 4 : hi, high);   /* (at its longest an envelope is as long as the kick) */
-            a = apart(was_, low);
-            b = apart(was_, high);
+            a = apart(n == F_HOLD || n == F_FADE ? high : was_, low);
+            b = apart(n == F_HOLD || n == F_FADE ? low : was_, high);
             if (a < 2.5f && b < 2.5f) {
                 printf("    %s field %d: %.1f dB at its lowest, %.1f at its highest\n", K_CUT[cut].name, n, (double)a, (double)b);
                 ok = 0;

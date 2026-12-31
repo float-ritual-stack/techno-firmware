@@ -40,6 +40,7 @@ static uint8_t asked;                    /* the audio side has not answered yet:
 
 /* the store: a take in as few bytes as it needs */
 #define KEEPS 8
+#define DRAWN 760
 typedef struct {
     uint32_t add, off;
     int16_t v[K_PROPS], attack, hold, fade;
@@ -57,7 +58,15 @@ static struct {
     int8_t more[4];                      /* REACT, WANDER, LINGER, TWO MINDS: put at the end, so that what was kept before them is still read */
     int8_t jobs, spare[3];               /* and later still: JOBS, */
     int8_t sends[1 + KEEPS][KL_N][2];    /* and each sound's ECHO and ROOM: the take in hand's, then those of what was kept */
+#ifdef TN_ROOMY
+    uint8_t drawn[DRAWN];                /* and what is drawn on their steps, a bit after a bit: lines_in (the FM-1 has no room for them) */
+#endif
 } set;
+#ifdef TN_ROOMY
+#define SET_3 ((int)__builtin_offsetof(__typeof__(set), drawn))
+#else
+#define SET_3 ((int)sizeof set)
+#endif
 #define SET_2 ((int)__builtin_offsetof(__typeof__(set), jobs))   /* how long it was before those, and before that */
 #define SET_1 ((int)__builtin_offsetof(__typeof__(set), more))
 typedef char set_fits[sizeof set <= PLAT_STORE_MAX ? 1 : -1];
@@ -216,6 +225,58 @@ static void unpack(tn_take *f, const small_take *t, int8_t sends[KL_N][2])
         f->big[i] = (int16_t)within(t->big[i], 0, 100);
 }
 
+#ifdef TN_ROOMY
+/* What a hand has drawn, of the sounds that have any: which one (its take * KL_N + its place, + 1; 0: no more), the two rows' own lengths, how many steps
+ * follow, 6 bits each; and a step in 14: how hard, how high + 24, slid into. The take in hand's always fit (6 * 59 bytes); then the kept ones', the last
+ * that was kept first, for as long as there is room: a bar drawn on takes 31 bytes, so two sounds in every one of them do */
+static uint32_t drawn_at;
+static void bits_in(uint32_t v, int n) { for (; n--; drawn_at++, v >>= 1) set.drawn[drawn_at >> 3] = (uint8_t)(set.drawn[drawn_at >> 3] | (v & 1u) << (drawn_at & 7u)); }
+static uint32_t bits_out(int n) { uint32_t v = 0; int i; for (i = 0; i < n && drawn_at < 8u * DRAWN; i++, drawn_at++) v |= (uint32_t)(set.drawn[drawn_at >> 3] >> (drawn_at & 7u) & 1u) << i; return v; }
+static void lines_of(int at, const tn_take *f)
+{
+    int l, i, n;
+    for (l = 0; l < KL_N; l++) {
+        const k_line *d = &f->s[l].line;
+        for (n = 32; n && !d->pitch[n - 1] && !d->hit[n - 1] && !(d->slide >> (n - 1) & 1u); n--) { }
+        if (!n && !d->pitch_n && !d->hit_n) continue;
+        if (drawn_at + 24u + 14u * (uint32_t)n > 8u * DRAWN) continue;
+        bits_in((uint32_t)(at * KL_N + l + 1), 6); bits_in(d->pitch_n, 6); bits_in(d->hit_n, 6); bits_in((uint32_t)n, 6);
+        for (i = 0; i < n; i++) { bits_in((uint32_t)d->hit[i], 7); bits_in((uint32_t)(d->pitch[i] + 24), 6); bits_in(d->slide >> i & 1u, 1); }
+    }
+}
+static void lines_in(void)
+{
+    int i;
+    sk_zero(set.drawn, sizeof set.drawn);
+    drawn_at = 0;
+    lines_of(0, &core.hand);
+    for (i = 0; i < set.keeps; i++) {    /* (set.next is the one kept longest ago, once all are full) */
+        const int k = ((set.keeps < KEEPS ? set.keeps : set.next) - 1 - i + 2 * KEEPS) % KEEPS;
+        lines_of(1 + k, &kept[k]);
+    }
+}
+static void lines_out(void)
+{
+    uint32_t at;
+    int k, j;
+    for (k = 0; k < KEEPS; k++) for (j = 0; j < KL_N; j++) sk_zero(&kept[k].s[j].line, sizeof(k_line));
+    drawn_at = 0;
+    while ((at = bits_out(6)) && at <= (1u + KEEPS) * KL_N) {
+        const int t = (int)(at - 1u) / KL_N, l = (int)(at - 1u) % KL_N;
+        k_line d = { { 0 }, { 0 }, 0, 0, 0, { 0, 0 } };
+        int i, n;
+        d.pitch_n = (uint8_t)bits_out(6); d.hit_n = (uint8_t)bits_out(6); n = within((int)bits_out(6), 0, 32);
+        for (i = 0; i < n; i++) { d.hit[i] = (int8_t)bits_out(7); d.pitch[i] = (int8_t)((int)bits_out(6) - 24); d.slide |= bits_out(1) << i; }
+        tn_line_held(&d);
+        if (!t) core.hand.s[l].line = d;
+        else if (t <= set.keeps) kept[t - 1].s[l].line = d;
+    }
+}
+#else
+#define lines_in() ((void)0)
+#define lines_out() ((void)0)
+#endif
+
 static void owns_in(void)                /* a person's presets, from the store's form to the core's */
 {
     int i, k;
@@ -234,7 +295,7 @@ static void owns_in(void)                /* a person's presets, from the store's
 void app_init(void)
 {
     const int size = plat_store_size(OBJ_SETTINGS), old = size == SET_1, older = old || size == SET_2;
-    int i, ok = (older || size == (int)sizeof set) && plat_store_load(OBJ_SETTINGS, &set, (uint32_t)size) == size && set.magic == SET_MAGIC;
+    int i, ok = (older || size == SET_3 || size == (int)sizeof set) && plat_store_load(OBJ_SETTINGS, &set, (uint32_t)size) == size && set.magic == SET_MAGIC;
     sk_init(&core, 1u, sk_mem);
 #ifndef TN_ROOMY
     core.hands.undo = &loops_before;
@@ -255,6 +316,7 @@ void app_init(void)
         core.dial[i] = (float)core.p[i];
     core.p[P_JOBS] = (int16_t)(older ? SK_PAR[P_JOBS].def : within(set.jobs, 0, 100));
     unpack(&core.hand, &set.hand, set.sends[0]);
+    lines_out();
     tn_do(&core, O_CALM, 0, 0);         /* who plays and who waits, as it was kept */
     core.b.bpm = (float)core.hand.bpm;
     core.snap = 63u;
@@ -266,6 +328,7 @@ static int save(void)
     int i;
     set.magic = SET_MAGIC;
     pack(&set.hand, set.sends[0], &core.hand);
+    lines_in();
     set.jobs = (int8_t)core.p[P_JOBS];
     for (i = 0; i < P_TEMPO; i++)
         *(i < P_REACT ? &set.p[i] : &set.more[i - P_REACT]) = (int8_t)(core.p[i] | (i == P_ROAM ? TN_FROM_KEPT : 0));
@@ -394,7 +457,7 @@ static int dial(int id) { return id >= D_FIELD ? tn_field(mine(), id - D_FIELD) 
 static void ends(int id, int *lo, int *hi)
 {
     if (id >= D_FIELD) {
-        tn_ends(mine(), id - D_FIELD, lo, hi);
+        tn_ends_of(&core, core.picked, mine(), id - D_FIELD, lo, hi);
         return;
     }
     *lo = SK_PAR[id].lo;
@@ -449,6 +512,15 @@ static char *put_from(char *b, int v)
 }
 static const char *label(int id) { return id <= P_BIG4 ? big(id)->name : id == P_LEAN && small_far() ? "HOW FAR" : id == P_REACT ? TN_REACT[core.hand.name / TN_TAKES].name : id < D_FIELD ? LABEL[id] : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->label : FLABEL[id - D_FIELD - K_PROPS]; }
 static const char *says(int id) { return id <= P_BIG4 ? big(id)->say : id == P_REACT ? TN_REACT[core.hand.name / TN_TAKES].say : id == P_LINGER && ui.page == PG_HAB2 ? "HOW LONG IT STAYS HERE, AND OVER THERE" : id == P_LEAN && !small_far() ? "HOW FAR A SOUND LEANS TOWARD ITS RELATIVES" : id == P_ROAM ? "SEL + KEYS 13-16: SCENE OTHERS YOURS ITS OWN" : id == D_FIELD + F_HABIT ? TN_HABIT[within(mine()->habit, 0, TN_HABITS - 1)].say : id < D_FIELD ? SK_PAR[id].say : id < D_FIELD + K_PROPS ? tn_prop(mine(), id - D_FIELD)->say : FSAY[id - D_FIELD - K_PROPS]; }
+
+static const char *needs(int id)         /* a dial of the sound in hand that does nothing as things are: which other one it needs, or 0 */
+{
+    static char t[32];
+    const tn_wait *w = id >= D_FIELD && id < D_FIELD + F_N ? tn_waits(mine(), id - D_FIELD) : 0;
+    if (!w) return 0;
+    put_s(put_s(t, w->less ? "NEEDS LESS " : "NEEDS MORE "), label(D_FIELD + w->on));
+    return t;
+}
 
 static char *put_unit(char *b, int v, int dec, const char *unit)
 {
@@ -949,6 +1021,9 @@ static void keep(void)                   /* SAVE, let go soon: on a sound's own 
         tn_caught(&core, &heard);        /* as it is heard, and it starts from where the dials are now */
         pack(&set.kept[k], set.sends[1 + k], &heard);
         unpack(&kept[k], &set.kept[k], set.sends[1 + k]);
+#ifdef TN_ROOMY
+        for (int l = 0; l < KL_N; l++) kept[k].s[l].line = heard.s[l].line;
+#endif
         core.kept[name] = &kept[k];
         if (k >= set.keeps)
             set.keeps = (uint8_t)(k + 1);
@@ -1672,6 +1747,8 @@ static void draw_line(void)              /* under the picture: what is being tur
             s = station() ? "IT HAS LEFT.  ITS KEY CALLS IT BACK" : id >= D_FIELD ? "IT IS OFF.  TURN ON, AND IT COMES BACK" : "NOT HEARD: IT IS OFF (BLACK KEYS)";
         else if (id >= D_FIELD && id < D_FIELD + F_LEVEL && !mine()->level)
             s = "NOT HEARD: ITS LEVEL IS AT NOTHING";
+        else if (needs(id))
+            s = needs(id);
         else if (ui.edge)
             s = "THAT IS AS FAR AS IT GOES";
         else if (hand_on(id) >= 0)
@@ -2071,27 +2148,25 @@ static void draw_env(void)               /* a hit, over time: the width is as lo
     const k_shape *w = &core.b.lane[core.picked].env;
     char t[24];
     float all, a = (float)e->attack, h = (float)e->hold, f = (float)e->fade, fl = 0.01f * (float)e->floor;
-    int32_t x, px = 6, py = 106 - (int32_t)(66.0f * fl), y;   /* (it starts from what the last hit left) */
+    int32_t x, px = 6, py = a > 0.0f ? 106 : 40, y;   /* up over ATTACK, HOLD, down over DECAY to SUSTAIN, there it stays */
+    const int flat = !e->attack && e->floor >= 100;
     cv_begin(240, H_PIC, GROUND);
     draw_which();
     cv_rect(2, 17, 236, 94, FAINT);
     all = a + h + f * 1.15f;
     all = all < 60.0f ? 60.0f : all;
-    if (e->floor >= 100)
-        cv_rect(6, 40, 228, 2, hue(M_NOO, 55));
-    else
-        for (x = 0; x < 228; x += 3) {
-            float at = all * (float)x / 228.0f, v = at < a ? fl + (1.0f - fl) * at / a : at < a + h ? 1.0f : fl + (1.0f - fl) * p_exp2(-10.0f * (at - a - h) / (f > 1.0f ? f : 1.0f));
-            y = 106 - (int32_t)(66.0f * v);
-            cv_rect(6 + x, y, 3, 107 - y, hue(M_NOO, 24));
-            line(px, py, 6 + x, y, 2, hue(M_NOO, 100));
-            px = 6 + x;
-            py = y;
-        }
+    for (x = 0; x < 228; x += 3) {
+        float at = all * (float)x / 228.0f, v = at < a ? at / a : at < a + h ? 1.0f : fl + (1.0f - fl) * p_exp2(-10.0f * (at - a - h) / (f > 1.0f ? f : 1.0f));
+        y = 106 - (int32_t)(66.0f * v);
+        cv_rect(6 + x, y, 3, 107 - y, hue(M_NOO, 24));
+        line(px, py, 6 + x, y, 2, hue(M_NOO, 100));
+        px = 6 + x;
+        py = y;
+    }
     y = 106 - (int32_t)(66.0f * p_clamp(w->now, 0.0f, 1.0f));   /* where it is, now */
-    cv_rect(2, y, 236, 1, e->floor >= 100 ? RIM : PALE);
+    cv_rect(2, y, 236, 1, flat ? RIM : PALE);
     cv_text(X0, 19, &FONT_B, preset_name(t, PG_ENV), PALE);
-    if (e->floor < 100) {
+    if (!flat) {
         char u[16];
         put_unit(u, (int)all, 0, "MS");
         cv_text(232 - text_w(&FONT_T, u), 21, &FONT_T, u, SAND);

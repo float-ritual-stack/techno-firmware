@@ -26,13 +26,13 @@ static int small_loop(const sk_core *c, int l)   /* it can be borrowed: it has a
 }
 static int small_there(const sk_core *c, uint32_t s, uint32_t part, float luck) { return k_hash(s / part, (uint32_t)c->hand.name + 64u * c->small.at, 911u) < luck; }
 
-static void small_aim(sk_core *c, int lane, int f, float to)
+static void small_aim(sk_core *c, int lane, int f, float to, int old)
 {
     hd_state *h = &c->hands;
     int i;
     for (i = 0; i < HD_OUTS && lane == HD_BIG; i++) if (h->out[i].used && h->out[i].lane == lane && h->out[i].f == f && h->out[i].on && !(c->small.big >> f & 1u)) break;
     if (lane == HD_BIG && i == HD_OUTS) c->small.big |= (uint8_t)(1u << f);
-    hd_aim(h, lane, f, to, 1);
+    hd_aim(h, lane, f, to, 1, old);
 }
 static int small_count(const sk_core *c) { int l, n = 0; for (l = 0; l < HD_LOOPS; l++) n += small_loop(c, l); return n; }
 static int small_ask(sk_core *c)         /* from the bar that comes now. 0: FROM has no loop to bring, or something holds them off (who.h) */
@@ -68,7 +68,7 @@ static void small_borrow(sk_core *c, int k, int l, uint32_t s, float in, float m
         int f;
         if (!y->on || y->loop != l || y->lane == HD_KEY || y->rest || (f = hd_field(c, y)) < 0 || (y->lane < KL_N && hd_choice(tn_heard(c, y->lane), f))) continue;
         c->small.who[k] |= (uint8_t)(1u << y->lane);
-        if (much > 0.0f) small_aim(c, y->lane, f, much * hd_read(h, y, p, hd_len(o)));
+        if (much > 0.0f) small_aim(c, y->lane, f, much * hd_read(h, y, p, hd_len(o)), y->on == 1);
     }
 }
 static float small_shape(const sk_core *c, uint32_t k, float x)   /* how far out it is, 0..1, at the 16th x of its two bars; home at both ends */
@@ -106,7 +106,7 @@ static void small_own(sk_core *c, int k, uint32_t s, float in, float much, float
         c->small.who[k] |= 1u << HD_BIG;
         for (i = 0; i < 2; i++) {
             const int f = i ? b : a, up = c->p[f] < 30 || (c->p[f] < 78 && small_way(c, q + 7u + (uint32_t)i) < 0.65f);
-            small_aim(c, HD_BIG, f, out * (i ? 0.25f : 0.4f) * (up ? 1.0f : -1.0f));
+            small_aim(c, HD_BIG, f, out * (i ? 0.25f : 0.4f) * (up ? 1.0f : -1.0f), 1);
         }
         return;
     }
@@ -119,7 +119,7 @@ static void small_own(sk_core *c, int k, uint32_t s, float in, float much, float
     for (i = 0; i < 2; i++) {
         const int f = small_dial(tn_heard(c, l), small_way(c, q + 9u + (uint32_t)i), &way);
         if (f == was || (i && small_way(c, q + 11u) < 0.4f)) continue;
-        small_aim(c, l, f, out * way * (l == KL_METAL ? 0.5f : 1.0f));
+        small_aim(c, l, f, out * way * (l == KL_METAL ? 0.5f : 1.0f), 1);
         was = f;
     }
 }
