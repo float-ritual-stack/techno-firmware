@@ -274,8 +274,6 @@ int main(int argc, char **argv)     /* 1: all but the long mix at the end; 2: on
     { start(&a, ma, 0); hd_bars(&a, 2); hd_set_to(&a, HS_REC, 1); hd_key(&a, 0, 1); bars(&a, 0.5f); hd_key(&a, 0, 0); on(&a, 1024); hd_set_to(&a, HS_REC, 0); to_bar(&a);   /* a key is down or it is not */
       for (i = k = 0; i < 64; i++) { k += (int)(TN_HELD(&a) >> 0 & 1); on(&a, six(&a)); } OK(k > 8, "the press goes round: %d", k); hd_set_to(&a, HS_PULL, 40); to_bar(&a); for (i = k = 0; i < 64; i++) { k += (int)(TN_HELD(&a) >> 0 & 1); on(&a, six(&a)); } OK(!k, "a press at 40%%: %d", k); }
 
-mix:
-    if (part != 1)
     /* a new loop: REC (2) has it begin at its start, on the next bar, and what is in it already goes on as it is */
     { int l, y; const int kinds[3] = { HL_NEXT, HL_UNDER, HL_ONCE };
       for (k = 0; k < 3; k++) {
@@ -303,6 +301,12 @@ mix:
       /* a key that is held over the bar; and the loop before goes round until this one begins */
       hd_key(&a, 0, 1); bars(&a, 0.3f); hd_key(&a, 0, 0); on(&a, 512); hd_pick(&a, 1); OK(a.hands.s.main == 0 && hd_wait(&a), "another empty one, REC on: %d plays", a.hands.s.main); hd_key(&a, 3, 1); to_bar(&a); on(&a, 1024); OK(a.hands.s.main == 1 && !hd_wait(&a), "its turn: %d", a.hands.s.main);
       bars(&a, 0.25f); hd_key(&a, 3, 0); on(&a, 512); for (i = 0; i < HD_TAPS && !(a.hands.s.tap[i].layer && a.hands.s.layer[a.hands.s.tap[i].layer - 1].loop == 1); i++) { } OK(i < HD_TAPS && a.hands.s.tap[i].a == 0 && a.hands.s.tap[i].n > 6, "the key: from its start"); }
+    /* cleared and undone before the bar: it goes on where it would have been. The hands caught while a new one waits: that one is there at once */
+    { start(&a, ma, 0); a.hands.undo = &before; hd_bars(&a, 2); hd_set_to(&a, HS_REC, 2); to_bar(&a); hd_touch(&a, 1, HD_BIG, 0); hd_move(&a, 1, 80.0f); bars(&a, 0.3f); hd_lift_off(&a, 1); upto(&a, 12.0f); i = (int)a.hands.play[0].begun;
+      hd_ask(&a, HO_WIPE, -1); on(&a, 512); OK(hd_wait(&a), "cleared: it waits"); hd_ask(&a, HO_BACK, 1); on(&a, 512); OK(layers(&a, 0) && !hd_wait(&a) && (int)a.hands.play[0].begun == i && kat(&a, 0) > 10.0f, "undone: it goes on, at %f", kat(&a, 0));
+      start(&a, ma, 0); to_bar(&a); bars(&a, 0.2f); hd_touch(&a, 1, HD_BIG, 0); hd_move(&a, 1, 80.0f); bars(&a, 0.2f); hd_lift_off(&a, 1); on(&a, 512); hd_set_to(&a, HS_REC, 2); OK(hd_wait(&a), "a new one waits"); k = hd_grab(&a, 1); on(&a, 512); OK(k >= 0 && !hd_wait(&a) && layers(&a, k) && a.hands.play[k].at > 0.0f, "caught: it is there, at %f", k < 0 ? -1.0f : a.hands.play[k].at); }
+mix:
+    if (part != 1)
     /* the same whatever the block size, with hands on it, for a while; and all of it at once for ten minutes */
     { uint32_t r = 7, n; float x[2 * 128], y[2 * 128]; int same = 1; start(&a, ma, 0); start(&b, mb, 0);
       for (k = 0; k < 2; k++) { sk_core *c = k ? &b : &a; tn_do(c, O_STAY, 0, 0); hd_bars(c, 3); hd_set_to(c, HS_REC, 1); hd_set_to(c, HS_MUTATE, 70); }
