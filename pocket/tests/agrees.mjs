@@ -78,7 +78,7 @@ function run(name, seed) {
       [["attack", 47, 8], ["hold", 48, 9], ["decay", 49, 10], ["sustain", 50, 11], ["LFO's rate", 51, 12], ["LFO's depth", 52, 13], ["LFO's shape", 53, 14], ["first step", 54, 17]].forEach(([t, at, f]) => { if (o[at] !== h[f]) no(`a sound's picture: ${t}`, `sound ${k}: ${o[at]}, heard ${h[f]}`); });
       if (o[1] !== h[N]) no("a sound's picture: which it is", `sound ${k}: ${o[1]}, heard ${h[N]}`);
     }
-    const rows = new Int16Array(ex.memory.buffer, ex.ph_steps(), 4 + 4 * 32);
+    const rows = new Int16Array(ex.memory.buffer, ex.ph_steps(), told.grid.length);
     if (told.grid.some((v, k) => v !== rows[k] && k !== 3)) no("old: the pattern's steps", "");
   };
   for (const end = secs * 44100 / 128, L = [new Float32Array(128), new Float32Array(128)]; e.q < end;) {

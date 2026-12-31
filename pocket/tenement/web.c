@@ -208,23 +208,40 @@ static int line_can(int cut)
     const int v = cut < 0 ? KV_HISS : K_CUT[cut].voice;
     return v == KV_GRAIN || v == KV_HISS || v == KV_WALL || v == KV_RUMBLE ? 0 : v == KV_METAL ? 1 : 3;
 }
-/* what the steps of the sound in hand hold, for its rows. 4 numbers of all of them: it has a pitch to draw 1, and can slide 2; how long the pitch row is and the hit row, 0 the
- * pattern's; which 16th since the start it is. Then 4 of each step: how hard it is written, as it would be drawn (0: a rest), how hard and how high it is drawn, and whether it is slid into */
+/* what its preset has on the steps, before a hand is on them: which play, and what is drawn on them. The page's marks, its line and its square all go by this and by nothing else */
+static uint32_t preset_has(const tn_sound *s, k_line *drawn)
+{
+    const k_phrase *q = &K_PHRASE[s->phrase];
+    uint32_t bits = 0;
+    int k, len = k_length(q);
+    sk_zero(drawn, sizeof *drawn);       /* (nothing: as hard and as high as it is written, and no slide) */
+    for (k = 0; k < 32; k++)
+        bits |= (uint32_t)(k < len && k_is_hit(q->grid[k])) << k;
+    return bits;
+}
+/* what the steps of the sound in hand hold, for its rows. 6 numbers of all of them: it has a pitch to draw 1, and can slide 2; how long the pitch row is and the hit row, 0 the
+ * pattern's; which 16th since the start it is; how long the preset has the two rows. Then 6 of each step: how hard it is written, as it would be drawn (0: a rest), how hard and how high it is drawn, 
+ * bits: it is slid into 1, it plays 2, the preset slides into it 4, the preset has it play 8; and how hard and how high the preset has it drawn */
 PH_EXPORT const int16_t *ph_steps(void)
 {
-    static int16_t o[4 + 4 * 32];
-    tn_sound own;
-    const tn_sound *s = heard(&own);
+    static int16_t o[6 + 6 * 32];
+    tn_sound now;
+    const tn_sound *s = heard(&now);
     const k_phrase *q = &K_PHRASE[s->phrase];
     const uint32_t bits = steps_of(s);
+    k_line had;
+    const uint32_t own = preset_has(s, &had);
     int i;
     o[0] = (int16_t)line_can(s->cut);
     o[1] = s->line.pitch_n; o[2] = s->line.hit_n;
     o[3] = (int16_t)(((core.b.step ? core.b.step - 1u : 0u) + core.b.ahead) & 0x7FFFu);
+    o[4] = had.pitch_n; o[5] = had.hit_n;
     for (i = 0; i < 32; i++) {
-        int16_t *p = o + 4 + 4 * i;
-        p[0] = (int16_t)(!(bits >> i & 1u) ? 0 : i < k_length(q) && k_is_hit(q->grid[i]) ? k_hit_of(q->grid[i]) : k_hit_of('x'));
-        p[1] = s->line.hit[i]; p[2] = s->line.pitch[i]; p[3] = (int16_t)(s->line.slide >> i & 1u);
+        const uint32_t plays = bits >> i & 1u;
+        int16_t *p = o + 6 + 6 * i;
+        p[0] = (int16_t)(!plays ? 0 : i < k_length(q) && k_is_hit(q->grid[i]) ? k_hit_of(q->grid[i]) : k_hit_of('x'));
+        p[1] = s->line.hit[i]; p[2] = s->line.pitch[i]; p[3] = (int16_t)((s->line.slide >> i & 1u) | plays << 1 | (had.slide >> i & 1u) << 2 | (own >> i & 1u) << 3);
+        p[4] = had.hit[i]; p[5] = had.pitch[i];
     }
     return o;
 }
