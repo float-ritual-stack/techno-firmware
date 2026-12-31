@@ -123,7 +123,9 @@ ATTACK, full over HOLD, down over DECAY to SUSTAIN. ATTACK is heard at any SUSTA
 `parts/k_play.h`). A dial that does nothing as things are is dim and says which one it needs (`TN_WAIT` in `core.c`): HOLD and DECAY want less SUSTAIN,
 RATE, SHAPE and MOVES more DEPTH. It goes by what is heard, loops and all (`tn_waits_now`), and `says` in that table was measured on every sound of the 36
 takes: a SWELL is silent only while the notes run into each other (`let_go`), a sound's own ECHO and ROOM only where the scene has none to send to. A dial
-that is heard must never be gray. A dial that a preset has set past its ends can go back there (`tn_ends_of`). Before that a hand on one of these moved
+that is heard must never be gray. The dials of the whole go by `tn_quiet` (`core.c`), measured in 18 situations: LINGER wants WANDER or TWO MINDS; a solo leaves the others'
+LEVELs, JOBS and the habits without a say; STAY holds OFTEN; ECHO wants ROOM; SWING a hit between the eighths; KEY a sound with a note. (To measure
+SWING, turn it as an even step begins: turned inside an odd one it moves the beat itself, once.) The words are in `OTHER`, `pocket/tenement/loops.js`. A dial that a preset has set past its ends can go back there (`tn_ends_of`). Before that a hand on one of these moved
 the other as well (`wake`, from PR 45); a session or a loop from then is still played so (`HS_OLD`). `FAR` there says which dials reach further than the kit's. An LFO can
 move any dial its sound has on EDIT, or its LEVEL. Some dials are read only as a hit begins (the kick's TOP, DROP and HOLD; `STRUCK` in `core.c`), and some
 sounds are over before an LFO gets anywhere: there it has a place for each hit, on the clock while three hits or more fit in a round, else counting hits. What the envelope shapes is how loud each hit is, over its own length.

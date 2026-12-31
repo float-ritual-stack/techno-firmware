@@ -46,6 +46,7 @@ static const uint8_t OPENS[TN_SCENES][TN_TAKES] = {
  * { the take, whose, its round in bars (0: it stays), how deep, in after so many bars, its columns if not the pattern's own (bit 0: the first),
  *   round after so many 16ths (0: the pattern's), 1: four bars here and four a fourth down } */
 #define TN_WALL 1
+#define TN_SWEATS 2
 typedef struct { uint8_t name, lane, bars, deep, after; uint16_t cols; uint8_t loop, fall; } tn_flood;
 static const tn_flood FLOOD[] = {
     { 4, KL_LOW, 34, 60, 0, 0, 0, 0 }, { 4, KL_DUST, 0, 0, 0, 0x2449, 0, 0 }, { 4, KL_VOICE, 26, 100, 4, 0x000F, 32, 0 },
