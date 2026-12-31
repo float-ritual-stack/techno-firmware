@@ -1881,8 +1881,8 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         wake_up(c, a - P_LEVEL);
     if ((what >= O_FIELD && what <= O_STEP) || what == O_THROW || IS_DRAWN(what))
         in_front(c, c->picked);
-    if ((what == O_DIAL && P_IS_LEVEL(a)) || (what == O_ALONE && b != 2))
-        in_front(c, what == O_DIAL ? a - P_LEVEL : lim(a, 0, KL_N - 1));
+    if (what == O_DIAL && P_IS_LEVEL(a))
+        in_front(c, a - P_LEVEL);
     switch (what) {
     case O_EVENT:
         if (a >= 0 && a < EV_N && a != EV_QUIET)
@@ -1912,8 +1912,10 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         break;
     case O_PICK:
         c->picked = (uint8_t)lim(a, 0, KL_N - 1);
-        if (c->alone)
+        if (c->alone) {
             c->alone = (uint8_t)(c->picked + 1);
+            in_front(c, c->picked);
+        }
         break;
     case O_FIELD:
         if (a < 0 || a >= F_N)
@@ -2006,6 +2008,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         a = lim(a, 0, KL_N - 1) + 1;
         if (!c->alone) c->goes_on = 0;      /* (a solo holds, until it is told otherwise) */
         c->alone = (uint8_t)(b == 2 || (!b && c->alone == a) ? 0 : a);
+        if (b != 2) in_front(c, a - 1);
         break;
     case O_LIVE: c->goes_on = (uint8_t)(a == 2 ? !c->goes_on : a != 0); break;
     case O_OUT:
@@ -2862,6 +2865,8 @@ static int tones(const sk_core *c)
 }
 static void in_front(sk_core *c, int l)  /* a hand is on it */
 {
+    if (c->alone && c->alone != l + 1)   /* one that is alone stays in front: a hand on another's LEVEL is not heard, and took 15 dB off the one that was (lf1m, 2026-12-31: "there shouldnt be anything setting the low level to 0?") */
+        return;
     c->lead = (uint8_t)(l + 1);
     c->stay = 10;
     c->quick = 2;
@@ -2905,7 +2910,8 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
 {
     const float step = by * (c->quick ? 24.0f : 2.2f);
     const int wall = c->hand.name / TN_TAKES == TN_WALL;
-    const float hush = c->lead ? 7.0f * (0.02f * (float)c->p[P_SPACE]) * p_clamp(0.25f * c->hush, 0.0f, 1.0f) : 0.0f;   /* a sound under the hand: the rest makes way for four bars, and takes four to come back */
+    const int lead = c->alone ? c->alone : c->lead;   /* (whatever a loop, the weather or a new take says) */
+    const float hush = lead ? 7.0f * (0.02f * (float)c->p[P_SPACE]) * p_clamp(0.25f * c->hush, 0.0f, 1.0f) : 0.0f;   /* a sound under the hand: the rest makes way for four bars, and takes four to come back */
     int l;
     if (c->b.step / 16u != c->mix_bar) {
         c->mix_bar = c->b.step / 16u;
@@ -2924,7 +2930,7 @@ static void mixer(sk_core *c, float by)  /* by: bars since the last look */
     if (tn_mode(c) > M_TAB && !c->stay && !c->alone)   /* where only a hand moves the front: after ten bars it is mixed as it was written */
         c->lead = 0;
     for (l = 0; l < KL_N; l++) {
-        float far, to = mixed(c, l, c->lead, hush, &far);
+        float far, to = mixed(c, l, lead, hush, &far);
         to -= c->mix[l];
         c->mix[l] += p_clamp(to, -step, step);
         c->far[l] += p_clamp(far - c->far[l], -0.3f * step, 0.3f * step);

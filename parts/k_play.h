@@ -419,6 +419,8 @@ static inline void k_band_tick(k_band *b)
             if (hiss ? kv_hiss_in(&l->s, tl, tr, b->hin, K_TICK) : v->run(l->as ? l->at : &l->s, l->next == l->cut ? l->v : l->was, &e, tl, tr, K_TICK)) {
                 float g = l->gain * l->amp * l->now * (n ? 1.0f - 0.3f * b->duck : 1.0f), send = (n > KL_LOW ? 1.0f : n ? 0.15f : 0.1f) * l->send, w = l->env.now, dw, room = send * l->to_room;
                 send *= l->to_echo;
+                /* (before the kick's own envelope, as before its fader: a PLUCK on the kick is the kick's, and shut the rumble behind it with it, 25 dB) */
+                if (!n && b->ghost) for (i = 0; i < K_TICK; i++) b->under[i] = 0.5f * (tl[i] + tr[i]) * l->gain * l->amp;
                 if (l->env.floor < 1.0f || w < 0.999f || l->env.up == 2) {   /* (joined by straight lines: a tick is 0.7 ms) */
                     dw = (k_shape_tick(&l->env) - w) * (1.0f / (float)K_TICK);
                     for (i = 0; i < K_TICK; i++) { w += dw; tl[i] *= w; tr[i] *= w; if (hiss) b->hin[i] *= w; }   /* (hin: only by the lane that put it there) */
@@ -428,7 +430,6 @@ static inline void k_band_tick(k_band *b)
                     if (hiss) k_lane_far_one(l, b->hin);
                 } else l->far_was = 0.0f;
                 if (hiss) for (i = 0; i < K_TICK; i++) { b->hin[i] *= g; if (b->fades) ein[i] += 0.2f * send * b->hin[i]; }
-                if (!n && b->ghost) for (i = 0; i < K_TICK; i++) b->under[i] = 0.5f * (tl[i] + tr[i]) * l->gain * l->amp;
                 if (l->says) top = k_lane_own(b, l, g, send, room, n, hiss ? b->hin : 0);
                 else for (i = 0; i < K_TICK; i++) {
                     tl[i] *= g; tr[i] *= g;
