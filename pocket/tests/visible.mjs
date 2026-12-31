@@ -21,10 +21,13 @@ const seen = await page.evaluate(async () => {
   // how bright its lines are (the brightest fiftieth of its room, above the ground), and how much of it there is (the mean). A dial may make a picture small or sparse; its lines stay bright
   const ink = (x, y) => { const d = g.getImageData(2 * x, 2 * y, 2 * S, 2 * S).data; const p = []; for (let k = 0; k < d.length; k += 4) p.push(Math.max(0, .2126 * d[k] + .7152 * d[k + 1] + .0722 * d[k + 2] - 8)); p.sort((a, b) => b - a); const mean = (l) => l.reduce((s, v) => s + v, 0) / l.length; return [mean(p.slice(0, p.length / 50)), mean(p)]; };
   g.setTransform(2, 0, 0, 2, 0, 0);
-  const one = (l, to, light, x, y) => { const look = new Look(); look.ease({ tone: .5, push: .5, long: .5, level: .7, ...to }, now); g.fillStyle = "#08070c"; g.fillRect(x, y, S, S); figure(g, l, { v: [.5, to.push ?? .5, .5, .4, .5, .4, .5, .4], lit: 0, now, n: 3, since: 5000, rx: S * .43, ry: S * .43, big: true, u: 1, look }, x + S / 2, y + S / 2, [70, 150, 100], light); return ink(x, y); };
+  const one = (l, to, light, x, y) => { const look = new Look(); look.ease({ tone: .5, push: .5, long: .5, level: .7, ...to }, now); g.fillStyle = "#08070c"; g.fillRect(x, y, S, S); figure(g, l, { v: [.5, to.push ?? .5, .5, .4, .5, .4, .5, .4], lit: 0, now, n: 3, since: 5000, rx: S * .43, ry: S * .43, big: true, u: to.u ?? 1, look }, x + S / 2, y + S / 2, [70, 150, 100], light); return ink(x, y); };
   for (let l = 0; l < 6; l++) {
     const q = { off: one(l, {}, .25, l * S, 5 * S) };
     Object.entries(cases).forEach(([n, to], k) => { const r = (to.depth ? [0, 1, 2, 3, 4, 5, 6] : [0]).map((shape) => one(l, { ...to, shape }, .85, l * S, k * S)); q[n] = [0, 1].map((i) => Math.min(...r.map((v) => v[i]))); });
+    // its thickest line, on a phone and on a page twice that big: a big page must not make the pictures chunky
+    const own = g.stroke; q.wide = [1, 2].map((u) => { let most = 0; g.stroke = function (...a) { if (!g.getLineDash().length) most = Math.max(most, g.lineWidth); return own.apply(g, a); }; one(l, { u }, .85, l * S, 5 * S); g.stroke = own; return most; });
+    one(l, {}, .25, l * S, 5 * S);
     all.push(q);
   }
   return all;
@@ -32,7 +35,8 @@ const seen = await page.evaluate(async () => {
 if (png) await page.screenshot({ path: png });
 await browser.close();
 ["Kick", "Low", "Dust", "Voice", "Metal", "Air"].forEach((name, l) => {
-  const { off, plain, ...rest } = seen[l];
-  check(Object.values(rest).every(([line, all]) => line > .55 * plain[0] && line > 1.6 * off[0] && all > .25 * plain[1]), `${name}, how bright its lines are (and how much of it there is): ${Object.entries(seen[l]).map(([n, v]) => `${n} ${v.map((x) => x.toFixed(x < 20 ? 1 : 0)).join(" (")})`).join(", ")}`);
+  const { off, plain, wide, ...rest } = seen[l];
+  check(Object.values(rest).every(([line, all]) => line > .55 * plain[0] && line > 1.6 * off[0] && all > .25 * plain[1]), `${name}, how bright its lines are (and how much of it there is): ${Object.entries({ off, plain, ...rest }).map(([n, v]) => `${n} ${v.map((x) => x.toFixed(x < 20 ? 1 : 0)).join(" (")})`).join(", ")}`);
+  check(wide[1] <= wide[0] + .01, `${name}, its lines are as thin on a big page: ${wide.map((x) => x.toFixed(2)).join(", ")}`);
 });
 process.exit(bad ? 1 : 0);

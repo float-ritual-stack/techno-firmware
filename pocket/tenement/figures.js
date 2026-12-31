@@ -4,7 +4,7 @@
  * its light, and each hit runs through it in its own way.
  *   KICK   an eclipse: a disc, and rays that stand off it      LOW    a throat of wire, a wave going down it
  *   DUST   a cloth of triangles, tiles lighting as they fall    VOICE  a head of seeds, small open rings, a ripple through them
- *   METAL  a cage in a cage, its echoes flying off it           AIR    a field of dots, a wind over it
+ *   METAL  a hollow ball of wire, the blow going round it      AIR    a field of dots, a wind over it
  * f: { v: the values, in the order tone, push, length, then the rest (0..1), lit, now (ms), n: hits so far, since (ms) the last one, rx, ry: half its
  * room, big: one alone or up close, look: its other dials (look.js), or none }. Everything is lines and squares in a few strokes each: six at once have to run on a phone */
 const { sin, cos, min, max, abs, floor, PI } = Math, TAU = 2 * PI;
@@ -12,8 +12,8 @@ const clamp = (v, l = 0, h = 1) => min(h, max(l, v)), mix = (a, b, t) => a + t *
 const hash = (a, b = 0) => { let h = Math.imul(a + 1, 374761393) ^ Math.imul(b + 7, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
 let g;
 const path = (p, close) => { g.moveTo(p[0], p[1]); for (let k = 2; k < p.length; k += 2) g.lineTo(p[k], p[k + 1]); if (close) g.closePath(); };
-const stroke = (a, w, dashed) => {                           // never under a pixel, and as wide as the page is big; a dashed one has its whole line faintly under it, so the form stays
-  g.globalAlpha = dim * clamp(a); g.lineWidth = max(1.1, w * k_.thick) * max(1, u_) / k_.size;
+const stroke = (a, w, dashed) => {                           // never under a pixel on the glass, and no thicker on a big page than on a phone (that made them all chunky); a dashed one has its whole line faintly under it, so the form stays
+  g.globalAlpha = dim * clamp(a); g.lineWidth = max(1.1 / k_.size, w * k_.thick);
   if (dashed && k_.depth >= .02) { g.globalAlpha *= .4; g.stroke(); g.globalAlpha = dim * clamp(a); k_.dash(g, u_); }
   g.stroke(); if (dashed) k_.solid(g);
 };
@@ -94,25 +94,45 @@ function seeds(f) {                                         // lf1m's METATRON 1
   g.strokeStyle = "#f4efe4"; rings(hot); stroke(.55 + .35 * clamp(1.3 - front), 1.6 * pen); g.strokeStyle = was;   // each hit goes outward, shutting them as it passes
 }
 
-function cage(f) {
-  const [tone, push, length, a, b, c, d, e] = f.v, R = min(f.rx, f.ry), spin = f.now * .00012 + a * 2 + k_.round, sides = 3 + floor(3.99 * tone), top = mix(.75, 1, length), tilt = mix(.25, .75, b), echo = f.since / 900, wide = mix(.74, 1.02, e);
-  const ringOf = (n, r, y, turn) => Array.from({ length: n }, (_, k) => { const t = turn + k * TAU / n; return [R * r * cos(t) * wide, R * (y + r * sin(t) * tilt * .5)]; });
-  const solid = (n, r, h, turn) => {                         // two points and a belt
-    const belt = ringOf(n, r, .12, turn), up = [0, -R * h], under = [0, R * h];
-    g.beginPath(); belt.forEach((p, k) => g[k ? "lineTo" : "moveTo"](...p)); g.closePath(); belt.forEach((p) => { g.moveTo(...up); g.lineTo(...p); g.lineTo(...under); });
-  };
-  for (let k = 3; k > 0; k--) if (echo < 1) { const s = 1 + echo * k * mix(.06, .22, push); g.save(); g.translate(R * .05 * k * echo, R * .04 * k * echo); g.scale(s, s); solid(sides, .92, top * .94, spin); stroke((1 - echo) * .5 / k, 1); g.restore(); }
-  solid(sides, .92, top * .94, spin); stroke(.9 + .1 * f.lit, 1.7 + f.lit, true);
-  const own = g.strokeStyle; g.strokeStyle = g.fillStyle = other;
-  g.beginPath(); for (let k = 1; k <= min(3, floor(4 * d)); k++) for (const way of [-1, 1]) { const y = way * k * .2 * top; ringOf(sides, .92 * (1 - k * .2), .12 + y, spin).forEach((p, i) => g[i ? "lineTo" : "moveTo"](...p)); g.closePath(); }   // the hands: more belts, up and down it
-  stroke(.7 + .3 * f.lit, 1.2);
-  const m = f.big ? 9 : 6; g.beginPath();                    // the hill inside, in slices
-  for (let k = 0; k < m; k++) {
-    const z = k / (m - 1), r = mix(.6, .06, z) * (1 + .15 * f.lit), y = mix(.34, -.42 * mix(.4, 1, push), z);
-    for (let i = 0; i <= 28; i++) { const t = i / 28 * TAU, q = r * (1 + .4 * c * sin(sides * t + z * 6 * d + spin * 4) + .12 * e * sin(7 * t)), x = R * q * cos(t) * wide, w = R * (y + q * sin(t) * tilt * .5); g[i ? "lineTo" : "moveTo"](x, w); }
+/* a ball of triangles, each side of the twenty cut in n: { at: its corners, on the unit ball, side: pairs of them, face: threes } */
+const balls = [];
+const ballOf = (n) => balls[n] ??= (() => {
+  const G = (1 + Math.sqrt(5)) / 2, top = [[-1, G, 0], [1, G, 0], [-1, -G, 0], [1, -G, 0], [0, -1, G], [0, 1, G], [0, -1, -G], [0, 1, -G], [G, 0, -1], [G, 0, 1], [-G, 0, -1], [-G, 0, 1]], at = [], side = [], face = [], had = new Map(), drawn = new Set();
+  const corner = (p) => { const z = Math.hypot(...p), q = p.map((v) => v / z), key = q.map((v) => Math.round(v * 1e4)).join(); if (!had.has(key)) { had.set(key, at.length); at.push(q); } return had.get(key); };
+  const line = (a, b) => { const key = min(a, b) * 4096 + max(a, b); if (!drawn.has(key)) { drawn.add(key); side.push([a, b]); } };
+  for (const t of ["0 11 5", "0 5 1", "0 1 7", "0 7 10", "0 10 11", "1 5 9", "5 11 4", "11 10 2", "10 7 6", "7 1 8", "3 9 4", "3 4 2", "3 2 6", "3 6 8", "3 8 9", "4 9 5", "2 4 11", "6 2 10", "8 6 7", "9 8 1"]) {
+    const [A, B, C] = t.split(" ").map((k) => top[k]), p = (i, j) => corner(A.map((v, k) => (v * (n - i - j) + B[k] * i + C[k] * j) / n)), tri = (...q) => { face.push(q); q.forEach((v, k) => line(v, q[(k + 1) % 3])); };
+    for (let i = 0; i < n; i++) for (let j = 0; i + j < n; j++) { tri(p(i, j), p(i + 1, j), p(i, j + 1)); if (i + j < n - 1) tri(p(i + 1, j), p(i + 1, j + 1), p(i, j + 1)); }
   }
-  stroke(.65 + .35 * f.lit, 1.2, true);
-  g.beginPath(); for (const p of ringOf(sides, .92, .12, spin)) { g.moveTo(p[0] + 3, p[1]); g.arc(p[0], p[1], 3, 0, TAU); } fill(.7 + .3 * f.lit); g.strokeStyle = g.fillStyle = own;
+  return { at, side, face };
+})();
+const RINGS = [[2, 1], [0, 2], [3, 1], [2, 2], [4, 1], [0, 3], [3, 2], [5, 1], [4, 2], [0, 4], [2, 3], [5, 2], [3, 3], [6, 1], [4, 3], [6, 2]];   // the ways a ball rings, so many bulges round it and so many down it: one for each THING
+function ball(f) {                                          // lf1m: "maybe even just like a vectory-sphere": one hollow ball, struck; all that happens, happens to its own skin
+  const [tone, push, length, a, b, c, d, e] = f.v, R = min(f.rx, f.ry) * .87, { at, side, face } = ballOf((f.big ? 4 : 3) + min(3, floor(4 * tone))), pen = 1 / k_.thick, far = f.since / 1000;
+  const ring = Math.exp(-far / mix(.13, 1.5, length * length)), way = min(14, floor(15 * a)), part = 15 * a - way, [m0, n0] = RINGS[way], [m1, n1] = RINGS[way + 1], bulge = (.1 + .13 * c) * (.75 + .25 * sin(f.now * .0011)) + .15 * ring * cos(f.since * .013);
+  const yaw = f.now * .00016 + k_.round, cy = cos(yaw), sy = sin(yaw), lean = mix(-.75, .75, b), cl = cos(lean), sl = sin(lean);
+  const t = f.n * 2.4, ix = mix(.1, .8, e) * cos(t), iy = -.15 + mix(.1, .6, e) * sin(t), iz = Math.sqrt(max(.05, 1 - ix * ix - iy * iy)), dent = mix(.14, .5, d) * Math.exp(-far / mix(.1, .3, length)), go = far * 4.2;   // where the blow falls, how deep, and how far round its wave has come
+  const X = [], Y = [], Z = [], hit = [];
+  for (let k = 0; k < at.length; k++) {
+    const [px, py, pz] = at[k], flat = Math.sqrt(1 - py * py), turn = Math.atan2(pz, px), x = px * cy - pz * sy, z0 = px * sy + pz * cy, y = py * cl - z0 * sl, z = py * sl + z0 * cl;
+    const swell = (m, n) => (m ? flat * flat * cos(m * turn) : 1) * (n > 1 ? cos(n * Math.acos(py)) : 1), off = Math.acos(clamp(x * ix + y * iy + z * iz, -1, 1)), w = off - go, wave = Math.exp(-w * w * 14) * ring;
+    const r = (1 + bulge * mix(swell(m0, n0), swell(m1, n1), part) - dent * Math.exp(-off * off * 5) + .16 * wave) * R * mix(.94, 1, k_.wave(turn / TAU + .5, off / PI));
+    X.push(x * r); Y.push(y * r); Z.push(z); hit.push(wave);
+  }
+  if (far < 1.1) {                                          // its outline goes out from it, three times over, turning
+    const out = new Array(28).fill(0); for (let k = 0; k < X.length; k++) { const q = floor((Math.atan2(Y[k], X[k]) / TAU + 1) * 28) % 28; out[q] = max(out[q], Math.hypot(X[k], Y[k])); }
+    for (let q = 1; q < 4; q++) { const s = 1 + .13 * q * Math.sqrt(far), on = .1 * q * far; g.beginPath(); path(out.flatMap((r, k) => { const v = (k + .5) / 28 * TAU + on; return [cos(v) * r * s, sin(v) * r * s]; }), true); stroke((1.1 - far) * .75 / q, 1.1 * pen); }
+  }
+  const back = [], edge = [], front = [], hot = [];
+  for (const [p, q] of side) { const z = Z[p] + Z[q]; (z < 0 ? back : hit[p] + hit[q] > .7 ? hot : z < .8 ? edge : front).push(p, q); }
+  const lines = (l) => { g.beginPath(); for (let k = 0; k < l.length; k += 2) { g.moveTo(X[l[k]], Y[l[k]]); g.lineTo(X[l[k + 1]], Y[l[k + 1]]); } };
+  lines(back); stroke(.16 + .16 * f.lit, pen);
+  lines(edge); stroke(.72 + .25 * f.lit, 1.1 * pen, true); lines(front); stroke(.92 + .08 * f.lit, 1.25 * pen, true);
+  const own = g.strokeStyle; g.strokeStyle = g.fillStyle = other;
+  const loose = push * .42, up = 1.05 + .16 * push + .22 * push * f.lit; g.beginPath();                        // RATTLE: plates of it that have come loose and stand off it
+  if (loose > .01) face.forEach((q, k) => { if (hash(k, 5) > loose || Z[q[0]] + Z[q[1]] + Z[q[2]] < .15) return; const s = up + .05 * push * sin(f.now * .009 + k); path(q.flatMap((v) => [X[v] * s, Y[v] * s]), true); });
+  fill(.2 + .25 * f.lit); stroke(.95, 1.2 * pen);
+  g.strokeStyle = "#f4efe4"; lines(hot); stroke(mix(.9, .45, clamp(far / .6)), 1.3 * pen); g.strokeStyle = g.fillStyle = own;            // the blow, going round it
 }
 
 function wind(f) {
@@ -127,7 +147,7 @@ function wind(f) {
   three.forEach((l, q) => { g.beginPath(); for (let k = 0; k < l.length; k += 3) kind(l[k], l[k + 1], l[k + 2]); fill([.75, .9, 1][q] + .2 * f.lit); });
 }
 
-const DRAW = [eclipse, throat, cloth, seeds, cage, wind];
+const DRAW = [eclipse, throat, cloth, seeds, ball, wind];
 /* the second color of each, that its own (the preset's) runs into: with it, no two of them look alike in a scene of one color */
 const ELSE = [[255, 62, 110], [138, 98, 255], [255, 205, 112], [80, 226, 208], [190, 244, 92], [140, 184, 255]];
 
@@ -144,7 +164,7 @@ export function figure(ctx, l, f, x, y, rgb, light) {
 }
 
 /* what a hit throws outward when there is nothing but the picture: each its own outline */
-const SIDES = [48, 40, 4, 48, 3, 6];
+const SIDES = [48, 40, 4, 48, 28, 6];
 export function thrown(ctx, l, x, y, r) {
   ctx.beginPath();
   for (let k = 0; k <= SIDES[l]; k++) { const t = k / SIDES[l] * TAU - PI / 2 + (l === 2 ? PI / 4 : 0), q = l === 3 ? r * (1 + .08 * sin(6 * t)) : r; ctx[k ? "lineTo" : "moveTo"](x + q * cos(t) * (l === 1 ? .8 : 1), y + q * sin(t)); }
