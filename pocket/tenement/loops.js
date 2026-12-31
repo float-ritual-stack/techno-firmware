@@ -74,7 +74,7 @@ const waiting = () => (st[S.REC] > 1 ? st[S.REC] - 1 : 0);   // a new loop stand
 const anyLoop = () => [0, 1, 2, 3, 4, 5, 6, 7].some((i) => loop(L.ANY, i));
 const rec = () => {
   const on = !st[S.REC];
-  if (on) { eraseOff(); goOn(); done(); send(["mark"], ["pg_set", HS.REC, 2]); } else { if (waiting()) say(`Loop ${cur() + 1} hadn't started yet: nothing is in it`); call("pg_set", HS.REC, 0); }
+  if (on) { eraseOff(); goOn(); done(); send(["mark"], ["pg_set", HS.REC, 2]); } else { if (waiting() && !loop(L.ANY)) say(`Loop ${cur() + 1} hadn't started yet: nothing is in it`); call("pg_set", HS.REC, 0); }
   if (on && !loop(L.ANY)) say(st[0] ? `Loop ${cur() + 1} starts when you press Play` : `Loop ${cur() + 1} starts on the next bar. Move a dial or hold a key`);
 };
 const line = el("div", "", { id: "loopline" }), recs = [el("button", "\u25cf Rec", { className: "key rec", onclick: rec }), $("lrec")], which = two("", { id: "which", onclick: () => view(true) }), grab = two("Catch hands", { id: "grab", onclick: () => { if (all()) change("pg_catch", grabBars); else { goOn(); change("pg_grab", grabBars); } } }), roam = el("button", "Wander", { id: "roam", className: "key", onclick: () => { if (held()) call("pg_let"); } }), hold = two("", { id: "hold", onclick: () => {
