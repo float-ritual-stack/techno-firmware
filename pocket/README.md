@@ -149,4 +149,5 @@ is about: QUARTERS is a hand's movement, so here it is drawing.
     pocket/build.sh tenement                                          # build/pocket/site/tenement
     node pocket/tests/tenement.mjs http://localhost:8000/tenement/    # the same for TENEMENT
     node pocket/tests/tiles.mjs http://localhost:8000/tenement/       # Generative's tiles: names, swipes, over a catch (2 minutes)
+    node pocket/tests/solo.mjs http://localhost:8000/tenement/        # a sound alone in Noodle: Hold and Live (half a minute)
     pocket/publish.sh quarters ~/projects/techno-firmware/site        # on float-box, from a worktree of its own

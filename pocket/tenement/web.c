@@ -186,6 +186,7 @@ PH_EXPORT const float *ph_state(void)
     s[8] = core.hand.name;
     s[9] = core.had;
     s[10] = (float)core.was_n;
+    s[11] = (float)(core.alone && tn_who_is(&core, WHO_SOLO) ? 2 : core.alone != 0);   /* a solo: 2 it holds still, 1 it all goes on (who.h) */
     s[13] = core.b.bpm;
     s[14] = (float)(bits & 0xFFFFu);
     s[15] = (float)(bits >> 16);

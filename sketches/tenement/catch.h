@@ -324,7 +324,7 @@ int hd_catch(sk_core *c, int bars)
     for (i = 0; i < HD_LOOPS; i++) if (i != q.to && h->s.loop[i].kind == HL_UNDER) h->s.loop[i].rest = 1;   /* (what they did is in it) */
     if (c->again) again(c, 0);
     for (l = 0; l < 4; l++) c->sway[l] = 0.0f;
-    for (l = 0; l < KL_N; l++) h->bent[l] = 0;
+    for (l = 0; l < KL_N; l++) h->bent[l] = h->kept[l] = h->ever[l] = 0;
     c->mute = c->woke = c->alone = 0;
     h->forced = 0;
     h->rec = h->erase = h->s.wait = 0;

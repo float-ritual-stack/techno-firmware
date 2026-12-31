@@ -41,7 +41,7 @@ console.log(head.slice(2));
 if (build !== now) console.log(`NOTE: made on build ${build}; this is build ${now}. The hands are the same, the sound may not be.`);
 
 const LANE = ["Kick", "Low", "Dust", "Voice", "Metal", "Air", "Room", "Keys"], MODE = ["Generative", "Coffee table", "Noodle", "Performance"], SPEED = ["1/4", "1/2", "1x", "2x"];
-const DO = hands ? null : { 0: "event", 1: "dial", 2: "take", 3: "pick", 4: "field", 5: "sound", 6: "envelope", 7: "LFO", 8: "pattern", 9: "step", 10: "note", 11: "mute", 12: "solo", 13: "everything back", 14: "hold", 15: "undo", 16: "stop", 17: "dial to the middle", 18: "as the take", 19: "change now", 22: "throw it", 23: "stay", 24: "back", 25: "again", 28: "out", 29: "volume of a place" };
+const DO = hands ? null : { 0: "event", 1: "dial", 2: "take", 3: "pick", 4: "field", 5: "sound", 6: "envelope", 7: "LFO", 8: "pattern", 9: "step", 10: "note", 11: "mute", 12: "solo", 13: "everything back", 14: "hold", 15: "undo", 16: "stop", 17: "dial to the middle", 18: "as the take", 19: "change now", 22: "throw it", 23: "stay", 24: "back", 25: "again", 28: "out", 29: "volume of a place", 30: "hold or live" };
 const soft = (s) => s.toLowerCase().replace(/^./, (c) => c.toUpperCase()), clock = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
 for (const [i, run] of runs.entries()) {

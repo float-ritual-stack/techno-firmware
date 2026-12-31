@@ -125,6 +125,7 @@ sounds are over before an LFO gets anywhere: there it has a place for each hit, 
 | Where | What |
 | --- | --- |
 | `modes.h` | the machine: nine states, nine events, where each leads, and what may move by itself in each. Included by the core, the app, the phone page and the test |
+| `who.h` | who may move a sound: a row for each thing that can be so (a solo in NOODLE, a hand, REC, ERASE, PIN, loops that wait, AGAIN, STAY, a catch), in the order in which they win, and what each stops or lets through. A new "may this move now" goes in there (`tn_lets`), not in an if of its own; `tests/who_test.c` walks it |
 | `core.c`, `core.h` | the layers a value goes through: the take in hand, the weather, the four dials, the LFO, a held key. The takes, the loops, undo, the diary |
 | `hands.h` | the looper |
 | `tests/hands_test.c` | the looper, without a page or a screen |

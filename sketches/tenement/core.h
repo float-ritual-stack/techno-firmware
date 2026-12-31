@@ -238,7 +238,7 @@ typedef struct {
         float tug;                       /* how far a catch had it from where it stands when the hand came */
 #endif
     } hand[HD_HANDS];   /* on: 1 there, 2 it moves; over: over a loop, or into one */
-    struct { uint8_t used, on, lane, f; float now, to; } out[HD_OUTS];   /* how far each dial is moved, of its whole way. on: 1 by loops, 2 by one that came ONCE, 3 by a hand */
+    struct { uint8_t used, on, lane, f; float now, to, had; int16_t of; } out[HD_OUTS];   /* how far each dial is moved, of its whole way. on: 1 by loops, 2 by one that came ONCE, 3 by a hand (who.h). had, of: what it was when a hand took that dial over in a solo, and where the dial itself stood: for a step back */
     struct { uint32_t begun; uint8_t on, fire, was; float at, kept_to, off; } play[HD_LOOPS];   /* begun: the 16th it began at; at: the point its dials are at; off: how much of it is left out now, 0 none .. 1 all (hd_room); was: it was to be heard a moment ago */
     struct { uint8_t down; int16_t tap; uint32_t from; } key[HG_N];   /* a hand's press as it is written */
     uint8_t key_last[HG_N], asleep[HD_LAYERS], skip[HD_TAPS];
@@ -262,6 +262,13 @@ typedef struct {
     float since[KL_N][SG_N];             /* points ago it came */
     uint32_t bent[KL_N];
     int16_t by[KL_N][SG_N];
+    /* SOLO in NOODLE (who.h). kept: the fields a hand tuned there, a bit each: a loop's preset leaves them alone from then on. pass: one look as if there were no solo; stood: it was so a look ago */
+    uint32_t kept[KL_N];
+    uint8_t pass, stood, dress;          /* dress: a step back was taken, so the sounds are put together again, from the same presets */
+#ifdef TN_ROOMY
+    uint32_t ever[KL_N];                 /* and all that were, with the sounds as they stood before: which of them a step back has undone */
+    tn_sound first[KL_N];
+#endif
     float idle;                          /* seconds since the last thing that was done to them */
     tn_sound guest[KL_N];                /* and with undo: the sounds that stood in the take's places, */
     int16_t guest_of[KL_N];              /* which they were, or -1 */
@@ -300,6 +307,7 @@ struct sk_core {
     int16_t p[SK_DEEP], p_before[4];     /* the dials that are not the take's (the first fifteen); where the big four were before */
     volatile uint8_t state, stopped, had, picked;
     uint8_t mute, woke, alone, soon;     /* bits: sounds off; those a hand on one of their dials switched on again (an undo has them off); the one that is alone + 1 (SOLO: it goes along with what NOODLE has in hand); something changes at the next line */
+    uint8_t goes_on;                     /* SOLO in NOODLE with the loops going on under it. 0: it holds still (who.h) */
     int16_t land;                        /* a take on its way, or -1 */
     float bpm_to;                        /* a tempo on its way, or 0 */
     float hold[TN_HOLDS], push[4], sway[4], dial[4], shown[KL_N][K_PROPS], lfo[KL_N];   /* how far each has come; the dials as heard */
@@ -363,6 +371,7 @@ struct sk_core {
     hd_state hands;
 };
 #define TN_HELD(c) ((c)->hands.held)
+#include "who.h"
 void hd_touch(sk_core *c, int id, int lane, int f);
 void hd_move(sk_core *c, int id, float v);
 void hd_lift_off(sk_core *c, int id);
@@ -435,6 +444,7 @@ enum {
     O_LOOP_EDIT,                         /* a = layer * 8 + HE_, b */
     O_OUT,                               /* sound a: b 1 out for now, and it comes back by itself (GENERATIVE; elsewhere it is off), 2 off until a hand has it back */
     O_TRIM,                              /* place a: b dB, TN_TRIM_LO .. TN_TRIM_HI. Over the mixer, its LEVEL and what is caught, and in none of them */
+    O_LIVE,                              /* the solo in NOODLE: a 1 the loops go on under it, 0 all stands as it was heard (who.h), 2 the other */
     O_N
 };
 #define TN_TRIM_LO -12

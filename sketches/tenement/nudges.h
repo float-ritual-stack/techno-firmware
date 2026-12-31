@@ -108,7 +108,7 @@ static void small_own(sk_core *c, int k, uint32_t s, float in, float much, float
 static void small_look(sk_core *c, uint32_t step, float in, float by)   /* every look, after the loops' dials are aimed and before the hands' are */
 {
     const hd_state *h = &c->hands;
-    const int far = c->p[P_LEAN], go = small_on(c) && TN_STATE[c->state].moves & MV_NUDGE && !h->rec && !h->erase && !TN_LED(c);
+    const int far = c->p[P_LEAN], go = small_on(c) && TN_STATE[c->state].moves & MV_NUDGE && tn_lets(c, WM_SMALL);
     const float more = far > 55 ? (float)(far - 55) * (1.0f / 45.0f) : 0.0f, much = far < 55 ? (float)far * (1.0f / 55.0f) : 1.0f, luck = 0.66f + 0.3f * more;
     uint32_t s = c->again == 1 && step >= c->again_at ? c->again_at + (step - c->again_at) % TN_AGAIN : step;
     int k, i, l, n = 0, busy = 0;

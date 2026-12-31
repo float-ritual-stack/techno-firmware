@@ -9,7 +9,8 @@
  *
  * The loops a hand recorded (hands.h) are no state: they go on in all of these.
  *
- * What may move by itself in a state is a column of the same table, so "why is this moving" has one place to look.
+ * What may move by itself in a state is a column of the same table, so "why is this moving" has one place to look. What stops it whatever the
+ * mode (STAY, REC, a catch, a solo) is who.h's.
  * Included by the core, the app, the phone page and the test, which walks every state with every event. */
 #ifndef TN_MODES_H
 #define TN_MODES_H
