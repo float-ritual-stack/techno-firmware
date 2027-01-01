@@ -1,6 +1,6 @@
 # THUMBS
 
-A cube to play with one thumb on the walk home. Six symbols, six sounds; a side's sixteen tiles are a bar, all six sides play at once, and a lit tile is a hit.
+A cube to play with one thumb on the walk home, or with two. Six symbols, six sounds; a side's sixteen tiles are a bar, all six sides play at once, and a lit tile is a hit.
 
 | Do | What happens |
 | --- | --- |
@@ -8,6 +8,7 @@ A cube to play with one thumb on the walk home. Six symbols, six sounds; a side'
 | Flick it | It goes round the corner and a step on: its hits keep their sounds and play at another time. (With Side on: it goes round the corner, and they play that side's sound) |
 | Tap a tile | Lit, or not |
 | Press and stay | A pad for the sound of the tile under the thumb: left darker, right brighter; down short and close, up long and far off. A sound that is off is heard meanwhile |
+| Two thumbs | Each does its own job. While one wrecks or bends, the other lights tiles, turns rows, or puts a sound off and on. What is tapped during a wreck is part of it: Keep keeps both, Undo takes both back |
 | Symbol, Side | What a tile sounds like: the symbol it carries, wherever it lands, or the side it is on. The switch moves nothing, and the tiles show what they play |
 | Tap a sound | The cube turns to it. Tap it again: off and on. The kick is off and on |
 | Drift | What is flicked keeps turning, a tile a bar |
@@ -29,6 +30,7 @@ Left alone for twelve bars it turns one row now and then, and turns it back. The
 - Every side plays at once, and shows it: a side round the corner lights its whole edge when it hits, the sides behind shine through the small cube (`shine`),
   and the step runs on every side of it.
 - Safari's page zoom is kept for a whole site. At 50% a phone says it is 880 wide; `fit` makes every size (rem, and `pt` in the picture) as big as that asks for.
+- Each finger on the cube is its own `Finger` in `fingers`; two on the same row, and the later one waits. A phone makes no click while another finger is down, so buttons go by `press`.
 - Each sound has a mark as well as a color (`MARK`): lines, slashes, ring, cross, diamond, waves.
 - While it is wrecked the page plays a copy of the cube (`bent` in `page.c`): the cube that is saved has none of it until the thumb lets go. Then the two change places, and the copy is what Undo puts back.
 - Wreck snapped home on letting go for its first evening, with a Keep to have the mess back. Evan: "very confusing". What a hand has done stays until a hand undoes it.

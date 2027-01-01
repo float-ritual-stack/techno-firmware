@@ -40,7 +40,7 @@ static struct {
     cube old; th_dial old_dial[CF_N]; uint32_t old_mute; int old_had;   /* what NEW took away: NEW again brings it back, until a hand moves something */
     int hush;                            /* 16ths until what still rang is gone for good */
     struct { int ticks; float note, hard; } second[CF_N];   /* two of one sound on a step: the other one half a step later */
-    int peek;                            /* 1 + the sound under a thumb that stays: heard while it does, also when it is off */
+    int peek;                            /* bit a sound: a thumb stays on it, and it is heard, also when it is off */
     int beat;                            /* the thumb rests on this row: its four 16ths over and over. -1: the bar as it is */
     int next, left, alone, hand, wandered, last, way;   /* next: the kit to come on the beat, or -1. left: what SOLVE has to go, 16ths */
     int8_t spin[CB_RINGS];
@@ -80,7 +80,7 @@ static float even(int voice, float x)    /* dB: darker is not quieter, and a hum
     if (x < 0.0f) return voice == KV_GRAIN ? -12.0f * x : voice == KV_HISS ? -5.0f * x : 0.0f;
     return voice == KV_HUM ? -5.0f * x : 0.0f;
 }
-static uint32_t muted(void) { return t.peek ? t.s.mute & ~(1u << (t.peek - 1)) : t.s.mute; }
+static uint32_t muted(void) { return t.s.mute & ~(uint32_t)t.peek; }
 static void dress(int f)
 {
     const kit_face *k = &KIT[t.s.kit].face[f];
@@ -179,6 +179,7 @@ static void solve_16th(void)             /* so many turns back a 16th that the l
     cb_home(c);
     t.doing = TH_PLAY;
 }
+static void hands(void) { if (!wrecked()) settled(); }   /* the other thumb, while it is being wrecked: what it does is part of the wreck, and of its UNDO */
 static void bar(void)                    /* what moves by the bar: what was flicked while DRIFT is on, or a cube nobody has touched */
 {
     int r, any = 0;
@@ -289,7 +290,7 @@ void OUT(th_boot)(void)          /* after th_save_at is filled, or not */
     t.next = t.hand = t.beat = -1;
     wear(t.s.kit);
 }
-void OUT(th_turn)(int ring, int n) { if (ring < 0 || ring >= CB_RINGS) return; settled(); turn(ring, n); t.spin[ring] = 0; }
+void OUT(th_turn)(int ring, int n) { if (ring < 0 || ring >= CB_RINGS) return; hands(); turn(ring, n); t.spin[ring] = 0; }
 void OUT(th_flick)(int ring, int n)   /* the rest of a flick: with DRIFT it goes on by itself */
 {
     th_turn(ring, n);
@@ -297,14 +298,13 @@ void OUT(th_flick)(int ring, int n)   /* the rest of a flick: with DRIFT it goes
     if (t.s.drift & 1) t.spin[ring] = (int8_t)t.way;
 }
 void OUT(th_hand)(int ring) { t.hand = ring; if (ring >= 0 && ring < CB_RINGS) t.spin[ring] = 0; t.alone = t.wandered = 0; }
-void OUT(th_tap)(int cell) { settled(); if (cell >= 0 && cell < CB_CELLS) cb_tap(now(), cell); }
-static void lifted(void) { const int f = t.peek - 1; t.peek = 0; if (f >= 0) dress(f); }
-void OUT(th_lift)(void) { lifted(); }
+void OUT(th_tap)(int cell) { hands(); if (cell >= 0 && cell < CB_CELLS) cb_tap(now(), cell); }
+void OUT(th_lift)(int f) { if (f >= 0 && f < CF_N) { t.peek &= ~(1 << f); dress(f); } }
 void OUT(th_lean)(int f, float x, float y)
 {
     if (f < 0 || f >= CF_N) return;
     t.s.dial[t.s.kit][f] = (th_dial){ p_clamp(x, 0.0f, 1.0f), p_clamp(y, 0.0f, 1.0f) };
-    if (t.peek != f + 1) { lifted(); t.peek = f + 1; }
+    t.peek |= 1 << f;
     dress(f); t.alone = t.wandered = 0;
 }
 void OUT(th_mute)(int f, int on)

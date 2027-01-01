@@ -79,7 +79,7 @@ const S = { STEP: 0, KIT: 1, BPM: 2, MUTE: 3, DRIFT: 4, DOING: 5, TURNED: 6, KIC
 const /** @type {string[]} */ MARK = ["M4 8.5h16M4 15.5h16", "M6 19l5-14M13 19l5-14", "M12 5.5a6.5 6.5 0 1 0 .01 0z", "M12 5v14M5 12h14", "M12 3.5l8.5 8.5-8.5 8.5-8.5-8.5z", "M3 9q4.5-6 9 0t9 0M3 16.5q4.5-6 9 0t9 0"];   // 24 by 24, a line drawn
 const KICK = 6, MIXING = 1, SOLVING = 2, HOMING = 4, NAMES = ["Low", "Hats", "Voice", "Tick", "Metal", "Air", "Kick"], COLOR = ["#ff9a45", "#ffd98c", "#9c8cf0", "#ef7f86", "#d4562f", "#7f9fe0", "#f6e6d8"];
 /** @typedef {[number, number, number]} V3 */
-/** @typedef {{ id: number, x0: number, y0: number, x: number, y: number, at: number, cell: number, mode: "wait" | "turn" | "lean" | "dead", across: boolean, line: number, sent: number, lit: number, lx: number, ly: number, dx: number, dy: number, trail: number[][], up: number }} Finger */
+/** @typedef {{ id: number, x0: number, y0: number, x: number, y: number, at: number, cell: number, face: number, sound: number, off: boolean, mode: "wait" | "turn" | "lean" | "dead", across: boolean, line: number, sent: number, lit: number, lx: number, ly: number, dx: number, dy: number, trail: number[][], up: number }} Finger */
 /** @typedef {{ id: number, x: number, y: number, at: number, up: number, col: number, row: number, went: boolean }} Grip */
 let /** @type {Grip | null} */ grip = null;
 let /** @type {AudioContext | undefined} */ ac, /** @type {AudioWorkletNode | undefined} */ node, /** @type {Float32Array | undefined} */ st, /** @type {import("./orders.js").Engine | undefined} */ own;
@@ -102,6 +102,14 @@ function shape(/** @type {import("./orders.js").Engine} */ ex) {
 }
 const mod = (/** @type {number} */ n, /** @type {number} */ m) => ((n % m) + m) % m;
 const cellAt = (/** @type {number[]} */ [r, from, way], /** @type {number} */ j) => ring[r][mod(from + way * j, 16)];
+/** A button a second thumb can use: a phone makes no click of it while another finger is down, or right after one is lifted.
+ * @param {HTMLElement} b  @param {() => void} go */
+const press = (b, go) => {
+  let down = -1;
+  b.addEventListener("pointerdown", (e) => { down = e.button ? -1 : e.pointerId; });
+  b.addEventListener("pointerup", (e) => { if (down !== e.pointerId || (grip && b.closest("#acts"))) return; down = -1; const q = b.getBoundingClientRect(); if (e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom) go(); });
+  b.addEventListener("click", (e) => { if (!e.detail) go(); });              // from a keyboard
+};
 
 /* ---- what the sound says. It has turned a ring: the picture is that much behind, and catches up */
 const off = new Float32Array(12), flare = new Float32Array(96);
@@ -136,13 +144,13 @@ function paint() {
   wrecking(st);
   for (const [id, on] of [["by-symbol", !st[S.BY_SIDE]], ["by-side", !!st[S.BY_SIDE]]]) { const b = $(String(id)); b.classList.toggle("on", !!on); b.ariaPressed = String(!!on); }
   $("solve").classList.toggle("on", st[S.DOING] === SOLVING);
-  if (performance.now() > quiet && !finger && !grip) hint();
+  if (performance.now() > quiet && !fingers.length && !grip) hint();
 }
 function hint() { const p = $("says"); p.classList.remove("big"); p.textContent = !playing || hinted > 3 ? "" : ["Drag a row to move its hits", "Now flick one right off the side", "Press and stay to bend the sound", "Hold Wreck and slide up into the cube"][hinted]; }
 NAMES.forEach((_, i) => {
   const k = i ? i - 1 : KICK, b = document.createElement("button"), dot = document.createElement("i");
   dot.style.setProperty("--c", COLOR[k]); if (i) dot.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MARK[k]}"/></svg>`; b.append(dot, NAMES[k]); $("sounds").append(b);
-  b.onclick = () => { if (!st) return; if (k !== KICK && k !== face) { go(k); return; } call("th_mute", k, st[S.MUTE] >> k & 1 ? 0 : 1); later(); };
+  press(b, () => { if (!st) return; if (k !== KICK && k !== face) { go(k); return; } call("th_mute", k, st[S.MUTE] >> k & 1 ? 0 : 1); later(); });
 });
 
 /* ---- turning the whole cube to another side */
@@ -156,12 +164,12 @@ function go(/** @type {number} */ f) {
   if (st) paint();
 }
 
-/* ---- the thumb. One finger; a second one is the palm. Drag: the row goes with it. Flick: it goes round the corner. Tap: a tile. Stay: the sound */
+/* ---- the thumbs. Each does its own job, also while one of them wrecks. Drag: the row goes with it. Flick: it goes round the corner. Tap: a tile. Stay: the sound */
 const cv = /** @type {HTMLCanvasElement} */ ($("c")), g = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")), still = matchMedia("(prefers-reduced-motion: reduce)");
 /** @typedef {{ id: number, x0: number, y0: number, x: number, y: number, at: number, from: number, trail: number[][] }} Spin */
 let /** @type {Spin | null} */ spin = null, /** @type {[number[][], number][]} */ seen = [];   // seen: the tiles of the small cube that face us, as drawn
-let /** @type {Finger | null} */ finger = null, W = 0, H = 0, px = 1, T = 80, bx = 0, by = 0, cubeX = 0, cubeY = 0, cubeR = 40;
-let wasOff = false, bent = 0;                                                     // whose sound a thumb that stays is bending: the tile's under it
+const /** @type {Finger[]} */ fingers = [], leaner = () => fingers.find((f) => f.mode === "lean");
+let W = 0, H = 0, px = 1, T = 80, bx = 0, by = 0, cubeX = 0, cubeY = 0, cubeR = 40;
 let pt = 1, PEEK = 20, SLOP = 12, NEAR = 24, FAST = .42;          // how big a point is (`fit`), and what is measured in them
 const STAY = 340;                                                 // ms; iOS can lift a resting finger and put it down again 17 ms later: that is the same finger
 /** how long a lift waits to be believed (as tenement/fingers.js has it): short after a quick tap, so two taps stay two @param {{ at: number, up: number }} f */
@@ -171,22 +179,21 @@ const buzz = (/** @type {number} */ ms) => { try { navigator.vibrate?.(ms); } ca
 const where = (/** @type {PointerEvent} */ e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 cv.onpointerdown = (/** @type {PointerEvent} */ e) => {
   const [x, y] = where(e), t = performance.now();
-  if (!playing || !st || grip || spin) return;
-  if (finger && !finger.up) return;
-  if (finger && t - finger.up < again(finger) && Math.hypot(x - finger.x, y - finger.y) < NEAR) { const f = finger; f.id = e.pointerId; f.up = 0; f.x0 += x - f.x; f.y0 += y - f.y; f.x = x; f.y = y; hold(e); return; }
-  if (finger) settle(finger);
+  if (!playing || !st) return;
+  const back = fingers.find((f) => f.up && t - f.up < again(f) && Math.hypot(x - f.x, y - f.y) < NEAR);
+  if (back) { back.id = e.pointerId; back.up = 0; back.x0 += x - back.x; back.y0 += y - back.y; back.x = x; back.y = y; hold(e); return; }
   const col = Math.floor((x - bx) / T), row = Math.floor((y - by) / T);
-  if (x < bx - PEEK || x > bx + 4 * T + PEEK || y < by - PEEK || y > by + 4 * T + PEEK) { spin = { id: e.pointerId, x0: x, y0: y, x, y, at: t, from: face, trail: [[e.timeStamp, x, y]] }; hold(e); return; }
+  if (x < bx - PEEK || x > bx + 4 * T + PEEK || y < by - PEEK || y > by + 4 * T + PEEK) { if (spin) return; spin = { id: e.pointerId, x0: x, y0: y, x, y, at: t, from: face, trail: [[e.timeStamp, x, y]] }; hold(e); return; }
   const c = Math.max(0, Math.min(3, col)), r = Math.max(0, Math.min(3, row));
-  finger = { id: e.pointerId, x0: x, y0: y, x, y, at: t, cell: r * 4 + c, mode: "wait", across: true, line: 0, sent: 0, lit: 0, lx: 0, ly: 0, dx: 0, dy: 0, trail: [[e.timeStamp, x, y]], up: 0 };
+  fingers.push({ id: e.pointerId, x0: x, y0: y, x, y, at: t, cell: r * 4 + c, face, sound: 0, off: false, mode: "wait", across: true, line: 0, sent: 0, lit: 0, lx: 0, ly: 0, dx: 0, dy: 0, trail: [[e.timeStamp, x, y]], up: 0 });
   hold(e);
 };
 const hold = (/** @type {PointerEvent} */ e) => { try { cv.setPointerCapture(e.pointerId); } catch { /* it is gone already */ } };
 const along = (/** @type {Finger} */ f) => (f.across ? f.x - f.x0 : f.y - f.y0) / T;
 cv.onpointermove = (/** @type {PointerEvent} */ e) => {
   if (spin?.id === e.pointerId) { roll(spin, e); return; }
-  const f = finger;
-  if (!f || f.id !== e.pointerId || f.up) return;
+  const f = fingers.find((o) => o.id === e.pointerId && !o.up);
+  if (!f) return;
   const t = e.timeStamp; [f.x, f.y] = where(e);                            // (when it moved, not when a busy phone says so)
   f.trail.push([t, f.x, f.y]); while (f.trail.length > 2 && t - f.trail[0][0] > 90) f.trail.shift();
   if (f.mode === "wait" && Math.hypot(f.x - f.x0, f.y - f.y0) > SLOP) grab(f);
@@ -213,12 +220,13 @@ function rest(/** @type {Spin} */ o, /** @type {PointerEvent} */ e) {        // 
 function grab(/** @type {Finger} */ f) {
   f.mode = "turn"; f.across = Math.abs(f.x - f.x0) > Math.abs(f.y - f.y0); f.line = f.across ? f.cell >> 2 : 4 + (f.cell & 3);
   f.x0 += Math.sign(f.x - f.x0) * SLOP * +f.across; f.y0 += Math.sign(f.y - f.y0) * SLOP * +!f.across;   // (so that the row starts from where it is)
-  const l = line[face][f.line];
+  const l = line[f.face][f.line];
+  if (fingers.some((o) => o !== f && o.mode === "turn" && line[o.face][o.line][0] === l[0])) { f.mode = "dead"; return; }   // the other thumb has that one
   f.lit = [0, 1, 2, 3].filter((j) => st?.[S.CELL + cellAt(l, j)]).length;
   call("th_hand", l[0]);
 }
 function drag(/** @type {Finger} */ f) {
-  const n = Math.round(along(f)), [r, , way] = line[face][f.line], last = dots[dots.length - 1];
+  const n = Math.round(along(f)), [r, , way] = line[f.face][f.line], last = dots[dots.length - 1];
   if (!last || Math.hypot(f.x - last.x, f.y - last.y) > 11 * pt) dots.push({ x: f.across ? f.x : bx + (f.line - 3.5) * T, y: f.across ? by + (f.line + .5) * T : f.y, t: performance.now() });
   if (n === f.sent) return;
   call("th_turn", r, way * (n - f.sent)); f.sent = n; buzz(4); later();
@@ -226,30 +234,35 @@ function drag(/** @type {Finger} */ f) {
 }
 function bend(/** @type {Finger} */ f) {
   const snap = (/** @type {number} */ v) => Math.abs(v - .5) < .05 ? .5 : Math.max(0, Math.min(1, v)), x = snap(f.dx + (f.x - f.lx) / (2.6 * T)), y = snap(f.dy - (f.y - f.ly) / (2.6 * T));
-  call("th_lean", bent, x, y); later();
+  call("th_lean", f.sound, x, y); later();
   const pick = (/** @type {number} */ v, /** @type {string} */ low, /** @type {string} */ high) => v < .5 ? low : high, much = Math.abs(x - .5) > .27 ? "much " : "";
   const how = [x !== .5 && much + pick(x, "darker", "brighter"), y !== .5 && pick(y, "short and close", "long and far off")].filter(Boolean).join(", ");
-  say(`${NAMES[bent]} ${how || "as it came"}`, true);
+  say(`${NAMES[f.sound]} ${how || "as it came"}`, true);
 }
 const speed = (/** @type {Finger} */ f, /** @type {number} */ t) => { const a = f.trail[0], b = f.trail[f.trail.length - 1], dt = b[0] - a[0]; return dt < 4 || t - b[0] > 60 ? 0 : (f.across ? b[1] - a[1] : b[2] - a[2]) / dt; };
 function lift(/** @type {PointerEvent} */ e) {
   if (spin?.id === e.pointerId) { const o = spin; spin = null; rest(o, e); return; }
-  const f = finger;
-  if (!f || f.id !== e.pointerId || f.up) return;
+  const f = fingers.find((o) => o.id === e.pointerId && !o.up);
+  if (!f) return;
   f.up = performance.now();
   const v = f.mode === "turn" ? speed(f, e.timeStamp) : 0;
-  if (Math.abs(v) > FAST) { fling(f, Math.sign(v)); finger = null; call("th_hand", -1); return; }
-  setTimeout(() => { if (finger === f && f.up && performance.now() - f.up >= again(f) - 4) settle(f); }, again(f));
+  if (Math.abs(v) > FAST) { fling(f, Math.sign(v)); gone(f); return; }
+  setTimeout(() => { if (fingers.includes(f) && f.up && performance.now() - f.up >= again(f) - 4) settle(f); }, again(f));
+}
+function gone(/** @type {Finger} */ f) {
+  fingers.splice(fingers.indexOf(f), 1);
+  if (f.mode !== "turn") return;
+  const o = fingers.find((q) => q.mode === "turn"); call("th_hand", o ? line[o.face][o.line][0] : -1);
 }
 function settle(/** @type {Finger} */ f) {                                  // it is really gone
-  finger = null;
-  if (f.mode === "wait" && f.up - f.at < STAY) { const c = face * 16 + f.cell; call("th_tap", c); if (st && !st[S.CELL + c]) flare[c] = .5; buzz(8); later(); why(s_(c)); }
-  if (f.mode === "turn") { call("th_hand", -1); if (st?.[S.BY_SIDE]) why(face); }
-  if (f.mode === "lean") { call("th_lift"); later(); if (wasOff) say(`${NAMES[bent]} is off again. Tap it below`); }
+  gone(f);
+  if (f.mode === "wait" && f.up - f.at < STAY) { const c = f.face * 16 + f.cell; call("th_tap", c); if (st && !st[S.CELL + c]) flare[c] = .5; buzz(8); later(); why(s_(c)); }
+  if (f.mode === "turn" && st?.[S.BY_SIDE]) why(f.face);
+  if (f.mode === "lean") { if (!fingers.some((o) => o.mode === "lean" && o.sound === f.sound)) call("th_lift", f.sound); later(); if (f.off) say(`${NAMES[f.sound]} is off again. Tap it below`); }
 }
 const s_ = (/** @type {number} */ c) => st ? st[S.LIVES + c] : c >> 4, why = (/** @type {number} */ k) => { if (st && st[S.MUTE] >> k & 1) say(`${NAMES[k]} is off. Tap it below`); };   // a silent control says why
 function fling(/** @type {Finger} */ f, /** @type {number} */ dir) {        // on to the corner: a side is four tiles
-  const l = line[face][f.line], [r, , way] = l, n = f.sent * dir, more = st?.[S.BY_SIDE] ? 0 : 1, total = more + (n < 6 ? 4 : 4 * Math.ceil((n - 1) / 4)), to = cellAt(l, dir * (total - more)) >> 4, hits = f.lit, now = performance.now();
+  const l = line[f.face][f.line], [r, , way] = l, n = f.sent * dir, more = st?.[S.BY_SIDE] ? 0 : 1, total = more + (n < 6 ? 4 : 4 * Math.ceil((n - 1) / 4)), to = cellAt(l, dir * (total - more)) >> 4, hits = f.lit, now = performance.now();
   call("th_flick", r, way * dir * (total - n)); buzz(14); later();
   for (let s = along(f) * dir, i = 0; s < 4.5 && i < 40; s += .13, i++) { const a = (f.across ? f.x : f.y) + dir * i * .13 * T; dots.push(f.across ? { x: a, y: by + (f.line + .5) * T, t: now + i * 9 } : { x: bx + (f.line - 3.5) * T, y: a, t: now + i * 9 }); }
   if (hinted < 2) hinted = 2;
@@ -261,21 +274,16 @@ function landed(/** @type {number} */ hits, /** @type {number} */ to) {
 }
 addEventListener("pointerup", lift); addEventListener("pointercancel", lift);
 cv.oncontextmenu = (/** @type {Event} */ e) => e.preventDefault();
-const letGo = () => { spin = null; if (grip) { grip = null; call("th_let_go"); } if (finger) { finger.up = performance.now(); finger.mode = finger.mode === "wait" ? "dead" : finger.mode; settle(finger); } };
+const letGo = () => { spin = null; if (grip) { grip = null; call("th_let_go"); } for (const f of fingers.slice()) { f.up = performance.now(); if (f.mode === "wait") f.mode = "dead"; settle(f); } };
 addEventListener("blur", letGo);
 function staying(/** @type {number} */ t) {                                // a thumb that rests has the sound under it
-  const f = finger;
-  if (!f || !st || f.mode !== "wait" || f.up || t - f.at < STAY) return;
-  f.mode = "lean"; f.lx = f.x; f.ly = f.y; bent = s_(face * 16 + f.cell); wasOff = !!(st[S.MUTE] >> bent & 1); f.dx = st[S.DIAL + 2 * bent]; f.dy = st[S.DIAL + 2 * bent + 1]; hinted = Math.max(hinted, 3); buzz(20); bend(f);
+  const f = fingers.find((o) => o.mode === "wait" && !o.up && t - o.at >= STAY);
+  if (!f || !st) return;
+  const k = s_(f.face * 16 + f.cell);
+  f.mode = "lean"; f.sound = k; f.off = !!(st[S.MUTE] >> k & 1); f.lx = f.x; f.ly = f.y; f.dx = st[S.DIAL + 2 * k]; f.dy = st[S.DIAL + 2 * k + 1]; hinted = Math.max(hinted, 3); buzz(20); bend(f);
 }
-$("next").onclick = () => { call("th_next", 1); later(); };
+press($("next"), () => { call("th_next", 1); later(); });
 $("wreck").onclick = (/** @type {MouseEvent} */ e) => { if (!e.detail) call("th_mix"); };   // (from a keyboard: a thumb's is below)
-/** A button a second thumb can use: a phone makes no click of it while another finger is down, or right after one is lifted.
- * @param {HTMLElement} b  @param {() => void} go */
-const press = (b, go) => {
-  b.addEventListener("pointerup", (e) => { const q = b.getBoundingClientRect(); if (e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom) go(); });
-  b.addEventListener("click", (e) => { if (!e.detail) go(); });              // from a keyboard
-};
 press($("keep"), () => { call("th_keep"); buzz(20); later(); });
 press($("undo"), () => { call("th_undo"); buzz(20); later(); });
 $("hand").onclick = () => { hand(!left); say(left ? "For a left thumb" : "For a right thumb"); };
@@ -284,22 +292,22 @@ function hand(/** @type {boolean} */ to) {                                  // t
   try { localStorage.setItem("thumbs-hand", to ? "left" : "right"); } catch { /* as above */ }
   if (cv.clientWidth) size();
 }
-$("solve").onclick = () => { if (!st) return; if (st[S.TURNED] || st[S.DOING]) call("th_solve"); else flare.fill(.3); later(); };
-$("new").onclick = () => {                                                  // empty. On an empty one: the old one back, or this cube as it came
+press($("solve"), () => { if (!st) return; if (st[S.TURNED] || st[S.DOING]) call("th_solve"); else flare.fill(.3); later(); });
+press($("new"), () => {                                                   // empty. On an empty one: the old one back, or this cube as it came
   if (!st) return;
   const lit = st.slice(S.CELL, S.CELL + 96).some((v) => v > 0);
   call("th_new"); flare.fill(.5); buzz(14); later(); say(lit ? "Light a tile. New again brings the old one back" : "Here it is again");
-};
-$("drift").onclick = () => { const to = st?.[S.DRIFT] ? 0 : 1; call("th_drift", to); say(to ? "What you flick keeps turning" : "It holds still"); later(); };
-$("by-symbol").onclick = () => { call("th_by_side", 0); say("A Low tile stays Low, wherever it lands"); later(); };
-$("by-side").onclick = () => { call("th_by_side", 1); say("A tile plays the side it lands on"); later(); };
+});
+press($("drift"), () => { const to = st?.[S.DRIFT] ? 0 : 1; call("th_drift", to); say(to ? "What you flick keeps turning" : "It holds still"); later(); });
+press($("by-symbol"), () => { call("th_by_side", 0); say("A Low tile stays Low, wherever it lands"); later(); });
+press($("by-side"), () => { call("th_by_side", 1); say("A tile plays the side it lands on"); later(); });
 $("stop").onclick = () => { if (playing) { halt("Go on"); ac?.suspend().catch(() => {}); } else start(); };
 
 /* ---- wrecking it. Held, the button goes with the thumb up into the cube: what it crosses it pulls along, and the row it is on is the beat that
-   repeats. Lift, and it is home on the next beat; come back down and lift on the button, and it is kept. A tap: a bar of it by itself */
+   repeats. What the other thumb taps and turns meanwhile is part of it. Lift, and it stays: Keep or Undo. A tap: a bar of it by itself */
 const inside = (/** @type {number} */ x, /** @type {number} */ y) => x > bx - PEEK - 8 && x < bx + 4 * T + PEEK + 8 && y < by + 4 * T + PEEK, four = (/** @type {number} */ v) => Math.max(0, Math.min(3, Math.floor(v)));
 $("wreck").onpointerdown = (/** @type {PointerEvent} */ e) => {
-  if (!playing || !st || finger || grip || e.button) return;
+  if (!playing || !st || grip || e.button) return;
   const [x, y] = where(e);
   grip = { id: e.pointerId, x, y, at: performance.now(), up: 0, col: 0, row: -1, went: false };
   call("th_held"); buzz(8); paint();
@@ -395,11 +403,11 @@ function side(/** @type {number} */ f) {                                   // a 
 function board(/** @type {number} */ dt) {
   const e = view.t = Math.min(1, view.t + dt / .26), k = 1 - (1 - e) ** 3, far = 4 * T + 2 * PEEK + 12 * pt;
   g.save(); g.beginPath(); g.rect(bx - PEEK - 16 * pt, by - PEEK - 16 * pt, 4 * T + 2 * PEEK + 32 * pt, 4 * T + 2 * PEEK + 32 * pt); g.clip();
-  for (const [f, at] of e < 1 ? [[view.from, -k], [face, 1 - k]] : [[face, 0]]) { g.save(); g.translate(bx + view.dx * at * far + 1.5 * pt * shiver(0), by + view.dy * at * far + 1.5 * pt * shiver(1)); if (finger?.mode === "lean") leaning(); else side(f); g.restore(); }
+  for (const [f, at] of e < 1 ? [[view.from, -k], [face, 1 - k]] : [[face, 0]]) { g.save(); g.translate(bx + view.dx * at * far + 1.5 * pt * shiver(0), by + view.dy * at * far + 1.5 * pt * shiver(1)); side(f); const o = leaner(); if (o) leaning(o.sound); g.restore(); }
   if (grip?.went || st?.[S.DOING] === MIXING) { g.globalAlpha = .9; g.strokeStyle = COLOR[4]; g.lineWidth = 3 * pt; g.beginPath(); g.roundRect(bx - 3, by - 3 + (grip && grip.row >= 0 ? grip.row * T : 0), 4 * T + 6, (grip && grip.row >= 0 ? T : 4 * T) + 6, T * .2); g.stroke(); }   // what repeats
   g.restore();
 }
-function leaning() {                                                        // the same sixteen tiles are a pad now: where the light is, is the sound
+function leaning(/** @type {number} */ bent) {                                // the same sixteen tiles are a pad now: where the light is, is the sound
   const s = /** @type {Float32Array} */ (st), x = s[S.DIAL + 2 * bent] * 4, y = (1 - s[S.DIAL + 2 * bent + 1]) * 4, n = 20, d = 4 * T / n;
   g.fillStyle = COLOR[bent];
   for (let i = 0; i < n * n; i++) { const u = i % n + .5, v = Math.floor(i / n) + .5, r = Math.hypot(u * 4 / n - x, v * 4 / n - y); g.globalAlpha = Math.max(.13, 1 - r * .8) * (Math.abs(u - n / 2) < 1 || Math.abs(v - n / 2) < 1 ? 1 : .75); g.beginPath(); g.arc(u * d, v * d, d * (.2 + .2 * Math.max(0, 1 - r * .7) * (1 + s[S.LIT + bent])), 0, 7); g.fill(); }
@@ -451,7 +459,7 @@ function small(/** @type {number} */ dt) {                                  // t
     const [a, b] = on[c], v = Math.abs(off[a >> 4]) >= Math.abs(off[b >> 4]) ? a : b, r = v >> 4, p = (v & 15) + off[r] + twist(r), q = [spot(r, p + .07, .14), spot(r, p + .93, .14), spot(r, p + .93, 1.86), spot(r, p + .07, 1.86)];
     const hit = s[S.CELL + c], out = off_(s, c);
     if (!faces(r, p + .5)) { if (hit && !out && flare[c] > .03) through.push([q, flare[c], COLOR[s[S.LIVES + c]]]); continue; }
-    g.globalAlpha = (finger?.mode === "lean" ? .3 : 1) * (hit && !out ? Math.min(1, .7 + flare[c]) : .24); g.fillStyle = flare[c] > .35 && hit ? "#fff4dc" : COLOR[s[S.LIVES + c]];
+    g.globalAlpha = (leaner() ? .3 : 1) * (hit && !out ? Math.min(1, .7 + flare[c]) : .24); g.fillStyle = flare[c] > .35 && hit ? "#fff4dc" : COLOR[s[S.LIVES + c]];
     path(q); g.fill(); seen.push([q, c]);
     if ((c & 15) === s[S.STEP]) { g.globalAlpha = out ? .2 : .75; g.strokeStyle = "#f6e6d8"; g.lineWidth = 1.5 * pt; g.stroke(); }   // the same step, on every side
   }
@@ -466,11 +474,11 @@ function trail(/** @type {number} */ t) {                                   // w
 let then = 0;
 function draw(/** @type {number} */ t) {
   requestAnimationFrame(draw);
-  const dt = Math.min(.1, (t - then) / 1000), f = finger; then = t;
+  const dt = Math.min(.1, (t - then) / 1000); then = t;
   if (!st || !line.length || !W || !pads.length || document.hidden) return;
   staying(performance.now());
-  const held = f?.mode === "turn" ? line[face][f.line] : null;
-  for (let r = 0; r < 12; r++) { if (held && f && held[0] === r) { const want = (along(f) - f.sent) * held[2]; off[r] += (want - off[r]) * Math.min(1, dt * 38); } else { off[r] *= Math.exp(-dt / .06); if (Math.abs(off[r]) < .003) off[r] = 0; } }
+  const held = new Map(fingers.filter((f) => f.mode === "turn").map((f) => { const [r, , way] = line[f.face][f.line]; return [r, (along(f) - f.sent) * way]; }));
+  for (let r = 0; r < 12; r++) { const want = held.get(r); if (want !== undefined) off[r] += (want - off[r]) * Math.min(1, dt * 38); else { off[r] *= Math.exp(-dt / .06); if (Math.abs(off[r]) < .003) off[r] = 0; } }
   for (let c = 0; c < 96; c++) flare[c] *= Math.exp(-dt / .13);
   g.setTransform(px, 0, 0, px, 0, 0); g.clearRect(0, 0, W, H);
   wring(t, dt); small(dt); board(dt); trail(performance.now());
