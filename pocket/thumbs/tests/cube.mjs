@@ -11,6 +11,7 @@ export function open(kept) {
   const run = (sec) => { const n = Math.ceil(sec * 44100 / 128), o = new Float32Array(n * 128); for (let i = 0; i < n; i++) { ex.th_run(); o.set(new Float32Array(ex.memory.buffer, ex.th_l(), 128), i * 128); } return o; };
   return { ex, st, run, cells: () => Array.from(st().subarray(CELL, CELL + 96)), lives: () => Array.from(st().subarray(LIVES, LIVES + 96)), bar: (k = 1) => k * 240 / st()[2] };
 }
+const wipe = (t) => { const c = t.cells(); for (let i = 0; i < 96; i++) for (let n = 0; n < 4 && t.cells()[i]; n++) t.ex.th_tap(i); return c; };
 const db = (x) => 10 * Math.log10(x + 1e-12), args = process.argv.slice(2);
 export function bands(x, edges = [[20, 120], [120, 500], [500, 2000], [2000, 6000], [6000, 16000]]) {   // mean power in each, by an FFT of 4096
   const N = 4096, e = new Float64Array(N / 2); let frames = 0;
@@ -27,6 +28,21 @@ const peak = (x) => x.reduce((a, v) => Math.max(a, Math.abs(v)), 0), rms = (x) =
 let bad = 0;
 const must = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) bad++; };
 
+function quiet() {                                                          // nothing lit: nothing but the kick, and soon
+  for (let k = 0; k < 6; k++) for (const how of ["tap by tap", "New"]) {
+    const t = open(), only = open(), above = (x) => bands(x).slice(2);
+    for (const o of [t, only]) { o.ex.th_next(k); o.run(1); }
+    for (let f = 0; f < 6; f++) { only.ex.th_mute(f, 1); if (f === 4) t.ex.th_lean(f, .5, .8); }
+    for (let i = 0; i < 16; i += 3) t.ex.th_tap(64 + i);
+    t.run(6); only.run(6); if (how === "New") t.ex.th_new(); else wipe(t); const gap = how === "New" ? .6 : 7; t.run(gap); only.run(gap);
+    const a = above(t.run(4)), b = above(only.run(4)), over = Math.max(...a.map((v, i) => v - Math.max(b[i], -75)));
+    must(over < 3, `cube ${k}, emptied ${how}: the kick alone, ${over.toFixed(1)} dB over it after ${gap} s`);
+  }
+  const t = open(); t.ex.th_flick(3, 4); t.ex.th_lean(0, .2, .8); t.ex.th_mute(2, 1); t.run(1); const c = t.cells().join(), m = t.st()[3];
+  t.ex.th_mute(6, 1); t.ex.th_new(); must(!t.cells().some(Boolean) && !t.st()[6] && t.st()[3] === 64, "New: empty, home, every side on, the kick as it was"); t.run(1); must(rms(t.run(2)) < -100, "and with the kick off it is silent");
+  t.ex.th_new(); must(t.cells().join() === c && t.st()[3] === (m | 64) && t.st()[6], "New again: all of it back"); t.ex.th_new(); t.ex.th_tap(5); t.ex.th_tap(5); t.ex.th_tap(5); t.ex.th_tap(5); wipe(t); t.ex.th_new();
+  must(t.cells().join() === open().cells().join(), "after another move, an empty one is dealt as it came");
+}
 function rules() {
   const t = open(), at = t.cells(), homes = t.lives(), same = (a, b) => a.join() === b.join(), sum = (a) => a.reduce((x, y) => x + y, 0);
   const rings = Array.from({ length: 12 }, (_, r) => Array.from({ length: 16 }, (__, p) => p).map((p) => t.ex.th_ring(r, p)));
@@ -81,5 +97,5 @@ function sounds() {
   }
 }
 function wav(to, x) { const b = Buffer.alloc(44 + 2 * x.length); b.write("RIFF", 0); b.writeUInt32LE(36 + 2 * x.length, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(44100, 24); b.writeUInt32LE(88200, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(2 * x.length, 40); x.forEach((v, i) => b.writeInt16LE(Math.round(v * 32767), 44 + 2 * i)); writeFileSync(to, b); }
-rules(); sounds();
+rules(); quiet(); sounds();
 console.log(bad ? `\n${bad} failed` : "\nall good"); process.exitCode = bad ? 1 : 0;
