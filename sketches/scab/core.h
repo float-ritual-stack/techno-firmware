@@ -34,6 +34,10 @@
 
 #define SK_TITLE "SCAB"
 #define SK_ABOUT "A groove you can pick at. It remembers four bars: knock the hits loose and they heal, one at a time, into whichever bar the mess is most like."
+#define APP_SPLASH_RGB RGB(206, 32, 34)
+#define APP_PALETTE 4
+#define APP_CANVAS_PX (240u * 210u)      /* the picture alone fills all under the head */
+#define APP_SETTINGS_AT 0xC4000u
 #define SK_NK 4
 #define SC_ECHO 15200u                   /* 0.69 s at half the rate: a dotted 8th at 66 BPM */
 #define SK_MEM_FLOATS (KR_LOW_FLOATS + KB_TILE_FLOATS + SC_ECHO)

@@ -15,6 +15,7 @@
  *   EDIT          holds the row, to draw on it          REC  held: what you turn springs back when you let go
  *   PLAY SAVE     stop and start; keep all of it for the next power-on
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants, app_render applies them at its block's start. */
+#include "ui.h"
 #include "glyphs.h"
 
 #define NP SK_DEEP
@@ -25,18 +26,12 @@
 #define NED 768                          /* places drawn on, over all the pieces */
 #define NASK 32u
 
-static sk_core core;                     /* the audio interrupt's alone (the screen reads it) */
-static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
-static float sk_buf[2u * APP_BLOCK];
 
 static volatile int16_t want[NP];        /* the main loop's values */
 static volatile int16_t applied[NP];     /* what the audio side last sent the core */
 static volatile int32_t want_stop, want_rows, out_piece;
 static volatile uint32_t out_moved;
 static int32_t applied_stop, applied_rows;
-static volatile uint32_t out_sound, out_clips, out_bad;
-static volatile uint32_t hush;
-static float gain_now;
 /* what a hand drew, on its way to the core: row, step, character and colour, and whether it is struck too */
 static volatile struct { uint8_t row, step, strike; uint16_t v; } ask[NASK];
 static volatile uint32_t ask_in, ask_out;
@@ -94,9 +89,8 @@ static const char *const SHAPE[WOE_SHAPES] = { "STRAIGHT", "SLANT", "SINE", "TEA
 
 static struct {
     int32_t page, turned;                /* turned: the value in hand, or -1 */
-    uint32_t turned_at, note_at, btn, keys, drawn_at, spun_at, step, lit_row;
-    int32_t spun, live;
-    float speed, owed;
+    uint32_t turned_at, note_at, btn, keys, drawn_at, step, lit_row;
+    int32_t live;
     int32_t brush, ink;                  /* which black key; the colour */
     int32_t letter;
     int32_t held_loop;                   /* what LOOP was before EDIT held the row; -1 when it does not */
@@ -119,15 +113,13 @@ static struct {
     int32_t undo_piece;
     char note[32];
 } ui;
+#include "ui_note.h"
 
 /* the SCRAP as it was before each of the last things done to it */
 #define NPAST 8u
 static struct { woe_scrap s; uint32_t deed; } past[NPAST];
 static uint32_t pasts;                   /* how many there are, at most NPAST */
 static int scrap(void) { return woe_pieces(); }   /* its number: after the last piece */
-
-/* ms since t. A t may be 1 ahead of the clock (they are made odd, as 0 is "not"): that is -1, not 49 days */
-static int32_t since(uint32_t t) { return (int32_t)(plat_ms() - t); }
 
 static int hold_in(int p, int v) { return v < SK_PAR[p].lo ? SK_PAR[p].lo : v > SK_PAR[p].hi ? SK_PAR[p].hi : v; }
 
@@ -259,8 +251,7 @@ static void take(int p)                  /* (the interrupt) */
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    uint32_t i, done = 0;
-    float gain = (float)master_q12 * (1.0f / 4096.0f) * 8300000.0f;   /* MASTER: full scale is 2^23 */
+    uint32_t i;
     int p, all = 0;
     if (want[A_GENRE] != applied[A_GENRE]) {   /* a genre and a piece bring values of their own: then what the hands say */
         take(A_GENRE);
@@ -297,72 +288,15 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
     if (want_stop != applied_stop)
         woe_stop(&core, applied_stop = want_stop);
-    while (done < n) {
-        uint32_t m = n - done > APP_BLOCK ? APP_BLOCK : n - done;
-        sk_render(&core, sk_buf, m);
-        for (i = 0; i < 2u * m; i++) {
-            float x = sk_buf[i];
-            if (!(i & 1u))
-                gain_now += (gain - gain_now) * 0.004f;
-            if (!(x - x == 0.0f)) {      /* NaN or infinity: silence, never an undefined cast */
-                out_bad++;
-                x = 0.0f;
-            }
-            if (hush)
-                x = 0.0f;
-            if (x > 0.001f || x < -0.001f)
-                out_sound = 1;
-            if (x >= 1.0f || x <= -1.0f)
-                out_clips++;
-            x = x > 1.0f ? 1.0f : x < -1.0f ? -1.0f : x;
-            lr[2u * done + i] = (int32_t)(x * gain_now);
-        }
-        done += m;
-    }
+    sound_out(lr, n, master_q12);
     if (core.moved != out_moved) {       /* NEXT brought a piece */
         out_piece = core.piece_to;
         out_moved = core.moved;
     }
 }
 
-void app_panic(void) { hush = 1; }
-
 /* ------------------------------------------------------------------- words --- */
-static char *put_s(char *b, const char *s)
-{
-    while (*s)
-        *b++ = *s++;
-    *b = 0;
-    return b;
-}
-
-static char *put_n(char *b, int32_t v, int dec)
-{
-    char t[12];
-    int n = 0;
-    uint32_t u = (uint32_t)(v < 0 ? -v : v);
-    do {
-        t[n++] = (char)('0' + u % 10u);
-        u /= 10u;
-        if (n == dec)
-            t[n++] = '.';
-    } while ((u || (dec && n < dec + 2)) && n < 11);
-    if (v < 0)
-        *b++ = '-';
-    while (n)
-        *b++ = t[--n];
-    *b = 0;
-    return b;
-}
-
-static char *put_name(char *b, int p)    /* "rubber.squelch": RUBBER SQUELCH */
-{
-    const char *s;
-    for (s = SK_PAR[p].name; *s; s++)
-        *b++ = *s == '.' || *s == '-' ? ' ' : *s >= 'a' && *s <= 'z' ? (char)(*s - 32) : *s;
-    *b = 0;
-    return b;
-}
+static char *put_name(char *b, int p) { return put_words(b, SK_PAR[p].name); }
 
 static char *put_value(char *b, int p, int v)
 {
@@ -390,30 +324,6 @@ static char *put_value(char *b, int p, int v)
     return put_s(b, SK_PAR[p].unit);
 }
 
-void app_say(const char *a, const char *b)   /* to a screen reader only */
-{
-    char t[80];
-    uint32_t i = 0, j;
-    if (!ann_on())
-        return;
-    for (j = 0; a && a[j] && i < 78u; j++)
-        t[i++] = a[j];
-    if (b && b[0] && i < 78u)
-        t[i++] = ' ';
-    for (j = 0; b && b[j] && i < 78u; j++)
-        t[i++] = b[j];
-    t[i] = 0;
-    ann_say(t, 0, ANN_NOW);
-}
-
-static void note(const char *a)          /* 28 letters at most */
-{
-    put_s(ui.note, a);
-    ui.note_at = plat_ms();
-    ui.redraw = 1;
-    app_say(a, "");
-}
-
 /* ------------------------------------------------------------------- hands --- */
 static void hold_row(int on)             /* EDIT: the row goes round by itself */
 {
@@ -438,7 +348,7 @@ static void note_piece(int k)
         put_s(put_n(put_s(t, "SCRAP: YOUR OWN  "), set.scrap.n, 0), set.scrap.n == 1 ? " LINE" : " LINES");
     else
         put_s(t, "SCRAP: YOUR OWN, EMPTY");
-    note(t);
+    note(t, "");
 }
 
 static void piece(int k)
@@ -467,7 +377,7 @@ static void genre(int g)
     want[A_TEMPO] = (int16_t)woe_tempo(woe_lead(&set.scrap, want[A_PIECE]), g);
     bank_in(g);
     put_n(put_s(put_s(t, GENRE[g]), "  "), want[A_TEMPO], 0);
-    note(t);
+    note(t, "");
 }
 
 static void go(int page)
@@ -538,7 +448,7 @@ static void home_held(int down)
         ui.map = 0;
         ui.told_at = 0;
         ui.turned = -1;
-        note(ui.bare ? "HOLD HOME: THE CONTROLS" : "HOLD HOME: ONLY THE ART");
+        note(ui.bare ? "HOLD HOME: THE CONTROLS" : "HOLD HOME: ONLY THE ART", "");
     } else if (!down) {
         ui.home_at = 0;
         if (ui.home_waits && ui.bare)
@@ -556,7 +466,7 @@ static void keep(void)
     set.genre = want[A_GENRE];
     set.tempo = want[A_TEMPO];
     set.key = want[A_KEY];
-    note(plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0 ? "KEPT FOR NEXT TIME" : "COULD NOT SAVE");
+    note(plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0 ? "KEPT FOR NEXT TIME" : "COULD NOT SAVE", "");
 }
 
 /* the brush: a character for each of the first eight black keys */
@@ -620,14 +530,14 @@ static void press(uint32_t step)         /* a white key: the brush on that place
     const uint8_t *a = art_at(row, step);
     int as = kept_as(row);
     if (as < 0) {
-        note("NO LINE HERE YET TO DRAW ON");
+        note("NO LINE HERE YET TO DRAW ON", "");
         return;
     }
     now = was ? was : (uint32_t)a[0] | (uint32_t)(a[1] & 15u) << 8;
     if ((now & 255u) == (v & 255u) && (was || (now & 0xFFFu) == v))
         v = was ? 0u : 32u | 7u << 8;    /* the brush again: the art's own, or nothing where the art has just that */
     if (!put_ed(core.piece, (uint32_t)as, step, v)) {
-        note("NO ROOM FOR MORE DRAWING");
+        note("NO ROOM FOR MORE DRAWING", "");
         return;
     }
     if (ui.undo_piece != core.piece)
@@ -661,7 +571,7 @@ static void scrap_note(const char *a)    /* and how many lines it has now */
 {
     char t[40];
     put_s(put_n(put_s(t, a), set.scrap.n, 0), set.scrap.n == 1 ? " LINE" : " LINES");
-    note(t);
+    note(t, "");
 }
 
 static void remember(void)               /* before anything is done to it */
@@ -710,14 +620,14 @@ static void take_lines(int k, int from, int to)
     }
     post();
     put_n(put_s(put_n(put_s(put_n(t, n, 0), n == 1 ? " LINE TO SCRAP  " : " LINES TO SCRAP  "), set.scrap.n, 0), "/"), WOE_SCRAP, 0);
-    note(t);
+    note(t, "");
 }
 
 static void drop(void)                   /* the line carried, or the one in hand */
 {
     int i = woe_index(&set.scrap, ui.sel_n ? ui.sel_row : kept_as(core.row));
     if (i < 0) {
-        note("NO LINE HERE TO DROP");
+        note("NO LINE HERE TO DROP", "");
         return;
     }
     remember();
@@ -725,7 +635,7 @@ static void drop(void)                   /* the line carried, or the one in hand
         set.scrap.l[i] = set.scrap.l[i + 1];
     ui.sel_n = 0;
     post();
-    note("DROPPED. BLACK 10: BACK");
+    note("DROPPED. BLACK 10: BACK", "");
 }
 
 static void sel_down(void)
@@ -747,14 +657,14 @@ static void sel_turn(int e)
     ui.turned = -1;
     if (core.piece != ui.sel_piece || core.piece != want[A_PIECE]) {
         ui.sel_n = 0;                    /* (another piece came while it was held) */
-        note("ANOTHER PIECE. LET GO FIRST");
+        note("ANOTHER PIECE. LET GO FIRST", "");
         return;
     }
     if (core.piece == scrap()) {
         struct { uint8_t id, piece, row; } was;
         i = woe_index(&set.scrap, ui.sel_row);
         if (i < 0) {
-            note("NO LINE HERE TO CARRY");
+            note("NO LINE HERE TO CARRY", "");
             return;
         }
         to = i + e < 0 ? 0 : i + e >= set.scrap.n ? set.scrap.n - 1 : i + e;
@@ -771,11 +681,11 @@ static void sel_turn(int e)
         set.scrap.l[i].row = was.row;
         post();
         put_n(put_s(put_n(put_s(t, "CARRIED TO "), to + 1, 0), " OF "), set.scrap.n, 0);
-        note(t);
+        note(t, "");
         return;
     }
     if (!room) {
-        note("SCRAP IS FULL: 64 LINES");
+        note("SCRAP IS FULL: 64 LINES", "");
         return;
     }
     i = ui.sel_n + e;
@@ -786,7 +696,7 @@ static void sel_turn(int e)
         put_s(put_n(t, ui.sel_n < 0 ? -ui.sel_n : ui.sel_n, 0), ui.sel_n == 1 || ui.sel_n == -1 ? " LINE. LET GO: TO SCRAP" : " LINES. LET GO: TO SCRAP");
     else
         put_s(t, "NONE. LET GO: NOTHING TAKEN");
-    note(t);
+    note(t, "");
 }
 
 /* SEL: a tap is its page, as it comes up; held, it says what ALGO and OCT do under it; and what was taken lands as it is let go */
@@ -798,7 +708,7 @@ static void sel_held(int down)
     if (down) {
         if (!ui.sel_used && !ui.sel_hint && since(ui.sel_at) >= SEL_MS) {
             ui.sel_hint = 1;
-            note(core.piece == scrap() ? "ALGO: CARRY IT. OCT: BACK" : "ALGO: TAKE LINES. OCT: SCRAP");
+            note(core.piece == scrap() ? "ALGO: CARRY IT. OCT: BACK" : "ALGO: TAKE LINES. OCT: SCRAP", "");
         }
         if (ui.sel_n || (ui.sel_hint && !ui.sel_used))
             ui.note_at = plat_ms();      /* (it stands as long as the hand is there) */
@@ -845,7 +755,7 @@ static void undo(void)
         return;
     }
     if (!drew) {
-        note("NOTHING TO TAKE BACK");
+        note("NOTHING TO TAKE BACK", "");
         return;
     }
     u = ui.undo[k].v;
@@ -856,7 +766,7 @@ static void undo(void)
     ui.undos--;
     if (ui.undos % 16u == 0u)            /* (sixteen are kept) */
         ui.undos = 0;
-    note("TOOK ONE BACK");
+    note("TOOK ONE BACK", "");
 }
 
 static void clean(void)                  /* the row in hand, as it was drawn in 1997 */
@@ -873,7 +783,7 @@ static void clean(void)                  /* the row in hand, as it was drawn in 
             n++;
         }
     ui.undos = 0;
-    note(n ? "THIS ROW IS THE ART AGAIN" : "THIS ROW IS THE ART");
+    note(n ? "THIS ROW IS THE ART AGAIN" : "THIS ROW IS THE ART", "");
 }
 
 static void black(int k)
@@ -883,10 +793,10 @@ static void black(int k)
             ui.letter++;
         ui.brush = k;
         note(k < 3 ? "BRUSH: SHADE. WHITE KEYS DRAW" : k < 5 ? "BRUSH: BLOCK. WHITE KEYS DRAW" : k == 5 ? "BRUSH: LINE. WHITE KEYS DRAW"
-             : k == 6 ? "BRUSH: DOT. WHITE KEYS DRAW" : "BRUSH: LETTER. AGAIN: ANOTHER");
+             : k == 6 ? "BRUSH: DOT. WHITE KEYS DRAW" : "BRUSH: LETTER. AGAIN: ANOTHER", "");
     } else if (k == 8) {
         ui.ink = ui.ink % 15 + 1;
-        note("ITS COLOUR IS ITS NOTE");
+        note("ITS COLOUR IS ITS NOTE", "");
     } else if (k == 9)
         undo();
     else
@@ -910,45 +820,28 @@ static void button(int b)
         piece(want[A_PIECE] + (b == B_OCTUP ? 1 : -1));
     else if (b == B_PLAY) {
         want_stop = !want_stop;
-        note(want_stop ? "STOPPED. PLAY: FROM THIS ROW" : "PLAYING");
+        note(want_stop ? "STOPPED. PLAY: FROM THIS ROW" : "PLAYING", "");
     } else if (b == B_SAVE)
         keep();
     else if (b == B_EDIT) {
         hold_row(ui.held_loop < 0);
-        note(ui.held_loop >= 0 ? "THIS ROW REPEATS. EDIT: GO ON" : "ON THROUGH THE ART");
+        note(ui.held_loop >= 0 ? "THIS ROW REPEATS. EDIT: GO ON" : "ON THROUGH THE ART", "");
     } else if (b == B_REC) {
         for (k = 0; k < NP; k++)
             ui.was[k] = want[k];
         ui.temp = 1;
-        note("LET GO: IT SPRINGS BACK");
+        note("LET GO: IT SPRINGS BACK", "");
     }
     ui.redraw = 1;
 }
 
 /* e clicks as steps: a slow hand gets one for one, a spun knob covers its range in some 36 clicks (as GNOMON's, tuned on lf1m's hands) */
-static int32_t quick(int p, int32_t e)
+static int32_t quick(int p, int32_t e)   /* e clicks as steps */
 {
-    uint32_t now = plat_ms(), dt = now - ui.spun_at;
-    int32_t v, all = 0, n;
-    float most, x;
-    if (ui.spun != p || dt > 120u || (float)e * ui.speed < 0.0f)
-        ui.speed = ui.owed = 0.0f;
-    else
-        ui.speed += 0.5f * ((float)e * 1000.0f / (float)(dt < 8u ? 8u : dt) - ui.speed);
-    ui.spun = p;
-    ui.spun_at = now;
+    int32_t v, all = 0;
     for (v = SK_PAR[p].lo; v < SK_PAR[p].hi && all < 1000; all++)
         v = woe_step(p, v, 1);
-    most = (float)all * (1.0f / 36.0f);
-    x = ((ui.speed < 0.0f ? -ui.speed : ui.speed) - 35.0f) * (1.0f / 75.0f);
-    if (most <= 1.0f || x <= 0.0f) {
-        ui.owed = 0.0f;
-        return e;
-    }
-    ui.owed += (float)e * (1.0f + (most - 1.0f) * (x > 1.0f ? 1.0f : x));
-    n = (int32_t)ui.owed;
-    ui.owed -= (float)n;
-    return n;
+    return spun(p, e, all);
 }
 
 static void turn(int k, int32_t e)
@@ -956,7 +849,7 @@ static void turn(int k, int32_t e)
     int p = PAGE[ui.page].k[k].p, v;
     char t[48], u[24];
     if (!PAGE[ui.page].k[k].label) {
-        note("NO DIAL ON THIS KNOB");
+        note("NO DIAL ON THIS KNOB", "");
         return;
     }
     if (p == A_PIECE) {
@@ -1001,7 +894,7 @@ static void input(void)
         }
         ui.temp = 0;
         ui.turned = -1;
-        note("BACK");
+        note("BACK", "");
     }
     for (k = 0; k < NB; k++)
         if (hit >> k & 1u)
@@ -1010,7 +903,7 @@ static void input(void)
     if ((e = plat_enc(EN_SELECT)) != 0) {   /* a page a click, round and round */
         go(((ui.page + (int)e) % NPAGE + NPAGE) % NPAGE);
         if (!ui.walked)                  /* it was the piece's until 2026-12-23: say once where that went */
-            note("SELECT: PAGES. OCT: THE PIECE");
+            note("SELECT: PAGES. OCT: THE PIECE", "");
         ui.walked = 1;
     }
     if ((e = plat_enc(EN_PRESET)) != 0)
@@ -1050,8 +943,6 @@ static void input(void)
     plat_lights(lit, klit, ((1u << NB) - 1u) & ~lit, 0u, 1);
     plat_lights_mid(0u, kmid);
 }
-
-void app_input_only(void) { input(); }
 
 /* ------------------------------------------------------------------ screen --- */
 static const uint8_t INK[16][3] = {      /* the PC's */
@@ -1413,14 +1304,6 @@ static void draw_row(void)
     cv_blit(0, big ? H_BARE : Y_ROW);
 }
 
-/* a dot on a dial of radius r half pixels, at i of 0..135 */
-static void dial_dot(int32_t cx, int32_t cy, int i, int r, int32_t w, uint16_t c)
-{
-    uint32_t ph = (uint32_t)(225 + 2 * i) * 11930465u;
-    float sn = p_sin(ph), cs = p_sin(ph + 0x40000000u);
-    cv_rect(cx + (int32_t)(sn * 0.5f * (float)r + 64.5f) - 64 - w / 2, cy - (int32_t)(cs * 0.5f * (float)r + 64.5f) + 64 - w / 2, w, w, c);
-}
-
 static int place(int p, int v)           /* where v is on p's dial, 0..135: as many detents as the hand would turn */
 {
     int i, n = 0, all = 0, x;
@@ -1510,7 +1393,7 @@ static void draw_moving(void)            /* the dials again, when something on t
 void app_ui_init(void)
 {
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    ui.turned = ui.spun = -1;
+    ui.turned = spin.id = -1;
     ui.brush = 3;
     ui.ink = 9;
     ui.told_at = plat_ms() | 1u;         /* it starts by saying where the map is */
@@ -1589,10 +1472,17 @@ void app_frame(void)
  * piece being played, from 1); held (EDIT); drawn (places drawn on, in all); there (the character at the last place a key
  * drew on); scrap, line.N, taking (the SCRAP); inked (drawn on, in the piece being played); struck.PART (what the row in hand plays: kick, rubber, clicks, drips, how many of the 16); reach (values with a dial); wide (words too long for
  * their line) */
+static int dial_at(int page, int k) { return PAGE[page].k[k].label ? PAGE[page].k[k].p : -1; }
+
 int app_expect(const char *what, int *got)
 {
     static const char *const NAME[LANES] = { "row.kick", "row.rubber", "row.clicks", "row.drips" };
     int p, i, k;
+    const sk_fact facts[] = {
+        { "step", sk_step(&core) }, { "row", (int)core.row }, { "bar", (int)core.bar }, { "at", core.piece + 1 }, { "held", ui.held_loop >= 0 },
+        { "drawn", set.n }, { "taking", ui.sel_at ? ui.sel_n : 0 }, { "page", ui.page }, { "map", ui.map }, { "waits", woe_waits(&core) },
+        { "bare", ui.bare },
+    };
     for (p = 0; p < NP; p++)
         if (!strcmp(what, SK_PAR[p].name)) {
             *got = applied[p] == (int)core.val[p] ? applied[p] : -999;   /* (and the core agrees) */
@@ -1604,19 +1494,9 @@ int app_expect(const char *what, int *got)
                 *got += (woe_at(&core, core.row, core.pass, core.bar, (uint32_t)i).plays & LANE[k]) != 0;
             return 1;
         }
-    if (!strcmp(what, "step"))
-        *got = sk_step(&core);
-    else if (!strcmp(what, "row"))
-        *got = (int)core.row;
-    else if (!strcmp(what, "bar"))
-        *got = (int)core.bar;
-    else if (!strcmp(what, "at"))
-        *got = core.piece + 1;
-    else if (!strcmp(what, "held"))
-        *got = ui.held_loop >= 0;
-    else if (!strcmp(what, "drawn"))
-        *got = set.n;
-    else if (!strcmp(what, "there")) {
+    if (EXPECT(what, got, facts))
+        return 1;
+    if (!strcmp(what, "there")) {
         i = ui.undo[(ui.undos - 1u) % 16u].row;
         i = core.piece == scrap() ? woe_index(&core.sc, i) : i;
         *got = ui.undos && i >= 0 ? core.drawn[i][ui.undo[(ui.undos - 1u) % 16u].step] & 255 : 0;
@@ -1625,8 +1505,6 @@ int app_expect(const char *what, int *got)
     else if (!strcmp(what, "apart"))     /* how many of a bar's reads are off the clock */
         for (*got = 0, p = 0; p < 48; p++)
             *got += woe_place(&core, p % 3, core.bar, (uint32_t)p / 3u) != p / 3;
-    else if (!strcmp(what, "taking"))
-        *got = ui.sel_at ? ui.sel_n : 0;
     else if (!strncmp(what, "line.", 5)) {   /* line.N: where the SCRAP's Nth is from, its piece * 1000 + its row, both from 1 */
         for (i = 0, what += 5; *what >= '0' && *what <= '9'; what++)
             i = 10 * i + *what - '0';
@@ -1635,14 +1513,6 @@ int app_expect(const char *what, int *got)
     } else if (!strcmp(what, "inked"))   /* places drawn on in the piece being played, as the core has them */
         for (*got = 0, p = 0; p < WOE_ROWS * 16; p++)
             *got += core.drawn[p / 16][p % 16] != 0;
-    else if (!strcmp(what, "page"))
-        *got = ui.page;
-    else if (!strcmp(what, "sound"))
-        *got = (int)out_sound;
-    else if (!strcmp(what, "clips"))
-        *got = (int)out_clips;
-    else if (!strcmp(what, "bad"))
-        *got = (int)out_bad;
     else if (!strcmp(what, "wide")) {    /* how many of the values' words do not fit on their line */
         for (*got = 0, p = 0; p < NP; p++)
             if (text_w(&FONT_T, SK_PAR[p].say) > 232) {
@@ -1666,24 +1536,10 @@ int app_expect(const char *what, int *got)
         ui.page = p;
         for (i = 0; i < 24; i++)
             *got += text_w(&FONT_T, MAP[i / 12][i % 12][0]) > 72 || text_w(&FONT_T, MAP[i / 12][i % 12][1]) > 152;
-    } else if (!strcmp(what, "map"))
-        *got = ui.map;
-    else if (!strcmp(what, "away"))      /* the kick out, by FLOOR: bars until it is back */
+    } else if (!strcmp(what, "away"))      /* the kick out, by FLOOR: bars until it is back */
         *got = woe_away(&core);
-    else if (!strcmp(what, "waits"))
-        *got = woe_waits(&core);
-    else if (!strcmp(what, "bare"))
-        *got = ui.bare;
     else if (!strcmp(what, "reach")) {
-        int n = 0;
-        for (p = 0; p < NP; p++) {
-            int has = 0;
-            for (i = 0; i < NPAGE; i++)
-                for (k = 0; k < 4; k++)
-                    has |= PAGE[i].k[k].label && PAGE[i].k[k].p == p;
-            n += has;
-        }
-        *got = n;
+        *got = reached(dial_at, NPAGE, NP);
     } else
         return 0;
     return 1;

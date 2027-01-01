@@ -28,6 +28,7 @@
 
 #define SK_TITLE "GNOMON"
 #define SK_ABOUT "The floor of GNOMON: a kick, the same kick drowned in a dark room, and one low note that moves; KICK TO MURK goes from a murk that sways by itself to one that each kick opens."
+#define APP_SETTINGS_AT 0xD8000u
 #define SK_NK 4
 #define GN_CTRL 32u                      /* a control tick, in samples: also the room's sample */
 #define GN_TAPS 1516u                    /* 1.1 s at 1378 Hz */

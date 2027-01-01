@@ -20,6 +20,10 @@
 
 #define SK_TITLE "SMEAR"
 #define SK_ABOUT "Hats you hear from the walls: an airy hit in a tiled basement, every 16th a little different, and a kick that keeps pushing the room out of the way."
+#define APP_SPLASH_RGB RGB(255, 178, 72)
+#define APP_PALETTE 4
+#define APP_CANVAS_PX (240u * 210u)      /* THE KEYS fills all under the head */
+#define APP_SETTINGS_AT 0xC6000u
 #define SK_NK 4
 #define SK_MEM_FLOATS (KR_LOW_FLOATS + KB_TILE_FLOATS)
 

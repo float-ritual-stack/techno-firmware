@@ -25,6 +25,10 @@
 
 #define SK_TITLE "ROSIN"
 #define SK_ABOUT "A heavy wheel in a cellar, and you are the motor. Shove it and it runs, roughens and rattles; let go and it coasts down to a crawl."
+#define APP_SPLASH_RGB RGB(226, 142, 40)
+#define APP_PALETTE 4
+#define APP_CANVAS_PX (240u * 210u)      /* the picture alone fills all under the head */
+#define APP_SETTINGS_AT 0xBE000u
 #define SK_NK 4
 #define SK_MEM_FLOATS (KR_LOW_FLOATS + KB_TILE_FLOATS)
 

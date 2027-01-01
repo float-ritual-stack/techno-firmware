@@ -14,6 +14,10 @@
 
 #define SK_TITLE "THUMP"
 #define SK_ABOUT "One kick, to shape: its tune always on one dial, four fat ones (KNOCK, BODY, DIRT, TAIL), every fine one a press behind, and its real shape drawn while it bends."
+#define APP_SPLASH_RGB RGB(255, 178, 72)
+#define APP_PALETTE 4
+#define APP_CANVAS_PX (240u * 210u)      /* THE KEYS fills all under the head */
+#define APP_SETTINGS_AT 0xD4000u
 #define SK_NK 4
 #define SK_MEM_FLOATS KR_LOW_FLOATS
 

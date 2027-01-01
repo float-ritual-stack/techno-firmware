@@ -29,6 +29,10 @@
 #define SK_AUD_ALONE(c, p) tn_try((c), (p))   /* the renderer's audibility check: FROM is heard at the second return, so there it is next; the mixer's own, in a scene that has one */
 #define SK_TITLE "TENEMENT"
 #define SK_ABOUT "Every toy under one roof: nine scenes, four takes each, presets on every sound, and four modes to live in them."
+#define APP_SPLASH_RGB RGB(196, 214, 112)
+#define APP_PALETTE 4
+#define APP_CANVAS_PX (240u * 210u)      /* COFFEE TABLE fills all under the head */
+#define APP_SETTINGS_AT 0xC0000u
 #define SK_NK 4
 #define SK_MEM_FLOATS (K_BAND_FLOATS + KB_TILE_FLOATS)
 

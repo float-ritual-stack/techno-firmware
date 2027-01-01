@@ -14,23 +14,17 @@
  * A knob turned slowly goes a step a click; spun, it covers ground: a flick or two is its whole range (quick).
  * While a knob turns, the line over the dials says its value and what it does, or why it can't be heard.
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants, app_render applies them at its block's start. */
+#include "ui.h"
 #define NP SK_DEEP
 #define NSLOT 16
 #define FAINT 20                         /* at or under this, MURK and RUMBLE are buried under the kick (measured, not heard) */
 #define SET_MAGIC 0x314E4E47u            /* "GNN1" */
 
-static sk_core core;                     /* the audio interrupt's alone */
-static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
-static float sk_buf[2u * APP_BLOCK];
 
 static volatile int16_t want[NP];        /* the main loop's values */
 static volatile int16_t applied[NP];     /* what the audio side last sent the core */
 static volatile int32_t want_solo;
 static int32_t applied_solo;
-static volatile int32_t shown_step = -1;
-static volatile uint32_t out_sound, out_clips, out_bad;
-static volatile uint32_t hush;
-static float gain_now;
 
 /* The sounds people keep. A sound is its values in SK_PAR's order, and the record's size says how many each has: one from before
  * a value was added loads whole, with the new value at its default. A new value at SK_PAR's end
@@ -88,9 +82,6 @@ static struct {
     uint32_t drawn_at, bin;              /* when the beat was drawn, and the bin it was drawn to */
     int32_t turned;                      /* the value being turned, or -1 */
     uint32_t turned_at, note_at, btn, keys;
-    uint32_t spun_at;                    /* the last click of a dial, which value's, how fast (clicks a second), and the part of a step owed */
-    int32_t spun;
-    float speed, owed;
     int32_t mid;                         /* the value a spin has stopped in the middle of; 0 none */
     int32_t live;                        /* where the moving dials were drawn */
     int32_t at;                          /* the sound we are on, or -1 */
@@ -99,6 +90,7 @@ static struct {
     uint8_t edited, was_ok, was_edited, redraw;
     char note[32];                       /* a word at the top, for two seconds */
 } ui;
+#include "ui_note.h"
 
 /* the picture of the beat that comes (look_ahead) */
 static sk_core ghost;
@@ -170,8 +162,6 @@ void app_init(void)
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    uint32_t i, done = 0;
-    float gain = (float)master_q12 * (1.0f / 4096.0f) * 8300000.0f;   /* MASTER: full scale is 2^23 */
     int p;
     for (p = 0; p < NP; p++) {
         int16_t w = want[p];
@@ -182,61 +172,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
     if (want_solo != applied_solo)
         gn_solo(&core, applied_solo = want_solo);
-    while (done < n) {
-        uint32_t m = n - done > APP_BLOCK ? APP_BLOCK : n - done;
-        sk_render(&core, sk_buf, m);
-        for (i = 0; i < 2u * m; i++) {
-            float x = sk_buf[i];
-            if (!(i & 1u))
-                gain_now += (gain - gain_now) * 0.004f;
-            if (!(x - x == 0.0f)) {      /* NaN or infinity: silence, never an undefined cast */
-                out_bad++;
-                x = 0.0f;
-            }
-            if (hush)
-                x = 0.0f;
-            if (x > 0.001f || x < -0.001f)
-                out_sound = 1;
-            if (x >= 1.0f || x <= -1.0f)
-                out_clips++;
-            x = x > 1.0f ? 1.0f : x < -1.0f ? -1.0f : x;
-            lr[2u * done + i] = (int32_t)(x * gain_now);
-        }
-        done += m;
-    }
-    shown_step = sk_step(&core);
+    sound_out(lr, n, master_q12);
 }
-
-void app_panic(void) { hush = 1; }
 
 /* ------------------------------------------------------------------- words --- */
-static char *put_s(char *b, const char *s)
-{
-    while (*s)
-        *b++ = *s++;
-    *b = 0;
-    return b;
-}
-
-static char *put_n(char *b, int32_t v, int dec)
-{
-    char t[12];
-    int n = 0;
-    uint32_t u = (uint32_t)(v < 0 ? -v : v);
-    do {
-        t[n++] = (char)('0' + u % 10u);
-        u /= 10u;
-        if (n == dec)
-            t[n++] = '.';
-    } while ((u || (dec && n < dec + 2)) && n < 11);
-    if (v < 0)
-        *b++ = '-';
-    while (n)
-        *b++ = t[--n];
-    *b = 0;
-    return b;
-}
-
 /* "kick.click-tone": CLICK TONE, or KICK CLICK TONE when whole */
 static char *put_name(char *b, int p, int whole)
 {
@@ -245,10 +184,7 @@ static char *put_name(char *b, int p, int whole)
         for (q = s; *q; q++)
             if (*q == '.')
                 s = q + 1;
-    for (; *s; s++)
-        *b++ = *s == '.' || *s == '-' ? ' ' : *s >= 'a' && *s <= 'z' ? (char)(*s - 32) : *s;
-    *b = 0;
-    return b;
+    return put_words(b, s);
 }
 
 /* the movement p belongs to, or -1 */
@@ -305,32 +241,6 @@ static char *put_value(char *b, int p, int v, int capitals)
     return b;
 }
 
-void app_say(const char *a, const char *b)   /* to a screen reader only */
-{
-    char t[80];
-    uint32_t i = 0, j;
-    if (!ann_on())
-        return;
-    for (j = 0; a && a[j] && i < 78u; j++)
-        t[i++] = a[j];
-    if (b && b[0] && i < 78u)
-        t[i++] = ' ';
-    for (j = 0; b && b[j] && i < 78u; j++)
-        t[i++] = b[j];
-    t[i] = 0;
-    ann_say(t, 0, ANN_NOW);
-}
-
-static void note(const char *a, int n)   /* a: 24 letters at most */
-{
-    char *b = put_s(ui.note, a);
-    if (n > 0)
-        put_n(b, n, 0);
-    ui.note_at = plat_ms();
-    ui.redraw = 1;
-    app_say(ui.note, "");
-}
-
 /* ------------------------------------------------------------------- hands --- */
 /* the page in PAGE for a voice's section, or -1 when it has none; how many it has in *n */
 static int page_at(int voice, int sect, int page, int *n)
@@ -373,7 +283,7 @@ static void recall(int k)
 {
     int p;
     if (!(set.used >> k & 1u)) {
-        note("NOTHING ON KEY ", k + 1);
+        note_n("NOTHING ON KEY ", k + 1);
         return;
     }
     if (ui.edited) {                     /* what a hand made is not lost: the first black key has it */
@@ -386,14 +296,14 @@ static void recall(int k)
         want[p] = set.slot[k][p];
     ui.at = k;
     ui.edited = 0;
-    note("SOUND ", k + 1);
+    note_n("SOUND ", k + 1);
 }
 
 static void back(void)                   /* to what it was before a sound was brought back; again: forth */
 {
     int p, at = ui.at, ed = ui.edited;
     if (!ui.was_ok) {
-        note("NOTHING TO GO BACK TO", 0);
+        note("NOTHING TO GO BACK TO", "");
         return;
     }
     for (p = 0; p < NP; p++) {
@@ -405,7 +315,10 @@ static void back(void)                   /* to what it was before a sound was br
     ui.edited = ui.was_edited;
     ui.was_at = at;
     ui.was_edited = (uint8_t)ed;
-    note(ui.edited ? "BACK TO YOURS" : "BACK TO SOUND ", ui.edited ? 0 : ui.at + 1);
+    if (ui.edited)
+        note("BACK TO YOURS", "");
+    else
+        note_n("BACK TO SOUND ", ui.at + 1);
 }
 
 static void keep(int k)
@@ -418,7 +331,7 @@ static void keep(int k)
     ui.at = k;
     ui.edited = 0;
     ui.scr = SCR_PAGE;
-    note(plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0 ? "SAVED ON KEY " : "NOT SAVED: KEY ", k + 1);
+    note_n(plat_store_save(OBJ_SETTINGS, &set, sizeof set) == 0 ? "SAVED ON KEY " : "NOT SAVED: KEY ", k + 1);
 }
 
 static int changed(void)
@@ -461,7 +374,7 @@ static void button(int b)
         for (k = 0; k < NSECT && SECT_BTN[k] != b; k++)
             ;
         if (k == NSECT) {
-            note("NOTHING ON THIS BUTTON", 0);
+            note("NOTHING ON THIS BUTTON", "");
             return;
         }
     }
@@ -473,29 +386,12 @@ static void button(int b)
  * the value's whole range; a value with few places never hurries. The speed is clicks over time, not the size of e: the
  * same spin comes as many single clicks or as a few big ones, by how often this is called. (From lf1m's session of 2026-12-22,
  * where KICK START took 346 clicks: a deliberate turn is 10 to 30 a second, a swipe across the knob 47 in 0.2 to 0.5 s.) */
-static int32_t quick(int p, int32_t e)
+static int32_t quick(int p, int32_t e)   /* e clicks as steps */
 {
-    uint32_t now = plat_ms(), dt = now - ui.spun_at;
-    int32_t v, all = 0, n;
-    float most, x;
-    if (ui.spun != p || dt > 120u || (float)e * ui.speed < 0.0f) {   /* another value, a rest, a turn back: from slow */
-        ui.speed = ui.owed = 0.0f;
-    } else
-        ui.speed += 0.5f * ((float)e * 1000.0f / (float)(dt < 8u ? 8u : dt) - ui.speed);
-    ui.spun = p;
-    ui.spun_at = now;
+    int32_t v, all = 0;
     for (v = SK_PAR[p].lo; v < SK_PAR[p].hi && all < 1000; all++)
         v = gn_step(p, v, 1);
-    most = (float)all * (1.0f / 36.0f);
-    x = ((ui.speed < 0.0f ? -ui.speed : ui.speed) - 35.0f) * (1.0f / 75.0f);
-    if (most <= 1.0f || x <= 0.0f) {
-        ui.owed = 0.0f;
-        return e;
-    }
-    ui.owed += (float)e * (1.0f + (most - 1.0f) * (x > 1.0f ? 1.0f : x));
-    n = (int32_t)ui.owed;
-    ui.owed -= (float)n;
-    return n;
+    return spun(p, e, all);
 }
 
 static void turn(int k, int32_t e)
@@ -503,11 +399,11 @@ static void turn(int k, int32_t e)
     int at = page_at(ui.voice, ui.sect, ui.page, 0), p, v;
     char t[48];
     if (at < 0 || !PAGE[at].k[k].label) {
-        note("NO DIAL ON THIS KNOB", 0);
+        note("NO DIAL ON THIS KNOB", "");
         return;
     }
     p = PAGE[at].k[k].p;
-    if (p == ui.spun && plat_ms() - ui.spun_at > 150u)
+    if (p == spin.id && plat_ms() - spin.at > 150u)
         ui.mid = 0;
     v = gn_step(p, want[p], quick(p, e));
     if (p == ui.mid && !want[p])
@@ -541,7 +437,7 @@ static void input(void)
     ui.btn = btn;
     ui.keys = keys;
     if (plat_enc(EN_ALGO) | plat_enc(EN_PRESET))
-        note("NOTHING ON THIS KNOB", 0);
+        note("NOTHING ON THIS KNOB", "");
     for (k = 0; k < NB; k++)
         if (hit >> k & 1u)
             button(k);
@@ -561,7 +457,7 @@ static void input(void)
         back();
     for (k = 1; k < 11; k++)
         if (down >> BLACK[k] & 1u)
-            note("NOTHING ON THIS KEY", 0);
+            note("NOTHING ON THIS KEY", "");
     if (shown_step >= 0 && shown_step % 4 == 0)
         lit |= 1u << B_PLAY;             /* on the beat */
     lit |= 1u << (ui.scr == SCR_SAVE ? B_SAVE : ui.voice == V_ALL ? B_GLO : SECT_BTN[ui.sect]);
@@ -574,35 +470,7 @@ static void input(void)
     plat_leds(lit, klit);
 }
 
-void app_input_only(void) { input(); }
-
 /* ------------------------------------------------------------------ screen --- */
-/* s in lines no wider than w, from y; where the next line would go */
-static int32_t wrap(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, int32_t h, const char *s, uint16_t c)
-{
-    char t[64];
-    while (*s) {
-        int n = 0, cut = 0;
-        while (s[n] && n < 62) {
-            t[n] = s[n];
-            t[++n] = 0;
-            if (s[n] == ' ' || !s[n]) {
-                if (text_w(f, t) > w)
-                    break;
-                cut = n;
-            }
-        }
-        cut = cut ? cut : n;             /* (a word wider than the line goes over it) */
-        t[cut] = 0;
-        cv_text(x, y, f, t, c);
-        y += h;
-        s += cut;
-        while (*s == ' ')
-            s++;
-    }
-    return y;
-}
-
 /* the kick is read when it lands, once a beat: a swing can come round to the same place every time, or push only against the end of a
  * dial. 1: movement m gives every kick the same */
 static int frozen(int m)
@@ -991,14 +859,6 @@ static int live_at(int p)
     return (int)(135.0f * gn_place(p, v) + 0.5f);
 }
 
-/* a dot on a dial of radius r half pixels, at i of 0..135 */
-static void dial_dot(int32_t cx, int32_t cy, int i, int r, int32_t w, uint16_t c)
-{
-    uint32_t ph = (uint32_t)(225 + 2 * i) * 11930465u;
-    float sn = p_sin(ph), cs = p_sin(ph + 0x40000000u);
-    cv_rect(cx + (int32_t)(sn * 0.5f * (float)r + 64.5f) - 64 - w / 2, cy - (int32_t)(cs * 0.5f * (float)r + 64.5f) + 64 - w / 2, w, w, c);
-}
-
 static void draw_dial(int32_t cx, int32_t cy, int p, int hot)
 {
     const sk_par *q = &SK_PAR[p];
@@ -1121,7 +981,7 @@ static void draw(void)
 void app_ui_init(void)
 {
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    ui.turned = ui.spun = -1;
+    ui.turned = spin.id = -1;
     ui.at = set.at;
     ui.redraw = 1;
 }
@@ -1156,9 +1016,14 @@ void app_frame(void)
 /* the host's expect: any value by its name (tempo, kick.start) as the audio side has it; sound, clips, bad, step as every
  * sketch; solo; at (the sound we are on, 1..16); edited; changed (how many values are not at their default); quiet (0 what is turned
  * can be heard, 1 not, 2 hardly); reach (how many values have a dial) */
+static int dial_at(int page, int k) { return PAGE[page].k[k].label ? PAGE[page].k[k].p : -1; }
+
 int app_expect(const char *what, int *got)
 {
     int p;
+    const sk_fact facts[] = {
+        { "solo", applied_solo }, { "at", ui.at + 1 }, { "edited", ui.edited }, { "changed", changed() },
+    };
     for (p = 0; p < NP; p++)
         if (!strcmp(what, SK_PAR[p].name)) {
             *got = applied[p];
@@ -1170,32 +1035,10 @@ int app_expect(const char *what, int *got)
                 *got = (int)(core.val[p] + 0.5f);
                 return 1;
             }
-    if (!strcmp(what, "step"))
-        *got = shown_step;
-    else if (!strcmp(what, "sound"))
-        *got = (int)out_sound;
-    else if (!strcmp(what, "clips"))
-        *got = (int)out_clips;
-    else if (!strcmp(what, "bad"))
-        *got = (int)out_bad;
-    else if (!strcmp(what, "solo"))
-        *got = applied_solo;
-    else if (!strcmp(what, "at"))
-        *got = ui.at + 1;
-    else if (!strcmp(what, "edited"))
-        *got = ui.edited;
-    else if (!strcmp(what, "changed"))
-        *got = changed();
-    else if (!strcmp(what, "reach")) {   /* how many of the values have a dial somewhere */
-        int i, k, n = 0;
-        for (p = 0; p < NP; p++) {
-            int has = 0;
-            for (i = 0; i < NPAGE; i++)
-                for (k = 0; k < 4; k++)
-                    has |= PAGE[i].k[k].label && PAGE[i].k[k].p == p;
-            n += has;
-        }
-        *got = n;
+    if (EXPECT(what, got, facts))
+        return 1;
+    if (!strcmp(what, "reach")) {   /* how many of the values have a dial somewhere */
+        *got = reached(dial_at, NPAGE, NP);
     } else if (!strcmp(what, "quiet"))
         *got = ui.turned >= 0 ? quiet(ui.turned, &p) : 0;
     else

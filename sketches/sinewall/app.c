@@ -17,15 +17,13 @@
  *   BLACK KEYS    eleven sounds. Again: back to what was there before. SAVE, then a black key: kept there
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants, app_render applies them at its block's start.
  * The dials, the words, the speed of a spun knob: from sketches/gnomon/app.c. */
+#include "ui.h"
 #define NP SK_DEEP
 #define SPAN 64                          /* bars the tides' page shows at once */
 #define NSOUND 11
 #define SET_MAGIC 0x32574E53u            /* "SNW2" */
 #define SET_MAGIC1 0x31574E53u           /* "SNW1": the black keys it came with went through the moods, or are from before there were any */
 
-static sk_core core;                     /* the audio interrupt's alone */
-static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
-static float sk_buf[2u * APP_BLOCK];
 
 static volatile int16_t want[NP];        /* the main loop's values */
 static volatile int16_t applied[NP];     /* what the audio side last sent the core */
@@ -37,9 +35,6 @@ static int32_t applied_break;
 #define NQ 8u                            /* hits by hand on their way to the core: voice * 16 + column. 128 + voice: only that a hand is on it */
 static volatile uint8_t q_hit[NQ];
 static volatile uint32_t q_in, q_out;
-static volatile int32_t shown_step = -1;
-static volatile uint32_t out_sound, out_clips, out_bad, hush;
-static float gain_now;
 
 static struct {
     uint32_t magic;
@@ -104,9 +99,8 @@ enum { SCR_PAGE, SCR_CHANGED, SCR_SAVE };
 
 static struct {
     int32_t voice, sect, page, scr, list, home;   /* home: the sound to come back to from SEQ and GLO */
-    uint32_t drawn_at, touched_at, turned_at, note_at, btn, keys, spun_at;
-    int32_t turned, spun, mid;           /* the value being turned, or -1; for quick; the value a spin has stopped in the middle of */
-    float speed, owed;
+    uint32_t drawn_at, touched_at, turned_at, note_at, btn, keys;
+    int32_t turned, mid;           /* the value being turned, or -1; for quick; the value a spin has stopped in the middle of */
     int32_t at, was_at, live, alone;     /* the sound we are on; the one before; where the dials' red dots were drawn; EDIT */
     int16_t was[NP], temp[NP];           /* before a sound was brought back; before REC was held */
     uint32_t out;                        /* bit v: ARP has it out */
@@ -116,6 +110,7 @@ static struct {
     char note[34];
     uint32_t nz;
 } ui;
+#include "ui_note.h"
 
 static int hold_in(int p, int v) { return v < SK_PAR[p].lo ? SK_PAR[p].lo : v > SK_PAR[p].hi ? SK_PAR[p].hi : v; }
 
@@ -159,8 +154,6 @@ void app_init(void)
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    uint32_t i, done = 0;
-    float gain = (float)master_q12 * (1.0f / 4096.0f) * 8300000.0f;   /* MASTER: full scale is 2^23 */
     int32_t w;
     int p;
     for (p = 0; p < NP; p++) {
@@ -205,69 +198,11 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         else
             sw_strike(&core, h >> 4, h & 15);
     }
-    while (done < n) {
-        uint32_t m = n - done > APP_BLOCK ? APP_BLOCK : n - done;
-        sk_render(&core, sk_buf, m);
-        for (i = 0; i < 2u * m; i++) {
-            float x = sk_buf[i];
-            if (!(i & 1u))
-                gain_now += (gain - gain_now) * 0.004f;
-            if (!(x - x == 0.0f)) {      /* NaN or infinity: silence, never an undefined cast */
-                out_bad++;
-                x = 0.0f;
-            }
-            if (hush)
-                x = 0.0f;
-            if (x > 0.001f || x < -0.001f)
-                out_sound = 1;
-            if (x >= 1.0f || x <= -1.0f)
-                out_clips++;
-            x = x > 1.0f ? 1.0f : x < -1.0f ? -1.0f : x;
-            lr[2u * done + i] = (int32_t)(x * gain_now);
-        }
-        done += m;
-    }
-    shown_step = sk_step(&core);
+    sound_out(lr, n, master_q12);
 }
-
-void app_panic(void) { hush = 1; }
 
 /* ------------------------------------------------------------------- words --- */
-static char *put_s(char *b, const char *s)
-{
-    while (*s)
-        *b++ = *s++;
-    *b = 0;
-    return b;
-}
-
-static char *put_n(char *b, int32_t v, int dec)
-{
-    char t[12];
-    int n = 0;
-    uint32_t u = (uint32_t)(v < 0 ? -v : v);
-    do {
-        t[n++] = (char)('0' + u % 10u);
-        u /= 10u;
-        if (n == dec)
-            t[n++] = '.';
-    } while ((u || (dec && n < dec + 2)) && n < 11);
-    if (v < 0)
-        *b++ = '-';
-    while (n)
-        *b++ = t[--n];
-    *b = 0;
-    return b;
-}
-
-static char *put_name(char *b, int p)    /* "kick.click-tone": KICK CLICK TONE */
-{
-    const char *s;
-    for (s = SK_PAR[p].name; *s; s++)
-        *b++ = *s == '.' || *s == '-' ? ' ' : *s >= 'a' && *s <= 'z' ? (char)(*s - 32) : *s;
-    *b = 0;
-    return b;
-}
+static char *put_name(char *b, int p) { return put_words(b, SK_PAR[p].name); }
 
 static char *put_label(char *b, int p)
 {
@@ -312,37 +247,6 @@ static char *put_value(char *b, int p, int v)
     if (SK_PAR[p].unit[0] == '/')
         return b;
     return SK_PAR[p].unit[0] ? put_s(put_s(b, " "), SK_PAR[p].unit) : b;
-}
-
-void app_say(const char *a, const char *b)   /* to a screen reader only */
-{
-    char t[80];
-    uint32_t i = 0, j;
-    if (!ann_on())
-        return;
-    for (j = 0; a && a[j] && i < 78u; j++)
-        t[i++] = a[j];
-    if (b && b[0] && i < 78u)
-        t[i++] = ' ';
-    for (j = 0; b && b[j] && i < 78u; j++)
-        t[i++] = b[j];
-    t[i] = 0;
-    ann_say(t, 0, ANN_NOW);
-}
-
-static void note(const char *a, const char *b)
-{
-    put_s(put_s(ui.note, a), b);         /* (33 letters at most) */
-    ui.note_at = plat_ms();
-    ui.redraw = 1;
-    app_say(ui.note, "");
-}
-
-static void note_n(const char *a, int n)
-{
-    char t[12];
-    put_n(t, n, 0);
-    note(a, t);
 }
 
 /* ------------------------------------------------------------------- hands --- */
@@ -617,29 +521,12 @@ static void button(int b)
 
 /* e clicks as steps: a slow hand gets one for one, a fast one up to its whole range in 36 clicks (sketches/gnomon/app.c says how
  * this was tuned) */
-static int32_t quick(int p, int32_t e)
+static int32_t quick(int p, int32_t e)   /* e clicks as steps */
 {
-    uint32_t now = plat_ms(), dt = now - ui.spun_at;
-    int32_t v, all = 0, n;
-    float most, x;
-    if (ui.spun != p || dt > 120u || (float)e * ui.speed < 0.0f)
-        ui.speed = ui.owed = 0.0f;
-    else
-        ui.speed += 0.5f * ((float)e * 1000.0f / (float)(dt < 8u ? 8u : dt) - ui.speed);
-    ui.spun = p;
-    ui.spun_at = now;
+    int32_t v, all = 0;
     for (v = SK_PAR[p].lo; v < SK_PAR[p].hi && all < 1000; all++)
         v = sw_step(p, v, 1);
-    most = (float)all * (1.0f / 36.0f);
-    x = ((ui.speed < 0.0f ? -ui.speed : ui.speed) - 35.0f) * (1.0f / 75.0f);
-    if (most <= 1.0f || x <= 0.0f) {
-        ui.owed = 0.0f;
-        return e;
-    }
-    ui.owed += (float)e * (1.0f + (most - 1.0f) * (x > 1.0f ? 1.0f : x));
-    n = (int32_t)ui.owed;
-    ui.owed -= (float)n;
-    return n;
+    return spun(p, e, all);
 }
 
 static int heard_as(int p)               /* the value as the mood has it now; the dial's own if none bends it */
@@ -658,7 +545,7 @@ static void turn(int k, int32_t e)
         return;
     }
     p = PAGE[at].k[k].p;
-    if (p == ui.spun && plat_ms() - ui.spun_at > 150u)
+    if (p == spin.id && plat_ms() - spin.at > 150u)
         ui.mid = 0;
     was = heard_as(p);                   /* a hand takes a value where the mood has it, not where it left the dial */
     v = sw_step(p, was, quick(p, e));
@@ -775,8 +662,6 @@ static void input(void)
     }
     lights();
 }
-
-void app_input_only(void) { input(); }
 
 /* ----------------------------------------------------------------- picture --- */
 static uint16_t grey(float g)
@@ -1076,31 +961,6 @@ static void draw_head(void)
     draw_where();
 }
 
-static int32_t wrap(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, int32_t h, const char *s, uint16_t c)
-{
-    char t[64];
-    while (*s) {
-        int n = 0, cut = 0;
-        while (s[n] && n < 62) {
-            t[n] = s[n];
-            t[++n] = 0;
-            if (s[n] == ' ' || !s[n]) {
-                if (text_w(f, t) > w)
-                    break;
-                cut = n;
-            }
-        }
-        cut = cut ? cut : n;
-        t[cut] = 0;
-        cv_text(x, y, f, t, c);
-        y += h;
-        s += cut;
-        while (*s == ' ')
-            s++;
-    }
-    return y;
-}
-
 /* how far the line bends p of voice v, a part of what it can: 0 when it has no hold of it */
 static float hung_by(int v, int p)
 {
@@ -1239,13 +1099,6 @@ static int place(int p, float v)
     return (int)(135.0f * (v - lo) / (hi - lo) + 0.5f);
 }
 
-static void dial_dot(int32_t cx, int32_t cy, int i, int r, int32_t w, uint16_t c)
-{
-    uint32_t ph = (uint32_t)(225 + 2 * i) * 11930465u;   /* 270 degrees from the lower left, 2 a step; r in half pixels */
-    float sn = p_sin(ph), cs = p_sin(ph + 0x40000000u);
-    cv_rect(cx + (int32_t)(sn * 0.5f * (float)r + 64.5f) - 64 - w / 2, cy - (int32_t)(cs * 0.5f * (float)r + 64.5f) + 64 - w / 2, w, w, c);
-}
-
 /* the value as the voice's last hit had it */
 static int live_at(int v, int p, float by)
 {
@@ -1348,7 +1201,7 @@ static void draw_save(void)
 void app_ui_init(void)
 {
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    ui.turned = ui.spun = -1;
+    ui.turned = spin.id = -1;
     ui.voice = ui.home = SW_BUZZ;
     ui.at = set.at;
     ui.nz = 7u;
@@ -1413,46 +1266,20 @@ void app_frame(void)
 int app_expect(const char *what, int *got)
 {
     int p, i, k, n = 0;
+    const sk_fact facts[] = {
+        { "bar", core.place + 1 }, { "round", core.round + 1 }, { "mood", sw_mood(&core) + 1 }, { "fifth", (int)(core.eff[H_FIFTH] + 0.5f) },
+        { "on", ui.voice * 10 + ui.page }, { "heard", (int)applied_heard }, { "out", (int)applied_out }, { "in", (int)(100.0f * core.tide[ui.home]) },
+        { "columns", ui.home == SW_HUM ? 0 : (int)sw_mask(&core, ui.home) }, { "bare", ui.bare }, { "at", ui.at + 1 }, { "edited", ui.edited },
+        { "changed", changed() },
+    };
     for (p = 0; p < NP; p++)
         if (!strcmp(what, SK_PAR[p].name)) {
             *got = applied[p];
             return 1;
         }
-    if (!strcmp(what, "bar"))
-        *got = core.place + 1;
-    else if (!strcmp(what, "round"))
-        *got = core.round + 1;
-    else if (!strcmp(what, "mood"))
-        *got = sw_mood(&core) + 1;
-    else if (!strcmp(what, "fifth"))
-        *got = (int)(core.eff[H_FIFTH] + 0.5f);
-    else if (!strcmp(what, "on"))
-        *got = ui.voice * 10 + ui.page;
-    else if (!strcmp(what, "step"))
-        *got = shown_step;
-    else if (!strcmp(what, "heard"))
-        *got = (int)applied_heard;
-    else if (!strcmp(what, "out"))
-        *got = (int)applied_out;
-    else if (!strcmp(what, "in"))
-        *got = (int)(100.0f * core.tide[ui.home]);
-    else if (!strcmp(what, "columns"))
-        *got = ui.home == SW_HUM ? 0 : (int)sw_mask(&core, ui.home);
-    else if (!strcmp(what, "bare"))
-        *got = ui.bare;
-    else if (!strcmp(what, "at"))
-        *got = ui.at + 1;
-    else if (!strcmp(what, "edited"))
-        *got = ui.edited;
-    else if (!strcmp(what, "changed"))
-        *got = changed();
-    else if (!strcmp(what, "sound"))
-        *got = (int)out_sound;
-    else if (!strcmp(what, "clips"))
-        *got = (int)out_clips;
-    else if (!strcmp(what, "bad"))
-        *got = (int)out_bad;
-    else if (!strcmp(what, "lit")) {
+    if (EXPECT(what, got, facts))
+        return 1;
+    if (!strcmp(what, "lit")) {
         for (i = 0; i < SW_COLS; i++)
             n += core.glow[SW_BUZZ][i] > 0.3f;
         *got = n;

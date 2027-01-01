@@ -23,6 +23,9 @@
 
 #define SK_TITLE "PLATTER"
 #define SK_ABOUT "A record that is cut while it plays: every bar is one turn, one ring, and the last eight stay. Hold a black key and it is dragged down until the kick is a red line you can see; let go and it spins back up onto the one. The white keys cut a ring again, a 16th at a time."
+#define APP_SPLASH_RGB RGB(255, 40, 60)
+#define APP_PALETTE 4
+#define APP_CANVAS_PX (240u * 120u)      /* half the screen: eight bars of sound are in the pool beside it */
 #define SK_NK 4
 #define PL_RINGS 8
 #define PL_BITS 15

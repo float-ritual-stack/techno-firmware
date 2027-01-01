@@ -19,6 +19,10 @@
 
 #define SK_TITLE "QUARTERS"
 #define SK_ABOUT "Four panes, two knobs each. Record a fiddle and it loops at quarter speed, each pane at a speed of its own."
+#define APP_SPLASH_RGB RGB(255, 176, 84)
+#define APP_PALETTE 4
+#define APP_CANVAS_PX (240u * 210u)      /* THE KEYS fills all under the head */
+#define APP_SETTINGS_AT 0xC2000u
 #define SK_NK 4
 #define SK_MEM_FLOATS K_BAND_FLOATS
 

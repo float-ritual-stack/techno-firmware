@@ -33,8 +33,8 @@ sketch-stage:
 	@mkdir -p $(SKB)
 	@find $(SKB) -maxdepth 1 -type f -delete; rm -rf $(SKB)/tests
 	@mkdir -p $(SKB)/web && cp -pr sketches/common/web/. $(SKB)/web/
-	@cp -p sketches/common/sk.h sketches/common/app.h sketches/common/sk_app.c sketches/common/words.tsv parts/*.h $(SKB)/
-	@for n in $(SK_SCENES); do rm -rf $(SKB)/$$n; cp -pr sketches/$$n $(SKB)/$$n; done
+	@cp -p sketches/common/*.[ch] sketches/common/words.tsv parts/*.h $(SKB)/
+	@for n in $(SK_SCENES); do rm -rf $(SKB)/$$n; mkdir $(SKB)/$$n; cp -p sketches/common/*.h $(SKB)/$$n/; cp -pr sketches/$$n/. $(SKB)/$$n/; done
 	@cp -pr $(SKD)/. $(SKB)/
 	@test -f $(SKD)/fm1.toml || sed -e 's/@NAME@/$(SKNAME)/g' -e 's/@TITLE@/$(shell echo $(S) | tr a-z A-Z)/g' \
 	  sketches/common/fm1.toml.in > $(SKB)/fm1.toml
@@ -51,25 +51,19 @@ sketch-fw: sketch-stage
 	@$(SKBUILD) > $(SKB)/fw.log 2>&1 || { tail -60 $(SKB)/fw.log; exit 1; }
 	@grep -E "^  ok|^  FAIL|^package" $(SKB)/fw.log
 
-sketch: sketch-host sketch-web
+# a sketch's own tests: a program each, 0 when it is right; what each is for is at its top (the other tests/*.c only measure)
+SK_TESTS := $(patsubst $(SKD)/tests/%.c,%,$(wildcard $(SKD)/tests/*_test.c $(SKD)/tests/harsh.c $(SKD)/tests/odd.c))
+SK_TN_SMALL := picture_test take_test harsh                # built as on the FM-1; the others with the phone page's room
+sketch-test-%: $(SKD)/tests/%.c sketch-stage
+	@$(CC) $(SK_CFLAGS) $(if $(filter $*,$(SK_TN_SMALL)),,-DTN_ROOMY) $(SKD)/core.c $< -o $(SKB)/$* -lm && $(SKB)/$*
+sketch-test-odd: $(SKD)/tests/odd.c sketch-stage           # (it has the core inside it, and needs the speed)
+	@$(CC) $(filter-out -O2 -std=%,$(SK_CFLAGS)) -std=gnu99 -O3 -ffast-math -DTN_ROOMY $< -o $(SKB)/odd -lm && $(SKB)/odd
+sketch-tests: $(addprefix sketch-test-,$(SK_TESTS))
+
+sketch: sketch-host sketch-web sketch-tests
 	@if [ -f $(SKD)/tests/basic.txt ]; then mkdir -p $(SKB)/build/host-test; $(SKB)/build/host/$(SKNAME)_host $(SKD)/tests/basic.txt $(SKB)/build/host-test \
 	   > $(SKB)/host-test.log 2>&1 || { tail -20 $(SKB)/host-test.log; echo "host test FAILED"; exit 1; }; \
 	   tail -1 $(SKB)/host-test.log; else echo "(no sketches/$(S)/tests/basic.txt: no host test)"; fi
-	@if [ -f $(SKD)/tests/picture_test.c ]; then $(CC) $(SK_CFLAGS) $(SKD)/core.c $(SKD)/tests/picture_test.c -o $(SKB)/picture_test -lm && $(SKB)/picture_test; fi
-	@if [ -f $(SKD)/tests/take_test.c ]; then $(CC) $(SK_CFLAGS) $(SKD)/core.c $(SKD)/tests/take_test.c -o $(SKB)/take_test -lm && $(SKB)/take_test; fi   # the take is a hand's: nothing that moves by itself writes in it
-	@if [ -f $(SKD)/tests/catch_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/catch_test.c -o $(SKB)/catch_test -lm && $(SKB)/catch_test; fi   # a caught loop is what was heard
-	@if [ -f $(SKD)/tests/spot_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/spot_test.c -o $(SKB)/spot_test -lm && $(SKB)/spot_test; fi   # the volume of a place
-	@if [ -f $(SKD)/tests/blocks_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/blocks_test.c -o $(SKB)/blocks_test -lm && $(SKB)/blocks_test; fi   # a preset in a loop, bent, is bent there only
-	@if [ -f $(SKD)/tests/low_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/low_test.c -o $(SKB)/low_test -lm && $(SKB)/low_test; fi   # Low is still there after a hand on it
-	@if [ -f $(SKD)/tests/solo_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/solo_test.c -o $(SKB)/solo_test -lm && $(SKB)/solo_test; fi   # one sound alone is as loud as it was, whatever is done to the others
-	@if [ -f $(SKD)/tests/reset_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/reset_test.c -o $(SKB)/reset_test -lm && $(SKB)/reset_test; fi   # one sound as its preset made it, and back
-	@if [ -f $(SKD)/tests/now_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/now_test.c -o $(SKB)/now_test -lm && $(SKB)/now_test; fi   # CHANGE NOW brings what FROM has lit
-	@if [ -f $(SKD)/tests/who_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/who_test.c -o $(SKB)/who_test -lm && $(SKB)/who_test; fi   # who may move a sound, and what a solo in NOODLE holds
-	@if [ -f $(SKD)/tests/steps_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/steps_test.c -o $(SKB)/steps_test -lm && $(SKB)/steps_test; fi   # what is drawn on a pattern's steps
-	@if [ -f $(SKD)/tests/throw_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/throw_test.c -o $(SKB)/throw_test -lm && $(SKB)/throw_test; fi   # THROW IT on a pattern, an envelope, an LFO
-	@if [ -f $(SKD)/tests/harsh.c ]; then $(CC) $(SK_CFLAGS) $(SKD)/core.c $(SKD)/tests/harsh.c -o $(SKB)/harsh -lm && $(SKB)/harsh; fi   # its pipes do not spit
-	@if [ -f $(SKD)/tests/air_test.c ]; then $(CC) $(SK_CFLAGS) -O2 -DTN_ROOMY $(SKD)/core.c $(SKD)/tests/air_test.c -o $(SKB)/air_test -lm && $(SKB)/air_test; fi   # its noise stays behind the rest
-	@if [ -f $(SKD)/tests/odd.c ]; then $(CC) $(filter-out -O2 -std=%,$(SK_CFLAGS)) -std=gnu99 -O3 -ffast-math -DTN_ROOMY $(SKD)/tests/odd.c -o $(SKB)/odd -lm && $(SKB)/odd; fi   # no preset and no take far outside the rest
 	@$(NODE) tests/sketch_emu_test.mjs $(SKB)/build/emu
 
 # (a sketch that is more than its core.c brings its own renderer and its own check: sketches/flip/tests/render.sh, check.sh)
@@ -138,4 +132,4 @@ sketch-install-all:
 	@bad=""; for n in $(SK_ALL); do echo "== $$n"; $(MAKE) --no-print-directory sketch-install S=$$n || bad="$$bad $$n"; done; \
 	 if [ -n "$$bad" ]; then echo "sketch-install refused:$$bad"; exit 1; else echo "sketch-install: all of $(SK_ALL)"; fi
 
-.PHONY: parts-check sketch-stage sketch-host sketch-web sketch-fw sketch sketch-render sketch-check preview-sketch sketch-install sketch-install-all
+.PHONY: parts-check sketch-tests sketch-stage sketch-host sketch-web sketch-fw sketch sketch-render sketch-check preview-sketch sketch-install sketch-install-all

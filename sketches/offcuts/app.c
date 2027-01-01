@@ -13,15 +13,12 @@
  *   REC           the editor on, off. OCT-: take its last cut back. OCT+: the next one now. PLAY: stop, start on the one
  * Two contexts, as in sketches/common/sk_app.c: app_frame asks (a queue), app_render does it at its block's start.
  * The words, the dials and the speed of a spun knob are sketches/sweatbox/app.c's. */
-#include "app.h"
+#include "ui.h"
 #include "k_look.h"
 
 #define SET_MAGIC 0x3343464Fu            /* "OFC3" */
 #define OWN 7                            /* reels of one's own */
 
-static sk_core core;                     /* the audio interrupt's; the main loop only reads it */
-static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
-static float sk_buf[2u * APP_BLOCK];
 
 enum { Q_SET, Q_STEP, Q_IN, Q_OUT, Q_MOVE, Q_EDITOR, Q_NOW, Q_UNDO, Q_STOP, Q_LOAD, Q_KEEP, Q_GROOVE };
 #define NQ 32u
@@ -30,9 +27,7 @@ static volatile uint32_t q_in, q_out;
 static oc_state keeping;                 /* one to be kept: the interrupt copies it whole, then says so */
 static volatile int kept;
 static oc_state loading;                 /* a reel on its way: the main loop writes it, then asks */
-static volatile int32_t shown_step = -1;
-static volatile uint32_t out_sound, out_clips, out_bad, hush, step_ms;
-static float gain_now;
+static volatile uint32_t step_ms;
 
 /* a reel as it lies in the flash, where an object is 3840 bytes at most: what a lane is told in a byte each, over its least */
 typedef struct {
@@ -143,9 +138,8 @@ typedef struct { int16_t x, y, vx, vy; uint8_t on, lane, w, h; } scrap_t;   /* x
 
 static struct {
     int32_t page, save, bare, lane;      /* save: 1 the reels, 2 which to keep. bare: 1 the hand is gone, 2 HOME was held */
-    uint32_t mid_at, drawn_at, touched_at, turned_at, note_at, btn, keys, spun_at, home_at, name_at[OC_LANES], line_at;
-    int32_t home_waits, turned, spun, mid, wakes;
-    float speed, owed;
+    uint32_t mid_at, drawn_at, touched_at, turned_at, note_at, btn, keys, home_at, name_at[OC_LANES], line_at;
+    int32_t home_waits, turned, mid, wakes;
     int32_t at, asked_id, asked_v;
     uint32_t asked_q, did_n, mv, swaps[OC_LANES], in, tape_g16, nz;
     uint8_t redraw, full;
@@ -158,6 +152,7 @@ static struct {
     float tall[OC_LANES];                /* how high each strip stands now: what plays takes the room of what does not */
     int keep_on;                         /* the white key a reel is about to be kept on, 0: none */
 } ui;
+#include "ui_note.h"
 
 /* ------------------------------------------------------------------- audio --- */
 static int sane(const saved_t *s)        /* a kept one may be from an older table: does all it names still exist? */
@@ -194,8 +189,6 @@ void app_init(void)
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    uint32_t i, done = 0;
-    float gain = (float)master_q12 * (1.0f / 4096.0f) * 8300000.0f;   /* MASTER: full scale is 2^23 */
     while (q_out != q_in) {
         uint32_t k = q_out % NQ;
         int a = q_do[k].a, b = q_do[k].b, v = q_do[k].v;
@@ -216,32 +209,8 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
         }
         q_out++;
     }
-    while (done < n) {
-        uint32_t m = n - done > APP_BLOCK ? APP_BLOCK : n - done;
-        sk_render(&core, sk_buf, m);
-        for (i = 0; i < 2u * m; i++) {
-            float x = sk_buf[i];
-            if (!(i & 1u))
-                gain_now += (gain - gain_now) * 0.004f;
-            if (!(x - x == 0.0f)) {      /* NaN or infinity: silence, never an undefined cast */
-                out_bad++;
-                x = 0.0f;
-            }
-            if (hush)
-                x = 0.0f;
-            if (x > 0.001f || x < -0.001f)
-                out_sound = 1;
-            if (x >= 1.0f || x <= -1.0f)
-                out_clips++;
-            x = x > 1.0f ? 1.0f : x < -1.0f ? -1.0f : x;
-            lr[2u * done + i] = (int32_t)(x * gain_now);
-        }
-        done += m;
-    }
-    shown_step = sk_step(&core);
+    sound_out(lr, n, master_q12);
 }
-
-void app_panic(void) { hush = 1; }
 
 static int ask(uint32_t what, int a, int b, int v)
 {
@@ -257,65 +226,7 @@ static int ask(uint32_t what, int a, int b, int v)
 }
 
 /* ------------------------------------------------------------------- words --- */
-static char *put_s(char *b, const char *s)
-{
-    while (*s)
-        *b++ = *s++;
-    *b = 0;
-    return b;
-}
-
 static int len_of(const char *s) { int n = 0; while (n < 200 && s[n]) n++; return n; }
-
-static char *put_n(char *b, int32_t v, int dec)
-{
-    char t[12];
-    int n = 0;
-    uint32_t u = (uint32_t)(v < 0 ? -v : v);
-    do {
-        t[n++] = (char)('0' + u % 10u);
-        u /= 10u;
-        if (n == dec)
-            t[n++] = '.';
-    } while ((u || (dec && n < dec + 2)) && n < 11);
-    if (v < 0)
-        *b++ = '-';
-    while (n)
-        *b++ = t[--n];
-    *b = 0;
-    return b;
-}
-
-void app_say(const char *a, const char *b)   /* to a screen reader only */
-{
-    char t[80];
-    uint32_t i = 0, j;
-    if (!ann_on())
-        return;
-    for (j = 0; a && a[j] && i < 78u; j++)
-        t[i++] = a[j];
-    if (b && b[0] && i < 78u)
-        t[i++] = ' ';
-    for (j = 0; b && b[j] && i < 78u; j++)
-        t[i++] = b[j];
-    t[i] = 0;
-    ann_say(t, 0, ANN_NOW);
-}
-
-static void note(const char *a, const char *b)
-{
-    put_s(put_s(ui.note, a), b);         /* (39 letters at most) */
-    ui.note_at = plat_ms();
-    ui.redraw = 1;
-    app_say(ui.note, "");
-}
-
-static void note_n(const char *a, int n)
-{
-    char t[12];
-    put_n(t, n, 0);
-    note(a, t);
-}
 
 static int lane_id(int k) { return k >= 100 ? OC_ID(ui.lane, k - 100) : k; }
 static int on_lane(void) { return PAGE[ui.page].k[0] >= 100 || PAGE[ui.page].whose == P_KICK; }
@@ -381,8 +292,6 @@ static int pages(int s, int *first)      /* how many a button has */
             *first = i;
     return n;
 }
-
-static int32_t since(uint32_t t) { return (int32_t)(plat_ms() - t); }   /* signed: a time kept as plat_ms() | 1u can be 1 ms ahead */
 
 static void go(int page)
 {
@@ -561,29 +470,12 @@ static int step_of(int id, int v)
 }
 
 /* e clicks as steps: a slow hand gets one for one, a fast one up to its whole range in 36 clicks (sketches/gnomon/app.c) */
-static int32_t quick(int id, int32_t e)
+static int32_t quick(int id, int32_t e)   /* e clicks as steps */
 {
-    uint32_t now = plat_ms(), dt = now - ui.spun_at;
-    int32_t v, all = 0, n;
-    float most, x;
-    if (ui.spun != id || dt > 120u || (float)e * ui.speed < 0.0f)
-        ui.speed = ui.owed = 0.0f;
-    else
-        ui.speed += 0.5f * ((float)e * 1000.0f / (float)(dt < 8u ? 8u : dt) - ui.speed);
-    ui.spun = id;
-    ui.spun_at = now;
+    int32_t v, all = 0;
     for (v = oc_range(&core, id, 0); v < oc_range(&core, id, 1) && all < 1000; all++)
         v += step_of(id, v);
-    most = (float)all * (1.0f / 36.0f);
-    x = ((ui.speed < 0.0f ? -ui.speed : ui.speed) - 35.0f) * (1.0f / 75.0f);
-    if (most <= 1.0f || x <= 0.0f) {
-        ui.owed = 0.0f;
-        return e;
-    }
-    ui.owed += (float)e * (1.0f + (most - 1.0f) * (x > 1.0f ? 1.0f : x));
-    n = (int32_t)ui.owed;
-    ui.owed -= (float)n;
-    return n;
+    return spun(id, e, all);
 }
 
 /* A dial that cannot be heard, because of another one, turns that one on and says so. (lf1m, 2026-12-23: "a large amount of knobs that
@@ -699,7 +591,7 @@ static void turn(int k, int32_t e)
         return;
     }
     id = lane_id(id);
-    if (id != ui.spun || since(ui.spun_at) > 150 || since(ui.mid_at) > 250)
+    if (id != spin.id || since(spin.at) > 150 || since(ui.mid_at) > 250)
         ui.mid = 0;
     was = v = val(id);
     lo = oc_range(&core, id, 0);
@@ -709,7 +601,7 @@ static void turn(int k, int32_t e)
     for (i = up ? e : -e; i > 0; i--)
         v += up ? step_of(id, v) : -step_of(id, v);
     v = v < lo ? lo : v > hi ? hi : v;
-    if (ui.mid && id == ui.spun && !was)
+    if (ui.mid && id == spin.id && !was)
         return;                          /* still the spin that stopped in the middle */
     ui.mid = 0;
     if (lo < 0 && ((v <= 0 && was > 0) || (v >= 0 && was < 0)))
@@ -749,20 +641,6 @@ static const char *btn_says(int i)
 }
 
 #ifdef PLAT_WEB
-static char *put_split(char *b, const char *s)   /* a new line for every word */
-{
-    while (*s)
-        *b++ = *s == ' ' ? '|' : *s, s++;
-    *b = 0;
-    return b;
-}
-
-static char *put_who(char *b, char kind, int i, int state)
-{
-    *b++ = kind;
-    return put_s(put_n(put_s(put_n(b, i, 0), " "), state, 0), " ");
-}
-
 [[clang::export_name("web_labels")]] const char *web_labels(void);   /* (the host build takes __attribute__ away: plat_host.c) */
 const char *web_labels(void)
 {
@@ -924,8 +802,6 @@ static void input(void)
     }
     lights();
 }
-
-void app_input_only(void) { input(); }
 
 /* ---------------------------------------------------------------- the tape --- */
 #define CW 15                            /* a 16th is so wide */
@@ -1227,31 +1103,6 @@ static void draw_head(void)
     cv_blit(0, 0);
 }
 
-static int32_t wrap(int32_t x, int32_t y, int32_t w, const felucca_font_t *f, int32_t h, const char *s, uint16_t c)
-{
-    char t[64];
-    while (*s) {
-        int n = 0, end = 0;
-        while (s[n] && n < 62) {
-            t[n] = s[n];
-            t[++n] = 0;
-            if (s[n] == ' ' || !s[n]) {
-                if (text_w(f, t) > w)
-                    break;
-                end = n;
-            }
-        }
-        end = end ? end : n;
-        t[end] = 0;
-        cv_text(x, y, f, t, c);
-        y += h;
-        s += end;
-        while (*s == ' ')
-            s++;
-    }
-    return y;
-}
-
 /* why turning it is not heard, or not yet. Or NULL */
 static const char *quiet(int id)
 {
@@ -1331,13 +1182,6 @@ static int place(int id, float v)
     if (k > 0.0f)
         return (int)(135.0f * ((v - lo) / (v - lo + k)) * ((hi - lo + k) / (hi - lo)) + 0.5f);
     return (int)(135.0f * (v - lo) / (hi - lo) + 0.5f);
-}
-
-static void dial_dot(int32_t cx, int32_t cy, int i, int r, int32_t w, uint16_t c)
-{
-    uint32_t ph = (uint32_t)(225 + 2 * i) * 11930465u;   /* 270 degrees from the lower left, 2 a step; r in half pixels */
-    float sn = p_sin(ph), cs = p_sin(ph + 0x40000000u);
-    cv_rect(cx + (int32_t)(sn * 0.5f * (float)r + 64.5f) - 64 - w / 2, cy - (int32_t)(cs * 0.5f * (float)r + 64.5f) + 64 - w / 2, w, w, c);
 }
 
 /* the value under a dial: a word that is too wide loses its end (the line over the dials has it whole) */
@@ -1454,7 +1298,7 @@ void app_ui_init(void)
 {
     int l;
     lcd_fill(0, 0, 240, 240, GROUND);
-    ui.turned = ui.spun = ui.asked_id = -1;
+    ui.turned = spin.id = ui.asked_id = -1;
     ui.at = set.at;
     ui.nz = 7u;
     ui.lane = KL_LOW;
@@ -1561,6 +1405,12 @@ int app_expect(const char *what, int *got)
 {
     int p, i, k, l, n = 0;
     char t[96];
+    const sk_fact facts[] = {
+        { "HOW_FULL", core.st.v[G_FULL] }, { "edits", (int)core.did_n }, { "editor", core.ed_on },
+        { "lanes", (int)core.st.in },   /* which: a bit each, the kick 1 */
+        { "groove", core.gr }, { "stopped", core.stopped }, { "moves", (int)core.mv }, { "full", ui.full }, { "bare", ui.bare }, { "at", ui.at + 1 },
+        { "lane", ui.lane + 1 },
+    };
     for (p = 0; p < G_N; p++)
         if (!strcmp(what, OC_GLOBAL[p].label) || (p >= X_FIRST && !strncmp(what, "KICK.", 5) && !strcmp(what + 5, OC_GLOBAL[p].label))) {
             *got = core.st.v[p];
@@ -1577,30 +1427,17 @@ int app_expect(const char *what, int *got)
                 return 1;
             }
         }
-    if (!strcmp(what, "HOW_FULL")) *got = core.st.v[G_FULL];
-    else if (!strcmp(what, "in")) {
+    if (EXPECT(what, got, facts))
+        return 1;
+    if (!strcmp(what, "in")) {
         for (l = 0; l < OC_LANES; l++)
             n += (int)(core.st.in >> l & 1u);
         *got = n;
-    } else if (!strcmp(what, "edits")) *got = (int)core.did_n;
-    else if (!strcmp(what, "editor")) *got = core.ed_on;
-    else if (!strcmp(what, "lanes")) *got = (int)core.st.in;   /* which: a bit each, the kick 1 */
-    else if (!strcmp(what, "groove")) *got = core.gr;
-    else if (!strcmp(what, "stopped")) *got = core.stopped;
-    else if (!strcmp(what, "moves")) *got = (int)core.mv;
-    else if (!strcmp(what, "full")) *got = ui.full;
-    else if (!strcmp(what, "bare")) *got = ui.bare;
-    else if (!strcmp(what, "page")) {    /* as SELECT counts them for the sound in hand */
+    } else if (!strcmp(what, "page")) {    /* as SELECT counts them for the sound in hand */
         for (i = 0; i <= ui.page; i++)
             n += there(i);
         *got = n;
-    }
-    else if (!strcmp(what, "at")) *got = ui.at + 1;
-    else if (!strcmp(what, "lane")) *got = ui.lane + 1;
-    else if (!strcmp(what, "sound")) *got = (int)out_sound;
-    else if (!strcmp(what, "clips")) *got = (int)out_clips;
-    else if (!strcmp(what, "bad")) *got = (int)out_bad;
-    else if (!strcmp(what, "wide")) {
+    } else if (!strcmp(what, "wide")) {
 #define WIDE(font, w) do { if (text_w(font, t) > (w)) { printf("wide: %s\n", t); n++; } } while (0)
         int was = ui.lane;
         for (i = 0; i < G_N; i++) {      /* the big four say it in one line, the kick's too */
