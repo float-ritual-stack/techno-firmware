@@ -40,14 +40,21 @@ const PROGRAMS = {
   "desire-lines": { files: ["web/departures/src/engine.js", ...js("web/desire-lines/src/")] },
   overprint: { files: tracked.filter((f) => /^overprint\/.*\.ts$/.test(f)), moduleDetection: "force", types: ["bun"] },
 };
+// What tsc says of one program. One that was killed has said nothing, and that is no pass.
+function tsc(name, at) {
+  const { stdout, status, signal, error } = spawnSync(bin("tsc"), ["-p", at, "--pretty", "false"], { cwd: stage, encoding: "utf8", maxBuffer: 1 << 28 });
+  if (error) throw error;
+  if (signal || (status && !stdout.includes("error TS"))) throw new Error(`tsc did not finish on ${name}: ${signal ?? `exit ${status}`}`);
+  return stdout;
+}
 function types(found, named) {
   for (const [name, { files, moduleDetection = "legacy", types: lib = [] }] of Object.entries(PROGRAMS)) {
     const at = join(stage, `tsconfig.${name}.json`), isTs = name === "overprint";
     const vendor = isTs && join(stage, "overprint/vendor"); if (vendor) cpSync(join(root, "overprint/vendor"), vendor, { recursive: true });
     writeFileSync(at, JSON.stringify({ compilerOptions: { target: "ES2022", module: "ESNext", moduleResolution: "Bundler", lib: ["ES2023", "DOM", "DOM.Iterable"], types: lib, typeRoots: [join(here, "node_modules/@types")], strict: true, noImplicitReturns: true,
       noFallthroughCasesInSwitch: true, allowJs: true, checkJs: true, skipLibCheck: true, noEmit: true, moduleDetection }, files: isTs ? files : [...files, join(here, "page.d.ts")] }));
-    const out = spawnSync(bin("tsc"), ["-p", at, "--pretty", "false"], { cwd: stage, encoding: "utf8", maxBuffer: 1 << 28 }).stdout;
-    for (const m of out.matchAll(/^(\S+?)\((\d+),\d+\): error (TS\d+): (.*)$/gm)) {
+    const out = tsc(name, at);
+    for (const m of out.matchAll(/^(.+?)\((\d+),\d+\): error (TS\d+): (.*)$/gm)) {
       const file = relative(stage, join(stage, m[1])); if (!old.test(file) && !(name === "desire-lines" && file.includes("departures"))) found.push({ file: named(file), line: +m[2], rule: `types/${m[3]}`, says: m[4] });
     }
     if (/^error TS/m.test(out)) throw new Error(out.slice(0, 800));

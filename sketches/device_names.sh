@@ -11,8 +11,10 @@ for s in "$@"; do
     D=$T/$s; mkdir -p "$D"; cp sketches/common/*.[ch] parts/*.h "$D/"
     for n in $(cat "sketches/$s/SCENES" 2>/dev/null); do mkdir -p "$D/$n"; cp sketches/common/*.h sketches/"$n"/*.[ch] "$D/$n/"; done
     cp sketches/"$s"/*.[ch] "$D/"
-    missing=$(LC_ALL=C ${CC:-cc} -fsyntax-only -std=gnu99 -Wimplicit-function-declaration -Ifm1-base/include -Ifm1-base/lib -I"$D" "$D/app.c" 2>&1 \
-        | grep -oE "(implicit declaration of|undeclared) function '[a-z_0-9]+'" | grep -oE "'[^']+'" | tr -d "'" | sort -u)
+    said=$(LC_ALL=C ${CC:-cc} -fsyntax-only -std=gnu99 -Wimplicit-function-declaration -Ifm1-base/include -Ifm1-base/lib -I"$D" "$D/app.c" 2>&1)
+    # a compiler that stopped early (fm1-base not checked out) has not seen every call: that is no pass
+    fatal=$(grep -m1 -E "fatal error|command not found" <<<"$said") && { echo "$s: not checked, the compiler stopped: $fatal"; bad=1; continue; }
+    missing=$(grep -oE "(implicit declaration of|undeclared) function '[a-z_0-9]+'" <<<"$said" | grep -oE "'[^']+'" | tr -d "'" | sort -u)
     for f in $missing; do      # the platform's own functions aren't known here either: only ours count, and a static one (the rest link from core.c)
         at=$(grep -rnE "^static (inline )?[a-z_0-9]+ \**$f\(.*[^;]$" "$D" | head -1)
         [ -n "$at" ] && { echo "$s: $f() is called on the FM-1 and only the simulator has it (${at#"$D"/})"; bad=1; }
