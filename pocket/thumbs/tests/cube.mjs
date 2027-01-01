@@ -28,6 +28,21 @@ const peak = (x) => x.reduce((a, v) => Math.max(a, Math.abs(v)), 0), rms = (x) =
 let bad = 0;
 const must = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) bad++; };
 
+function symbols() {                                                       // the tile carries its sound, or takes the side's
+  const alone = (f, steps, go) => { const t = open(); t.ex.th_mute(6, 1); wipe(t); for (const i of steps) t.ex.th_tap(f * 16 + i); go(t); t.run(2); return t; };
+  const near = (a, b) => Math.max(...bands(a).map((v, i) => Math.abs(Math.max(v, -75) - Math.max(bands(b)[i], -75))));
+  const r = (() => { const t = open(), v = t.ex.th_line(0, 0); return { ring: v >> 6, way: v & 1 ? 1 : -1 }; })();
+  const stay = alone(0, [0, 1, 2, 3], () => {}).run(8), sym = alone(0, [0, 1, 2, 3], (t) => t.ex.th_turn(r.ring, 4 * r.way)), side = alone(0, [0, 1, 2, 3], (t) => { t.ex.th_by_side(1); t.ex.th_turn(r.ring, 4 * r.way); });
+  const a = near(stay, sym.run(8)), b = near(stay, side.run(8));
+  must(a < 3 && b > 10, `a Low row on another side is still Low (${a.toFixed(1)} dB off), and with Side it is that side's sound (${b.toFixed(1)} dB off)`);
+  const on = (t) => t.cells().map((c, i) => c ? t.lives()[i] : -1).filter((k) => k >= 0), c0 = sym.cells().join();
+  must(on(sym).every((k) => k === 0) && !on(side).includes(0), "and both show what they play");
+  sym.ex.th_by_side(1); must(sym.cells().join() === c0 && !on(sym).includes(0) && sym.st()[245] === 1, "the switch moves no tile, it only changes who plays them"); sym.ex.th_by_side(0); must(on(sym).every((k) => k === 0), "and back");
+  sym.ex.th_mute(0, 1); sym.run(8); must(rms(sym.run(2)) < -80, "Low off: silent, wherever its tiles are");
+  sym.ex.th_lean(0, .6, .5); must(rms(sym.run(2)) > -50, "bent while it is off, it is heard"); sym.ex.th_lift(); sym.run(8); must(rms(sym.run(2)) < -80 && sym.st()[3] & 1, "and off again when the thumb lifts");
+  const u = open(); u.ex.th_by_side(1); u.ex.th_drift(1); const k = new Uint8Array(u.ex.memory.buffer, u.ex.th_save_at(), u.ex.th_save_n()).slice(), w = open(k); must(w.st()[245] === 1 && w.st()[4] === 1 && open().st()[245] === 0, "the switch is kept, and starts on Symbol");
+  const busy = open(); busy.ex.th_mute(6, 1); wipe(busy); for (let f = 0; f < 6; f++) for (let n = 0; n < 3; n++) busy.ex.th_tap(f * 16); let top = 0; for (let i = 0; i < 12; i++) { busy.ex.th_turn(i, 4 + i % 3); top = Math.max(top, peak(busy.run(1))); } must(top < .98, `sounds that meet on a step stay under the ceiling (${top.toFixed(2)})`);
+}
 function quiet() {                                                          // nothing lit: nothing but the kick, and soon
   for (let k = 0; k < 6; k++) for (const how of ["tap by tap", "New"]) {
     const t = open(), only = open(), above = (x) => bands(x).slice(2);
@@ -67,13 +82,13 @@ function wrecks(t, at) {
   mess(); must(!same(t.cells(), at), "WRECK, held: what the thumb crosses is pulled along");
   const steps = new Set(); for (let i = 0; i < 40; i++) { t.run(beat / 20); steps.add(t.st()[0]); } must([...steps].sort().join() === "10,11,8,9", `and the beat it rests on repeats (${[...steps]})`);
   must(saved() === s0, "a page closed now has kept none of it");
-  t.ex.th_let_go(); t.run(beat * 1.1); must(same(t.cells(), at) && t.st()[5] === 0 && turns() === was, "let go: home within a beat, and the picture too");
-  mess(); const m = t.cells(); t.ex.th_keep(); t.run(beat * 2); must(same(t.cells(), m) && t.st()[5] === 0, "kept, it stays"); t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at), "and SOLVE takes that back");
-  const shown = () => t.st()[244];
-  mess(); const m2 = t.cells(); t.ex.th_let_go(); t.run(t.bar(5)); must(same(t.cells(), at) && shown() === 1, "home for five bars, and the mess can still be had"); const before = t.st().slice(TURN, TURN + 12); t.ex.th_keep();
-  must(same(t.cells(), m2) && !shown(), "Keep brings it back"); must(before.join() !== t.st().slice(TURN, TURN + 12).join(), "and the picture turns with it"); t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at), "which SOLVE takes back too");
-  mess(); t.ex.th_let_go(); t.run(beat * 2); t.ex.th_turn(0, 1); must(!shown(), "another move, and it is gone"); t.ex.th_turn(0, -1); t.ex.th_keep(); must(same(t.cells(), at), "Keep does nothing then");
-  t.ex.th_mix(); t.run(beat * 2.2); must(!same(t.cells(), at), "tapped, it does it by itself"); t.run(t.bar(1.5)); must(same(t.cells(), at) && t.st()[5] === 0, "for a bar or so, and is home");
+  const ask = () => t.st()[244] === 1, m = t.cells(); t.ex.th_let_go(); must(same(t.cells(), m) && ask() && saved() !== s0, "let go: it stays as it is, and that is saved");
+  t.run(beat * 2); const s1 = new Set(); for (let i = 0; i < 40; i++) { t.run(beat / 10); s1.add(t.st()[0]); } must(s1.size > 12, "the beat no longer repeats"); must(same(t.cells(), m) && ask(), "and both buttons wait");
+  t.ex.th_undo(); t.run(beat * 1.1); must(same(t.cells(), at) && t.st()[5] === 0 && turns() === was && !ask(), "Undo: as it was before, within a beat, and the picture too");
+  mess(); t.ex.th_let_go(); t.ex.th_keep(); must(same(t.cells(), m) && !ask(), "Keep: kept"); t.ex.th_undo(); t.run(beat * 2); must(same(t.cells(), m), "and no Undo then"); t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at), "SOLVE takes that back");
+  mess(); t.ex.th_let_go(); t.ex.th_turn(0, 1); must(!ask(), "another move keeps it too"); t.ex.th_turn(0, -1); must(same(t.cells(), m), "with the wreck in it"); mess(); const m2 = t.cells(); t.ex.th_let_go(); t.ex.th_undo(); t.run(beat * 1.1); must(same(t.cells(), m) && !same(m, m2), "a second wreck, undone, is the first one"); t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at), "and SOLVE is home");
+  mess(); t.ex.th_let_go(); t.ex.th_undo(); t.ex.th_turn(0, 1); t.ex.th_turn(0, -1); must(same(t.cells(), at) && !t.st()[5], "a hand faster than the beat: undone first");
+  t.ex.th_mix(); t.run(beat * 2.2); must(!same(t.cells(), at), "tapped, it does it by itself"); t.run(t.bar(2)); must(!same(t.cells(), at) && t.st()[5] === 0 && ask(), "for a bar or so, and stays"); t.ex.th_undo(); t.run(beat * 1.1); must(same(t.cells(), at) && turns() === was, "until Undo");
 }
 function keeps(t, at) {
   const same = (a, b) => a.join() === b.join();
@@ -97,5 +112,5 @@ function sounds() {
   }
 }
 function wav(to, x) { const b = Buffer.alloc(44 + 2 * x.length); b.write("RIFF", 0); b.writeUInt32LE(36 + 2 * x.length, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(44100, 24); b.writeUInt32LE(88200, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(2 * x.length, 40); x.forEach((v, i) => b.writeInt16LE(Math.round(v * 32767), 44 + 2 * i)); writeFileSync(to, b); }
-rules(); quiet(); sounds();
+rules(); symbols(); quiet(); sounds();
 console.log(bad ? `\n${bad} failed` : "\nall good"); process.exitCode = bad ? 1 : 0;

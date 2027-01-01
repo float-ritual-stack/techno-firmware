@@ -35,11 +35,14 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 #acts button { height: 3.375rem; border-radius: 0.75rem; background: var(--lift); }
 #acts .on { background: var(--copper); color: var(--ground); }
 #acts #next { background: #54375a; font-size: 1.125rem; } #acts #wreck { background: #6d2f2b; font-size: 1.125rem; touch-action: none; }
-#acts #keep { order: -1; background: var(--pale); color: var(--ground); } .left #acts #keep { order: 6; }
-#acts #keep.full { position: absolute; inset: 0; height: auto; width: 100%; background: #6d2f2b; color: var(--pale); font-size: 1.125rem; touch-action: none; } #acts #keep.over { background: var(--copper); color: var(--ground); }
+#ask { grid-column: span 3; order: -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem; } #ask button { background: var(--pale); color: var(--ground); } .left #ask { order: 6; }
+#acts.held > * { opacity: .3; }
 #sounds svg { width: 1.25rem; height: 1.25rem; margin: 0.1875rem; display: block; } svg { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } #sounds svg { color: var(--ground); } #sounds .out svg { color: var(--c); margin: 0.0625rem; }
 #hand svg { width: 1.5rem; height: 1.5rem; stroke-width: 2.2; vertical-align: middle; }
 .left #acts { grid-template-columns: 1.2fr 1.2fr .95fr .8fr 1fr; } .left #next { order: 1; } .left #wreck { order: 2; } .left #solve { order: 3; } .left #new { order: 4; } .left #drift { order: 5; }
+#by { position: absolute; z-index: 2; top: 0; right: max(0.5rem, calc(50% - 15rem)); display: grid; } .left #by { right: auto; left: max(0.5rem, calc(50% - 15rem)); }
+#by button { min-height: 2.75rem; min-width: 4.5rem; font-size: 0.875rem; opacity: .6; } #by .on { opacity: 1; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .35em; text-decoration-color: var(--copper); }
+.wide #by, .wide.left #by { grid-auto-flow: column; right: auto; left: 0.5rem; } .wide.left #by { left: auto; right: 0.5rem; }
 #start { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.75rem; text-align: center; padding: 1.5rem 1.5rem 22vh; background: rgba(20, 17, 29, .8); }
 #start strong { font-size: 3.25rem; line-height: 1; letter-spacing: .1em; color: var(--copper); }
 #start span { font-size: 1.125rem; max-width: 18em; text-wrap: balance; }
@@ -62,24 +65,25 @@ body.wide { display: grid; grid-template-columns: 1fr 18.75rem; grid-template-ro
 <main>
   <canvas id="c" role="img" aria-label="A cube of lit tiles. Drag a row or a column to turn it, flick it to throw it to the next side, tap a tile to light it."></canvas>
   <p id="says" role="status"></p>
+  <div id="by" role="group" aria-label="A tile sounds like"><button id="by-symbol">Symbol</button><button id="by-side">Side</button></div>
 </main>
 <div id="under">
   <div id="sounds"></div>
-  <div id="acts"><button id="drift" aria-pressed="false">Drift</button><button id="new">New</button><button id="solve">Solve</button><button id="wreck">Wreck</button><button id="next">Next &rsaquo;</button><button id="keep" hidden>Keep</button></div>
+  <div id="acts"><button id="drift" aria-pressed="false">Drift</button><button id="new">New</button><button id="solve">Solve</button><button id="wreck">Wreck</button><button id="next">Next &rsaquo;</button><div id="ask" hidden><button id="keep">Keep</button><button id="undo">Undo</button></div></div>
 </div>
-<button id="start"><strong>THUMBS</strong><span>Every side of the cube is a sound, every lit tile a hit. Flick a row and its hits land on the next side.</span><em>Start</em></button>
+<button id="start"><strong>THUMBS</strong><span>Every symbol is a sound, every lit tile a hit. Flick a row, and its hits play at another time.</span><em>Start</em></button>
 <script>
 "use strict";
 const BUILD = "{{BUILD}}", $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
-const S = { STEP: 0, KIT: 1, BPM: 2, MUTE: 3, DRIFT: 4, DOING: 5, TURNED: 6, KICK: 7, LOUD: 8, NEXT: 9, LIT: 10, TURN: 16, SPIN: 28, DIAL: 40, CELL: 52, LIVES: 148, SPARE: 244 };   // page.c's th_state_t
+const S = { STEP: 0, KIT: 1, BPM: 2, MUTE: 3, DRIFT: 4, DOING: 5, TURNED: 6, KICK: 7, LOUD: 8, NEXT: 9, LIT: 10, TURN: 16, SPIN: 28, DIAL: 40, CELL: 52, LIVES: 148, SPARE: 244, BY_SIDE: 245 };   // page.c's th_state_t
 const /** @type {string[]} */ MARK = ["M4 8.5h16M4 15.5h16", "M6 19l5-14M13 19l5-14", "M12 5.5a6.5 6.5 0 1 0 .01 0z", "M12 5v14M5 12h14", "M12 3.5l8.5 8.5-8.5 8.5-8.5-8.5z", "M3 9q4.5-6 9 0t9 0M3 16.5q4.5-6 9 0t9 0"];   // 24 by 24, a line drawn
-const KICK = 6, MIXING = 1, SOLVING = 2, HELD = 3, HOMING = 4, NAMES = ["Low", "Hats", "Voice", "Tick", "Metal", "Air", "Kick"], COLOR = ["#ff9a45", "#ffd98c", "#9c8cf0", "#ef7f86", "#d4562f", "#7f9fe0", "#f6e6d8"];
+const KICK = 6, MIXING = 1, SOLVING = 2, HOMING = 4, NAMES = ["Low", "Hats", "Voice", "Tick", "Metal", "Air", "Kick"], COLOR = ["#ff9a45", "#ffd98c", "#9c8cf0", "#ef7f86", "#d4562f", "#7f9fe0", "#f6e6d8"];
 /** @typedef {[number, number, number]} V3 */
 /** @typedef {{ id: number, x0: number, y0: number, x: number, y: number, at: number, cell: number, mode: "wait" | "turn" | "lean" | "dead", across: boolean, line: number, sent: number, lit: number, lx: number, ly: number, dx: number, dy: number, trail: number[][], up: number }} Finger */
-/** @typedef {{ id: number, x: number, y: number, at: number, up: number, col: number, row: number, went: boolean, over: boolean }} Grip */
+/** @typedef {{ id: number, x: number, y: number, at: number, up: number, col: number, row: number, went: boolean }} Grip */
 let /** @type {Grip | null} */ grip = null;
 let /** @type {AudioContext | undefined} */ ac, /** @type {AudioWorkletNode | undefined} */ node, /** @type {Float32Array | undefined} */ st, /** @type {import("./orders.js").Engine | undefined} */ own;
-let playing = false, starting = false, left = false, freed = 0, told = 0, shown = 0, keepTimer = 0, face = 0, kitWas = -1, quiet = 0, hinted = 0;
+let playing = false, starting = false, left = false, told = 0, shown = 0, keepTimer = 0, face = 0, kitWas = -1, quiet = 0, hinted = 0;
 /** @type {(...m: import("./orders.js").Order) => void} */ const call = (...m) => { if (node) node.port.postMessage(m); };
 const later = () => { clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
 const b64 = (/** @type {Uint8Array} */ u) => { let s = ""; for (let i = 0; i < u.length; i += 4096) s += String.fromCharCode(...u.subarray(i, i + 4096)); return btoa(s); };
@@ -102,22 +106,22 @@ const cellAt = (/** @type {number[]} */ [r, from, way], /** @type {number} */ j)
 /* ---- what the sound says. It has turned a ring: the picture is that much behind, and catches up */
 const off = new Float32Array(12), flare = new Float32Array(96);
 /** @type {Float32Array | undefined} */ let was;
+const off_ = (/** @type {Float32Array} */ s, /** @type {number} */ c) => s[S.MUTE] >> s[S.LIVES + c] & 1;    // is the sound of the tile there switched off
 function hear(/** @type {Float32Array} */ s) {
   st = s;
   if (was) for (let r = 0; r < 12; r++) { const d = s[S.TURN + r] - was[S.TURN + r]; if (d) off[r] = Math.max(-6, Math.min(6, off[r] - d)); }
-  if (!was || s[S.STEP] !== was[S.STEP]) for (let f = 0; f < 6; f++) { const c = f * 16 + s[S.STEP]; if (s[S.CELL + c] && !(s[S.MUTE] >> f & 1)) flare[c] = .6 + .2 * s[S.CELL + c]; }
+  if (!was || s[S.STEP] !== was[S.STEP]) for (let f = 0; f < 6; f++) { const c = f * 16 + s[S.STEP]; if (s[S.CELL + c] && !off_(s, c)) flare[c] = .6 + .2 * s[S.CELL + c]; }
   if (was && !s[S.DOING]) over(was[S.DOING]);
   was = s;
   if (!document.hidden) paint();
 }
 function over(/** @type {number} */ what) {
   if (what === SOLVING) flare.fill(1);
-  if (what === HOMING) { say("Home. Keep brings the mess back"); flare.fill(.5); }
+  if (what === HOMING) flare.fill(.5);
 }
-function wrecking(/** @type {Float32Array} */ s) {                          // Keep has Drift's place while there is a mess to keep, and until a hand moves something else. Held, all the buttons are one
-  const k = $("keep"), to = grip?.over ? "Lift to keep it" : "Keep";
-  k.hidden = !grip && !s[S.SPARE] && ![MIXING, HELD, HOMING].includes(s[S.DOING]); $("drift").hidden = !k.hidden && !grip;
-  k.classList.toggle("full", !!grip); k.classList.toggle("over", !!grip?.over); k.textContent = grip && !grip.went ? "Slide up into the cube" : to;
+function wrecking(/** @type {Float32Array} */ s) {                          // it is wrecked, and stays: Keep or Undo, for as long as it takes. Anything else a hand does to the cube keeps it
+  $("ask").hidden = !s[S.SPARE]; for (const id of ["drift", "new", "solve"]) $(id).hidden = !!s[S.SPARE];
+  $("acts").classList.toggle("held", !!grip);
 }
 function paint() {
   if (!st || !own) return;
@@ -130,10 +134,11 @@ function paint() {
   });
   $("drift").classList.toggle("on", !!st[S.DRIFT]); $("drift").ariaPressed = String(!!st[S.DRIFT]);
   wrecking(st);
+  for (const [id, on] of [["by-symbol", !st[S.BY_SIDE]], ["by-side", !!st[S.BY_SIDE]]]) { const b = $(String(id)); b.classList.toggle("on", !!on); b.ariaPressed = String(!!on); }
   $("solve").classList.toggle("on", st[S.DOING] === SOLVING);
   if (performance.now() > quiet && !finger && !grip) hint();
 }
-function hint() { const p = $("says"); p.classList.remove("big"); p.textContent = !playing || hinted > 3 ? "" : ["Drag a row to move its hits", "Now flick one right off the side", "Press and stay to bend the sound", "Hold Wreck and slide up. Let go, and it snaps home"][hinted]; }
+function hint() { const p = $("says"); p.classList.remove("big"); p.textContent = !playing || hinted > 3 ? "" : ["Drag a row to move its hits", "Now flick one right off the side", "Press and stay to bend the sound", "Hold Wreck and slide up into the cube"][hinted]; }
 NAMES.forEach((_, i) => {
   const k = i ? i - 1 : KICK, b = document.createElement("button"), dot = document.createElement("i");
   dot.style.setProperty("--c", COLOR[k]); if (i) dot.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MARK[k]}"/></svg>`; b.append(dot, NAMES[k]); $("sounds").append(b);
@@ -156,6 +161,7 @@ const cv = /** @type {HTMLCanvasElement} */ ($("c")), g = /** @type {CanvasRende
 /** @typedef {{ id: number, x0: number, y0: number, x: number, y: number, at: number, from: number, trail: number[][] }} Spin */
 let /** @type {Spin | null} */ spin = null, /** @type {[number[][], number][]} */ seen = [];   // seen: the tiles of the small cube that face us, as drawn
 let /** @type {Finger | null} */ finger = null, W = 0, H = 0, px = 1, T = 80, bx = 0, by = 0, cubeX = 0, cubeY = 0, cubeR = 40;
+let wasOff = false, bent = 0;                                                     // whose sound a thumb that stays is bending: the tile's under it
 let pt = 1, PEEK = 20, SLOP = 12, NEAR = 24, FAST = .42;          // how big a point is (`fit`), and what is measured in them
 const STAY = 340;                                                 // ms; iOS can lift a resting finger and put it down again 17 ms later: that is the same finger
 /** how long a lift waits to be believed (as tenement/fingers.js has it): short after a quick tap, so two taps stay two @param {{ at: number, up: number }} f */
@@ -220,10 +226,10 @@ function drag(/** @type {Finger} */ f) {
 }
 function bend(/** @type {Finger} */ f) {
   const snap = (/** @type {number} */ v) => Math.abs(v - .5) < .05 ? .5 : Math.max(0, Math.min(1, v)), x = snap(f.dx + (f.x - f.lx) / (2.6 * T)), y = snap(f.dy - (f.y - f.ly) / (2.6 * T));
-  call("th_lean", face, x, y); later();
+  call("th_lean", bent, x, y); later();
   const pick = (/** @type {number} */ v, /** @type {string} */ low, /** @type {string} */ high) => v < .5 ? low : high, much = Math.abs(x - .5) > .27 ? "much " : "";
   const how = [x !== .5 && much + pick(x, "darker", "brighter"), y !== .5 && pick(y, "short and close", "long and far off")].filter(Boolean).join(", ");
-  say(`${NAMES[face]} ${how || "as it came"}`, true);
+  say(`${NAMES[bent]} ${how || "as it came"}`, true);
 }
 const speed = (/** @type {Finger} */ f, /** @type {number} */ t) => { const a = f.trail[0], b = f.trail[f.trail.length - 1], dt = b[0] - a[0]; return dt < 4 || t - b[0] > 60 ? 0 : (f.across ? b[1] - a[1] : b[2] - a[2]) / dt; };
 function lift(/** @type {PointerEvent} */ e) {
@@ -237,17 +243,21 @@ function lift(/** @type {PointerEvent} */ e) {
 }
 function settle(/** @type {Finger} */ f) {                                  // it is really gone
   finger = null;
-  if (f.mode === "wait" && f.up - f.at < STAY) { const c = face * 16 + f.cell; call("th_tap", c); if (st && !st[S.CELL + c]) flare[c] = .5; buzz(8); later(); why(); }
-  if (f.mode === "turn") { call("th_hand", -1); why(); }
+  if (f.mode === "wait" && f.up - f.at < STAY) { const c = face * 16 + f.cell; call("th_tap", c); if (st && !st[S.CELL + c]) flare[c] = .5; buzz(8); later(); why(s_(c)); }
+  if (f.mode === "turn") { call("th_hand", -1); if (st?.[S.BY_SIDE]) why(face); }
+  if (f.mode === "lean") { call("th_lift"); later(); if (wasOff) say(`${NAMES[bent]} is off again. Tap it below`); }
 }
-const why = () => { if (st && st[S.MUTE] >> face & 1) say(`${NAMES[face]} is off. Tap it below`); };   // a silent control says why
+const s_ = (/** @type {number} */ c) => st ? st[S.LIVES + c] : c >> 4, why = (/** @type {number} */ k) => { if (st && st[S.MUTE] >> k & 1) say(`${NAMES[k]} is off. Tap it below`); };   // a silent control says why
 function fling(/** @type {Finger} */ f, /** @type {number} */ dir) {        // on to the corner: a side is four tiles
-  const l = line[face][f.line], [r, , way] = l, n = f.sent * dir, total = n < 6 ? 4 : 4 * Math.ceil((n - 1) / 4), to = cellAt(l, dir * total) >> 4, hits = f.lit, now = performance.now();
+  const l = line[face][f.line], [r, , way] = l, n = f.sent * dir, more = st?.[S.BY_SIDE] ? 0 : 1, total = more + (n < 6 ? 4 : 4 * Math.ceil((n - 1) / 4)), to = cellAt(l, dir * (total - more)) >> 4, hits = f.lit, now = performance.now();
   call("th_flick", r, way * dir * (total - n)); buzz(14); later();
   for (let s = along(f) * dir, i = 0; s < 4.5 && i < 40; s += .13, i++) { const a = (f.across ? f.x : f.y) + dir * i * .13 * T; dots.push(f.across ? { x: a, y: by + (f.line + .5) * T, t: now + i * 9 } : { x: bx + (f.line - 3.5) * T, y: a, t: now + i * 9 }); }
   if (hinted < 2) hinted = 2;
-  if (st && st[S.MUTE] >> to & 1) say(`To ${NAMES[to]}, which is off`);
-  else say(hits ? `${hits} ${hits > 1 ? "hits" : "hit"} to ${NAMES[to]}` : `Nothing was lit there`);
+  landed(hits, to);
+}
+function landed(/** @type {number} */ hits, /** @type {number} */ to) {
+  const n = `${hits} ${hits > 1 ? "hits" : "hit"}`;
+  if (!hits) say("Nothing was lit there"); else if (st && !st[S.BY_SIDE]) say(`${n} to the ${NAMES[to]} side, a step on`); else if (st && st[S.MUTE] >> to & 1) say(`To ${NAMES[to]}, which is off`); else say(`${n} to ${NAMES[to]}`);
 }
 addEventListener("pointerup", lift); addEventListener("pointercancel", lift);
 cv.oncontextmenu = (/** @type {Event} */ e) => e.preventDefault();
@@ -256,11 +266,18 @@ addEventListener("blur", letGo);
 function staying(/** @type {number} */ t) {                                // a thumb that rests has the sound under it
   const f = finger;
   if (!f || !st || f.mode !== "wait" || f.up || t - f.at < STAY) return;
-  f.mode = "lean"; f.lx = f.x; f.ly = f.y; f.dx = st[S.DIAL + 2 * face]; f.dy = st[S.DIAL + 2 * face + 1]; hinted = Math.max(hinted, 3); buzz(20); bend(f);
+  f.mode = "lean"; f.lx = f.x; f.ly = f.y; bent = s_(face * 16 + f.cell); wasOff = !!(st[S.MUTE] >> bent & 1); f.dx = st[S.DIAL + 2 * bent]; f.dy = st[S.DIAL + 2 * bent + 1]; hinted = Math.max(hinted, 3); buzz(20); bend(f);
 }
 $("next").onclick = () => { call("th_next", 1); later(); };
 $("wreck").onclick = (/** @type {MouseEvent} */ e) => { if (!e.detail) call("th_mix"); };   // (from a keyboard: a thumb's is below)
-$("keep").onclick = () => { if (!grip && performance.now() - freed > 300) keep(); };
+/** A button a second thumb can use: a phone makes no click of it while another finger is down, or right after one is lifted.
+ * @param {HTMLElement} b  @param {() => void} go */
+const press = (b, go) => {
+  b.addEventListener("pointerup", (e) => { const q = b.getBoundingClientRect(); if (e.clientX >= q.left && e.clientX <= q.right && e.clientY >= q.top && e.clientY <= q.bottom) go(); });
+  b.addEventListener("click", (e) => { if (!e.detail) go(); });              // from a keyboard
+};
+press($("keep"), () => { call("th_keep"); buzz(20); later(); });
+press($("undo"), () => { call("th_undo"); buzz(20); later(); });
 $("hand").onclick = () => { hand(!left); say(left ? "For a left thumb" : "For a right thumb"); };
 function hand(/** @type {boolean} */ to) {                                  // the buttons a thumb wants most are on its own side
   left = to; document.body.classList.toggle("left", to); $("hand").ariaLabel = to ? "Left thumb. Change to right" : "Right thumb. Change to left";
@@ -274,16 +291,17 @@ $("new").onclick = () => {                                                  // e
   call("th_new"); flare.fill(.5); buzz(14); later(); say(lit ? "Light a tile. New again brings the old one back" : "Here it is again");
 };
 $("drift").onclick = () => { const to = st?.[S.DRIFT] ? 0 : 1; call("th_drift", to); say(to ? "What you flick keeps turning" : "It holds still"); later(); };
+$("by-symbol").onclick = () => { call("th_by_side", 0); say("A Low tile stays Low, wherever it lands"); later(); };
+$("by-side").onclick = () => { call("th_by_side", 1); say("A tile plays the side it lands on"); later(); };
 $("stop").onclick = () => { if (playing) { halt("Go on"); ac?.suspend().catch(() => {}); } else start(); };
 
 /* ---- wrecking it. Held, the button goes with the thumb up into the cube: what it crosses it pulls along, and the row it is on is the beat that
    repeats. Lift, and it is home on the next beat; come back down and lift on the button, and it is kept. A tap: a bar of it by itself */
 const inside = (/** @type {number} */ x, /** @type {number} */ y) => x > bx - PEEK - 8 && x < bx + 4 * T + PEEK + 8 && y < by + 4 * T + PEEK, four = (/** @type {number} */ v) => Math.max(0, Math.min(3, Math.floor(v)));
-const keep = () => { call("th_keep"); flare.fill(.8); buzz(20); say("Kept. Solve takes it back"); later(); };
 $("wreck").onpointerdown = (/** @type {PointerEvent} */ e) => {
   if (!playing || !st || finger || grip || e.button) return;
   const [x, y] = where(e);
-  grip = { id: e.pointerId, x, y, at: performance.now(), up: 0, col: 0, row: -1, went: false, over: false };
+  grip = { id: e.pointerId, x, y, at: performance.now(), up: 0, col: 0, row: -1, went: false };
   call("th_held"); buzz(8); paint();
 };
 addEventListener("pointerdown", (e) => {                                    // the phone lost it and gives it back: the same thumb
@@ -294,8 +312,6 @@ addEventListener("pointerdown", (e) => {                                    // t
 addEventListener("pointermove", (e) => { if (grip && grip.id === e.pointerId && !grip.up) pull(grip, e); });
 function pull(/** @type {Grip} */ o, /** @type {PointerEvent} */ e) {
   [o.x, o.y] = where(e);
-  const b = $("keep").getBoundingClientRect();
-  o.over = o.went && e.clientX > b.left && e.clientX < b.right && e.clientY > b.top - 6;
   const col = four((o.x - bx) / T), row = inside(o.x, o.y) ? four((o.y - by) / T) : -1;
   if (row >= 0 && o.row >= 0) {
     const a = line[face][row], d = line[face][4 + col];
@@ -305,7 +321,7 @@ function pull(/** @type {Grip} */ o, /** @type {PointerEvent} */ e) {
   if (row >= 0) dots.push({ x: o.x, y: o.y, t: performance.now() });
   if (row !== o.row) call("th_beat", row);
   if (row !== o.row || col !== o.col) buzz(4);
-  if (row >= 0 && !o.went) { o.went = true; hinted = 4; say("Lift, and it snaps home"); }
+  if (row >= 0 && !o.went) { o.went = true; hinted = 4; say(""); }
   o.row = row; o.col = col;
 }
 function freeing(/** @type {PointerEvent} */ e) {
@@ -315,8 +331,8 @@ function freeing(/** @type {PointerEvent} */ e) {
   setTimeout(() => { if (grip === o && o.up && performance.now() - o.up >= again(o) - 4) free(o); }, again(o));
 }
 function free(/** @type {Grip} */ o) {
-  grip = null; freed = performance.now();
-  if (o.over) keep(); else if (!o.went && o.up - o.at < STAY) { call("th_mix"); say("Hold it, and your thumb does the wrecking"); } else call("th_let_go");
+  grip = null;
+  if (!o.went && o.up - o.at < STAY) { call("th_mix"); say("Hold it, and your thumb does the wrecking"); } else call("th_let_go");
 }
 addEventListener("pointerup", freeing); addEventListener("pointercancel", freeing);
 
@@ -356,7 +372,7 @@ const warp = (/** @type {number} */ s) => Math.max(0, Math.min(4, s)) * T + (Mat
 function tile(/** @type {number} */ cell, /** @type {number} */ u, /** @type {number} */ v, /** @type {number} */ hot, /** @type {boolean} */ head) {
   const s = /** @type {Float32Array} */ (st), x0 = warp(u), x1 = warp(u + 1), y0 = warp(v), y1 = warp(v + 1), w = x1 - x0, h = y1 - y0;
   if (w < 1 || h < 1) return;
-  const hit = s[S.CELL + cell], out = s[S.MUTE] >> (cell >> 4) & 1, p = pads[s[S.LIVES + cell]], a = Math.min(w, h) < T * .9 ? .5 : 1, grow = still.matches ? 0 : .05 * hot;
+  const hit = s[S.CELL + cell], out = off_(s, cell), p = pads[s[S.LIVES + cell]], a = Math.min(w, h) < T * .9 ? .5 : 1, grow = still.matches ? 0 : .05 * hot;
   const put = (/** @type {HTMLCanvasElement} */ c) => g.drawImage(c, x0 - w * (.25 + grow), y0 - h * (.25 + grow), w * (1.5 + 2 * grow), h * (1.5 + 2 * grow));
   g.globalAlpha = a; put(p[0]);
   if (hit) { g.globalAlpha = a * (out ? .25 : .5 + .22 * hit); put(p[hit > 1 ? 2 : 1]); if (hot > .01) { g.globalAlpha = a * hot; put(p[3]); } }
@@ -369,9 +385,9 @@ function side(/** @type {number} */ f) {                                   // a 
   for (let c = 0; c < 16; c++) if (!busy(c >> 2) && !busy(4 + (c & 3))) put(c >> 2, c & 3, c & 3, c === s[S.STEP]);
   for (let i = 0; i < 8; i++) if (busy(i)) for (let j = Math.ceil(-2 - moved[i]); j + moved[i] < 5; j++) put(i, j, j + moved[i]);
   [[0, -1], [0, 4], [4, -1], [4, 4]].forEach(([i, j]) => {                  // round each corner another side is playing: its lamp, whenever it hits
-    const k = cellAt(L[i], j) >> 4, lit = Math.max(...flare.subarray(k * 16, k * 16 + 16)), at = j < 0 ? -PEEK - 3 * pt : 4 * T;
+    const k = cellAt(L[i], j) >> 4, hot = flare.subarray(k * 16, k * 16 + 16), lit = Math.max(...hot), c = k * 16 + hot.indexOf(lit), at = j < 0 ? -PEEK - 3 * pt : 4 * T;
     if (lit < .02) return;
-    g.globalAlpha = .7 * Math.min(1, lit); g.fillStyle = COLOR[k]; g.beginPath();
+    g.globalAlpha = .7 * Math.min(1, lit); g.fillStyle = COLOR[s[S.LIVES + c]]; g.beginPath();
     if (i) g.roundRect(0, at, 4 * T, PEEK + 3 * pt, 6 * pt); else g.roundRect(at, 0, PEEK + 3 * pt, 4 * T, 6 * pt);
     g.fill();
   });
@@ -384,9 +400,9 @@ function board(/** @type {number} */ dt) {
   g.restore();
 }
 function leaning() {                                                        // the same sixteen tiles are a pad now: where the light is, is the sound
-  const s = /** @type {Float32Array} */ (st), x = s[S.DIAL + 2 * face] * 4, y = (1 - s[S.DIAL + 2 * face + 1]) * 4, n = 20, d = 4 * T / n;
-  g.fillStyle = COLOR[face];
-  for (let i = 0; i < n * n; i++) { const u = i % n + .5, v = Math.floor(i / n) + .5, r = Math.hypot(u * 4 / n - x, v * 4 / n - y); g.globalAlpha = Math.max(.13, 1 - r * .8) * (Math.abs(u - n / 2) < 1 || Math.abs(v - n / 2) < 1 ? 1 : .75); g.beginPath(); g.arc(u * d, v * d, d * (.2 + .2 * Math.max(0, 1 - r * .7) * (1 + s[S.LIT + face])), 0, 7); g.fill(); }
+  const s = /** @type {Float32Array} */ (st), x = s[S.DIAL + 2 * bent] * 4, y = (1 - s[S.DIAL + 2 * bent + 1]) * 4, n = 20, d = 4 * T / n;
+  g.fillStyle = COLOR[bent];
+  for (let i = 0; i < n * n; i++) { const u = i % n + .5, v = Math.floor(i / n) + .5, r = Math.hypot(u * 4 / n - x, v * 4 / n - y); g.globalAlpha = Math.max(.13, 1 - r * .8) * (Math.abs(u - n / 2) < 1 || Math.abs(v - n / 2) < 1 ? 1 : .75); g.beginPath(); g.arc(u * d, v * d, d * (.2 + .2 * Math.max(0, 1 - r * .7) * (1 + s[S.LIT + bent])), 0, 7); g.fill(); }
   g.globalAlpha = 1;
 }
 /** @type {V3[][]} */ const LOOK = [[[0, 0, 0]], [[-1, 0, 0]], [[2, 0, 0]], [[1, 0, 0]], [[0, 1, 0]], [[0, -1, 0]]];
@@ -433,7 +449,7 @@ function small(/** @type {number} */ dt) {                                  // t
   const /** @type {[number[][], number, string][]} */ through = [];
   for (let c = 0; c < 96; c++) {
     const [a, b] = on[c], v = Math.abs(off[a >> 4]) >= Math.abs(off[b >> 4]) ? a : b, r = v >> 4, p = (v & 15) + off[r] + twist(r), q = [spot(r, p + .07, .14), spot(r, p + .93, .14), spot(r, p + .93, 1.86), spot(r, p + .07, 1.86)];
-    const hit = s[S.CELL + c], out = s[S.MUTE] >> (c >> 4) & 1;
+    const hit = s[S.CELL + c], out = off_(s, c);
     if (!faces(r, p + .5)) { if (hit && !out && flare[c] > .03) through.push([q, flare[c], COLOR[s[S.LIVES + c]]]); continue; }
     g.globalAlpha = (finger?.mode === "lean" ? .3 : 1) * (hit && !out ? Math.min(1, .7 + flare[c]) : .24); g.fillStyle = flare[c] > .35 && hit ? "#fff4dc" : COLOR[s[S.LIVES + c]];
     path(q); g.fill(); seen.push([q, c]);
