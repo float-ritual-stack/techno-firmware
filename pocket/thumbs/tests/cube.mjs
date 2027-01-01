@@ -73,6 +73,7 @@ function rules() {
   must(sum(t.cells()) === sum(at), "900 turns: as many hits as before"); must(!same(t.lives(), homes), "and a mess");
   t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at) && same(t.lives(), homes) && t.st()[5] === 0, "SOLVE takes even that home, within two bars");
   wrecks(t, at);
+  two(t, at);
   t.ex.th_drift(1); t.ex.th_flick(5, 1); const a = t.st()[TURN + 5]; t.run(t.bar(4)); must(t.st()[TURN + 5] - a >= 3, "with DRIFT a flicked ring goes on, a tile a bar");
   keeps(t, at);
 }
@@ -89,6 +90,12 @@ function wrecks(t, at) {
   mess(); t.ex.th_let_go(); t.ex.th_turn(0, 1); must(!ask(), "another move keeps it too"); t.ex.th_turn(0, -1); must(same(t.cells(), m), "with the wreck in it"); mess(); const m2 = t.cells(); t.ex.th_let_go(); t.ex.th_undo(); t.run(beat * 1.1); must(same(t.cells(), m) && !same(m, m2), "a second wreck, undone, is the first one"); t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at), "and SOLVE is home");
   mess(); t.ex.th_let_go(); t.ex.th_undo(); t.ex.th_turn(0, 1); t.ex.th_turn(0, -1); must(same(t.cells(), at) && !t.st()[5], "a hand faster than the beat: undone first");
   t.ex.th_mix(); t.run(beat * 2.2); must(!same(t.cells(), at), "tapped, it does it by itself"); t.run(t.bar(2)); must(!same(t.cells(), at) && t.st()[5] === 0 && ask(), "for a bar or so, and stays"); t.ex.th_undo(); t.run(beat * 1.1); must(same(t.cells(), at) && turns() === was, "until Undo");
+}
+function two(t, at) {                                                       // the other thumb, meanwhile
+  const same = (a, b) => a.join() === b.join(), turns = () => t.st().slice(TURN, TURN + 12).map((v) => v & 15).join(), beat = t.bar(.25), was = turns(), ask = () => t.st()[244] === 1;
+  t.ex.th_held(); t.ex.th_beat(2); t.ex.th_pull(3, 1); t.ex.th_pull(6, -1); const d = t.cells(); t.ex.th_tap(20); t.ex.th_turn(1, 1); must(t.st()[5] === 3 && !same(t.cells(), d), "the other thumb taps and turns while it is wrecked"); const both = t.cells(); t.ex.th_let_go(); must(same(t.cells(), both) && ask(), "that stays too");
+  t.ex.th_undo(); t.run(beat * 1.1); must(same(t.cells(), at) && turns() === was, "and one Undo takes it all back");
+  t.ex.th_lean(1, .2, .5); t.ex.th_lean(3, .8, .5); t.ex.th_mute(1, 1); t.ex.th_mute(3, 1); must(!(t.st()[3] & 10), "two sounds bent at once: both are heard, off or not"); t.ex.th_lift(1); must((t.st()[3] & 10) === 2, "and each goes with its own thumb"); t.ex.th_lift(3); for (const f of [1, 3]) { t.ex.th_mute(f, 0); t.ex.th_lean(f, .5, .5); t.ex.th_lift(f); }
 }
 function keeps(t, at) {
   const same = (a, b) => a.join() === b.join();
