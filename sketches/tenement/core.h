@@ -519,7 +519,7 @@ int hd_layer_of(const sk_core *c, int lane, int f);   /* the open loop's layer f
 int hd_looped(const sk_core *c, int lane, int f);   /* a loop that is to be heard moves it */
 
 /* what a hand asks. All of it is done in the audio interrupt, between two blocks */
-enum {
+typedef enum {
     O_EVENT,                             /* a: EV_NEXT .. EV_PER */
     O_DIAL,                              /* value a (P_) to b */
     O_TAKE,                              /* scene * 4 + take, on the next beat; b 1: as it came, not as it was kept */
@@ -548,10 +548,11 @@ enum {
     O_ROW,                               /* a: of ROW_: b places long, 0 as the pattern; or b -1: nothing is drawn there; -2: what the preset has there */
 #endif
     O_N
-};
+} sk_cmd;
 #define TN_TRIM_LO -12
 #define TN_TRIM_HI 3
-void tn_do(sk_core *c, int what, int a, int b);
+void tn_do(sk_core *c, sk_cmd what, int a, int b);
+#define SK_DO tn_do
 void tn_try(sk_core *c, int p);
 /* what moves by itself now: the state's own, and the loops */
 int tn_moves(const sk_core *c);

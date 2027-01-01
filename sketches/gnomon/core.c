@@ -286,17 +286,7 @@ static const float DRIVE[GN_SLOTS] = {
  * multiplies up (the kick fell to 2 Hz in 100 ms instead of resting at 45) */
 static float step2(float x) { return 1.0f + x * (0.6931472f + x * 0.2402265f); }
 
-static float log_2(float x)            /* for x over 0: coefficients only */
-{
-    float n = 0.0f, z, z2;
-    while (x > 1.4142f) { x *= 0.5f; n += 1.0f; }
-    while (x < 0.7071f) { x *= 2.0f; n -= 1.0f; }
-    z = (x - 1.0f) / (x + 1.0f);
-    z2 = z * z;
-    return n + 2.8853901f * z * (1.0f + z2 * (0.3333333f + z2 * (0.2f + z2 * 0.1428571f)));
-}
 
-static float mix(float a, float b, float t) { return a + (b - a) * t; }
 
 /* the room: noise that darkens, always the same, whatever the seed. This noise was picked out of 2000 for having no hole
  * where the kick lives (43 to 60 Hz) and no peak over it (70 to 130 Hz), at the full 1.1 s */
@@ -305,7 +295,7 @@ static void room_noise(float *raw)
     uint32_t i, z = 1966u;
     float y = 0.0f;
     for (i = 0; i < GN_TAPS; i++) {
-        float k = 1.0f - mix(0.2f, 0.03f, (float)i / (float)GN_TAPS);
+        float k = 1.0f - p_mix(0.2f, 0.03f, (float)i / (float)GN_TAPS);
         k *= k; k *= k; k *= k; k *= k; k *= k;   /* 32 samples' worth of its one-pole */
         y += (p_noise(&z) - y) * (1.0f - k);
         raw[i] = y;
@@ -398,7 +388,7 @@ static void put(sk_core *c, int p, float v)
         break;
     case GN_RUMBLE:                      /* never none: a floor that is only felt, to one that swallows the bar */
     case R_LEVEL:
-        c->send_t = 0.9f * 3.2f * mix(0.3f, 1.45f, 0.01f * x[GN_RUMBLE]);
+        c->send_t = 0.9f * 3.2f * p_mix(0.3f, 1.45f, 0.01f * x[GN_RUMBLE]);
         c->rum_t = 0.28f * p_exp2(2.4f * (0.01f * x[GN_RUMBLE] - 0.5f)) * 0.01f * x[R_LEVEL];
         break;
     case GN_MURK:                        /* buried and shut, to near and half open */
@@ -505,7 +495,7 @@ void sk_set(sk_core *c, int k, float v)
 {
     v = p_clamp(v, 0.0f, 1.0f);
     if (k >= 0 && k < SK_NK)
-        put(c, k, c->base[k] = mix((float)SK_PAR[k].lo, (float)SK_PAR[k].hi, v));
+        put(c, k, c->base[k] = p_mix((float)SK_PAR[k].lo, (float)SK_PAR[k].hi, v));
 }
 
 static uint32_t samples(float ms) { return (uint32_t)(0.001f * P_SR * ms + 0.5f); }
@@ -522,8 +512,8 @@ static void kick(sk_core *c, float vel)
     c->k_hold = samples(x[K_HOLD]);
     c->k_late = samples(0.1f * x[K_CLATE]) + 1u;
     c->k_f = top;
-    c->k_m1 = step2(log_2(knee / top) / (float)c->k_drop);
-    c->k_m2 = step2(log_2(end / knee) / (0.165f * P_SR));
+    c->k_m1 = step2(p_log2(knee / top) / (float)c->k_drop);
+    c->k_m2 = step2(p_log2(end / knee) / (0.165f * P_SR));
     c->k_amp = 0.95f * vel;
     c->k_at = 1.0f / (0.0001f * P_SR * x[K_ATTACK] + 1.0f);
     c->k_e = 1.0f;
@@ -597,7 +587,7 @@ static void tick(sk_core *c)
     const float *h;
     p_lfo_tick(&c->sway);
     sway = 0.5f + 0.5f * p_lfo_sin(&c->sway);
-    c->open = mix(sway, 0.01f * c->val[L_DEPTH] * c->link_env, c->link);
+    c->open = p_mix(sway, 0.01f * c->val[L_DEPTH] * c->link_env, c->link);
     open2 = c->open * c->open;
     for (i = 0; i < GN_VOICES; i++) {
         gn_voice *v = &c->v[i];
@@ -796,7 +786,7 @@ void gn_columns(const sk_core *c, int voice, uint16_t *at)
     }
 }
 
-int gn_pitch(float hz) { return (int)(255.0f * p_clamp(log_2(hz * (1.0f / 30.0f)) * (1.0f / 8.23f), 0.004f, 1.0f) + 0.5f); }
+int gn_pitch(float hz) { return (int)(255.0f * p_clamp(p_log2(hz * (1.0f / 30.0f)) * (1.0f / 8.23f), 0.004f, 1.0f) + 0.5f); }
 
 void gn_ahead_start(gn_ahead *a, const sk_core *c, int voice)
 {

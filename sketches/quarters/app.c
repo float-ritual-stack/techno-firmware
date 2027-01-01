@@ -10,14 +10,11 @@
  *   HOME panes  LFO the loop  EDIT what the pane moves  SEL levels  FX room  GLO time, groove  PLAY stop, start  SEQ the keys
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants and orders, app_render takes them at its block's start. It reads
  * the tape only on the side that plays; the interrupt writes the other. The words and the dials' drawing are sketches/scab/app.c's. */
-#include "ui.h"
+#define ORDERS 128u
+#include "ui_order.h"
 
 #define SET_MAGIC 0x32525451u            /* "QTR2" */
 
-#define ORDERS 128u
-static volatile struct { uint8_t what; int8_t a; int16_t b; } order[ORDERS];
-static volatile uint32_t order_in, order_out;
-enum { Q_DIAL = Q_CMDS };                /* value a to b, not a turn */
 
 #define KEPT 256                         /* points of a take in the store: a longer one is thinned out */
 static struct {
@@ -89,18 +86,6 @@ static struct {
 #include "ui_note.h"
 
 /* ------------------------------------------------------------------- audio --- */
-static void ask(int what, int a, int b)  /* from the main loop */
-{
-    uint32_t i = order_in;
-    if (i - order_out >= ORDERS)
-        return;
-    order[i % ORDERS].what = (uint8_t)what;
-    order[i % ORDERS].a = (int8_t)a;
-    order[i % ORDERS].b = (int16_t)b;
-    order_in = i + 1u;
-}
-
-static int within(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 void app_init(void)
 {
@@ -172,15 +157,7 @@ static void keep_all(void)
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    uint32_t i;
-    while (order_out != order_in) {
-        i = order_out % ORDERS;
-        if (order[i].what == Q_DIAL)
-            sk_deep(&core, order[i].a, order[i].b);
-        else
-            qt_do(&core, order[i].what, order[i].a, order[i].b);
-        order_out++;
-    }
+    orders_done();
     sound_out(lr, n, master_q12);
 }
 
@@ -266,14 +243,7 @@ static char *put_lasts(char *b, int pane)
 }
 
 /* ------------------------------------------------------------------- hands --- */
-static int pages(int s, int *first)      /* how many a button has */
-{
-    int i, n = 0;
-    for (i = 0; i < NPAGE; i++)
-        if (PAGE[i].sect == s && !n++)
-            *first = i;
-    return n;
-}
+#include "ui_pages.h"
 
 static void go(int page)
 {
@@ -628,23 +598,7 @@ static uint16_t hue(int pane, int pct)   /* a pane's colour, so much of it over 
     return RGB(18 + (h[0] - 18) * pct / 100, 15 + (h[1] - 15) * pct / 100, 20 + (h[2] - 20) * pct / 100);
 }
 
-static void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t w, uint16_t c)
-{
-    int32_t dx = x1 - x0, dy = y1 - y0, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, n = ax > ay ? ax : ay, i;
-    if (!n)
-        cv_rect(x0, y0, w, w, c);
-    for (i = 0; i < n; i++)
-        cv_rect(x0 + (dx * i * 2 + (dx < 0 ? -n : n)) / (2 * n), y0 + (dy * i * 2 + (dy < 0 ? -n : n)) / (2 * n), w, w, c);
-}
 
-static void ball(int32_t cx, int32_t cy, int32_t r, uint16_t c)
-{
-    int32_t y;
-    for (y = -r; y <= r; y++) {
-        int32_t w = (int32_t)p_sqrt((float)(r * r + r - y * y));
-        cv_rect(cx - w, cy + y, 2 * w + 1, 1, c);
-    }
-}
 
 #define TRAIL 96
 static int rests(int i)                  /* its sound sits out for now (parts/k_rest.h): a hand on the pane brings it back */
@@ -686,7 +640,7 @@ static void draw_pane(int i, int32_t x, int32_t y, int32_t w, int32_t h)
             cx = ix + iw * p->x / QT_FULL;
             cy = iy + ih - ih * p->y / QT_FULL;
             if (k)
-                line(px, py, cx, cy, 2, hue(i, 70));
+                stroke(px, py, cx, cy, 2, hue(i, 70));
             px = cx;
             py = cy;
         }
@@ -699,7 +653,7 @@ static void draw_pane(int i, int32_t x, int32_t y, int32_t w, int32_t h)
             cy = iy + ih - (int32_t)((float)ih * ay);
             tail = q->way == QT_BACK || q->back ? k - here : here - k;   /* where it has just been is brighter */
             if (k)
-                line(px, py, cx, cy, tail >= 0 && tail < 12 ? 2 : 1, hue(i, (q->held ? 35 : tail >= 0 && tail < 12 ? 95 - 4 * tail : 40) * dim / 100));
+                stroke(px, py, cx, cy, tail >= 0 && tail < 12 ? 2 : 1, hue(i, (q->held ? 35 : tail >= 0 && tail < 12 ? 95 - 4 * tail : 40) * dim / 100));
             px = cx;
             py = cy;
         }

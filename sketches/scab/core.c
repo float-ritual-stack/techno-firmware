@@ -519,7 +519,7 @@ void sc_restore(sk_core *c, int m, const sc_bar *b)
     c->knocks = 0;
 }
 
-void sc_do(sk_core *c, int what, int a, int b)
+void sc_do(sk_core *c, sk_cmd what, int a, int b)
 {
     int l, s, i, n;
     switch (what) {
@@ -610,7 +610,7 @@ void sc_do(sk_core *c, int what, int a, int b)
             c->step = 0, c->due = 0.0f;
         c->stopped = (uint8_t)a;
         break;
-    default: break;
+    case SC_CMDS: break;
     }
 }
 

@@ -12,15 +12,12 @@
  *   OCT-          a hand on the rim, while held.  OCT+ a shove.  PLAY: it stops for real.  ARP: all as it came.  SAVE: it starts like this
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants and orders, app_render takes them at its block's start.
  * The words and the dials' drawing are sketches/thump/app.c's, by way of sketches/scab/app.c. */
-#include "ui.h"
+#include "ui_order.h"
 
 #define SET_MAGIC 0x314E5352u            /* "RSN1" */
 
 static volatile int16_t want[SK_DEEP];
 static int16_t applied[SK_DEEP];
-#define ORDERS 64u
-static volatile struct { uint8_t what; int8_t a, b; } order[ORDERS];
-static volatile uint32_t order_in, order_out;
 
 static struct { uint32_t magic; int16_t v[SK_DEEP]; uint8_t rim[16]; uint8_t mute, skin; } set;
 
@@ -77,17 +74,6 @@ static struct {
 #include "ui_note.h"
 
 /* ------------------------------------------------------------------- audio --- */
-static void ask(int what, int a, int b)  /* from the main loop */
-{
-    uint32_t i = order_in;
-    if (i - order_out >= ORDERS)
-        return;
-    order[i % ORDERS].what = (uint8_t)what;
-    order[i % ORDERS].a = (int8_t)a;
-    order[i % ORDERS].b = (int8_t)b;
-    order_in = i + 1u;
-}
-
 void app_init(void)
 {
     int i, ok = plat_store_size(OBJ_SETTINGS) == (int)sizeof set && plat_store_load(OBJ_SETTINGS, &set, sizeof set) == (int)sizeof set && set.magic == SET_MAGIC;
@@ -116,18 +102,13 @@ void app_init(void)
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    uint32_t i;
     int p;
     for (p = 0; p < SK_DEEP; p++)
         if (want[p] != applied[p]) {
             applied[p] = want[p];
             sk_deep(&core, p, applied[p]);
         }
-    while (order_out != order_in) {
-        i = order_out % ORDERS;
-        ro_do(&core, order[i].what, order[i].a, order[i].b);
-        order_out++;
-    }
+    orders_done();
     sound_out(lr, n, master_q12);
 }
 
@@ -164,14 +145,7 @@ static char *put_value(char *b, int id, int v)
 }
 
 /* ------------------------------------------------------------------- hands --- */
-static int pages(int s, int *first)      /* how many a button has */
-{
-    int i, n = 0;
-    for (i = 0; i < NPAGE; i++)
-        if (PAGE[i].sect == s && !n++)
-            *first = i;
-    return n;
-}
+#include "ui_pages.h"
 
 static void touched(void)                /* a hand on a dial or a button: the dials are there */
 {

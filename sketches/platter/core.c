@@ -108,8 +108,6 @@ int pl_sound(int k, int p)
 #define L_SCALE (P_SR / PL_HZ)           /* the parts count in 44.1 kHz samples; the lathe's are longer */
 static uint32_t l_hz(float hz) { return p_hz(hz * L_SCALE); }
 static float l_fall(float s) { return p_fall(s / L_SCALE); }
-static float semis(float st) { return p_exp2(st * (1.0f / 12.0f)); }
-static float size_of(float x) { return x < 0.0f ? -x : x; }
 static float hash(uint32_t a, uint32_t b, uint32_t c)   /* 0..1, always the same for the same three */
 {
     uint32_t z = (a + 1u) * 2654435761u ^ (b + 1u) * 0x9E3779B1u ^ (c + 1u) * 0x85EBCA77u;
@@ -198,7 +196,7 @@ static void strike(sk_core *c, int voice, int32_t bar, int s)
         static const int8_t NOTE[8] = { 0, 3, -2, 5, 0, -5, 7, 1 };
         int st = hash((uint32_t)(bar >> 2) * 16u + (uint32_t)s, 31u, side) < 0.01f * c->val[M_MOVES] ?
                  NOTE[(int)(8.0f * hash((uint32_t)(bar >> 2) * 16u + (uint32_t)s, 32u, side))] : 0;
-        c->m_inc = l_hz(49.0f * semis(c->val[M_TUNE] + (float)st));
+        c->m_inc = l_hz(49.0f * p_semis(c->val[M_TUNE] + (float)st));
         c->m_n = 0;
         c->m_len = (uint32_t)(20.48f * c->val[M_LENGTH]);
         c->m_v = c->due_v[voice];
@@ -214,7 +212,7 @@ static void strike(sk_core *c, int voice, int32_t bar, int s)
         p_svf_set(&c->t_k, c->val[T_TONE] * L_SCALE, 1.4f);
         break;
     case PL_PING:
-        a = 49.0f * semis(c->val[M_TUNE] + c->val[I_TUNE]);
+        a = 49.0f * p_semis(c->val[M_TUNE] + c->val[I_TUNE]);
         a = a > 7000.0f ? 7000.0f : a;
         c->i_inc = l_hz(a);
         c->i_inc2 = l_hz(a * 1.4142f > 8500.0f ? 8500.0f : a * 1.4142f);
@@ -351,7 +349,7 @@ static void l_run(sk_core *c)            /* one sample of groove */
         x = 5.0f * x - 4.0f * c->shelf;  /* the highs are cut five times as deep */
         x = p_clamp(x, -0.99f, 0.99f);
         w = p_clamp(x + 0.9f * c->err, -1.0f, 1.0f);
-        q = (int32_t)(127.0f * root(size_of(w)) + 0.5f);
+        q = (int32_t)(127.0f * root(p_abs(w)) + 0.5f);
         q = q > 127 ? 127 : q;
         q = w < 0.0f ? -q : q;
         c->err = w - c->dec[q + 128];
@@ -504,7 +502,7 @@ void pl_key(sk_core *c, int k, int down)
     c->key = k & 15;
     c->key_up = 0;
     c->key_from = c->map_step;
-    if ((c->at & (PL_STEP - 1)) >= PL_STEP / 2 && size_of(c->drag) > 0.4f)
+    if ((c->at & (PL_STEP - 1)) >= PL_STEP / 2 && p_abs(c->drag) > 0.4f)
         c->key_from++;                   /* nearly the next one: that is the one the hand meant */
     else
         remap(c, c->map_step, 1);
@@ -683,14 +681,14 @@ static void tick(sk_core *c)
     } else if (c->hand || !c->motor) {
         to = !c->hand ? 0.0f : c->hand == DRAG_BACK ? -0.1f * c->val[S_PUSH] : c->hand == DRAG_PUSH ? 1.0f + 0.04f * c->val[S_PUSH] : SPEED[c->hand];
         c->drag += (to - c->drag) * (32000.0f / P_SR) / (c->val[S_DOWN] + 1.0f);
-        if (size_of(c->drag) < 0.0004f && to == 0.0f)
+        if (p_abs(c->drag) < 0.0004f && to == 0.0f)
             c->drag = 0.0f;
         c->rate = c->inc * c->drag;
     } else {
         c->drag = 1.0f;
         c->rate = c->inc;
     }
-    c->lead = PL_LEAD + (c->drag < 1.0f ? (int32_t)(560.0f * (1.0f - size_of(c->drag > -1.0f ? c->drag : 1.0f))) : 0);
+    c->lead = PL_LEAD + (c->drag < 1.0f ? (int32_t)(560.0f * (1.0f - p_abs(c->drag > -1.0f ? c->drag : 1.0f))) : 0);
     c->e_to = c->val[E_TIME] * 0.1125f * 0.5f * P_SR / (c->base > 0.2f ? c->base : 0.2f);
     while (c->e_to * 1.34f > (float)(PL_ECHO - 8u))
         c->e_to *= 0.5f;

@@ -117,6 +117,8 @@ void app_say(const char *a, const char *b)   /* to a screen reader only */
     ann_say(t, 0, ANN_NOW);
 }
 
+static inline int len_of(const char *s) { int n = 0; while (n < 200 && s[n]) n++; return n; }
+
 /* ------------------------------------------------------------------- hands --- */
 static struct { int32_t id; uint32_t at; float speed, owed; } spin = { -1, 0, 0.0f, 0.0f };   /* the dial last turned; clicks a second; the part of a step owed */
 
@@ -144,7 +146,31 @@ static inline int32_t spun(int32_t id, int32_t e, int32_t all)
     return n;
 }
 
+static inline int within(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
+#ifdef SK_DEEP
+static inline int hold_in(int p, int v) { return within(v, SK_PAR[p].lo, SK_PAR[p].hi); }   /* value p as far as it goes */
+#endif
+
 /* ------------------------------------------------------------------ screen --- */
+/* a line w wide, and a round thing */
+static inline void stroke(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t w, uint16_t c)
+{
+    int32_t dx = x1 - x0, dy = y1 - y0, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, n = ax > ay ? ax : ay, i;
+    if (!n)
+        cv_rect(x0, y0, w, w, c);
+    for (i = 0; i < n; i++)
+        cv_rect(x0 + (dx * i * 2 + (dx < 0 ? -n : n)) / (2 * n), y0 + (dy * i * 2 + (dy < 0 ? -n : n)) / (2 * n), w, w, c);
+}
+
+static inline void ball(int32_t cx, int32_t cy, int32_t r, uint16_t c)
+{
+    int32_t y;
+    for (y = -r; y <= r; y++) {
+        int32_t w = (int32_t)p_sqrt((float)(r * r + r - y * y));
+        cv_rect(cx - w, cy + y, 2 * w + 1, 1, c);
+    }
+}
+
 /* a dot of a dial's ring: i 0..135, 2 degrees a step, 270 from the lower left; r in half pixels; w its side */
 static inline void dial_dot(int32_t cx, int32_t cy, int i, int r, int32_t w, uint16_t c)
 {

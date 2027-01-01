@@ -103,7 +103,6 @@ static struct {
     uint32_t fresh;                      /* counts the pictures put up */
 } pic;
 
-static int hold_in(int p, int v) { return v < SK_PAR[p].lo ? SK_PAR[p].lo : v > SK_PAR[p].hi ? SK_PAR[p].hi : v; }
 
 /* a key as it is out of the box: the five takes, and the two Low End Lab patches on the last two; its bunker rumble on the twelfth */
 static int factory(int k) { return k < GN_TAKES ? k : k == 11 ? GN_BUNKER : k == 12 ? GN_WALK : k == 13 ? GN_CLIMB : k == 14 ? GN_SINISTER : k == 15 ? GN_LAB : -1; }

@@ -226,7 +226,6 @@ static int ask(uint32_t what, int a, int b, int v)
 }
 
 /* ------------------------------------------------------------------- words --- */
-static int len_of(const char *s) { int n = 0; while (n < 200 && s[n]) n++; return n; }
 
 static int lane_id(int k) { return k >= 100 ? OC_ID(ui.lane, k - 100) : k; }
 static int on_lane(void) { return PAGE[ui.page].k[0] >= 100 || PAGE[ui.page].whose == P_KICK; }

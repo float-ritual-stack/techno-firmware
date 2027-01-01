@@ -78,7 +78,6 @@ static struct {
 } ui;
 #include "ui_note.h"
 
-static int hold_in(int p, int v) { return v < SK_PAR[p].lo ? SK_PAR[p].lo : v > SK_PAR[p].hi ? SK_PAR[p].hi : v; }
 
 void app_init(void)
 {
@@ -162,14 +161,7 @@ static char *put_time(char *b, int n)
 /* ------------------------------------------------------------------- hands --- */
 static int cut(void) { return core.st != SB_ON; }
 
-static int pages(int s, int *first)      /* how many a button has */
-{
-    int i, n = 0;
-    for (i = 0; i < NPAGE; i++)
-        if (PAGE[i].sect == s && !n++)
-            *first = i;
-    return n;
-}
+#include "ui_pages.h"
 
 /* ms since a time kept as plat_ms() | 1u (0 is "none"). Signed: the | 1u can put it 1 ms ahead of the clock, and unsigned
  * that reads as 49 days, so a tap on HOME counted as a hold on every even millisecond */

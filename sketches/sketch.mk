@@ -24,7 +24,7 @@ SKBUILD := $(PY) fm1-base/tools/build.py $(SKB)
 SKNAME := $(shell echo $(S) | tr A-Z a-z)
 SK_DEPS := $(wildcard $(SKD)/* $(SKD)/tests/*) $(wildcard sketches/common/*) $(wildcard parts/*.h)
 SK_INC := -Isketches/common -Iparts -I$(SKD)
-SK_CFLAGS := -O2 -std=c99 -Wall -Wextra -Wshadow $(SK_INC)
+SK_CFLAGS := -O2 -std=c99 -Wall -Wextra -Wshadow -Werror=switch $(SK_INC)   # (a switch over named kinds has a case for each)
 SK_CORE_WARN := -Wdouble-promotion -Wfloat-conversion -Werror      # the core: no double anywhere, said or implied
 
 sketch-stage:

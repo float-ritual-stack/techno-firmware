@@ -91,4 +91,19 @@ static inline float p_note_hz(int note)
 /* a state that decays never runs down into denormals */
 static inline float p_tidy(float x) { return (x < 1e-15f && x > -1e-15f) ? 0.0f : x; }
 
+/* log2 of x, over 0: for coefficients, not for every sample */
+static inline float p_log2(float x)
+{
+    float n = 0.0f, z, z2;
+    while (x > 1.4142f) { x *= 0.5f; n += 1.0f; }
+    while (x < 0.7071f) { x *= 2.0f; n -= 1.0f; }
+    z = (x - 1.0f) / (x + 1.0f);
+    z2 = z * z;
+    return n + 2.8853901f * z * (1.0f + z2 * (0.3333333f + z2 * (0.2f + z2 * 0.1428571f)));
+}
+
+static inline float p_semis(float st) { return p_exp2(st * (1.0f / 12.0f)); }   /* semitones as a ratio */
+static inline float p_mix(float a, float b, float t) { return a + (b - a) * t; }
+static inline float p_abs(float x) { return x < 0.0f ? -x : x; }
+
 #endif

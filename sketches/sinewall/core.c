@@ -159,23 +159,12 @@ int sw_sound(int k, int p)
 }
 
 /* ----------------------------------------------------------------- numbers --- */
-static float mix(float a, float b, float t) { return a + (b - a) * t; }
-static float log_2(float x)              /* x over 0 */
-{
-    float n = 0.0f, z, z2;
-    while (x > 1.4142f) { x *= 0.5f; n += 1.0f; }
-    while (x < 0.7071f) { x *= 2.0f; n -= 1.0f; }
-    z = (x - 1.0f) / (x + 1.0f);
-    z2 = z * z;
-    return n + 2.8853901f * z * (1.0f + z2 * (0.3333333f + z2 * (0.2f + z2 * 0.1428571f)));
-}
 /* the factor that goes from a to b in n samples. (p_exp2 is a little low just under 0, which would add up) */
 static float ratio(float a, float b, float n)
 {
-    float x = log_2(b / a) / n;
+    float x = p_log2(b / a) / n;
     return 1.0f + x * (0.6931472f + x * 0.2402265f);
 }
-static float semis(float st) { return p_exp2(st * (1.0f / 12.0f)); }
 static uint32_t ms(float v) { return (uint32_t)(v * (0.001f * P_SR)) + 1u; }
 static float hash(uint32_t a, uint32_t b, uint32_t c)   /* 0..1, always the same for the same three */
 {
@@ -454,7 +443,7 @@ static float guest(const sk_core *c, int voice, float at)
         n = mood_n(c, at);
         g = GUEST[voice][mood_id(c, n)];
         if (n > 0)
-            g = mix(GUEST[voice][mood_id(c, n - 1)], g, over(c, n, voice, at));
+            g = p_mix(GUEST[voice][mood_id(c, n - 1)], g, over(c, n, voice, at));
     }
     return p_clamp(1.0f - (1.0f - g) * far, 0.0f, 1.0f);
 }
@@ -645,7 +634,7 @@ static void moods(sk_core *c, float at, int now)
         v = sw_voice_of(p);
         x = bend_of(c, i, n, m1, o1);
         if (n > 0 && !(int)c->eff[M_WHICH])
-            x = mix(bend_of(c, i, n - 1, m0, o0), x, over(c, n, v, at));
+            x = p_mix(bend_of(c, i, n - 1, m0, o0), x, over(c, n, v, at));
         to = (x + brought(c, p, v)) * far;
         if (c->hand[p])
             to = 0.0f;
@@ -692,7 +681,7 @@ void sk_deep(sk_core *c, int p, int v)
 void sk_set(sk_core *c, int k, float v)
 {
     if (k >= 0 && k < SK_NK)
-        put(c, k, mix((float)SK_PAR[k].lo, (float)SK_PAR[k].hi, p_clamp(v, 0.0f, 1.0f)));
+        put(c, k, p_mix((float)SK_PAR[k].lo, (float)SK_PAR[k].hi, p_clamp(v, 0.0f, 1.0f)));
 }
 
 void sk_init(sk_core *c, uint32_t seed, float *mem)
@@ -737,7 +726,7 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
 }
 
 /* ------------------------------------------------------------------ strikes --- */
-static float root(const sk_core *c) { return 110.0f * semis(c->eff[H_TUNE] + (float)c->m_key + c->key); }
+static float root(const sk_core *c) { return 110.0f * p_semis(c->eff[H_TUNE] + (float)c->m_key + c->key); }
 
 /* where a hit sits between the speakers: pan -1..1, as much power everywhere */
 static void pan(float p, float *l, float *r)
@@ -782,7 +771,7 @@ static void strike(sk_core *c, int v, int col, float late, float in)   /* in: ho
         pan(place * 0.01f * bent(c, v, T_SPREAD, col), &c->t_l, &c->t_r);
         break;
     case SW_BUZZ:
-        a = root(c) * semis(bent(c, v, Z_TUNE, col) + ((c->bars & 7u) >= 4u ? c->eff[Z_STEP] : 0.0f));
+        a = root(c) * p_semis(bent(c, v, Z_TUNE, col) + ((c->bars & 7u) >= 4u ? c->eff[Z_STEP] : 0.0f));
         b = 0.01f * bent(c, v, Z_RING, col);
         n = 0.01f * bent(c, v, Z_LENGTH, col);
         h->a = a;
@@ -815,7 +804,7 @@ static void strike(sk_core *c, int v, int col, float late, float in)   /* in: ho
         pan((col & 1 ? 0.01f : -0.01f) * bent(c, v, W_WIDTH, col), &c->w_l, &c->w_r);
         break;
     case SW_PIP:
-        h->a = a = root(c) * semis(bent(c, v, I_TUNE, col));
+        h->a = a = root(c) * p_semis(bent(c, v, I_TUNE, col));
         c->i_ph = 0;
         c->i_i = p_hz(a);
         c->i_at = 0.0f;
@@ -1022,7 +1011,7 @@ static void tick(sk_core *c)
     c->h_two += ((c->eff[H_BREATH] > 0.0f ? 1.0f : 0.0f) - c->h_two) * 0.01f;
     c->h_lev += (0.225f * 0.01f * c->eff[H_LEVEL] * c->tide[SW_HUM] - c->h_lev) * 0.03f;
     /* the squeeze: down in 3 ms and 1 ms, back in 200 and 80 */
-    x = c->pk > 1e-4f ? 6.0206f * log_2(c->pk) : -80.0f;
+    x = c->pk > 1e-4f ? 6.0206f * p_log2(c->pk) : -80.0f;
     c->pk = 0.0f;
     t = soft_down(x);
     c->g1 += (t - c->g1) * (t > c->g1 ? 0.21f : 0.0036f);
@@ -1197,7 +1186,6 @@ static float ceiling(float x)
     return x < 0.0f ? -a : a;
 }
 
-static float size_of(float x) { return x < 0.0f ? -x : x; }
 
 void sk_render(sk_core *c, float *lr, uint32_t n)
 {
@@ -1227,7 +1215,7 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
         for (v = 0; v < SW_VOICES; v++) {
             c->solo[v] += (c->solo_t[v] * c->out[v] - c->solo[v]) * 0.0025f;
             y[v] *= c->solo[v];
-            a = size_of(y[v]);
+            a = p_abs(y[v]);
             c->top[v] = a > c->top[v] ? a : c->top[v];
             c->rin += 0.01f * c->eff[SW_PART[v].room] * y[v];
         }
@@ -1240,7 +1228,7 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
         r = l;
         l += c->t_l * y[SW_CLICK] + c->z_l * y[SW_BUZZ] + c->w_l * y[SW_WALL] + 0.34f * wl;
         r += c->t_r * y[SW_CLICK] + c->z_r * y[SW_BUZZ] + c->w_r * y[SW_WALL] + 0.34f * wr;
-        a = size_of(l) > size_of(r) ? size_of(l) : size_of(r);
+        a = p_abs(l) > p_abs(r) ? p_abs(l) : p_abs(r);
         c->pk = a > c->pk ? a : c->pk;
         c->gain += c->gain_i;
         lr[2u * i] = ceiling(c->gain * l);

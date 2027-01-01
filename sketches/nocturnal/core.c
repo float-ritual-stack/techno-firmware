@@ -413,8 +413,6 @@ int na_cells(const float *val, int l, int *unit)
 /* --------------------------------------------------------------- the values --- */
 #define F1 43.65f
 #define X(l, v) c->val[NA_P(l, v)]
-static float mix(float a, float b, float t) { return a + (b - a) * t; }
-static float semis(float st) { return p_exp2(st * (1.0f / 12.0f)); }
 static uint32_t samples(float ms) { return (uint32_t)(0.001f * P_SR * ms + 0.5f); }
 
 /* the coefficients of what is not read when a layer is struck */
@@ -459,7 +457,7 @@ static void put(sk_core *c, int p, float v)
         break;
     case L_WALL:
         if (k == WAL_TUNE)
-            c->wal_inc = p_hz(F1 * semis(v + c->root));
+            c->wal_inc = p_hz(F1 * p_semis(v + c->root));
         if (k == WAL_DRIVE)
             c->wal_dr = 0.1f * v;
         if (k == WAL_MTONE)
@@ -470,7 +468,7 @@ static void put(sk_core *c, int p, float v)
             p_svf_set(&c->rea_f, v, 0.75f);
         if (k == REA_TUNE)
             for (i = 0; i < 5; i++)
-                c->rea_inc[i] = p_hz(REACH[i] * semis(v + c->root));
+                c->rea_inc[i] = p_hz(REACH[i] * p_semis(v + c->root));
         break;
     case L_MELODY:
         if (k == MEL_TONE)
@@ -759,7 +757,7 @@ static void knock(sk_core *c, uint32_t s)
         for (i = 0; i < 4; i++)
             c->g_amp[i] = 0.0f;
         c->g_ph[0] = 0;
-        c->g_inc[0] = p_hz(698.5f * semis(c->root + (hash(lap, 6u) & 1u ? 7.0f : 0.0f)));
+        c->g_inc[0] = p_hz(698.5f * p_semis(c->root + (hash(lap, 6u) & 1u ? 7.0f : 0.0f)));
         c->g_amp[0] = 0.7f * c->g_in;
         c->g_d[0] = p_fall(0.008f + 0.0002f * (float)(hash(lap, 7u) % 100u) * (float)(1u + at));
         return;
@@ -767,7 +765,7 @@ static void knock(sk_core *c, uint32_t s)
     if (c->g_in <= 0.01f || !(at == 0 || at == 3u || (at == 8u && lap % 3u)) || (c->guest == GUEST_PIPE && at == 3u && lap % 2u))
         return;
     v = c->g_in * (at ? 0.6f : 1.0f);
-    hz = c->guest == GUEST_PIPE ? 130.8f * semis(c->root) : 174.6f * semis(c->root + (float)DRIP[(lap * 2u + at) % 5u]);
+    hz = c->guest == GUEST_PIPE ? 130.8f * p_semis(c->root) : 174.6f * p_semis(c->root + (float)DRIP[(lap * 2u + at) % 5u]);
     c->guest_n++;
     c->g_bend = c->guest == GUEST_DRIP ? 0.45f : 0.0f;
     for (i = 0; i < 4; i++) {
@@ -832,7 +830,7 @@ void sk_set(sk_core *c, int k, float v)
     if (k < 0 || k >= SK_NK)
         return;
     c->evo[k] = c->evo_t[k] = 0.0f;
-    put(c, k, c->base[k] = mix((float)SK_PAR[k].lo, (float)SK_PAR[k].hi, p_clamp(v, 0.0f, 1.0f)));
+    put(c, k, c->base[k] = p_mix((float)SK_PAR[k].lo, (float)SK_PAR[k].hi, p_clamp(v, 0.0f, 1.0f)));
 }
 
 void na_solo(sk_core *c, int layer) { c->solo = (uint8_t)layer; }
@@ -1020,7 +1018,7 @@ static void hit(sk_core *c, int l, uint32_t s, int on, float vel)   /* one layer
     switch (l) {
     case L_INSECTS:
         i = s & 3u;
-        g = ping(&c->ins, CLICK[i] * semis(v[INS_TUNE] + c->root), p_fall(0.0001f * v[INS_FALL]), side(s, 1u, v[INS_WIDE]));
+        g = ping(&c->ins, CLICK[i] * p_semis(v[INS_TUNE] + c->root), p_fall(0.0001f * v[INS_FALL]), side(s, 1u, v[INS_WIDE]));
         g->len = samples(v[INS_LEN]);
         g->amp = vel;
         mark(c, l, (int)i, g->pan);
@@ -1032,7 +1030,7 @@ static void hit(sk_core *c, int l, uint32_t s, int on, float vel)   /* one layer
         break;
     case L_DEMBOW:                   /* where the kick lands too, it steps back: two of them would be twice as loud */
         was = na_on(c->val, L_KICK, s);
-        hit_kick(c, &c->dem, l, vel * (was ? mix(0.9f, 0.4f, c->here[L_KICK]) : 0.9f));
+        hit_kick(c, &c->dem, l, vel * (was ? p_mix(0.9f, 0.4f, c->here[L_KICK]) : 0.9f));
         mark(c, l, 0, 0.0f);
         break;
     case L_SUB:
@@ -1058,7 +1056,7 @@ static void hit(sk_core *c, int l, uint32_t s, int on, float vel)   /* one layer
         break;
     case L_TABLA:
         i = s % whole(v[TAB_NOTES]);
-        g = ping(&c->tab[c->tab_i++ % 3u], TABLA[i % 5u] * semis(v[TAB_TUNE]), p_fall(0.001f * v[TAB_LEN]), side(i, 5u, v[TAB_WIDE]));
+        g = ping(&c->tab[c->tab_i++ % 3u], TABLA[i % 5u] * p_semis(v[TAB_TUNE]), p_fall(0.001f * v[TAB_LEN]), side(i, 5u, v[TAB_WIDE]));
         g->bend = 0.01f * v[TAB_BEND];
         g->bd = p_fall(0.0333f);
         g->noise = 0.005f * v[TAB_SKIN] * vel;
@@ -1068,14 +1066,14 @@ static void hit(sk_core *c, int l, uint32_t s, int on, float vel)   /* one layer
         break;
     case L_SOUL:
         i = s / (16u * whole(v[SOU_EVERY])) % 4u;
-        g = ping(&c->sol[c->sol_i++ % 2u], SOUL[i] * semis(v[SOU_TUNE] + c->root), 1.0f / (0.001f * v[SOU_FADE] * P_SR + 1.0f), 0.0f);
+        g = ping(&c->sol[c->sol_i++ % 2u], SOUL[i] * p_semis(v[SOU_TUNE] + c->root), 1.0f / (0.001f * v[SOU_FADE] * P_SR + 1.0f), 0.0f);
         g->len = (uint32_t)(4.0f * (float)whole(v[SOU_EVERY]) * c->beat_s * P_SR);
         g->ak = 1.0f / (0.001f * v[SOU_ATT] * P_SR + 1.0f);
         mark(c, l, (int)i, 0.0f);
         break;
     default:                         /* the melody */
         i = s % whole(v[MEL_NOTES]);
-        g = ping(&c->mel[c->mel_i++ % 3u], MEL[i % 7u] * semis(v[MEL_TUNE] + c->root), p_fall(0.001f * v[MEL_LEN]), 0.6f * na_shape(SH_WANDER, s, 176u, 0.0f, 9u));
+        g = ping(&c->mel[c->mel_i++ % 3u], MEL[i % 7u] * p_semis(v[MEL_TUNE] + c->root), p_fall(0.001f * v[MEL_LEN]), 0.6f * na_shape(SH_WANDER, s, 176u, 0.0f, 9u));
         g->amp = vel;
         g->ph = 1u << 30;            /* from the middle of its rise: no step at the start */
         g->ak = 1.0f / (0.001f * v[MEL_SOFT] * P_SR);
@@ -1106,7 +1104,7 @@ static void strike(sk_core *c, uint32_t s)
         }
         on = na_on(c->val, l, s);
         if (l == L_SUB && s % 16u == 0) {
-            c->sub_to = F1 * semis(v[SUB_TUNE] + c->root + (on == 2 ? v[SUB_STEP] : 0.0f));
+            c->sub_to = F1 * p_semis(v[SUB_TUNE] + c->root + (on == 2 ? v[SUB_STEP] : 0.0f));
             if (c->here[l] <= 0.0f)
                 c->sub_hz = c->sub_to;
         }
@@ -1211,7 +1209,7 @@ static float allpass(float *b, uint32_t w, uint32_t n, float g, float x)
 static void echo(sk_core *c)             /* one of its samples, for four of ours */
 {
     static const uint16_t LEN[2][NA_AP] = { { 113, 337 }, { 131, 293 } };
-    float t, f, y[2], fb = mix(c->fb, 1.02f, c->smear);
+    float t, f, y[2], fb = p_mix(c->fb, 1.02f, c->smear);
     uint32_t i, a, r;
     int k;
     c->etime += (c->etime_t - c->etime) * 0.0006f;   /* like tape: it slides to a new time */

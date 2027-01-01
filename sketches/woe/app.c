@@ -121,7 +121,6 @@ static struct { woe_scrap s; uint32_t deed; } past[NPAST];
 static uint32_t pasts;                   /* how many there are, at most NPAST */
 static int scrap(void) { return woe_pieces(); }   /* its number: after the last piece */
 
-static int hold_in(int p, int v) { return v < SK_PAR[p].lo ? SK_PAR[p].lo : v > SK_PAR[p].hi ? SK_PAR[p].hi : v; }
 
 /* --- the drawn places --- */
 static int ed_find(int piece, uint32_t row, uint32_t step)

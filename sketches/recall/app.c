@@ -90,7 +90,7 @@ static void queue(int what, int which)
     }
 }
 
-static int32_t len_of(int32_t v)         /* LENGTH's cells, as the core rounds the knob */
+static int32_t cells_of(int32_t v)         /* LENGTH's cells, as the core rounds the knob */
 {
     static const uint8_t L[RC_NLEN] = { 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 20, 24, 32 };
     return L[(v * (RC_NLEN - 1) + 50) / 100];
@@ -122,7 +122,7 @@ static void input(void)
                 want[k] = v;
                 ui.turned_at[k] = now;
                 ui.redraw = 1;
-                put_n(t, k == 1 ? len_of(v) : v, 0);
+                put_n(t, k == 1 ? cells_of(v) : v, 0);
                 app_say(SK_KNOB[k], t);
             }
         }
@@ -176,7 +176,7 @@ static void draw_knobs(void)
         if (k == 0 && v >= 47 && v <= 53)
             cat(t, "LOCKED");            /* WANDER's middle */
         else
-            put_n(t, k == 1 ? len_of(v) : v, 0);
+            put_n(t, k == 1 ? cells_of(v) : v, 0);
         cv_text(x + 105 - text_w(&FONT_XS, t), y, &FONT_XS, t, lit ? C_WHITE : C_HI);
         cv_rect(x, y + 16, 105, 7, C_LINE);
         if (k == 0)                      /* WANDER: a mark at the middle, the bar from it */

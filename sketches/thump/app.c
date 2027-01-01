@@ -152,7 +152,6 @@ static void push(void)
 }
 
 /* ------------------------------------------------------------------- words --- */
-static int len_of(const char *s) { int n = 0; while (n < 200 && s[n]) n++; return n; }
 
 /* a frequency's nearest note, as a MIDI number, and how many cents over it (under a semitone a straight line does) */
 static int note_of(float hz, int *cents)
@@ -292,14 +291,7 @@ static void keep(int k)
     ui.save = 0;
 }
 
-static int pages(int s, int *first)      /* how many a button has */
-{
-    int i, n = 0;
-    for (i = 0; i < NPAGE; i++)
-        if (PAGE[i].sect == s && !n++)
-            *first = i;
-    return n;
-}
+#include "ui_pages.h"
 
 static void go(int page)
 {

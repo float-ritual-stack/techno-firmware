@@ -49,10 +49,11 @@ enum {
 typedef char ro_all_there[T_ALL == SK_DEEP ? 1 : -1];
 
 /* what a hand does, done at the next tick */
-enum { RO_PUSH, RO_PIN_IT, RO_BRAKE, RO_STOP, RO_MUTE, RO_ANCHOR, RO_WEIGHT, RO_CMDS };
+typedef enum { RO_PUSH, RO_PIN_IT, RO_BRAKE, RO_STOP, RO_MUTE, RO_ANCHOR, RO_WEIGHT, RO_CMDS } sk_cmd;
 /* PUSH a detents (under 0: drag it); PIN_IT a: held at full speed; BRAKE a: a hand on the rim; STOP a: it stops for real, and starts;
  * MUTE lanes a; ANCHOR: the walks start again from nothing (the app has put what they leaned into the dials); WEIGHT of 16th a: b, 0..4 */
-void ro_do(sk_core *c, int what, int a, int b);
+void ro_do(sk_core *c, sk_cmd what, int a, int b);
+#define SK_DO ro_do
 
 #define RO_WALKS 4
 #define RO_LONGEST 43

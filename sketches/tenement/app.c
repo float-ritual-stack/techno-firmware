@@ -20,16 +20,12 @@
  *   ARP throws.  SAVE keeps what you hear
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes orders, app_render does them at its block's start.
  * The words, the dials' drawing and the order ring are sketches/quarters/app.c's. */
-#include "ui.h"
+#define ORDERS 128u
+#include "ui_order.h"
 #include "k_look.h"
 
 #define SET_MAGIC 0x354E4554u            /* "TEN5" */
 
-#define ORDERS 128u
-static volatile struct { uint8_t what; int16_t a, b; } order[ORDERS];
-static volatile uint32_t order_in, order_out;
-static uint32_t asked_at;
-static uint8_t asked;                    /* the audio side has not answered yet: draw once more when it has */
 
 /* the store: a take in as few bytes as it needs */
 #define KEEPS 8
@@ -156,21 +152,8 @@ static hd_set loops_before PLAT_POOL;    /* one step back for the loops */
 #endif
 
 static int other_picture(void);
-static int within(int v, int lo, int hi) { return v < lo ? lo : v > hi ? hi : v; }
 
 /* ------------------------------------------------------------------- audio --- */
-static void ask(int what, int a, int b)  /* from the main loop */
-{
-    uint32_t i = order_in;
-    if (i - order_out >= ORDERS)
-        return;
-    order[i % ORDERS].what = (uint8_t)what;
-    order[i % ORDERS].a = (int16_t)a;
-    order[i % ORDERS].b = (int16_t)b;
-    order_in = i + 1u;
-    asked_at = plat_ms();
-    asked = 1;
-}
 
 static void pack(small_take *t, int8_t sends[KL_N][2], const tn_take *f)
 {
@@ -332,12 +315,7 @@ static int save(void)
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    uint32_t i;
-    while (order_out != order_in) {
-        i = order_out % ORDERS;
-        tn_do(&core, order[i].what, order[i].a, order[i].b);
-        order_out++;
-    }
+    orders_done();
     sound_out(lr, n, master_q12);
 }
 
@@ -1529,23 +1507,7 @@ static uint16_t ink(const k_cut *k, int pct)
     return RGB(16 + (k->r - 16) * pct / 100, 15 + (k->g - 15) * pct / 100, 19 + (k->b - 19) * pct / 100);
 }
 
-static void line(int32_t x0, int32_t y0, int32_t x1, int32_t y1, int32_t w, uint16_t c)
-{
-    int32_t dx = x1 - x0, dy = y1 - y0, ax = dx < 0 ? -dx : dx, ay = dy < 0 ? -dy : dy, n = ax > ay ? ax : ay, i;
-    if (!n)
-        cv_rect(x0, y0, w, w, c);
-    for (i = 0; i < n; i++)
-        cv_rect(x0 + (dx * i * 2 + (dx < 0 ? -n : n)) / (2 * n), y0 + (dy * i * 2 + (dy < 0 ? -n : n)) / (2 * n), w, w, c);
-}
 
-static void ball(int32_t cx, int32_t cy, int32_t r, uint16_t c)
-{
-    int32_t y;
-    for (y = -r; y <= r; y++) {
-        int32_t w = (int32_t)p_sqrt((float)(r * r + r - y * y));
-        cv_rect(cx - w, cy + y, 2 * w + 1, 1, c);
-    }
-}
 
 static void fit(int32_t x, int32_t y, int32_t w, const char *s, uint16_t c)   /* a name in FONT_T, its end left off where it does not fit */
 {
@@ -1969,7 +1931,7 @@ static void draw_per(void)
                 cx = ix + (int32_t)(0.01f * xv * (float)iw);
                 cy = iy + ih - (int32_t)(0.01f * yv * (float)ih);
                 if (i)
-                    line(px, py, cx, cy, 1, hue(M_PER, 30 + 65 * i / 80));
+                    stroke(px, py, cx, cy, 1, hue(M_PER, 30 + 65 * i / 80));
                 px = cx;
                 py = cy;
             }
@@ -2068,7 +2030,7 @@ static void draw_env(void)               /* a hit, over time: the width is as lo
         float at = all * (float)x / 228.0f, v = at < a ? at / a : at < a + h ? 1.0f : fl + (1.0f - fl) * p_exp2(-10.0f * (at - a - h) / (f > 1.0f ? f : 1.0f));
         y = 106 - (int32_t)(66.0f * v);
         cv_rect(6 + x, y, 3, 107 - y, hue(M_NOO, 24));
-        line(px, py, 6 + x, y, 2, hue(M_NOO, 100));
+        stroke(px, py, 6 + x, y, 2, hue(M_NOO, 100));
         px = 6 + x;
         py = y;
     }
@@ -2107,7 +2069,7 @@ static void draw_lfo(void)
             p_sin((uint32_t)(u * 4294900000.0f));
         y = 74 - (int32_t)(v * (float)amp);
         if (x)
-            line(px, py, 6 + x, y, 2, hue(M_NOO, at < 1.0f ? 100 : 40));
+            stroke(px, py, 6 + x, y, 2, hue(M_NOO, at < 1.0f ? 100 : 40));
         px = 6 + x;
         py = y;
     }
@@ -2304,7 +2266,7 @@ static void draw_loop(void)
             for (k = 0; k <= w / 2; k++) {
                 const int32_t v = top + 8 - (int32_t)(7.0f * p_clamp(1.6f * hd_line_at(&core, i, k * (all - 1) / (w / 2)), -1.0f, 1.0f));
                 if (k)
-                    line(x + 2 * k - 2, was, x + 2 * k, v, 1, c);
+                    stroke(x + 2 * k - 2, was, x + 2 * k, v, 1, c);
                 was = v;
             }
         }
@@ -2467,8 +2429,8 @@ void app_frame(void)
         ui.held_by = core.still | core.again << 1 | core.went << 3;
         ui.redraw = 1;
     }
-    if (asked && since(asked_at) > 40) {
-        asked = 0;
+    if (asked_at && since(asked_at) > 40) {   /* the audio side has answered by now: draw once more */
+        asked_at = 0;
         ui.redraw = 1;
     }
     if (ui.turned >= 0 && since(ui.turned_at) > 4000) {

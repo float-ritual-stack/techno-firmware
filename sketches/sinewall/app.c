@@ -112,7 +112,6 @@ static struct {
 } ui;
 #include "ui_note.h"
 
-static int hold_in(int p, int v) { return v < SK_PAR[p].lo ? SK_PAR[p].lo : v > SK_PAR[p].hi ? SK_PAR[p].hi : v; }
 
 void app_init(void)
 {
