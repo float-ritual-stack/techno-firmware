@@ -50,4 +50,15 @@ static int expect_knob(const char *what, int *got)   /* k1..k4; -1: it has no su
         *got = k < SK_NK ? applied[k] : -1;
     return k >= 0;
 }
+
+/* a bar of the steps, h high from y down, and the one the groove is on */
+static inline void draw_steps(int32_t s, int32_t y, int32_t h)
+{
+    int32_t i, cw = 220 / SK_STEPS;
+    cv_begin(240, h, C_BLACK);
+    for (i = 0; i < SK_STEPS; i++)
+        cv_rect(10 + i * cw, 4, cw - 2, h - 8, i == s ? C_HI : i % 4 == 0 ? C_GRAY : C_LINE);
+    cv_blit(0, y);
+}
+
 #endif

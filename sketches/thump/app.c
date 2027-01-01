@@ -10,7 +10,7 @@
  *   BLACK 8, 9    a cousin of this kick; a new one out of two others
  *   OCT-, OCT+    undo, redo. REC: this is BEFORE now. ARP: the kick as it came. PLAY: stop, start
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants, app_render applies them at its block's start.
- * The words, the dials' drawing and the colours are sketches/offcuts/app.c's. */
+ * The words, the dials' drawing and the colours are sketches/common/ui.h's. */
 #include "ui.h"
 
 #define SET_MAGIC 0x31504854u            /* "THP1" */

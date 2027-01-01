@@ -1724,8 +1724,8 @@ static void make(sk_core *c)
         w = c->env > 0.45f ? p_sqrt(0.45f / c->env) : 1.0f;
         c->glue += (w - c->glue) * 0.002f;
         x = 0.1f * (float)g[G_DIRT] * face;
-        yl = loud * p_dc_run(&c->dc[0], k_driven(x, yl * c->glue));
-        yr = loud * p_dc_run(&c->dc[1], k_driven(x, yr * c->glue));
+        yl = loud * p_dc_run(&c->dc[0], p_driven(x, yl * c->glue));
+        yr = loud * p_dc_run(&c->dc[1], p_driven(x, yr * c->glue));
         a = k_abs(yl);
         if (a > 0.7f)
             yl = (yl < 0.0f ? -1.0f : 1.0f) * (0.7f + 0.27f * p_soft((a - 0.7f) * (1.0f / 0.27f)));

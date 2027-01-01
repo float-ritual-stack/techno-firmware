@@ -159,19 +159,7 @@ int sw_sound(int k, int p)
 }
 
 /* ----------------------------------------------------------------- numbers --- */
-/* the factor that goes from a to b in n samples. (p_exp2 is a little low just under 0, which would add up) */
-static float ratio(float a, float b, float n)
-{
-    float x = p_log2(b / a) / n;
-    return 1.0f + x * (0.6931472f + x * 0.2402265f);
-}
 static uint32_t ms(float v) { return (uint32_t)(v * (0.001f * P_SR)) + 1u; }
-static float hash(uint32_t a, uint32_t b, uint32_t c)   /* 0..1, always the same for the same three */
-{
-    uint32_t z = (a + 1u) * 2654435761u ^ (b + 1u) * 0x9E3779B1u ^ (c + 1u) * 0x85EBCA77u;
-    z ^= z >> 15; z *= 0x2C1B3C6Du; z ^= z >> 12; z *= 0x297A2D39u; z ^= z >> 15;
-    return (float)(z >> 8) * (1.0f / 16777216.0f);
-}
 
 static int in_hz(int p) { return SK_PAR[p].unit[0] == 'H' || p == Z_RING; }
 float sw_moved(int p, float v, float by)
@@ -223,8 +211,8 @@ static void now_round(sk_core *c, int round)
     float ring, grip;
     c->round = round = round < 0 ? 0 : round > 9999 ? 9999 : round;
     r = round % 6;
-    ring = round < 6 ? RING[r] : p_exp2(2.6f * hash((uint32_t)round, 3u, 90u) - 1.6f);   /* after the page's six it finds its own */
-    grip = round < 6 ? (float)GRIP[r] : 130.0f * hash((uint32_t)round, 4u, 91u) - 65.0f;
+    ring = round < 6 ? RING[r] : p_exp2(2.6f * p_hash((uint32_t)round, 3u, 90u) - 1.6f);   /* after the page's six it finds its own */
+    grip = round < 6 ? (float)GRIP[r] : 130.0f * p_hash((uint32_t)round, 4u, 91u) - 65.0f;
     page_round(0, &t0, &h0);
     page_round(round, &t, &h);
     c->m_turn = kind >= MU_TURN ? t - t0 : 0;
@@ -232,7 +220,7 @@ static void now_round(sk_core *c, int round)
     c->m_ring = kind >= MU_RING ? ring : 1.0f;
     c->m_grip = kind >= MU_RING ? 0.01f * grip : 0.0f;
     c->m_key = kind >= MU_KEY ? KEY[r] : 0;
-    c->m_loop = kind >= MU_TURN && round >= 6 ? STRIDE[(int)(8.0f * hash((uint32_t)round, 5u, 92u))] : 16;
+    c->m_loop = kind >= MU_TURN && round >= 6 ? STRIDE[(int)(8.0f * p_hash((uint32_t)round, 5u, 92u))] : 16;
 }
 
 void sw_round(sk_core *c, int round)
@@ -269,7 +257,7 @@ static int rests(const sk_core *c, int voice, float x)
 {
     uint32_t n = (uint32_t)x;
     return (voice == SW_WALL || voice == SW_PIP) && c->eff[R_MUTATE] >= 1.0f && later(c, voice, (int)n) &&
-           hash(n, (uint32_t)voice, 93u) < 0.33f && hash(n - 1u, (uint32_t)voice, 93u) >= 0.33f;
+           p_hash(n, (uint32_t)voice, 93u) < 0.33f && p_hash(n - 1u, (uint32_t)voice, 93u) >= 0.33f;
 }
 
 float sw_tide(const sk_core *c, int voice, float at)
@@ -374,7 +362,7 @@ static int mood_at(int n)
         for (i = 0; i < SW_MOODS; i++)
             *(volatile uint8_t *)&o[i] = FIRST[i];
         for (i = SW_MOODS - 1; k > 0 && i > 0; i--) {
-            j = (int)(hash((uint32_t)k, (uint32_t)i, 70u) * (float)(i + 1));
+            j = (int)(p_hash((uint32_t)k, (uint32_t)i, 70u) * (float)(i + 1));
             x = o[i];
             o[i] = o[j];
             o[j] = x;
@@ -395,7 +383,7 @@ static int mood_id(const sk_core *c, int n) { return c->ask && n >= c->ask_n && 
 
 static float mood_from(const sk_core *c, int n)   /* the bar the n-th starts at: no two are as long */
 {
-    return n <= 0 ? 0.0f : c->eff[M_EVERY] * ((float)n + 0.4f * (hash((uint32_t)n, 5u, 71u) - 0.5f));
+    return n <= 0 ? 0.0f : c->eff[M_EVERY] * ((float)n + 0.4f * (p_hash((uint32_t)n, 5u, 71u) - 0.5f));
 }
 
 static int mood_n(const sk_core *c, float at)
@@ -454,7 +442,7 @@ static int tint(const sk_core *c, int n)
     int m = mood_id(c, n), o;
     if (n < SW_MOODS || m != mood_at(n))
         return -1;
-    o = (int)(7.0f * hash((uint32_t)n, 6u, 74u));
+    o = (int)(7.0f * p_hash((uint32_t)n, 6u, 74u));
     return o >= m ? o + 1 : o;
 }
 
@@ -464,7 +452,7 @@ static float bend_of(const sk_core *c, int i, int n, int m, int o)    /* m, o: i
     float x = (float)BEND[i].by[m];
     if ((int)c->eff[M_WHICH])
         return x;
-    x *= 0.65f + 0.6f * hash((uint32_t)n, (uint32_t)i, 72u);
+    x *= 0.65f + 0.6f * p_hash((uint32_t)n, (uint32_t)i, 72u);
     return o < 0 ? x : x + 0.5f * (float)BEND[i].by[o];
 }
 
@@ -481,7 +469,7 @@ static float brought(const sk_core *c, int p, int voice)
         return 0.0f;
     if (n <= 0 || c->eff[R_MUTATE] < 1.0f)
         return 0.0f;
-    r = hash((uint32_t)n, (uint32_t)p, 73u);
+    r = p_hash((uint32_t)n, (uint32_t)p, 73u);
     switch (p) {
     case H_FIFTH: return 60.0f * r - 25.0f;
     case H_OCT: return 50.0f * r - 20.0f;
@@ -549,7 +537,7 @@ float sw_line(const sk_core *c, float x)
     case LS_TRI: return h * (t < 0.25f ? 4.0f * t : t < 0.75f ? 2.0f - 4.0f * t : 4.0f * t - 4.0f);
     case LS_RAMP: return h * (2.0f * t - 1.0f);
     case LS_STEP: return t < 0.5f ? h : -h;
-    case LS_JAG: return h * (2.0f * hash(ph >> 29, 77u, 5u) - 1.0f);
+    case LS_JAG: return h * (2.0f * p_hash(ph >> 29, 77u, 5u) - 1.0f);
     default: return h * p_sin(ph);
     }
 }
@@ -728,14 +716,6 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
 /* ------------------------------------------------------------------ strikes --- */
 static float root(const sk_core *c) { return 110.0f * p_semis(c->eff[H_TUNE] + (float)c->m_key + c->key); }
 
-/* where a hit sits between the speakers: pan -1..1, as much power everywhere */
-static void pan(float p, float *l, float *r)
-{
-    uint32_t q = (uint32_t)((p_clamp(p, -1.0f, 1.0f) + 1.0f) * 536870912.0f);
-    *l = 1.4142f * p_sin(0x40000000u - q);   /* (1.41: a voice in the middle is as loud as one that has no pan) */
-    *r = 1.4142f * p_sin(q);
-}
-
 static void strike(sk_core *c, int v, int col, float late, float in)   /* in: how far in it is */
 {
     sw_hit *h = &c->hit[v][col];
@@ -753,7 +733,7 @@ static void strike(sk_core *c, int v, int col, float late, float in)   /* in: ho
         c->k_n = 0;
         c->k_f = a;
         c->k_drop = ms(c->eff[K_DROP]);
-        c->k_m = ratio(a, b, (float)c->k_drop);
+        c->k_m = p_ratio(a, b, (float)c->k_drop);
         c->k_a = 1.45f * 0.01f * c->eff[K_LEVEL];
         c->k_e = 1.0f;
         c->k_d = p_fall(0.001f / 6.96f * bent(c, v, K_LENGTH, col));
@@ -768,7 +748,7 @@ static void strike(sk_core *c, int v, int col, float late, float in)   /* in: ho
         p_svf_set(&c->t_hp, a, 1.12f);
         c->t_e = lv * 0.25f * 0.01f * bent(c, v, T_LEVEL, col);
         c->t_d = p_fall(0.0001f / 5.5f * bent(c, v, T_LENGTH, col));
-        pan(place * 0.01f * bent(c, v, T_SPREAD, col), &c->t_l, &c->t_r);
+        p_pan(place * 0.01f * bent(c, v, T_SPREAD, col), &c->t_l, &c->t_r);
         break;
     case SW_BUZZ:
         a = root(c) * p_semis(bent(c, v, Z_TUNE, col) + ((c->bars & 7u) >= 4u ? c->eff[Z_STEP] : 0.0f));
@@ -787,12 +767,12 @@ static void strike(sk_core *c, int v, int col, float late, float in)   /* in: ho
         c->z_dn = 1.0f / (float)(c->z_len - c->z_flat);
         c->z_a = lv * 0.07f * 0.01f * bent(c, v, Z_LEVEL, col);
         p_svf_set(&c->z_hp, bent(c, v, Z_LOW, col), 1.12f);
-        pan(0.5f * 0.01f * c->eff[Z_SPREAD] * place, &c->z_l, &c->z_r);
+        p_pan(0.5f * 0.01f * c->eff[Z_SPREAD] * place, &c->z_l, &c->z_r);
         break;
     case SW_WALL:
         a = bent(c, v, W_TONE, col) + c->eff[W_OPENS] * in;
         h->a = a;
-        n = 0.01f * bent(c, v, W_LENGTH, col) * (1.0f - 0.8f * c->crumble * hash(c->bars, (uint32_t)col, 31u));
+        n = 0.01f * bent(c, v, W_LENGTH, col) * (1.0f - 0.8f * c->crumble * p_hash(c->bars, (uint32_t)col, 31u));
         h->len = n;
         p_svf_set(&c->w_lp, a, 0.1f * bent(c, v, W_RES, col));
         b = col % 4 == 0 ? 0.12f : col & 1 ? 0.05f : 0.08f;
@@ -801,7 +781,7 @@ static void strike(sk_core *c, int v, int col, float late, float in)   /* in: ho
         c->w_len = (uint32_t)(n * (float)c->step_n) + 8u;
         c->w_flat = c->w_len - c->w_len / 5u;
         c->w_dn = 1.0f / (float)(c->w_len - c->w_flat);
-        pan((col & 1 ? 0.01f : -0.01f) * bent(c, v, W_WIDTH, col), &c->w_l, &c->w_r);
+        p_pan((col & 1 ? 0.01f : -0.01f) * bent(c, v, W_WIDTH, col), &c->w_l, &c->w_r);
         break;
     case SW_PIP:
         h->a = a = root(c) * p_semis(bent(c, v, I_TUNE, col));
@@ -965,21 +945,21 @@ static void on_step(sk_core *c)
         int n = 1;
         if (!sw_on(c, v, (int)s) || t <= 0.0f || (v == SW_KICK && gone))
             continue;
-        if (v != SW_KICK && v != SW_PIP && v != SW_WALL && t < 1.0f && hash((uint32_t)c->round, s, (uint32_t)v) > 1.0f - 0.01f * c->eff[R_FILL] * (1.0f - t))
+        if (v != SW_KICK && v != SW_PIP && v != SW_WALL && t < 1.0f && p_hash((uint32_t)c->round, s, (uint32_t)v) > 1.0f - 0.01f * c->eff[R_FILL] * (1.0f - t))
             continue;                    /* the columns that come first are the last to go */
         if (v == SW_PIP && c->bars % (uint32_t)(c->eff[I_EVERY] + 0.5f))
             continue;
-        if (v == SW_CLICK && hash(c->bars + c->seed, s, 7u) < 0.01f * bent(c, v, T_SPLIT, (int)s))
-            n = 2 + (int)(2.99f * hash(c->bars, s, 8u));
+        if (v == SW_CLICK && p_hash(c->bars + c->seed, s, 7u) < 0.01f * bent(c, v, T_SPLIT, (int)s))
+            n = 2 + (int)(2.99f * p_hash(c->bars, s, 8u));
         if (cr > 0.0f && v != SW_KICK && v != SW_PIP) {   /* it comes apart, but the kick and the pips keep the time */
-            if (v != SW_WALL && hash((uint32_t)c->round, s, (uint32_t)v + 60u) < 0.65f * cr)
+            if (v != SW_WALL && p_hash((uint32_t)c->round, s, (uint32_t)v + 60u) < 0.65f * cr)
                 continue;                /* this column is gone, until it mends */
-            if (v != SW_WALL && hash(c->bars, s, (uint32_t)v + 40u) < 0.45f * cr)
-                n = 2 + (int)(2.99f * hash(c->bars, s, 9u));
+            if (v != SW_WALL && p_hash(c->bars, s, (uint32_t)v + 40u) < 0.45f * cr)
+                n = 2 + (int)(2.99f * p_hash(c->bars, s, 9u));
         }
         if (v != SW_KICK && v != SW_PIP) {   /* each column has its own place off the grid, the same each bar, and slides to its line */
             loose = loose > cr ? loose : cr;
-            late = 0.01f * c->eff[R_SLIP] * loose * hash((uint32_t)c->round, s, (uint32_t)v + 20u);
+            late = 0.01f * c->eff[R_SLIP] * loose * p_hash((uint32_t)c->round, s, (uint32_t)v + 20u);
         }
         c->due[v].wait = (uint32_t)(late * (float)c->step_n) + 1u;
         c->due[v].n = (uint8_t)n;
@@ -1033,14 +1013,6 @@ static void tick(sk_core *c)
 }
 
 /* ------------------------------------------------------------------- voices --- */
-static float driven(float d, float x)    /* d 1: as it is; more: into the clip, as loud */
-{
-    float w = d - 1.0f, y;
-    if (w <= 0.0f)
-        return x;
-    y = p_soft(d * x);
-    return w < 1.0f ? x + (y - x) * w : y;
-}
 
 static float hum(sk_core *c)
 {
@@ -1052,7 +1024,7 @@ static float hum(sk_core *c)
     c->h_ph[3] += p_hz(c->h_f + 0.1f * c->eff[H_BREATH]);
     y = p_sin(c->h_ph[0]) * (1.0f - 0.25f * c->h_two) + 0.55f * c->h_two * p_sin(c->h_ph[3]) + c->h5 * p_sin(c->h_ph[1]) + c->h8 * p_sin(c->h_ph[2]);
     d = c->hd;
-    y = driven(d, y);
+    y = p_driven(d, y);
     c->h_duck *= 0.99984f;               /* back in some 140 ms */
     return y * c->h_env * c->h_lev * (1.0f - 0.01f * c->eff[H_DUCK] * c->h_duck);
 }
@@ -1069,7 +1041,7 @@ static float kick(sk_core *c)
         c->k_e *= c->k_d;
         n = p_svf_run(&c->k_hps, &c->k_hp, p_noise(&c->k_nz)).hp * c->k_c;
         c->k_c *= c->k_cd;
-        y = driven(c->k_dr, y) * c->k_a + n;
+        y = p_driven(c->k_dr, y) * c->k_a + n;
         if (c->k_e < 1e-5f && c->k_c < 1e-5f)
             c->k_n = 1u << 30;
     }

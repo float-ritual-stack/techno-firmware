@@ -230,27 +230,16 @@ int na_hits(int l)
 int na_is_every(int p) { return na_kind(p) == V_EVERY; }
 int na_target(int l, int i) { return NA_P(l, V_LEVEL + (i < 0 ? 0 : i >= NA_TARGETS ? NA_TARGETS - 1 : i)); }
 
-static float steps_of(float v)           /* a value's place in dial steps: na_step's as one line of five slopes, and back */
-{
-    return v < 100.0f ? v : v < 300.0f ? 100.0f + (v - 100.0f) * 0.5f : v < 1000.0f ? 200.0f + (v - 300.0f) * 0.2f
-         : v < 3000.0f ? 340.0f + (v - 1000.0f) * 0.05f : 440.0f + (v - 3000.0f) * 0.02f;
-}
-static float of_steps(float s)
-{
-    return s < 100.0f ? s : s < 200.0f ? 100.0f + (s - 100.0f) * 2.0f : s < 340.0f ? 300.0f + (s - 200.0f) * 5.0f
-         : s < 440.0f ? 1000.0f + (s - 340.0f) * 20.0f : 3000.0f + (s - 440.0f) * 50.0f;
-}
-
 float na_place(int p, float v)
 {
-    float lo = steps_of((float)SK_PAR[p].lo), hi = steps_of((float)SK_PAR[p].hi);
-    return p_clamp((steps_of(v) - lo) / (hi - lo), 0.0f, 1.0f);
+    float lo = p_steps_of((float)SK_PAR[p].lo), hi = p_steps_of((float)SK_PAR[p].hi);
+    return p_clamp((p_steps_of(v) - lo) / (hi - lo), 0.0f, 1.0f);
 }
 
 float na_moved(int p, float v, float by)
 {
     float lo = (float)SK_PAR[p].lo, hi = (float)SK_PAR[p].hi;
-    v = p_clamp(of_steps(steps_of(v) + by * (steps_of(hi) - steps_of(lo))), lo, hi);
+    v = p_clamp(p_of_steps(p_steps_of(v) + by * (p_steps_of(hi) - p_steps_of(lo))), lo, hi);
     return hi - lo <= 32.0f ? (float)((int)(v - lo + 0.5f)) + lo : v;   /* what is counted moves in whole ones */
 }
 
@@ -536,8 +525,8 @@ void na_seed(sk_core *c, uint32_t seed)
 /* the offset that puts p at v */
 static float part_of(const sk_core *c, int p, float v)
 {
-    return (steps_of(p_clamp(v, (float)SK_PAR[p].lo, (float)SK_PAR[p].hi)) - steps_of(c->base[p])) /
-           (steps_of((float)SK_PAR[p].hi) - steps_of((float)SK_PAR[p].lo));
+    return (p_steps_of(p_clamp(v, (float)SK_PAR[p].lo, (float)SK_PAR[p].hi)) - p_steps_of(c->base[p])) /
+           (p_steps_of((float)SK_PAR[p].hi) - p_steps_of((float)SK_PAR[p].lo));
 }
 
 static void at_once(sk_core *c, int p, float part)

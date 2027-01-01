@@ -24,7 +24,7 @@ static void kv_grain_strike(void *s, const float *v, const k_env *e, const k_hit
     g->at = 0.0f;
     g->ph = 0;
     g->lev = p_sqrt(q) * p_sqrt(3000.0f / (v[KG_TONE] + 300.0f));   /* a narrow band is as loud as a wide one */
-    k_pan(k_side(h, v[KG_WIDE], 11u), &g->l, &g->r);
+    p_pan(k_side(h, v[KG_WIDE], 11u), &g->l, &g->r);
 }
 
 static int kv_grain_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
@@ -75,7 +75,7 @@ static void kv_ping_strike(void *s, const float *v, const k_env *e, const k_hit 
     q->at = 0.0f;
     q->b = 0.01f * v[KP_BEND];
     q->sk = 0.012f * v[KP_SKIN] * h->vel;
-    k_pan(k_side(h, v[KP_WIDE], 17u), &q->l, &q->r);
+    p_pan(k_side(h, v[KP_WIDE], 17u), &q->l, &q->r);
 }
 
 static int kv_ping_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
@@ -130,7 +130,7 @@ static void kv_drip_strike(void *s, const float *v, const k_env *e, const k_hit 
     d->d = k_fall60(v[KD_LENGTH] * 3.0f);
     d->at = 0.0f;
     d->w = 1.0f;
-    k_pan(k_side(h, v[KD_WIDE], 23u), &d->l, &d->r);
+    p_pan(k_side(h, v[KD_WIDE], 23u), &d->l, &d->r);
 }
 
 static int kv_drip_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)
@@ -219,7 +219,7 @@ static void kv_metal_strike(void *s, const float *v, const k_env *e, const k_hit
     q->live = KT_MODES;
     q->sh = 1.0f;
     q->loose = LOOSE[kind];
-    k_pan(k_side(h, v[KT_WIDE], 31u), &q->l, &q->r);
+    p_pan(k_side(h, v[KT_WIDE], 31u), &q->l, &q->r);
     t->thud += h->vel * 0.008f * v[KT_HAND] * kv_metal_over(v[KT_HAND]) * (1.0f - t->hush);   /* the hand itself */
     t->tl = q->l;
     t->tr = q->r;
@@ -311,7 +311,7 @@ static void kv_buzz_strike(void *s, const float *v, const k_env *e, const k_hit 
     z->a = h->vel;
     z->left = h->len * 0.01f * v[KZ_LENGTH];
     z->h = 0;
-    k_pan(k_side(h, v[KZ_WIDE], 41u), &z->l, &z->r);
+    p_pan(k_side(h, v[KZ_WIDE], 41u), &z->l, &z->r);
 }
 
 static int kv_buzz_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)

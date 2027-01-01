@@ -74,22 +74,13 @@ static void draw_knobs(void)
     cv_blit(0, 44);
 }
 
-static void draw_steps(void)
-{
-    int32_t i, s = ui.step, cw = 220 / SK_STEPS;
-    cv_begin(240, 20, C_BLACK);
-    for (i = 0; i < SK_STEPS; i++)
-        cv_rect(10 + i * cw, 4, cw - 2, 12, i == s ? C_HI : i % 4 == 0 ? C_GRAY : C_LINE);
-    cv_blit(0, 206);
-}
-
 static void draw(void)
 {
     cv_begin(240, 36, C_BLACK);
     cv_text(10, 8, &FONT_B, SK_TITLE, C_WHITE);
     cv_blit(0, 0);
     draw_knobs();
-    draw_steps();
+    draw_steps(ui.step, 206, 20);
 }
 
 void app_ui_init(void)
@@ -121,7 +112,7 @@ void app_frame(void)
         draw();
     } else if (ui.redraw_steps) {
         ui.redraw_steps = 0;
-        draw_steps();
+        draw_steps(ui.step, 206, 20);
     }
 }
 

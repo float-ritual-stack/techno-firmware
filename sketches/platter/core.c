@@ -108,12 +108,6 @@ int pl_sound(int k, int p)
 #define L_SCALE (P_SR / PL_HZ)           /* the parts count in 44.1 kHz samples; the lathe's are longer */
 static uint32_t l_hz(float hz) { return p_hz(hz * L_SCALE); }
 static float l_fall(float s) { return p_fall(s / L_SCALE); }
-static float hash(uint32_t a, uint32_t b, uint32_t c)   /* 0..1, always the same for the same three */
-{
-    uint32_t z = (a + 1u) * 2654435761u ^ (b + 1u) * 0x9E3779B1u ^ (c + 1u) * 0x85EBCA77u;
-    z ^= z >> 15; z *= 0x2C1B3C6Du; z ^= z >> 12; z *= 0x297A2D39u; z ^= z >> 15;
-    return (float)(z >> 8) * (1.0f / 16777216.0f);
-}
 /* a square root near enough (the rounding's error is carried on, so what it gets wrong is not lost) */
 static float root(float x)
 {
@@ -166,10 +160,10 @@ static int hits(const sk_core *c, int voice, int32_t bar, int s)
     if (voice != PL_KICK) {              /* while it is away it turns: what comes back is not quite what left */
         int32_t gone = (int32_t)turns(c, voice, (float)bar);
         if (gone || side)
-            turn += (int)(8.0f * hash((uint32_t)gone, (uint32_t)voice, side)) * (voice == PL_TICK ? 2 : 1);
+            turn += (int)(8.0f * p_hash((uint32_t)gone, (uint32_t)voice, side)) * (voice == PL_TICK ? 2 : 1);
     }
     on = (s + turn) * k % 16 < k;
-    if (voice != PL_KICK && k && hash((uint32_t)(bar * 16 + s), (uint32_t)voice + 8u, side) < 0.0016f * c->val[C_DRIFT])
+    if (voice != PL_KICK && k && p_hash((uint32_t)(bar * 16 + s), (uint32_t)voice + 8u, side) < 0.0016f * c->val[C_DRIFT])
         on = !on;
     return on;
 }
@@ -194,14 +188,14 @@ static void strike(sk_core *c, int voice, int32_t bar, int s)
         break;
     case PL_MURK: {
         static const int8_t NOTE[8] = { 0, 3, -2, 5, 0, -5, 7, 1 };
-        int st = hash((uint32_t)(bar >> 2) * 16u + (uint32_t)s, 31u, side) < 0.01f * c->val[M_MOVES] ?
-                 NOTE[(int)(8.0f * hash((uint32_t)(bar >> 2) * 16u + (uint32_t)s, 32u, side))] : 0;
+        int st = p_hash((uint32_t)(bar >> 2) * 16u + (uint32_t)s, 31u, side) < 0.01f * c->val[M_MOVES] ?
+                 NOTE[(int)(8.0f * p_hash((uint32_t)(bar >> 2) * 16u + (uint32_t)s, 32u, side))] : 0;
         c->m_inc = l_hz(49.0f * p_semis(c->val[M_TUNE] + (float)st));
         c->m_n = 0;
         c->m_len = (uint32_t)(20.48f * c->val[M_LENGTH]);
         c->m_v = c->due_v[voice];
         c->m_open = 1.0f;
-        c->m_wide = 0.55f + 0.9f * hash((uint32_t)bar, (uint32_t)s, 33u);
+        c->m_wide = 0.55f + 0.9f * p_hash((uint32_t)bar, (uint32_t)s, 33u);
         c->m_ct = 0;
         break;
     }

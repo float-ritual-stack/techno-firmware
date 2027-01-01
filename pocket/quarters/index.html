@@ -643,7 +643,7 @@ function fill() {
   head.append(el("h2", i === "sound" ? "The sound under it" : `What this square moves`), el("button", "Done", { onclick: () => openSheet(null) }));
   sheet.replaceChildren(head);
   if (i === "sound") { fillSound(); return; }
-  const q = pane(i), group = (name, cls) => { const d = el("div", "", { className: cls, role: "group", ariaLabel: name }); if (name) sheet.append(el("h3", name)); sheet.append(d); return d; };
+  const group = (name, cls) => { const d = el("div", "", { className: cls, role: "group", ariaLabel: name }); if (name) sheet.append(el("h3", name)); sheet.append(d); return d; };
   const pairs = group("", "set"), both = [...own.pairs.keys()];
   const one = (a) => { const r = group(a ? "Or your own: up and down" : "Or your own: left and right", "row"); for (let p = 0; p < PANED; p++) r.append(el("button", soft(own.text(3, p)), { onclick: () => order(DO.WHAT, 2 * i + a, p) })); return r; };
   for (const k of both) pairs.append(el("button", soft(own.pairs[k].name), { onclick: () => { order(DO.WHAT, 2 * i, own.pairs[k].x); order(DO.WHAT, 2 * i + 1, own.pairs[k].y); } }));
@@ -761,7 +761,7 @@ wasm.then((mod) => {
   if (kept.store) { $("anew").hidden = false; $("start").querySelector("em").textContent = "Go on"; $("start").querySelector("span").textContent = "It's all as you left it."; }
   own = boot(mod, saved());
   own.pairs = [];
-  const { ex, text } = own, at = [ex.ph_dial_at(0, D_SPEED + 4), ex.ph_dial_at(0, D_SPEED + 5)];
+  const { ex, text } = own;
   const other = boot(mod);                                  // (put each pair in a square and look what it has)
   for (let k = 0; k <= ex.ph_hi(D_THING); k++) { other.ex.ph_dial(0, D_THING, k); other.ex.web_render(1024); own.pairs.push({ name: text(5, k), x: other.ex.ph_dial_at(0, D_SPEED + 4), y: other.ex.ph_dial_at(0, D_SPEED + 5) }); }
   (function before() {                                      // it moves behind the start button already, unheard

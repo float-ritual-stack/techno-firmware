@@ -19,7 +19,7 @@
  *                        it was before this, further each time.  OCT+ the other way; gone back nowhere: the take as it came (stays.h)
  *   ARP throws.  SAVE keeps what you hear
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes orders, app_render does them at its block's start.
- * The words, the dials' drawing and the order ring are sketches/quarters/app.c's. */
+ * The words, the dials' drawing and the order ring are sketches/common/ui.h's and ui_order.h's. */
 #define ORDERS 128u
 #include "ui_order.h"
 #include "k_look.h"

@@ -113,22 +113,7 @@ static inline float k_edge(uint32_t ph, uint32_t inc)
 }
 static inline float k_saw_soft(uint32_t ph, uint32_t inc) { return k_saw(ph) - k_edge(ph + 0x80000000u, inc); }
 
-static inline float k_driven(float d, float x)   /* d 1: as it is; more: into the clip, as loud */
-{
-    float w = d - 1.0f, y;
-    if (w <= 0.0f)
-        return x;
-    y = p_soft(d * x);
-    return w < 1.0f ? x + (y - x) * w : y;
-}
-
 /* where a hit sits between the speakers, -1..1, as much power everywhere, 1 and 1 in the middle */
-static inline void k_pan(float p, float *l, float *r)
-{
-    uint32_t q = (uint32_t)((p_clamp(p, -1.0f, 1.0f) + 1.0f) * 536870912.0f);
-    *l = 1.4142f * p_sin(0x40000000u - q);
-    *r = 1.4142f * p_sin(q);
-}
 static inline float k_side(const k_hit *h, float wide, uint32_t who)
 {
     float x = 2.0f * k_hash(h->col, who, 3u) - 1.0f;

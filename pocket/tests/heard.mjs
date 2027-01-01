@@ -7,7 +7,7 @@ import { mkdirSync } from "node:fs";
 const require = createRequire(import.meta.url);
 let pw;
 try { pw = require("playwright"); } catch { pw = require(execSync("npm root -g").toString().trim() + "/playwright"); }
-const [url, shots] = process.argv.slice(2), HEAD = 50, LOOP = 18, CUR = 5, CAUGHT = 47, LED = 44, SEEN = 45;
+const [url, shots] = process.argv.slice(2), HEAD = 50, LOOP = 18, CAUGHT = 47, LED = 44, SEEN = 45;
 if (shots) mkdirSync(shots, { recursive: true });
 let bad = 0;
 const check = (ok, t) => { console.log(`${ok ? "ok    " : "FAILED"} ${t}`); bad += !ok; }, errors = [];

@@ -16,7 +16,7 @@
  *   BLACK 6, 7    the kick on and off; another kick. 8: this bar's touches stay. 9: new ones. 10: a cousin of this sound. 11: a new one out of two
  *   OCT-, OCT+    undo, redo. REC: this is BEFORE now. ARP: the sound as it came. PLAY: stop, start
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants, app_render applies them at its block's start.
- * The bones are sketches/thump/app.c's. */
+ * The bones are sketches/common/ui.h's. */
 #include "ui.h"
 
 #define SET_MAGIC 0x31524D53u            /* "SMR1" */

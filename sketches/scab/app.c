@@ -10,7 +10,7 @@
  *   PRESET        five skins: the same bars in another room.  SELECT: every page
  *   OCT-, OCT+    the bar before, the next one.  REC: stay like this.  ARP: the dials as they came.  PLAY: stop, start.  EDIT: the keys
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants and orders, app_render takes them at its block's start.
- * The words and the dials' drawing are sketches/thump/app.c's. */
+ * The words and the dials' drawing are sketches/common/ui.h's. */
 #include "ui_order.h"
 
 #define SET_MAGIC 0x32424353u            /* "SCB2" */

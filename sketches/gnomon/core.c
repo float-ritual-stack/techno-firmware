@@ -187,29 +187,16 @@ int gn_target(int voice, int i)
 /* the kick is made when it lands. The room's length, its wait, the roll's and the way back jump: under the kick, where it is hidden */
 int gn_per_hit(int p) { return (p >= K_START && p <= K_CLATE) || p == R_LENGTH || p == R_BACK || p == R_LATE || p == R_RTIME; }
 
-/* a value's place in dial steps, and back: the steps of gn_step as one line of five slopes */
-static float steps_of(float v)
-{
-    return v < 100.0f ? v : v < 300.0f ? 100.0f + (v - 100.0f) * 0.5f : v < 1000.0f ? 200.0f + (v - 300.0f) * 0.2f
-         : v < 3000.0f ? 340.0f + (v - 1000.0f) * 0.05f : 440.0f + (v - 3000.0f) * 0.02f;
-}
-
-static float of_steps(float s)
-{
-    return s < 100.0f ? s : s < 200.0f ? 100.0f + (s - 100.0f) * 2.0f : s < 340.0f ? 300.0f + (s - 200.0f) * 5.0f
-         : s < 440.0f ? 1000.0f + (s - 340.0f) * 20.0f : 3000.0f + (s - 440.0f) * 50.0f;
-}
-
 float gn_place(int p, float v)
 {
-    float lo = steps_of((float)SK_PAR[p].lo), hi = steps_of((float)SK_PAR[p].hi);
-    return p_clamp((steps_of(v) - lo) / (hi - lo), 0.0f, 1.0f);
+    float lo = p_steps_of((float)SK_PAR[p].lo), hi = p_steps_of((float)SK_PAR[p].hi);
+    return p_clamp((p_steps_of(v) - lo) / (hi - lo), 0.0f, 1.0f);
 }
 
 float gn_moved(int p, float v, float by)
 {
     float lo = (float)SK_PAR[p].lo, hi = (float)SK_PAR[p].hi;
-    v = p_clamp(of_steps(steps_of(v) + by * (steps_of(hi) - steps_of(lo))), lo, hi);
+    v = p_clamp(p_of_steps(p_steps_of(v) + by * (p_steps_of(hi) - p_steps_of(lo))), lo, hi);
     return p == R_RTIME ? (float)(int)(v + 0.5f) : v;   /* (a roll between 16ths would be off the beat) */
 }
 

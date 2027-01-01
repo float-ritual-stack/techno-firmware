@@ -12,7 +12,7 @@
  *   PRESET        the reels. SAVE: white 10-16 keep what sounds now; SAVE again: white keys play one
  *   REC           the editor on, off. OCT-: take its last cut back. OCT+: the next one now. PLAY: stop, start on the one
  * Two contexts, as in sketches/common/sk_app.c: app_frame asks (a queue), app_render does it at its block's start.
- * The words, the dials and the speed of a spun knob are sketches/sweatbox/app.c's. */
+ * The words, the dials and the speed of a spun knob are sketches/common/ui.h's. */
 #include "ui.h"
 #include "k_look.h"
 

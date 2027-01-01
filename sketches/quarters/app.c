@@ -9,7 +9,7 @@
  *   OCT-, OCT+    undo the last take; let go of a loop.  ARP: a take thrown for you.  SAVE: keep it all; held: as it came
  *   HOME panes  LFO the loop  EDIT what the pane moves  SEL levels  FX room  GLO time, groove  PLAY stop, start  SEQ the keys
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants and orders, app_render takes them at its block's start. It reads
- * the tape only on the side that plays; the interrupt writes the other. The words and the dials' drawing are sketches/scab/app.c's. */
+ * the tape only on the side that plays; the interrupt writes the other. The words and the dials' drawing are sketches/common/ui.h's. */
 #define ORDERS 128u
 #include "ui_order.h"
 

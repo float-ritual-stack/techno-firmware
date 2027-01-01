@@ -11,7 +11,7 @@
  *   REC           this is home now: the dials take what the drift had made of them, and it drifts on from there
  *   OCT-          a hand on the rim, while held.  OCT+ a shove.  PLAY: it stops for real.  ARP: all as it came.  SAVE: it starts like this
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants and orders, app_render takes them at its block's start.
- * The words and the dials' drawing are sketches/thump/app.c's, by way of sketches/scab/app.c. */
+ * The words and the dials' drawing are sketches/common/ui.h's. */
 #include "ui_order.h"
 
 #define SET_MAGIC 0x314E5352u            /* "RSN1" */

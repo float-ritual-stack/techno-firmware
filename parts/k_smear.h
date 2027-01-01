@@ -65,7 +65,7 @@ static void kv_hiss_strike(void *st, const float *v, const k_env *e, const k_hit
     k.ping = v[KY_GRAINS] < 0.0f ? k.grit : 0.0f;
     /* turning a dial is not turning it up: a narrow band rings far louder, a drop and hits that differ a lot are louder too (measured) */
     kh_strike(&s->h[i], &k, h->vel * k_gain(db - 5.0f * by) * (1.0f - 0.5f * k.ping) / (0.55f + 1.5f * k.narrow + 11.0f * k.narrow * k.narrow * k.narrow));
-    k_pan(p_clamp(0.65f * by * kh_lean(s, e, col, 1), -1.0f, 1.0f), &s->l[i], &s->r[i]);
+    p_pan(p_clamp(0.65f * by * kh_lean(s, e, col, 1), -1.0f, 1.0f), &s->l[i], &s->r[i]);
     far = p_clamp(0.75f * by * kh_lean(s, e, col, 4) - 0.08f * far, -2.0f, 2.0f);
     s->room[i] = p_exp2(0.6f * far);
     far = p_exp2(-far);

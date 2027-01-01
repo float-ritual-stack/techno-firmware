@@ -11,7 +11,7 @@
  *   ALGO          a bar on or back, for what comes and goes
  *   EDIT          who is in the room: the bears in the sauna (parts/k_bears.h), or nobody, and black plastic on the walls
  * Two contexts, as in sketches/common/sk_app.c: app_frame writes wants, app_render applies them at its block's start.
- * The words, the dials and the speed of a spun knob are sketches/sinewall/app.c's; HOME held is sketches/woe/app.c's. */
+ * The words, the dials and the speed of a spun knob are sketches/common/ui.h's; HOME held is sketches/woe/app.c's. */
 #include "ui.h"
 #define NP SK_DEEP
 #define NSOUND 11

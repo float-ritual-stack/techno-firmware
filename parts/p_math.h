@@ -106,4 +106,60 @@ static inline float p_semis(float st) { return p_exp2(st * (1.0f / 12.0f)); }   
 static inline float p_mix(float a, float b, float t) { return a + (b - a) * t; }
 static inline float p_abs(float x) { return x < 0.0f ? -x : x; }
 
+/* 0..1, always the same for the same three */
+static inline float p_hash(uint32_t a, uint32_t b, uint32_t c)
+{
+    uint32_t z = (a + 1u) * 2654435761u ^ (b + 1u) * 0x9E3779B1u ^ (c + 1u) * 0x85EBCA77u;
+    z ^= z >> 15; z *= 0x2C1B3C6Du; z ^= z >> 12; z *= 0x297A2D39u; z ^= z >> 15;
+    return (float)(z >> 8) * (1.0f / 16777216.0f);
+}
+
+/* a sum's ceiling: straight to 0.8, then a soft knee that never reaches 1 */
+static inline float p_ceil(float x)
+{
+    float a = x < 0.0f ? -x : x, y;
+    if (a <= 0.8f)
+        return x;
+    y = 0.8f + 0.19f * p_soft((a - 0.8f) * (1.0f / 0.19f));
+    return x < 0.0f ? -y : y;
+}
+
+/* the factor that goes from a to b in n samples. (p_exp2 is a little low just under 0, which would add up) */
+static inline float p_ratio(float a, float b, float n)
+{
+    float x = p_log2(b / a) / n;
+    return 1.0f + x * (0.6931472f + x * 0.2402265f);
+}
+
+/* a value's place in dial steps: the longer the value, the longer its step, as one line of five slopes */
+static inline float p_steps_of(float v)
+{
+    return v < 100.0f ? v : v < 300.0f ? 100.0f + (v - 100.0f) * 0.5f : v < 1000.0f ? 200.0f + (v - 300.0f) * 0.2f
+         : v < 3000.0f ? 340.0f + (v - 1000.0f) * 0.05f : 440.0f + (v - 3000.0f) * 0.02f;
+}
+
+/* and back */
+static inline float p_of_steps(float s)
+{
+    return s < 100.0f ? s : s < 200.0f ? 100.0f + (s - 100.0f) * 2.0f : s < 340.0f ? 300.0f + (s - 200.0f) * 5.0f
+         : s < 440.0f ? 1000.0f + (s - 340.0f) * 20.0f : 3000.0f + (s - 440.0f) * 50.0f;
+}
+
+static inline float p_driven(float d, float x)   /* d 1: as it is; more: into the clip, as loud */
+{
+    float w = d - 1.0f, y;
+    if (w <= 0.0f)
+        return x;
+    y = p_soft(d * x);
+    return w < 1.0f ? x + (y - x) * w : y;
+}
+
+/* where a sound sits between the speakers: p -1..1, as much power everywhere (1.41: the middle is as loud as no pan at all) */
+static inline void p_pan(float p, float *l, float *r)
+{
+    uint32_t q = (uint32_t)((p_clamp(p, -1.0f, 1.0f) + 1.0f) * 536870912.0f);
+    *l = 1.4142f * p_sin(0x40000000u - q);
+    *r = 1.4142f * p_sin(q);
+}
+
 #endif

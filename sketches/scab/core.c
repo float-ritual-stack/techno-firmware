@@ -633,7 +633,7 @@ static void airy(sk_core *c, int two, const kh_vals *v, float vel, float side, f
     int i = 2 * two + (c->hi[two] ^= 1u);
     float l, r, room = 0.01f * (V(T_ROOM) - 50.0f) + 0.006f * c->tint[1], far = p_clamp(wet + 0.75f * room, 0.0f, 1.25f), dry = level * (1.0f - far) * (1.0f - far) * (far < 1.0f ? 1.6f : 0.0f), in = level * 2.4f * p_clamp(0.12f + far, 0.0f, 1.2f);
     kh_strike(&c->h[i], v, vel);
-    k_pan(side, &l, &r);
+    p_pan(side, &l, &r);
     c->hd[i][0] = dry * l; c->hd[i][1] = dry * r;
     c->hs[i][0] = in * l; c->hs[i][1] = in * r;
 }

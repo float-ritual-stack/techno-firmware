@@ -180,7 +180,7 @@ class Pocket extends AudioWorkletProcessor {
   }
   tell() {
     this.moved();                                            // (first: all of a message is about one moment)
-    const { ex, FIELDS, ABOUT, EACH } = this, f = (p, n) => new Float32Array(ex.memory.buffer, p, n).slice(), m = { st: f(ex.ph_state(), ex.ph_state_n()) }, s = m.st;
+    const { ex, FIELDS } = this, f = (p, n) => new Float32Array(ex.memory.buffer, p, n).slice(), m = { st: f(ex.ph_state(), ex.ph_state_n()) }, s = m.st;
     const words = this.about();
     if (words) { m.names = words.slice(0, 4); m.fields = Array.from({ length: FIELDS }, (_, k) => words.slice(4 + 4 * k, 8 + 4 * k)); }
     if (s[8] >> 2 === this.station) {                       // what the station's board says

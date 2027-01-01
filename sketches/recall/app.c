@@ -250,15 +250,6 @@ static void draw_slots(void)
     cv_blit(0, SLOT_Y);
 }
 
-static void draw_steps(void)
-{
-    int32_t i, s = ui.step, cw = 220 / SK_STEPS;
-    cv_begin(240, 18, C_BLACK);
-    for (i = 0; i < SK_STEPS; i++)
-        cv_rect(10 + i * cw, 4, cw - 2, 10, i == s ? C_HI : i % 4 == 0 ? C_GRAY : C_LINE);
-    cv_blit(0, 220);
-}
-
 static void draw(void)
 {
     cv_begin(240, 40, C_BLACK);
@@ -268,7 +259,7 @@ static void draw(void)
     draw_knobs();
     draw_loop();
     draw_slots();
-    draw_steps();
+    draw_steps(ui.step, 220, 18);
 }
 
 void app_ui_init(void)
@@ -312,7 +303,7 @@ void app_frame(void)
         if (ui.redraw_loop) {
             ui.redraw_loop = 0;
             draw_loop();
-            draw_steps();
+            draw_steps(ui.step, 220, 18);
         }
         if (ui.redraw_slots) {
             ui.redraw_slots = 0;

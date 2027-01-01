@@ -267,21 +267,12 @@ static void draw_lanes(void)
     cv_blit(0, LANE_Y);
 }
 
-static void draw_steps(void)
-{
-    int32_t i, s = ui.step, cw = 220 / SK_STEPS;
-    cv_begin(240, 18, C_BLACK);
-    for (i = 0; i < SK_STEPS; i++)
-        cv_rect(10 + i * cw, 4, cw - 2, 10, i == s ? C_HI : i % 4 == 0 ? C_GRAY : C_LINE);
-    cv_blit(0, 220);
-}
-
 static void draw(void)
 {
     draw_head();
     draw_knobs();
     draw_lanes();
-    draw_steps();
+    draw_steps(ui.step, 220, 18);
 }
 
 void app_ui_init(void)
@@ -318,7 +309,7 @@ void app_frame(void)
         if (ui.redraw_lanes) {
             ui.redraw_lanes = 0;
             draw_lanes();
-            draw_steps();
+            draw_steps(ui.step, 220, 18);
         }
         if (dial != ui.dial) {
             ui.dial = dial;
