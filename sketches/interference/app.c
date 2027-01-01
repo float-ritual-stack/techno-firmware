@@ -6,77 +6,30 @@
  * of the kick are ticks between the lanes. A white key puts B that many sixteenths ahead (w0: with A).
  * No banners, no shake; PLAY lights on the beat. Nothing is saved.
  * Two contexts: app_frame (the main loop) writes volatile wants; app_render (the audio interrupt) owns the core. */
-#define SK_STEPS 16
+#include "ui_knobs.h"
 
-static sk_core core;                     /* the audio interrupt's alone */
-static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;   /* the echo's lines: the pool, not .bss */
-static float sk_buf[2u * APP_BLOCK];     /* one block, stereo: static, not on the interrupt's stack */
-
-static volatile int32_t want[4];         /* the main loop's knobs, in hundredths */
-static volatile int32_t applied[4];      /* what the audio side last sent the core (the host's expect kN) */
-static volatile int32_t shown_step = -1; /* A's sixteenth, for the screen */
 static volatile uint32_t shown_g;        /* A's sixteenths since the start */
 static volatile int32_t shown_rel, shown_len;   /* B: its sixteenth's lead over A's, its loop (CYCLE) */
 static volatile uint32_t shown_jb;      /* B's place: its sixteenths since the start */
 static volatile float shown_fa, shown_fb, shown_ahead;    /* how far into its sixteenth A is, B's glide, B's lead */
 static volatile uint32_t shown_keyn, shown_meets, shown_bar_meets;   /* keys taken, meetings so far, in the last whole bar */
 static uint32_t bar_at, meets_at;        /* the audio side's: the bar it counts in, meetings at its start */
-static volatile uint32_t out_sound, out_clips, out_bad;
-static volatile uint32_t hush;           /* app_panic: silence */
 static volatile uint8_t key_q[8];        /* white keys pressed, for the audio side */
 static volatile uint32_t key_w, key_r;
-static float gain_now;
 
 void app_init(void)
 {
-    int k;
-    for (k = 0; k < SK_NK; k++)
-        want[k] = applied[k] = (int32_t)(SK_DEF[k] * 100.0f + 0.5f);
-    sk_init(&core, 1u, sk_mem);
-    for (k = 0; k < SK_NK; k++)
-        sk_set(&core, k, (float)applied[k] * 0.01f);
+    knobs_start();
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    uint32_t i, done = 0;
-    float gain = (float)master_q12 * (1.0f / 4096.0f) * 8300000.0f;   /* MASTER: full scale is 2^23 */
-    int k;
-    for (k = 0; k < SK_NK; k++) {        /* the hand's wants, at the block's start */
-        int32_t w = want[k];
-        if (w != applied[k]) {
-            applied[k] = w;
-            sk_set(&core, k, (float)w * 0.01f);
-        }
-    }
+    knobs_in();
     while (key_r != key_w) {             /* the keys pressed since the last block */
         if_key(&core, key_q[key_r & 7u]);
         key_r++;
     }
-    while (done < n) {
-        uint32_t m = n - done > APP_BLOCK ? APP_BLOCK : n - done;
-        sk_render(&core, sk_buf, m);
-        for (i = 0; i < m; i++) {
-            float l = sk_buf[2u * i], r = sk_buf[2u * i + 1u];
-            gain_now += (gain - gain_now) * 0.004f;
-            if (!(l - l == 0.0f) || !(r - r == 0.0f)) {   /* NaN or infinity: silence, never an undefined cast */
-                out_bad++;
-                l = r = 0.0f;
-            }
-            if (hush)
-                l = r = 0.0f;
-            if (l > 0.001f || l < -0.001f)
-                out_sound = 1;
-            if (l >= 1.0f || l <= -1.0f || r >= 1.0f || r <= -1.0f)
-                out_clips++;
-            l = l > 1.0f ? 1.0f : l < -1.0f ? -1.0f : l;
-            r = r > 1.0f ? 1.0f : r < -1.0f ? -1.0f : r;
-            lr[2u * (done + i)] = (int32_t)(l * gain_now);
-            lr[2u * (done + i) + 1u] = (int32_t)(r * gain_now);
-        }
-        done += m;
-    }
-    shown_step = sk_step(&core);
+    sound_out(lr, n, master_q12);
     shown_g = core.g;
     shown_rel = (int32_t)(core.ib_last - core.g - core.off_int);
     shown_jb = core.ib_last;
@@ -93,8 +46,6 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     }
 }
 
-void app_panic(void) { hush = 1; }
-
 /* --------------------------------------------------------------------- UI --- */
 static const uint8_t WHITE[16] = PLAT_WHITE_KEYS;
 
@@ -106,46 +57,6 @@ static struct {
     uint8_t redraw, redraw_lanes;
 } ui;
 
-static void int_text(int32_t v, char *b)
-{
-    char t[12];
-    int n = 0;
-    uint32_t u = (uint32_t)(v < 0 ? -v : v);
-    do
-        t[n++] = (char)('0' + u % 10u);
-    while ((u /= 10u) && n < 11);
-    if (v < 0)
-        *b++ = '-';
-    while (n)
-        *b++ = t[--n];
-    *b = 0;
-}
-
-static void cat(char *d, const char *s)  /* no libc */
-{
-    while (*d)
-        d++;
-    while (*s)
-        *d++ = *s++;
-    *d = 0;
-}
-
-void app_say(const char *a, const char *b)   /* to a screen reader only: the screen has no banners */
-{
-    char t[48];
-    uint32_t i = 0, j;
-    if (!ann_on())
-        return;
-    for (j = 0; a && a[j] && i < 46u; j++)
-        t[i++] = a[j];
-    if (b && b[0] && i < 46u)
-        t[i++] = ' ';
-    for (j = 0; b && b[j] && i < 46u; j++)
-        t[i++] = b[j];
-    t[i] = 0;
-    ann_say(t, 0, ANN_NOW);
-}
-
 /* a knob's value in plain words, by the core's own laws (core.h) */
 static void knob_text(int k, int32_t v, char *t)
 {
@@ -154,7 +65,7 @@ static void knob_text(int k, int32_t v, char *t)
     t[0] = 0;
     switch (k) {
     case 0:                              /* how much of the figure B plays before it starts again */
-        int_text(if_cycle(f), u);
+        put_n(u, if_cycle(f), 0);
         cat(t, u);
         cat(t, " OF 16");
         break;
@@ -163,17 +74,17 @@ static void knob_text(int k, int32_t v, char *t)
             cat(t, "HELD");
             break;
         }
-        int_text((int32_t)(if_drift_bars(f) + 0.5f), u);
+        put_n(u, (int32_t)(if_drift_bars(f) + 0.5f), 0);
         cat(t, u);
         cat(t, " BARS");
         break;
     case 2:
         cat(t, v < 45 ? "APART " : v <= 55 ? "BOTH " : "MEET ");
-        int_text(v, u);
+        put_n(u, v, 0);
         cat(t, u);
         break;
     default:                             /* cents */
-        int_text((int32_t)(if_cents(f) + 0.5f), u);
+        put_n(u, (int32_t)(if_cents(f) + 0.5f), 0);
         cat(t, u);
         cat(t, " CENTS");
         break;
@@ -421,28 +332,13 @@ void app_frame(void)
  * len (B's loop), keys (white keys taken), meets (meetings so far), barmeets (meetings in the last whole bar) */
 int app_expect(const char *what, int *got)
 {
-    if (what[0] == 'k' && what[1] >= '1' && what[1] <= '4' && !what[2])
-        *got = what[1] - '1' < SK_NK ? applied[what[1] - '1'] : -1;
-    else if (!strcmp(what, "step"))
-        *got = shown_step;
-    else if (!strcmp(what, "sound"))
-        *got = (int)out_sound;
-    else if (!strcmp(what, "clips"))
-        *got = (int)out_clips;
-    else if (!strcmp(what, "bad"))
-        *got = (int)out_bad;
-    else if (!strcmp(what, "ahead"))
-        *got = (int)shown_ahead;
-    else if (!strcmp(what, "len"))
-        *got = shown_len;
-    else if (!strcmp(what, "keys"))
-        *got = (int)shown_keyn;
-    else if (!strcmp(what, "meets"))
-        *got = (int)shown_meets;
-    else if (!strcmp(what, "barmeets"))
-        *got = (int)shown_bar_meets;
-    else
-        return 0;
-    return 1;
+    const sk_fact facts[] = {
+        { "ahead", (int)shown_ahead },
+        { "len", shown_len },
+        { "keys", (int)shown_keyn },
+        { "meets", (int)shown_meets },
+        { "barmeets", (int)shown_bar_meets },
+    };
+    return EXPECT_KNOBS(what, got, facts);
 }
 #endif

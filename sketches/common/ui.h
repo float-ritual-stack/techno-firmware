@@ -5,10 +5,11 @@
 #pragma once
 #include "app.h"
 #include "fastmath.h"
+#include "p_math.h"
 
 /* -------------------------------------------------------- the audio interrupt's --- */
 static sk_core core;                     /* the main loop only reads it */
-static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;
+static float sk_mem[SK_MEM_FLOATS > 0 ? SK_MEM_FLOATS : 1] PLAT_POOL;   /* big memory: the pool, not .bss */
 static float sk_buf[2u * APP_BLOCK];
 static volatile int32_t shown_step = -1;
 static volatile uint32_t out_sound, out_clips, out_bad, hush;

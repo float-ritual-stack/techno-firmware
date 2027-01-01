@@ -11,50 +11,27 @@
  * Two contexts: app_frame (the main loop) writes volatile wants and a queue of key presses; app_render (the audio
  * interrupt) owns the core and sends a want only when it changed. Only the main loop writes want[]: a recall moves
  * LENGTH and STRAY in the core, and the main loop takes them back into want[] when it sees knob_gen move. */
-#define SK_STEPS 16
+#include "ui_knobs.h"
 
-static sk_core core;                     /* the audio interrupt's alone */
-static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;   /* the echo's lines and the slots: the pool, not .bss */
-static float sk_buf[2u * APP_BLOCK];     /* one block, stereo: static, not on the interrupt's stack */
-
-static volatile int32_t want[4];         /* the main loop's knobs, in hundredths */
-static volatile int32_t applied[4];      /* the last want the audio side saw and sent the core (the host's expect kN) */
 static volatile int32_t core_k[4];       /* the core's knobs after the last block, in hundredths (a recall moves two) */
-static volatile int32_t shown_step = -1;
 static volatile uint8_t shown_cell[RC_NL][RC_MAXL];   /* bit 7: written lately; bits 0..4: 0 silent, 1 + the note's place */
 static volatile int32_t shown_cur[RC_NL], shown_len, shown_pend, shown_from, shown_away;
 static volatile uint32_t shown_full, shown_held, shown_gen, shown_redraws, shown_jumps;
-static volatile uint32_t out_sound, out_clips, out_bad;
-static volatile uint32_t hush;           /* app_panic: silence */
 static volatile uint8_t key_q[16];       /* key gestures for the audio side: (what << 4) | which */
 static volatile uint32_t key_w, key_r;
-static float gain_now;
 enum { Q_KEEP = 1, Q_RECALL = 2, Q_HOLD = 3 };
 
 void app_init(void)
 {
-    int k;
-    for (k = 0; k < SK_NK; k++)
-        want[k] = applied[k] = (int32_t)(SK_DEF[k] * 100.0f + 0.5f);
-    sk_init(&core, 1u, sk_mem);
-    for (k = 0; k < SK_NK; k++)
-        sk_set(&core, k, (float)applied[k] * 0.01f);
+    knobs_start();
     shown_pend = shown_from = -1;
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    uint32_t i, done = 0, full = 0, held = 0;
-    float gain = (float)master_q12 * (1.0f / 4096.0f) * 8300000.0f;   /* MASTER: full scale is 2^23 */
+    uint32_t full = 0, held = 0;
     int k, l;
-    for (k = 0; k < SK_NK; k++) {        /* the hand's wants, at the block's start: only one that changed is sent, so a
-                                          * want the main loop has not yet taken back from a recall undoes nothing */
-        int32_t w = want[k];
-        if (w != applied[k]) {
-            applied[k] = w;
-            sk_set(&core, k, (float)w * 0.01f);
-        }
-    }
+    knobs_in();
     while (key_r != key_w) {             /* the keys pressed since the last block */
         uint8_t q = key_q[key_r & 15u];
         if (q >> 4 == Q_KEEP)
@@ -65,33 +42,10 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
             rc_hold(&core, q & 15);
         key_r++;
     }
-    while (done < n) {
-        uint32_t m = n - done > APP_BLOCK ? APP_BLOCK : n - done;
-        sk_render(&core, sk_buf, m);
-        for (i = 0; i < m; i++) {
-            float l2 = sk_buf[2u * i], r = sk_buf[2u * i + 1u];
-            gain_now += (gain - gain_now) * 0.004f;
-            if (!(l2 - l2 == 0.0f) || !(r - r == 0.0f)) {   /* NaN or infinity: silence, never an undefined cast */
-                out_bad++;
-                l2 = r = 0.0f;
-            }
-            if (hush)
-                l2 = r = 0.0f;
-            if (l2 > 0.001f || l2 < -0.001f)
-                out_sound = 1;
-            if (l2 >= 1.0f || l2 <= -1.0f || r >= 1.0f || r <= -1.0f)
-                out_clips++;
-            l2 = l2 > 1.0f ? 1.0f : l2 < -1.0f ? -1.0f : l2;
-            r = r > 1.0f ? 1.0f : r < -1.0f ? -1.0f : r;
-            lr[2u * (done + i)] = (int32_t)(l2 * gain_now);
-            lr[2u * (done + i) + 1u] = (int32_t)(r * gain_now);
-        }
-        done += m;
-    }
+    sound_out(lr, n, master_q12);
     for (k = 0; k < SK_NK; k++)
         core_k[k] = (int32_t)(core.k[k] * 100.0f + 0.5f);
     shown_gen = core.knob_gen;           /* last: the main loop reads it, then core_k */
-    shown_step = sk_step(&core);
     shown_len = core.len;
     for (l = 0; l < RC_NL; l++) {
         shown_cur[l] = core.cur[l];
@@ -113,8 +67,6 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     shown_jumps = core.jumps;
 }
 
-void app_panic(void) { hush = 1; }
-
 /* --------------------------------------------------------------------- UI --- */
 static const uint8_t WHITE[16] = PLAT_WHITE_KEYS;
 static const uint8_t BLACK[11] = PLAT_BLACK_KEYS;
@@ -129,46 +81,6 @@ static struct {
     uint32_t lit;                        /* knobs turned in the last 0.4 s: their labels white */
     uint8_t redraw, redraw_loop, redraw_slots;
 } ui;
-
-static void int_text(int32_t v, char *b)
-{
-    char t[12];
-    int n = 0;
-    uint32_t u = (uint32_t)(v < 0 ? -v : v);
-    do
-        t[n++] = (char)('0' + u % 10u);
-    while ((u /= 10u) && n < 11);
-    if (v < 0)
-        *b++ = '-';
-    while (n)
-        *b++ = t[--n];
-    *b = 0;
-}
-
-static void cat(char *d, const char *s)  /* no libc */
-{
-    while (*d)
-        d++;
-    while (*s)
-        *d++ = *s++;
-    *d = 0;
-}
-
-void app_say(const char *a, const char *b)   /* to a screen reader only: the screen has no banners */
-{
-    char t[48];
-    uint32_t i = 0, j;
-    if (!ann_on())
-        return;
-    for (j = 0; a && a[j] && i < 46u; j++)
-        t[i++] = a[j];
-    if (b && b[0] && i < 46u)
-        t[i++] = ' ';
-    for (j = 0; b && b[j] && i < 46u; j++)
-        t[i++] = b[j];
-    t[i] = 0;
-    ann_say(t, 0, ANN_NOW);
-}
 
 static void queue(int what, int which)
 {
@@ -210,7 +122,7 @@ static void input(void)
                 want[k] = v;
                 ui.turned_at[k] = now;
                 ui.redraw = 1;
-                int_text(k == 1 ? len_of(v) : v, t);
+                put_n(t, k == 1 ? len_of(v) : v, 0);
                 app_say(SK_KNOB[k], t);
             }
         }
@@ -264,7 +176,7 @@ static void draw_knobs(void)
         if (k == 0 && v >= 47 && v <= 53)
             cat(t, "LOCKED");            /* WANDER's middle */
         else
-            int_text(k == 1 ? len_of(v) : v, t);
+            put_n(t, k == 1 ? len_of(v) : v, 0);
         cv_text(x + 105 - text_w(&FONT_XS, t), y, &FONT_XS, t, lit ? C_WHITE : C_HI);
         cv_rect(x, y + 16, 105, 7, C_LINE);
         if (k == 0)                      /* WANDER: a mark at the middle, the bar from it */
@@ -320,16 +232,16 @@ static void draw_slots(void)
     t[0] = 0;
     if (ui.pend >= 0) {
         cat(t, "BACK TO ");
-        int_text(ui.pend + 1, t + 8);
+        put_n(t + 8, ui.pend + 1, 0);
     } else if (ui.from >= 0) {
         char m[12];
         cat(t, "SLOT ");
-        int_text(ui.from + 1, t + 5);
+        put_n(t + 5, ui.from + 1, 0);
         if (ui.away == 0)
             cat(t, " AS KEPT");
         else {
             cat(t, ", ");
-            int_text(ui.away, m);
+            put_n(m, ui.away, 0);
             cat(t, m);
             cat(t, " MOVED");
         }
@@ -415,34 +327,16 @@ void app_frame(void)
  * (cells away from it), held (the held lanes, a bit each), redraws and jumps (WANDER's work so far) */
 int app_expect(const char *what, int *got)
 {
-    if (what[0] == 'k' && what[1] >= '1' && what[1] <= '4' && !what[2])
-        *got = what[1] - '1' < SK_NK ? applied[what[1] - '1'] : -1;
-    else if (!strcmp(what, "step"))
-        *got = shown_step;
-    else if (!strcmp(what, "sound"))
-        *got = (int)out_sound;
-    else if (!strcmp(what, "clips"))
-        *got = (int)out_clips;
-    else if (!strcmp(what, "bad"))
-        *got = (int)out_bad;
-    else if (!strcmp(what, "len"))
-        *got = shown_len;
-    else if (!strcmp(what, "full"))
-        *got = (int)shown_full;
-    else if (!strcmp(what, "pend"))
-        *got = shown_pend + 1;
-    else if (!strcmp(what, "from"))
-        *got = shown_from + 1;
-    else if (!strcmp(what, "away"))
-        *got = shown_away;
-    else if (!strcmp(what, "held"))
-        *got = (int)shown_held;
-    else if (!strcmp(what, "redraws"))
-        *got = (int)shown_redraws;
-    else if (!strcmp(what, "jumps"))
-        *got = (int)shown_jumps;
-    else
-        return 0;
-    return 1;
+    const sk_fact facts[] = {
+        { "len", shown_len },
+        { "full", (int)shown_full },
+        { "pend", shown_pend + 1 },
+        { "from", shown_from + 1 },
+        { "away", shown_away },
+        { "held", (int)shown_held },
+        { "redraws", (int)shown_redraws },
+        { "jumps", (int)shown_jumps },
+    };
+    return EXPECT_KNOBS(what, got, facts);
 }
 #endif
