@@ -135,6 +135,10 @@ The way in is the crank. A finger that goes round clockwise turns it (16 clicks 
 back. `Hold: flat out` keeps it at full speed. `Sound` has the pins on the rim and all 36 dials, with the firmware's own words. Dials, rim and cellar
 are kept by themselves. On a computer: scroll or the arrow keys to crank, space for flat out. Its test: `pocket/tests/rosin.mjs`.
 
+## THUMBS
+
+No FM-1 behind this one: a cube of six sounds turned with one thumb, on the kit alone. `thumbs/README.md`.
+
 ## Another toy
 
 `NAME/web.c` (what the page may ask, and what it draws from), `NAME/worklet.js`, `NAME/index.html`. The way in should come from what that toy

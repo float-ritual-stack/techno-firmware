@@ -1,0 +1,71 @@
+// SPDX-License-Identifier: MPL-2.0
+// THUMBS without a page: the cube's rules, and what the sound measures.   pocket/thumbs/build.sh && node pocket/thumbs/tests/cube.mjs [--loud] [--wav DIR]
+import { readFileSync, writeFileSync } from "node:fs";
+const wasm = new WebAssembly.Module(readFileSync(new URL("../../../build/pocket/site/thumbs/thumbs.wasm", import.meta.url)));
+const CELL = 10 + 6 + 12 + 12 + 12, LIVES = CELL + 96, TURN = 16, FACES = ["low", "hats", "voice", "tick", "metal", "air"];
+export function open(kept) {
+  const ex = new WebAssembly.Instance(wasm, {}).exports;
+  if (kept) new Uint8Array(ex.memory.buffer, ex.th_save_at(), kept.length).set(kept);
+  ex.th_boot();
+  const st = () => new Float32Array(ex.memory.buffer, ex.th_state(), ex.th_state_n()).slice();
+  const run = (sec) => { const n = Math.ceil(sec * 44100 / 128), o = new Float32Array(n * 128); for (let i = 0; i < n; i++) { ex.th_run(); o.set(new Float32Array(ex.memory.buffer, ex.th_l(), 128), i * 128); } return o; };
+  return { ex, st, run, cells: () => Array.from(st().subarray(CELL, CELL + 96)), lives: () => Array.from(st().subarray(LIVES, LIVES + 96)), bar: (k = 1) => k * 240 / st()[2] };
+}
+const db = (x) => 10 * Math.log10(x + 1e-12), args = process.argv.slice(2);
+export function bands(x, edges = [[20, 120], [120, 500], [500, 2000], [2000, 6000], [6000, 16000]]) {   // mean power in each, by an FFT of 4096
+  const N = 4096, e = new Float64Array(N / 2); let frames = 0;
+  for (let at = 0; at + N <= x.length; at += N / 2, frames++) {
+    const re = new Float64Array(N), im = new Float64Array(N);
+    for (let i = 0, j = 0; i < N; i++) { re[j] = x[at + i] * (.5 - .5 * Math.cos(2 * Math.PI * i / N)); let m = N >> 1; while (j & m) { j ^= m; m >>= 1; } j |= m; }
+    for (let s = 2; s <= N; s <<= 1) for (let k = 0; k < s / 2; k++) { const c = Math.cos(-2 * Math.PI * k / s), d = Math.sin(-2 * Math.PI * k / s);
+      for (let i = k; i < N; i += s) { const j = i + s / 2, a = re[j] * c - im[j] * d, b = re[j] * d + im[j] * c; re[j] = re[i] - a; im[j] = im[i] - b; re[i] += a; im[i] += b; } }
+    for (let i = 0; i < N / 2; i++) e[i] += (re[i] ** 2 + im[i] ** 2) * 16 / 3 / N / N;
+  }
+  return edges.map(([a, b]) => { let s = 0; for (let i = Math.ceil(a * N / 44100); i < b * N / 44100; i++) s += e[i]; return db(s / frames); });
+}
+const peak = (x) => x.reduce((a, v) => Math.max(a, Math.abs(v)), 0), rms = (x) => db(x.reduce((a, v) => a + v * v, 0) / x.length);
+let bad = 0;
+const must = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) bad++; };
+
+function rules() {
+  const t = open(), at = t.cells(), homes = t.lives(), same = (a, b) => a.join() === b.join(), sum = (a) => a.reduce((x, y) => x + y, 0);
+  const rings = Array.from({ length: 12 }, (_, r) => Array.from({ length: 16 }, (__, p) => p).map((p) => t.ex.th_ring(r, p)));
+  const times = Array(96).fill(0); rings.flat().forEach((c) => times[c]++);
+  must(times.every((n) => n === 2), "every tile is on exactly two rings, one across and one down");
+  must(rings.every((r) => new Set(r).size === 16 && [0, 4, 8, 12].every((p) => new Set(r.slice(p, p + 4).map((c) => c >> 4)).size === 1)), "a ring goes through four faces, four tiles each");
+  let lines = true;
+  for (let f = 0; f < 6; f++) for (let l = 0; l < 8; l++) { const v = t.ex.th_line(f, l), w = v & 1 ? 1 : -1; for (let j = 0; j < 4; j++) lines &&= rings[v >> 6][(v >> 1 & 31) + w * j + 16 & 15] === f * 16 + (l < 4 ? l * 4 + j : j * 4 + l - 4); }
+  must(lines, "each row and column of a face is where th_line says");
+  t.ex.th_turn(3, 4); must(!same(t.cells(), at) && sum(t.cells()) === sum(at), "a side round moves hits and loses none"); t.ex.th_turn(3, -4); must(same(t.cells(), at) && t.st()[6] === 0, "and back is as it was, with nothing to solve");
+  let seed = 7; const dice = (n) => (seed = seed * 48271 % 2147483647) % n;
+  for (let i = 0; i < 900; i++) t.ex.th_turn(dice(12), dice(9) - 4);
+  must(sum(t.cells()) === sum(at), "900 turns: as many hits as before"); must(!same(t.lives(), homes), "and a mess");
+  t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at) && same(t.lives(), homes) && t.st()[5] === 0, "SOLVE takes even that home, within two bars");
+  t.ex.th_mix(); t.run(t.bar(1.5)); must(t.st()[6] > 1 && t.st()[5] === 0, "MIX turns it for a bar"); t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at), "and SOLVE undoes that");
+  t.ex.th_drift(1); t.ex.th_flick(5, 1); const a = t.st()[TURN + 5]; t.run(t.bar(4)); must(t.st()[TURN + 5] - a >= 3, "with DRIFT a flicked ring goes on, a tile a bar");
+  keeps(t, at);
+}
+function keeps(t, at) {
+  const same = (a, b) => a.join() === b.join();
+  const k = new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), t.ex.th_save_n()).slice(), u = open(k); must(same(u.cells(), t.cells()), "what is kept comes back");
+  k[0] ^= 1; must(same(open(k).cells(), at), "and something else is not taken for it");
+  const w = open(), b0 = w.cells(); w.run(w.bar(10)); must(same(w.cells(), b0), "nothing moves for ten bars"); let moved = 0, home = 0; for (let i = 0; i < 30; i++) { w.run(w.bar(1)); if (same(w.cells(), b0)) home++; else moved++; } must(moved > 5 && home > 5, `left alone it goes out and comes home (${moved} bars out, ${home} home)`);
+}
+function sounds() {
+  const names = (t, p) => { const b = new Uint8Array(t.ex.memory.buffer); let s = ""; for (; b[p]; p++) s += String.fromCharCode(b[p]); return s; };
+  for (let k = 0; k < 6; k++) {
+    const to = () => { const t = open(); t.ex.th_next(k); t.run(1); return t; }, t = to(), all = t.run(t.bar(8));
+    console.log(`\n${names(t, t.ex.th_name(k))}   rms ${rms(all).toFixed(1)}  peak ${peak(all).toFixed(2)}   ${bands(all).map((v) => v.toFixed(0)).join(" ")}`);
+    must(peak(all) < .98 && rms(all) > -24 && bands(all)[0] > bands(all)[3] + 8, "loud enough, not at the ceiling, the floor well over the top");
+    if (args.includes("--wav")) wav(`${args[args.indexOf("--wav") + 1]}/${k}.wav`, all);
+    if (!args.includes("--loud")) continue;
+    for (let f = -1; f < 6; f++) {
+      const say = (x, y) => { const s = to(); for (let g = 0; g < 7; g++) s.ex.th_mute(g, g !== (f < 0 ? 6 : f)); if (f >= 0) { const c = s.cells(); for (let i = 0; i < 16; i++) if ((c[f * 16 + i] > 0) !== (i % 4 === 2)) s.ex.th_tap(f * 16 + i); s.ex.th_lean(f, x, y); } s.run(1); return s.run(s.bar(4)); };
+      const show = (o) => `${rms(o).toFixed(0)} [${bands(o).map((v) => v.toFixed(0)).join(" ")}]`, o = say(.5, .5);
+      console.log(`  ${(FACES[f] ?? "kick").padEnd(6)}${names(t, t.ex.th_sound(k, f < 0 ? 6 : f)).padEnd(14)} ${show(o)}` + (f < 0 ? "" : `   dark ${show(say(0, .5))}  bright ${show(say(1, .5))}  short ${rms(say(.5, 0)).toFixed(0)} long ${rms(say(.5, 1)).toFixed(0)}`));
+    }
+  }
+}
+function wav(to, x) { const b = Buffer.alloc(44 + 2 * x.length); b.write("RIFF", 0); b.writeUInt32LE(36 + 2 * x.length, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(44100, 24); b.writeUInt32LE(88200, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(2 * x.length, 40); x.forEach((v, i) => b.writeInt16LE(Math.round(v * 32767), 44 + 2 * i)); writeFileSync(to, b); }
+rules(); sounds();
+console.log(bad ? `\n${bad} failed` : "\nall good"); process.exitCode = bad ? 1 : 0;
