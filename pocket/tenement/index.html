@@ -203,6 +203,7 @@ import { shaped, SHAPED, OPENS } from "./shapes.js?b={{BUILD}}";
 import { figure, thrown as thrownOff } from "./figures.js?b={{BUILD}}";
 import { Look } from "./look.js?b={{BUILD}}";
 import { looper, why } from "./loops.js?b={{BUILD}}";
+import { touches } from "./fingers.js?b={{BUILD}}";
 import { presets } from "./signs.js?b={{BUILD}}";
 import * as nudge from "./nudge.js?b={{BUILD}}";
 import { session, ended, packLoops, unpackLoops } from "./session.js?b={{BUILD}}";
@@ -286,28 +287,7 @@ const wide = (lo, hi) => hi - lo > 400;
 const place = (v, lo, hi) => (wide(lo, hi) ? Math.log1p(Math.max(0, v - lo) / 30) / Math.log1p((hi - lo) / 30) : (v - lo) / (hi - lo || 1));
 const value = (x, lo, hi) => Math.round(wide(lo, hi) ? lo + 30 * Math.expm1(clamp(x) * Math.log1p((hi - lo) / 30)) : lo + clamp(x) * (hi - lo));
 
-/* ---- fingers. Each has a target that says what it does; one the phone has lost is let go of */
-const fingers = new Map();
-function hand(node_, h) {
-  node_.addEventListener("touchstart", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });   // no click after it: a phone may give that to the button next door
-  node_.addEventListener("pointerdown", (e) => {
-    if (!playing || (e.pointerType === "mouse" && e.button)) return;
-    e.preventDefault();
-    let n = 0; while ([...fingers.values()].some((f) => f.n === n && f.id !== e.pointerId)) n++;   // (the number the engine knows it by)
-    const f = { h, n, id: e.pointerId, on: e.currentTarget, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), far: 0, box: e.currentTarget.getBoundingClientRect(), hit: e.target };
-    try { f.on.setPointerCapture(e.pointerId); } catch { /* it goes on without */ }
-    if (fingers.has(e.pointerId)) lift(fingers.get(e.pointerId), true);
-    fingers.set(e.pointerId, f);
-    h.down?.(f);
-  });
-}
-const lift = (f, lost) => { if (fingers.get(f.id) !== f) return; fingers.delete(f.id); clearTimeout(f.timer); f.h.up?.(f, lost); };
-addEventListener("pointermove", (e) => { const f = fingers.get(e.pointerId); if (!f) return; if (e.pointerType === "mouse" && !e.buttons) { lift(f, true); return; } f.x = e.clientX; f.y = e.clientY; f.far = Math.max(f.far, Math.hypot(f.x - f.x0, f.y - f.y0)); f.h.move?.(f); });
-addEventListener("pointerup", (e) => { const f = fingers.get(e.pointerId); if (f) lift(f, false); });
-addEventListener("pointercancel", (e) => { const f = fingers.get(e.pointerId); if (f) lift(f, true); });
-addEventListener("touchend", (e) => { if (!e.touches.length) setTimeout(() => { if (!e.touches.length) for (const f of [...fingers.values()]) if (performance.now() - f.t > 80 && !document.hidden) lift(f, true); }, 60); });
-const gone = () => { for (const f of [...fingers.values()]) lift(f, true); };
-addEventListener("blur", gone); document.addEventListener("visibilitychange", () => { if (document.hidden) gone(); });
+const { fingers, hand, lift, gone } = touches(() => !!playing);   // (fingers.js)
 document.addEventListener("gesturestart", (e) => e.preventDefault()); document.addEventListener("contextmenu", (e) => e.preventDefault());
 
 /* a slider: read() gives { v, lo, hi, name, text, say, now }, put(v) asks. Where something else moves it (now: an LFO, a loop, the wandering, a
@@ -476,15 +456,16 @@ function build() {
       f.off ??= f.from.map((v, i) => v - 100 * to[i]);
       to.forEach((v, i) => { const n = Math.round(clamp(100 * v + late * f.off[i], 0, 100)); if (n !== f.v[i]) act("pg_move", 10 * (i + 1) + f.n, f.v[i] = n); });
     };
-    const begin = (f) => { if (f.begun || fingers.get(f.id) !== f) return; f.begun = true; f.wrote = L_.rec || L_.erase; for (const i of [0, 1]) touch(10 * (i + 1) + f.n, ROOM, 2 * p + i); f.from = [0, 1].map((i) => Math.round(st[S.DIAL + 2 * p + i])); f.t0 = performance.now(); come(f); };
+    const begin = (f) => { if (f.begun || fingers.get(f.id) !== f) return; if (f.due) { setTimeout(() => begin(f), 50); return; } f.begun = true; f.wrote = L_.rec || L_.erase; for (const i of [0, 1]) touch(10 * (i + 1) + f.n, ROOM, 2 * p + i); f.from = [0, 1].map((i) => Math.round(st[S.DIAL + 2 * p + i])); f.t0 = performance.now(); come(f); };
     const come = (f) => { if (fingers.get(f.id) !== f || performance.now() - f.t0 > 400) return; put(f); requestAnimationFrame(() => come(f)); };
     hand(d, {
+      mends: true,
       down: (f) => { if ([...fingers.values()].some((o) => o !== f && o.on === d)) { f.idle = true; return; } if (L_.finding) { f.idle = true; L_.found(ROOM, !L_.has(ROOM, 2 * p) && L_.has(ROOM, 2 * p + 1) ? 2 * p + 1 : 2 * p); return; } f.t0 = performance.now(); f.stood = [0, 1].map((i) => st[S.SET + 2 * p + i]); f.v = []; if (L_.rec || L_.erase) setTimeout(() => begin(f), 170); else begin(f); },   // (what is written waits to see that it isn't a tap)
       move: (f) => { if (f.idle) return; if (!f.begun && f.far > 5) begin(f); if (f.begun) put(f); },
       up: (f, lost) => {
         if (f.idle) return;
         if (f.begun) { act("pg_off", 10 + f.n); act("pg_off", 20 + f.n); }
-        const now = performance.now(), tap = !lost && !(f.begun && f.wrote) && f.far < 10 && now - f.t0 < 240;
+        const now = f.ended, tap = !lost && !(f.begun && f.wrote) && f.far < 10 && now - f.t0 < 240;
         if (!tap && f.begun) d.left = [...f.v];                // where it was let go of: WHOLE LOOP takes it from there
         if (tap && f.begun) f.stood.forEach((v, i) => order(DO.DIAL, 2 * p + i, v));   // (a tap leaves it where it was)
         if (tap && now - (d.tapped ?? -1e9) < 420) { goHome(p); d.tapped = undefined; }

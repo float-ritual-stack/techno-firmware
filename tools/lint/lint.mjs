@@ -28,7 +28,7 @@ function staged() {
     else if (/^pocket\/\w+\/index\.html$/.test(f)) put(f.replace(".html", ".js"), scriptOf(readFileSync(join(root, f), "utf8")));
   }
   for (const [page, files] of Object.entries(PAGES)) put(`pocket/${page}/engine.d.ts`, engineTypes(files.concat(page === "hands" || page === "thumbs" ? [] : EMU).filter((f) => existsSync(join(root, f))).map((f) => readFileSync(join(root, f), "utf8"))));
-  for (const f of ["session", "signs", "nudge", "loops"]) put(`pocket/hands/${f}.js`, `export * from "../tenement/${f}.js";\n`);   // (pocket/hands/build.sh copies them)
+  for (const f of ["session", "signs", "nudge", "loops", "fingers"]) put(`pocket/hands/${f}.js`, `export * from "../tenement/${f}.js";\n`);   // (pocket/hands/build.sh copies them)
   return (f) => f.replace(/^(pocket\/\w+\/index)\.js$/, "$1.html");
 }
 

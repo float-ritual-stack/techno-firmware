@@ -135,7 +135,9 @@ function go(/** @type {number} */ f) {
 /* ---- the thumb. One finger; a second one is the palm. Drag: the row goes with it. Flick: it goes round the corner. Tap: a tile. Stay: the sound */
 const cv = /** @type {HTMLCanvasElement} */ ($("c")), g = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")), still = matchMedia("(prefers-reduced-motion: reduce)");
 let /** @type {Finger | null} */ finger = null, W = 0, H = 0, px = 1, T = 80, bx = 0, by = 0, cubeX = 0, cubeY = 0, cubeR = 40;
-const PEEK = 20, SLOP = 12, STAY = 340, AGAIN = 80, NEAR = 24, FAST = .42;   // px, px, ms; iOS can lift a resting finger and put it down again 17 ms later: that is the same finger
+const PEEK = 20, SLOP = 12, STAY = 340, NEAR = 24, FAST = .42;   // px, px, ms; iOS can lift a resting finger and put it down again 17 ms later: that is the same finger
+/** how long a lift waits to be believed (as tenement/fingers.js has it): short after a quick tap, so two taps stay two @param {Finger} f */
+const again = (f) => f.up - f.at < 200 ? 40 : 80;
 const /** @type {{ x: number, y: number, t: number }[]} */ dots = [];
 const buzz = (/** @type {number} */ ms) => { try { navigator.vibrate?.(ms); } catch { /* an iPhone has none for a page */ } };
 const where = (/** @type {PointerEvent} */ e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
@@ -143,7 +145,7 @@ cv.onpointerdown = (/** @type {PointerEvent} */ e) => {
   const [x, y] = where(e), t = performance.now();
   if (!playing || !st) return;
   if (finger && !finger.up) return;
-  if (finger && t - finger.up < AGAIN && Math.hypot(x - finger.x, y - finger.y) < NEAR) { const f = finger; f.id = e.pointerId; f.up = 0; f.x0 += x - f.x; f.y0 += y - f.y; f.x = x; f.y = y; hold(e); return; }
+  if (finger && t - finger.up < again(finger) && Math.hypot(x - finger.x, y - finger.y) < NEAR) { const f = finger; f.id = e.pointerId; f.up = 0; f.x0 += x - f.x; f.y0 += y - f.y; f.x = x; f.y = y; hold(e); return; }
   if (finger) settle(finger);
   const col = Math.floor((x - bx) / T), row = Math.floor((y - by) / T);
   if (x < bx - PEEK || x > bx + 4 * T + PEEK || y < by - PEEK || y > by + 4 * T + PEEK) return;
@@ -188,7 +190,7 @@ function lift(/** @type {PointerEvent} */ e) {
   if (!f || f.id !== e.pointerId || f.up) return;
   f.up = performance.now();
   if (f.mode === "turn" && Math.abs(speed(f)) > FAST) { fling(f, Math.sign(speed(f))); finger = null; call("th_hand", -1); return; }
-  setTimeout(() => { if (finger === f && f.up && performance.now() - f.up >= AGAIN - 4) settle(f); }, AGAIN);
+  setTimeout(() => { if (finger === f && f.up && performance.now() - f.up >= again(f) - 4) settle(f); }, again(f));
 }
 function settle(/** @type {Finger} */ f) {                                  // it is really gone
   finger = null;

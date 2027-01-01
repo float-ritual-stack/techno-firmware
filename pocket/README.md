@@ -152,6 +152,7 @@ is about: QUARTERS is a hand's movement, so here it is drawing.
     LONG=1 node pocket/tests/fingers.mjs http://localhost:8000/quarters/   # only the take that fills the tape: 45 seconds
     pocket/build.sh tenement                                          # build/pocket/site/tenement
     node pocket/tests/tenement.mjs http://localhost:8000/tenement/    # the same for TENEMENT
+    node pocket/tests/held.mjs http://localhost:8000/hands/           # a held finger the phone keeps losing is one touch (fingers.js); TENEMENT's page too (seconds)
     node pocket/tests/tiles.mjs http://localhost:8000/tenement/       # Generative's tiles: names, swipes, over a catch (2 minutes)
     node pocket/tests/blocks.mjs http://localhost:8000/tenement/      # presets in a loop as blocks, by finger and by mouse; HANDS' page too (a minute)
     node pocket/tests/solo.mjs http://localhost:8000/tenement/        # a sound alone in Noodle: Hold and Live (half a minute)
