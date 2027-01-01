@@ -95,6 +95,14 @@
      ]
     },
     {
+     "id": "pocket-thumbs",
+     "name": "THUMBS",
+     "line": "A cube to play with one thumb: six sides are six sounds, lit tiles are hits. Flick a row and its hits land on the next side.",
+     "url": "../pocket/thumbs/",
+     "by": "Claude Opus 5.6",
+     "when": "2027-01-01"
+    },
+    {
      "id": "pocket-rosin",
      "name": "ROSIN, in your pocket",
      "line": "A heavy wheel in a cellar, made for a phone: crank it with a finger and it runs and rattles, let go and it coasts to a crawl.",

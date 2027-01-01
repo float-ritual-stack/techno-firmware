@@ -17,7 +17,7 @@ const old = /^(archive|studies|fm1-base|web\/textures)\/|\/vendor\/|^sketches\/c
 
 /* a page's script is checked as a file of its own, its lines where they are in the page */
 const scriptOf = (html) => { let on = false; return html.split("\n").map((l) => { if (on && l.includes("</script")) on = false; const keep = on; if (!on && /<script[^>]*>\s*$/.test(l)) on = true; return keep ? l : ""; }).join("\n"); };
-const PAGES = { tenement: ["pocket/tenement/web.c", "pocket/tenement/loops.h"], hands: ["pocket/tenement/loops.h", "pocket/hands/page.c"], quarters: ["pocket/quarters/web.c"], rosin: ["pocket/rosin/web.c"] };
+const PAGES = { tenement: ["pocket/tenement/web.c", "pocket/tenement/loops.h"], hands: ["pocket/tenement/loops.h", "pocket/hands/page.c"], quarters: ["pocket/quarters/web.c"], rosin: ["pocket/rosin/web.c"], thumbs: ["pocket/thumbs/page.c"] };
 const EMU = "fm1-base/web/emu/emu_web.c";
 
 function staged() {
@@ -27,7 +27,7 @@ function staged() {
     if (/\.(m?js|ts|tsx)$/.test(f) && !f.startsWith("tools/lint/node_modules")) put(f, readFileSync(join(root, f), "utf8"));
     else if (/^pocket\/\w+\/index\.html$/.test(f)) put(f.replace(".html", ".js"), scriptOf(readFileSync(join(root, f), "utf8")));
   }
-  for (const [page, files] of Object.entries(PAGES)) put(`pocket/${page}/engine.d.ts`, engineTypes(files.concat(page === "hands" ? [] : EMU).filter((f) => existsSync(join(root, f))).map((f) => readFileSync(join(root, f), "utf8"))));
+  for (const [page, files] of Object.entries(PAGES)) put(`pocket/${page}/engine.d.ts`, engineTypes(files.concat(page === "hands" || page === "thumbs" ? [] : EMU).filter((f) => existsSync(join(root, f))).map((f) => readFileSync(join(root, f), "utf8"))));
   for (const f of ["session", "signs", "nudge", "loops"]) put(`pocket/hands/${f}.js`, `export * from "../tenement/${f}.js";\n`);   // (pocket/hands/build.sh copies them)
   return (f) => f.replace(/^(pocket\/\w+\/index)\.js$/, "$1.html");
 }

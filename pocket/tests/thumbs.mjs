@@ -1,0 +1,52 @@
+// SPDX-License-Identifier: MPL-2.0
+// THUMBS played with a real finger (touch events), and pictures of it.   node pocket/tests/thumbs.mjs PAGE_URL [OUTDIR]
+import { createRequire } from "node:module";
+const { chromium } = createRequire(import.meta.url)("playwright");
+const [url, out = "/tmp"] = process.argv.slice(2), bad = [];
+const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
+const must = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) process.exitCode = 1; };
+async function open(width, height) {
+  const c = await b.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), p = await c.newPage(), cdp = await c.newCDPSession(p);
+  p.on("pageerror", (e) => bad.push(e.message)); p.on("console", (m) => m.type() === "error" && bad.push(m.text()));
+  const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
+  const S = (f) => p.evaluate(f), wait = (ms) => p.waitForTimeout(ms), shot = (n) => p.screenshot({ path: `${out}/${n}.png` });
+  const at = async (col, row) => S(`(() => { const r = cv.getBoundingClientRect(); return [r.left + bx + (${col} + .5) * T, r.top + by + (${row} + .5) * T]; })()`);
+  const swipe = async (from, to, steps, ms, rest = 0) => { const [a, d] = [await at(...from), await at(...to)]; await touch("touchStart", ...a); for (let i = 1; i <= steps; i++) { await touch("touchMove", a[0] + (d[0] - a[0]) * i / steps, a[1] + (d[1] - a[1]) * i / steps); await wait(ms); } if (rest) await wait(rest); };
+  await p.goto(url); await p.waitForFunction("st && line.length"); await wait(400);
+  return { p, S, wait, shot, at, swipe, touch };
+}
+const turned = "Array.from(st.slice(S.TURN, S.TURN + 12))", cells = "Array.from(st.slice(S.CELL, S.CELL + 96)).join('')", sum = (s) => s.split("").reduce((a, x) => a + Number(x), 0);
+async function upright() {
+  const { p, S, wait, shot, at, swipe, touch } = await open(390, 750);
+  await shot("1-before"); await p.tap("#start"); await p.waitForFunction("playing"); await wait(600); await shot("2-playing");
+  must(await S("ac.state") === "running", "a tap starts it");
+  const r = await S("line[face][1][0]"), t0 = await S(turned), c0 = await S(cells);
+  await swipe([1, 1], [2.25, 1], 10, 25, 200); await shot("3-drag"); await touch("touchEnd"); await wait(350);
+  must(Math.abs((await S(turned))[r] - t0[r]) === 1, "a slow drag over one tile turns the row by one");
+  const t1 = await S(turned); await swipe([1, 1], [2.1, 1], 5, 12); await touch("touchEnd"); await wait(40); await shot("4-flick"); await wait(500);
+  must(Math.abs((await S(turned))[r] - t1[r]) === 4, "a flick turns it a whole side"); console.log("    says:", await S("$('says').textContent"));
+  must(sum(await S(cells)) === sum(c0), "no hit was lost"); await shot("5-after");
+  const col = await S("line[face][4 + 2][0]"), t2 = await S(turned); await swipe([2, 3], [2, 1.9], 5, 12); await touch("touchEnd"); await wait(500);
+  must(Math.abs((await S(turned))[col] - t2[col]) === 4, "up a column too");
+  const t3 = await S(turned), a = await at(1, 2); await touch("touchStart", ...a); for (let i = 1; i <= 8; i++) { await touch("touchMove", a[0] + i * 8, a[1]); await wait(16); if (i % 3 === 0) { await wait(70); await touch("touchEnd"); await touch("touchStart", a[0] + i * 8, a[1]); } } await wait(150); const mid = await S("finger?.mode"); await touch("touchEnd"); await wait(300);
+  must(mid === "turn" && (await S(turned)).filter((v, i) => v !== t3[i]).length <= 1, "a finger the phone lifts and puts back is one finger");
+  const c1 = await S(cells); await p.touchscreen.tap(...await at(3, 3)); await wait(250); must((await S(cells)) !== c1, "a tap lights a tile"); await p.touchscreen.tap(...await at(3, 3)); await wait(250); must((await S(cells)) === c1, "and another puts it out");
+  const h = await at(1.5, 1.5); await touch("touchStart", ...h); await wait(450); await touch("touchMove", h[0] + 90, h[1] - 60); await wait(250); await shot("6-lean"); console.log("    says:", await S("$('says').textContent")); await touch("touchEnd"); await wait(200);
+  must(await S("st[S.DIAL + 2 * face] > .7 && st[S.DIAL + 2 * face + 1] > .6"), "press and stay bends the sound");
+  must((await S(cells)) === c1, "and lights nothing");
+  for (let i = 0; i < 7; i++) await p.locator("#sounds button").nth(i).tap(); await wait(400); must(await S("face") === 5 && await S("st[S.MUTE]") & 64, "the sounds turn the cube, the kick goes off"); await p.locator("#sounds button").nth(0).tap();
+  await p.tap("#solve"); await wait(150); must(await S("st[S.DOING]") === 2, "Solve begins"); await p.waitForFunction("!st[S.DOING] && !st[S.TURNED]", null, { timeout: 9000 }); must(true, "and ends with nothing turned"); await shot("7-solved");
+  await p.tap("#mix"); await wait(2600); await shot("8-mixed"); await p.tap("#drift"); await wait(200); must(await S("st[S.DRIFT]") === 1, "Drift is on"); await p.tap("#drift");
+  const k = await S("st[S.KIT]"); for (let i = 0; i < 5; i++) { await p.tap("#next"); await wait(1100); await shot(`9-cube-${i}`); } must(await S("st[S.KIT]") === (k + 5) % 6, "Next, five times"); await wait(1200);
+  const was = await S("[st[S.KIT], " + cells + "].join()"); await p.reload(); await p.waitForFunction("st && line.length"); must(await S("[st[S.KIT], " + cells + "].join()") === was, "opened again, it is as it was left");
+  const small = await S("[...document.querySelectorAll('button, a')].filter((e) => e.id !== 'start').map((e) => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width < 44 || r.height < 44).map(([w, r]) => `${w} ${r.width}x${r.height}`)"); must(!small.length, `every button is 44 or more ${small}`);
+}
+async function wide() {
+  const { p, S, wait, shot, swipe, touch } = await open(750, 342);
+  await p.tap("#start"); await p.waitForFunction("playing"); await wait(500); const r = await S("line[face][2][0]"), t0 = await S(turned);
+  await swipe([2, 2], [1, 2], 5, 12); await touch("touchEnd"); await wait(500); must(Math.abs((await S(turned))[r] - t0[r]) === 4, "on its side: a flick"); await shot("10-wide");
+  must(await S("document.documentElement.scrollHeight <= innerHeight && [...document.querySelectorAll('button, a')].every((e) => { const q = e.getBoundingClientRect(); return q.bottom <= innerHeight + 1 && q.right <= innerWidth + 1; })"), "and everything is on the screen");
+}
+await upright(); await wide();
+console.log(bad.length ? bad : "no errors"); if (bad.length) process.exitCode = 1;
+await b.close();
