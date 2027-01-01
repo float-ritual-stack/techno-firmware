@@ -161,6 +161,7 @@ tools/lint/node_modules: tools/lint/package-lock.json
 	cd tools/lint && PATH="$(dir $(LINT_NODE)):$$PATH" npm ci --no-audit --no-fund
 	touch $@
 lint: tools/lint/node_modules
+	@sketches/device_names.sh
 	$(LINT_NODE) tools/lint/lint.mjs
 lint-lower: tools/lint/node_modules
 	$(LINT_NODE) tools/lint/lint.mjs --lower

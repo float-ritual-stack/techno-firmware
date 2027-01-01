@@ -25,7 +25,7 @@ SKNAME := $(shell echo $(S) | tr A-Z a-z)
 SK_DEPS := $(wildcard $(SKD)/* $(SKD)/tests/*) $(wildcard sketches/common/*) $(wildcard parts/*.h)
 SK_INC := -Isketches/common -Iparts -I$(SKD)
 SK_CFLAGS := -O2 -std=c99 -Wall -Wextra -Wshadow -Werror=switch $(SK_INC)   # (a switch over named kinds has a case for each)
-SK_CORE_WARN := -Wdouble-promotion -Wfloat-conversion -Werror      # the core: no double anywhere, said or implied
+SK_CORE_WARN := -Wdouble-promotion -Wfloat-conversion -Werror -Wno-missing-field-initializers   # the core: no double anywhere, said or implied. (A field left out is 0)
 
 sketch-stage:
 	@test -f $(SKD)/core.c -a -f $(SKD)/core.h || { echo "no sketch $(S): sketches/$(S)/core.c and core.h"; exit 1; }
@@ -101,6 +101,7 @@ sketch-check: $(SKB)/render $(SKB)/render-san
 	 else echo "core links nothing: ok"; fi
 	@sort -t'	' -k2 -n -r $(SKB)/core.su | head -1 | awk -F'\t' -v m=$(SK_FRAME_MAX) '{ if ($$2 + 0 > m) { print "largest frame " $$1 " " $$2 " B, over " m ": FAILED"; exit 1 } \
 	   else print "largest frame: " $$2 " B (" $$1 "), under " m ": ok" }'
+	@sketches/device_names.sh $(S)
 	@$(SKB)/render check seed=$(SK_SEED) aud=$(SK_AUD)
 	@$(SANENV) $(SKB)/render-san check seed=$(SK_SEED) aud=$(SK_AUD) > $(SKB)/check-san.txt 2>&1 || { tail -20 $(SKB)/check-san.txt; echo "under the sanitizers FAILED"; exit 1; }; \
 	 echo "the whole check again under the sanitizers (bounds, undefined behaviour, float-to-int): ok"

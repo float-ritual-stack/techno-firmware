@@ -57,7 +57,8 @@ deferred (Evan, 2026-12-09).
   missing argument is a lint error.
 - **`make lint`** (about 10 s; the first time it installs its tools) counts type errors, long or branchy functions and copied functions, file by
   file, against `tools/lint/baseline.json`. A count may go down and never up; after lowering one, `make lint-lower`. `node
-  tools/lint/lint.mjs --show FILE` lists what a file has. If a count must go up, change the baseline by hand and say why in the commit.
+  tools/lint/lint.mjs --show FILE` lists what a file has.
+  It also runs `sketches/device_names.sh`: a shared function inside `#ifdef PLAT_HOST` builds in the simulator and not on the FM-1. If a count must go up, change the baseline by hand and say why in the commit.
 - **Old toys are kept as references** (Evan, 2027-01-01). Simplify the code in them; don't remove them for being unused.
 
 ## Preview

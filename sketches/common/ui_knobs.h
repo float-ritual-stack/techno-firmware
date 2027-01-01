@@ -41,16 +41,6 @@ static inline void cat(char *d, const char *s)   /* s after what d has */
     put_s(d, s);
 }
 
-#ifdef PLAT_HOST
-#define EXPECT_KNOBS(what, got, facts) (expect_knob(what, got) || EXPECT(what, got, facts))
-static int expect_knob(const char *what, int *got)   /* k1..k4; -1: it has no such knob */
-{
-    int k = what[0] == 'k' && what[1] >= '1' && what[1] <= '4' && !what[2] ? what[1] - '1' : -1;
-    if (k >= 0)
-        *got = k < SK_NK ? applied[k] : -1;
-    return k >= 0;
-}
-
 /* a bar of the steps, h high from y down, and the one the groove is on */
 static inline void draw_steps(int32_t s, int32_t y, int32_t h)
 {
@@ -59,6 +49,16 @@ static inline void draw_steps(int32_t s, int32_t y, int32_t h)
     for (i = 0; i < SK_STEPS; i++)
         cv_rect(10 + i * cw, 4, cw - 2, h - 8, i == s ? C_HI : i % 4 == 0 ? C_GRAY : C_LINE);
     cv_blit(0, y);
+}
+
+#ifdef PLAT_HOST
+#define EXPECT_KNOBS(what, got, facts) (expect_knob(what, got) || EXPECT(what, got, facts))
+static int expect_knob(const char *what, int *got)   /* k1..k4; -1: it has no such knob */
+{
+    int k = what[0] == 'k' && what[1] >= '1' && what[1] <= '4' && !what[2] ? what[1] - '1' : -1;
+    if (k >= 0)
+        *got = k < SK_NK ? applied[k] : -1;
+    return k >= 0;
 }
 
 #endif
