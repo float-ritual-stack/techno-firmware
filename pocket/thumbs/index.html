@@ -31,10 +31,14 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 #sounds .here { color: var(--pale); } #sounds .here i { outline: 2px solid var(--pale); outline-offset: 2px; }
 #sounds .out { text-decoration: line-through; } #sounds .out i { background: none; border: 2px dashed var(--c); opacity: .6; box-shadow: none; }
 #sounds button:first-child i { border-radius: 50%; }
-#acts { display: grid; grid-template-columns: 1fr 1fr 1fr 1.5fr; gap: 8px; }
+#acts { display: grid; grid-template-columns: 1fr 1fr 1.3fr 1.3fr; gap: 8px; position: relative; }
 #acts button { height: 54px; border-radius: 12px; background: var(--lift); }
 #acts .on { background: var(--copper); color: var(--ground); }
-#acts #next { background: #54375a; font-size: 18px; }
+#acts #next { background: #54375a; font-size: 18px; } #acts #wreck { background: #6d2f2b; font-size: 18px; touch-action: none; }
+#acts #keep { position: absolute; inset: 0; height: auto; width: 100%; background: #6d2f2b; font-size: 18px; touch-action: none; } #acts #keep.over { background: var(--copper); color: var(--ground); }
+#sounds svg { width: 20px; height: 20px; margin: 3px; display: block; } svg { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } #sounds svg { color: var(--ground); } #sounds .out svg { color: var(--c); margin: 1px; }
+#hand svg { width: 24px; height: 24px; stroke-width: 2.2; vertical-align: middle; }
+.left #acts { grid-template-columns: 1.3fr 1.3fr 1fr 1fr; } .left #next { order: 1; } .left #wreck { order: 2; } .left #solve { order: 3; } .left #drift { order: 4; }
 #start { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; text-align: center; padding: 24px 24px 22vh; background: rgba(20, 17, 29, .8); }
 #start strong { font-size: 52px; line-height: 1; letter-spacing: .1em; color: var(--copper); }
 #start span { font-size: 18px; max-width: 18em; text-wrap: balance; }
@@ -43,7 +47,9 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 @media (orientation: landscape) and (max-height: 560px) {
   body { display: grid; grid-template-columns: 1fr 300px; grid-template-rows: auto 1fr; }
   main { grid-column: 1; grid-row: 1 / 3; } header { grid-column: 2; grid-row: 1; padding: 6px 12px 0 4px; } #under { grid-column: 2; grid-row: 2; align-content: end; padding: 0 12px 10px 4px; }
-  h1 { font-size: 20px; } header nav { gap: 8px; } #sounds { grid-template-columns: repeat(4, 1fr); } #acts { grid-template-columns: 1fr 1fr; } #acts button { height: 46px; } #start { padding-bottom: 24px; }
+  h1 { font-size: 20px; } header nav { gap: 0; } header { white-space: nowrap; } header h1 { width: 100px; } header nav { font-size: 14px; } #sounds { grid-template-columns: repeat(4, 1fr); } #acts button { height: 46px; } #start { padding-bottom: 24px; }
+  .left { grid-template-columns: 300px 1fr; } .left main { grid-column: 2; } .left header { grid-column: 1; padding: 6px 4px 0 12px; } .left #under { grid-column: 1; padding: 0 4px 10px 12px; }
+  #acts, .left #acts { grid-template-columns: 1fr 1fr; }
 }
 @media (min-width: 700px) and (min-height: 561px) { header, #under { width: 480px; margin-inline: auto; } }
 </style>
@@ -51,7 +57,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 <body>
 <header>
   <div><h1>THUMBS</h1><div id="which"></div></div>
-  <nav><a href="../../toys/">All the toys</a><button id="stop">Stop</button></nav>
+  <nav><a href="../../toys/">All the toys</a><button id="hand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h16M16 11l4 4-4 4M20 15H4"/></svg></button><button id="stop">Stop</button></nav>
 </header>
 <main>
   <canvas id="c" role="img" aria-label="A cube of lit tiles. Drag a row or a column to turn it, flick it to throw it to the next side, tap a tile to light it."></canvas>
@@ -59,18 +65,21 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 </main>
 <div id="under">
   <div id="sounds"></div>
-  <div id="acts"><button id="drift" aria-pressed="false">Drift</button><button id="mix">Mix</button><button id="solve">Solve</button><button id="next">Next &rsaquo;</button></div>
+  <div id="acts"><button id="drift" aria-pressed="false">Drift</button><button id="solve">Solve</button><button id="wreck">Wreck</button><button id="next">Next &rsaquo;</button><button id="keep" hidden>Keep it</button></div>
 </div>
 <button id="start"><strong>THUMBS</strong><span>Every side of the cube is a sound, every lit tile a hit. Flick a row and its hits land on the next side.</span><em>Start</em></button>
 <script>
 "use strict";
 const BUILD = "{{BUILD}}", $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const S = { STEP: 0, KIT: 1, BPM: 2, MUTE: 3, DRIFT: 4, DOING: 5, TURNED: 6, KICK: 7, LOUD: 8, NEXT: 9, LIT: 10, TURN: 16, SPIN: 28, DIAL: 40, CELL: 52, LIVES: 148 };   // page.c's th_state_t
-const KICK = 6, SOLVING = 2, NAMES = ["Low", "Hats", "Voice", "Tick", "Metal", "Air", "Kick"], COLOR = ["#ff9a45", "#ffd98c", "#9c8cf0", "#ef7f86", "#d4562f", "#7f9fe0", "#f6e6d8"];
+const /** @type {string[]} */ MARK = ["M4 8.5h16M4 15.5h16", "M6 19l5-14M13 19l5-14", "M12 5.5a6.5 6.5 0 1 0 .01 0z", "M12 5v14M5 12h14", "M12 3.5l8.5 8.5-8.5 8.5-8.5-8.5z", "M3 9q4.5-6 9 0t9 0M3 16.5q4.5-6 9 0t9 0"];   // 24 by 24, a line drawn
+const KICK = 6, MIXING = 1, SOLVING = 2, HELD = 3, HOMING = 4, NAMES = ["Low", "Hats", "Voice", "Tick", "Metal", "Air", "Kick"], COLOR = ["#ff9a45", "#ffd98c", "#9c8cf0", "#ef7f86", "#d4562f", "#7f9fe0", "#f6e6d8"];
 /** @typedef {[number, number, number]} V3 */
 /** @typedef {{ id: number, x0: number, y0: number, x: number, y: number, at: number, cell: number, mode: "wait" | "turn" | "lean" | "dead", across: boolean, line: number, sent: number, lit: number, lx: number, ly: number, dx: number, dy: number, trail: number[][], up: number }} Finger */
+/** @typedef {{ id: number, x: number, y: number, at: number, up: number, col: number, row: number, went: boolean, over: boolean }} Grip */
+let /** @type {Grip | null} */ grip = null;
 let /** @type {AudioContext | undefined} */ ac, /** @type {AudioWorkletNode | undefined} */ node, /** @type {Float32Array | undefined} */ st, /** @type {import("./orders.js").Engine | undefined} */ own;
-let playing = false, starting = false, told = 0, shown = 0, keepTimer = 0, face = 0, kitWas = -1, quiet = 0, hinted = 0;
+let playing = false, starting = false, left = false, freed = 0, told = 0, shown = 0, keepTimer = 0, face = 0, kitWas = -1, quiet = 0, hinted = 0;
 /** @type {(...m: import("./orders.js").Order) => void} */ const call = (...m) => { if (node) node.port.postMessage(m); };
 const later = () => { clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
 const b64 = (/** @type {Uint8Array} */ u) => { let s = ""; for (let i = 0; i < u.length; i += 4096) s += String.fromCharCode(...u.subarray(i, i + 4096)); return btoa(s); };
@@ -97,9 +106,17 @@ function hear(/** @type {Float32Array} */ s) {
   st = s;
   if (was) for (let r = 0; r < 12; r++) { const d = s[S.TURN + r] - was[S.TURN + r]; if (d) off[r] = Math.max(-6, Math.min(6, off[r] - d)); }
   if (!was || s[S.STEP] !== was[S.STEP]) for (let f = 0; f < 6; f++) { const c = f * 16 + s[S.STEP]; if (s[S.CELL + c] && !(s[S.MUTE] >> f & 1)) flare[c] = .6 + .2 * s[S.CELL + c]; }
-  if (was?.[S.DOING] === SOLVING && !s[S.DOING]) { say("Solved"); flare.fill(1); }
+  if (was && !s[S.DOING]) over(was[S.DOING]);
   was = s;
   if (!document.hidden) paint();
+}
+function over(/** @type {number} */ what) {
+  if (what === SOLVING) { say("Solved"); flare.fill(1); }
+  if (what === HOMING) { say("Home again"); flare.fill(.5); }
+}
+function wrecking(/** @type {number} */ doing) {                            // all the buttons are one while it is wrecked
+  const k = $("keep"), to = grip?.over ? "Lift to keep it" : "Keep it";
+  k.hidden = !grip && ![MIXING, HELD, HOMING].includes(doing); k.classList.toggle("over", !!grip?.over); k.textContent = grip && !grip.went ? "Slide up into the cube" : to;
 }
 function paint() {
   if (!st || !own) return;
@@ -111,13 +128,15 @@ function paint() {
     b.classList.toggle("out", !!out); b.classList.toggle("here", k === face); b.ariaLabel = `${NAMES[k]}${out ? ", off" : ""}${k === face ? ", this side" : ""}`;
   });
   $("drift").classList.toggle("on", !!st[S.DRIFT]); $("drift").ariaPressed = String(!!st[S.DRIFT]);
-  $("mix").classList.toggle("on", st[S.DOING] === 1); $("solve").classList.toggle("on", st[S.DOING] === SOLVING);
-  $("solve").textContent = st[S.TURNED] || st[S.DOING] ? "Solve" : "Fresh";
-  if (performance.now() > quiet && !finger) { const p = $("says"); p.classList.remove("big"); p.textContent = !playing || hinted > 2 ? "" : ["Drag a row to move its hits", "Now flick one right off the side", "Press and stay to bend the sound"][hinted]; }
+  wrecking(st[S.DOING]);
+  $("solve").classList.toggle("on", st[S.DOING] === SOLVING);
+  $("solve").textContent = st[S.TURNED] || st[S.DOING] === SOLVING ? "Solve" : "Fresh";
+  if (performance.now() > quiet && !finger && !grip) hint();
 }
+function hint() { const p = $("says"); p.classList.remove("big"); p.textContent = !playing || hinted > 3 ? "" : ["Drag a row to move its hits", "Now flick one right off the side", "Press and stay to bend the sound", "Hold Wreck and slide up. Let go, and it snaps home"][hinted]; }
 NAMES.forEach((_, i) => {
   const k = i ? i - 1 : KICK, b = document.createElement("button"), dot = document.createElement("i");
-  dot.style.setProperty("--c", COLOR[k]); b.append(dot, NAMES[k]); $("sounds").append(b);
+  dot.style.setProperty("--c", COLOR[k]); if (i) dot.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MARK[k]}"/></svg>`; b.append(dot, NAMES[k]); $("sounds").append(b);
   b.onclick = () => { if (!st) return; if (k !== KICK && k !== face) { go(k); return; } call("th_mute", k, st[S.MUTE] >> k & 1 ? 0 : 1); later(); };
 });
 
@@ -136,14 +155,14 @@ function go(/** @type {number} */ f) {
 const cv = /** @type {HTMLCanvasElement} */ ($("c")), g = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")), still = matchMedia("(prefers-reduced-motion: reduce)");
 let /** @type {Finger | null} */ finger = null, W = 0, H = 0, px = 1, T = 80, bx = 0, by = 0, cubeX = 0, cubeY = 0, cubeR = 40;
 const PEEK = 20, SLOP = 12, STAY = 340, NEAR = 24, FAST = .42;   // px, px, ms; iOS can lift a resting finger and put it down again 17 ms later: that is the same finger
-/** how long a lift waits to be believed (as tenement/fingers.js has it): short after a quick tap, so two taps stay two @param {Finger} f */
+/** how long a lift waits to be believed (as tenement/fingers.js has it): short after a quick tap, so two taps stay two @param {{ at: number, up: number }} f */
 const again = (f) => f.up - f.at < 200 ? 40 : 80;
 const /** @type {{ x: number, y: number, t: number }[]} */ dots = [];
 const buzz = (/** @type {number} */ ms) => { try { navigator.vibrate?.(ms); } catch { /* an iPhone has none for a page */ } };
 const where = (/** @type {PointerEvent} */ e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 cv.onpointerdown = (/** @type {PointerEvent} */ e) => {
   const [x, y] = where(e), t = performance.now();
-  if (!playing || !st) return;
+  if (!playing || !st || grip) return;
   if (finger && !finger.up) return;
   if (finger && t - finger.up < again(finger) && Math.hypot(x - finger.x, y - finger.y) < NEAR) { const f = finger; f.id = e.pointerId; f.up = 0; f.x0 += x - f.x; f.y0 += y - f.y; f.x = x; f.y = y; hold(e); return; }
   if (finger) settle(finger);
@@ -208,42 +227,96 @@ function fling(/** @type {Finger} */ f, /** @type {number} */ dir) {        // o
 }
 addEventListener("pointerup", lift); addEventListener("pointercancel", lift);
 cv.oncontextmenu = (/** @type {Event} */ e) => e.preventDefault();
-const letGo = () => { if (finger) { finger.up = performance.now(); finger.mode = finger.mode === "wait" ? "dead" : finger.mode; settle(finger); } };
+const letGo = () => { if (grip) { grip = null; call("th_let_go"); } if (finger) { finger.up = performance.now(); finger.mode = finger.mode === "wait" ? "dead" : finger.mode; settle(finger); } };
 addEventListener("blur", letGo);
 function staying(/** @type {number} */ t) {                                // a thumb that rests has the sound under it
   const f = finger;
   if (!f || !st || f.mode !== "wait" || f.up || t - f.at < STAY) return;
-  f.mode = "lean"; f.lx = f.x; f.ly = f.y; f.dx = st[S.DIAL + 2 * face]; f.dy = st[S.DIAL + 2 * face + 1]; hinted = 3; buzz(20); bend(f);
+  f.mode = "lean"; f.lx = f.x; f.ly = f.y; f.dx = st[S.DIAL + 2 * face]; f.dy = st[S.DIAL + 2 * face + 1]; hinted = Math.max(hinted, 3); buzz(20); bend(f);
 }
 $("next").onclick = () => { call("th_next", 1); later(); };
-$("mix").onclick = () => { call("th_mix"); later(); };
+$("wreck").onclick = (/** @type {MouseEvent} */ e) => { if (!e.detail) call("th_mix"); };   // (from a keyboard: a thumb's is below)
+$("keep").onclick = () => { if (!grip && performance.now() - freed > 300) keep(); };
+$("hand").onclick = () => { hand(!left); say(left ? "For a left thumb" : "For a right thumb"); };
+function hand(/** @type {boolean} */ to) {                                  // the buttons a thumb wants most are on its own side
+  left = to; document.body.classList.toggle("left", to); $("hand").ariaLabel = to ? "Left thumb. Change to right" : "Right thumb. Change to left";
+  try { localStorage.setItem("thumbs-hand", to ? "left" : "right"); } catch { /* as above */ }
+  if (cv.clientWidth) size();
+}
 $("solve").onclick = () => { if (!st) return; if (st[S.TURNED] || st[S.DOING]) call("th_solve"); else { call("th_fresh"); say("As it came out of the box"); flare.fill(.6); } later(); };
 $("drift").onclick = () => { const to = st?.[S.DRIFT] ? 0 : 1; call("th_drift", to); say(to ? "What you flick keeps turning" : "It holds still"); later(); };
 $("stop").onclick = () => { if (playing) { halt("Go on"); ac?.suspend().catch(() => {}); } else start(); };
 
+/* ---- wrecking it. Held, the button goes with the thumb up into the cube: what it crosses it pulls along, and the row it is on is the beat that
+   repeats. Lift, and it is home on the next beat; come back down and lift on the button, and it is kept. A tap: a bar of it by itself */
+const inside = (/** @type {number} */ x, /** @type {number} */ y) => x > bx - PEEK - 8 && x < bx + 4 * T + PEEK + 8 && y < by + 4 * T + PEEK, four = (/** @type {number} */ v) => Math.max(0, Math.min(3, Math.floor(v)));
+const keep = () => { call("th_keep"); flare.fill(.8); buzz(20); say("Kept. Solve takes it back"); later(); };
+$("wreck").onpointerdown = (/** @type {PointerEvent} */ e) => {
+  if (!playing || !st || finger || grip || e.button) return;
+  const [x, y] = where(e);
+  grip = { id: e.pointerId, x, y, at: performance.now(), up: 0, col: 0, row: -1, went: false, over: false };
+  call("th_held"); buzz(8); paint();
+};
+addEventListener("pointerdown", (e) => {                                    // the phone lost it and gives it back: the same thumb
+  const o = grip, [x, y] = where(e);
+  if (!o?.up || performance.now() - o.up > again(o) || Math.hypot(x - o.x, y - o.y) > NEAR) return;
+  o.id = e.pointerId; o.up = 0; e.stopPropagation();
+}, true);
+addEventListener("pointermove", (e) => { if (grip && grip.id === e.pointerId && !grip.up) pull(grip, e); });
+function pull(/** @type {Grip} */ o, /** @type {PointerEvent} */ e) {
+  [o.x, o.y] = where(e);
+  const b = $("keep").getBoundingClientRect();
+  o.over = o.went && e.clientX > b.left && e.clientX < b.right && e.clientY > b.top - 6;
+  const col = four((o.x - bx) / T), row = inside(o.x, o.y) ? four((o.y - by) / T) : -1;
+  if (row >= 0 && o.row >= 0) {
+    const a = line[face][row], d = line[face][4 + col];
+    if (col !== o.col) call("th_pull", a[0], a[2] * (col - o.col));
+    if (row !== o.row) call("th_pull", d[0], d[2] * (row - o.row));
+  }
+  if (row >= 0) dots.push({ x: o.x, y: o.y, t: performance.now() });
+  if (row !== o.row) call("th_beat", row);
+  if (row !== o.row || col !== o.col) buzz(4);
+  if (row >= 0 && !o.went) { o.went = true; hinted = 4; say("Lift, and it snaps home"); }
+  o.row = row; o.col = col;
+}
+function freeing(/** @type {PointerEvent} */ e) {
+  const o = grip;
+  if (!o || o.id !== e.pointerId || o.up) return;
+  o.up = performance.now();
+  setTimeout(() => { if (grip === o && o.up && performance.now() - o.up >= again(o) - 4) free(o); }, again(o));
+}
+function free(/** @type {Grip} */ o) {
+  grip = null; freed = performance.now();
+  if (o.over) keep(); else if (!o.went && o.up - o.at < STAY) { call("th_mix"); say("A bar of that, and home"); } else call("th_let_go");
+}
+addEventListener("pointerup", freeing); addEventListener("pointercancel", freeing);
+
 /* ---- the picture */
 const /** @type {HTMLCanvasElement[][]} */ pads = [];
-function pad(/** @type {string} */ color, /** @type {number} */ light) {   // a rubber pad with a lamp behind it, 1.5 times as wide as its tile for the glow
-  const n = Math.round(T * px), c = document.createElement("canvas"), q = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d")), m = n * .25, in_ = n * .045;
+function pad(/** @type {number} */ k, /** @type {number} */ light) {   // a rubber pad with a lamp behind it, 1.5 times as wide as its tile for the glow
+  const n = Math.round(T * px), c = document.createElement("canvas"), q = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d")), m = n * .25, in_ = n * .045, color = COLOR[k];
+  const mark = () => { q.globalAlpha = light ? .8 : .3; q.strokeStyle = light ? "#14111d" : color; q.lineWidth = 3; q.lineCap = q.lineJoin = "round"; q.translate(n * .75, n * .75); q.scale(n * .019, n * .019); q.translate(-12, -12); q.stroke(new Path2D(MARK[k])); return c; };
   c.width = c.height = Math.round(n * 1.5);
   if (light > .5) { q.shadowColor = color; q.shadowBlur = n * .24 * light; }
   q.globalAlpha = light ? .55 + .45 * light : .27; q.fillStyle = color; q.beginPath(); q.roundRect(m + in_, m + in_, n - 2 * in_, n - 2 * in_, n * .15); q.fill(); q.shadowBlur = 0;
-  if (!light) { q.globalAlpha = .3; q.fillStyle = "#14111d"; q.beginPath(); q.roundRect(m + in_ + n * .03, m + in_ + n * .05, n * .85, n * .83, n * .13); q.fill(); return c; }
+  if (!light) { q.globalAlpha = .3; q.fillStyle = "#14111d"; q.beginPath(); q.roundRect(m + in_ + n * .03, m + in_ + n * .05, n * .85, n * .83, n * .13); q.fill(); return mark(); }
   const a = q.createRadialGradient(n * .75, n * .75, 0, n * .75, n * .75, n * .5);
   a.addColorStop(0, `rgba(255,248,230,${.35 + .6 * light})`); a.addColorStop(.45, `rgba(255,240,210,${.34 * light})`); a.addColorStop(1, "rgba(255,240,210,0)");
   q.globalAlpha = 1; q.fillStyle = a; q.beginPath(); q.roundRect(m + in_, m + in_, n - 2 * in_, n - 2 * in_, n * .15); q.fill();
-  return c;
+  return mark();
 }
 function size() {
   px = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * px; cv.height = H * px;
   const wide = W > H * 1.15, high = H - (wide ? 52 : 150);
-  T = Math.floor(Math.min((W - 2 * PEEK - 12) / 4, high / 4, 104)); bx = Math.round(wide ? W - 4 * T - PEEK - 10 : (W - 4 * T) / 2); by = Math.round(H - 4 * T - PEEK - 4);
+  T = Math.floor(Math.min((W - 2 * PEEK - 12) / 4, high / 4, 104)); bx = Math.round((W - 4 * T) / 2); if (wide) bx = left ? PEEK + 10 : W - 4 * T - PEEK - 10; by = Math.round(H - 4 * T - PEEK - 4);
   const room = by - PEEK - 30;
-  cubeX = wide ? (bx - PEEK) / 2 : W / 2; cubeY = wide ? H * .5 : room / 2 + 2; cubeR = Math.min(wide ? (bx - PEEK) * .5 : room * .52, H * .3) / 7;
+  const beside = W - 4 * T - 2 * PEEK - 10;                                  // (on its side: what is left for the small cube)
+  cubeX = W / 2; if (wide) cubeX = left ? W - beside / 2 : beside / 2; cubeY = wide ? H * .5 : room / 2 + 2; cubeR = Math.min(wide ? beside * .5 : room * .52, H * .3) / 7;
   $("says").style.top = `${by - PEEK - 6}px`; $("says").style.left = `${Math.max(16, bx - PEEK)}px`; $("says").style.right = `${Math.max(16, W - bx - 4 * T - PEEK)}px`;
-  pads.length = 0; for (let k = 0; k < 6; k++) pads.push([pad(COLOR[k], 0), pad(COLOR[k], .45), pad(COLOR[k], .8), pad(COLOR[k], 1)]);
+  pads.length = 0; for (let k = 0; k < 6; k++) pads.push([pad(k, 0), pad(k, .45), pad(k, .8), pad(k, 1)]);
 }
 new ResizeObserver(size).observe(cv);
+try { hand(localStorage.getItem("thumbs-hand") === "left"); } catch { hand(false); }
 const warp = (/** @type {number} */ s) => Math.max(0, Math.min(4, s)) * T + (Math.max(-1, Math.min(0, s)) + Math.max(0, Math.min(1, s - 4))) * PEEK;   // past the edge a tile is seen from the side
 function tile(/** @type {number} */ cell, /** @type {number} */ u, /** @type {number} */ v, /** @type {number} */ hot, /** @type {boolean} */ head) {
   const s = /** @type {Float32Array} */ (st), x0 = warp(u), x1 = warp(u + 1), y0 = warp(v), y1 = warp(v + 1), w = x1 - x0, h = y1 - y0;
@@ -265,6 +338,7 @@ function board(/** @type {number} */ dt) {
   const e = view.t = Math.min(1, view.t + dt / .26), k = 1 - (1 - e) ** 3, far = 4 * T + 2 * PEEK + 12;
   g.save(); g.beginPath(); g.rect(bx - PEEK - 16, by - PEEK - 16, 4 * T + 2 * PEEK + 32, 4 * T + 2 * PEEK + 32); g.clip();
   for (const [f, at] of e < 1 ? [[view.from, -k], [face, 1 - k]] : [[face, 0]]) { g.save(); g.translate(bx + view.dx * at * far, by + view.dy * at * far); if (finger?.mode === "lean") leaning(); else side(f); g.restore(); }
+  if (grip?.went || st?.[S.DOING] === MIXING) { g.globalAlpha = .9; g.strokeStyle = COLOR[4]; g.lineWidth = 3; g.beginPath(); g.roundRect(bx - 3, by - 3 + (grip && grip.row >= 0 ? grip.row * T : 0), 4 * T + 6, (grip && grip.row >= 0 ? T : 4 * T) + 6, T * .2); g.stroke(); }   // what repeats
   g.restore();
 }
 function leaning() {                                                        // the same sixteen tiles are a pad now: where the light is, is the sound

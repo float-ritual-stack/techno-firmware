@@ -36,15 +36,28 @@ async function upright() {
   must((await S(cells)) === c1, "and lights nothing");
   for (let i = 0; i < 7; i++) await p.locator("#sounds button").nth(i).tap(); await wait(400); must(await S("face") === 5 && await S("st[S.MUTE]") & 64, "the sounds turn the cube, the kick goes off"); await p.locator("#sounds button").nth(0).tap();
   await p.tap("#solve"); await wait(150); must(await S("st[S.DOING]") === 2, "Solve begins"); await p.waitForFunction("!st[S.DOING] && !st[S.TURNED]", null, { timeout: 9000 }); must(true, "and ends with nothing turned"); await shot("7-solved");
-  await p.tap("#mix"); await wait(2600); await shot("8-mixed"); await p.tap("#drift"); await wait(200); must(await S("st[S.DRIFT]") === 1, "Drift is on"); await p.tap("#drift");
+  await wrecks({ p, S, wait, shot, at, touch });
+  await p.tap("#drift"); await wait(200); must(await S("st[S.DRIFT]") === 1, "Drift is on"); await p.tap("#drift");
   const k = await S("st[S.KIT]"); for (let i = 0; i < 5; i++) { await p.tap("#next"); await wait(1100); await shot(`9-cube-${i}`); } must(await S("st[S.KIT]") === (k + 5) % 6, "Next, five times"); await wait(1200);
   const was = await S("[st[S.KIT], " + cells + "].join()"); await p.reload(); await p.waitForFunction("st && line.length"); must(await S("[st[S.KIT], " + cells + "].join()") === was, "opened again, it is as it was left");
-  const small = await S("[...document.querySelectorAll('button, a')].filter((e) => e.id !== 'start').map((e) => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width < 44 || r.height < 44).map(([w, r]) => `${w} ${r.width}x${r.height}`)"); must(!small.length, `every button is 44 or more ${small}`);
+  const small = await S("[...document.querySelectorAll('button, a')].filter((e) => e.id !== 'start' && !e.hidden).map((e) => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width < 44 || r.height < 44).map(([w, r]) => `${w} ${r.width}x${r.height}`)"); must(!small.length, `every button is 44 or more ${small}`);
+}
+async function wrecks({ p, S, wait, shot, at, touch }) {
+  const home = await S(cells), mid = async (id) => { const q = await p.locator(id).boundingBox(); return [q.x + q.width / 2, q.y + q.height / 2]; }, w = await mid("#wreck");
+  const go = async (...to) => { let from = w; for (const c of to) { for (let i = 1; i <= 6; i++) { await touch("touchMove", from[0] + (c[0] - from[0]) * i / 6, from[1] + (c[1] - from[1]) * i / 6); await wait(14); } from = c; } };
+  const into = [await at(2, 3), await at(2, 1), await at(0, 1), await at(1, 2)];
+  await touch("touchStart", ...w); await wait(120); await shot("8-held"); await go(...into); await wait(60); must((await S(cells)) !== home && await S("st[S.DOING]") === 3, "Wreck, held and slid up, wrecks it");
+  await touch("touchEnd"); await touch("touchStart", ...into[3]); await wait(150); must(await S("!!grip && st[S.DOING] === 3"), "a thumb the phone loses and gives back still has it"); await shot("8-wrecked");
+  await touch("touchEnd"); await wait(900); must((await S(cells)) === home && await S("st[S.DOING] === 0 && $('keep').hidden"), "lifted: home"); await shot("8-home");
+  await touch("touchStart", ...w); await go(...into, w); await wait(60); await shot("8-keep"); await touch("touchEnd"); await wait(900); must((await S(cells)) !== home && await S("st[S.DOING] === 0"), "back down and lifted on the button: kept");
+  await p.tap("#solve"); await p.waitForFunction("!st[S.DOING] && !st[S.TURNED]", null, { timeout: 9000 }); must((await S(cells)) === home, "and Solve takes it back");
+  await p.tap("#wreck"); await wait(900); must(await S("st[S.DOING]") === 1, "tapped: by itself"); await p.waitForFunction("!st[S.DOING]", null, { timeout: 6000 }); must((await S(cells)) === home, "and home");
+  const x = async () => (await mid("#next"))[0], r = await x(); await p.tap("#hand"); await wait(150); must((await x()) < r - 150, "the hand button brings Next to the other side"); await shot("8-left"); await p.tap("#hand");
 }
 async function wide() {
   const { p, S, wait, shot, swipe, touch } = await open(750, 342);
   await p.tap("#start"); await p.waitForFunction("playing"); await wait(500); const r = await S("line[face][2][0]"), t0 = await S(turned);
-  await swipe([2, 2], [1, 2], 5, 12); await touch("touchEnd"); await wait(500); must(Math.abs((await S(turned))[r] - t0[r]) === 4, "on its side: a flick"); await shot("10-wide");
+  await swipe([2, 2], [1, 2], 5, 12); await touch("touchEnd"); await wait(500); must(Math.abs((await S(turned))[r] - t0[r]) === 4, "on its side: a flick"); await shot("10-wide"); await p.tap("#hand"); await wait(250); await shot("11-wide-left");
   must(await S("document.documentElement.scrollHeight <= innerHeight && [...document.querySelectorAll('button, a')].every((e) => { const q = e.getBoundingClientRect(); return q.bottom <= innerHeight + 1 && q.right <= innerWidth + 1; })"), "and everything is on the screen");
 }
 await upright(); await wide();

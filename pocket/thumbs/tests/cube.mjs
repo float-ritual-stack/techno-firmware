@@ -41,9 +41,19 @@ function rules() {
   for (let i = 0; i < 900; i++) t.ex.th_turn(dice(12), dice(9) - 4);
   must(sum(t.cells()) === sum(at), "900 turns: as many hits as before"); must(!same(t.lives(), homes), "and a mess");
   t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at) && same(t.lives(), homes) && t.st()[5] === 0, "SOLVE takes even that home, within two bars");
-  t.ex.th_mix(); t.run(t.bar(1.5)); must(t.st()[6] > 1 && t.st()[5] === 0, "MIX turns it for a bar"); t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at), "and SOLVE undoes that");
+  wrecks(t, at);
   t.ex.th_drift(1); t.ex.th_flick(5, 1); const a = t.st()[TURN + 5]; t.run(t.bar(4)); must(t.st()[TURN + 5] - a >= 3, "with DRIFT a flicked ring goes on, a tile a bar");
   keeps(t, at);
+}
+function wrecks(t, at) {
+  const same = (a, b) => a.join() === b.join(), turns = () => t.st().slice(TURN, TURN + 12).map((v) => v & 15).join(), beat = t.bar(.25), was = turns(), saved = () => new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), t.ex.th_save_n()).join(), s0 = saved();
+  const mess = () => { t.ex.th_held(); t.ex.th_beat(2); t.ex.th_pull(3, 1); t.ex.th_pull(6, -1); t.ex.th_pull(3, 2); };
+  mess(); must(!same(t.cells(), at), "WRECK, held: what the thumb crosses is pulled along");
+  const steps = new Set(); for (let i = 0; i < 40; i++) { t.run(beat / 20); steps.add(t.st()[0]); } must([...steps].sort().join() === "10,11,8,9", `and the beat it rests on repeats (${[...steps]})`);
+  must(saved() === s0, "a page closed now has kept none of it");
+  t.ex.th_let_go(); t.run(beat * 1.1); must(same(t.cells(), at) && t.st()[5] === 0 && turns() === was, "let go: home within a beat, and the picture too");
+  mess(); const m = t.cells(); t.ex.th_keep(); t.run(beat * 2); must(same(t.cells(), m) && t.st()[5] === 0, "kept, it stays"); t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at), "and SOLVE takes that back");
+  t.ex.th_mix(); t.run(beat * 2.2); must(!same(t.cells(), at), "tapped, it does it by itself"); t.run(t.bar(1.5)); must(same(t.cells(), at) && t.st()[5] === 0, "for a bar or so, and is home");
 }
 function keeps(t, at) {
   const same = (a, b) => a.join() === b.join();
