@@ -25,7 +25,7 @@ typedef struct {
 } th_save;
 typedef struct {                         /* what the page draws from, floats all of it */
     float step, kit, bpm, mute, drift, doing, turned, kick, loud, next;
-    float lit[CF_N], turn[CB_RINGS], spin[CB_RINGS], dial[CF_N][2], cell[CB_CELLS], lives[CB_CELLS];
+    float lit[CF_N], turn[CB_RINGS], spin[CB_RINGS], dial[CF_N][2], cell[CB_CELLS], lives[CB_CELLS], spare;
 } th_state_t;
 
 static struct {
@@ -36,6 +36,7 @@ static struct {
     th_doing doing;
     cube bent;                           /* the copy that is wrecked */
     int8_t net[CB_RINGS];                /* how far each of its rings is from home */
+    int8_t gone[CB_RINGS]; int spare;    /* it is home, and the last mess (`bent`, so far from home) can still be had back, until a hand moves something */
     int beat;                            /* the thumb rests on this row: its four 16ths over and over. -1: the bar as it is */
     int next, left, alone, hand, wandered, last, way;   /* next: the kit to come on the beat, or -1. left: what SOLVE has to go, 16ths */
     int8_t spin[CB_RINGS];
@@ -100,7 +101,7 @@ static void wear(int n)                  /* another cube */
     t.a.lane[KL_FLOOR].level = t.s.mute >> CF_N & 1u ? 0.0f : k_gain(k->kick_db);
     for (f = 0; f < CB_RINGS; f++) t.spin[f] = 0;
     t.doing = TH_PLAY;
-    t.alone = t.wandered = 0;
+    t.alone = t.wandered = t.spare = 0;
     t.last = -1;
 }
 
@@ -121,14 +122,14 @@ static void wreck(th_doing how)
     int r;
     finish();
     if (!wrecked()) { t.bent = *now(); for (r = 0; r < CB_RINGS; r++) t.net[r] = 0; }
-    t.doing = how; t.beat = -1; t.left = 0;
+    t.doing = how; t.beat = -1; t.left = t.spare = 0;
     t.alone = t.wandered = 0;
 }
 static void home(void)                   /* the copy is dropped, and the picture told how far it is back */
 {
     int r;
-    for (r = 0; r < CB_RINGS; r++) { t.turn[r] -= t.net[r]; t.net[r] = 0; }
-    t.doing = TH_PLAY;
+    for (r = 0; r < CB_RINGS; r++) { t.turn[r] -= t.net[r]; t.gone[r] = t.net[r]; t.net[r] = 0; }
+    t.doing = TH_PLAY; t.spare = 1;
 }
 static void mix_16th(uint32_t at)        /* a slice a beat, half of them a whole side round, and home on the one that leaves it half a bar at least */
 {
@@ -224,7 +225,7 @@ void OUT(th_boot)(void)          /* after th_save_at is filled, or not */
     t.next = t.hand = t.beat = -1;
     wear(t.s.kit);
 }
-void OUT(th_turn)(int ring, int n) { if (ring < 0 || ring >= CB_RINGS) return; turn(ring, n); t.spin[ring] = 0; t.alone = t.wandered = 0; }
+void OUT(th_turn)(int ring, int n) { if (ring < 0 || ring >= CB_RINGS) return; turn(ring, n); t.spin[ring] = 0; t.alone = t.wandered = t.spare = 0; }
 void OUT(th_flick)(int ring, int n)   /* the rest of a flick: with DRIFT it goes on by itself */
 {
     th_turn(ring, n);
@@ -232,7 +233,7 @@ void OUT(th_flick)(int ring, int n)   /* the rest of a flick: with DRIFT it goes
     if (t.s.drift) t.spin[ring] = (int8_t)t.way;
 }
 void OUT(th_hand)(int ring) { t.hand = ring; if (ring >= 0 && ring < CB_RINGS) t.spin[ring] = 0; t.alone = t.wandered = 0; }
-void OUT(th_tap)(int cell) { if (cell >= 0 && cell < CB_CELLS) cb_tap(now(), cell); t.alone = t.wandered = 0; }
+void OUT(th_tap)(int cell) { if (cell >= 0 && cell < CB_CELLS) cb_tap(now(), cell); t.alone = t.wandered = t.spare = 0; }
 void OUT(th_lean)(int f, float x, float y)
 {
     if (f < 0 || f >= CF_N) return;
@@ -250,18 +251,25 @@ void OUT(th_held)(void) { wreck(TH_HELD); }                          /* and held
 void OUT(th_pull)(int ring, int n) { if (t.doing == TH_HELD && ring >= 0 && ring < CB_RINGS) turn(ring, n); }
 void OUT(th_beat)(int row) { t.beat = row < 0 || row > 3 ? -1 : row; }
 void OUT(th_let_go)(void) { if (t.doing == TH_HELD) t.doing = TH_HOMING; }
-void OUT(th_keep)(void) { if (wrecked()) { const cube c = t.bent; t.doing = TH_PLAY; *now() = c; still(); } }
+void OUT(th_keep)(void)                 /* now, or when it is home already */
+{
+    int r;
+    if (!wrecked() && !t.spare) return;
+    if (!wrecked()) for (r = 0; r < CB_RINGS; r++) t.turn[r] += t.gone[r];
+    t.doing = TH_PLAY; t.s.c[t.s.kit] = t.bent;
+    still(); t.alone = t.wandered = t.spare = 0;
+}
 void OUT(th_solve)(void)
 {
     if (wrecked()) home();
-    still(); t.alone = t.wandered = 0;
+    still(); t.alone = t.wandered = t.spare = 0;
     t.doing = TH_SOLVE;
     t.left = 16 - (int)(t.a.step & 15u) + (now()->turns > 4u ? 16 : 0);
 }
 void OUT(th_fresh)(void)        /* this cube as it came out of the box, its sounds too */
 {
     int f;
-    still(); t.doing = TH_PLAY;
+    still(); t.doing = TH_PLAY; t.spare = 0;
     kit_fill(now(), &KIT[t.s.kit]);
     for (f = 0; f < CF_N; f++) { t.s.dial[t.s.kit][f] = (th_dial){ 0.5f, 0.5f }; dress(f); }
 }
@@ -285,6 +293,7 @@ float *OUT(th_state)(void)
     for (i = 0; i < CF_N; i++) { s->lit[i] = lane_of(i)->lit; s->dial[i][0] = t.s.dial[t.s.kit][i].x; s->dial[i][1] = t.s.dial[t.s.kit][i].y; }
     for (i = 0; i < CB_RINGS; i++) { s->turn[i] = (float)t.turn[i]; s->spin[i] = (float)t.spin[i]; }
     for (i = 0; i < CB_CELLS; i++) { s->cell[i] = (float)now()->at[i].hit; s->lives[i] = (float)(now()->at[i].id >> 4); }
+    s->spare = (float)t.spare;
     return (float *)s;
 }
 int OUT(th_state_n)(void) { return (int)(sizeof t.st / sizeof(float)); }

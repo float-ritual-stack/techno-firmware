@@ -12,46 +12,46 @@
 :root { --ground: #14111d; --pale: #f6e6d8; --soft: #a99bb0; --rim: #3a3249; --lift: #221c30; --copper: #e9a287; }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; background: var(--ground); color: var(--pale); overflow: hidden; overscroll-behavior: none; }
-body { font: 700 15px/1.25 Grotesk, system-ui, sans-serif; display: flex; flex-direction: column; height: 100dvh; user-select: none; -webkit-user-select: none; touch-action: none;
+body { font: 700 0.9375rem/1.25 Grotesk, system-ui, sans-serif; display: flex; flex-direction: column; height: 100dvh; user-select: none; -webkit-user-select: none; touch-action: none;
   padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
 button, a { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: none; cursor: pointer; -webkit-touch-callout: none; touch-action: manipulation; }
-button:focus-visible, a:focus-visible { outline: 2px solid var(--pale); outline-offset: 2px; }
-header { display: flex; justify-content: space-between; padding: 6px 20px 0; position: relative; z-index: 2; }
-h1 { font-size: 25px; line-height: 1.1; letter-spacing: .1em; margin: 6px 0 2px; color: var(--copper); }
-#which { color: var(--soft); font-size: 14px; }
-header nav { display: flex; gap: 18px; color: var(--soft); } header nav > * { height: 44px; line-height: 44px; min-width: 44px; text-align: center; }
+button:focus-visible, a:focus-visible { outline: 0.125rem solid var(--pale); outline-offset: 0.125rem; }
+header { display: flex; justify-content: space-between; padding: 0.375rem 1.25rem 0; position: relative; z-index: 2; }
+h1 { font-size: 1.5625rem; line-height: 1.1; letter-spacing: .1em; margin: 0.375rem 0 0.125rem; color: var(--copper); }
+#which { color: var(--soft); font-size: 0.875rem; }
+header nav { display: flex; gap: 1.125rem; color: var(--soft); } header nav > * { height: 2.75rem; line-height: 2.75rem; min-width: 2.75rem; text-align: center; }
 main { position: relative; flex: 1; min-height: 0; }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
-#says { position: absolute; left: 24px; right: 24px; margin: 0; text-align: center; color: var(--soft); pointer-events: none; transform: translateY(-100%); text-wrap: balance; }
-#says.big { font-size: 27px; line-height: 1.1; color: var(--pale); }
-#under { padding: 2px 16px 12px; display: grid; gap: 8px; position: relative; z-index: 2; }
+#says { position: absolute; left: 1.5rem; right: 1.5rem; margin: 0; text-align: center; color: var(--soft); pointer-events: none; transform: translateY(-100%); text-wrap: balance; }
+#says.big { font-size: 1.6875rem; line-height: 1.1; color: var(--pale); }
+#under { padding: 0.125rem 1rem 0.75rem; display: grid; gap: 0.5rem; position: relative; z-index: 2; }
 #sounds { display: grid; grid-template-columns: repeat(7, 1fr); }
-#sounds button { height: 56px; font-size: 13px; color: var(--soft); display: grid; justify-items: center; align-content: center; gap: 5px; position: relative; }
-#sounds i { width: 26px; height: 26px; border-radius: 7px; background: var(--c); opacity: calc(.32 + .68 * var(--lit, 0)); box-shadow: 0 0 calc(18px * var(--lit, 0)) var(--c); }
-#sounds .here { color: var(--pale); } #sounds .here i { outline: 2px solid var(--pale); outline-offset: 2px; }
-#sounds .out { text-decoration: line-through; } #sounds .out i { background: none; border: 2px dashed var(--c); opacity: .6; box-shadow: none; }
+#sounds button { height: 3.5rem; font-size: 0.8125rem; color: var(--soft); display: grid; justify-items: center; align-content: center; gap: 0.3125rem; position: relative; }
+#sounds i { width: 1.625rem; height: 1.625rem; border-radius: 0.4375rem; background: var(--c); opacity: calc(.32 + .68 * var(--lit, 0)); box-shadow: 0 0 calc(1.125rem * var(--lit, 0)) var(--c); }
+#sounds .here { color: var(--pale); } #sounds .here i { outline: 0.125rem solid var(--pale); outline-offset: 0.125rem; }
+#sounds .out { text-decoration: line-through; } #sounds .out i { background: none; border: 0.125rem dashed var(--c); opacity: .6; box-shadow: none; }
 #sounds button:first-child i { border-radius: 50%; }
-#acts { display: grid; grid-template-columns: 1fr 1fr 1.3fr 1.3fr; gap: 8px; position: relative; }
-#acts button { height: 54px; border-radius: 12px; background: var(--lift); }
+#acts { display: grid; grid-template-columns: 1fr 1fr 1.3fr 1.3fr; gap: 0.5rem; position: relative; }
+#acts button { height: 3.375rem; border-radius: 0.75rem; background: var(--lift); }
 #acts .on { background: var(--copper); color: var(--ground); }
-#acts #next { background: #54375a; font-size: 18px; } #acts #wreck { background: #6d2f2b; font-size: 18px; touch-action: none; }
-#acts #keep { position: absolute; inset: 0; height: auto; width: 100%; background: #6d2f2b; font-size: 18px; touch-action: none; } #acts #keep.over { background: var(--copper); color: var(--ground); }
-#sounds svg { width: 20px; height: 20px; margin: 3px; display: block; } svg { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } #sounds svg { color: var(--ground); } #sounds .out svg { color: var(--c); margin: 1px; }
-#hand svg { width: 24px; height: 24px; stroke-width: 2.2; vertical-align: middle; }
+#acts #next { background: #54375a; font-size: 1.125rem; } #acts #wreck { background: #6d2f2b; font-size: 1.125rem; touch-action: none; }
+#acts #keep { order: -1; background: var(--pale); color: var(--ground); } .left #acts #keep { order: 5; }
+#acts #keep.full { position: absolute; inset: 0; height: auto; width: 100%; background: #6d2f2b; color: var(--pale); font-size: 1.125rem; touch-action: none; } #acts #keep.over { background: var(--copper); color: var(--ground); }
+#sounds svg { width: 1.25rem; height: 1.25rem; margin: 0.1875rem; display: block; } svg { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } #sounds svg { color: var(--ground); } #sounds .out svg { color: var(--c); margin: 0.0625rem; }
+#hand svg { width: 1.5rem; height: 1.5rem; stroke-width: 2.2; vertical-align: middle; }
 .left #acts { grid-template-columns: 1.3fr 1.3fr 1fr 1fr; } .left #next { order: 1; } .left #wreck { order: 2; } .left #solve { order: 3; } .left #drift { order: 4; }
-#start { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 12px; text-align: center; padding: 24px 24px 22vh; background: rgba(20, 17, 29, .8); }
-#start strong { font-size: 52px; line-height: 1; letter-spacing: .1em; color: var(--copper); }
-#start span { font-size: 18px; max-width: 18em; text-wrap: balance; }
-#start em { font-style: normal; margin-top: 14px; padding: 18px 44px; background: var(--copper); color: var(--ground); border-radius: 14px; font-size: 20px; }
+#start { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.75rem; text-align: center; padding: 1.5rem 1.5rem 22vh; background: rgba(20, 17, 29, .8); }
+#start strong { font-size: 3.25rem; line-height: 1; letter-spacing: .1em; color: var(--copper); }
+#start span { font-size: 1.125rem; max-width: 18em; text-wrap: balance; }
+#start em { font-style: normal; margin-top: 0.875rem; padding: 1.125rem 2.75rem; background: var(--copper); color: var(--ground); border-radius: 0.875rem; font-size: 1.25rem; }
 [hidden] { display: none !important; }
-@media (orientation: landscape) and (max-height: 560px) {
-  body { display: grid; grid-template-columns: 1fr 300px; grid-template-rows: auto 1fr; }
-  main { grid-column: 1; grid-row: 1 / 3; } header { grid-column: 2; grid-row: 1; padding: 6px 12px 0 4px; } #under { grid-column: 2; grid-row: 2; align-content: end; padding: 0 12px 10px 4px; }
-  h1 { font-size: 20px; } header nav { gap: 0; } header { white-space: nowrap; } header h1 { width: 100px; } header nav { font-size: 14px; } #sounds { grid-template-columns: repeat(4, 1fr); } #acts button { height: 46px; } #start { padding-bottom: 24px; }
-  .left { grid-template-columns: 300px 1fr; } .left main { grid-column: 2; } .left header { grid-column: 1; padding: 6px 4px 0 12px; } .left #under { grid-column: 1; padding: 0 4px 10px 12px; }
-  #acts, .left #acts { grid-template-columns: 1fr 1fr; }
-}
-@media (min-width: 700px) and (min-height: 561px) { header, #under { width: 480px; margin-inline: auto; } }
+body:not(.wide) :is(header, #under) { width: 100%; max-width: 30rem; margin-inline: auto; }
+/* on its side */
+body.wide { display: grid; grid-template-columns: 1fr 18.75rem; grid-template-rows: auto 1fr; }
+.wide main { grid-column: 1; grid-row: 1 / 3; } .wide header { grid-column: 2; grid-row: 1; padding: 0.375rem 0.75rem 0 0.25rem; } .wide #under { grid-column: 2; grid-row: 2; align-content: end; padding: 0 0.75rem 0.625rem 0.25rem; }
+.wide h1 { font-size: 1.25rem; } .wide header nav { gap: 0; } .wide header { white-space: nowrap; } .wide header h1 { width: 6.25rem; } .wide header nav { font-size: 0.875rem; } .wide #sounds { grid-template-columns: repeat(4, 1fr); } .wide #acts button { height: 2.875rem; } .wide #start { padding-bottom: 1.5rem; }
+.wide.left { grid-template-columns: 18.75rem 1fr; } .wide.left main { grid-column: 2; } .wide.left header { grid-column: 1; padding: 0.375rem 0.25rem 0 0.75rem; } .wide.left #under { grid-column: 1; padding: 0 0.25rem 0.625rem 0.75rem; }
+.wide #acts, .wide.left #acts { grid-template-columns: 1fr 1fr; }
 </style>
 </head>
 <body>
@@ -71,7 +71,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 <script>
 "use strict";
 const BUILD = "{{BUILD}}", $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
-const S = { STEP: 0, KIT: 1, BPM: 2, MUTE: 3, DRIFT: 4, DOING: 5, TURNED: 6, KICK: 7, LOUD: 8, NEXT: 9, LIT: 10, TURN: 16, SPIN: 28, DIAL: 40, CELL: 52, LIVES: 148 };   // page.c's th_state_t
+const S = { STEP: 0, KIT: 1, BPM: 2, MUTE: 3, DRIFT: 4, DOING: 5, TURNED: 6, KICK: 7, LOUD: 8, NEXT: 9, LIT: 10, TURN: 16, SPIN: 28, DIAL: 40, CELL: 52, LIVES: 148, SPARE: 244 };   // page.c's th_state_t
 const /** @type {string[]} */ MARK = ["M4 8.5h16M4 15.5h16", "M6 19l5-14M13 19l5-14", "M12 5.5a6.5 6.5 0 1 0 .01 0z", "M12 5v14M5 12h14", "M12 3.5l8.5 8.5-8.5 8.5-8.5-8.5z", "M3 9q4.5-6 9 0t9 0M3 16.5q4.5-6 9 0t9 0"];   // 24 by 24, a line drawn
 const KICK = 6, MIXING = 1, SOLVING = 2, HELD = 3, HOMING = 4, NAMES = ["Low", "Hats", "Voice", "Tick", "Metal", "Air", "Kick"], COLOR = ["#ff9a45", "#ffd98c", "#9c8cf0", "#ef7f86", "#d4562f", "#7f9fe0", "#f6e6d8"];
 /** @typedef {[number, number, number]} V3 */
@@ -112,11 +112,12 @@ function hear(/** @type {Float32Array} */ s) {
 }
 function over(/** @type {number} */ what) {
   if (what === SOLVING) { say("Solved"); flare.fill(1); }
-  if (what === HOMING) { say("Home again"); flare.fill(.5); }
+  if (what === HOMING) { say("Home. Keep it brings the mess back"); flare.fill(.5); }
 }
-function wrecking(/** @type {number} */ doing) {                            // all the buttons are one while it is wrecked
+function wrecking(/** @type {Float32Array} */ s) {                          // Keep has Drift's place while there is a mess to keep, and until a hand moves something else. Held, all the buttons are one
   const k = $("keep"), to = grip?.over ? "Lift to keep it" : "Keep it";
-  k.hidden = !grip && ![MIXING, HELD, HOMING].includes(doing); k.classList.toggle("over", !!grip?.over); k.textContent = grip && !grip.went ? "Slide up into the cube" : to;
+  k.hidden = !grip && !s[S.SPARE] && ![MIXING, HELD, HOMING].includes(s[S.DOING]); $("drift").hidden = !k.hidden && !grip;
+  k.classList.toggle("full", !!grip); k.classList.toggle("over", !!grip?.over); k.textContent = grip && !grip.went ? "Slide up into the cube" : to;
 }
 function paint() {
   if (!st || !own) return;
@@ -128,7 +129,7 @@ function paint() {
     b.classList.toggle("out", !!out); b.classList.toggle("here", k === face); b.ariaLabel = `${NAMES[k]}${out ? ", off" : ""}${k === face ? ", this side" : ""}`;
   });
   $("drift").classList.toggle("on", !!st[S.DRIFT]); $("drift").ariaPressed = String(!!st[S.DRIFT]);
-  wrecking(st[S.DOING]);
+  wrecking(st);
   $("solve").classList.toggle("on", st[S.DOING] === SOLVING);
   $("solve").textContent = st[S.TURNED] || st[S.DOING] === SOLVING ? "Solve" : "Fresh";
   if (performance.now() > quiet && !finger && !grip) hint();
@@ -154,7 +155,8 @@ function go(/** @type {number} */ f) {
 /* ---- the thumb. One finger; a second one is the palm. Drag: the row goes with it. Flick: it goes round the corner. Tap: a tile. Stay: the sound */
 const cv = /** @type {HTMLCanvasElement} */ ($("c")), g = /** @type {CanvasRenderingContext2D} */ (cv.getContext("2d")), still = matchMedia("(prefers-reduced-motion: reduce)");
 let /** @type {Finger | null} */ finger = null, W = 0, H = 0, px = 1, T = 80, bx = 0, by = 0, cubeX = 0, cubeY = 0, cubeR = 40;
-const PEEK = 20, SLOP = 12, STAY = 340, NEAR = 24, FAST = .42;   // px, px, ms; iOS can lift a resting finger and put it down again 17 ms later: that is the same finger
+let pt = 1, PEEK = 20, SLOP = 12, NEAR = 24, FAST = .42;          // how big a point is (`fit`), and what is measured in them
+const STAY = 340;                                                 // ms; iOS can lift a resting finger and put it down again 17 ms later: that is the same finger
 /** how long a lift waits to be believed (as tenement/fingers.js has it): short after a quick tap, so two taps stay two @param {{ at: number, up: number }} f */
 const again = (f) => f.up - f.at < 200 ? 40 : 80;
 const /** @type {{ x: number, y: number, t: number }[]} */ dots = [];
@@ -169,7 +171,7 @@ cv.onpointerdown = (/** @type {PointerEvent} */ e) => {
   const col = Math.floor((x - bx) / T), row = Math.floor((y - by) / T);
   if (x < bx - PEEK || x > bx + 4 * T + PEEK || y < by - PEEK || y > by + 4 * T + PEEK) return;
   const c = Math.max(0, Math.min(3, col)), r = Math.max(0, Math.min(3, row));
-  finger = { id: e.pointerId, x0: x, y0: y, x, y, at: t, cell: r * 4 + c, mode: "wait", across: true, line: 0, sent: 0, lit: 0, lx: 0, ly: 0, dx: 0, dy: 0, trail: [[t, x, y]], up: 0 };
+  finger = { id: e.pointerId, x0: x, y0: y, x, y, at: t, cell: r * 4 + c, mode: "wait", across: true, line: 0, sent: 0, lit: 0, lx: 0, ly: 0, dx: 0, dy: 0, trail: [[e.timeStamp, x, y]], up: 0 };
   hold(e);
 };
 const hold = (/** @type {PointerEvent} */ e) => { try { cv.setPointerCapture(e.pointerId); } catch { /* it is gone already */ } };
@@ -177,7 +179,7 @@ const along = (/** @type {Finger} */ f) => (f.across ? f.x - f.x0 : f.y - f.y0) 
 cv.onpointermove = (/** @type {PointerEvent} */ e) => {
   const f = finger;
   if (!f || f.id !== e.pointerId || f.up) return;
-  const t = performance.now(); [f.x, f.y] = where(e);
+  const t = e.timeStamp; [f.x, f.y] = where(e);                            // (when it moved, not when a busy phone says so)
   f.trail.push([t, f.x, f.y]); while (f.trail.length > 2 && t - f.trail[0][0] > 90) f.trail.shift();
   if (f.mode === "wait" && Math.hypot(f.x - f.x0, f.y - f.y0) > SLOP) grab(f);
   if (f.mode === "turn") drag(f); else if (f.mode === "lean") bend(f);
@@ -191,7 +193,7 @@ function grab(/** @type {Finger} */ f) {
 }
 function drag(/** @type {Finger} */ f) {
   const n = Math.round(along(f)), [r, , way] = line[face][f.line], last = dots[dots.length - 1];
-  if (!last || Math.hypot(f.x - last.x, f.y - last.y) > 11) dots.push({ x: f.across ? f.x : bx + (f.line - 3.5) * T, y: f.across ? by + (f.line + .5) * T : f.y, t: performance.now() });
+  if (!last || Math.hypot(f.x - last.x, f.y - last.y) > 11 * pt) dots.push({ x: f.across ? f.x : bx + (f.line - 3.5) * T, y: f.across ? by + (f.line + .5) * T : f.y, t: performance.now() });
   if (n === f.sent) return;
   call("th_turn", r, way * (n - f.sent)); f.sent = n; buzz(4); later();
   if (!hinted) hinted = 1;
@@ -203,12 +205,13 @@ function bend(/** @type {Finger} */ f) {
   const how = [x !== .5 && much + pick(x, "darker", "brighter"), y !== .5 && pick(y, "short and close", "long and far off")].filter(Boolean).join(", ");
   say(`${NAMES[face]} ${how || "as it came"}`, true);
 }
-const speed = (/** @type {Finger} */ f) => { const a = f.trail[0], b = f.trail[f.trail.length - 1], dt = b[0] - a[0]; return dt < 4 || performance.now() - b[0] > 60 ? 0 : (f.across ? b[1] - a[1] : b[2] - a[2]) / dt; };
+const speed = (/** @type {Finger} */ f, /** @type {number} */ t) => { const a = f.trail[0], b = f.trail[f.trail.length - 1], dt = b[0] - a[0]; return dt < 4 || t - b[0] > 60 ? 0 : (f.across ? b[1] - a[1] : b[2] - a[2]) / dt; };
 function lift(/** @type {PointerEvent} */ e) {
   const f = finger;
   if (!f || f.id !== e.pointerId || f.up) return;
   f.up = performance.now();
-  if (f.mode === "turn" && Math.abs(speed(f)) > FAST) { fling(f, Math.sign(speed(f))); finger = null; call("th_hand", -1); return; }
+  const v = f.mode === "turn" ? speed(f, e.timeStamp) : 0;
+  if (Math.abs(v) > FAST) { fling(f, Math.sign(v)); finger = null; call("th_hand", -1); return; }
   setTimeout(() => { if (finger === f && f.up && performance.now() - f.up >= again(f) - 4) settle(f); }, again(f));
 }
 function settle(/** @type {Finger} */ f) {                                  // it is really gone
@@ -287,7 +290,7 @@ function freeing(/** @type {PointerEvent} */ e) {
 }
 function free(/** @type {Grip} */ o) {
   grip = null; freed = performance.now();
-  if (o.over) keep(); else if (!o.went && o.up - o.at < STAY) { call("th_mix"); say("A bar of that, and home"); } else call("th_let_go");
+  if (o.over) keep(); else if (!o.went && o.up - o.at < STAY) { call("th_mix"); say("Hold it, and your thumb does the wrecking"); } else call("th_let_go");
 }
 addEventListener("pointerup", freeing); addEventListener("pointercancel", freeing);
 
@@ -305,17 +308,23 @@ function pad(/** @type {number} */ k, /** @type {number} */ light) {   // a rubb
   q.globalAlpha = 1; q.fillStyle = a; q.beginPath(); q.roundRect(m + in_, m + in_, n - 2 * in_, n - 2 * in_, n * .15); q.fill();
   return mark();
 }
+function fit() {                                                            // Safari zoomed out to 50% says this phone is 880 wide: as big for the thumb all the same
+  const w = document.body.clientWidth, h = document.body.clientHeight, touch = matchMedia("(pointer: coarse)").matches, wide = w > h && (touch || h <= 560);
+  pt = touch ? Math.max(1, wide ? Math.min(w / 850, h / 400) : Math.min(w / 440, h / 700)) : 1;
+  [PEEK, SLOP, NEAR] = [20 * pt, 12 * pt, 24 * pt];
+  document.documentElement.style.fontSize = `${16 * pt}px`; document.body.classList.toggle("wide", wide);
+}
 function size() {
-  px = Math.min(devicePixelRatio || 1, 2); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * px; cv.height = H * px;
-  const wide = W > H * 1.15, high = H - (wide ? 52 : 150);
-  T = Math.floor(Math.min((W - 2 * PEEK - 12) / 4, high / 4, 104)); bx = Math.round((W - 4 * T) / 2); if (wide) bx = left ? PEEK + 10 : W - 4 * T - PEEK - 10; by = Math.round(H - 4 * T - PEEK - 4);
-  const room = by - PEEK - 30;
-  const beside = W - 4 * T - 2 * PEEK - 10;                                  // (on its side: what is left for the small cube)
+  px = Math.min(devicePixelRatio || 1, 2 / pt ** .5); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * px; cv.height = H * px;
+  const wide = document.body.classList.contains("wide"), high = H - (wide ? 76 : 150) * pt;
+  T = Math.floor(Math.min((W - 2 * PEEK - 12 * pt) / 4, high / 4, 104 * pt)); FAST = Math.min(.42 * pt, T / 200); bx = Math.round((W - 4 * T) / 2); if (wide) bx = left ? PEEK + 10 * pt : W - 4 * T - PEEK - 10 * pt; by = Math.round(H - 4 * T - PEEK - 4 * pt);
+  const room = by - PEEK - 30 * pt;
+  const beside = W - 4 * T - 2 * PEEK - 10 * pt;                                  // (on its side: what is left for the small cube)
   cubeX = W / 2; if (wide) cubeX = left ? W - beside / 2 : beside / 2; cubeY = wide ? H * .5 : room / 2 + 2; cubeR = Math.min(wide ? beside * .5 : room * .52, H * .3) / 7;
-  $("says").style.top = `${by - PEEK - 6}px`; $("says").style.left = `${Math.max(16, bx - PEEK)}px`; $("says").style.right = `${Math.max(16, W - bx - 4 * T - PEEK)}px`;
+  $("says").style.top = `${by - PEEK - 6 * pt}px`; $("says").style.left = `${Math.max(16 * pt, bx - PEEK)}px`; $("says").style.right = `${Math.max(16 * pt, W - bx - 4 * T - PEEK)}px`;
   pads.length = 0; for (let k = 0; k < 6; k++) pads.push([pad(k, 0), pad(k, .45), pad(k, .8), pad(k, 1)]);
 }
-new ResizeObserver(size).observe(cv);
+new ResizeObserver(size).observe(cv); new ResizeObserver(fit).observe(document.body); fit();
 try { hand(localStorage.getItem("thumbs-hand") === "left"); } catch { hand(false); }
 const warp = (/** @type {number} */ s) => Math.max(0, Math.min(4, s)) * T + (Math.max(-1, Math.min(0, s)) + Math.max(0, Math.min(1, s - 4))) * PEEK;   // past the edge a tile is seen from the side
 function tile(/** @type {number} */ cell, /** @type {number} */ u, /** @type {number} */ v, /** @type {number} */ hot, /** @type {boolean} */ head) {
@@ -325,7 +334,7 @@ function tile(/** @type {number} */ cell, /** @type {number} */ u, /** @type {nu
   const put = (/** @type {HTMLCanvasElement} */ c) => g.drawImage(c, x0 - w * (.25 + grow), y0 - h * (.25 + grow), w * (1.5 + 2 * grow), h * (1.5 + 2 * grow));
   g.globalAlpha = a; put(p[0]);
   if (hit) { g.globalAlpha = a * (out ? .25 : .5 + .22 * hit); put(p[hit > 1 ? 2 : 1]); if (hot > .01) { g.globalAlpha = a * hot; put(p[3]); } }
-  if (head) { g.globalAlpha = .8 * a; g.strokeStyle = "#f6e6d8"; g.lineWidth = 2; g.beginPath(); g.roundRect(x0 + w * .05, y0 + h * .05, w * .9, h * .9, T * .15); g.stroke(); }
+  if (head) { g.globalAlpha = .8 * a; g.strokeStyle = "#f6e6d8"; g.lineWidth = 2 * pt; g.beginPath(); g.roundRect(x0 + w * .05, y0 + h * .05, w * .9, h * .9, T * .15); g.stroke(); }
 }
 function side(/** @type {number} */ f) {                                   // a face, and the first tiles round each of its corners
   const s = /** @type {Float32Array} */ (st), L = line[f], moved = L.map(([r, , way]) => off[r] * way), busy = (/** @type {number} */ i) => Math.abs(moved[i]) > .004;
@@ -333,12 +342,19 @@ function side(/** @type {number} */ f) {                                   // a 
   for (let i = 0; i < 8; i++) if (!busy(i)) for (const j of [-1, 4]) put(i, j, j);
   for (let c = 0; c < 16; c++) if (!busy(c >> 2) && !busy(4 + (c & 3))) put(c >> 2, c & 3, c & 3, c === s[S.STEP]);
   for (let i = 0; i < 8; i++) if (busy(i)) for (let j = Math.ceil(-2 - moved[i]); j + moved[i] < 5; j++) put(i, j, j + moved[i]);
+  [[0, -1], [0, 4], [4, -1], [4, 4]].forEach(([i, j]) => {                  // round each corner another side is playing: its lamp, whenever it hits
+    const k = cellAt(L[i], j) >> 4, lit = Math.max(...flare.subarray(k * 16, k * 16 + 16)), at = j < 0 ? -PEEK - 3 * pt : 4 * T;
+    if (lit < .02) return;
+    g.globalAlpha = .7 * Math.min(1, lit); g.fillStyle = COLOR[k]; g.beginPath();
+    if (i) g.roundRect(0, at, 4 * T, PEEK + 3 * pt, 6 * pt); else g.roundRect(at, 0, PEEK + 3 * pt, 4 * T, 6 * pt);
+    g.fill();
+  });
 }
 function board(/** @type {number} */ dt) {
-  const e = view.t = Math.min(1, view.t + dt / .26), k = 1 - (1 - e) ** 3, far = 4 * T + 2 * PEEK + 12;
-  g.save(); g.beginPath(); g.rect(bx - PEEK - 16, by - PEEK - 16, 4 * T + 2 * PEEK + 32, 4 * T + 2 * PEEK + 32); g.clip();
-  for (const [f, at] of e < 1 ? [[view.from, -k], [face, 1 - k]] : [[face, 0]]) { g.save(); g.translate(bx + view.dx * at * far, by + view.dy * at * far); if (finger?.mode === "lean") leaning(); else side(f); g.restore(); }
-  if (grip?.went || st?.[S.DOING] === MIXING) { g.globalAlpha = .9; g.strokeStyle = COLOR[4]; g.lineWidth = 3; g.beginPath(); g.roundRect(bx - 3, by - 3 + (grip && grip.row >= 0 ? grip.row * T : 0), 4 * T + 6, (grip && grip.row >= 0 ? T : 4 * T) + 6, T * .2); g.stroke(); }   // what repeats
+  const e = view.t = Math.min(1, view.t + dt / .26), k = 1 - (1 - e) ** 3, far = 4 * T + 2 * PEEK + 12 * pt;
+  g.save(); g.beginPath(); g.rect(bx - PEEK - 16 * pt, by - PEEK - 16 * pt, 4 * T + 2 * PEEK + 32 * pt, 4 * T + 2 * PEEK + 32 * pt); g.clip();
+  for (const [f, at] of e < 1 ? [[view.from, -k], [face, 1 - k]] : [[face, 0]]) { g.save(); g.translate(bx + view.dx * at * far + 1.5 * pt * shiver(0), by + view.dy * at * far + 1.5 * pt * shiver(1)); if (finger?.mode === "lean") leaning(); else side(f); g.restore(); }
+  if (grip?.went || st?.[S.DOING] === MIXING) { g.globalAlpha = .9; g.strokeStyle = COLOR[4]; g.lineWidth = 3 * pt; g.beginPath(); g.roundRect(bx - 3, by - 3 + (grip && grip.row >= 0 ? grip.row * T : 0), 4 * T + 6, (grip && grip.row >= 0 ? T : 4 * T) + 6, T * .2); g.stroke(); }   // what repeats
   g.restore();
 }
 function leaning() {                                                        // the same sixteen tiles are a pad now: where the light is, is the sound
@@ -359,23 +375,44 @@ function spot(/** @type {number} */ r, /** @type {number} */ p, /** @type {numbe
   return [cubeX + x2 * cubeR, cubeY - y2 * cubeR, z2];
 }
 const faces = (/** @type {number} */ r, /** @type {number} */ p) => spot(r, mod(Math.floor(p / 4), 4) * 4 + 2, 1 - (r & 3) * 2 + 3)[2] > 0;   // the middle of its side is on our half
+const strain = { x: 0, v: 0, at: 0 };                                       // held, it is wrung like a cloth; let go, it springs back
+function wring(/** @type {number} */ t, /** @type {number} */ dt) {
+  const to = grip && !still.matches ? 1 : 0, d = Math.min(dt, .033);
+  strain.v += ((to - strain.x) * (to ? 160 : 420) - strain.v * (to ? 22 : 7)) * d; strain.x += strain.v * d; strain.at = t;
+  if (!to && Math.abs(strain.x) + Math.abs(strain.v) < .01) strain.x = strain.v = 0;
+}
+const shiver = (/** @type {number} */ k) => strain.x * Math.sin(strain.at * .071 + k * 1.9);
+const twist = (/** @type {number} */ r) => r < 4 ? strain.x * ((r - 1.5) * .2 + .03 * shiver(r)) : 0;
+const path = (/** @type {number[][]} */ q) => { g.beginPath(); q.forEach((w, i) => i ? g.lineTo(w[0], w[1]) : g.moveTo(w[0], w[1])); g.closePath(); };
+function shine(/** @type {[number[][], number, string][]} */ through) {
+  g.globalCompositeOperation = "lighter";                                   // the sides behind: their hits shine through it
+  for (const [q, lit, color] of through) {
+    const x = (q[0][0] + q[2][0]) / 2, y = (q[0][1] + q[2][1]) / 2, wide = cubeR * 3.4, lamp = g.createRadialGradient(x, y, 0, x, y, wide);
+    lamp.addColorStop(0, color); lamp.addColorStop(1, "transparent");
+    g.globalAlpha = Math.min(1, lit); g.fillStyle = color; path(q); g.fill(); g.fillStyle = lamp; g.fillRect(x - wide, y - wide, 2 * wide, 2 * wide);
+  }
+  g.globalCompositeOperation = "source-over";
+}
 function small(/** @type {number} */ dt) {                                  // the whole cube, far from the thumb: a picture and nothing to press
   const s = /** @type {Float32Array} */ (st), to = LOOK[face][0], ease = Math.min(1, dt * 11); let d = to[0] * Math.PI / 2 - view.yaw; d -= 2 * Math.PI * Math.round(d / (2 * Math.PI));
   view.yaw += d * ease; view.pitch += (to[1] * Math.PI / 2 - view.pitch) * ease;
   const kick = s[S.KICK], glow = g.createRadialGradient(cubeX, cubeY, 0, cubeX, cubeY, cubeR * 11); glow.addColorStop(0, `rgba(233,140,100,${.1 + .32 * kick * kick})`); glow.addColorStop(1, "rgba(233,140,100,0)");
   g.globalAlpha = 1; g.fillStyle = glow; g.fillRect(cubeX - cubeR * 11, cubeY - cubeR * 11, cubeR * 22, cubeR * 22);
+  const /** @type {[number[][], number, string][]} */ through = [];
   for (let c = 0; c < 96; c++) {
-    const [a, b] = on[c], v = Math.abs(off[a >> 4]) > Math.abs(off[b >> 4]) ? a : b, r = v >> 4, p = (v & 15) + off[r], q = [spot(r, p + .07, .14), spot(r, p + .93, .14), spot(r, p + .93, 1.86), spot(r, p + .07, 1.86)];
-    if (!faces(r, p + .5)) continue;
+    const [a, b] = on[c], v = Math.abs(off[a >> 4]) >= Math.abs(off[b >> 4]) ? a : b, r = v >> 4, p = (v & 15) + off[r] + twist(r), q = [spot(r, p + .07, .14), spot(r, p + .93, .14), spot(r, p + .93, 1.86), spot(r, p + .07, 1.86)];
     const hit = s[S.CELL + c], out = s[S.MUTE] >> (c >> 4) & 1;
+    if (!faces(r, p + .5)) { if (hit && !out && flare[c] > .03) through.push([q, flare[c], COLOR[s[S.LIVES + c]]]); continue; }
     g.globalAlpha = (finger?.mode === "lean" ? .3 : 1) * (hit && !out ? Math.min(1, .7 + flare[c]) : .24); g.fillStyle = flare[c] > .35 && hit ? "#fff4dc" : COLOR[s[S.LIVES + c]];
-    g.beginPath(); q.forEach((w, i) => i ? g.lineTo(w[0], w[1]) : g.moveTo(w[0], w[1])); g.fill();
+    path(q); g.fill();
+    if ((c & 15) === s[S.STEP]) { g.globalAlpha = out ? .2 : .75; g.strokeStyle = "#f6e6d8"; g.lineWidth = 1.5 * pt; g.stroke(); }   // the same step, on every side
   }
+  shine(through);
 }
 function trail(/** @type {number} */ t) {                                   // where the thumb has been
   while (dots.length && t - dots[0].t > 1100) dots.shift();
   g.fillStyle = "#ffe9c4";
-  for (const d of dots) { const a = (t - d.t) / 1100; if (a < 0 || a > 1 || d.x < bx - PEEK || d.x > bx + 4 * T + PEEK || d.y < by - PEEK || d.y > by + 4 * T + PEEK) continue; g.globalAlpha = .2 * (1 - a); g.beginPath(); g.arc(d.x, d.y, 8, 0, 7); g.fill(); g.globalAlpha = .9 * (1 - a) ** 1.5; g.beginPath(); g.arc(d.x, d.y, 2.7, 0, 7); g.fill(); }
+  for (const d of dots) { const a = (t - d.t) / 1100; if (a < 0 || a > 1 || d.x < bx - PEEK || d.x > bx + 4 * T + PEEK || d.y < by - PEEK || d.y > by + 4 * T + PEEK) continue; g.globalAlpha = .2 * (1 - a); g.beginPath(); g.arc(d.x, d.y, 8 * pt, 0, 7); g.fill(); g.globalAlpha = .9 * (1 - a) ** 1.5; g.beginPath(); g.arc(d.x, d.y, 2.7 * pt, 0, 7); g.fill(); }
   g.globalAlpha = 1;
 }
 let then = 0;
@@ -388,7 +425,7 @@ function draw(/** @type {number} */ t) {
   for (let r = 0; r < 12; r++) { if (held && f && held[0] === r) { const want = (along(f) - f.sent) * held[2]; off[r] += (want - off[r]) * Math.min(1, dt * 38); } else { off[r] *= Math.exp(-dt / .06); if (Math.abs(off[r]) < .003) off[r] = 0; } }
   for (let c = 0; c < 96; c++) flare[c] *= Math.exp(-dt / .13);
   g.setTransform(px, 0, 0, px, 0, 0); g.clearRect(0, 0, W, H);
-  small(dt); board(dt); trail(performance.now());
+  wring(t, dt); small(dt); board(dt); trail(performance.now());
 }
 requestAnimationFrame(draw);
 

@@ -53,6 +53,10 @@ function wrecks(t, at) {
   must(saved() === s0, "a page closed now has kept none of it");
   t.ex.th_let_go(); t.run(beat * 1.1); must(same(t.cells(), at) && t.st()[5] === 0 && turns() === was, "let go: home within a beat, and the picture too");
   mess(); const m = t.cells(); t.ex.th_keep(); t.run(beat * 2); must(same(t.cells(), m) && t.st()[5] === 0, "kept, it stays"); t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at), "and SOLVE takes that back");
+  const shown = () => t.st()[244];
+  mess(); const m2 = t.cells(); t.ex.th_let_go(); t.run(t.bar(5)); must(same(t.cells(), at) && shown() === 1, "home for five bars, and the mess can still be had"); const before = t.st().slice(TURN, TURN + 12); t.ex.th_keep();
+  must(same(t.cells(), m2) && !shown(), "Keep brings it back"); must(before.join() !== t.st().slice(TURN, TURN + 12).join(), "and the picture turns with it"); t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at), "which SOLVE takes back too");
+  mess(); t.ex.th_let_go(); t.run(beat * 2); t.ex.th_turn(0, 1); must(!shown(), "another move, and it is gone"); t.ex.th_turn(0, -1); t.ex.th_keep(); must(same(t.cells(), at), "Keep does nothing then");
   t.ex.th_mix(); t.run(beat * 2.2); must(!same(t.cells(), at), "tapped, it does it by itself"); t.run(t.bar(1.5)); must(same(t.cells(), at) && t.st()[5] === 0, "for a bar or so, and is home");
 }
 function keeps(t, at) {
