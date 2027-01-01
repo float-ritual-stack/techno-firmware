@@ -92,6 +92,7 @@ import { session, packLoops, unpackLoops } from "./session.js?b={{BUILD}}";
 import { presets } from "./signs.js?b={{BUILD}}";
 import * as nudge from "./nudge.js?b={{BUILD}}";
 import { looper, why, ends } from "./loops.js?b={{BUILD}}";
+import { touches } from "./fingers.js?b={{BUILD}}";
 const BUILD = "{{BUILD}}", KEY = "tenement-hands", $ = (id) => document.getElementById(id);
 const el = (t, text = "", o = {}) => Object.assign(document.createElement(t), { textContent: text }, o);
 const clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), soft = (s) => (s ? s[0] + s.slice(1).toLowerCase().replace(/\b(k?)hz$/, "$1Hz") : ""), hex = (n) => "#" + n.toString(16).padStart(6, "0");
@@ -115,28 +116,7 @@ const place = (v, lo, hi) => (hi <= lo ? 0 : far(lo, hi) ? Math.log1p((v - lo) /
 const value = (x, lo, hi) => (far(lo, hi) ? lo + 30 * Math.expm1(clamp(x) * Math.log1p((hi - lo) / 30)) : lo + clamp(x) * (hi - lo));
 
 const log = session({ name: "HANDS", key: KEY, build: BUILD, now: () => (kept.sets?.[kept.scene] ? { sets: Object.fromEntries(Object.entries(kept.sets).map(([s, b]) => [s, unpackLoops(b)])), scene: kept.scene, still: !!kept.still } : null) });
-/* ---- fingers. Each has a number the engine knows it by; one the phone has lost is let go of */
-const fingers = new Map();
-function hand(on, h) {
-  on.addEventListener("touchstart", (e) => { if (e.cancelable) e.preventDefault(); }, { passive: false });
-  on.addEventListener("pointerdown", (e) => {
-    if (!playing || (e.pointerType === "mouse" && e.button)) return;
-    e.preventDefault();
-    if (fingers.has(e.pointerId)) lift(fingers.get(e.pointerId), true);
-    let n = 0; while ([...fingers.values()].some((f) => f.n === n)) n++;
-    const f = { h, n, id: e.pointerId, on, x0: e.clientX, y0: e.clientY, x: e.clientX, y: e.clientY, t: performance.now(), far: 0, box: on.getBoundingClientRect() };
-    try { on.setPointerCapture(e.pointerId); } catch { /* it goes on without */ }
-    fingers.set(e.pointerId, f);
-    h.down?.(f);
-  });
-}
-const lift = (f, lost) => { if (fingers.get(f.id) !== f) return; fingers.delete(f.id); f.h.up?.(f, lost); };
-addEventListener("pointermove", (e) => { const f = fingers.get(e.pointerId); if (!f) return; if (e.pointerType === "mouse" && !e.buttons) { lift(f, true); return; } f.x = e.clientX; f.y = e.clientY; f.far = Math.max(f.far, Math.hypot(f.x - f.x0, f.y - f.y0)); f.h.move?.(f); });
-addEventListener("pointerup", (e) => { const f = fingers.get(e.pointerId); if (f) lift(f, false); });
-addEventListener("pointercancel", (e) => { const f = fingers.get(e.pointerId); if (f) lift(f, true); });
-addEventListener("touchend", (e) => { if (!e.touches.length) setTimeout(() => { if (!e.touches.length) for (const f of [...fingers.values()]) if (performance.now() - f.t > 80) lift(f, true); }, 60); });
-const gone = () => { for (const f of [...fingers.values()]) lift(f, true); };
-addEventListener("blur", gone); document.addEventListener("visibilitychange", () => { if (document.hidden) gone(); });
+const { hand, gone } = touches(() => !!playing);            // (fingers.js)
 document.addEventListener("gesturestart", (e) => e.preventDefault()); document.addEventListener("contextmenu", (e) => e.preventDefault());
 
 /* a slider. read(): { v, lo, hi, name, text, off, has }; off: how far something else has it, of its whole way; from there a finger takes it on */
@@ -185,7 +165,7 @@ function build() {
     const p = el("div", "", { className: "pad" }), c = el("canvas"), sx = el("span", "", { className: "x" }), sy = el("span", "", { className: "y" });
     p.append(c, sx, sy); Object.assign(p, { c, sx, sy, dx: x, dy: y });
     const to = (f) => { const q = f.box; p.left = [100 * clamp((f.x - q.left - 12) / (q.width - 24)), 100 * clamp(1 - (f.y - q.top - 12) / (q.height - 24))]; send(["pg_move", 10 + f.n, 100 * clamp((f.x - q.left - 12) / (q.width - 24))], ["pg_move", 20 + f.n, 100 * clamp(1 - (f.y - q.top - 12) / (q.height - 24))]); };
-    hand(p, { down: (f) => { if (L_.finding) { f.no = true; L_.found(ROOM, L_.has(ROOM, x) || !L_.has(ROOM, y) ? x : y); return; } send(["mark"], ["pg_touch", 10 + f.n, ROOM, x], ["pg_touch", 20 + f.n, ROOM, y]); to(f); }, move: (f) => { if (!f.no) to(f); }, up: (f) => { if (!f.no) send(["pg_off", 10 + f.n], ["pg_off", 20 + f.n]); } });
+    hand(p, { mends: true, down: (f) => { if (L_.finding) { f.no = true; L_.found(ROOM, L_.has(ROOM, x) || !L_.has(ROOM, y) ? x : y); return; } send(["mark"], ["pg_touch", 10 + f.n, ROOM, x], ["pg_touch", 20 + f.n, ROOM, y]); to(f); }, move: (f) => { if (!f.no) to(f); }, up: (f) => { if (!f.no) send(["pg_off", 10 + f.n], ["pg_off", 20 + f.n]); } });
     pads.push(p); $("pads").append(p);
   });
   SECS.forEach((s, k) => $("secs").append(el("button", s, { onclick: () => { section = k; call("note", "tab", s); stage(); } })));
