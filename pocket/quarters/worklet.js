@@ -6,7 +6,7 @@ class Pocket extends AudioWorkletProcessor {
   constructor({ processorOptions: { module, store } }) {
     super();
     const stub = new Proxy({}, { get: () => () => 0 });
-    const ex = this.ex = new WebAssembly.Instance(module, { wasi_snapshot_preview1: stub, env: stub }).exports;
+    const ex = this.ex = /** @type {import("./orders.js").Engine} */ (/** @type {unknown} */ (new WebAssembly.Instance(module, { wasi_snapshot_preview1: stub, env: stub }).exports));
     if (ex._initialize) ex._initialize();
     if (store) {
       new Uint8Array(ex.memory.buffer, ex.web_store(0), store.length).set(store);
@@ -18,7 +18,7 @@ class Pocket extends AudioWorkletProcessor {
     this.was = ["", "", "", ""];
     this.keep = false;
     this.turn = null;                                       // another state to go over to, when what plays has faded out
-    this.port.onmessage = ({ data }) => {
+    this.port.onmessage = (/** @type {MessageEvent<import("./orders.js").Order[]>} */ { data }) => {
       for (const [f, ...a] of data) {
         if (f === "keep") this.keep = true;
         else if (f === "dials") this.port.postMessage({ dials: Object.fromEntries(Array.from({ length: 31 }, (_, p) => [p, ex.ph_dial_at(0, p)])) });

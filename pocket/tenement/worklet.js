@@ -8,7 +8,7 @@ class Pocket extends AudioWorkletProcessor {
     super();
     this.q = 0; this.log = []; this.busy = this.wasBusy = 0;   // blocks of sound so far, and what was asked before which of them: a session (session.js)
     const stub = new Proxy({}, { get: () => () => 0 });
-    const ex = this.ex = new WebAssembly.Instance(module, { wasi_snapshot_preview1: stub, env: stub }).exports;
+    const ex = this.ex = /** @type {import("./orders.js").Engine} */ (/** @type {unknown} */ (new WebAssembly.Instance(module, { wasi_snapshot_preview1: stub, env: stub }).exports));
     if (ex._initialize) ex._initialize();
     [this.FIELDS, this.ABOUT, this.EACH, this.station] = [9, 13, 14, 16].map((k) => ex.ph_count(k));
     if (store) {
@@ -32,7 +32,7 @@ class Pocket extends AudioWorkletProcessor {
     this.dials = ex.ph_count(10);
     this.turn = null;                                       // another state to go over to, when what plays has faded out
     this.why = -1;                                          // the dial a finger is on: the page says why it is where it is
-    this.port.onmessage = ({ data }) => {
+    this.port.onmessage = (/** @type {MessageEvent<import("./orders.js").Order[]>} */ { data }) => {
       if ("why" in data) { this.why = data.why; this.asked = 0; return; }   // (only looks: no part of a session)
       this.log.push([this.q, data]);
       for (const [f, ...a] of data) {

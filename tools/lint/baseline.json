@@ -1,0 +1,895 @@
+{
+ "app.c": {
+  "c/branches": 463,
+  "c/lines": 324
+ },
+ "dsp/tm_core.c": {
+  "c/branches": 594,
+  "c/lines": 934,
+  "c/params": 3
+ },
+ "fetch/app.c": {
+  "c/branches": 30
+ },
+ "fetch/checks.c": {
+  "c/branches": 1
+ },
+ "fetch/core.c": {
+  "c/branches": 114,
+  "c/params": 1
+ },
+ "fetch/render.c": {
+  "c/branches": 14
+ },
+ "kit/kit.c": {
+  "c/branches": 2
+ },
+ "overprint/cli.ts": {
+  "js/eslint(no-control-regex)": 5
+ },
+ "overprint/colour.ts": {
+  "js/eslint(no-nested-ternary)": 6
+ },
+ "overprint/control.ts": {
+  "js/eslint(no-nested-ternary)": 2,
+  "js/typescript(no-explicit-any)": 1
+ },
+ "overprint/demo.ts": {
+  "js/eslint(no-nested-ternary)": 2
+ },
+ "overprint/draw.ts": {
+  "js/eslint(complexity)": 3,
+  "js/eslint(max-depth)": 7,
+  "js/eslint(max-lines-per-function)": 2,
+  "js/eslint(max-params)": 2,
+  "js/eslint(no-nested-ternary)": 7,
+  "js/unicorn(no-new-array)": 2
+ },
+ "overprint/engine.spec.ts": {
+  "js/typescript(no-explicit-any)": 2,
+  "js/typescript(no-non-null-assertion)": 2
+ },
+ "overprint/engine.ts": {
+  "js/eslint(complexity)": 4,
+  "js/eslint(max-lines-per-function)": 2,
+  "js/typescript(no-non-null-assertion)": 1
+ },
+ "overprint/input.ts": {
+  "js/eslint(complexity)": 2,
+  "js/eslint(max-lines-per-function)": 1
+ },
+ "overprint/model.ts": {
+  "js/eslint(complexity)": 1,
+  "js/eslint(max-lines-per-function)": 1
+ },
+ "overprint/server.ts": {
+  "js/eslint(complexity)": 1,
+  "js/eslint(max-lines-per-function)": 1,
+  "js/typescript(no-explicit-any)": 1
+ },
+ "overprint/terminal.ts": {
+  "js/eslint(no-empty)": 1
+ },
+ "overprint/validate.ts": {
+  "js/eslint(complexity)": 2,
+  "js/eslint(eqeqeq)": 1,
+  "js/eslint(max-lines-per-function)": 1,
+  "js/typescript(no-explicit-any)": 8
+ },
+ "overprint/vendor/saver/core.ts": {
+  "js/typescript(no-non-null-assertion)": 7,
+  "js/unicorn(no-new-array)": 1
+ },
+ "overprint/vendor/saver/render.ts": {
+  "js/eslint(complexity)": 1,
+  "js/eslint(max-params)": 1,
+  "js/typescript(no-non-null-assertion)": 17
+ },
+ "overprint/web/client.ts": {
+  "js/eslint(complexity)": 2,
+  "js/eslint(max-lines-per-function)": 1,
+  "js/eslint(no-nested-ternary)": 4,
+  "js/typescript(no-explicit-any)": 6,
+  "js/typescript(no-non-null-assertion)": 6
+ },
+ "overprint/web/renderer.ts": {
+  "js/eslint(no-unused-vars)": 1
+ },
+ "parts/k_bears.h": {
+  "c/branches": 32,
+  "c/params": 5
+ },
+ "parts/k_kick.h": {
+  "c/branches": 10
+ },
+ "parts/k_look.h": {
+  "c/branches": 27,
+  "c/lines": 11
+ },
+ "parts/k_play.h": {
+  "c/branches": 90,
+  "c/lines": 46,
+  "c/params": 3
+ },
+ "parts/k_rest.h": {
+  "c/branches": 12
+ },
+ "parts/k_room.h": {
+  "c/params": 1
+ },
+ "parts/k_tile.h": {
+  "c/branches": 22,
+  "c/lines": 25,
+  "c/params": 1
+ },
+ "parts/k_top.h": {
+  "c/branches": 5
+ },
+ "parts/k_when.h": {
+  "c/branches": 11
+ },
+ "parts/p_chitin.h": {
+  "c/branches": 122,
+  "c/depth": 1,
+  "c/lines": 194,
+  "c/params": 1
+ },
+ "parts/p_kick.h": {
+  "c/params": 1
+ },
+ "parts/p_math.h": {
+  "c/copied": 2
+ },
+ "pocket/hands/index.html": {
+  "js/eslint(no-nested-ternary)": 1,
+  "js/eslint(no-unused-vars)": 1,
+  "js/unicorn(no-useless-spread)": 3,
+  "types/TS18047": 17,
+  "types/TS2339": 33,
+  "types/TS2345": 3,
+  "types/TS2531": 43,
+  "types/TS2554": 1,
+  "types/TS2556": 1,
+  "types/TS2721": 1,
+  "types/TS2810": 2,
+  "types/TS7005": 85,
+  "types/TS7006": 72,
+  "types/TS7019": 1,
+  "types/TS7030": 1,
+  "types/TS7031": 1,
+  "types/TS7034": 15,
+  "types/TS7053": 2
+ },
+ "pocket/hands/page.c": {
+  "c/branches": 21
+ },
+ "pocket/hands/worklet.js": {
+  "js/eslint(complexity)": 1,
+  "types/TS2322": 1,
+  "types/TS2339": 29,
+  "types/TS2367": 1,
+  "types/TS2551": 5,
+  "types/TS2556": 2,
+  "types/TS2740": 1,
+  "types/TS7005": 8,
+  "types/TS7006": 4,
+  "types/TS7008": 3,
+  "types/TS7019": 2,
+  "types/TS7022": 1,
+  "types/TS7031": 8,
+  "types/TS7034": 4,
+  "types/TS7053": 1
+ },
+ "pocket/quarters/index.html": {
+  "js/eslint(complexity)": 4,
+  "js/eslint(max-params)": 2,
+  "js/eslint(no-nested-ternary)": 13,
+  "js/eslint(no-unused-vars)": 1,
+  "js/unicorn(no-useless-spread)": 1,
+  "types/TS18047": 58,
+  "types/TS2322": 8,
+  "types/TS2339": 104,
+  "types/TS2345": 5,
+  "types/TS2349": 1,
+  "types/TS2488": 3,
+  "types/TS2531": 45,
+  "types/TS2556": 1,
+  "types/TS2810": 2,
+  "types/TS7005": 79,
+  "types/TS7006": 138,
+  "types/TS7019": 1,
+  "types/TS7031": 5,
+  "types/TS7034": 11,
+  "types/TS7053": 23
+ },
+ "pocket/quarters/looks.js": {
+  "js/eslint(complexity)": 1,
+  "js/eslint(max-params)": 4,
+  "js/eslint(no-nested-ternary)": 7,
+  "types/TS2322": 1,
+  "types/TS2339": 13,
+  "types/TS2345": 3,
+  "types/TS7005": 86,
+  "types/TS7006": 153,
+  "types/TS7019": 1,
+  "types/TS7031": 3,
+  "types/TS7034": 2,
+  "types/TS7053": 7
+ },
+ "pocket/quarters/textures.js": {
+  "js/eslint(no-nested-ternary)": 3,
+  "types/TS7005": 6,
+  "types/TS7006": 86,
+  "types/TS7034": 6
+ },
+ "pocket/quarters/worklet.js": {
+  "types/TS2339": 1,
+  "types/TS2345": 2,
+  "types/TS2556": 2,
+  "types/TS7006": 3,
+  "types/TS7019": 1,
+  "types/TS7031": 5
+ },
+ "pocket/rosin/index.html": {
+  "js/eslint(complexity)": 2,
+  "js/eslint(no-nested-ternary)": 11,
+  "js/eslint(no-unused-expressions)": 1,
+  "js/unicorn(no-useless-spread)": 2,
+  "types/TS18047": 24,
+  "types/TS2322": 3,
+  "types/TS2339": 6,
+  "types/TS2345": 2,
+  "types/TS2531": 28,
+  "types/TS2810": 2,
+  "types/TS7005": 50,
+  "types/TS7006": 33,
+  "types/TS7019": 1,
+  "types/TS7031": 1,
+  "types/TS7034": 7
+ },
+ "pocket/rosin/worklet.js": {
+  "types/TS2556": 1,
+  "types/TS7006": 1,
+  "types/TS7031": 3
+ },
+ "pocket/tenement/board.js": {
+  "js/eslint(max-params)": 3,
+  "js/eslint(no-nested-ternary)": 4,
+  "js/unicorn(prefer-string-starts-ends-with)": 2,
+  "types/TS7006": 50
+ },
+ "pocket/tenement/figures.js": {
+  "js/eslint(complexity)": 2,
+  "js/eslint(max-params)": 1,
+  "js/eslint(no-nested-ternary)": 7,
+  "js/unicorn(no-new-array)": 1,
+  "types/TS2339": 1,
+  "types/TS2345": 2,
+  "types/TS7005": 136,
+  "types/TS7006": 62,
+  "types/TS7015": 1,
+  "types/TS7019": 1,
+  "types/TS7034": 18
+ },
+ "pocket/tenement/index.html": {
+  "js/eslint(complexity)": 11,
+  "js/eslint(max-lines-per-function)": 1,
+  "js/eslint(max-params)": 2,
+  "js/eslint(no-nested-ternary)": 59,
+  "js/eslint(no-unused-vars)": 1,
+  "js/unicorn(no-useless-spread)": 2,
+  "types/TS18047": 53,
+  "types/TS2322": 3,
+  "types/TS2339": 107,
+  "types/TS2345": 8,
+  "types/TS2363": 4,
+  "types/TS2365": 1,
+  "types/TS2531": 101,
+  "types/TS2810": 2,
+  "types/TS7005": 440,
+  "types/TS7006": 351,
+  "types/TS7030": 1,
+  "types/TS7031": 10,
+  "types/TS7034": 35,
+  "types/TS7053": 11
+ },
+ "pocket/tenement/look.js": {
+  "js/eslint(no-nested-ternary)": 3,
+  "types/TS7006": 14,
+  "types/TS7053": 3
+ },
+ "pocket/tenement/loops.h": {
+  "c/branches": 28
+ },
+ "pocket/tenement/loops.js": {
+  "js/eslint(complexity)": 4,
+  "js/eslint(max-lines-per-function)": 1,
+  "js/eslint(no-nested-ternary)": 14,
+  "js/unicorn(no-useless-spread)": 1,
+  "types/TS2339": 10,
+  "types/TS2345": 1,
+  "types/TS2362": 2,
+  "types/TS2363": 2,
+  "types/TS7005": 98,
+  "types/TS7006": 121,
+  "types/TS7019": 1,
+  "types/TS7023": 1,
+  "types/TS7031": 4,
+  "types/TS7034": 11,
+  "types/TS7053": 5
+ },
+ "pocket/tenement/nudge.js": {
+  "js/eslint(complexity)": 1,
+  "js/eslint(no-nested-ternary)": 6,
+  "types/TS2365": 1,
+  "types/TS7005": 4,
+  "types/TS7006": 16,
+  "types/TS7031": 19,
+  "types/TS7034": 1
+ },
+ "pocket/tenement/session.js": {
+  "js/eslint(no-nested-ternary)": 2,
+  "types/TS18046": 1,
+  "types/TS7005": 4,
+  "types/TS7006": 27,
+  "types/TS7023": 2,
+  "types/TS7024": 2,
+  "types/TS7031": 7,
+  "types/TS7034": 1
+ },
+ "pocket/tenement/shapes.js": {
+  "js/eslint(complexity)": 4,
+  "js/eslint(max-params)": 1,
+  "js/eslint(no-nested-ternary)": 3,
+  "js/eslint(no-unused-expressions)": 1,
+  "types/TS18047": 2,
+  "types/TS2339": 2,
+  "types/TS2353": 1,
+  "types/TS2556": 2,
+  "types/TS7005": 349,
+  "types/TS7006": 96,
+  "types/TS7031": 42,
+  "types/TS7034": 2,
+  "types/TS7053": 4
+ },
+ "pocket/tenement/signs.js": {
+  "js/eslint(complexity)": 2,
+  "js/eslint(max-lines-per-function)": 1,
+  "js/eslint(no-nested-ternary)": 1,
+  "js/eslint(no-unused-vars)": 1,
+  "types/TS7005": 52,
+  "types/TS7006": 78,
+  "types/TS7031": 16,
+  "types/TS7034": 13,
+  "types/TS7053": 2
+ },
+ "pocket/tenement/web.c": {
+  "c/branches": 51,
+  "c/lines": 41
+ },
+ "pocket/tenement/worklet.js": {
+  "js/eslint(complexity)": 2,
+  "types/TS2322": 1,
+  "types/TS2339": 29,
+  "types/TS2345": 1,
+  "types/TS2532": 8,
+  "types/TS2551": 12,
+  "types/TS2556": 2,
+  "types/TS2769": 1,
+  "types/TS7005": 8,
+  "types/TS7006": 13,
+  "types/TS7008": 3,
+  "types/TS7019": 2,
+  "types/TS7022": 5,
+  "types/TS7031": 21,
+  "types/TS7034": 4,
+  "types/TS7053": 3
+ },
+ "pocket/tenement/worlds.js": {
+  "js/eslint(complexity)": 1,
+  "js/eslint(max-lines-per-function)": 1,
+  "js/eslint(no-nested-ternary)": 1,
+  "types/TS18047": 5,
+  "types/TS2322": 1,
+  "types/TS2339": 1,
+  "types/TS2363": 3,
+  "types/TS2554": 6,
+  "types/TS7006": 65
+ },
+ "pocket/tests/agrees.mjs": {
+  "js/eslint(complexity)": 1,
+  "js/eslint(no-eval)": 1,
+  "js/eslint(no-nested-ternary)": 1,
+  "js/eslint(no-unused-vars)": 1
+ },
+ "pocket/tests/blocks.mjs": {
+  "js/eslint(complexity)": 1
+ },
+ "pocket/tests/full.mjs": {
+  "js/unicorn(prefer-string-starts-ends-with)": 5
+ },
+ "pocket/tests/gray.mjs": {
+  "js/eslint(no-unused-expressions)": 1
+ },
+ "pocket/tests/hands.mjs": {
+  "js/unicorn(prefer-string-starts-ends-with)": 1
+ },
+ "pocket/tests/named.mjs": {
+  "js/eslint(eqeqeq)": 1,
+  "js/eslint(no-eval)": 1
+ },
+ "pocket/tests/steps.mjs": {
+  "js/eslint(no-unused-expressions)": 1,
+  "js/unicorn(prefer-string-starts-ends-with)": 1
+ },
+ "pocket/tests/tenement.mjs": {
+  "js/eslint(no-unused-expressions)": 2,
+  "js/eslint(no-unused-vars)": 2,
+  "js/unicorn(prefer-string-starts-ends-with)": 1
+ },
+ "pocket/tests/travel.mjs": {
+  "js/eslint(no-eval)": 1
+ },
+ "sketches/chitin-feral/p_chitin_feral.h": {
+  "c/branches": 25,
+  "c/copied": 7,
+  "c/lines": 84
+ },
+ "sketches/chitin/core.c": {
+  "c/copied": 2
+ },
+ "sketches/common/sk.h": {
+  "c/copied": 1
+ },
+ "sketches/common/ui.h": {
+  "c/params": 1
+ },
+ "sketches/flip/app.c": {
+  "c/branches": 30
+ },
+ "sketches/flip/core.c": {
+  "c/branches": 6
+ },
+ "sketches/gnomon/app.c": {
+  "c/branches": 111,
+  "c/lines": 35
+ },
+ "sketches/gnomon/core.c": {
+  "c/branches": 50
+ },
+ "sketches/gnomon/tests/picture_test.c": {
+  "c/branches": 14
+ },
+ "sketches/interference/app.c": {
+  "c/branches": 18
+ },
+ "sketches/interference/core.c": {
+  "c/params": 1
+ },
+ "sketches/lowblow/app.c": {
+  "c/branches": 8
+ },
+ "sketches/lowblow/core.c": {
+  "c/branches": 3,
+  "c/lines": 121
+ },
+ "sketches/map/app.c": {
+  "c/branches": 11
+ },
+ "sketches/map/core.c": {
+  "c/branches": 2
+ },
+ "sketches/nocturnal/app.c": {
+  "c/branches": 133,
+  "c/copied": 1,
+  "c/lines": 22
+ },
+ "sketches/nocturnal/core.c": {
+  "c/branches": 104,
+  "c/copied": 1,
+  "c/lines": 60
+ },
+ "sketches/offcuts/app.c": {
+  "c/branches": 248,
+  "c/lines": 97
+ },
+ "sketches/offcuts/core.c": {
+  "c/branches": 243,
+  "c/lines": 175,
+  "c/params": 2
+ },
+ "sketches/offcuts/tests/long.c": {
+  "c/branches": 39
+ },
+ "sketches/platter/app.c": {
+  "c/branches": 39
+ },
+ "sketches/platter/core.c": {
+  "c/branches": 22,
+  "c/lines": 3
+ },
+ "sketches/platter/tests/story.c": {
+  "c/lines": 16
+ },
+ "sketches/quarters/app.c": {
+  "c/branches": 97
+ },
+ "sketches/quarters/core.c": {
+  "c/branches": 36
+ },
+ "sketches/quarters/tests/picture_test.c": {
+  "c/branches": 30,
+  "c/lines": 57
+ },
+ "sketches/recall/app.c": {
+  "c/branches": 11
+ },
+ "sketches/recall/core.c": {
+  "c/branches": 1,
+  "c/params": 1
+ },
+ "sketches/rosin/app.c": {
+  "c/branches": 49
+ },
+ "sketches/rosin/core.c": {
+  "c/branches": 13,
+  "c/lines": 1
+ },
+ "sketches/rosin/tests/picture_test.c": {
+  "c/branches": 1
+ },
+ "sketches/scab/app.c": {
+  "c/branches": 98,
+  "c/copied": 4
+ },
+ "sketches/scab/core.c": {
+  "c/branches": 83,
+  "c/copied": 2,
+  "c/lines": 34,
+  "c/params": 1
+ },
+ "sketches/scab/page/worklet.js": {
+  "types/TS2339": 6,
+  "types/TS2349": 12,
+  "types/TS7006": 8,
+  "types/TS7031": 2
+ },
+ "sketches/sinewall/app.c": {
+  "c/branches": 101,
+  "c/copied": 3
+ },
+ "sketches/sinewall/core.c": {
+  "c/branches": 61,
+  "c/copied": 2
+ },
+ "sketches/smear/app.c": {
+  "c/branches": 140,
+  "c/lines": 42
+ },
+ "sketches/smear/core.c": {
+  "c/branches": 11
+ },
+ "sketches/sweatbox/app.c": {
+  "c/branches": 40,
+  "c/copied": 2,
+  "c/lines": 1
+ },
+ "sketches/sweatbox/core.c": {
+  "c/branches": 40,
+  "c/copied": 2
+ },
+ "sketches/sweatbox/tests/story.c": {
+  "c/branches": 8
+ },
+ "sketches/tenement/app.c": {
+  "c/branches": 420,
+  "c/copied": 2,
+  "c/lines": 72,
+  "c/params": 2
+ },
+ "sketches/tenement/blocks.h": {
+  "c/branches": 8,
+  "c/params": 1
+ },
+ "sketches/tenement/catch.h": {
+  "c/branches": 61
+ },
+ "sketches/tenement/core.c": {
+  "c/branches": 672,
+  "c/lines": 430,
+  "c/params": 1
+ },
+ "sketches/tenement/hands.h": {
+  "c/branches": 508,
+  "c/lines": 141,
+  "c/params": 2
+ },
+ "sketches/tenement/jobs.h": {
+  "c/branches": 13
+ },
+ "sketches/tenement/nudges.h": {
+  "c/branches": 51,
+  "c/params": 1
+ },
+ "sketches/tenement/shapes.h": {
+  "c/branches": 168,
+  "c/depth": 1,
+  "c/lines": 336,
+  "c/params": 1
+ },
+ "sketches/tenement/stays.h": {
+  "c/branches": 11
+ },
+ "sketches/tenement/strays.h": {
+  "c/branches": 16
+ },
+ "sketches/tenement/tests/air_test.c": {
+  "c/branches": 8
+ },
+ "sketches/tenement/tests/blocks_test.c": {
+  "c/branches": 27
+ },
+ "sketches/tenement/tests/catch_test.c": {
+  "c/branches": 116,
+  "c/lines": 72
+ },
+ "sketches/tenement/tests/hands_test.c": {
+  "c/branches": 367,
+  "c/lines": 175
+ },
+ "sketches/tenement/tests/harsh.c": {
+  "c/branches": 3,
+  "c/copied": 1
+ },
+ "sketches/tenement/tests/knobs.c": {
+  "c/branches": 32,
+  "c/lines": 8
+ },
+ "sketches/tenement/tests/now_test.c": {
+  "c/branches": 27
+ },
+ "sketches/tenement/tests/odd.c": {
+  "c/branches": 45
+ },
+ "sketches/tenement/tests/picture_test.c": {
+  "c/branches": 318,
+  "c/lines": 619
+ },
+ "sketches/tenement/tests/played.c": {
+  "c/branches": 9
+ },
+ "sketches/tenement/tests/solo_test.c": {
+  "c/branches": 2,
+  "c/copied": 1
+ },
+ "sketches/tenement/tests/spot_test.c": {
+  "c/branches": 56,
+  "c/lines": 25
+ },
+ "sketches/tenement/tests/steps_test.c": {
+  "c/branches": 45,
+  "c/lines": 37
+ },
+ "sketches/tenement/tests/take_test.c": {
+  "c/branches": 40
+ },
+ "sketches/tenement/tests/throw_test.c": {
+  "c/branches": 62,
+  "c/copied": 1,
+  "c/lines": 4
+ },
+ "sketches/tenement/tests/who_test.c": {
+  "c/branches": 27
+ },
+ "sketches/tenement/throw.h": {
+  "c/branches": 62,
+  "c/params": 1
+ },
+ "sketches/tenement/world.h": {
+  "c/branches": 105,
+  "c/lines": 150
+ },
+ "sketches/thump/app.c": {
+  "c/branches": 89,
+  "c/copied": 5,
+  "c/lines": 10
+ },
+ "sketches/thump/core.c": {
+  "c/branches": 25,
+  "c/copied": 2,
+  "c/lines": 6
+ },
+ "sketches/thump/tests/same.c": {
+  "c/branches": 4
+ },
+ "sketches/woe/app.c": {
+  "c/branches": 143
+ },
+ "sketches/woe/art/make_art.mjs": {
+  "js/eslint(complexity)": 1,
+  "js/eslint(max-depth)": 1,
+  "js/unicorn(no-new-array)": 1
+ },
+ "sketches/woe/core.c": {
+  "c/branches": 168,
+  "c/lines": 67,
+  "c/params": 3
+ },
+ "tools/checks.c": {
+  "c/branches": 174,
+  "c/lines": 30
+ },
+ "tools/kit_level.c": {
+  "c/branches": 11,
+  "c/copied": 1
+ },
+ "tools/lint/page.d.ts": {
+  "js/typescript(no-explicit-any)": 1
+ },
+ "tools/parts_test.c": {
+  "c/branches": 46,
+  "c/lines": 69
+ },
+ "tools/render.c": {
+  "c/branches": 117,
+  "c/lines": 134
+ },
+ "tools/session.mjs": {
+  "js/eslint(complexity)": 1,
+  "js/eslint(no-eval)": 1,
+  "js/eslint(no-nested-ternary)": 7
+ },
+ "tools/sketch_render.c": {
+  "c/branches": 51,
+  "c/lines": 38
+ },
+ "tools/toys_check.mjs": {
+  "js/eslint(complexity)": 1,
+  "js/eslint(no-nested-ternary)": 1
+ },
+ "underpass/app.c": {
+  "c/branches": 28
+ },
+ "underpass/engine.h": {
+  "c/branches": 27
+ },
+ "underpass/listen.c": {
+  "c/branches": 21
+ },
+ "underpass/render.c": {
+  "c/branches": 7
+ },
+ "underpass/room_art.h": {
+  "c/branches": 46,
+  "c/lines": 33
+ },
+ "underpass/room_score.h": {
+  "c/branches": 44
+ },
+ "underpass/room_sound.h": {
+  "c/branches": 27
+ },
+ "underpass/room_ui.h": {
+  "c/branches": 37,
+  "c/params": 1
+ },
+ "underpass/wheel_ui.h": {
+  "c/branches": 40
+ },
+ "web/departures/src/engine.js": {
+  "js/eslint(no-nested-ternary)": 1,
+  "types/TS2339": 21,
+  "types/TS2532": 8,
+  "types/TS7006": 90,
+  "types/TS7053": 7
+ },
+ "web/departures/src/station.js": {
+  "js/eslint(complexity)": 4,
+  "js/eslint(eqeqeq)": 7,
+  "types/TS2339": 6,
+  "types/TS2353": 2,
+  "types/TS2551": 3,
+  "types/TS7005": 2,
+  "types/TS7006": 54,
+  "types/TS7008": 4,
+  "types/TS7034": 1,
+  "types/TS7053": 6
+ },
+ "web/departures/src/view.js": {
+  "js/eslint(complexity)": 4,
+  "js/eslint(eqeqeq)": 4,
+  "js/eslint(max-params)": 1,
+  "js/eslint(no-empty)": 2,
+  "js/eslint(no-nested-ternary)": 4,
+  "js/eslint(no-unused-expressions)": 1,
+  "types/TS18047": 40,
+  "types/TS2322": 2,
+  "types/TS2339": 31,
+  "types/TS2345": 1,
+  "types/TS2353": 1,
+  "types/TS2362": 1,
+  "types/TS2531": 6,
+  "types/TS7005": 141,
+  "types/TS7006": 44,
+  "types/TS7034": 10,
+  "types/TS7053": 3
+ },
+ "web/desire-lines/src/engine.js": {
+  "js/eslint(complexity)": 2,
+  "js/eslint(no-nested-ternary)": 1,
+  "js/eslint(no-unused-expressions)": 1,
+  "js/unicorn(no-useless-spread)": 1,
+  "types/TS18048": 8,
+  "types/TS2339": 11,
+  "types/TS2532": 2,
+  "types/TS2741": 1,
+  "types/TS7006": 36,
+  "types/TS7008": 3,
+  "types/TS7053": 3
+ },
+ "web/desire-lines/src/roads.js": {
+  "js/eslint(complexity)": 2,
+  "js/eslint(no-nested-ternary)": 3,
+  "types/TS7005": 10,
+  "types/TS7006": 82,
+  "types/TS7008": 1,
+  "types/TS7034": 1
+ },
+ "web/desire-lines/src/view.js": {
+  "js/eslint(complexity)": 4,
+  "js/eslint(no-nested-ternary)": 6,
+  "js/eslint(no-unused-expressions)": 2,
+  "types/TS18047": 16,
+  "types/TS2322": 1,
+  "types/TS2339": 34,
+  "types/TS2345": 1,
+  "types/TS2531": 31,
+  "types/TS7005": 49,
+  "types/TS7006": 40,
+  "types/TS7034": 7,
+  "types/TS7053": 13
+ },
+ "web/desire-lines/tests/roads.mjs": {
+  "js/eslint(complexity)": 1,
+  "js/eslint(no-unused-expressions)": 1,
+  "js/eslint(no-unused-vars)": 3
+ },
+ "wiggle/afterimage.h": {
+  "c/branches": 30,
+  "c/lines": 15
+ },
+ "wiggle/app.c": {
+  "c/branches": 153,
+  "c/lines": 41
+ },
+ "wiggle/art.h": {
+  "c/branches": 57,
+  "c/lines": 37
+ },
+ "wiggle/crate.h": {
+  "c/branches": 20,
+  "c/lines": 10
+ },
+ "wiggle/decks.h": {
+  "c/branches": 16,
+  "c/params": 1
+ },
+ "wiggle/editor.h": {
+  "c/branches": 34
+ },
+ "wiggle/tape.h": {
+  "c/branches": 13
+ },
+ "wiggle/tools/measure.c": {
+  "c/branches": 21
+ },
+ "wiggle/underpass.c": {
+  "c/branches": 12,
+  "c/copied": 1
+ },
+ "wiggle/zoo.h": {
+  "c/branches": 78,
+  "c/lines": 32,
+  "c/params": 1
+ }
+}

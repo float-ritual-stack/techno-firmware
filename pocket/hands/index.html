@@ -103,7 +103,9 @@ const HS = { WAIT: 5, PIN: 10 };
 let kept = {}, own, kit, st, fields = [], bigs = [], names = [], L_, spotRow, playing = false, ac, node, lane = ROOM, section = 0, O = {};
 try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* a page that may not keep anything */ }
 const store = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* the same */ } };
-const send = (...m) => playing && node?.port.postMessage(m), call = (...m) => send(m), change = (...m) => send(["mark"], m);   // (change: a step UNDO can take back)
+/** @type {(...m: import("./orders.js").Order[]) => void} */ const send = (...m) => playing && node?.port.postMessage(m);
+/** @type {(...m: import("./orders.js").Order) => void} */ const call = (...m) => send(m);
+/** @type {(...m: import("./orders.js").Order) => void} */ const change = (...m) => send(["mark"], m);   // (a step UNDO can take back)
 let tipTimer = 0;
 const say = (t, ms = 3200) => { put($("tip"), t); clearTimeout(tipTimer); tipTimer = setTimeout(() => put($("tip"), ""), ms); };
 
@@ -275,7 +277,7 @@ function sheet() {
 /* ---- it begins */
 const wasm = fetch(`hands.wasm?b=${BUILD}`).then((r) => { if (!r.ok) throw new Error("hands.wasm " + r.status); return r.arrayBuffer(); }).then((b) => WebAssembly.compile(b));
 wasm.then((mod) => {                                         // one of its own for the page, for its words
-  const ex = new WebAssembly.Instance(mod, {}).exports, list = (n, f) => Array.from({ length: n }, (_, k) => f(k));
+  const ex = /** @type {import("./orders.js").Engine} */ (/** @type {unknown} */ (new WebAssembly.Instance(mod, {}).exports)), list = (n, f) => Array.from({ length: n }, (_, k) => f(k));
   ex.pg_init(1);
   const text = (...a) => { const p = ex.pg_text(...a, 0), b = new Uint8Array(ex.memory.buffer); let s = ""; for (let i = p; b[i]; i++) s += String.fromCharCode(b[i]); return s; };
   own = { ex, text }; O = { STOP: ex.pg_count(16), STAY: ex.pg_count(17), TAKE: ex.pg_count(18), PICK: ex.pg_count(22) };

@@ -94,7 +94,7 @@ const LANES = ["Kick", "Strings", "Rattle", "Pipe"];
 let ac, node, st, own, N = 36, told = 0, playing = false, starting = false, mute = 0, keepTimer = 0, said = "", saidAt = -9e9;
 const kept = (() => { try { return JSON.parse(localStorage.getItem("rosin-pocket")) || {}; } catch { return {}; } })();
 const b64 = (u) => btoa(String.fromCharCode(...u)), bytes = (s) => { try { return s ? Uint8Array.from(atob(s), (c) => c.charCodeAt(0)) : null; } catch { return null; } };
-const call = (...m) => node?.port.postMessage([m]);
+/** @type {(...m: import("./orders.js").Order) => void} */ const call = (...m) => node?.port.postMessage([m]);
 const say = (s) => { said = s; saidAt = performance.now(); };
 const later = () => { clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
 
@@ -270,7 +270,7 @@ requestAnimationFrame(draw);
 /* ---- its sound */
 const wasm = fetch(`app.wasm?b=${BUILD}`).then((r) => { if (!r.ok) throw new Error("app.wasm " + r.status); return r.arrayBuffer(); }).then((b) => WebAssembly.compile(b));
 wasm.then((mod) => {                                                        // the page's own copy, silent: the words, and the picture before it plays
-  const stub = new Proxy({}, { get: () => () => 0 }), ex = own = new WebAssembly.Instance(mod, { wasi_snapshot_preview1: stub, env: stub }).exports, had = bytes(kept.store);
+  const stub = new Proxy({}, { get: () => () => 0 }), ex = own = /** @type {import("./orders.js").Engine} */ (/** @type {unknown} */ (new WebAssembly.Instance(mod, { wasi_snapshot_preview1: stub, env: stub }).exports)), had = bytes(kept.store);
   if (ex._initialize) ex._initialize();
   if (had) { new Uint8Array(ex.memory.buffer, ex.web_store(0), had.length).set(had); ex.web_store_set_len(0, had.length); }
   ex.web_boot(); N = ex.ph_dials(); build();

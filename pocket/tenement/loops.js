@@ -82,12 +82,14 @@ export function why(group, dials, soft, of) {
 /* $, el, put, pressed, soft: the page's small helpers. hand, dial: how a finger and a slider work there. send: messages for the worklet, act: one that
    changes the sound (so it is kept). says: a line of words. kit: names. done: the last thing done was the loops'. presets: signs.js's row. nudge: nudge.js, all of it. play: the page is to be seen, for FIND. all: is it a page where CATCH always takes all that was heard (Generative)? Elsewhere it takes what the hands did, and all that was heard if they did nothing, or threw it (hd_take)
    still: what it says in Generative when nothing wanders and nothing is held. always: the buttons about a loop are there with the view shut too (HANDS). seen(open): the view came or went. grew: a row more or less over what is under it */
+/** @param {{ send: (...m: import("./orders.js").LoopOrder[]) => void, act: (...m: import("./orders.js").LoopOrder) => void, [it: string]: any }} page */
 export function looper({ $, el, put, pressed, soft, hand, dial, send, act, says, kit, done, play = () => {}, presets, nudge, all = () => false, always = false, still = () => "", seen = () => {}, grew = () => {} }) {
   document.head.append(el("style", CSS));
   const { steps: stepRow, much, muchIs, spots } = nudge;
   if ([1, 2, 3, 4, 5].map((k) => kit.size(k)).join() !== [HEAD, LOOP, LOOPS, DIAL, 27].join()) throw new Error("loops.h's numbers are others");
   let st = null, rows = [], signs = [], holes = Array(16).fill(0), sawSigns = new Set(), every = false, steps = 0, choose = null, finding = false, wide = -1, lit = -1, grabBars = 4, lastHeld = -1, eraser = false, trail = new Map(), open = false, tipTimer = 0, making = null, stood = null, until = 0;
-  const call = (...m) => send(m), change = (...m) => { done(); send(["mark"], m); };   // (change: a step UNDO can take back)
+  /** @type {(...m: import("./orders.js").LoopOrder) => void} */ const call = (...m) => send(m);
+  /** @type {(...m: import("./orders.js").LoopOrder) => void} */ const change = (...m) => { done(); send(["mark"], m); };   // (change: a step UNDO can take back)
   const loop = (k, i = st[S.CUR]) => st[HEAD + LOOP * i + k], cur = () => st[S.CUR], realBars = (i = cur()) => loop(L.LONG, i) / PT;
   const say = (t, ms = 3200) => { until = performance.now() + ms; if (!open) { says(t, ms); return; } put($("ltip"), t); clearTimeout(tipTimer); tipTimer = setTimeout(() => put($("ltip"), ""), ms); };
   const writes = () => st[S.REC] || st[S.ERASE], goOn = () => { if (st[S.WAIT]) call("pg_set", HS.WAIT, 0); };   // (a loop that is made is to be heard)

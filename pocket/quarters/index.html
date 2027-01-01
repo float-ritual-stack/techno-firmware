@@ -159,8 +159,8 @@ kept.done ||= {};
 let own, ac, node, st, playing = false, open = null, keepTimer = 0;      // own: the page's own copy of the firmware, for the words and the picture before it plays
 const says = [[], [], [], []], line = [null, null, null, null];
 const pane = (i) => st.subarray(8 + 24 * i, 32 + 24 * i);
-const call = (...c) => { if (node) node.port.postMessage([c]); };
-const act = (...c) => { call(...c); if (since !== null) since++; clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 1200); };   // something worth keeping was done
+/** @type {(...c: import("./orders.js").Order) => void} */ const call = (...c) => { if (node) node.port.postMessage([c]); };
+/** @type {(...c: import("./orders.js").Order) => void} */ const act = (...c) => { call(...c); if (since !== null) since++; clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 1200); };   // something worth keeping was done
 const order = (what, a = 0, b = 0) => act("ph_do", what, a, b);
 
 /* ---- the look: one of three after lf1m's redesign (looks.js), or the textures. The three also have one square up close */
@@ -747,7 +747,7 @@ addEventListener("keydown", (e) => { if (e.key === "Escape") openSheet(null); el
 
 /* ---- its sound: the firmware itself, in a worklet */
 function boot(mod, store) {
-  const stub = new Proxy({}, { get: () => () => 0 }), ex = new WebAssembly.Instance(mod, { wasi_snapshot_preview1: stub, env: stub }).exports;
+  const stub = new Proxy({}, { get: () => () => 0 }), ex = /** @type {import("./orders.js").Engine} */ (/** @type {unknown} */ (new WebAssembly.Instance(mod, { wasi_snapshot_preview1: stub, env: stub }).exports));
   if (ex._initialize) ex._initialize();
   if (store) { new Uint8Array(ex.memory.buffer, ex.web_store(0), store.length).set(store); ex.web_store_set_len(0, store.length); }
   ex.web_boot();
