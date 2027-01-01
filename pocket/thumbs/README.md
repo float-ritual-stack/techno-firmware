@@ -1,17 +1,18 @@
 # THUMBS
 
-A cube to play with one thumb on the walk home. Six sides, six sounds; a side's sixteen tiles are its bar, and a lit tile is a hit.
+A cube to play with one thumb on the walk home. Six symbols, six sounds; a side's sixteen tiles are a bar, all six sides play at once, and a lit tile is a hit.
 
 | Do | What happens |
 | --- | --- |
 | Drag a row or a column | It turns with the finger, a tile at a time, and its hits move in time |
-| Flick it | It goes round the corner: its hits land on the next side and play that side's sound |
+| Flick it | It goes round the corner and a step on: its hits keep their sounds and play at another time. (With Side on: it goes round the corner, and they play that side's sound) |
 | Tap a tile | Lit, or not |
-| Press and stay | The side is a pad for its sound: left darker, right brighter; down short and close, up long and far off |
+| Press and stay | A pad for the sound of the tile under the thumb: left darker, right brighter; down short and close, up long and far off. A sound that is off is heard meanwhile |
+| Symbol, Side | What a tile sounds like: the symbol it carries, wherever it lands, or the side it is on. The switch moves nothing, and the tiles show what they play |
 | Tap a sound | The cube turns to it. Tap it again: off and on. The kick is off and on |
 | Drift | What is flicked keeps turning, a tile a bar |
-| Hold Wreck, slide up into the cube | The rows and columns the thumb crosses are pulled along, and the beat it rests on repeats. Lift, and it is home on the next beat. Slide back down and lift on the button to keep it. Or tap Keep, in Drift's place: it stays there, also when the cube is home, until a hand turns or taps something else |
-| Tap Wreck | It does that by itself for a bar or so, and goes home. The same Keep |
+| Hold Wreck, slide up into the cube | The rows and columns the thumb crosses are pulled along, and the beat it rests on repeats. Let go, and it stays wrecked, and Drift, New and Solve make room for Keep and Undo. Undo is the cube from before, on the next beat. They wait; turn or tap anything else, and it is kept |
+| Tap Wreck | It does that by itself for a bar or so, and stays. The same Keep and Undo |
 | The two arrows | The buttons swap sides, for the other thumb; on its side, the whole layout does |
 | Solve | Back the way it came, landing on a one |
 | New | An empty cube, home, its sounds as made, quiet but for the kick. Again, before anything else is moved: the old one back. On a cube emptied by hand: as it came out of the box |
@@ -29,6 +30,9 @@ Left alone for twelve bars it turns one row now and then, and turns it back. The
   and the step runs on every side of it.
 - Safari's page zoom is kept for a whole site. At 50% a phone says it is 880 wide; `fit` makes every size (rem, and `pt` in the picture) as big as that asks for.
 - Each sound has a mark as well as a color (`MARK`): lines, slashes, ring, cross, diamond, waves.
-- While it is wrecked the page plays a copy of the cube (`bent` in `page.c`): the cube that is saved has none of it until Keep.
+- While it is wrecked the page plays a copy of the cube (`bent` in `page.c`): the cube that is saved has none of it until the thumb lets go. Then the two change places, and the copy is what Undo puts back.
+- Wreck snapped home on letting go for its first evening, with a Keep to have the mess back. Evan: "very confusing". What a hand has done stays until a hand undoes it.
 - A loose metal (LOCKER, MAIN PIPE) is shaken by every kick and rattled on for half a minute after its last hit; `rattle` lets the kick shake it only while its side has hits.
+- With Symbol, one of a sound's tiles can meet another on the same step. The harder hit plays there, the other one half a step later and softer (`second`), so neither is lost.
+  A turn of exactly four would put every tile back on its own step and change nothing to hear, so a flick, Drift's and Wreck's whole sides go five.
 - No button changes its name, and nothing says in words what the tiles already show.
