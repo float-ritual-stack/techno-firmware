@@ -6,72 +6,28 @@
  *
  * Two contexts: app_frame (the main loop) writes the knobs and the keys as volatile wants; app_render (the audio
  * interrupt) owns the core, applies them at its block's start and copies out what the screen draws. Never sk_* from the UI. */
+#include "ui_knobs.h"
 
-static sk_core core;                     /* the audio interrupt's alone */
-static float sk_mem[SK_MEM_FLOATS] PLAT_POOL;   /* the echoes' lines: the pool, not .bss */
-static float sk_buf[2u * APP_BLOCK];     /* one block, stereo: static, not on the interrupt's stack */
-
-static volatile int32_t want[4];         /* the main loop's knobs, in hundredths */
-static volatile int32_t applied[4];      /* what the audio side last sent the core (the host's expect kN) */
 static volatile uint8_t key_q[8];        /* white keys struck, for the audio side: the main loop writes key_w, it key_r */
 static volatile uint32_t key_w, key_r;
 /* what the screen draws, copied out by the audio side after each block */
-static volatile int32_t shown_step = -1, shown_px, shown_py, shown_hx, shown_hy;   /* the map in thousandths */
+static volatile int32_t shown_px, shown_py, shown_hx, shown_hy;   /* the map in thousandths */
 static volatile uint32_t shown_mask[LN_N], shown_hits[4];
-static volatile uint32_t out_sound, out_clips, out_bad;
-static volatile uint32_t hush;           /* app_panic: silence */
-static float gain_now;
 
 void app_init(void)
 {
-    int k;
-    for (k = 0; k < SK_NK; k++)
-        want[k] = applied[k] = (int32_t)(SK_DEF[k] * 100.0f + 0.5f);
-    sk_init(&core, 1u, sk_mem);
-    for (k = 0; k < SK_NK; k++)
-        sk_set(&core, k, (float)applied[k] * 0.01f);
+    knobs_start();
 }
 
 void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
 {
-    uint32_t i, done = 0;
-    float gain = (float)master_q12 * (1.0f / 4096.0f) * 8300000.0f;   /* MASTER: full scale is 2^23 */
     int k;
-    for (k = 0; k < SK_NK; k++) {        /* the hand's wants, at the block's start */
-        int32_t w = want[k];
-        if (w != applied[k]) {
-            applied[k] = w;
-            sk_set(&core, k, (float)w * 0.01f);
-        }
-    }
+    knobs_in();
     while (key_r != key_w) {             /* the keys struck since the last block */
         map_key(&core, key_q[key_r & 7u]);
         key_r++;
     }
-    while (done < n) {
-        uint32_t m = n - done > APP_BLOCK ? APP_BLOCK : n - done;
-        sk_render(&core, sk_buf, m);
-        for (i = 0; i < m; i++) {
-            float l = sk_buf[2u * i], r = sk_buf[2u * i + 1u];
-            gain_now += (gain - gain_now) * 0.004f;
-            if (!(l - l == 0.0f) || !(r - r == 0.0f)) {   /* NaN or infinity: silence, never an undefined cast */
-                out_bad++;
-                l = r = 0.0f;
-            }
-            if (hush)
-                l = r = 0.0f;
-            if (l > 0.001f || l < -0.001f)
-                out_sound = 1;
-            if (l >= 1.0f || l <= -1.0f || r >= 1.0f || r <= -1.0f)
-                out_clips++;
-            l = l > 1.0f ? 1.0f : l < -1.0f ? -1.0f : l;
-            r = r > 1.0f ? 1.0f : r < -1.0f ? -1.0f : r;
-            lr[2u * (done + i)] = (int32_t)(l * gain_now);
-            lr[2u * (done + i) + 1u] = (int32_t)(r * gain_now);
-        }
-        done += m;
-    }
-    shown_step = sk_step(&core);
+    sound_out(lr, n, master_q12);
     shown_px = (int32_t)(core.px * 1000.0f + 0.5f);
     shown_py = (int32_t)(core.py * 1000.0f + 0.5f);
     shown_hx = (int32_t)(core.hx * 1000.0f + 0.5f);
@@ -81,8 +37,6 @@ void app_render(int32_t *lr, uint32_t n, uint32_t master_q12)
     for (k = 0; k < 4; k++)
         shown_hits[k] = core.hits[k];
 }
-
-void app_panic(void) { hush = 1; }
 
 /* --------------------------------------------------------------------- UI --- */
 #define MAP_X 8                          /* the map's square in the middle band (240 x 144 at y 30) */
@@ -98,37 +52,6 @@ static struct {
     int pulse;
     uint8_t redraw_top, redraw_mid, redraw_bars;
 } ui;
-
-static void int_text(int32_t v, char *b)
-{
-    char t[12];
-    int n = 0;
-    uint32_t u = (uint32_t)(v < 0 ? -v : v);
-    do
-        t[n++] = (char)('0' + u % 10u);
-    while ((u /= 10u) && n < 11);
-    if (v < 0)
-        *b++ = '-';
-    while (n)
-        *b++ = t[--n];
-    *b = 0;
-}
-
-void app_say(const char *a, const char *b)   /* to a screen reader only: the screen has no banners */
-{
-    char t[48];
-    uint32_t i = 0, j;
-    if (!ann_on())
-        return;
-    for (j = 0; a && a[j] && i < 46u; j++)
-        t[i++] = a[j];
-    if (b && b[0] && i < 46u)
-        t[i++] = ' ';
-    for (j = 0; b && b[j] && i < 46u; j++)
-        t[i++] = b[j];
-    t[i] = 0;
-    ann_say(t, 0, ANN_NOW);
-}
 
 static void input(void)
 {
@@ -155,7 +78,7 @@ static void input(void)
                 want[k] = v;
                 ui.turned_at[k] = plat_ms();
                 ui.redraw_mid = 1;
-                int_text(v, t);
+                put_n(t, v, 0);
                 app_say(SK_KNOB[k], t);
             }
         }
@@ -225,7 +148,7 @@ static void draw_mid(void)
         int lit = (int)(ui.klit >> k & 1u);
         char t[12];
         cv_text(KN_X, y, &FONT_XS, SK_KNOB[k], lit ? C_WHITE : C_GRAY);
-        int_text(v, t);
+        put_n(t, v, 0);
         cv_text(KN_X + 94 - text_w(&FONT_XS, t), y, &FONT_XS, t, lit ? C_WHITE : C_HI);
         cv_rect(KN_X, y + 15, 94, 5, C_LINE);
         if (w > 0)
@@ -319,28 +242,13 @@ void app_frame(void)
 #ifdef PLAT_HOST
 int app_expect(const char *what, int *got)
 {
-    if (what[0] == 'k' && what[1] >= '1' && what[1] <= '4' && !what[2])
-        *got = what[1] - '1' < SK_NK ? applied[what[1] - '1'] : -1;
-    else if (!strcmp(what, "step"))
-        *got = shown_step;
-    else if (!strcmp(what, "sound"))
-        *got = (int)out_sound;
-    else if (!strcmp(what, "clips"))
-        *got = (int)out_clips;
-    else if (!strcmp(what, "bad"))
-        *got = (int)out_bad;
-    else if (!strcmp(what, "nowx"))      /* the map in hundredths: NOW and the HEADING */
-        *got = (shown_px + 5) / 10;
-    else if (!strcmp(what, "nowy"))
-        *got = (shown_py + 5) / 10;
-    else if (!strcmp(what, "headx"))
-        *got = (shown_hx + 5) / 10;
-    else if (!strcmp(what, "heady"))
-        *got = (shown_hy + 5) / 10;
-    else if (!strcmp(what, "chords"))    /* the chord's strikes so far */
-        *got = (int)shown_hits[3];
-    else
-        return 0;
-    return 1;
+    const sk_fact facts[] = {
+        { "nowx", (shown_px + 5) / 10 },   /* the map in hundredths: NOW and the HEADING */
+        { "nowy", (shown_py + 5) / 10 },
+        { "headx", (shown_hx + 5) / 10 },
+        { "heady", (shown_hy + 5) / 10 },
+        { "chords", (int)shown_hits[3] },  /* the chord's strikes so far */
+    };
+    return EXPECT_KNOBS(what, got, facts);
 }
 #endif

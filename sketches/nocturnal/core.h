@@ -39,6 +39,8 @@
 
 #define SK_TITLE "NOCTURNAL"
 #define SK_ABOUT "Nocturnal Accumulator: ten layers with fixed patterns that arrive, stay, and drift off one at a time, for as long as it is left on; a white key brings one in or sends it away."
+#define APP_SPLASH_RGB RGB(140, 80, 220)
+#define APP_SETTINGS_AT 0xD2000u
 #define SK_NK 4
 #define NA_CTRL 64u                      /* a control tick, in samples */
 #define NA_LINE 14336u                   /* the echo, a side: 1.3 s at 11025 Hz */

@@ -501,28 +501,29 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
     }
 }
 
-void ro_do(sk_core *c, int what, int a, int b)
+void ro_do(sk_core *c, sk_cmd what, int a, int b)
 {
     int w;
-    if (what == RO_PUSH) {
-        shove(c, (float)a);
+    switch (what) {
+    case RO_PUSH:
+    case RO_PIN_IT:
+        if (what == RO_PUSH)
+            shove(c, (float)a);
+        else
+            c->pinned = (uint8_t)(a != 0);
         c->alone = 18;                   /* they leave you to it */
         c->nudges = 0;
-    } else if (what == RO_PIN_IT) {
-        c->pinned = (uint8_t)(a != 0);
-        c->alone = 18;
-        c->nudges = 0;
-    } else if (what == RO_BRAKE)
-        c->brake = (uint8_t)(a != 0);
-    else if (what == RO_STOP)
-        c->stopped = (uint8_t)(a != 0);
-    else if (what == RO_MUTE)
-        c->mute = (uint8_t)a;
-    else if (what == RO_WEIGHT)
-        c->rim[a & 15] = (uint8_t)(b < 0 ? 0 : b > 4 ? 4 : b);
-    else if (what == RO_ANCHOR)
+        break;
+    case RO_BRAKE: c->brake = (uint8_t)(a != 0); break;
+    case RO_STOP: c->stopped = (uint8_t)(a != 0); break;
+    case RO_MUTE: c->mute = (uint8_t)a; break;
+    case RO_WEIGHT: c->rim[a & 15] = (uint8_t)(b < 0 ? 0 : b > 4 ? 4 : b); break;
+    case RO_ANCHOR:
         for (w = 0; w < RO_WALKS; w++)
             c->fade[w] = c->lean[w] = 0.0f, c->hand[w] = 0;
+        break;
+    case RO_CMDS: break;
+    }
 }
 
 void sk_init(sk_core *c, uint32_t seed, float *mem)

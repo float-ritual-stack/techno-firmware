@@ -46,6 +46,21 @@ deferred (Evan, 2026-12-09).
     make sounds     # the voices' knobs, the roll, the rumble and the unz, one after the other; make preview-sounds publishes it
     make long       # four hours of the engine, checked (minutes; not part of make test)
 
+## Shared code and lint
+
+- **Look here before writing a helper.** `parts/p_math.h` has the arithmetic. `sketches/common/ui.h` has the words, notes, dials
+  and sound-out every sketch's app uses; beside it `ui_knobs.h` (the one-screen sketches), `ui_order.h` (typed orders from the
+  hands to the audio interrupt), `ui_pages.h`, `ui_note.h`. What a toy does differently stays in the toy.
+- **Name the cases.** A mode or an order is an enum, and a `switch` over it has every case and no `default`: `-Werror=switch`
+  turns a forgotten one into a build error. A list of facts is a table (`app_expect`'s `sk_fact`), not an if-chain.
+- **A phone page's messages are typed** (`pocket/*/orders.d.ts`): the calls are read from the C, so a misspelt `ph_` name or a
+  missing argument is a lint error.
+- **`make lint`** (about 10 s; the first time it installs its tools) counts type errors, long or branchy functions and copied functions, file by
+  file, against `tools/lint/baseline.json`. A count may go down and never up; after lowering one, `make lint-lower`. `node
+  tools/lint/lint.mjs --show FILE` lists what a file has.
+  It also runs `sketches/device_names.sh`: a shared function inside `#ifdef PLAT_HOST` builds in the simulator and not on the FM-1. If a count must go up, change the baseline by hand and say why in the commit.
+- **Old toys are kept as references** (Evan, 2027-01-01). Simplify the code in them; don't remove them for being unused.
+
 ## Preview
 
 `https://float-box.tail2a183e.ts.net:7331/` (tailnet only): `/emu/` is the firmware in the browser, `/listen/` the

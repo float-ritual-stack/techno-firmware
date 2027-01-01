@@ -1,0 +1,26 @@
+{
+  "plugins": ["typescript", "unicorn", "oxc"],
+  "categories": { "correctness": "error" },
+  "rules": {
+    "complexity": ["error", 15],
+    "max-depth": ["error", 5],
+    "max-params": ["error", 6],
+    "max-lines-per-function": ["error", { "max": 80, "skipComments": true, "skipBlankLines": true }],
+    "eqeqeq": "error",
+    "no-eval": "error",
+    "no-var": "error",
+    "no-empty": "error",
+    "no-nested-ternary": "error",
+    "default-case-last": "error",
+    "no-unused-vars": "error",
+    "oxc/no-accumulating-spread": "error",
+    "oxc/no-barrel-file": "off",
+    "typescript/ban-ts-comment": "error",
+    "typescript/no-explicit-any": "error",
+    "typescript/no-non-null-assertion": "error",
+    "typescript/no-unsafe-function-type": "error"
+  },
+  "overrides": [
+    { "files": ["**/web/departures/src/*.js", "**/web/desire-lines/src/*.js"], "rules": { "no-unused-vars": "off" } }
+  ]
+}

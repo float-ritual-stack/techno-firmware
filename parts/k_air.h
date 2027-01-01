@@ -48,8 +48,8 @@ static int kv_hum_run(void *s, const float *v, const k_env *e, float *l, float *
         w = f5 * p_sin(u->p[1]) + f8 * p_sin(u->p[2]);
         y = p_sin(u->p[0]);
         to = 0.45f * p_sin(u->p[3]);
-        l[i] += u->e * k_driven(dr, g * (y + to + w));
-        r[i] += u->e * k_driven(dr, g * (y - to + w));
+        l[i] += u->e * p_driven(dr, g * (y + to + w));
+        r[i] += u->e * p_driven(dr, g * (y - to + w));
     }
     return 1;
 }
@@ -83,7 +83,7 @@ static void kv_wall_strike(void *s, const float *v, const k_env *e, const k_hit 
     w->left = h->len * 0.01f * v[KW_LENGTH];
     w->soft = v[KW_LENGTH] < 100.0f ? KW_GAP * h->len / (P_SR * (1.0f - 0.01f * v[KW_LENGTH])) : 1e6f;
     w->crack = h->vel * (0.35f + 0.35f * k_hash(h->n, h->col, 47u));
-    k_pan(k_side(h, v[KW_WIDE], 47u), &w->l, &w->r);
+    p_pan(k_side(h, v[KW_WIDE], 47u), &w->l, &w->r);
 }
 
 static int kv_wall_run(void *s, const float *v, const k_env *e, float *l, float *r, uint32_t n)

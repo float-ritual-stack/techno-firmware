@@ -28,6 +28,8 @@
 
 #define SK_TITLE "WOE"
 #define SK_ABOUT "Your ANSI from the w0e packs, playing itself: a row is a bar, sixteen steps across it, and the character and its colour say what plays. Draw on it with the keys while it goes."
+#define APP_SPLASH_RGB RGB(170, 85, 0)   /* the PC's brown */
+#define APP_SETTINGS_AT 0xD0000u
 #define SK_NK 4
 #define WOE_W 80
 #define WOE_ROWS 130                     /* the longest piece */

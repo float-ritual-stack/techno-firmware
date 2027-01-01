@@ -29,6 +29,10 @@
 #define SK_AUD_ALONE(c, p) tn_try((c), (p))   /* the renderer's audibility check: FROM is heard at the second return, so there it is next; the mixer's own, in a scene that has one */
 #define SK_TITLE "TENEMENT"
 #define SK_ABOUT "Every toy under one roof: nine scenes, four takes each, presets on every sound, and four modes to live in them."
+#define APP_SPLASH_RGB RGB(196, 214, 112)
+#define APP_PALETTE 4
+#define APP_CANVAS_PX (240u * 210u)      /* COFFEE TABLE fills all under the head */
+#define APP_SETTINGS_AT 0xC0000u
 #define SK_NK 4
 #define SK_MEM_FLOATS (K_BAND_FLOATS + KB_TILE_FLOATS)
 
@@ -515,7 +519,7 @@ int hd_layer_of(const sk_core *c, int lane, int f);   /* the open loop's layer f
 int hd_looped(const sk_core *c, int lane, int f);   /* a loop that is to be heard moves it */
 
 /* what a hand asks. All of it is done in the audio interrupt, between two blocks */
-enum {
+typedef enum {
     O_EVENT,                             /* a: EV_NEXT .. EV_PER */
     O_DIAL,                              /* value a (P_) to b */
     O_TAKE,                              /* scene * 4 + take, on the next beat; b 1: as it came, not as it was kept */
@@ -544,10 +548,11 @@ enum {
     O_ROW,                               /* a: of ROW_: b places long, 0 as the pattern; or b -1: nothing is drawn there; -2: what the preset has there */
 #endif
     O_N
-};
+} sk_cmd;
 #define TN_TRIM_LO -12
 #define TN_TRIM_HI 3
-void tn_do(sk_core *c, int what, int a, int b);
+void tn_do(sk_core *c, sk_cmd what, int a, int b);
+#define SK_DO tn_do
 void tn_try(sk_core *c, int p);
 /* what moves by itself now: the state's own, and the loops */
 int tn_moves(const sk_core *c);

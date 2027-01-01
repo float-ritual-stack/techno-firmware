@@ -4,13 +4,11 @@ import { COLOUR_DEFAULTS, paletteInks } from "./colour";
 import {
   type Action,
   type Deck,
-  type DeckId,
   type Scene,
   type Snapshot,
   type Take,
   type Loop,
   DETAILS,
-  INSTRUMENTS,
   clamp,
   copy,
   isAction,

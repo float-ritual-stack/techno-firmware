@@ -52,7 +52,7 @@ static int kv_kick_run(void *s, const float *v, const k_env *e, float *l, float 
         y = p_sin(k->ph) * k->e * (k->n < 60u ? (float)k->n * (1.0f / 60.0f) : 1.0f);
         if ((float)k->n > k->hold)
             k->e *= k->d;
-        y = k->a * k->out * k_driven(d, y) + p_svf_run(&k->bs, &k->bk, p_noise(&k->nz)).bp * k->c;
+        y = k->a * k->out * p_driven(d, y) + p_svf_run(&k->bs, &k->bk, p_noise(&k->nz)).bp * k->c;
         k->c *= 0.9925f;                 /* 3 ms */
         y += k->rest;
         k->rest *= 0.95f;

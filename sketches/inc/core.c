@@ -302,16 +302,6 @@ void inc_key(sk_core *c, int w)
 #define INC_ECHO 1.1f
 #define INC_HOP 0.30f                    /* the hats' last pole: p_op_coef(2400) */
 
-/* the sum's ceiling: straight to 0.8, then a soft knee that never reaches 1 */
-static float ceil_(float x)
-{
-    float a = x < 0.0f ? -x : x, y;
-    if (a <= 0.8f)
-        return x;
-    y = 0.8f + 0.19f * p_soft((a - 0.8f) * (1.0f / 0.19f));
-    return x < 0.0f ? -y : y;
-}
-
 void sk_render(sk_core *c, float *lr, uint32_t n)
 {
     uint32_t i;
@@ -344,8 +334,8 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
         er = p_echo_run(&c->er, send);
         l = flr + 0.9f * hat + 0.85f * ta + 0.5f * tb + 0.7f * th + INC_ECHO * el;
         r = flr + 0.95f * hat + 0.5f * ta + 0.85f * tb + 0.7f * th + INC_ECHO * er;
-        lr[2u * i] = ceil_(l);
-        lr[2u * i + 1u] = ceil_(r);
+        lr[2u * i] = p_ceil(l);
+        lr[2u * i + 1u] = p_ceil(r);
         if (++c->n >= INC_LEN16) {
             c->n = 0;
             c->gstep++;

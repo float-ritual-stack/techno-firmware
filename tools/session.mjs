@@ -58,7 +58,7 @@ for (const [i, run] of runs.entries()) {
   /* what is there, read from the numbers the page draws from */
   const nums = () => (hands ? null : new Float32Array(ex.memory.buffer, ex.ph_state(), ex.ph_state_n())), lp = () => new Float32Array(ex.memory.buffer, ex.pg_state(), ex.pg_size(0));
   const picked = () => lp()[17], cur = () => lp()[5] + 1, take = () => { const n = lp()[2]; return hands ? `${e.text(1, n >> 2, 0)} / ${e.text(2, n, 0)}` : `${e.text(3, n >> 2, 0)} / ${e.text(5, n, 0)}`; };
-  const HEAD = ex.pg_size(1), LOOP = ex.pg_size(2), LOOPS = ex.pg_size(3), DIAL = ex.pg_size(4), KP = hands ? ex.pg_count(11) : 8;
+  const HEAD = ex.pg_size(1), LOOP = ex.pg_size(2), LOOPS = ex.pg_size(3), DIAL = ex.pg_size(4);
   const dialName = (l, f) => { if (l === 6) return soft(hands ? e.text(5, f, 0) : e.text(10, f, 0)); const n = hands ? e.text(7, f, 0) : e.text(12, f, 0); return `${LANE[l] ?? l} ${n}`; };
   const heard = (l, f) => {                                  // where it is, with a hand or a loop on it, in its own words
     if (l === 6) { const v = Math.round(lp()[25 + f]); return hands ? String(v) : e.text(16, f, v); }
@@ -67,7 +67,7 @@ for (const [i, run] of runs.entries()) {
     const s = lp(), p = HEAD + LOOP * LOOPS + DIAL * f, lo = s[p + 1], hi = s[p + 2]; return e.text(8, f, Math.round(Math.min(hi, Math.max(lo, s[p] + s[p + 4] * (hi - lo)))));
   };
   const loopIs = () => { const s = lp(), p = HEAD + LOOP * s[5]; return `loop ${cur()}, ${s[p + 1]} bars at ${SPEED[s[p + 2]]}`; };
-  const tally = new Map(), touch = new Map(), key = new Map(); let sheet = false, mode = hands ? -1 : nums()[0], was = take(), sum = 0, peak = 0, quiet = 0;
+  const tally = new Map(), touch = new Map(), key = new Map(); let sheet = false, mode = hands ? -1 : nums()[0], was = take(), sum = 0, peak = 0;
   say(0, `${take()}${hands ? "" : `, ${MODE[mode] ?? mode}`}${Object.keys(run.state.sets ?? {}).length ? `, with loops kept from before in ${Object.keys(run.state.sets).length} scenes` : ""}`);
   const put = (t) => tally.set(t, (tally.get(t) ?? 0) + 1);
 

@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: MPL-2.0 */
 /* TENEMENT's coffee table: each scene is a place, and its four dials (dials.h) are things in it. The water rises, the thumb comes down, the
- * door opens. What plays is in it too: the kick, the dust, the voice each light or shake something. app.c includes this after its own line()
+ * door opens. What plays is in it too: the kick, the dust, the voice each light or shake something. app.c includes this after ui.h (stroke)
  * and ball(); the phone page has the same nine in pocket/tenement/worlds.js.
  *   world(scene, v, y0, w, h): the four dials 0..1 as heard; the picture is w x h, its top at y0 of the canvas */
 #ifndef TN_WORLD_H
@@ -37,7 +37,7 @@ static void curve(float *was, int first, float x, float y, int w, uint16_t c)
     float dx = x - was[0], dy = y - was[1];
     along = first ? 0.0f : along + (dx < 0.0f ? -dx : dx) + (dy < 0.0f ? -dy : dy);
     if (!first && !broken(along))
-        line((int32_t)was[0], (int32_t)was[1], (int32_t)x, (int32_t)y, thick(w), c);
+        stroke((int32_t)was[0], (int32_t)was[1], (int32_t)x, (int32_t)y, thick(w), c);
     was[0] = x;
     was[1] = y;
 }
@@ -345,7 +345,7 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
             BAR(cx + 0.5f * w * r - (float)i, cy - roof, i, roof + 0.5f * h * r, of_scene(k & 1 ? B : A, a * 0.7f));
         }
         for (k = 0; k < 4; k++)
-            line((int32_t)(k & 1 ? w - 1.0f : 0.0f), (int32_t)(k & 2 ? y0 + h - 1.0f : cy - 0.5f * h * (1.0f - 0.55f * v[0])), (int32_t)(cx + (k & 1 ? 0.5f : -0.5f) * w * end), (int32_t)(cy + (k & 2 ? 0.5f : -0.5f + 0.27f * v[0]) * h * end), 1, of_scene(B, 0.5f));
+            stroke((int32_t)(k & 1 ? w - 1.0f : 0.0f), (int32_t)(k & 2 ? y0 + h - 1.0f : cy - 0.5f * h * (1.0f - 0.55f * v[0])), (int32_t)(cx + (k & 1 ? 0.5f : -0.5f) * w * end), (int32_t)(cy + (k & 2 ? 0.5f : -0.5f + 0.27f * v[0]) * h * end), 1, of_scene(B, 0.5f));
         whose(KL_VOICE);
         r = 0.42f * end;
         BAR(cx - w * r, cy - h * r * 0.8f, 2.0f * w * r, 1.8f * h * r, of_scene(A, 0.12f));
@@ -436,7 +436,7 @@ static void world(int scene, const float *v, int32_t top, int32_t wide, int32_t 
                 for (j = 1; j < 5; j++) {        /* its tiles, as far as the next landing */
                     float mx = px[i] + (qx - px[i]) * (float)j / 5.0f, my = py[i] + (qy - py[i]) * (float)j / 5.0f;
                     if (k < 4)
-                        line((int32_t)(cx + mx - tw * my), (int32_t)(cy + my + tw * mx), (int32_t)(cx + deep * (mx - tw * my)), (int32_t)(cy + deep * (my + tw * mx)), 1, of_scene(A, 0.4f * a + 0.3f * metal));
+                        stroke((int32_t)(cx + mx - tw * my), (int32_t)(cy + my + tw * mx), (int32_t)(cx + deep * (mx - tw * my)), (int32_t)(cy + deep * (my + tw * mx)), 1, of_scene(A, 0.4f * a + 0.3f * metal));
                 }
             }
         }

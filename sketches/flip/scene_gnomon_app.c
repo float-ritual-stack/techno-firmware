@@ -25,7 +25,7 @@ static void rec(int on)                  /* GNOMON has nothing on REC: here, as 
         rec_edited = ui.edited;
     else
         ui.edited = rec_edited;
-    note(on ? "LET GO: IT SPRINGS BACK" : "BACK", 0);
+    note(on ? "LET GO: IT SPRINGS BACK" : "BACK", "");
 }
 
 static void enter(uint32_t buttons, uint32_t keys)

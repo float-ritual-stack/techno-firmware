@@ -34,6 +34,10 @@
 
 #define SK_TITLE "SCAB"
 #define SK_ABOUT "A groove you can pick at. It remembers four bars: knock the hits loose and they heal, one at a time, into whichever bar the mess is most like."
+#define APP_SPLASH_RGB RGB(206, 32, 34)
+#define APP_PALETTE 4
+#define APP_CANVAS_PX (240u * 210u)      /* the picture alone fills all under the head */
+#define APP_SETTINGS_AT 0xC4000u
 #define SK_NK 4
 #define SC_ECHO 15200u                   /* 0.69 s at half the rate: a dotted 8th at 66 BPM */
 #define SK_MEM_FLOATS (KR_LOW_FLOATS + KB_TILE_FLOATS + SC_ECHO)
@@ -78,7 +82,7 @@ typedef struct { uint8_t lane, at, to, kind; } sc_scar;   /* kind 0: louder or s
 typedef struct { uint8_t lane, from, to, kind; float pull; } sc_op;   /* one hit to put right. kind 0: goes from, to; 1: comes (to); 2: goes away (from); 3: as loud and as high as it was */
 
 /* what the hand asks: made in the main loop, done at the next tick */
-enum { SC_KNOCK, SC_POKE, SC_HEAL, SC_HEAL_ALL, SC_PULL, SC_TEACH, SC_ON, SC_CELL, SC_WAIT, SC_KEEP, SC_STOP, SC_MUTE, SC_SET, SC_HAND, SC_CMDS };
+typedef enum { SC_KNOCK, SC_POKE, SC_HEAL, SC_HEAL_ALL, SC_PULL, SC_TEACH, SC_ON, SC_CELL, SC_WAIT, SC_KEEP, SC_STOP, SC_MUTE, SC_SET, SC_HAND, SC_CMDS } sk_cmd;
 
 /* what happened last, for the screen */
 enum { EV_NONE, EV_KNOCK, EV_HEALED, EV_HOME, EV_LEAVES, EV_LEARNED, EV_ITCH, EV_SCAR };
@@ -129,7 +133,8 @@ struct sk_core {
     volatile uint8_t ev, ev_lane, ev_from, ev_to;
 };
 
-void sc_do(sk_core *c, int what, int a, int b);
+void sc_do(sk_core *c, sk_cmd what, int a, int b);
+#define SK_DO sc_do
 /* KNOCK a hits; POKE column a, lane b or -1; HEAL a hits now; HEAL_ALL; PULL to bar a; TEACH bar a; ON: go on to the next; CELL lane a, 16th b: off, on, soft, loud;
  * WAIT a: held open; KEEP a: stays as it is; STOP a; MUTE lanes a; SET dial a to b; HAND: one is on dial a, whose sound comes back if it rests */
 int sc_plan(const sk_core *c, int slot, sc_op *op, int max);   /* what it would take to be that bar */

@@ -156,7 +156,7 @@ static inline int kx_run(kx_kick *k, const kx_vals *v, float *out, uint32_t n, u
         else {
             y = p_sin(gr > 0.0f ? k->ph + p_pm(1230000000.0f * gr * env * p_sin(k->ph)) : k->ph);
             if (sq > 0.0f)
-                y = qo * k_driven(qd, y);
+                y = qo * p_driven(qd, y);
             if (sk > 0.0f) {
                 k->ph2 += p_hz(1.593f * hz);
                 k->sk *= sm;
@@ -178,7 +178,7 @@ static inline int kx_run(kx_kick *k, const kx_vals *v, float *out, uint32_t n, u
         k->dn *= k->dm;
         if (gl > 0.0f)
             y += gl * (1.0f + 1.5f * gl) * k->ia * cl;   /* (pushed in harder: the drive holds it down) */
-        y = k->a * k->out * k_driven(v->drive, y);
+        y = k->a * k->out * p_driven(v->drive, y);
         if (lidded)
             y = p_svf_run(&k->ds, &k->dk, y).lp;
         y += gl > 0.0f ? (1.0f - gl) * cl : cl;

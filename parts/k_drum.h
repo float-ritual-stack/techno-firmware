@@ -57,7 +57,7 @@ static void kv_drum_strike(void *st, const float *v, const k_env *e, const k_hit
     d->drive = 1.0f + 3.0f * dirt;
     d->even = kv_drum_even(wires, dirt, hz);
     d->c = p_op_coef(p_clamp(3.0f * hz > 2.2f * tone ? 3.0f * hz : 2.2f * tone, 700.0f, 9000.0f));
-    k_pan(0.25f * (2.0f * k_hash(h->col, 43u, 3u) - 1.0f), &d->l, &d->r);   /* near the middle, where a beat is held */
+    p_pan(0.25f * (2.0f * k_hash(h->col, 43u, 3u) - 1.0f), &d->l, &d->r);   /* near the middle, where a beat is held */
 }
 
 static int kv_drum_run(void *st, const float *v, const k_env *e, float *l, float *r, uint32_t n)
@@ -83,7 +83,7 @@ static int kv_drum_run(void *st, const float *v, const k_env *e, float *l, float
         d->p2 += two;
         d->at += up * (1.0f - d->at);
         y = d->e * p_sin(d->p1) + d->s * p_sin(d->p2) + d->slap * nz + d->wl * d->w * p_svf_run(&d->n, &d->k, nz).bp;
-        y = k_driven(d->drive, y * d->a * d->at) * d->even;
+        y = p_driven(d->drive, y * d->a * d->at) * d->even;
         d->y += d->c * (y - d->y);
         d->last = d->y;
         y = d->y + d->rest;

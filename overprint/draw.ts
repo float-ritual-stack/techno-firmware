@@ -1,6 +1,6 @@
 import { type Cell, type RGB, GROUND, mix } from "./vendor/saver/core";
 import { canopyDistance, loomWave, stitchOn } from "./vendor/saver/rules";
-import { type Deck, type Scene, type Snapshot, clamp } from "./model";
+import { type Deck, type Scene, clamp } from "./model";
 import { parameters } from "./engine";
 import { colourInks, expose } from "./colour";
 export { PALETTES } from "./colour";

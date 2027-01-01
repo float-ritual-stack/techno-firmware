@@ -452,7 +452,7 @@ static void strike(sk_core *c, uint32_t s, float force, const int16_t *o)   /* o
         c->moved = o != c->v + T_OWN;
     }
     kh_strike(&c->h[i], &v, vel);
-    k_pan(side, &l, &r);
+    p_pan(side, &l, &r);
     c->gl[i] = dry * l;
     c->gr[i] = dry * r;
     c->sl[i] = wet * l;

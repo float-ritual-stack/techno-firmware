@@ -33,6 +33,10 @@
 
 #define SK_TITLE "SINE WALL"
 #define SK_ABOUT "Scene III of tarantula / mutation: a low hum, a clicky sine kick that stays where it is, and buzzing bars, pips and a wall of noise that come and go over it like tides, each at its own slow rate. Sixteen columns, sixteen white keys."
+#define APP_SPLASH_RGB RGB(255, 40, 60)
+#define APP_PALETTE 4
+#define APP_CANVAS_PX (240u * 240u)      /* a bar is as tall as the screen */
+#define APP_SETTINGS_AT 0xDA000u
 #define SK_NK 4
 #define SW_COLS 16
 #define SW_CTRL 32u                      /* a control tick, in samples */

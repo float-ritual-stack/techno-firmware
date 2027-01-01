@@ -34,6 +34,10 @@
 
 #define SK_TITLE "OFFCUTS"
 #define SK_ABOUT "Parts cut from the other toys, spliced to one clock. Six lanes, a head you can bend, and an editor that takes away as often as it adds."
+#define APP_SPLASH_RGB RGB(255, 150, 50)
+#define APP_PALETTE 4
+#define APP_CANVAS_PX (240u * 240u)      /* the tape is as tall as the screen */
+#define APP_SETTINGS_AT 0xCE000u
 #define SK_NK 4
 #define SK_MEM_FLOATS (KR_SPACE_FLOATS + KR_LOW_FLOATS)
 #define OC_LANES KL_N

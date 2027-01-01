@@ -1863,7 +1863,7 @@ static void draw(const sk_core *c, const tn_sound *s, k_line *d, int what, int a
 #ifdef K_STEPS
 static void th_do(sk_core *c, tn_sound *s, int part);   /* (throw.h) */
 #endif
-static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the sound in hand */
+static void do_it(sk_core *c, tn_sound *s, sk_cmd what, int a, int b)   /* s: the sound in hand */
 {
     int i, lo, hi, same = 0;
     if (what == O_FIELD && a >= 0 && a < F_N && !hd_writes(c)) {   /* a dial put where it is: nobody did a thing */
@@ -2018,11 +2018,11 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
             flaps(c, 9);
         }
         break;
+    case O_TRIM:                         /* (the FM-1 has no such dial) */
 #ifdef TN_ROOMY
-    case O_TRIM:
         c->trim[lim(a, 0, KL_N - 1)] = (int8_t)lim(b, TN_TRIM_LO, TN_TRIM_HI);
-        break;
 #endif
+        break;
     case O_ALL:
         for (lo = i = 0; i < KL_N; i++)
             lo |= c->d[i].rests;
@@ -2121,7 +2121,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
         }
         c->snap |= (uint8_t)(1u << c->picked);
         break;
-    default: break;
+    case O_N: break;
     }
 }
 #ifdef K_STEPS
@@ -2132,7 +2132,7 @@ static void do_it(sk_core *c, tn_sound *s, int what, int a, int b)   /* s: the s
 #endif
 /* a hand on a sound: it is done to a copy of what is heard, and only what that changed is written: into the take, into the sound that has the take's place
  * just now, and into the one a loop's preset is in (hd_bend). The rest goes on as it did. A preset while REC is lit goes into the loop */
-void tn_do(sk_core *c, int what, int a, int b)
+void tn_do(sk_core *c, sk_cmd what, int a, int b)
 {
     const int l = c->picked, part = IS_THROW(what, a) ? a : what == O_CUT || what == O_THROW ? SG_VOICE : what == O_ENV ? SG_ENV : what == O_LFO ? SG_LFO : what == O_PHRASE ? SG_PHRASE : -1;
     tn_sound was, now;

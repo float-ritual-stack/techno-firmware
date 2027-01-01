@@ -127,29 +127,6 @@ int sb_sound(int k, int p)
 }
 
 /* ----------------------------------------------------------------- numbers --- */
-static float mix(float a, float b, float t) { return a + (b - a) * t; }
-static float size_of(float x) { return x < 0.0f ? -x : x; }
-static float log_2(float x)              /* x over 0 */
-{
-    float n = 0.0f, z, z2;
-    while (x > 1.4142f) { x *= 0.5f; n += 1.0f; }
-    while (x < 0.7071f) { x *= 2.0f; n -= 1.0f; }
-    z = (x - 1.0f) / (x + 1.0f);
-    z2 = z * z;
-    return n + 2.8853901f * z * (1.0f + z2 * (0.3333333f + z2 * (0.2f + z2 * 0.1428571f)));
-}
-static float ratio(float a, float b, float n)   /* the factor that goes from a to b in n samples */
-{
-    float x = log_2(b / a) / n;
-    return 1.0f + x * (0.6931472f + x * 0.2402265f);
-}
-static float semis(float st) { return p_exp2(st * (1.0f / 12.0f)); }
-static float hash(uint32_t a, uint32_t b, uint32_t c)   /* 0..1, always the same for the same three */
-{
-    uint32_t z = (a + 1u) * 2654435761u ^ (b + 1u) * 0x9E3779B1u ^ (c + 1u) * 0x85EBCA77u;
-    z ^= z >> 15; z *= 0x2C1B3C6Du; z ^= z >> 12; z *= 0x297A2D39u; z ^= z >> 15;
-    return (float)(z >> 8) * (1.0f / 16777216.0f);
-}
 
 int sb_step(int p, int v, int e)
 {
@@ -215,7 +192,7 @@ void sk_set(sk_core *c, int k, float v)  /* (what is in Hz goes by its ratios) *
     lo = (float)SK_PAR[k].lo;
     hi = (float)SK_PAR[k].hi;
     v = p_clamp(v, 0.0f, 1.0f);
-    put(c, k, k == M_HIT ? lo * p_exp2(v * log_2(hi / lo)) : mix(lo, hi, v));
+    put(c, k, k == M_HIT ? lo * p_exp2(v * p_log2(hi / lo)) : p_mix(lo, hi, v));
 }
 
 void sk_init(sk_core *c, uint32_t seed, float *mem)
@@ -260,7 +237,7 @@ void sk_init(sk_core *c, uint32_t seed, float *mem)
 static void tune_thing(sk_core *c, int k)
 {
     int m, kind = THING[k].kind;
-    float f0 = THING[k].hz * semis(c->val[M_TUNE]), t0 = THING[k].s * 0.01f * c->val[M_RING], place, a;
+    float f0 = THING[k].hz * p_semis(c->val[M_TUNE]), t0 = THING[k].s * 0.01f * c->val[M_RING], place, a;
     uint32_t q;
     for (m = 0; m < SB_MODES; m++) {
         float f = f0 * RATIO[kind][m], t, g, s;
@@ -290,7 +267,7 @@ static void hit(sk_core *c, int k, float vel, float hard)
         c->stale &= ~(1u << k);
     }
     for (m = 0; m < SB_MODES; m++) {     /* never on quite the same spot twice */
-        a[m] = WEIGHT[kind][m] * p_exp2(-c->mf[k][m] / h) * (0.55f + 0.9f * hash(c->hits_n, (uint32_t)m, c->seed)) * (m & 1 ? -1.0f : 1.0f);
+        a[m] = WEIGHT[kind][m] * p_exp2(-c->mf[k][m] / h) * (0.55f + 0.9f * p_hash(c->hits_n, (uint32_t)m, c->seed)) * (m & 1 ? -1.0f : 1.0f);
         e += a[m] * a[m];
     }
     e = vel * 0.2f * THING[k].level / p_sqrt(e + 1e-9f);   /* as loud, whatever it is hit with */
@@ -342,7 +319,7 @@ static void metal(sk_core *c)
             c->my[k][m] = b;
             y += b;
         }
-        g = size_of(y);
+        g = p_abs(y);
         c->pk[k] = g > c->pk[k] ? g : c->pk[k];
         rat += g * LOOSE[THING[k].kind];
         l += y * c->pl[k];
@@ -353,7 +330,7 @@ static void metal(sk_core *c)
     c->rat_y += 0.33f * (n * rat * 0.012f * c->val[M_RATTLE] - c->rat_y);
     l += c->thud_y * c->thud_l + c->rat_y;
     r += c->thud_y * c->thud_r + c->rat_y;
-    x = size_of(l) > size_of(r) ? size_of(l) : size_of(r);
+    x = p_abs(l) > p_abs(r) ? p_abs(l) : p_abs(r);
     c->m_env += (x - c->m_env) * (x > c->m_env ? 0.02f : 0.00025f);
     g = c->m_g += (c->m_to - c->m_g) * 0.03f;
     c->ml1 = c->ml;
@@ -408,19 +385,19 @@ static void crowd(sk_core *c)
         int more;
         if (!e->on || e->step != to)
             continue;
-        more = (int)(0.01f * c->val[O_PEOPLE] * (1.0f + 3.0f * c->heat) + hash(c->n16, (uint32_t)i, 3u) * 0.9f);
+        more = (int)(0.01f * c->val[O_PEOPLE] * (1.0f + 3.0f * c->heat) + p_hash(c->n16, (uint32_t)i, 3u) * 0.9f);
         later(c, (uint32_t)((1.0f + e->dev * loose) * (float)c->step_n), e->key, 0.8f * lv * e->vel, 0.7f);
         for (j = 0; j < more; j++) {     /* the ones beside you, a little late, on what is nearest */
-            int k = e->key + (int)(5.0f * hash((uint32_t)i, (uint32_t)j, 11u)) - 2;
+            int k = e->key + (int)(5.0f * p_hash((uint32_t)i, (uint32_t)j, 11u)) - 2;
             k = k < 0 ? k + 5 : k >= SB_KEYS ? k - 5 : k;
-            later(c, (uint32_t)((1.0f + e->dev * loose + (0.05f + 0.3f * loose) * hash(c->n16, (uint32_t)j, (uint32_t)i + 20u)) * (float)c->step_n), k,
-                  0.55f * lv * (0.6f + 0.4f * hash(c->n16, (uint32_t)j, 5u)), 0.5f);
+            later(c, (uint32_t)((1.0f + e->dev * loose + (0.05f + 0.3f * loose) * p_hash(c->n16, (uint32_t)j, (uint32_t)i + 20u)) * (float)c->step_n), k,
+                  0.55f * lv * (0.6f + 0.4f * p_hash(c->n16, (uint32_t)j, 5u)), 0.5f);
         }
     }
     if (c->st != SB_ON && !(to & 3u) && c->heat > 0.45f) {
         float v = 0.01f * c->val[O_STOMP] * p_clamp((c->heat - 0.45f) * 2.2f, 0.0f, 1.0f) * lv;
         for (j = 0; j < 3; j++)
-            later(c, (uint32_t)((1.0f + 0.22f * loose * (hash(c->n16, (uint32_t)j, 40u) - 0.3f)) * (float)c->step_n), SB_KEYS, 0.3f * v, 1.0f);
+            later(c, (uint32_t)((1.0f + 0.22f * loose * (p_hash(c->n16, (uint32_t)j, 40u) - 0.3f)) * (float)c->step_n), SB_KEYS, 0.3f * v, 1.0f);
     }
 }
 
@@ -467,7 +444,7 @@ void sb_bang(sk_core *c, int key)
 {
     float vel;
     key &= 15;
-    vel = 0.85f + 0.3f * hash(c->bang_n, 1u, c->seed);
+    vel = 0.85f + 0.3f * p_hash(c->bang_n, 1u, c->seed);
     c->bang_n++;
     c->bang_key = (uint8_t)key;
     hit(c, key, vel, 1.0f);
@@ -515,7 +492,7 @@ static void ghost(sk_core *c)
 {
     if (c->n16 % 3u || (c->ghost == 2 && c->bang_n > 2u))
         return;
-    sb_bang(c, (int)(16.0f * hash(c->n16 % 48u, 9u, 2u)));
+    sb_bang(c, (int)(16.0f * p_hash(c->n16 % 48u, 9u, 2u)));
 }
 
 /* --------------------------------------------------------------- the track --- */
@@ -552,7 +529,7 @@ static void kick_hit(sk_core *c)
     c->k_n = 0;
     c->k_f = c->val[K_TOP];
     c->k_drop = (uint32_t)(0.001f * P_SR * c->val[K_DROP]) + 1u;
-    c->k_m = ratio(c->val[K_TOP], c->val[K_REST], (float)c->k_drop);
+    c->k_m = p_ratio(c->val[K_TOP], c->val[K_REST], (float)c->k_drop);
     c->k_a = 0.0062f * c->val[K_LEVEL];
     c->k_e = 1.0f;
     c->k_d = p_fall(0.001f / 4.0f * c->val[K_LENGTH]);
@@ -621,9 +598,9 @@ static void on_step(sk_core *c)
     i = LINE[(int)c->val[B_LINE] - 1][c->s];
     if (i > -99 && c->in[SB_BASS] > 0.0f) {
         c->b_wait = (uint32_t)late + 1u;
-        c->b_next = 55.0f * semis((float)i + c->val[P_KEY]);
+        c->b_next = 55.0f * p_semis((float)i + c->val[P_KEY]);
     }
-    x = (c->s & 3u) == 2u ? 1.0f : hash(c->s, 4u, 4u) < 0.7f ? 0.01f * c->val[T_GHOST] * (0.35f + 0.65f * hash(c->s, (c->n16 >> 4) & 3u, 6u)) : 0.0f;
+    x = (c->s & 3u) == 2u ? 1.0f : p_hash(c->s, 4u, 4u) < 0.7f ? 0.01f * c->val[T_GHOST] * (0.35f + 0.65f * p_hash(c->s, (c->n16 >> 4) & 3u, 6u)) : 0.0f;
     x *= c->in[SB_TICK];
     if (x > 0.004f) {
         c->t_wait = (uint32_t)late + 1u;
@@ -633,7 +610,7 @@ static void on_step(sk_core *c)
     for (i = 0; i < 5; i++)              /* the same few drips in a loop of its own length */
         if (c->in[SB_DRIP] > 0.02f && (int)(c->n16 % (uint32_t)loop) == DRIP_AT[i] * loop / 11 && (i < 3 || loop > 7)) {
             c->d_wait = (uint32_t)late + 1u;
-            c->d_next = 220.0f * semis((float)DRIP_NOTE[(c->n16 / (uint32_t)loop * 5u + (uint32_t)i) % 7u] + c->val[D_TUNE] + c->val[P_KEY]);
+            c->d_next = 220.0f * p_semis((float)DRIP_NOTE[(c->n16 / (uint32_t)loop * 5u + (uint32_t)i) % 7u] + c->val[D_TUNE] + c->val[P_KEY]);
             c->d_a = c->in[SB_DRIP] * (i & 1 ? 0.7f : 1.0f);
         }
     loop = (int)c->val[N_LOOP];
@@ -657,7 +634,7 @@ static void tick(sk_core *c)
         c->stale &= ~(1u << k);
     }
     c->dark += ((1.0f - on) - c->dark) * 0.003f;
-    c->h_lev = mix(0.4f, 1.0f, c->dark);
+    c->h_lev = p_mix(0.4f, 1.0f, c->dark);
     /* the drip's filter shuts; the drone's leans on a slow wave */
     x = c->val[D_TONE] * (0.25f + 1.2f * c->d_w);
     c->d_w = p_tidy(c->d_w * (1.0f - 0.0032f * 110.0f / (c->val[D_LENGTH] + 30.0f) * 4.0f));
@@ -670,7 +647,7 @@ static void tick(sk_core *c)
     c->b_c += 0.01f * (p_op_coef(c->val[B_TONE] * p_exp2(0.02f * c->val[B_BREATHE] * p_sin((uint32_t)(x * 4294967040.0f)))) - c->b_c);
     x = c->m_env > 0.3f ? p_sqrt(0.3f / c->m_env) : 1.0f;   /* the metal is held: many hands on one pipe add up */
     c->m_to = 0.011f * c->val[M_LEVEL] * x * p_sqrt(x);
-    x = 110.0f * semis(c->val[P_KEY]);
+    x = 110.0f * p_semis(c->val[P_KEY]);
     c->g_i[0] = p_hz(x);
     c->g_i[1] = p_hz(x + 0.1f * c->val[G_BEAT]);
     c->g_i[2] = p_hz(1.4983f * x);
@@ -700,14 +677,6 @@ static void tick(sk_core *c)
 }
 
 /* ------------------------------------------------------------------ voices --- */
-static float driven(float d, float x)    /* d 1: as it is; more: into the clip */
-{
-    float w = d - 1.0f, y;
-    if (w <= 0.0f)
-        return x;
-    y = p_soft(d * x);
-    return w < 1.0f ? x + (y - x) * w : y;
-}
 
 static float kick(sk_core *c)
 {
@@ -721,7 +690,7 @@ static float kick(sk_core *c)
         c->k_e *= c->k_d;
         n = p_svf_run(&c->k_bps, &c->k_bp, p_noise(&c->k_nz)).bp * c->k_c;
         c->k_c *= 0.991f;                /* two and a half milliseconds */
-        y = driven(0.1f * c->val[K_DRIVE], y) * c->k_a + n;
+        y = p_driven(0.1f * c->val[K_DRIVE], y) * c->k_a + n;
         if (c->k_e < 1e-5f)
             c->k_n = 1u << 30;
     }
@@ -749,7 +718,7 @@ static float bass(sk_core *c)
     c->b_f += (c->b_to - c->b_f) * 0.004f;
     c->b_ph += p_hz(c->b_f);
     t = (float)(int32_t)c->b_ph * (1.0f / 2147483648.0f);   /* a sine with a triangle's corners, pushed, then shut in */
-    t = p_sin(c->b_ph) + 0.35f * (2.0f * size_of(t) - 1.0f);
+    t = p_sin(c->b_ph) + 0.35f * (2.0f * p_abs(t) - 1.0f);
     y = p_soft(0.1f * c->val[B_DRIVE] * t * c->b_e);
     c->b_y = p_tidy(c->b_y + c->b_c * (y - c->b_y));
     c->b_y2 = p_tidy(c->b_y2 + c->b_c * (c->b_y - c->b_y2));
@@ -875,7 +844,7 @@ static void room(sk_core *c)
 /* straight up to 0.7, then bent: never over 0.98 */
 static float ceiling(float x)
 {
-    float a = size_of(x);
+    float a = p_abs(x);
     if (a > 0.7f)
         a = 0.7f + 0.28f * p_soft((a - 0.7f) * (1.0f / 0.28f));
     return x < 0.0f ? -a : a;
@@ -919,7 +888,7 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
         y[SB_KNOCK] = 0.0f;
         y[SB_DRONE] = drone(c) * c->gate * push;
         for (v = 0; v < SB_VOICES; v++) {
-            a = size_of(y[v]);
+            a = p_abs(y[v]);
             c->top[v] = a > c->top[v] ? a : c->top[v];
         }
         a = feet(c);
@@ -942,8 +911,8 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
         l = d + m1 + a * wl;
         r = d + m2 + a * wr;
         a = 0.1f * c->val[P_DIRT];
-        lr[2u * i] = ceiling(driven(a, l));
-        lr[2u * i + 1u] = ceiling(driven(a, r));
+        lr[2u * i] = ceiling(p_driven(a, l));
+        lr[2u * i + 1u] = ceiling(p_driven(a, r));
     }
 }
 

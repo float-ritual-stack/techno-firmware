@@ -101,7 +101,7 @@ function tide({ v, lit, now, w, h, u, clear = 1 }, dt) {
 }
 
 /* ---- two sets of lines that disagree */
-function moire({ v, lit, now, step, w, h, u, clear = 1 }, dt) {
+function moire({ v, lit, step, w, h, u, clear = 1 }, dt) {
   const [kick, low, dust, voice, metal, air] = lit, C = dyed(MOIRE, 1), room = h * clear, big = max(w, room), unit = max(u, min(w, room) / 620), col = step & 15;
   run.turn += dt * mix(.05, .22, v[1]); run.out += dt * (.12 + .5 * voice); run.wave += dt * (.25 + .9 * low);
   lamps.forEach((row, l) => { for (let i = 0; i < 16; i++) row[i] *= exp(-FALL[l] * dt); row[col] = max(row[col], lit[l]); });
@@ -204,8 +204,8 @@ function canopy({ v, lit, step, w, h, u, clear = 1 }, dt) {
 
 /* ---- cubes that are only three faces each, over a bulge */
 const VEGA = { bg: [11, 11, 15], stops: [[215, 48, 31], [226, 160, 8], [29, 78, 158]], lens: [226, 44, 30] };
-function vega({ v, lit, step, w, h, u, clear = 1 }, dt) {
-  const [kick, low, dust, voice, metal, air] = lit, C = dyed(VEGA, 5), room = h * clear, short = min(w, room), R = short * mix(.17, .05, v[1] ** .7), fx = w * .5, fy = room * mix(.48, .66, v[3]), S3 = sqrt(3);
+function vega({ v, lit, step, w, h, clear = 1 }, dt) {
+  const [kick, low, , voice] = lit, C = dyed(VEGA, 5), room = h * clear, short = min(w, room), R = short * mix(.17, .05, v[1] ** .7), fx = w * .5, fy = room * mix(.48, .66, v[3]), S3 = sqrt(3);
   run.flip += dt * (.35 + .5 * low);
   g.fillStyle = "#0b0b0f"; g.fillRect(0, 0, w, h);
   const reach = short * .55, force = (.1 + 1.25 * v[2]) * (1 + .1 * sin(run.flip)) * mix(1, 1 + .6 * max(kick, .7 * voice), .3 + .7 * v[2]), limp = step & 4 ? 1 : -1, sulk = v[3] ** 1.6, lurch = v[0] * R * 1.5 * (.45 + .55 * kick) * limp;

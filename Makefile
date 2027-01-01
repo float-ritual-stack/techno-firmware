@@ -155,6 +155,18 @@ preview: web fw build/render
 # the sanitizers' flags, for the sketches' and studies' checks
 SANFLAGS := -O1 -g -std=c99 -Wall -Wextra -Wshadow -fno-omit-frame-pointer -fsanitize=address,undefined,float-cast-overflow -fno-sanitize-recover=all
 SANENV := ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1
+# the C, the phone pages and the TypeScript against tools/lint/baseline.json: a count may go down, never up (tools/lint/lint.mjs)
+LINT_NODE := $(if $(wildcard $(NODE)),$(abspath $(NODE)),node)
+tools/lint/node_modules: tools/lint/package-lock.json
+	cd tools/lint && PATH="$(dir $(LINT_NODE)):$$PATH" npm ci --no-audit --no-fund
+	touch $@
+lint: tools/lint/node_modules
+	@sketches/device_names.sh
+	$(LINT_NODE) tools/lint/lint.mjs
+lint-lower: tools/lint/node_modules
+	$(LINT_NODE) tools/lint/lint.mjs --lower
+.PHONY: lint lint-lower
+
 # the sketches (the restart, 2026-12-14): make sketch S=NAME and the rest, sketches/sketch.mk
 include sketches/sketch.mk
 # the sound lab: make study S=NAME, study-check, preview-studies (studies/studies.mk)

@@ -6,7 +6,7 @@ class Pocket extends AudioWorkletProcessor {
   constructor({ processorOptions: { module, store } }) {
     super();
     const stub = new Proxy({}, { get: () => () => 0 });
-    const ex = this.ex = new WebAssembly.Instance(module, { wasi_snapshot_preview1: stub, env: stub }).exports;
+    const ex = this.ex = /** @type {import("./orders.js").Engine} */ (/** @type {unknown} */ (new WebAssembly.Instance(module, { wasi_snapshot_preview1: stub, env: stub }).exports));
     if (ex._initialize) ex._initialize();
     if (store) {
       new Uint8Array(ex.memory.buffer, ex.web_store(0), store.length).set(store);
@@ -15,7 +15,7 @@ class Pocket extends AudioWorkletProcessor {
     ex.web_master(4096);
     ex.web_boot();
     this.wait = 0;
-    this.port.onmessage = ({ data }) => {
+    this.port.onmessage = (/** @type {MessageEvent<import("./orders.js").Order[]>} */ { data }) => {
       for (const [f, ...a] of data) {
         if (f !== "keep") ex[f](...a);
         else if (ex.ph_keep()) this.port.postMessage({ store: new Uint8Array(ex.memory.buffer, ex.web_store(0), ex.web_store_len(0)).slice() });

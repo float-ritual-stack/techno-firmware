@@ -452,7 +452,7 @@ void qt_hand(sk_core *c, int pane)
             k_rest_touch(&c->rest, l);
 }
 
-void qt_do(sk_core *c, int what, int a, int b)
+void qt_do(sk_core *c, sk_cmd what, int a, int b)
 {
     qt_pane *q = &c->p[a & 3];
     int i;
@@ -524,7 +524,8 @@ void qt_do(sk_core *c, int what, int a, int b)
         break;
     case Q_FIT: c->fit = (uint8_t)(a != 0); break;
     case Q_STOP: c->stopped = (uint8_t)(a != 0); break;
-    default: break;
+    case Q_DIAL: sk_deep(c, a, b); break;   /* value a to b, not a turn */
+    case Q_CMDS: break;
     }
 }
 

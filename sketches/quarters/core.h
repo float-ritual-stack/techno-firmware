@@ -19,6 +19,10 @@
 
 #define SK_TITLE "QUARTERS"
 #define SK_ABOUT "Four panes, two knobs each. Record a fiddle and it loops at quarter speed, each pane at a speed of its own."
+#define APP_SPLASH_RGB RGB(255, 176, 84)
+#define APP_PALETTE 4
+#define APP_CANVAS_PX (240u * 210u)      /* THE KEYS fills all under the head */
+#define APP_SETTINGS_AT 0xC2000u
 #define SK_NK 4
 #define SK_MEM_FLOATS K_BAND_FLOATS
 
@@ -77,7 +81,7 @@ typedef struct {
 } qt_pane;
 
 /* what the hand asks: made in the main loop, done at the next look */
-enum { Q_TURN, Q_REC, Q_UNDO, Q_ERASE, Q_DICE, Q_HOLD, Q_AT, Q_TOP, Q_SPEED, Q_WAY, Q_SIZE, Q_SMOOTH, Q_WHAT, Q_FIT, Q_STOP, Q_CMDS };
+typedef enum { Q_TURN, Q_REC, Q_UNDO, Q_ERASE, Q_DICE, Q_HOLD, Q_AT, Q_TOP, Q_SPEED, Q_WAY, Q_SIZE, Q_SMOOTH, Q_WHAT, Q_FIT, Q_STOP, Q_DIAL, Q_CMDS } sk_cmd;
 
 struct sk_core {
     k_band b;
@@ -95,7 +99,8 @@ struct sk_core {
     p_rng dice;
 };
 
-void qt_do(sk_core *c, int what, int a, int b);
+void qt_do(sk_core *c, sk_cmd what, int a, int b);
+#define SK_DO qt_do
 /* TURN axis a (2 * pane + 0 or 1) by b hundredths; REC a: 1 wait for a hand, 0 stop and go round; UNDO; ERASE pane a's loop, the dot stays;
  * DICE a take for pane a; HOLD pane a: b 1 still, 0 on; AT pane a, 16th b or -1; TOP; SPEED, WAY, SIZE, SMOOTH of pane a to b;
  * WHAT axis a moves: b; FIT a; STOP a */

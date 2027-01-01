@@ -22,6 +22,10 @@
 
 #define SK_TITLE "SWEATBOX"
 #define SK_ABOUT "A dark warehouse track. PLAY cuts everything but the room; the white keys are pipes, ducts and sheet metal. Bang on them, the crowd joins in, and the kick comes back on the one."
+#define APP_SPLASH_RGB RGB(255, 74, 40)
+#define APP_PALETTE 4
+#define APP_CANVAS_PX (240u * 240u)      /* the room is as tall as the screen */
+#define APP_SETTINGS_AT 0xD6000u
 #define SK_NK 4
 #define SB_KEYS 16
 #define SB_MODES 5

@@ -7,7 +7,7 @@ class Hands extends AudioWorkletProcessor {
   constructor({ processorOptions: { module, sets, scene, still, ways } }) {
     super();
     this.q = 0; this.log = [];                               // blocks of sound so far, and what was asked before which of them: a session (session.js)
-    const ex = this.ex = new WebAssembly.Instance(module, {}).exports;
+    const ex = this.ex = /** @type {import("./orders.js").Engine} */ (/** @type {unknown} */ (new WebAssembly.Instance(module, {}).exports));
     this.lr = ex.pg_init(1);
     if (!ways) ex.pg_set(16, 1);                             // (a session from before 2026-12-31: a dial turned others on then)
     if (!(ways >= 3)) ex.pg_set(17, 1);                      // (and before ways 3 no take had anything drawn on its steps)
@@ -22,7 +22,7 @@ class Hands extends AudioWorkletProcessor {
     if (still !== false) ex.pg_do(this.STAY, still ? 1 : 0, 0);
     this.back = [];
     this.wait = 0; this.lines = 0; this.rev = -1; this.words = []; this.bigs = -1; this.saveIn = 0; this.saved = -1; this.gain = 0; this.want = 1;
-    this.port.onmessage = ({ data }) => { this.log.push([this.q, data]); for (const m of data) if (m[0] !== "note") this.call(m); };
+    this.port.onmessage = (/** @type {MessageEvent<import("./orders.js").Order[]>} */ { data }) => { this.log.push([this.q, data]); for (const m of data) if (m[0] !== "note") this.call(m); };
   }
   bytes() { return new Uint8Array(this.ex.memory.buffer); }
   put(b) { this.bytes().set(b, this.ex.pg_kept()); this.ex.pg_fit(b.length); }

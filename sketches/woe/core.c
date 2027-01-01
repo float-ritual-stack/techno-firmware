@@ -385,15 +385,6 @@ woe_cell woe_at(const sk_core *c, uint32_t row, uint32_t pass, uint32_t bar, uin
 /* 2^x for the small x of a factor applied every sample (p_exp2 is a little low just under 0, and that multiplies up) */
 static float step2(float x) { return 1.0f + x * (0.6931472f + x * (0.2402265f + x * 0.0555041f)); }
 
-static float log_2(float x)            /* for x over 0: coefficients only */
-{
-    float n = 0.0f, z, z2;
-    while (x > 1.4142f) { x *= 0.5f; n += 1.0f; }
-    while (x < 0.7071f) { x *= 2.0f; n -= 1.0f; }
-    z = (x - 1.0f) / (x + 1.0f);
-    z2 = z * z;
-    return n + 2.8853901f * z * (1.0f + z2 * (0.3333333f + z2 * (0.2f + z2 * 0.1428571f)));
-}
 
 /* up to peak in a seconds, then down to a ten-thousandth in d (the page's env()) */
 static void env(woe_env *v, float peak, float a, float d)
@@ -405,7 +396,7 @@ static void env(woe_env *v, float peak, float a, float d)
     v->e = 0.0f;
     v->at = peak / (a * P_SR + 1.0f);
     v->n = (uint32_t)(d * P_SR) + 1u;
-    v->k = step2(-log_2(peak * 10000.0f) / (float)v->n);
+    v->k = step2(-p_log2(peak * 10000.0f) / (float)v->n);
 }
 
 static inline float env_run(woe_env *v)
@@ -424,7 +415,6 @@ static inline float env_run(woe_env *v)
     return v->e;
 }
 
-static float semis(float st) { return p_exp2(st * (1.0f / 12.0f)); }
 static float q_db(float db) { return p_exp2(db * (1.0f / 6.0206f)); }
 
 /* left and right. In the middle a voice goes to both whole, as on the page; a panned one is at equal power */
@@ -449,7 +439,7 @@ static void kick(sk_core *c, float vel, float f0, float f1, float len, float roo
     c->k_fall = (uint32_t)(0.001f * P_SR * x[K_DROP]) + 1u;
     c->k_f = f0;
     c->k_to = f1;
-    c->k_m = step2(log_2(f1 / f0) / (float)c->k_fall);
+    c->k_m = step2(p_log2(f1 / f0) / (float)c->k_fall);
     c->k_room = room;
     c->k_dr = d;
     c->k_mix = p_clamp(d - 1.0f, 0.0f, 1.0f);
@@ -496,7 +486,7 @@ static void noise(sk_core *c, int kind, float hz, float q, float vol, float len,
     vol *= 0.01f * x[C_LEVEL] * c->up[1];
     env(&v->v, vol, 0.001f, p_clamp(len * 0.01f * x[C_LENGTH], 0.002f, 2.0f));
     v->kind = (uint8_t)kind;
-    p_svf_set(&v->k, p_clamp(hz * semis(x[C_TONE]), 60.0f, 15000.0f), q);
+    p_svf_set(&v->k, p_clamp(hz * p_semis(x[C_TONE]), 60.0f, 15000.0f), q);
     pan(at, &v->gl, &v->gr);
     v->echo = echo;
     v->room = room + 0.01f * x[C_ROOM];
@@ -522,7 +512,7 @@ static void rim(sk_core *c, float vol, float at, float echo)
 {
     const float *x = c->val;
     noise(c, N_BP, 2300.0f, 6.0f, vol, 0.025f, at, echo, 0.0f);
-    tone(c, T_TRI, 1700.0f * semis(x[C_TONE]), vol * 0.006f * x[C_LEVEL] * c->up[1], p_clamp(0.0002f * x[C_LENGTH], 0.002f, 2.0f), at, 0.0f, 0);
+    tone(c, T_TRI, 1700.0f * p_semis(x[C_TONE]), vol * 0.006f * x[C_LEVEL] * c->up[1], p_clamp(0.0002f * x[C_LENGTH], 0.002f, 2.0f), at, 0.0f, 0);
 }
 
 static void hat(sk_core *c, int open, float vol, float at) { noise(c, N_HP, open ? 6800.0f : 8200.0f, 0.7f, vol, open ? 0.14f : 0.03f, at, 0.0f, 0.0f); }
@@ -536,7 +526,7 @@ static void rubber(sk_core *c, int kind, int acid, float hz, float len, float vo
     c->li = (c->li + 1u) % WOE_LINES;
     v->hz_to = hz;
     v->hz = acid && slide && c->last_hz > 0.0f ? c->last_hz : hz;
-    v->hz_k = step2(log_2(hz / v->hz) / (0.001f * P_SR * x[L_SLIDE]));
+    v->hz_k = step2(p_log2(hz / v->hz) / (0.001f * P_SR * x[L_SLIDE]));
     if (acid)
         c->last_hz = hz;
     v->kind = (uint8_t)kind;
@@ -549,7 +539,7 @@ static void rubber(sk_core *c, int kind, int acid, float hz, float len, float vo
     end = p_clamp(end, acid ? 90.0f : 40.0f, 14000.0f);
     v->fc = pk;
     v->fc_to = end;
-    v->fc_k = step2(log_2(end / pk) * 16.0f / (over * P_SR));
+    v->fc_k = step2(p_log2(end / pk) * 16.0f / (over * P_SR));
     p_svf_set(&v->k, pk, v->q);
     v->f.s1 = v->f.s2 = 0.0f;
     env(&v->v, vol * (1.0f + 0.45f * a) * 0.01f * x[L_LEVEL] * c->up[0], acid ? 0.003f : 0.004f, slide ? 1.6f * len : len);
@@ -567,7 +557,7 @@ static void stab(sk_core *c, const int *note, int n, float cut, float vol)
     env(&c->sv, vol * 0.01f * c->val[V_LEVEL] * c->up[2], 0.003f, 0.22f);
     c->s_n = n;
     for (i = 0; i < n; i++) {
-        float hz = p_note_hz(note[i]) * semis(c->val[V_TUNE]);
+        float hz = p_note_hz(note[i]) * p_semis(c->val[V_TUNE]);
         c->s_inc[2 * i] = p_hz(hz * 0.99654f);   /* 6 cents either way */
         c->s_inc[2 * i + 1] = p_hz(hz * 1.00347f);
         c->s_ph[2 * i] = c->s_ph[2 * i + 1] = 0x80000000u;
@@ -618,7 +608,7 @@ static void strike(sk_core *c, const woe_cell *w, uint32_t s, float full)
     if (o & (DO_LINE | DO_THIN)) {
         int thin = !(o & DO_LINE), oct = g == G_ACID ? (ch == 223 || ch == 220 ? 12 : 0) : g == G_HOUSE ? (ch == 223 ? 12 : 0) : 0;
         int deg = w->semi >= 0 ? w->semi : g == G_MINIMAL ? 0 : sc[w->degree];
-        float hz = p_note_hz(36 + root + deg + oct) * semis(x[L_TUNE]), len = s16 * 0.01f * x[L_LENGTH] * (g == G_HOUSE && ch == 219 ? 1.78f : 1.0f);
+        float hz = p_note_hz(36 + root + deg + oct) * p_semis(x[L_TUNE]), len = s16 * 0.01f * x[L_LENGTH] * (g == G_HOUSE && ch == 219 ? 1.78f : 1.0f);
         rubber(c, g == G_MINIMAL ? 1 : g == G_ELECTRO ? 2 : 0, g == G_LATEX || g == G_ACID, hz, thin ? 1.5f * len : len,
                BASE[g] * (thin ? 0.0075f * x[L_MARKS] : 1.0f), x[W_CUT] + x[L_BRIGHT] * full + x[W_TIDE] * c->tide, (o & DO_ACCENT) != 0, (o & DO_SLIDE) != 0);
     }
@@ -632,7 +622,7 @@ static void strike(sk_core *c, const woe_cell *w, uint32_t s, float full)
     }
     if (o & DO_DRIP) {                   /* in latex, ours: an octave down and quiet */
         int deg = g == G_ELECTRO ? sc[((uint32_t)ch + s) % 5u] : sc[ch % 5] + (ch % 2 ? 12 : 0);
-        float hz = p_note_hz((g == G_LATEX ? 60 : 72) + root + deg) * semis(x[V_TUNE]);
+        float hz = p_note_hz((g == G_LATEX ? 60 : 72) + root + deg) * p_semis(x[V_TUNE]);
         float vol = 0.01f * x[V_LEVEL] * c->up[2] * (g == G_LATEX ? 0.0009f * x[L_MARKS] : g == G_ELECTRO ? 0.05f : 0.09f);
         tone(c, g == G_ELECTRO ? T_SQUARE : T_SINE, hz, vol, 0.001f * x[V_LENGTH], 1.6f * side - 0.8f, 0.01f * x[V_ECHO], 1);
     }
@@ -1057,7 +1047,7 @@ static void tick(sk_core *c)             /* every 16 samples */
     c->t_drip *= 0.996f;
     /* the page's compressor: over -14 dB, four to one, a knee of 30 dB, and the little gain it makes up */
     a = c->lev;
-    over = a > 0.0001f ? 6.0206f * log_2(a) + 14.0f : 0.0f;
+    over = a > 0.0001f ? 6.0206f * p_log2(a) + 14.0f : 0.0f;
     y = over <= 0.0f ? 0.0f : over < 30.0f ? 0.0125f * over * over : 0.75f * over - 11.25f;
     c->gain_t = p_exp2((1.47f - y) * (1.0f / 6.0206f));
     if (c->clap) {                       /* three hits, 11 ms apart, the last the long one */

@@ -306,16 +306,6 @@ void if_key(sk_core *c, int k)
         c->key = k;
 }
 
-/* the sum's ceiling: straight to 0.8, then a soft knee that never reaches 1 */
-static float ceil_(float x)
-{
-    float a = x < 0.0f ? -x : x, y;
-    if (a <= 0.8f)
-        return x;
-    y = 0.8f + 0.19f * p_soft((a - 0.8f) * (1.0f / 0.19f));
-    return x < 0.0f ? -y : y;
-}
-
 void sk_render(sk_core *c, float *lr, uint32_t n)
 {
     uint32_t i;
@@ -350,8 +340,8 @@ void sk_render(sk_core *c, float *lr, uint32_t n)
         er = p_echo_run(&c->er, 0.22f * send);
         l = flr + hat + 0.80f * pa + 0.45f * pb + ECHO_LVL * el;
         r = flr + hat + 0.45f * pa + 0.80f * pb + ECHO_LVL * er;
-        lr[2u * i] = ceil_(l);
-        lr[2u * i + 1u] = ceil_(r);
+        lr[2u * i] = p_ceil(l);
+        lr[2u * i + 1u] = p_ceil(r);
 #ifdef IF_STEMS                          /* the measures' taps (host only): each voice as it goes into the sum */
         IF_STEMS(kk, sb, hat, 0.80f * pa, 0.45f * pa, 0.45f * pb, 0.80f * pb, ECHO_LVL * el, ECHO_LVL * er, lr[2u * i], lr[2u * i + 1u]);
 #endif
