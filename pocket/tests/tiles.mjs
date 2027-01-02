@@ -65,7 +65,7 @@ await send(["ph_do", 1, 7, 0]); await wait(300);            // (nothing comes by
   await page.tap("#undo"); await wait(500); check(there.toUpperCase() === other.toUpperCase() && still === there && there !== name && await text(`${cell(4)} .big`) === name, `another sound in it, by the door: ${name} to ${there}, still ${still} later; Undo: ${await text(`${cell(4)} .big`)}`);
 }
 { // the station's board: a row a sound, its door at the right
-  const n = await page.evaluate(() => document.querySelectorAll("#cells .cell").length); await page.evaluate(() => port.postMessage([["ph_do", 13, 0, 0]])); for (let k = 0; k < 9 && !await page.locator("#cells.board").count(); k++) { await page.tap("#snext"); await wait(1800); }
+  const n = await page.evaluate(() => document.querySelectorAll("#cells .cell").length); await page.evaluate(() => port.postMessage([["ph_do", 13, 0, 0]])); await page.tap("#fold"); await wait(200); for (let k = 0; k < 9 && !await page.locator("#cells.board").count(); k++) { await page.tap("#snext"); await wait(1800); }
   await wait(1500); await shot("board"); await swipe(cell(2), 60, 0, [.4, .5]); const t = L(await S(), 2, 57); await wait(800); await touch("touchStart", [await at(`${cell(2)} .door`)]); await wait(40); await touch("touchEnd", []); await wait(400); check(n === 6 && t < 0 && await mode() === "Noodle" && (await S())[2] === 2, `DEPARTURES: a swipe (${t} dB), and the door`); await shot("board-door"); await page.tap("#home"); await wait(400); check(await mode() === "Generative", "and back"); await shot("board-quieter");
 }
 { // Noodle says how loud Generative has a place, and puts it back; a wide window: another mode takes the open loop away, and Rec goes on

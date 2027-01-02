@@ -65,6 +65,7 @@ for (const [i, run] of runs.entries()) {
   const loopIs = () => { const s = lp(), p = HEAD + LOOP * s[5]; return `loop ${cur()}, ${s[p + 1]} bars at ${SPEED[s[p + 2]]}`; };
   const tally = new Map(), touch = new Map(), key = new Map(); let sheet = false, mode = hands ? -1 : nums()[0], was = take(), sum = 0, peak = 0;
   say(0, `${take()}${hands ? "" : `, ${MODE[mode] ?? mode}`}${Object.keys(run.state.sets ?? {}).length ? `, with loops kept from before in ${Object.keys(run.state.sets).length} scenes` : ""}`);
+  const ROOM = { drawer: "the scene drawer", dials: "its dials" };   // (notes of what made room for the picture: drawer.js)
   const put = (t) => tally.set(t, (tally.get(t) ?? 0) + 1);
 
   function before(q, f, a) {                                 // words for what is about to be done; some of it is said when it is over
@@ -75,6 +76,7 @@ for (const [i, run] of runs.entries()) {
       put(dialName(t.l, t.f)); say(t.q, `${dialName(t.l, t.f)}: ${t.from} to ${heard(t.l, t.f)}${t.hi - t.lo > 3 ? ` (between ${Math.round(t.lo)} and ${Math.round(t.hi)})` : ""}, over ${((q - t.q) * 128 / run.rate).toFixed(1)} s${t.rec ? `, into loop ${cur()}` : ""}`); return;
     }
     if (f === "pg_key") { const n = hands ? e.text(3, a[0], 0) : e.text(9, a[0], 0); if (a[1]) key.set(a[0], q); else if (key.has(a[0])) { put(soft(n)); say(key.get(a[0]), `${soft(n)} held ${((q - key.get(a[0])) * 128 / run.rate).toFixed(1)} s`); key.delete(a[0]); } return; }
+    if (f === "note" && ROOM[a[0]]) { say(q, `(${ROOM[a[0]]} ${a[1]})`); return; }
     const w = { load: () => `sound took ${a[0]}% of the time it had`, note: () => (a[0] === "tab" ? `(looks at ${a[1]})` : a[0] === "loops" ? (a[1] === "open" ? "opens the loop" : "closes the loop") : a[1] ? (sheet = true, `(opens the ${a[1]} sheet)`) : sheet ? (sheet = false, "(closes the sheet)") : null),
       undo: () => "undo, a loop's step", sets: () => "every loop of every scene: emptied, or put back", empty: () => "every loop emptied", over: () => (a[5] || a[6] ? "a shared session opened, or their own again" : a[3] ? "FRESH: a clean start" : "another state is put back"),
       pg_pick: () => `loop ${a[0] + 1} opened`, pg_fire: () => `loop ${a[0] + 1} played once`, pg_bars: () => `loop ${cur()}: ${a[0]} bars`, pg_wipe: () => (a[1] ? `loop ${cur()}: a stretch rubbed out` : `loop ${cur()}: ${a[0] < 0 ? "emptied" : "a row deleted"}`), pg_draw: () => null,

@@ -39,7 +39,7 @@ for (const [name, where, how] of [["phone", "tenement", pw.devices["iPhone 13"]]
   }
   if (!hands) { await mode(3); check(!await page.isVisible(".makes") && !/safe|full|room/i.test(await said()), `${name}: another screen says nothing of it (${await said()})`); await mode(0); }
   if (!hands) {   // one waits in each scene, and neither is lost to the other
-    await tap("#snext"); await wait(900); s = await S(); check(!s[48], `${name}: nothing waits in the next scene`); await fill(0, 16); await mode(0); await wait(5200); await tap("#grab"); await wait(400); s = await S(); check(s[48] > 0 && used(s) === 16, `${name}: a catch waits there too`);
+    if (await page.isVisible("#fold")) await tap("#fold"); await tap("#snext"); await wait(900); s = await S(); check(!s[48], `${name}: nothing waits in the next scene`); await fill(0, 16); await mode(0); await wait(5200); await tap("#grab"); await wait(400); s = await S(); check(s[48] > 0 && used(s) === 16, `${name}: a catch waits there too`);
     await tap(".makes .go button:nth-child(1)"); await tap("#sprev"); await wait(900); s = await S(); check(s[48] > 0 && /^Kept safe/.test(await word("#grab")), `${name}: and the first is still there: ${await word("#grab")}`);
   }
   await wait(1500); await tap("#grab"); await wait(200); await tap(".makes .slots button:nth-child(6)"); await wait(500); s = await S();

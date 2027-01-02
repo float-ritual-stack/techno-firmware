@@ -29,7 +29,7 @@ const go = async () => { await page.tap("#start"); await page.waitForFunction(()
 await page.goto(url);
 await page.waitForFunction(() => document.querySelector("#title")?.textContent);
 const early = await page.evaluate(() => { const b = document.querySelector("#fm").getBoundingClientRect(); return document.elementFromPoint(b.x + b.width / 2, b.y + b.height / 2)?.id; });
-await go();
+await go(); await page.tap("#fold");          // (the scene's drawer, open from here on: drawer.mjs has it shut)
 check(early === "fm", "the FM-1 link can be tapped before the start");
 const ABOUT = 87, EACH = 58, FIELD = ABOUT + 6 * EACH;                  // web.c's (60 + F_N): checked below
 const S = () => page.evaluate(() => seen.st), L = (s, l, k) => s[ABOUT + EACH * l + k], text = (q) => page.textContent(q);
