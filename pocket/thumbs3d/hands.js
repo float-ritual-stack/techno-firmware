@@ -121,7 +121,7 @@ function bend(/** @type {Finger} */ f) {
   call("th_lean", f.sound, short(x), short(y)); later();
   const both = (/** @type {number} */ v, /** @type {string} */ low, /** @type {string} */ high) => v < .5 ? low : high, much = Math.abs(x - .5) > .27 ? "much " : "";
   const how = [x !== .5 && much + both(x, kick ? "lower" : "darker", kick ? "higher" : "brighter"), y !== .5 && both(y, "short and close", "long and far off")].filter(Boolean).join(", ");
-  say(`${name(f.sound)} ${how || "as it came"}`, true);
+  say(`${name(f.sound)} ${how || "as it came"}${isOff(f.sound) ? " · muted" : ""}`, true);
 }
 
 /* ---- wrecking it. Held, the button goes with the thumb into the cube: what it crosses it pulls along, and the beat it is on repeats. Lift, and it

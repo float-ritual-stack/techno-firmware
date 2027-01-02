@@ -139,7 +139,14 @@ static float even(int voice, float x)    /* dB: darker is not quieter, and a hum
     if (x < 0.0f) return voice == KV_GRAIN ? -12.0f * x : voice == KV_HISS ? -5.0f * x : 0.0f;
     return voice == KV_HUM ? -5.0f * x : 0.0f;
 }
-static uint32_t muted(void) { return t.s.mute & ~(uint32_t)t.peek; }
+static uint32_t muted(void)
+{
+#ifdef THUMBS_STRICT_MUTE
+    return t.s.mute;
+#else
+    return t.s.mute & ~(uint32_t)t.peek;
+#endif
+}
 static th_sounds *put_(void) { return &t.s.sounds[t.s.kit]; }
 static const char *own(int p) { const kit *k = &KIT[t.s.kit]; return p == AT_KICK ? k->kick : k->face[p].cut; }
 static int cut_of(int p) { const int c = put_()->cut[p]; return c ? c - 1 : k_cut_at(own(p)); }

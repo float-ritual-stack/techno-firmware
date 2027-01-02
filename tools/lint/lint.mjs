@@ -17,7 +17,7 @@ const old = /^(archive|studies|fm1-base|web\/textures)\/|\/vendor\/|^sketches\/c
 
 /* a page's script is checked as a file of its own, its lines where they are in the page */
 const scriptOf = (html) => { let on = false; return html.split("\n").map((l) => { if (on && l.includes("</script")) on = false; const keep = on; if (!on && /<script[^>]*>\s*$/.test(l)) on = true; return keep ? l : ""; }).join("\n"); };
-const PAGES = { tenement: ["pocket/tenement/web.c", "pocket/tenement/loops.h"], hands: ["pocket/tenement/loops.h", "pocket/hands/page.c"], quarters: ["pocket/quarters/web.c"], rosin: ["pocket/rosin/web.c"], thumbs: ["pocket/thumbs/page.c"], thumbs3d: ["pocket/thumbs/page.c"] };
+const PAGES = { tenement: ["pocket/tenement/web.c", "pocket/tenement/loops.h"], hands: ["pocket/tenement/loops.h", "pocket/hands/page.c"], quarters: ["pocket/quarters/web.c"], rosin: ["pocket/rosin/web.c"], thumbs: ["pocket/thumbs/page.c"], thumbs3d: ["pocket/thumbs/page.c"], "thumbs-prism": ["pocket/thumbs/page.c", "pocket/thumbs-prism/page.c"] };
 const EMU = "fm1-base/web/emu/emu_web.c";
 
 function staged() {
@@ -30,14 +30,18 @@ function staged() {
   for (const [page, files] of Object.entries(PAGES)) put(`pocket/${page}/engine.d.ts`, engineTypes(files.concat(page === "hands" || page.startsWith("thumbs") ? [] : EMU).filter((f) => existsSync(join(root, f))).map((f) => readFileSync(join(root, f), "utf8"))));
   for (const f of ["session", "signs", "nudge", "loops", "fingers"]) put(`pocket/hands/${f}.js`, `export * from "../tenement/${f}.js";\n`);   // (pocket/hands/build.sh copies them)
   put("pocket/thumbs3d/vendor/three.d.ts", "/* eslint-disable */\ndeclare class Any { [k: string]: any; constructor(...a: any[]) }\n" + [...new Set(readFileSync(join(root, "pocket/thumbs3d/scene.js"), "utf8").match(/THREE\.\w+/g))].map((n) => n.slice(6)).map((n) => (/Blending|Side$/.test(n) ? `export const ${n}: number;\n` : `export class ${n} extends Any {}\n`)).join(""));   // three.js without its types: whatever it is asked for
-  for (const p of ["thumbs", "thumbs3d"]) put(`pocket/${p}/session.js`, `export * from "../tenement/session.js";\n`);
+  for (const p of ["thumbs", "thumbs3d", "thumbs-prism"]) put(`pocket/${p}/session.js`, `export * from "../tenement/session.js";\n`);
+  // PRISM's build copies these modules; type-check those same imports, without a second source copy.
+  for (const f of ["page", "hands", "sounds", "sound", "scene", "state"]) put(`pocket/thumbs-prism/${f}.js`, readFileSync(join(root, `pocket/thumbs3d/${f}.js`), "utf8"));
+  put("pocket/thumbs-prism/geometry.js", readFileSync(join(root, "pocket/thumbs3d/glass.js"), "utf8"));
+  put("pocket/thumbs-prism/vendor/three.d.ts", 'export * from "../../thumbs3d/vendor/three.js";');
   return (f) => f.replace(/^(pocket\/\w+\/index)\.js$/, "$1.html");
 }
 
 /* each is one program: what a page loads together is checked together */
 const js = (d) => tracked.filter((f) => f.startsWith(d) && f.endsWith(".js") && !old.test(f));
 const PROGRAMS = {
-  pages: { files: [...js("pocket/"), ...Object.keys(PAGES).filter((p) => p !== "thumbs3d").map((p) => `pocket/${p}/index.js`), "sketches/scab/page/worklet.js"], moduleDetection: "force" },
+  pages: { files: [...js("pocket/"), ...Object.keys(PAGES).filter((p) => !["thumbs3d", "thumbs-prism"].includes(p)).map((p) => `pocket/${p}/index.js`), "sketches/scab/page/worklet.js"], moduleDetection: "force" },
   departures: { files: js("web/departures/src/") },
   "desire-lines": { files: ["web/departures/src/engine.js", ...js("web/desire-lines/src/")] },
   overprint: { files: tracked.filter((f) => /^overprint\/.*\.ts$/.test(f)), moduleDetection: "force", types: ["bun"] },

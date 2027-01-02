@@ -1,0 +1,33 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: MPL-2.0. THUMBS / PRISM, an alternate surface for THUMBS by the techno-firmware contributors. -->
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="theme-color" content="#0a1015"><title>THUMBS / PRISM</title><link rel="stylesheet" href="prism.css?b={{BUILD}}"></head>
+<body>
+<header><a class="wordmark" id="way-back" href="https://bbs.floatbbs.net/tm/toys/">THUMBS<span>/ PRISM</span><small>All the toys ↗</small></a><nav><button id="hand" aria-label="Switch thumb layout">⇄</button><button id="help" aria-label="Help">?</button><button id="stop">Stop</button></nav></header>
+<div class="readout"><span id="which">Six surfaces. One pulse.</span><span id="transport-led">○ STANDBY</span></div>
+<main>
+ <div class="field-grid" aria-hidden="true"></div><div class="orbit orbit-a" aria-hidden="true"></div><div class="orbit orbit-b" aria-hidden="true"></div>
+ <div class="stage-top"><span>96 CELLS / 6 FACES</span><button id="trace" aria-pressed="false">Trace path</button></div>
+ <canvas id="c" role="img" aria-label="Playable cube. Tap a tile, drag a row, flick it around the corner. Drag the empty space to rotate the cube."></canvas>
+ <svg id="route-drawing" aria-hidden="true"><polyline/><g/></svg>
+ <div id="tags"></div><div id="reticle" hidden></div>
+ <div class="stage-bottom"><div><small>ACTIVE SURFACE</small><strong id="face-title">01 / LOW</strong></div><button id="rotate" aria-label="Bring next face forward">Rotate ↻</button></div>
+ <section id="settings" hidden aria-label="Sequencing and drift"><div class="panel-title"><span>HOW IT TRAVELS</span><button id="close-settings" aria-label="Close routes">×</button></div>
+  <label>ACROSS EACH FACE</label><div id="ways" class="set" role="group" aria-label="Read path"><button></button><button></button><button></button><button></button><button></button><button></button><button></button><button></button></div>
+  <label>FACES PLAY</label><div id="sides" class="set" role="group" aria-label="Face order"><button>All six</button><button>1+2 / 3+4 / 5+6</button><button>One by one</button><button>A row each</button></div>
+  <label>A TILE SOUNDS LIKE</label><div id="by" class="set" role="group" aria-label="Sound ownership"><button>Its symbol</button><button>Its face</button></div>
+  <label>FLICKED ROWS DRIFT</label><div id="drifting"><div id="who" class="set" role="group" aria-label="Drift order"><button>Together</button><button>In turn</button></div><div id="when" class="set" role="group" aria-label="Drift timing"><button>Hit</button><button>Beat</button><button>Bar</button></div></div>
+  <p>Only rows you flick join the drift. Your hand takes priority.</p>
+ </section>
+ <section id="guide" hidden aria-label="Playing guide"><div class="panel-title"><span>UNDER YOUR THUMBS</span><button id="close-help" aria-label="Close guide">×</button></div><dl><dt>Tap / drag / flick</dt><dd>A hit. A shifted row. A throw around the corner.</dd><dt>Hold a tile, then move</dt><dd>Left–right: darker–brighter. Up–down: long–short. Muted stays muted.</dd><dt>Bends</dt><dd>Draw brightness and length across a row. Flick to move the bends without moving the hits.</dd><dt>Wreck</dt><dd>Hold the button and slide into the cube. Release leaves the mess. Keep or Undo waits for you.</dd><dt>Sounds</dt><dd>Choose a whole kit, or a sound for the selected face. Your rhythm stays.</dd><dt>Sound strip</dt><dd>Tap to face it; tap again to mute. Drag up/down for level, sideways to swap sounds.</dd></dl><a href="../thumbs3d/">Claude’s THUMBS 3D ↗</a></section>
+ <div id="sheet" hidden><div class="panel-title"><span>SOUND LIBRARY</span><span id="kit-for">YOUR PATTERN STAYS</span></div><div id="shelves" class="set" role="group" aria-label="Sound shelves"><button>Kits</button><button>Kicks</button><button>Hats</button><button>Drums</button><button>Notes</button><button>Samples</button></div><div id="leaves"></div></div>
+</main>
+<section class="console">
+ <div class="mode-row"><div id="cubes" class="set" role="group" aria-label="Surface mode"><button>Hits</button><button>Bends</button><button>Sounds</button></div><button id="routes"><span id="route-name">Right · All six</span><span>↗</span></button></div>
+ <div id="sounds"></div><p id="says" role="status">Tap a tile. Flick a row.</p>
+ <div id="acts"><button id="drift" aria-pressed="false">Drift<small id="drift-summary">IN TURN / BAR</small></button><button id="new">New</button><button id="solve">Solve</button><button id="wreck">Wreck<span>HOLD + DRAG</span></button><button id="next">Next ↗</button><div id="ask" hidden><button id="keep">Keep</button><button id="undo">Undo</button></div></div>
+ <footer><span id="ownership">KICK OUTSIDE THE CUBE</span><span>{{BUILD}}</span></footer>
+</section>
+<button id="start" aria-label="Play"><small>A POCKET INSTRUMENT / 01</small><strong>THUMBS<span>/ PRISM</span></strong><span>Flick the rhythm.<br>Keep the pulse.</span><em>Play →</em><small>Headphones on. Start quietly.<br>Drum recordings: MckAudio · CC0</small></button>
+<div id="session"><button id="share" hidden>Share session</button><button id="copy" hidden>Copy session</button><button id="before" hidden>Previous session</button></div>
+<script type="module" src="instrument.js?b={{BUILD}}"></script>
+</body></html>

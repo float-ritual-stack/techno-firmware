@@ -330,10 +330,10 @@
   "js/eslint(no-nested-ternary)": 2,
   "types/TS18046": 1,
   "types/TS7005": 4,
-  "types/TS7006": 27,
+  "types/TS7006": 25,
   "types/TS7023": 2,
   "types/TS7024": 2,
-  "types/TS7031": 7,
+  "types/TS7031": 3,
   "types/TS7034": 1
  },
  "pocket/tenement/shapes.js": {
