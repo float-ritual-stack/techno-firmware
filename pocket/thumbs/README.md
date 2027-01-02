@@ -21,7 +21,8 @@ A cube to play with one thumb on the walk home, or with two. Six symbols, six so
 | New | An empty cube, home, its sounds as made, quiet but for the kick. Again, before anything else is moved: the old one back. On a cube emptied by hand: as it came out of the box |
 | Drag or flick the small cube | It rolls, and the side that comes to the front is the one to play. A tap on one of its sides goes there |
 | Bends | The second cube, under the same thumbs. Draw along a row: up from the middle is brighter and longer, down darker and shorter, for the hit on that place. Flick a row to throw it, or pull it by its edge; the tiles stay where they are. New makes it flat, and again brings it back. Hits is the first cube |
-| Sounds | What each side plays, and the kick. Pick one below, then tap a sound: it sits there from the next 16th on, and is heard. A flick goes to the next shelf (Kicks, Hats, Drums, Notes). Any sound can go anywhere, a tom in Air or six hats at once; the mark and the name follow the sound, the color stays with the side, and no tile moves |
+| Sounds, Kits | Sixteen tiles of whole kits: 808, 909, Dirt, All hats, four more of ours, and what each cube came with. A tap puts all seven sounds on, and what is lit, bent, loud and its path stay. The last tile is Mine: the kit you put together yourself, kept when a whole one goes over it |
+| Sounds, the other shelves | What each side plays, and the kick. Pick one below, then tap a sound: it sits there from the next 16th on, and is heard. A flick goes to the next shelf (Kicks, Hats, Drums, Notes, and Samples: three pages, tap it again for the next). Any sound can go anywhere, a tom in Air or six hats at once; the mark and the name follow the sound, the color stays with the side, and no tile moves |
 | In Sounds, drag one of the seven below | Onto another: the two change places, each as bent and as loud as it was. Up or down: louder, softer |
 | In Sounds, press and stay | Bends the sound picked below. For the kick, left is lower and right higher, down short and up long |
 | In Sounds, New | The cube's own sounds; again, yours |
@@ -32,6 +33,8 @@ Nothing turns that a hand has not turned: only what was flicked with Drift on go
 - `cube.h` the cube: 96 tiles, 12 rings of 16, and a log of turns to undo. A ring at the edge does not turn the side beside it.
 - `path.h` which tile is next. `kits.h` the six cubes. `page.c` the sound, on the kit (`parts/k_*.h`), and what the page may call. `worklet.js`, `index.html` the page.
 - `sounds.h` the shelves: which sounds, how loud, and how long, so that each is as loud in one place as in another.
+- `pcm.h` plays a recording in a lane of the kit; `samples/` has the recordings (drum machine recordings by MckAudio (HenriCSHC), CC0: `samples/CREDITS.md`) and
+  `pack.mjs`, which the build runs to make a table for the C and one file a kit, fetched when a kit is worn or the shelves are open.
 - `pocket/thumbs/build.sh` needs clang and wasm-ld only. `node pocket/thumbs/tests/cube.mjs` checks the rules and measures the sound (`--loud` each side
   alone, `--wav DIR`); `node pocket/tests/thumbs.mjs URL OUTDIR` plays it with a finger and takes pictures.
 - iOS can lift a resting finger and put it down again some 17 ms later. A touch within 24 px of a lift, and 80 ms (40 after a touch shorter than 200), is the same finger (`again`, `NEAR`).

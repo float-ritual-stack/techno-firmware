@@ -11,6 +11,8 @@ export function open(kept) {
   const run = (sec) => { const n = Math.ceil(sec * 44100 / 128), o = new Float32Array(n * 128); for (let i = 0; i < n; i++) { ex.th_run(); o.set(new Float32Array(ex.memory.buffer, ex.th_l(), 128), i * 128); } return o; };
   return { ex, st, run, cells: () => Array.from(st().subarray(CELL, CELL + 96)), lives: () => Array.from(st().subarray(LIVES, LIVES + 96)), bar: (k = 1) => k * 240 / st()[2] };
 }
+const SITE = new URL("../../../build/pocket/site/thumbs/", import.meta.url), nm = (t, p) => { const b = new Uint8Array(t.ex.memory.buffer); let s = ""; for (; b[p]; p++) s += String.fromCharCode(b[p]); return s; }, files = new Map();
+export function record(t) { for (let k = 0; k < t.ex.th_pcm_kits(); k++) { const f = nm(t, t.ex.th_pcm_file(k)); if (!files.has(f)) files.set(f, readFileSync(new URL(f, SITE))); new Uint8Array(t.ex.memory.buffer, t.ex.th_pcm_at(k), t.ex.th_pcm_n(k)).set(files.get(f)); t.ex.th_pcm_here(k); } return t; }   // as the page brings the recordings
 const wipe = (t) => { const c = t.cells(); for (let i = 0; i < 96; i++) for (let n = 0; n < 4 && t.cells()[i]; n++) t.ex.th_tap(i); return c; };
 const db = (x) => 10 * Math.log10(x + 1e-12), args = process.argv.slice(2);
 export function bands(x, edges = [[20, 120], [120, 500], [500, 2000], [2000, 6000], [6000, 16000]]) {   // mean power in each, by an FFT of 4096
@@ -159,10 +161,33 @@ function wears() {                                                          // a
 }
 function gone() {                                                           // one from before there were paths
   const t = open(); t.ex.th_tap(7); t.ex.th_flick(2, 5); const all = new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), t.ex.th_save_n()).slice(), one = 6 * 97, two_ = 6 * 96;
-  const cut = (n) => { const k = all.slice(0, n); new DataView(k.buffer).setUint32(4, n, true); return k; }, before = all.length - 4 * Math.ceil((one + two_ + 96) / 4);
+  const cut = (n) => { const k = all.slice(0, n); new DataView(k.buffer).setUint32(4, n, true); return k; }, before = all.length - 4 * Math.ceil((one + two_ + 96 + 42) / 4);
   must(open(cut(before)).cells().join() === t.cells().join(), "a cube kept before there were paths is still there");
   must(open(cut(before + 4 * Math.ceil(one / 4))).cells().join() === t.cells().join(), "and one from before the second cube");
   const old = open(cut(before + 4 * Math.ceil((one + two_) / 4))); must(old.cells().join() === t.cells().join() && worn(old) === worn(open()), "and one from before sounds could be moved, with the sounds it had");
+  t.ex.th_wear(1, 3); const wore = worn(t), last = new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), t.ex.th_save_n()).slice(), n = before + 4 * Math.ceil((one + two_ + 96) / 4), k = last.slice(0, n); new DataView(k.buffer).setUint32(4, n, true); must(worn(open(k)) === wore, "and one from before whole kits, as it was put together");
+}
+function kits() {                                                           // all seven at once, recorded ones too
+  const t = record(open()), cells = t.cells().join(), w0 = worn(t), n = t.ex.th_wholes(), WHOLE = 484, saved = (q) => new Uint8Array(q.ex.memory.buffer, q.ex.th_save_at(), q.ex.th_save_n()).slice();
+  const all = Array.from({ length: 112 }, (_, i) => t.ex.th_shelf(i)).filter((c) => c >= 0); must(new Set(all).size === all.length && all.filter((c) => t.ex.th_kit_of(c) >= 0).length === 33, "thirty-three recordings on their shelves, each once");
+  must(t.ex.th_shelves() === 7 && t.st()[WHOLE] === n - 6, "a cube that nobody touched wears its own kit");
+  t.ex.th_lean(0, .9, .3); t.ex.th_lift(0); t.ex.th_louder(1, 4); t.ex.th_wear(5, all[20]); const mine = worn(t); must(t.st()[WHOLE] === -1, "one sound changed: it is a hand's own");
+  for (let i = 0; i < n; i++) { t.ex.th_whole(i); t.run(.3); if (t.st()[WHOLE] !== i) must(false, `kit ${i} is on`); }
+  const s = t.st(); must(t.cells().join() === cells && Math.abs(s[40] - .9) < .01 && s[LEVEL + 1] === 4, "through all of them: no tile moved, every bend and level as it was");
+  t.ex.th_whole(0); const back = record(open(saved(t))); must(worn(back) === worn(t) && back.st()[WHOLE] === 0, "a recorded kit is kept"); back.ex.th_whole(n); must(worn(back) === mine, "and the last one brings mine back");
+  t.ex.th_came(); must(worn(t) === w0, "New there: as it came"); t.ex.th_came(); must(worn(t) === worn(record(open(saved(t)))), "and back");
+}
+function recorded() {                                                       // what the recordings sound like, and the whole kits
+  const n = open().ex.th_wholes(); let steep = 0, tall = 0;
+  const solo = (i, p, go = () => {}, have = true) => { const q = open(); if (have) record(q); q.ex.th_whole(i); for (let g = 0; g < 7; g++) q.ex.th_mute(g, g !== p); for (let c = 0; c < 96; c++) for (let k = 0; k < 4 && (q.cells()[c] > 0) !== (c >> 4 === p && c % 4 === 2); k++) q.ex.th_tap(c); go(q); q.run(1); return q.run(q.bar(2)); };
+  const said = []; for (let i = 0; i < 4; i++) for (let p = 0; p < 7; p++) said.push(rms(solo(i, p))); must(said.every((v) => v > -50 && v < -14), `each recording is heard in its place (${Math.min(...said).toFixed(0)} .. ${Math.max(...said).toFixed(0)} dB)`);
+  must(rms(solo(0, 6, () => {}, false)) < -90, "and is silent until it has come, nothing worse");
+  const a = rms(solo(0, 6)), low = [[20, 50], [50, 100]], tone = (x) => { const [u, v] = bands(x, low); return u - v; };
+  must(tone(solo(0, 6, (q) => q.ex.th_lean(6, .1, .5))) > tone(solo(0, 6)) + 2, "the 808's kick goes lower"); const sh = rms(solo(0, 6, (q) => q.ex.th_lean(6, .5, 0))), lo = rms(solo(0, 6, (q) => q.ex.th_lean(6, .5, 1))); must(sh < a - 1.5 && lo > a + .5, `shorter and longer (${sh.toFixed(1)}, ${a.toFixed(1)}, ${lo.toFixed(1)} dB)`);
+  const top = (x) => bands(solo(1, 1, (q) => q.ex.th_lean(1, x, .5)))[3]; must(top(0) < top(.5) - 6 && top(1) > top(.5) + 1, "its hat goes darker and brighter");
+  const f = record(open()); f.run(2); for (let i = 0; i < 60; i++) { f.ex.th_whole(i * 5 % n); const x = f.run(.11); for (let k = 1; k < x.length; k++) steep = Math.max(steep, Math.abs(x[k] - x[k - 1])); tall = Math.max(tall, peak(x)); } must(tall < .98, `flipped nine times a second: never at the ceiling (${tall.toFixed(2)}, steepest step ${steep.toFixed(2)})`);
+  f.ex.th_whole(0); f.run(4); const g = record(open()); g.ex.th_whole(0); g.run(4); const A = bands(f.run(f.bar(8))), B = bands(g.run(g.bar(8))); must(A.every((v, i) => Math.abs(Math.max(v, -75) - Math.max(B[i], -75)) < 3), "and then it is the kit that it says");
+  for (let i = 0; i < n; i++) { const q = record(open()); q.ex.th_whole(i); q.run(1); const x = q.run(q.bar(4)), b = bands(x); must(peak(x) < .98 && rms(x) > -24 && b[0] > b[3] + 8, `${nm(q, q.ex.th_whole_name(i))}: loud enough, the floor over the top (rms ${rms(x).toFixed(0)}, peak ${peak(x).toFixed(2)})`); }
 }
 function keeps(t, at) {
   const same = (a, b) => a.join() === b.join();
@@ -186,5 +211,7 @@ function sounds() {
   }
 }
 function wav(to, x) { const b = Buffer.alloc(44 + 2 * x.length); b.write("RIFF", 0); b.writeUInt32LE(36 + 2 * x.length, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(44100, 24); b.writeUInt32LE(88200, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(2 * x.length, 40); x.forEach((v, i) => b.writeInt16LE(Math.round(v * 32767), 44 + 2 * i)); writeFileSync(to, b); }
-rules(); symbols(); paths(); quiet(); wears(); sounds();
-console.log(bad ? `\n${bad} failed` : "\nall good"); process.exitCode = bad ? 1 : 0;
+if (import.meta.main ?? process.argv[1]?.endsWith("thumbs/tests/cube.mjs")) {
+  rules(); symbols(); paths(); quiet(); wears(); kits(); recorded(); sounds();
+  console.log(bad ? `\n${bad} failed` : "\nall good"); process.exitCode = bad ? 1 : 0;
+}

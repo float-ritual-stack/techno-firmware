@@ -9,9 +9,11 @@ class Thumbs extends AudioWorkletProcessor {
     if (kept && kept.length <= ex.th_save_n()) new Uint8Array(ex.memory.buffer, ex.th_save_at(), kept.length).set(kept);
     ex.th_boot();
     this.wait = 0;
-    this.port.onmessage = (/** @type {MessageEvent<import("./orders.js").Order>} */ { data: [f, ...a] }) => {
-      if (f !== "keep") /** @type {(...a: number[]) => void} */ (ex[f])(.../** @type {number[]} */ (a));
-      else this.port.postMessage({ kept: new Uint8Array(ex.memory.buffer, ex.th_save_at(), ex.th_save_n()).slice() });
+    this.port.onmessage = (/** @type {MessageEvent<import("./orders.js").Order>} */ { data }) => {
+      if (data[0] === "recorded") { new Uint8Array(ex.memory.buffer, ex.th_pcm_at(data[1]), ex.th_pcm_n(data[1])).set(new Uint8Array(data[2])); ex.th_pcm_here(data[1]); return; }
+      if (data[0] === "keep") { this.port.postMessage({ kept: new Uint8Array(ex.memory.buffer, ex.th_save_at(), ex.th_save_n()).slice() }); return; }
+      const [f, ...a] = data;
+      /** @type {(...a: number[]) => void} */ (ex[f])(.../** @type {number[]} */ (a));
     };
   }
   process(/** @type {Float32Array[][]} */ _, /** @type {Float32Array[][]} */ [out]) {

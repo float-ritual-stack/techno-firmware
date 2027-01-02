@@ -5,8 +5,8 @@ const { chromium } = createRequire(import.meta.url)("playwright");
 const [url, out = "/tmp"] = process.argv.slice(2), bad = [];
 const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
 const must = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) process.exitCode = 1; };
-async function open(width, height) {
-  const c = await b.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true }), p = await c.newPage(), cdp = await c.newCDPSession(p);
+async function open(width, height, scale = 2) {
+  const c = await b.newContext({ viewport: { width, height }, deviceScaleFactor: scale, hasTouch: true, isMobile: true }), p = await c.newPage(), cdp = await c.newCDPSession(p);
   p.on("pageerror", (e) => bad.push(e.message)); p.on("console", (m) => m.type() === "error" && bad.push(m.text()));
   const touch = (type, x, y) => cdp.send("Input.dispatchTouchEvent", { type, touchPoints: type === "touchEnd" ? [] : [{ x, y }] });
   const S = (f) => p.evaluate(f), wait = (ms) => p.waitForTimeout(ms), shot = (n) => p.screenshot({ path: `${out}/${n}.png` });
@@ -58,8 +58,8 @@ async function sounds({ p, S, wait, shot, at, touch }) {                  // the
   const tab = (n) => p.locator('#cubes button').nth(n).tap(), row = (i) => p.locator('#sounds button').nth(i), mid = async (i) => { const q = await row(i).boundingBox(); return [q.x + q.width / 2, q.y + q.height / 2]; };
   const drag = async (a, d, pic) => { await touch("touchStart", ...a); for (let i = 1; i <= 8; i++) { await touch("touchMove", a[0] + (d[0] - a[0]) * i / 8, a[1] + (d[1] - a[1]) * i / 8); await wait(16); } if (pic) await shot(pic); await touch("touchEnd"); await wait(250); };
   const worn = "Array.from(st.slice(S.SOUND, S.SOUND + 7))", c0 = await S(cells), w0 = await S(worn), mute = await S("st[S.MUTE]");
-  await S("go(5)"); await tab(2); await wait(400); await shot("16-sounds"); must(await S("picking && shelf === 3 && $('path').hidden && !$('shelves').hidden"), "Sounds: the shelf Air's own sound is on");
-  await p.locator("#shelves button").nth(2).tap(); await wait(150); await p.touchscreen.tap(...await at(0, 0)); await wait(600); await shot("16-tom");
+  await S("go(5)"); await tab(2); await wait(400); await packs({ p, S, wait, shot, at, touch, worn, c0, w0, row }); await row(6).tap(); await wait(200); await shot("16-sounds"); must(await S("picking && shelf === 3 && $('path').hidden && !$('shelves').hidden"), "Air tapped below: the shelf its own sound is on");
+  await p.locator("#shelves button").nth(3).tap(); await wait(150); await p.touchscreen.tap(...await at(0, 0)); await wait(600); await shot("16-tom");
   must(await S("name(5)") === "Tom" && (await S(worn)).filter((c, i) => c !== w0[i]).length === 1, "a tap makes Air a tom, and nothing else"); must((await row(6).textContent()) === "Tom", "and it says so below");
   const a = await at(3, 1), d = await at(1, 1); await touch("touchStart", ...a); for (let i = 1; i <= 5; i++) { await touch("touchMove", a[0] + (d[0] - a[0]) * i / 5, a[1]); await wait(12); } await touch("touchEnd"); await wait(200); must(await S("shelf") === 3 && await S("name(5)") === "Tom", "a flick is the next shelf, and picks nothing");
   await row(0).tap(); await wait(250); must(await S("place() === KICK && shelf === 0 && !(st[S.MUTE] & 64)"), "the kick has a shelf too"); await p.touchscreen.tap(...await at(0, 0)); await wait(400); await shot("16-kick"); must((await S(worn))[6] !== w0[6], "and can be another");
@@ -70,6 +70,17 @@ async function sounds({ p, S, wait, shot, at, touch }) {                  // the
   const big = await S("[...document.querySelectorAll('button')].filter((e) => e.id !== 'start' && e.offsetParent).map((e) => [e.textContent, e.getBoundingClientRect()]).filter(([, r]) => r.width < 44 || r.height < 44 || r.right > innerWidth || r.left < 0).map(([w]) => w)"); must(!big.length, `every button is big enough, and on the screen ${big}`);
   await p.tap("#next"); await wait(1200); const other = (await S(worn)).join(); await p.tap("#new"); await wait(200); must((await S(worn)).join() === other, "a cube that was not touched has nothing to bring back"); for (let i = 0; i < 5; i++) { await p.tap("#next"); await wait(60); } await wait(1300); must((await S(worn)).join() === now, "another cube and back: mine");
   await tab(0); await wait(300); await shot("16-hits"); must((await S(cells)) === c0 && await S("!picking && !$('path').hidden"), "Hits again: every tile as it was"); await S("call('th_came')"); await wait(200);
+}
+async function packs({ p, S, wait, shot, at, touch, worn, c0, w0, row }) {  // whole kits, recorded ones too
+  const tap = async (x, y) => { await p.touchscreen.tap(...await at(x, y)); await wait(350); }, tab = async (i) => { await p.locator("#shelves button").nth(i).tap(); await wait(200); };
+  must(await S("shelf === KITS && $('path').hidden && !$('shelves').hidden"), "Sounds opens on the kits"); await p.waitForFunction("st[S.HAVE] === 15", null, { timeout: 8000 }); must(true, "and every recording comes");
+  const step = await S("st[S.STEP]"); await tap(0, 0); await shot("17-808"); must(await S("st[S.WHOLE]") === 0 && (await S(worn)).every((c, i) => c !== w0[i]), "one tap: all seven are the 808's"); await wait(300); must(await S("st[S.STEP]") !== step && (await S(cells)) === c0, "and the pattern plays on, as it was");
+  await tap(1, 0); await tap(2, 0); await shot("17-dirt"); await tap(3, 0); await shot("17-hats"); must(await S("st[S.WHOLE]") === 3 && await S("[0,1,2,3,4].every((k) => name(k) === 'Hats')"), "All hats: every mark is a hat");
+  await tap(0, 1); must(await S("st[S.WHOLE]") === 4, "and ours"); const pen = await S("st[S.MUTE]"); await row(2).tap(); await wait(200); must(await S("st[S.MUTE]") === pen && await S("shelf !== KITS"), "a place tapped below opens its own shelf, and nothing goes off");
+  await tab(5); must(await S("shelf") === 4, "Samples: the 808's"); await shot("17-samples"); await tab(5); must(await S("shelf") === 5, "again: the 909's"); await tap(0, 0); must((await S(worn))[1] === await S("own.th_shelf(80)"), "one of them on its own"); await tab(0); await shot("17-mine"); must(await S("st[S.WHOLE] === -1 && kitAt(15) === own.th_wholes()"), "then the kit is mine, on the last tile");
+  const mine = (await S(worn)).join(); await tap(1, 0); await tap(3, 3); must((await S(worn)).join() === mine, "another, and Mine brings it back");
+  const a = await at(1, 1), d = await at(3, 1); await touch("touchStart", ...a); for (let i = 1; i <= 5; i++) { await touch("touchMove", a[0] + (d[0] - a[0]) * i / 5, a[1]); await wait(12); } await touch("touchEnd"); await wait(200); must(await S("shelf") === 6, "a flick goes round to the samples"); await shot("17-dirt-hats");
+  await S("call('th_came')"); await wait(250); must((await S(worn)).join() === w0.join(), "New: the cube's own"); await p.locator("#says").evaluate((e) => { e.textContent = ""; });
 }
 async function wrecks({ p, S, wait, shot, at, touch }) {
   const home = await S(cells), mid = async (id) => { const q = await p.locator(id).boundingBox(); return [q.x + q.width / 2, q.y + q.height / 2]; }, w = await mid("#wreck");
@@ -137,7 +148,7 @@ async function short() {                                                    // a
   await p.tap("#path button:nth-child(4)"); await wait(300); must(await S("(() => { const o = $('order').getBoundingClientRect(), on = (i) => { const r = $(i).getBoundingClientRect(); return o.left < r.right && r.left < o.right && o.top < r.bottom && r.top < o.bottom; }; return !on('path') && !on('by') && !on('says'); })()"), "and Order beside them"); await shot("24-short-mine");
 }
 async function far() {                                                      // Safari zoomed out to 50%: a phone that says it is twice as wide
-  const { p, S, wait, shot, swipe, touch } = await open(880, 1660);
+  const { p, S, wait, shot, swipe, touch } = await open(880, 1660, 1);                     // (at 2 this computer draws it too slowly for a flick)
   await p.tap("#start"); await p.waitForFunction("playing"); await wait(500); must(await S("T > 180 && $('next').getBoundingClientRect().height > 100"), "zoomed out, the tiles and the buttons are as big as ever");
   const r = await S("line[face][1][0]"), t0 = await S(turned); await swipe([1, 1], [2.1, 1], 3, 8); await touch("touchEnd"); await wait(500); must(Math.abs((await S(turned))[r] - t0[r]) === 5, "and a flick is a flick"); await shot("12-far");
 }
