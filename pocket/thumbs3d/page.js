@@ -109,9 +109,13 @@ function fades(/** @type {number} */ dt) {                                  // t
   for (let c = 0; c < 96; c++) { it.flare[c] *= hit; it.wake[c] *= read; it.trail[c] = it.trail[c] < .02 ? 0 : it.trail[c] * trail; }
   for (let r = 0; r < 12; r++) it.spun[r] = Math.max(0, it.spun[r] - dt / .7);
 }
+const REST = 30;                                                            // ms between pictures while it rests: every other one of a phone's sixty
+/** the screensaver, left alone: half the pictures do, and the battery lasts longer. Not under a finger, and not while anything goes fast */
+const rests = () => it.saver && !touched() && cube.calm() && it.offs.every((o) => o.every((x) => Math.abs(x) < .05));
 function draw(/** @type {number} */ t) {
-  requestAnimationFrame(draw); const dt = Math.min(.1, (t - then) / 1000); then = t; if (!it.st || document.hidden) return;
-  keepsUp(dt); staying(performance.now()); const held = heldRows(), mine = it.offs[it.under === 1 ? 1 : 0], slowly = !!it.st[S.DRIFT] && !onCube();   // (a row that goes by itself goes so that it is seen going)
+  requestAnimationFrame(draw); const rest = rests(); if (rest && t - then < REST) return;
+  const dt = Math.min(.1, (t - then) / 1000); then = t; if (!it.st || document.hidden) return;
+  if (!rest) keepsUp(dt); staying(performance.now()); const held = heldRows(), mine = it.offs[it.under === 1 ? 1 : 0], slowly = !!it.st[S.DRIFT] && !onCube();   // (a row that goes by itself goes so that it is seen going)
   for (const o of it.offs) for (let r = 0; r < 12; r++) { const want = o === mine ? held.get(r) : undefined; if (want !== undefined) o[r] += (want - o[r]) * Math.min(1, dt * 38); else { o[r] *= still.matches ? 0 : Math.exp(-dt / (slowly && it.st[S.SPIN + r] ? .12 : .07)); if (Math.abs(o[r]) < .003) o[r] = 0; } }
   fades(dt); wring(dt); cube.frame(t, dt, strain, onCube()); labels();
 }

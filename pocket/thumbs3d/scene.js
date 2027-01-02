@@ -138,6 +138,8 @@ export function cubeOn(canvas) {
   }
   /** let go while it still went: points a ms  @param {number} vx  @param {number} vy */
   function pushed(vx, vy) { const k = Math.PI / 2 / (150 * it.pt) * 1000; wander.spin.set(vy * k, vx * k, 0).clampLength(0, 9); rolling.on = false; }
+  /** it only turns by itself, slowly: nobody has pushed it lately, and it isn't on its way to another place or size */
+  const calm = () => !rolling.on && !seen.glides && wander.spin.length() < .4;
   /** the side that looks at the hand most */
   const facing = () => nearest(pose);
 
@@ -152,6 +154,6 @@ export function cubeOn(canvas) {
   }
   /** the sides in view, and where their names go: the far upper corner of each */
   const sides = () => SIDE.flatMap((_, f) => { const c = shown(point(f, 2, 2)), { seen } = onSide(f, c.x, c.y); return seen ? [{ f, ...shown(point(f, 2, f === it.face ? 4.18 : 2)) }] : []; });
-  return { size, pick, onSide, axes, roll, thrown, rested, glides, pushed, facing, frame, sides, shown, point, lost: () => gl.getContext().isContextLost() };
+  return { size, pick, onSide, axes, roll, thrown, rested, glides, pushed, calm, facing, frame, sides, shown, point, lost: () => gl.getContext().isContextLost() };
 }
 /** @typedef {ReturnType<typeof cubeOn>} Cube */
