@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 // THUMBS 3D without a page: how the cube is read, what Drift does, and who owns what (owner.h).   pocket/thumbs3d/build.sh && node pocket/thumbs3d/tests/plan.mjs
 import { readFileSync } from "node:fs";
-const wasm = new WebAssembly.Module(readFileSync(new URL("../../../build/pocket/site/thumbs3d/thumbs.wasm", import.meta.url)));
+const wasm = new WebAssembly.Module(readFileSync(process.argv[2] ?? new URL("../../../build/pocket/site/thumbs3d/thumbs.wasm", import.meta.url)));
 const CELL = 52, TURN = 16, STEPS = 248, BEND_TURN = 441, HEADS = 493, BLOCK = 128 / 44100, FACES = ["low", "hats", "voice", "tick", "metal", "air", "kick"];
 let bad = 0;
 const must = (ok, what) => { console.log(ok ? "ok  " : "FAIL", what); if (!ok) bad++; };
