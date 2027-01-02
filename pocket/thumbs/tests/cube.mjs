@@ -142,11 +142,27 @@ function bends() {                                                          // t
   t.ex.th_new(); must(at() === flat, "New on the first cube clears both"); t.ex.th_new(); must(at() === c && t.cells().join() === cells, "and brings both back");
   const w = open(new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), t.ex.th_save_n()).slice()); must(Array.from(w.st().subarray(BEND, BEND + 96)).map((q) => Math.round(q * 100)).join() === c, "and it is kept");
 }
+const SOUND = 454, LEVEL = 468, worn = (t) => Array.from(t.st().subarray(SOUND, SOUND + 7)).join();
+function wears() {                                                          // any sound in any place
+  const only = (p, go) => { const t = open(); for (let g = 0; g < 7; g++) t.ex.th_mute(g, g !== p); for (let i = 0; i < 96; i++) for (let n = 0; n < 4 && (t.cells()[i] > 0) !== (i >> 4 === p && i % 4 === 2); n++) t.ex.th_tap(i); go(t); t.run(1); return t.run(t.bar(4)); };
+  const shelf = (t) => Array.from({ length: 64 }, (_, i) => t.ex.th_shelf(i)).filter((c) => c >= 0), all = shelf(open()), far = (a, b) => Math.max(...bands(a).map((v, i) => Math.abs(Math.max(v, -75) - Math.max(bands(b)[i], -75))));
+  must(all.length > 50 && new Set(all).size === all.length, `${all.length} sounds on the shelves, each once`);
+  const said = all.map((c, i) => rms(only([1, 3, 6][i % 3], (t) => t.ex.th_wear([1, 3, 6][i % 3], c)))); must(said.every((v) => v > -62 && v < -8), `each is heard where it is put (${Math.min(...said).toFixed(0)} .. ${Math.max(...said).toFixed(0)} dB)`);
+  const tom = all[30]; must(far(only(5, (t) => t.ex.th_wear(5, tom)), only(0, (t) => t.ex.th_wear(0, tom))) < 1.5, "and the same in one place as in another");
+  const t = open(), w0 = worn(t), cells = t.cells().join(); t.ex.th_lean(0, .9, .3); t.ex.th_lift(0); t.ex.th_louder(0, 3); t.ex.th_swap(0, 6); const s = t.st();
+  must(s[SOUND] === Number(w0.split(",")[6]) && s[SOUND + 6] === Number(w0.split(",")[0]) && Math.abs(s[475] - .9) < .01 && s[LEVEL + 6] === 3, "Low and the kick change places, as bent and as loud as they were"); must(t.cells().join() === cells, "and no tile has moved");
+  t.ex.th_swap(6, 0); must(worn(t) === w0 && t.st()[LEVEL] === 3, "and back"); t.ex.th_wear(5, tom); const mine = worn(t);
+  const back = open(new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), t.ex.th_save_n()).slice()); must(worn(back) === mine && back.st()[LEVEL] === 3, "it is kept");
+  t.ex.th_came(); must(worn(t) === w0 && !t.st()[LEVEL], "New there: the cube's own sounds"); t.ex.th_came(); must(worn(t) === mine && t.st()[LEVEL] === 3, "New again: mine"); t.ex.th_next(1); t.run(1); t.ex.th_next(-1); t.run(1); must(worn(t) === mine, "another cube and back: still mine");
+  for (let i = 0; i < 40; i++) { t.ex.th_wear(i % 7, all[i]); t.ex.th_run(); } const end = worn(t).split(",").map(Number), fast = open(); end.forEach((c, p) => fast.ex.th_wear(p, c)); t.ex.th_louder(0, 0); t.ex.th_lean(0, .5, .5); t.ex.th_lift(0); t.run(3); fast.run(3); must(far(t.run(t.bar(8)), fast.run(fast.bar(8))) < 3, "flipped through fast, each ends up as it should");
+  const kick = (x, y) => only(6, (q) => q.ex.th_lean(6, x, y)), a = kick(.5, .5); must(bands(kick(0, .5), [[20, 45], [45, 60]])[0] > bands(a, [[20, 45], [45, 60]])[0] + 3, "the kick goes lower"); must(rms(kick(.5, 0)) < rms(a) - 2 && rms(kick(.5, 1)) > rms(a) + .5, `shorter and longer (${rms(kick(.5, 0)).toFixed(1)}, ${rms(a).toFixed(1)}, ${rms(kick(.5, 1)).toFixed(1)} dB)`); must(Math.abs(rms(only(6, (q) => q.ex.th_louder(6, -12))) - rms(a) + 12) < 1.5, "and softer by what it says");
+}
 function gone() {                                                           // one from before there were paths
   const t = open(); t.ex.th_tap(7); t.ex.th_flick(2, 5); const all = new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), t.ex.th_save_n()).slice(), one = 6 * 97, two_ = 6 * 96;
-  const cut = (n) => { const k = all.slice(0, n); new DataView(k.buffer).setUint32(4, n, true); return k; }, before = all.length - 4 * Math.ceil((one + two_) / 4);
+  const cut = (n) => { const k = all.slice(0, n); new DataView(k.buffer).setUint32(4, n, true); return k; }, before = all.length - 4 * Math.ceil((one + two_ + 96) / 4);
   must(open(cut(before)).cells().join() === t.cells().join(), "a cube kept before there were paths is still there");
   must(open(cut(before + 4 * Math.ceil(one / 4))).cells().join() === t.cells().join(), "and one from before the second cube");
+  const old = open(cut(before + 4 * Math.ceil((one + two_) / 4))); must(old.cells().join() === t.cells().join() && worn(old) === worn(open()), "and one from before sounds could be moved, with the sounds it had");
 }
 function keeps(t, at) {
   const same = (a, b) => a.join() === b.join();
@@ -165,10 +181,10 @@ function sounds() {
     for (let f = -1; f < 6; f++) {
       const say = (x, y) => { const s = to(); for (let g = 0; g < 7; g++) s.ex.th_mute(g, g !== (f < 0 ? 6 : f)); if (f >= 0) { const c = s.cells(); for (let i = 0; i < 16; i++) if ((c[f * 16 + i] > 0) !== (i % 4 === 2)) s.ex.th_tap(f * 16 + i); s.ex.th_lean(f, x, y); } s.run(1); return s.run(s.bar(4)); };
       const show = (o) => `${rms(o).toFixed(0)} [${bands(o).map((v) => v.toFixed(0)).join(" ")}]`, o = say(.5, .5);
-      console.log(`  ${(FACES[f] ?? "kick").padEnd(6)}${names(t, t.ex.th_sound(k, f < 0 ? 6 : f)).padEnd(14)} ${show(o)}` + (f < 0 ? "" : `   dark ${show(say(0, .5))}  bright ${show(say(1, .5))}  short ${rms(say(.5, 0)).toFixed(0)} long ${rms(say(.5, 1)).toFixed(0)}`));
+      console.log(`  ${(FACES[f] ?? "kick").padEnd(6)}${names(t, t.ex.th_sound(t.st()[454 + (f < 0 ? 6 : f)])).padEnd(14)} ${show(o)}` + (f < 0 ? "" : `   dark ${show(say(0, .5))}  bright ${show(say(1, .5))}  short ${rms(say(.5, 0)).toFixed(0)} long ${rms(say(.5, 1)).toFixed(0)}`));
     }
   }
 }
 function wav(to, x) { const b = Buffer.alloc(44 + 2 * x.length); b.write("RIFF", 0); b.writeUInt32LE(36 + 2 * x.length, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(44100, 24); b.writeUInt32LE(88200, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(2 * x.length, 40); x.forEach((v, i) => b.writeInt16LE(Math.round(v * 32767), 44 + 2 * i)); writeFileSync(to, b); }
-rules(); symbols(); paths(); quiet(); sounds();
+rules(); symbols(); paths(); quiet(); wears(); sounds();
 console.log(bad ? `\n${bad} failed` : "\nall good"); process.exitCode = bad ? 1 : 0;
