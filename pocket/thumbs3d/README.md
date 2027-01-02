@@ -31,6 +31,7 @@ lf1m, 2027-01-01: "screensaver mode that goes full screen, hides the controls an
 - Only the view turns. A row moves for a hand, or for Drift set going before.
 - A tap lights the tile that is under it, on any side; none has to come forward first. It waits while a thumb is on it.
 - Drag beside the cube: it is pushed that way. Tap beside it: the way out shows for 3 s. Escape leaves too.
+- Left alone it is drawn 30 times a second instead of 60, for the battery. A finger, a push that still goes round or a row on its way: 60 again, from the next picture on (`rests` in `page.js`).
 - Safari on an iPhone has full screen for video only, so its bars stay. Opened from the Home Screen (Share, Add to Home Screen) there are none. Elsewhere it is real full screen.
 
 ## Files

@@ -81,7 +81,12 @@ const saving = ({ S }) => ({ gone: () => S("['ways', 'sounds', 'acts', 'says'].e
 async function saver(o) {
   const { p, S, get, shot, wait } = o, { gone, shows, stands } = saving(o), c0 = await get("CELL", 96), t0 = await get("TURN", 12);
   await p.tap("#saver"); await wait(1500); const box = await S("[T.$('c').clientWidth - innerWidth, T.$('c').clientHeight - innerHeight]"); must(await gone() && !box[0] && !box[1] && await shows(), "the screensaver: the cube has the whole screen, and the way out shows at first"); const a = await stands(); await wait(2500); const d = await stands(); must(Math.hypot(a.x - d.x, a.y - d.y) > 8 && same(await get("CELL", 96), c0) && same(await get("TURN", 12), t0), "it turns, and no row of it does"); await shot("18-saver"); await wait(1200); must(!(await shows()), "the way out is gone again");
-  await poked(o); await leaves(o);
+  await paced(o); await poked(o); await leaves(o);
+}
+async function paced(o) {                                                   // pictures a second, and how many there could have been (nothing is really drawn: this computer is too slow for it)
+  const { S, wait, at } = o, rate = () => S("new Promise((done) => { const c = T.it.cube, f = c.frame; let n = 0, ticks = 0, from = 0; c.frame = () => { n++; }; const tick = (t) => { from ||= t; ticks++; if (t - from < 1000) return requestAnimationFrame(tick); c.frame = f; done([n, ticks]); }; requestAnimationFrame(tick); })");
+  const rest = await rate(); await o.down(1, await at(1.5, 1.5, "T.it.cube.facing()")); const held = await rate(); await o.up(1); await wait(500);
+  must(rest[0] >= 20 && rest[0] <= 34 && held[0] >= held[1] - 3 && held[0] > rest[0] * 1.4, `left alone it is drawn at half speed, under a finger at full (${rest[0]} of ${rest[1]}, ${held[0]} of ${held[1]})`);
 }
 async function poked(o) {
   const { S, get, wait, at } = o, { stands } = saving(o);
