@@ -70,6 +70,30 @@ async function plans(o) {                                                   // h
   const went = t.slice(1).map((q, i) => moved(t[i], q).flatMap((v, k) => (v ? [k] : []))).filter((q) => q.length); must(went.length > 2 && went.every((q) => q.length === 1) && went.every((q, i) => !i || q[0] !== went[i - 1][0]), `Drift, in turn, by the beat: one row, then the other (${went.join(" ")})`);
   await p.tap("#drift"); await wait(300); const u = await get("TURN", 12); await wait(1200); must(same(await get("TURN", 12), u), "off: it holds still");
 }
+async function trails(o) {                                                  // what a hit and a turned row leave on the picture
+  const { p, S, at, shot, wait } = o, nth = (id, i) => p.locator(`#${id} button`).nth(i).tap(); await nth("ways", 0);
+  const seen = []; for (let i = 0; i < 25; i++) { seen.push(await S("Array.from(T.it.trail).flatMap((v, c) => v > .3 ? [[T.it.st[T.S.CELL + c], T.line[c >> 4].findIndex((l) => l[0] === T.it.tail[c] >> 1) < 4]] : [])")); await wait(60); }
+  must(seen.flat().length > 5 && seen.flat().every(([lit, across]) => lit && across), `a hit leaves a trail, along the way it was read (${seen.flat().length} seen)`); await S("T.it.spun.fill(0)");
+  const r = await ringOf(o, 2), a = await at(1, 2), d = await at(2.25, 2); await o.down(1, a); await o.slide(1, a, d, 10, 25); const lit = await S("Array.from(T.it.spun)"), way = await S(`T.it.went[${r}] * T.line[T.it.face][2][2]`); await o.up(1); must(lit[r] > 0 && lit.every((v, i) => !v || i === r) && way === 1, "a row that turned is lit, it alone, and the way it went"); await wait(900); must(!(await S("Math.max(...T.it.spun)")), "and then no more"); await shot("17-after");
+}
+/* the screensaver: it turns by itself, and is played on all the same */
+const saving = ({ S }) => ({ gone: () => S("['ways', 'sounds', 'acts', 'says'].every((id) => !T.$(id).offsetParent)"), shows: () => S("getComputedStyle(T.$('saver')).pointerEvents !== 'none'"), stands: () => S("T.it.cube.shown([2, 2, 2])") });
+async function saver(o) {
+  const { p, S, get, shot, wait } = o, { gone, shows, stands } = saving(o), c0 = await get("CELL", 96), t0 = await get("TURN", 12);
+  await p.tap("#saver"); await wait(1500); const box = await S("[T.$('c').clientWidth - innerWidth, T.$('c').clientHeight - innerHeight]"); must(await gone() && !box[0] && !box[1] && await shows(), "the screensaver: the cube has the whole screen, and the way out shows at first"); const a = await stands(); await wait(2500); const d = await stands(); must(Math.hypot(a.x - d.x, a.y - d.y) > 8 && same(await get("CELL", 96), c0) && same(await get("TURN", 12), t0), "it turns, and no row of it does"); await shot("18-saver"); await wait(1200); must(!(await shows()), "the way out is gone again");
+  await poked(o); await leaves(o);
+}
+async function poked(o) {
+  const { S, get, wait, at } = o, { stands } = saving(o);
+  const all = () => S("[0, 1, 2, 3, 4, 5].flatMap((f) => { const c = T.it.cube.shown(T.it.cube.point(f, 2.5, 1.5)), s = T.it.cube.pick(c.x, c.y); return s && s.face === f && s.cell === f * 16 + 6 && c.x > 5 && c.x < innerWidth - 5 ? [{ f, x: c.x, y: c.y }] : []; })"), n = (await all()).length; let lit = 0, tried = 0;
+  for (let i = 0; i < n; i++) { const was = await get("CELL", 96), q = (await all())[i]; if (!q) continue; await o.tap(1, [q.x, q.y]); const now = await get("CELL", 96); tried++; if (now.filter((v, c) => v !== was[c]).length === 1 && !!now[q.f * 16 + 6] !== !!was[q.f * 16 + 6]) lit++; } must(tried > 1 && lit === tried, `what is hit is hit, on any side (${lit} of ${tried})`);
+  const f = (await all())[0].f, t1 = await get("TURN", 12), long = await S(`T.line[${f}].map((l) => l[0])`), h = (await all())[0]; await o.down(1, [h.x, h.y]); await wait(150); const to = await at(3.9, 1.5 - .5, f); await o.slide(1, [h.x, h.y], to, 10, 25); await wait(150); const s0 = await stands(); await wait(400); const s1 = await stands(); await o.up(1); await wait(300); const went = moved(t1, await get("TURN", 12)); must(went.some(Boolean) && went.every((v, i) => !v || long.includes(i)) && Math.hypot(s0.x - s1.x, s0.y - s1.y) < 3, "a row turns under a finger, and the cube waits for it");
+}
+async function leaves(o) {
+  const { p, S, get, wait, shot } = o, { gone, shows, stands } = saving(o);
+  const e = [30, 60], b0 = await stands(), t2 = await get("TURN", 12); await o.down(1, e); await o.slide(1, e, [e[0] + 200, e[1]], 10, 15); await o.up(1); await wait(300); const b1 = await stands(); must(Math.hypot(b0.x - b1.x, b0.y - b1.y) > 20 && same(await get("TURN", 12), t2) && !(await shows()), "a push beside the cube turns it that way");
+  await o.tap(1, e); must(await shows() && await gone(), "a tap beside it shows the way out, and doesn't take it"); await wait(600); const end = await get("CELL", 96); await p.tap("#saver"); await wait(1600); must(!(await gone()) && await S("T.it.cube.pick(...(() => { const q = T.it.cube.shown(T.it.cube.point(T.it.face, .5, .5)); return [q.x, q.y]; })()).cell === T.it.face * 16") && same(await get("CELL", 96), end), "out again: a side faces the hand, and all is as it was left"); await shot("19-back");
+}
 async function bends(o) {
   const { p, S, get, shot, wait, at } = o, c0 = await get("CELL", 96), half = () => S("Array.from(T.it.st.slice(T.S.BEND + T.it.face * 16, T.S.BEND + T.it.face * 16 + 16))"); await p.locator("#cubes button").nth(1).tap(); await wait(300);
   const a = await at(0, 1.3), d = await at(3, .7); await o.down(1, a); await o.slide(1, a, d, 14, 30); await wait(100); await shot("11-bends"); await o.up(1); await wait(300); const v = await half(); must(v[4] < -.3 && v[7] > .4 && v.every((x, i) => (i >> 2) === 1 || !x), `Bends: a stroke along a row draws that row (${v.slice(4, 8).map((x) => x.toFixed(1))})`);
@@ -95,7 +119,7 @@ async function session() {                                                  // s
   await p.reload(); await p.waitForTimeout(1500); await S("import(`./state.js${new URL(document.querySelector('script[src]').src).search}`).then((m) => { window.T = m; })"); must(same((await o.get("CELL", 96)), had.slice(52, 148)) && await o.one("WAY") === 6, "opened again, it is as it was left"); await p.context().close();
 }
 const o = await open(390, 750, 2, .06); await o.start(); await o.shot("1-playing"); await fits(o, "390 by 750");
-for (const part of [rows, side, two, plans, bends, kits]) await part(o);
+for (const part of [rows, side, two, plans, trails, saver, bends, kits]) await part(o);
 for (let i = 0; i < 2; i++) { await o.p.tap("#next"); await o.wait(2300); await o.shot(`15-cube-${i}`); } await o.p.context().close();
 await session();
 for (const [w, h] of [[320, 568], [375, 620], [844, 390], [667, 375], [1280, 800]]) { const q = await open(w, h); await q.start(); await q.shot(`16-${w}`); await fits(q, `${w} by ${h}`); await q.p.context().close(); }
