@@ -15,6 +15,9 @@ export const it = {
   /** how sharp the cube is drawn: less on a phone that can't keep up */ sharp: 1,
   playing: false, left: false, face: 0, onKick: false, under: 0, pt: 1, hinted: 0, quiet: 0,
   offs: [new Float32Array(12), new Float32Array(12)], flare: new Float32Array(96), wake: new Float32Array(96),
+  /** the light a hit leaves behind it: how much is left, and where it lies (ring * 2, + 1 when it was read backwards) */ trail: new Float32Array(96), tail: new Int8Array(96),
+  /** a row that just turned: how much of its light is left, and which way it went */ spun: new Float32Array(12), went: new Float32Array(12),
+  /** the screensaver: no controls, and the cube turns in front of the hand */ saver: false,
 };
 export const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 export const buttons = (/** @type {string} */ id) => /** @type {HTMLElement[]} */ ([...$(id).children]);

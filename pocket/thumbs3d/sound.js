@@ -32,7 +32,7 @@ function onTold(/** @type {{ st?: Float32Array, kept?: Uint8Array<ArrayBuffer> }
   if (d.kept) { kept = d.kept; try { localStorage.setItem(KEY, b64(d.kept)); } catch { /* a page that may not keep anything */ } }
 }
 
-const awake = async () => { try { await navigator.wakeLock?.request("screen"); } catch { /* the phone would rather sleep */ } };
+export const awake = async () => { try { await navigator.wakeLock?.request("screen"); } catch { /* the phone would rather sleep */ } };
 function quit() { const a = ac; ac = undefined; if (it.node) it.node.port.onmessage = it.node.onprocessorerror = null; it.node = undefined; if (a) { a.onstatechange = null; a.close().catch(() => {}); } }
 async function start() { if (starting) return; starting = true; try { await begins(); } finally { starting = false; } }
 async function goesOn() {                                                   // it stood still: on it goes. Or, when the phone won't have that, another one from what was kept

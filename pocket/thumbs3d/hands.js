@@ -9,12 +9,12 @@ import { $, KICK, S, buzz, call, cellAt, it, kindOf, later, line, livesAt, isOff
 /** @typedef {{ id: number, x: number, y: number, at: number, up: number, col: number, row: number, went: boolean }} Grip */
 const STAY = 340, FAST = .42, SLOP = 12, NEAR = 24;                         // ms, points a ms, points (a point is it.pt)
 const fingers = /** @type {Finger[]} */ ([]);
-let /** @type {(Touch & { side: number }) | null} */ rolls = null, /** @type {Grip | null} */ grip = null, /** @type {import("./scene.js").Cube} */ cube, /** @type {HTMLElement} */ cv, /** @type {(face: number) => void} */ goes = () => {};
+let /** @type {(Touch & { side: number }) | null} */ rolls = null, /** @type {Grip | null} */ grip = null, /** @type {import("./scene.js").Cube} */ cube, /** @type {HTMLElement} */ cv, /** @type {(face: number) => void} */ goes = () => {}, beside = () => {};
 /** how long a lift waits to be believed: iOS can lift a resting finger and put it down again 17 ms later @param {{ at: number, up: number }} f */
 const again = (f) => f.up - f.at < 200 ? 40 : 80;
 const where = (/** @type {PointerEvent} */ e) => { const r = cv.getBoundingClientRect(); return [e.clientX - r.left, e.clientY - r.top]; };
 const hold = (/** @type {PointerEvent} */ e) => { try { cv.setPointerCapture(e.pointerId); } catch { /* it is gone already */ } };
-export const gripped = () => grip, touched = () => fingers.length > 0 || !!rolls || !!grip, leaner = () => fingers.find((f) => f.mode === "lean");
+export const gripped = () => grip, onCube = () => fingers.length > 0, touched = () => fingers.length > 0 || !!rolls || !!grip, leaner = () => fingers.find((f) => f.mode === "lean");
 const along = (/** @type {Finger} */ f) => ((f.x - f.x0) * f.axis.x + (f.y - f.y0) * f.axis.y) / (f.axis.x ** 2 + f.axis.y ** 2);
 /** where the rows a hand has hold of want to be: ring, tiles  @returns {Map<number, number>} */
 export const heldRows = () => new Map(fingers.filter((f) => f.mode === "turn").map((f) => { const [r, , way] = line[f.spot.face][f.line]; return [r, (along(f) - f.sent) * way]; }));
@@ -42,7 +42,7 @@ const far = (/** @type {Touch} */ o) => Math.hypot(o.x - o.x0, o.y - o.y0);
 function speed(o, a, t) { const p = o.trail[0], q = o.trail[o.trail.length - 1], dt = q[0] - p[0], n = Math.hypot(a.x, a.y) || 1; return dt < 4 || t - q[0] > 60 ? 0 : ((q[1] - p[1]) * a.x + (q[2] - p[2]) * a.y) / n / dt; }
 function towards(/** @type {Finger} */ f) {                                 // which of the side's two ways the thumb is going, on the screen
   const { face, u, v } = f.spot, two = cube.axes(face, u, v), part = two.map((a) => Math.abs((f.x - f.x0) * a.x + (f.y - f.y0) * a.y) / Math.hypot(a.x, a.y)), i = part[0] >= part[1] ? 0 : 1;
-  f.axis = two[i]; f.line = i ? 4 + (f.spot.cell & 3) : f.spot.cell >> 2 & 3;
+  const short = Math.max(1, 24 * it.pt / Math.hypot(two[i].x, two[i].y)); f.axis = { x: two[i].x * short, y: two[i].y * short }; f.line = i ? 4 + (f.spot.cell & 3) : f.spot.cell >> 2 & 3;
 }
 function grab(/** @type {Finger} */ f) {
   towards(f); f.mode = "turn";
@@ -68,6 +68,7 @@ function up(/** @type {PointerEvent} */ e) {
 }
 function rolled(/** @type {Touch & { side: number }} */ o, /** @type {PointerEvent} */ e) {   // let go: it rests on the nearest side; flicked, on the next
   const vx = speed(o, { x: 1, y: 0 }, e.timeStamp), vy = speed(o, { x: 0, y: 1 }, e.timeStamp);
+  if (it.saver) { cube.pushed(vx, vy); if (far(o) < SLOP * it.pt && performance.now() - o.at < STAY) beside(); return; }
   if (it.face === o.side && Math.hypot(vx, vy) > FAST * it.pt * .6) goes(Math.abs(vx) > Math.abs(vy) ? cube.thrown(Math.sign(vx), 0) : cube.thrown(0, Math.sign(vy)));
   cube.rested(); it.hinted = Math.max(it.hinted, 3);
 }
@@ -82,7 +83,7 @@ function settle(/** @type {Finger} */ f) {                                  // i
   if (f.mode === "wait" && f.up - f.at < STAY) tapped(f.spot);
 }
 function tapped(/** @type {import("./scene.js").Spot} */ { face, cell }) {  // a tile of the side that is played on: lit, or not. Of another: that one comes round
-  if (face !== it.face) { goes(face); return; }
+  if (face !== it.face && !it.saver) { goes(face); return; }   // (but in the screensaver what you hit, you hit)
   call("th_tap", cell); if (!now()[S.CELL + cell]) it.flare[cell] = .6; buzz(8); later();
   const k = livesAt(cell); if (isOff(k)) say(`${name(k)} is off. Tap it below`);   // a silent control says why
 }
@@ -152,9 +153,9 @@ export const allDead = () => { for (const f of fingers.slice()) { f.up = perform
 /** the four rows of the side give a little: they are loose, and wait for a push */
 export const loose = () => { if (!still.matches) for (let i = 0; i < 4; i++) { const [r, , way] = line[it.face][i]; it.offs[it.under === 1 ? 1 : 0][r] += (i & 1 ? .4 : -.4) * way; } };
 
-/** @param {HTMLElement} canvas  @param {import("./scene.js").Cube} cube_  @param {(face: number) => void} go  @param {(n: number) => void} put */
-export function hands(canvas, cube_, go, put) {
-  cv = canvas; cube = cube_; goes = go; under = put;
+/** @param {HTMLElement} canvas  @param {import("./scene.js").Cube} cube_  @param {(face: number) => void} go  @param {(n: number) => void} put  @param {() => void} missed  a tap beside the cube, in the screensaver */
+export function hands(canvas, cube_, go, put, missed) {
+  cv = canvas; cube = cube_; goes = go; under = put; beside = missed;
   cv.addEventListener("pointerdown", down); cv.addEventListener("pointermove", move); cv.addEventListener("contextmenu", (e) => e.preventDefault());
   addEventListener("pointerup", up); addEventListener("pointercancel", up); addEventListener("blur", letGo);
   $("wreck").addEventListener("pointerdown", seize); addEventListener("pointerdown", regain, true);

@@ -6,6 +6,11 @@
 <meta name="claude:search" content="THUMBS 3D, a cube of lit tiles you hold and play: flick its rows, roll it over, choose how it is read and how its rows drift">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#07070c">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="THUMBS 3D">
+<link rel="apple-touch-icon" href="icon.png">
 <!-- SPDX-License-Identifier: MPL-2.0 -->
 <style>
 @font-face { font-family: Grotesk; font-weight: 700; src: url(fonts/Grotesk.woff) format("woff"); font-display: swap; }
@@ -26,6 +31,9 @@ main { position: relative; flex: 1; min-height: 0; }
 canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
 #tags { position: absolute; inset: 0; pointer-events: none; font: 0.6875rem var(--mono); color: var(--soft); } #tags span { position: absolute; left: 0; top: 0; white-space: nowrap; opacity: .0; } #tags .main { opacity: 1; color: var(--pale); }
 #reticle { position: absolute; inset: 0; pointer-events: none; } #reticle::before { content: ""; position: absolute; top: 0; bottom: 0; left: var(--x); width: 1px; background: var(--hot); } #reticle::after { content: ""; position: absolute; left: 0; right: 0; top: var(--y); height: 1px; background: var(--hot); }
+#saver { position: absolute; right: 0.25rem; bottom: 0; width: 3rem; height: 3rem; display: grid; place-items: center; color: var(--soft); } #saver svg { width: 1.375rem; } .left #saver { right: auto; left: 0.25rem; }
+.saver > :is(header, .row, #sounds, #acts, #says) { display: none; } .saver main { position: fixed; inset: 0; } .saver #saver { right: calc(0.75rem + env(safe-area-inset-right)); bottom: calc(1rem + env(safe-area-inset-bottom)); opacity: 0; pointer-events: none; transition: opacity .4s; } .saver.left #saver { right: auto; left: calc(0.75rem + env(safe-area-inset-left)); } .saver #saver.shown { opacity: 1; pointer-events: auto; }
+#saver path + path { display: none; } .saver #saver path { display: none; } .saver #saver path + path { display: block; }
 #says { margin: 0; height: 1.375rem; text-align: center; color: var(--soft); white-space: nowrap; overflow: hidden; } #says.big { color: var(--pale); font-size: 1.0625rem; }
 .row { display: flex; justify-content: space-between; padding: 0 0.5rem; gap: 0.5rem; }
 .set { display: flex; } .set button { min-width: 2.75rem; height: 2.75rem; padding: 0 0.375rem; color: var(--soft); display: grid; place-items: center; position: relative; } .set button::after { content: ""; position: absolute; left: 0.375rem; right: 0.375rem; bottom: 0.25rem; height: 0.125rem; background: var(--rim); } .set .on { color: var(--pale); } .set .on::after { background: var(--hot); }
@@ -69,6 +77,7 @@ body.wide { display: grid; grid-template-columns: 1fr 23rem; grid-template-rows:
 <main>
   <canvas id="c" role="img" aria-label="A cube of lit tiles. Drag a row to turn it, flick it to throw it round the corner, tap a tile to light it, drag beside the cube to roll it."></canvas>
   <div id="tags"></div><div id="reticle" hidden></div>
+  <button id="saver" aria-label="Screensaver: only the cube, turning"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><path d="M9 4v5H4M20 9h-5V4M15 20v-5h5M4 15h5v5"/></svg></button>
   <div id="sheet" hidden><div id="shelves" class="set" role="group" aria-label="Sounds to pick from"><button>Kits</button><button>Kicks</button><button>Hats</button><button>Drums</button><button>Notes</button><button>Samples</button></div><div id="leaves"></div></div>
 </main>
 <p id="says" role="status"></p>
