@@ -106,7 +106,7 @@ function paths() {
     must(new Set(a.slice(0, 96)).size === 96 && a.slice(96).join() === a.slice(0, 4).join(), `${name}: all 96 tiles once, and round again`); must(p === 1 || !jumps, `and ${jumps} jumps`);
     for (const c of [a[9], a[50]]) u.ex.th_tap(c); u.run(u.bar(1)); const b = line(u, 40), seen = new Set(b.map(([c]) => c)); must(seen.size === 8 && seen.has(a[9]) && seen.has(a[50]) && b.every(([c, s]) => a.indexOf(c) % 4 === s % 4), "two lit: only their two beats, each tile still on its own 16th");
   }
-  mine(); gone();
+  mine(); gone(); bends();
 }
 function mine() {
   const t = open(), same = (a, b) => a.join() === b.join(); t.ex.th_mute(6, 1); t.ex.th_path(3); t.run(6); must(rms(t.run(2)) < -100, "Mine, before a tap: silent"); wipe(t); wipe(t); t.ex.th_new(); t.ex.th_path(3);
@@ -119,9 +119,23 @@ function mine() {
   t.ex.th_new(); must(order().join() === "0,0,0,0", "New: no path"); t.ex.th_new(); must(order().join() === "1,2,3,4", "New again: that one");
   const k = new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), t.ex.th_save_n()).slice(), w = open(k); must(w.st()[PATH] === 3 && w.st()[ORDER + 14] === 3, "the path is kept"); t.ex.th_path(0); t.run(.1); must(t.st()[HEAD] === -1 && same(t.cells(), before), "All: as ever, and the tiles have not moved");
 }
+const BEND = 345, BEND_TURN = 441;
+function bends() {                                                          // the second cube: what a place does to the hit on it
+  const t = open(), at = () => Array.from(t.st().subarray(BEND, BEND + 96)).map((v) => Math.round(v * 100)).join(), mid = (x) => bands(x)[3] - bands(x)[1], flat = at();
+  t.ex.th_mute(6, 1); wipe(t); for (const s of [0, 4, 8, 12]) t.ex.th_tap(2 * 16 + s); t.run(4);
+  const plain = mid(t.run(8)), cells = t.cells().join(); for (const s of [0, 4, 8, 12]) t.ex.th_draw(2 * 16 + s, 1); t.run(3); const up = mid(t.run(8)); for (const s of [0, 4, 8, 12]) t.ex.th_draw(2 * 16 + s, -1); t.run(3); const down = mid(t.run(8));
+  must(up > plain + 2 && down < plain - 2, `drawn up it is brighter, down darker (${[down, plain, up].map((v) => v.toFixed(1))} dB high over low)`); must(t.cells().join() === cells, "and no tile has moved");
+  for (const s of [4, 8, 12]) t.ex.th_draw(2 * 16 + s, 0); t.ex.th_draw(2 * 16, 1); const a = at(), v = t.ex.th_line(2, 0); t.ex.th_bends(v >> 6, 4, 0); must(at() !== a && t.cells().join() === cells && t.st()[BEND_TURN + (v >> 6)] === 4, "it turns by itself: the tiles stay"); t.ex.th_bends(v >> 6, -4, 0); must(at() === a, "and back");
+  t.ex.th_bends(v >> 6, 4, 1); const b = at(); t.run(t.bar(3)); must(at() === b, "flicked: it stays, without Drift"); t.ex.th_drift(1); t.ex.th_bends(v >> 6, -4, 1); t.run(t.bar(2.2)); must(at() !== a, "and with Drift it goes on, a place a bar"); t.ex.th_drift(0); const c = at(); t.run(t.bar(3)); must(at() === c && t.cells().join() === cells, "until Drift is off");
+  t.ex.th_flat(); must(at() === flat, "New there: every hit as it came, and the tiles stay"); must(t.cells().join() === cells, "as they were"); t.ex.th_flat(); must(at() === c, "New again: as drawn");
+  t.ex.th_new(); must(at() === flat, "New on the first cube clears both"); t.ex.th_new(); must(at() === c && t.cells().join() === cells, "and brings both back");
+  const w = open(new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), t.ex.th_save_n()).slice()); must(Array.from(w.st().subarray(BEND, BEND + 96)).map((q) => Math.round(q * 100)).join() === c, "and it is kept");
+}
 function gone() {                                                           // one from before there were paths
-  const t = open(); t.ex.th_tap(7); t.ex.th_flick(2, 5); const n = t.ex.th_save_n(), k = new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), n).slice(0, n - 6 * 97 - (n - 6 * 97) % 4); new DataView(k.buffer).setUint32(4, k.length, true);
-  must(open(k).cells().join() === t.cells().join(), "a cube kept before there were paths is still there");
+  const t = open(); t.ex.th_tap(7); t.ex.th_flick(2, 5); const all = new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), t.ex.th_save_n()).slice(), one = 6 * 97, two_ = 6 * 96;
+  const cut = (n) => { const k = all.slice(0, n); new DataView(k.buffer).setUint32(4, n, true); return k; }, before = all.length - 4 * Math.ceil((one + two_) / 4);
+  must(open(cut(before)).cells().join() === t.cells().join(), "a cube kept before there were paths is still there");
+  must(open(cut(before + 4 * Math.ceil(one / 4))).cells().join() === t.cells().join(), "and one from before the second cube");
 }
 function keeps(t, at) {
   const same = (a, b) => a.join() === b.join();
