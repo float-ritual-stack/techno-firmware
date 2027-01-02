@@ -23,10 +23,12 @@ typedef struct {
     cube c[KITS];
     th_dial dial[KITS][CF_N];
     pt_route route[KITS];                /* (what is new goes at the end: a shorter one from before is read, and has none of it) */
+    int8_t bend[KITS][CB_CELLS];         /* the second cube: what a hit on this place does to its sound, -100 dark and short .. 100 bright and long. It turns by itself, apart from the tiles */
 } th_save;
+#define PATHS_N ((__builtin_offsetof(th_save, bend) + 3u) & ~3u)   /* one from before the second cube: a whole number of words */
 typedef struct {                         /* what the page draws from, floats all of it */
     float step, kit, bpm, mute, drift, doing, turned, kick, loud, next;
-    float lit[CF_N], turn[CB_RINGS], spin[CB_RINGS], dial[CF_N][2], cell[CB_CELLS], lives[CB_CELLS], spare, by_side, path, head, steps, order[CB_CELLS];
+    float lit[CF_N], turn[CB_RINGS], spin[CB_RINGS], dial[CF_N][2], cell[CB_CELLS], lives[CB_CELLS], spare, by_side, path, head, steps, order[CB_CELLS], bend[CB_CELLS], bend_turn[CB_RINGS];
 } th_state_t;
 
 static struct {
@@ -39,10 +41,14 @@ static struct {
     int8_t net[CB_RINGS];                /* how far each ring is from where it was before the wreck */
     pt_route bent_route, old_route;      /* and the two cubes' own paths, which go with them */
     int head, steps, beat_at, mine_at, gap;   /* on a path: the tile it is at, or -1; how many it has been at; which beat of the line, which of MINE; 16ths to MINE's next */
+    int8_t old_bend[CB_CELLS], bend_spin[CB_RINGS];
+    int old_flat;                        /* NEW on the second cube made it flat: again brings it back, until something is drawn */
+    int32_t bend_turn[CB_RINGS];
+    float bent_by[CF_N];                 /* what the last hit of a sound was bent by */
     int spare;                           /* there is a wreck to UNDO, until a hand moves something or says KEEP */
     cube old; th_dial old_dial[CF_N]; uint32_t old_mute; int old_had;   /* what NEW took away: NEW again brings it back, until a hand moves something */
     int hush;                            /* 16ths until what still rang is gone for good */
-    struct { int ticks; float note, hard; } second[CF_N];   /* two of one sound on a step: the other one half a step later */
+    struct { int ticks; float note, hard, by; } second[CF_N];   /* two of one sound on a step: the other one half a step later */
     int peek;                            /* bit a sound: a thumb stays on it, and it is heard, also when it is off */
     int beat, beat_side;                 /* the thumb rests on this row: its four 16ths over and over. -1: the bar as it is */
     int next, left, hand, last, way;   /* next: the kit to come on the beat, or -1. left: what SOLVE has to go, 16ths */
@@ -90,7 +96,7 @@ static void dress(int f)
     const int cut = k_cut_at(k->cut);
     const k_cut *c = &K_CUT[cut];
     const th_dial d = t.s.dial[t.s.kit][f];
-    const float x = 2.0f * d.x - 1.0f, y = 2.0f * d.y - 1.0f;
+    const float x = p_clamp(2.0f * d.x - 1.0f + t.bent_by[f], -1.0f, 1.0f), y = p_clamp(2.0f * d.y - 1.0f + 0.7f * t.bent_by[f], -1.0f, 1.0f);
     k_lane *l = lane_of(f);
     lean(l, c, PROP[c->voice].tone, p_exp2(x > 0.0f ? 1.5f * x : 1.1f * x));
     lean(l, c, PROP[c->voice].length, k->length * p_exp2(1.9f * y));
@@ -119,7 +125,8 @@ static void wear(int n)                  /* another cube */
     k_band_put(&t.a, KL_FLOOR, k_cut_at(k->kick), k_phrase_at(k->beat));
     for (f = 0; f < CF_N; f++) { k_lane *l = lane_of(f); k_band_put(f == CF_TICK ? &t.b : &t.a, (int)(l - (f == CF_TICK ? t.b.lane : t.a.lane)), k_cut_at(k->face[f].cut), 0); dress(f); }
     t.a.lane[KL_FLOOR].level = t.s.mute >> CF_N & 1u ? 0.0f : k_gain(k->kick_db);
-    for (f = 0; f < CB_RINGS; f++) t.spin[f] = 0;
+    for (f = 0; f < CB_RINGS; f++) t.spin[f] = t.bend_spin[f] = 0;
+    t.old_flat = 0;
     t.doing = TH_PLAY;
     t.spare = t.old_had = 0;
     t.last = -1;
@@ -129,7 +136,16 @@ static void wear(int n)                  /* another cube */
 /* ---- turning */
 static void turn(int ring, int n) { cb_do(now(), ring, n); t.turn[ring] += n; t.net[ring] = (int8_t)cb_wrap(t.net[ring] + n); }
 static void back(void) { cb_turn u = cb_back(now()); t.turn[u.ring] += u.n; }
-static void still(void) { int r; for (r = 0; r < CB_RINGS; r++) t.spin[r] = 0; }
+static void still(void) { int r; for (r = 0; r < CB_RINGS; r++) t.spin[r] = t.bend_spin[r] = 0; }
+static int8_t *bends(void) { return t.s.bend[t.s.kit]; }
+static void turn_bends(int ring, int n)
+{
+    int8_t was[16];
+    int p;
+    for (p = 0; p < 16; p++) was[p] = bends()[cb_ring[ring][p]];
+    for (p = 0; p < 16; p++) bends()[cb_ring[ring][(p + n) & 15]] = was[p];
+    t.bend_turn[ring] += n;
+}
 
 static void finish(void)                 /* what is half solved is solved */
 {
@@ -181,6 +197,7 @@ static void solve_16th(void)             /* so many turns back a 16th that the l
     t.doing = TH_PLAY;
 }
 static void hands(void) { if (!wrecked()) settled(); }   /* the other thumb, while it is being wrecked: what it does is part of the wreck, and of its UNDO */
+static void drift_bends(void) { int r; for (r = 0; r < CB_RINGS; r++) if (t.bend_spin[r]) turn_bends(r, t.bend_spin[r]); }
 static void bar(void)                    /* what moves by the bar: what was flicked while DRIFT is on */
 {
     int r;
@@ -189,7 +206,7 @@ static void bar(void)                    /* what moves by the bar: what was flic
 static void clock_16th(uint32_t at)
 {
     switch (t.doing) {
-    case TH_PLAY: if (!(at & 15u)) bar(); break;
+    case TH_PLAY: if (!(at & 15u)) { drift_bends(); bar(); } break;
     case TH_SOLVE: solve_16th(); break;
     case TH_HELD: break;
     case TH_HOMING: if (!(at & 3u)) undo(); break;
@@ -232,16 +249,19 @@ static int walk(uint32_t at)             /* the one tile a path is at, or -1 */
     return t.beat_at < 0 ? -1 : (t.head = pt_cell(path(), t.beat_at * 4 + (int)(at & 3u)));
 }
 static const float HARD[4] = { 0.0f, 0.5f, 1.0f, 1.15f };
+static void hit(int f, float hard, float note, float by)
+{
+    if (by != t.bent_by[f]) { t.bent_by[f] = by; dress(f); }
+    lane_of(f)->poke = hard; lane_of(f)->poke_note = note;
+}
+static float bend_at(int cell) { return 0.01f * (float)bends()[cell]; }
 static void step(uint32_t at)            /* on a path */
 {
     const int cell = walk(at);
     const cb_tile *q = &now()->at[cell < 0 ? 0 : cell];
-    k_lane *l;
     if (cell < 0) return;
     t.steps = (t.steps + 1) & 1023;
-    if (!q->hit) return;
-    l = lane_of(plays(now(), cell));
-    l->poke = HARD[q->hit & 3]; l->poke_note = (float)q->note;
+    if (q->hit) hit(plays(now(), cell), HARD[q->hit & 3], (float)q->note, bend_at(cell));
 }
 static void strike(uint32_t at)          /* all six sides */
 {
@@ -256,15 +276,15 @@ static void strike(uint32_t at)          /* all six sides */
         if (!q->hit) continue;
         if (!p) { first[who] = q; continue; }
         if (q->hit > p->hit) { first[who] = q; q = p; }
-        t.second[who].ticks = (int)(P_SR * 7.5f / KIT[t.s.kit].bpm / (float)K_TICK); t.second[who].note = (float)q->note; t.second[who].hard = 0.7f * HARD[q->hit & 3];
+        t.second[who].ticks = (int)(P_SR * 7.5f / KIT[t.s.kit].bpm / (float)K_TICK); t.second[who].note = (float)q->note; t.second[who].hard = 0.7f * HARD[q->hit & 3]; t.second[who].by = bend_at((int)(q - c->at));
     }
-    for (f = 0; f < CF_N; f++) if (first[f]) { lane_of(f)->poke = HARD[first[f]->hit & 3]; lane_of(f)->poke_note = (float)first[f]->note; }
+    for (f = 0; f < CF_N; f++) if (first[f]) hit(f, HARD[first[f]->hit & 3], (float)first[f]->note, bend_at((int)(first[f] - c->at)));
 }
 static void seconds(void)
 {
     int f;
     for (f = 0; f < CF_N; f++)
-        if (t.second[f].ticks && !--t.second[f].ticks) { lane_of(f)->poke = t.second[f].hard; lane_of(f)->poke_note = t.second[f].note; }
+        if (t.second[f].ticks && !--t.second[f].ticks) hit(f, t.second[f].hard, t.second[f].note, t.second[f].by);
 }
 static void tick(float *lr)
 {
@@ -298,7 +318,7 @@ static int sane(const th_save *s)        /* a kept one is only taken whole */
 {
     int k;
     if (s->magic != SAVE_MAGIC || s->kit < 0 || s->kit >= KITS) return 0;
-    if (s->size != sizeof *s && s->size != __builtin_offsetof(th_save, route)) return 0;
+    if (s->size != sizeof *s && s->size != __builtin_offsetof(th_save, route) && s->size != PATHS_N) return 0;
     for (k = 0; k < KITS; k++) if (!sane_cube(&s->c[k], &s->route[k])) return 0;
     return 1;
 }
@@ -357,6 +377,22 @@ void OUT(th_mute)(int f, int on)
     t.s.mute = (t.s.mute & ~(1u << f)) | (on ? 1u << f : 0u);
     if (f < CF_N) dress(f); else t.a.lane[KL_FLOOR].level = on ? 0.0f : k_gain(KIT[t.s.kit].kick_db);
 }
+void OUT(th_draw)(int cell, float v) { if (cell < 0 || cell >= CB_CELLS) return; bends()[cell] = (int8_t)(100.0f * p_clamp(v, -1.0f, 1.0f)); t.old_flat = 0; }
+void OUT(th_bends)(int ring, int n, int flicked)   /* the second cube, turned. By a flick, with DRIFT: it goes on */
+{
+    if (ring < 0 || ring >= CB_RINGS) return;
+    turn_bends(ring, n);
+    t.bend_spin[ring] = (int8_t)(!flicked || !(t.s.drift & 1) ? 0 : n < 0 ? -1 : 1);
+}
+static void flat(void) { memset(bends(), 0, CB_CELLS); }
+void OUT(th_flat)(void)          /* NEW, on the second cube: every hit as made. Again: as drawn */
+{
+    int r;
+    for (r = 0; r < CB_RINGS; r++) t.bend_spin[r] = 0;
+    t.old_flat = !t.old_flat;
+    if (!t.old_flat) { memcpy(bends(), t.old_bend, CB_CELLS); return; }
+    memcpy(t.old_bend, bends(), CB_CELLS); flat();
+}
 void OUT(th_drift)(int on) { t.s.drift = (t.s.drift & ~1) | !!on; if (!on) still(); else if (t.last >= 0 && t.way) t.spin[t.last] = (int8_t)t.way; }
 void OUT(th_by_side)(int on) { t.s.drift = (t.s.drift & ~2) | (on ? 2 : 0); }   /* the cube is the same: who hears it is not */
 void OUT(th_path)(int p) { t.s.drift = (t.s.drift & 3) | (p & 3) << 2; from_the_top(); }   /* nor is it here: only when */
@@ -376,7 +412,7 @@ void OUT(th_fresh)(void)        /* this cube as it came out of the box, its soun
 {
     int f;
     still(); t.doing = TH_PLAY; t.spare = t.old_had = 0;
-    kit_fill(now(), &KIT[t.s.kit]); route()->n = 0;
+    kit_fill(now(), &KIT[t.s.kit]); route()->n = 0; flat(); t.old_flat = 0;
     for (f = 0; f < CF_N; f++) { t.s.dial[t.s.kit][f] = (th_dial){ 0.5f, 0.5f }; dress(f); }
 }
 int OUT(th_new)(void)           /* an empty cube, home, and quiet but for the kick. On an empty one: what was there before, or as it came. 1, 2, 3: which */
@@ -387,9 +423,9 @@ int OUT(th_new)(void)           /* an empty cube, home, and quiet but for the ki
     for (f = 0; f < CF_N; f++) n += lit(now(), f);
     if (!n && !had) { th_fresh(); return 3; }
     still(); t.doing = TH_PLAY; t.old_had = !had;
-    if (had) { *now() = t.old; *route() = t.old_route; memcpy(t.s.dial[k], t.old_dial, sizeof t.old_dial); t.s.mute = (t.s.mute & 1u << CF_N) | t.old_mute; }
+    if (had) { *now() = t.old; *route() = t.old_route; memcpy(bends(), t.old_bend, CB_CELLS); memcpy(t.s.dial[k], t.old_dial, sizeof t.old_dial); t.s.mute = (t.s.mute & 1u << CF_N) | t.old_mute; }
     else {
-        t.old = *now(); t.old_route = *route(); route()->n = 0; memcpy(t.old_dial, t.s.dial[k], sizeof t.old_dial); t.old_mute = t.s.mute & ~(1u << CF_N);
+        t.old = *now(); t.old_route = *route(); route()->n = 0; memcpy(t.old_bend, bends(), CB_CELLS); flat(); t.old_flat = 0; memcpy(t.old_dial, t.s.dial[k], sizeof t.old_dial); t.old_mute = t.s.mute & ~(1u << CF_N);
         cb_home(now()); now()->turns = 0;
         for (f = 0; f < CB_CELLS; f++) now()->at[f] = (cb_tile){ 0, 0, (uint8_t)f, 0 };
         for (f = 0; f < CF_N; f++) t.s.dial[k][f] = (th_dial){ 0.5f, 0.5f };
@@ -420,7 +456,8 @@ float *OUT(th_state)(void)
     for (i = 0; i < CB_CELLS; i++) { s->cell[i] = (float)now()->at[i].hit; s->lives[i] = (float)plays(now(), i); }
     s->spare = (float)t.spare; s->by_side = (float)by_side();
     s->path = (float)path(); s->head = (float)t.head; s->steps = (float)t.steps;
-    for (i = 0; i < CB_CELLS; i++) s->order[i] = 0.0f;
+    for (i = 0; i < CB_CELLS; i++) { s->order[i] = 0.0f; s->bend[i] = bend_at(i); }
+    for (i = 0; i < CB_RINGS; i++) s->bend_turn[i] = (float)t.bend_turn[i];
     for (i = 0; i < route()->n; i++) s->order[route()->at[i]] = (float)(i + 1);
     return (float *)s;
 }

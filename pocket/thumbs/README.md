@@ -19,6 +19,7 @@ A cube to play with one thumb on the walk home, or with two. Six symbols, six so
 | Solve | Back the way it came, landing on a one |
 | New | An empty cube, home, its sounds as made, quiet but for the kick. Again, before anything else is moved: the old one back. On a cube emptied by hand: as it came out of the box |
 | Drag or flick the small cube | It rolls, and the side that comes to the front is the one to play. A tap on one of its sides goes there |
+| Bends | The second cube, under the same thumbs. Draw along a row: up from the middle is brighter and longer, down darker and shorter, for the hit on that place. Flick a row to throw it, or pull it by its edge; the tiles stay where they are. New makes it flat, and again brings it back. Hits is the first cube |
 | Next | Another of the six cubes, on the next beat. Each stays as it was left |
 
 Nothing turns that a hand has not turned: only what was flicked with Drift on goes on. The kick is no part of the cube, so no flick can lose the floor.

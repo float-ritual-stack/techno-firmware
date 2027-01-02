@@ -44,6 +44,7 @@ async function upright() {
   await wrecks({ p, S, wait, shot, at, touch });
   await thumbs(o);
   await paths(o);
+  await bends(o);
   await S("call('th_turn', 0, 0)"); await wait(150);                         // (a move: Keep makes room for Drift)
   await rolls({ p, S, wait, shot, touch });
   await p.tap("#drift"); await wait(200); must(await S("st[S.DRIFT]") === 1, "Drift is on"); await p.tap("#drift");
@@ -78,6 +79,18 @@ async function thumbs({ p, S, wait, shot, at, down, move, up }) {            // 
   await tap(2, z); await up(1); await wait(200); must(!(await S("fingers.length")), "and none is left behind");
   const e = [await at(0, 0), await at(0, 2)], g2 = [await at(1.1, 0), await at(1.1, 2)], r2 = await S("[line[face][0][0], line[face][2][0]]"), t4 = await S(turned); await down(1, e[0]); await down(2, e[1]); for (let i = 1; i <= 8; i++) for (const f of [0, 1]) { await move(f + 1, [e[f][0] + (g2[f][0] - e[f][0]) * i / 8, e[f][1]]); await wait(14); } await wait(150); await shot("19-rows"); await up(1); await up(2); await wait(300);
   const t5 = await S(turned); must(r2.every((x) => Math.abs(t5[x] - t4[x]) === 1), "two rows at once"); must(!(await S("fingers.length")), "and both are let go");
+}
+async function bends({ p, S, wait, shot, swipe, touch }) {               // the second cube: drawn on, thrown, and the first one left alone
+  const drawn = "Array.from(st.slice(S.BEND, S.BEND + 96)).map((v) => Math.round(v * 100)).join()", two = (i) => p.locator("#cubes button").nth(i).tap(), side_ = "Array.from(st.slice(S.BEND + face * 16, S.BEND + face * 16 + 16)).map((v) => Math.round(v * 100))";
+  const c0 = await S(cells), t0 = await S(turned); await two(1); await wait(250); must(await S("bending"), "Bends: the second cube is under the thumb"); await shot("30-bends");
+  await swipe([0, 1.3], [3, .7], 14, 30, 60); await shot("31-draw"); await touch("touchEnd"); await wait(200); const r = await S(side_);
+  must(r[4] < -30 && r[7] > 40 && r[5] <= r[6] && r.every((v, i) => (i >> 2) === 1 || !v), `a stroke along a row draws that row, and no other (${r.slice(4, 8)})`); must((await S(cells)) === c0 && (await S(turned)).join() === t0.join(), "no tile lights or turns");
+  await swipe([2, 3], [2, 2.6], 8, 45, 60); await touch("touchEnd"); await wait(150); must((await S(side_))[14] > 60, "one tile, pushed up like a fader");
+  const d = await S(drawn), l = "line[face][1][0]", b0 = await S(`st[S.BEND_TURN + ${l}]`); await swipe([1, 1], [2.1, 1], 3, 8); await touch("touchEnd"); await wait(500); must(Math.abs((await S(`st[S.BEND_TURN + ${l}]`)) - b0) === 4 && (await S(drawn)).split(",").sort().join() === d.split(",").sort().join(), "a flick throws the row a side on, with nothing drawn on it"); await shot("32-thrown");
+  await swipe([-.6, 1], [.45, 1], 10, 30, 200); await touch("touchEnd"); await wait(300); must(Math.abs((await S(`st[S.BEND_TURN + ${l}]`)) - b0) === 5, "by its edge it goes a tile at a time");
+  await swipe([0, 0], [3, 3], 14, 25, 60); await touch("touchEnd"); await wait(150);
+  const e = await S(drawn); await p.tap("#new"); await wait(250); must(!(await S(side_)).some(Boolean) && (await S(cells)) === c0, "New there: all as they came, the tiles stay"); await p.tap("#new"); await wait(250); must((await S(drawn)) === e, "New again: as drawn");
+  must((await S(cells)) === c0 && (await S(turned)).join() === t0.join(), "through all that the first cube stood still"); await two(0); await wait(250); await shot("33-hits"); must(!await S("bending"), "and Hits is the first one again");
 }
 async function paths({ p, S, wait, shot, at }) {                              // one playhead on a line
   const pick = (w) => p.locator("#path button", { hasText: w }).tap(), was = await S(cells), head = () => S("st[S.HEAD]");
