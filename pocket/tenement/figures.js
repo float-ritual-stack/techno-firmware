@@ -13,12 +13,12 @@ const hash = (a, b = 0) => { let h = Math.imul(a + 1, 374761393) ^ Math.imul(b +
 let g;
 const path = (p, close) => { g.moveTo(p[0], p[1]); for (let k = 2; k < p.length; k += 2) g.lineTo(p[k], p[k + 1]); if (close) g.closePath(); };
 const stroke = (a, w, dashed) => {                           // never under a pixel on the glass, and no thicker on a big page than on a phone (that made them all chunky); a dashed one has its whole line faintly under it, so the form stays
-  g.globalAlpha = dim * clamp(a); g.lineWidth = max(1.1 / k_.size, w * k_.thick);
+  g.globalAlpha = dim * clamp(a); g.lineWidth = max(1.1 / k_.size, w * (wired ? k_.thick ** .3 : k_.thick));
   if (dashed && k_.depth >= .02) { g.globalAlpha *= .4; g.stroke(); g.globalAlpha = dim * clamp(a); k_.dash(g, u_); }
   g.stroke(); if (dashed) k_.solid(g);
 };
 const fill = (a) => { g.globalAlpha = dim * clamp(a); g.fill(); };
-let dim = 1, k_, u_ = 1, other;                              // this one's look, a pixel of the design, its second color
+let dim = 1, k_, u_ = 1, other, wired = false;               // this one's look, a pixel of the design, its second color, and whether it is VECTOR's (thin, whatever PUSH says)
 const PLAIN = { thick: 1, size: 1, strong: 1, round: 0, depth: 0, dye: (c) => c, dash() {}, solid() {}, wave: () => 1, after: () => null };
 
 function eclipse(f) {
@@ -152,12 +152,13 @@ const DRAW = [eclipse, throat, cloth, seeds, ball, wind];
 const ELSE = [[255, 62, 110], [138, 98, 255], [255, 205, 112], [80, 226, 208], [190, 244, 92], [140, 184, 255]];
 
 const mix3 = (a, b, w) => a.map((v, k) => mix(v, b[k], w));
-export function figure(ctx, l, f, x, y, rgb, light) {
+/* art: another look's six, drawn with this one's pen (vector.js' ART), or none */
+export function figure(ctx, l, f, x, y, rgb, light, art) {
   const k = f.look ?? PLAIN; g = ctx; g.save(); g.translate(x, y); g.lineJoin = g.lineCap = "round";
   const up = (c) => { const b = 235 / max(120, ...c); return `rgb(${c.map((v) => floor(min(255, v * b)))})`; }, w = min(f.rx, f.ry * 1.4), ink = g.createLinearGradient(-w, -f.ry, w, f.ry);
   ink.addColorStop(.1, up(k.dye(rgb))); ink.addColorStop(.95, up(k.dye(mix3(rgb, ELSE[l], .8)))); g.strokeStyle = g.fillStyle = ink;
   other = up(k.dye(mix3(ELSE[l], rgb, .25))); k_ = k; u_ = f.u ?? 1; dim = light * k.strong; g.scale(k.size, k.size);
-  DRAW[l](f);
+  wired = !!art; if (art) { art.draw[l](f, { g, stroke, hash, ballOf, look: k }); g.strokeStyle = art.accent[l]; } else DRAW[l](f);
   const gone = k.after(f.since);                             // what a hit leaves when it has an envelope: its outline, going outward as long as that takes
   if (gone) for (let q = 0; q < 3; q++) { const w = gone.f * 1.25 - q * .16; if (w <= 0) continue; thrown(g, l, 0, 0, min(f.rx, f.ry) * (.72 + .5 * w)); stroke(.6 * gone.a / (1 + q), gone.wide); }
   g.restore(); g.globalAlpha = 1;
