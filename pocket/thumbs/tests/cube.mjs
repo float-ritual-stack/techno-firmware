@@ -45,6 +45,10 @@ function symbols() {                                                       // th
   const u = open(); u.ex.th_by_side(1); u.ex.th_drift(1); const k = new Uint8Array(u.ex.memory.buffer, u.ex.th_save_at(), u.ex.th_save_n()).slice(), w = open(k); must(w.st()[245] === 1 && w.st()[4] === 1 && open().st()[245] === 0, "the switch is kept, and starts on Symbol");
   const busy = open(); busy.ex.th_mute(6, 1); wipe(busy); for (let f = 0; f < 6; f++) for (let n = 0; n < 3; n++) busy.ex.th_tap(f * 16); let top = 0; for (let i = 0; i < 12; i++) { busy.ex.th_turn(i, 4 + i % 3); top = Math.max(top, peak(busy.run(1))); } must(top < .98, `sounds that meet on a step stay under the ceiling (${top.toFixed(2)})`);
 }
+function shaken() {                                                         // the floor shakes a loose metal: a little
+  const top = (kit, off) => { const t = open(); t.ex.th_next(kit); t.run(.3); for (let f = 0; f < 6; f++) t.ex.th_mute(f, f !== 4 || off === 4); t.ex.th_mute(6, off === 6); if (!t.cells().slice(64, 80).some(Boolean)) for (const i of [0, 6, 12]) { t.ex.th_tap(64 + i); } t.run(2); return 10 ** (bands(t.run(t.bar(4)), [[2000, 16000]])[0] / 10); };
+  for (const [kit, what] of [[1, "BIG DUCT"], [4, "LOCKER"]]) { const over = db(top(kit, -1)) - db(top(kit, 4) + top(kit, 6)); must(over < 10, `${what} with its kick: ${over.toFixed(1)} dB more hiss than the two alone`); }
+}
 function quiet() {                                                          // nothing lit: nothing but the kick, and soon
   for (let k = 0; k < 6; k++) for (const how of ["tap by tap", "New"]) {
     const t = open(), only = open(), above = (x) => bands(x).slice(2);
@@ -212,6 +216,6 @@ function sounds() {
 }
 function wav(to, x) { const b = Buffer.alloc(44 + 2 * x.length); b.write("RIFF", 0); b.writeUInt32LE(36 + 2 * x.length, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(44100, 24); b.writeUInt32LE(88200, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(2 * x.length, 40); x.forEach((v, i) => b.writeInt16LE(Math.round(v * 32767), 44 + 2 * i)); writeFileSync(to, b); }
 if (import.meta.main ?? process.argv[1]?.endsWith("thumbs/tests/cube.mjs")) {
-  rules(); symbols(); paths(); quiet(); wears(); kits(); recorded(); sounds();
+  rules(); symbols(); paths(); shaken(); quiet(); wears(); kits(); recorded(); sounds();
   console.log(bad ? `\n${bad} failed` : "\nall good"); process.exitCode = bad ? 1 : 0;
 }

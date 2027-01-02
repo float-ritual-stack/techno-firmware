@@ -735,8 +735,10 @@
  },
  "tools/session.mjs": {
   "js/eslint(complexity)": 1,
-  "js/eslint(no-eval)": 1,
   "js/eslint(no-nested-ternary)": 7
+ },
+ "tools/session_thumbs.mjs": {
+  "js/eslint(no-eval)": 1
  },
  "tools/sketch_render.c": {
   "c/branches": 51,

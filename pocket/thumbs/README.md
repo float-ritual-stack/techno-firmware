@@ -26,6 +26,7 @@ A cube to play with one thumb on the walk home, or with two. Six symbols, six so
 | In Sounds, drag one of the seven below | Onto another: the two change places, each as bent and as loud as it was. Up or down: louder, softer |
 | In Sounds, press and stay | Bends the sound picked below. For the kick, left is lower and right higher, down short and up long |
 | In Sounds, New | The cube's own sounds; again, yours |
+| Stop | It stands still, and the session is there to share as a file or to copy as text; the one before it too. Nothing leaves the phone by itself |
 | Next | Another of the six cubes, on the next beat. Each stays as it was left |
 
 Nothing turns that a hand has not turned: only what was flicked with Drift on goes on. The kick is no part of the cube, so no flick can lose the floor.
@@ -47,7 +48,9 @@ Nothing turns that a hand has not turned: only what was flicked with Drift on go
 - Each sound has a mark as well as a color (`MARK`): lines, slashes, ring, cross, diamond, waves, and a dot, a bowl and an X for kicks, toms and snares.
 - While it is wrecked the page plays a copy of the cube (`bent` in `page.c`): the cube that is saved has none of it until the thumb lets go. Then the two change places, and the copy is what Undo puts back.
 - Wreck snapped home on letting go for its first evening, with a Keep to have the mess back. Evan: "very confusing". What a hand has done stays until a hand undoes it.
-- A loose metal (LOCKER, MAIN PIPE) is shaken by every kick and rattled on for half a minute after its last hit; `rattle` lets the kick shake it only while its side has hits.
+- A loose metal (LOCKER, MAIN PIPE) is shaken by every kick and rattled on for half a minute after its last hit; `loose` lets the kick shake it only while its side has hits, and a fifth as much as in the kit: shaken in full, LOCKER was 16 dB more hiss than its own hits.
 - With Symbol, one of a sound's tiles can meet another on the same step. The harder hit plays there, the other one half a step later and softer (`second`), so neither is lost.
   A turn of exactly four would put every tile back on its own step and change nothing to hear, so a flick, Drift's and Wreck's whole sides go five.
+- A session is what was kept at the start and every message since, with its block of sound (`pocket/tenement/session.js`, as TENEMENT and HANDS). `node tools/session.mjs FILE [--wav OUT] [--all]` plays it
+  again to the sample and says what the hands did. Its first line names the build and the commit; on another build the hands are the same and the sound may not be, and the tool says how to have the old one.
 - No button changes its name, and nothing says in words what the tiles already show.

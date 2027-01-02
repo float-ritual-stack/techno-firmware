@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MPL-2.0
 // THUMBS played with a real finger (touch events), and pictures of it.   node pocket/tests/thumbs.mjs PAGE_URL [OUTDIR]
 import { createRequire } from "node:module";
+import { execFileSync } from "node:child_process";
+import { writeFileSync } from "node:fs";
 const { chromium } = createRequire(import.meta.url)("playwright");
 const [url, out = "/tmp"] = process.argv.slice(2), bad = [];
 const b = await chromium.launch({ args: ["--autoplay-policy=no-user-gesture-required"] });
@@ -152,12 +154,32 @@ async function far() {                                                      // S
   await p.tap("#start"); await p.waitForFunction("playing"); await wait(500); must(await S("T > 180 && $('next').getBoundingClientRect().height > 100"), "zoomed out, the tiles and the buttons are as big as ever");
   const r = await S("line[face][1][0]"), t0 = await S(turned); await swipe([1, 1], [2.1, 1], 3, 8); await touch("touchEnd"); await wait(500); must(Math.abs((await S(turned))[r] - t0[r]) === 5, "and a flick is a flick"); await shot("12-far");
 }
+async function session() {                                                  // shared while it stands still, and played again by tools/session.mjs to the same numbers
+  const { p, S, wait, shot, at, swipe, touch } = await open(390, 750), N = (i) => p.locator("#sounds button").nth(i).tap(), texts = () => S("$('session').innerText");
+  must(!(await texts()).trim(), "nothing played yet, nothing to share");
+  await S("navigator.canShare = () => true, navigator.share = async ({ files }) => { window.shared = [files[0].name, await files[0].text()]; }");
+  await p.tap("#start"); await p.waitForFunction("playing"); await wait(500);
+  await swipe([1, 1], [2.1, 1], 3, 8); await touch("touchEnd"); await wait(400); await p.tap("#drift"); await swipe([0, 2], [1.2, 2], 3, 8); await touch("touchEnd"); await wait(300);
+  const h = await at(1.5, 1.5); await touch("touchStart", ...h); await wait(450); for (let i = 1; i < 9; i++) await touch("touchMove", h[0] + 9 * i, h[1] - 7 * i); await touch("touchEnd");
+  await p.tap("#cubes button:nth-child(3)"); await wait(300); await p.touchscreen.tap(...await at(0, 0)); await p.waitForFunction("st[S.HAVE] > 0"); await wait(600); await N(5); await p.tap("#cubes button:nth-child(1)");
+  const w = await S("(() => { const r = $('wreck').getBoundingClientRect(); return [r.left + 30, r.top + 20]; })()"); await touch("touchStart", ...w); await wait(200); await touch("touchMove", ...await at(1, 3)); await touch("touchMove", ...await at(2, 1)); await wait(300); await touch("touchEnd");
+  await p.tap("#path button:nth-child(3)"); await p.tap("#by-side"); await wait(700);
+  await p.tap("#stop"); await wait(500); await shot("25-share"); const had = await S("Array.from(st)"); must(/Share session/.test(await texts()) && !/before/.test(await texts()), "Stop, and there it is to share");
+  await p.tap("#share"); await wait(300); const [name, t] = await S("window.shared"), file = `${out}/session.txt`; writeFileSync(file, t); must(!await S("playing"), "sharing does not start it");
+  const end = [...t.matchAll(/^(\d+)[:~]|\s(\d+)~/gm)].reduce((a, m) => a + Number(m[1] ?? m[2]), 0), got = JSON.parse(execFileSync("node", ["tools/session.mjs", file, "--site", process.env.SITE ?? "build/pocket/site", "--state", String(end)], { maxBuffer: 1 << 26 }));
+  const off_ = had.filter((v, i) => Math.abs(v - got[i]) > 1e-6).length;
+  must(/^thumbs-session-.*\.txt$/.test(name) && /build \w+, commit \w+/.test(t) && !off_ && got.length === had.length, `the session, ${t.length} bytes, plays again the same: ${off_} of ${had.length} numbers off`);
+  await p.reload(); await p.waitForFunction("st && log"); await wait(300); must(/Share session/.test(await texts()), "opened again: the last one is still there"); await shot("26-before");
+  await p.tap("#start"); await p.waitForFunction("playing"); await wait(400); await p.touchscreen.tap(...await at(0, 3)); await wait(300); await p.tap("#stop"); await wait(300); must(/the one before/.test(await texts()), "and beside the new one, the one before"); await shot("27-three");
+  for (const [width, height] of [[320, 568], [390, 640], [750, 342], [844, 390]]) { await p.setViewportSize({ width, height }); await wait(300); if (width === 750) await shot("28-wide");
+    must(await S("(() => { const r = [...document.querySelectorAll('#session button, #start > *:not(#session)')].filter((e) => e.offsetWidth).map((e) => e.getBoundingClientRect()); return r.length > 4 && r.every((a, i) => a.left >= 0 && a.top >= 0 && a.right <= innerWidth && a.bottom <= innerHeight && r.every((b, j) => j <= i || a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1)); })()"), `${width} x ${height}: each on the screen, none on another`); }
+}
 async function wide() {
   const { p, S, wait, shot, swipe, touch } = await open(750, 342);
   await p.tap("#start"); await p.waitForFunction("playing"); await wait(500); const r = await S("line[face][2][0]"), t0 = await S(turned);
   await swipe([2, 2], [1, 2], 3, 8); await touch("touchEnd"); await wait(500); must(Math.abs((await S(turned))[r] - t0[r]) === 5, "on its side: a flick"); await shot("10-wide"); await p.locator("#path button", { hasText: "Mine" }).tap(); await wait(200); must(await S("st[S.PATH]") === 3 && await S("$('path').getBoundingClientRect().right < cv.getBoundingClientRect().left + bx - 10"), "the paths are there too, beside the tiles"); await p.locator("#path button", { hasText: "All" }).tap(); await p.tap("#hand"); await wait(250); await shot("11-wide-left");
   must(await S("document.documentElement.scrollHeight <= innerHeight && [...document.querySelectorAll('button, a')].every((e) => { const q = e.getBoundingClientRect(); return q.bottom <= innerHeight + 1 && q.right <= innerWidth + 1; })"), "and everything is on the screen");
 }
-await upright(); await wide(); await far(); await short();
+await upright(); await wide(); await far(); await short(); await session();
 console.log(bad.length ? bad : "no errors"); if (bad.length) process.exitCode = 1;
 await b.close();
