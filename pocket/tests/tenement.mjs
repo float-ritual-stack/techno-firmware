@@ -330,9 +330,9 @@ await page.tap("#song"); await wait(200); { await page.locator("#sheet .dials:nt
 { let n = 0; for (const m of [0, 1, 2, 3]) { await mode(m); n += await page.evaluate(() => [...document.querySelectorAll("button, .dial b")].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1).length); } check(!n, `no word is cut (${n})`); }
 { // VECTOR, and the pictures as they were: a tap on the word, and nothing that sounds moves with it
   await mode(2); await page.tap("#secs button:nth-child(1)"); await wait(300);
-  const see = () => page.evaluate(() => [document.getElementById("art").textContent, document.documentElement.classList.contains("vector"), JSON.parse(localStorage.getItem("tenement-pocket")).asBefore ?? false, getComputedStyle(document.documentElement).getPropertyValue("--ac")].join()), dials = async () => (await S()).slice(ABOUT, FIELD).filter((_, k) => k % EACH >= 8 && k % EACH < 16).map(Math.round).join();
-  const a = await see(), x = await dials(); await page.tap("#art"); await wait(300); const b = await see(); await shot("as-it-was"); await page.tap("#art"); await wait(300); const c = await see(); await shot("vector");
-  check(a.startsWith("VECTOR,true,false") && b.startsWith("AS IT WAS,false,true") && a === c && x === await dials(), `the pictures: VECTOR, as they were, and VECTOR again (${a}; ${b}), and no dial moved`);
+  const see = () => page.evaluate(() => [document.getElementById("art").textContent, document.documentElement.classList.contains("vector"), JSON.parse(localStorage.getItem("tenement-pocket")).asBefore ?? false, getComputedStyle(document.documentElement).getPropertyValue("--ac")].join()), dials = async () => { const s = await S(); return Array.from({ length: 16 }, (_, k) => s[FIELD + 3 * k]).join(); };   // (as the hand has them: what is heard moves by itself)
+  const a = await see(), x = await dials(); await page.tap("#art"); await wait(300); const b = await see(); await shot("as-it-was"); await page.tap("#art"); await wait(300); const c = await see(), y = await dials(); await shot("vector");
+  check(a.startsWith("VECTOR,true,false") && b.startsWith("AS IT WAS,false,true") && a === c && x === y, `the pictures: VECTOR, as they were, and VECTOR again (${a}; ${b}; ${c}), and no dial moved (${x}; ${y})`);
   await page.tap("#secs button:nth-child(2)"); await wait(200); check(await page.isHidden("#art"), "the word is out of the envelope's way");
 }
 { // just the picture
