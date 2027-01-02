@@ -25,6 +25,6 @@ the nearest to that last row.
 
 ## The files
 
-Mono FLAC, 16 bits, 44.1 kHz, the hit on the first sample, the end faded to nothing, peaks at -1.5 dBFS. `kits.json`: `slot` is where a sound starts out
-(`spare` ones have no place), `db` is the gain that seats it in the mix under the kick, `root` its pitch in Hz, and sounds with the same `choke` cut each other off.
+Mono WAV, 16 bits, 44.1 kHz, a 44-byte header, the hit on the first sample, the end faded to nothing, peaks at -1.5 dBFS. `kits.json`: `slot` is where a sound starts out
+(`spare` ones have no place), `kind` what it is wherever it sits, `db` is the gain that seats it in the mix under the kick, `root` its pitch in Hz, and sounds with the same `choke` cut each other off.
 `python3 -I make.py PACKS_DIR` makes it all again; `--demo OUT.wav` plays one beat through the four kits. Measured, not heard, by Claude.

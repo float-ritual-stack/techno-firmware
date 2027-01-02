@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MPL-2.0
-"""THUMBS' sampled kits, cut from MckAudio/MckSamplePacks (CC0). Writes <kit>/<sound>.flac and kits.json beside this file.
+"""THUMBS' sampled kits, cut from MckAudio/MckSamplePacks (CC0). Writes <kit>/<sound>.wav and kits.json beside this file.
    python3 -I make.py PACKS_DIR [--demo OUT.wav]      needs numpy, scipy, soundfile"""
 import json, os, sys
 import numpy as np, soundfile as sf
@@ -43,7 +43,7 @@ KITS = {
     ("hats",  "DULL HAT",   "RD6/HATS/004",                          "hat",   .20, dict(slow=.70, grit=14700, dark=3600, choke=1)),
     ("voice", "SUNK NOISE", "TR8/TOMS/031_808_NoiseTom_Low",         "voice", .50, dict(slow=.50, drive=2.5, dark=1500)),
     ("tick",  "DEAD SNARE", "TR8/SD/016_606_Snare_Drum_4",           "tick",  .22, dict(slow=.75, drive=3, grit=11025, dark=2600)),
-    ("metal", "RUST",       "TR8/HATS/025_606_Cymbal_Short",         "metal", .90, dict(slow=.40, drive=2, grit=14700, dark=2600)),
+    ("metal", "RUST",       "TR8/HATS/025_606_Cymbal_Short",         "metal", .80, dict(slow=.40, drive=2, grit=14700, dark=2600)),
     ("air",   "WET CLAP",   "TR8/PERC/023_808_Noise_Clap_Long",      "air",   1.1, dict(slow=.55, drive=2, dark=1300)),
   ]),
   "hats": ("ALL HATS", [
@@ -55,6 +55,13 @@ KITS = {
     ("metal", "909 DARK HAT", "TR8/HATS/010_909_Closed_HiHat_Short", "hat",   .16, dict(slow=.60, dark=5000)),
     ("air",   "606 LONG HAT", "TR8/HATS/015_606_Open_HiHat_Long",    "air",   .80, dict(dark=6500, choke=1)),
   ]),
+}
+
+# what a sound is, for the mark on its tiles, wherever it sits. Not listed: a kick or a hat
+KIND = {
+    "808 TOM": "tom", "808 CONGA": "tom", "808 RIM": "tick", "808 BELL": "metal", "808 SNARE": "snare", "808 CLAP": "snare",
+    "909 TOM": "tom", "909 HIGH TOM": "tom", "909 RIM": "tick", "909 SNARE": "snare", "909 CLAP": "snare", "909 RIDE": "metal",
+    "SLOW TOM": "tom", "SUNK NOISE": "voice", "DEAD SNARE": "snare", "RUST": "metal", "WET CLAP": "air",
 }
 
 def loud(x):                                                    # the loudest 100 ms, weighted as BS.1770 does (its two filters, designed at 48 kHz)
@@ -95,9 +102,9 @@ def main():
         sounds = []
         for slot, label, src, role, most, how in rows:
             x = cut(os.path.join(packs, src + ".wav"), most, **how)
-            file = f"{kit}/{label.lower().replace(' ', '-')}.flac"
+            file = f"{kit}/{label.lower().replace(' ', '-')}.wav"
             sf.write(os.path.join(HERE, file), x, SR, subtype="PCM_16")
-            s = dict(slot=slot, name=label, file=file, db=round(-20 + SIT[role] - loud(x), 1), len=round(len(x) / SR, 3))
+            s = dict(slot=slot, kind=KIND.get(label, "kick" if role == "kick" else "hats"), name=label, file=file, db=round(-20 + SIT[role] - loud(x), 1), len=round(len(x) / SR, 3))
             if role in ("kick", "low", "voice") and "NOISE" not in label: s["root"] = root(x)
             if how.get("choke"): s["choke"] = how["choke"]
             s["from"] = src + ".wav"
