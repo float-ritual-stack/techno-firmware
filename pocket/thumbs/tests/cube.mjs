@@ -97,6 +97,32 @@ function two(t, at) {                                                       // t
   t.ex.th_undo(); t.run(beat * 1.1); must(same(t.cells(), at) && turns() === was, "and one Undo takes it all back");
   t.ex.th_lean(1, .2, .5); t.ex.th_lean(3, .8, .5); t.ex.th_mute(1, 1); t.ex.th_mute(3, 1); must(!(t.st()[3] & 10), "two sounds bent at once: both are heard, off or not"); t.ex.th_lift(1); must((t.st()[3] & 10) === 2, "and each goes with its own thumb"); t.ex.th_lift(3); for (const f of [1, 3]) { t.ex.th_mute(f, 0); t.ex.th_lean(f, .5, .5); t.ex.th_lift(f); }
 }
+const PATH = 246, HEAD = 247, STEPS = 248, ORDER = 249;
+function line(t, n) { const a = []; let was = t.st()[STEPS]; for (let i = 0; i < 90 * n && a.length < n; i++) { t.ex.th_run(); const s = t.st(); if (s[STEPS] !== was) { was = s[STEPS]; a.push([s[HEAD], s[0]]); } } return a; }   // where it goes, and on which 16th
+function paths() {
+  const t = open(), rings = Array.from({ length: 12 }, (_, r) => Array.from({ length: 16 }, (__, p) => t.ex.th_ring(r, p))), beside = (a, b) => rings.some((r) => { const i = r.indexOf(a), j = r.indexOf(b); return i >= 0 && j >= 0 && ((i - j) & 15) % 14 === 1; });
+  for (const p of [1, 2]) {
+    const u = open(); wipe(u); u.ex.th_path(p); const a = line(u, 100).map(([c]) => c), name = ["", "Around", "Snake"][p], jumps = a.slice(1).filter((c, i) => !beside(a[i], c)).length;
+    must(new Set(a.slice(0, 96)).size === 96 && a.slice(96).join() === a.slice(0, 4).join(), `${name}: all 96 tiles once, and round again`); must(p === 1 || !jumps, `and ${jumps} jumps`);
+    for (const c of [a[9], a[50]]) u.ex.th_tap(c); u.run(u.bar(1)); const b = line(u, 40), seen = new Set(b.map(([c]) => c)); must(seen.size === 8 && seen.has(a[9]) && seen.has(a[50]) && b.every(([c, s]) => a.indexOf(c) % 4 === s % 4), "two lit: only their two beats, each tile still on its own 16th");
+  }
+  mine(); gone();
+}
+function mine() {
+  const t = open(), same = (a, b) => a.join() === b.join(); t.ex.th_mute(6, 1); t.ex.th_path(3); t.run(6); must(rms(t.run(2)) < -100, "Mine, before a tap: silent"); wipe(t); wipe(t); t.ex.th_new(); t.ex.th_path(3);
+  for (const c of [5, 6, 14, 21]) t.ex.th_tap(c); line(t, 5); let a = line(t, 12); while (a[0][0] !== 5) a = a.slice(1);
+  must(a.slice(0, 8).map(([c]) => c).join() === "5,6,14,21,5,6,14,21", `tapped 5, 6, 14, 21: played so (${a.map(([c]) => c)})`);
+  const gap = (i) => (a[i + 1][1] - a[i][1]) & 15; must(gap(0) === 1 && gap(1) === 2 && gap(2) === 4 && a[4][1] % 4 === 0, `next to each other a 16th, further apart longer, and again on a beat (${[0, 1, 2, 3].map(gap)})`); must(rms(t.run(4)) > -45, "and heard");
+  const order = () => [5, 6, 14, 21].map((c) => t.st()[ORDER + c]), before = t.cells(); must(order().join() === "1,2,3,4", "the page is told the order");
+  const v = t.ex.th_line(0, 1); t.ex.th_turn(v >> 6, 3); must(order().join() === "1,2,3,4" && !same(t.cells(), before), "a turn leaves the path where it is, and brings other tiles onto it"); t.ex.th_turn(v >> 6, -3);
+  t.ex.th_held(); t.ex.th_tap(6); t.ex.th_tap(40); t.ex.th_let_go(); must(order().join() === "1,0,2,3" && t.st()[ORDER + 40] === 4, "a tap on one of them takes it off, and the next goes on the end"); t.ex.th_undo(); t.run(t.bar(.3)); must(order().join() === "1,2,3,4" && same(t.cells(), before), "Undo after a wreck: the path too");
+  t.ex.th_new(); must(order().join() === "0,0,0,0", "New: no path"); t.ex.th_new(); must(order().join() === "1,2,3,4", "New again: that one");
+  const k = new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), t.ex.th_save_n()).slice(), w = open(k); must(w.st()[PATH] === 3 && w.st()[ORDER + 14] === 3, "the path is kept"); t.ex.th_path(0); t.run(.1); must(t.st()[HEAD] === -1 && same(t.cells(), before), "All: as ever, and the tiles have not moved");
+}
+function gone() {                                                           // one from before there were paths
+  const t = open(); t.ex.th_tap(7); t.ex.th_flick(2, 5); const n = t.ex.th_save_n(), k = new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), n).slice(0, n - 6 * 97 - (n - 6 * 97) % 4); new DataView(k.buffer).setUint32(4, k.length, true);
+  must(open(k).cells().join() === t.cells().join(), "a cube kept before there were paths is still there");
+}
 function keeps(t, at) {
   const same = (a, b) => a.join() === b.join();
   const k = new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), t.ex.th_save_n()).slice(), u = open(k); must(same(u.cells(), t.cells()), "what is kept comes back");
@@ -119,5 +145,5 @@ function sounds() {
   }
 }
 function wav(to, x) { const b = Buffer.alloc(44 + 2 * x.length); b.write("RIFF", 0); b.writeUInt32LE(36 + 2 * x.length, 4); b.write("WAVEfmt ", 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(44100, 24); b.writeUInt32LE(88200, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write("data", 36); b.writeUInt32LE(2 * x.length, 40); x.forEach((v, i) => b.writeInt16LE(Math.round(v * 32767), 44 + 2 * i)); writeFileSync(to, b); }
-rules(); symbols(); quiet(); sounds();
+rules(); symbols(); paths(); quiet(); sounds();
 console.log(bad ? `\n${bad} failed` : "\nall good"); process.exitCode = bad ? 1 : 0;

@@ -6,7 +6,7 @@ class Thumbs extends AudioWorkletProcessor {
   constructor(/** @type {{ processorOptions: { module: WebAssembly.Module, kept: Uint8Array | null } }} */ { processorOptions: { module, kept } }) {
     super();
     const ex = this.ex = /** @type {import("./orders.js").Engine} */ (/** @type {unknown} */ (new WebAssembly.Instance(module, {}).exports));
-    if (kept?.length === ex.th_save_n()) new Uint8Array(ex.memory.buffer, ex.th_save_at(), kept.length).set(kept);
+    if (kept && kept.length <= ex.th_save_n()) new Uint8Array(ex.memory.buffer, ex.th_save_at(), kept.length).set(kept);
     ex.th_boot();
     this.wait = 0;
     this.port.onmessage = (/** @type {MessageEvent<import("./orders.js").Order>} */ { data: [f, ...a] }) => {

@@ -43,6 +43,7 @@ async function upright() {
   await p.waitForFunction("!st[S.DOING] && !st[S.TURNED]", null, { timeout: 9000 }); must(true, "and ends with nothing turned"); await shot("7-solved");
   await wrecks({ p, S, wait, shot, at, touch });
   await thumbs(o);
+  await paths(o);
   await S("call('th_turn', 0, 0)"); await wait(150);                         // (a move: Keep makes room for Drift)
   await rolls({ p, S, wait, shot, touch });
   await p.tap("#drift"); await wait(200); must(await S("st[S.DRIFT]") === 1, "Drift is on"); await p.tap("#drift");
@@ -78,6 +79,15 @@ async function thumbs({ p, S, wait, shot, at, down, move, up }) {            // 
   const e = [await at(0, 0), await at(0, 2)], g2 = [await at(1.1, 0), await at(1.1, 2)], r2 = await S("[line[face][0][0], line[face][2][0]]"), t4 = await S(turned); await down(1, e[0]); await down(2, e[1]); for (let i = 1; i <= 8; i++) for (const f of [0, 1]) { await move(f + 1, [e[f][0] + (g2[f][0] - e[f][0]) * i / 8, e[f][1]]); await wait(14); } await wait(150); await shot("19-rows"); await up(1); await up(2); await wait(300);
   const t5 = await S(turned); must(r2.every((x) => Math.abs(t5[x] - t4[x]) === 1), "two rows at once"); must(!(await S("fingers.length")), "and both are let go");
 }
+async function paths({ p, S, wait, shot, at }) {                              // one playhead on a line
+  const pick = (w) => p.locator("#path button", { hasText: w }).tap(), was = await S(cells), head = () => S("st[S.HEAD]");
+  await pick("Around"); await wait(700); const a = await head(); await shot("20-around"); await wait(900); must(a >= 0 && a !== await head() && await S("st[S.PATH]") === 1, "Around: one playhead, and it moves");
+  await pick("Snake"); await wait(1500); await shot("21-snake"); must(await S("st[S.PATH] === 2 && st[S.HEAD] >= 0"), "Snake too"); must((await S(cells)) === was, "and no tile has changed");
+  await p.tap("#new"); await pick("Mine"); await wait(300); must((await S("$('says').textContent")).startsWith("Tap tiles"), "Mine: it says what it waits for"); await wait(3500); await shot("22-mine-empty");
+  for (const q of [[0, 0], [1, 1], [3, 1], [2, 2], [2, 3], [0, 3]]) { await p.touchscreen.tap(...await at(...q)); await wait(160); } await wait(1200); await shot("23-mine"); must((await S("Array.from(st.slice(S.ORDER + face * 16, S.ORDER + face * 16 + 16)).join()")) === "1,0,0,0,0,2,0,3,0,0,4,0,6,0,5,0", "tiles tapped are played in that order");
+  await p.touchscreen.tap(...await at(3, 1)); await wait(200); must(await S("st[S.ORDER + face * 16 + 7] === 0 && st[S.ORDER + face * 16 + 10] === 3"), "tapped again, it is off the path");
+  await pick("All"); await p.tap("#new"); await p.tap("#new"); await wait(300); must(await S("st[S.PATH] === 0 && st[S.HEAD] === -1"), "and All again");
+}
 async function rolls({ p, S, wait, shot, touch }) {                           // the small cube under the thumb, and New
   const c = await S("(() => { const r = cv.getBoundingClientRect(); return [r.left + cubeX, r.top + cubeY, cubeR * 4]; })()"), go = async (dx, dy, steps, ms, rest = 0) => { await touch("touchStart", c[0], c[1]); for (let i = 1; i <= steps; i++) { await touch("touchMove", c[0] + dx * i / steps, c[1] + dy * i / steps); await wait(ms); } if (rest) await wait(rest); };
   await p.locator("#sounds button").nth(1).tap(); await wait(600); const was = await S(cells);
@@ -85,6 +95,10 @@ async function rolls({ p, S, wait, shot, touch }) {                           //
   await go(60, 0, 3, 10); await touch("touchEnd"); await wait(500); must(await S("face") === 0, "flicked, back"); await go(0, 120, 12, 20, 150); await touch("touchEnd"); await wait(500); must(await S("face") === 4, "down: the top"); await go(-110, 0, 12, 20, 150); await touch("touchEnd"); await wait(500); must(await S("face") === 1, "and off the top, sideways");
   await p.locator("#sounds button").nth(1).tap(); await wait(600); const q = await S("(() => { const r = cv.getBoundingClientRect(), t = seen.find(([, c]) => c >> 4 === 1)[0]; return [r.left + (t[0][0] + t[2][0]) / 2, r.top + (t[0][1] + t[2][1]) / 2]; })()"); await p.touchscreen.tap(...q); await wait(500); must(await S("face") === 1, "a tap on a side of it goes there"); must((await S(cells)) === was, "and none of that turned a row");
   await p.tap("#new"); await wait(300); must(!sum(await S(cells)), "New: empty"); await shot("14-new"); await p.tap("#new"); await wait(300); must((await S(cells)) === was, "New again: back");
+}
+async function short() {                                                    // a phone with the browser's bars in the way
+  const { p, S, shot, wait } = await open(390, 640);
+  await p.tap("#start"); await p.waitForFunction("playing"); await wait(500); await shot("24-short"); must(await S("$('path').getBoundingClientRect().bottom < cv.getBoundingClientRect().top + by - PEEK"), "a short one: the paths are over the tiles, not on them");
 }
 async function far() {                                                      // Safari zoomed out to 50%: a phone that says it is twice as wide
   const { p, S, wait, shot, swipe, touch } = await open(880, 1660);
@@ -94,9 +108,9 @@ async function far() {                                                      // S
 async function wide() {
   const { p, S, wait, shot, swipe, touch } = await open(750, 342);
   await p.tap("#start"); await p.waitForFunction("playing"); await wait(500); const r = await S("line[face][2][0]"), t0 = await S(turned);
-  await swipe([2, 2], [1, 2], 3, 8); await touch("touchEnd"); await wait(500); must(Math.abs((await S(turned))[r] - t0[r]) === 5, "on its side: a flick"); await shot("10-wide"); await p.tap("#hand"); await wait(250); await shot("11-wide-left");
+  await swipe([2, 2], [1, 2], 3, 8); await touch("touchEnd"); await wait(500); must(Math.abs((await S(turned))[r] - t0[r]) === 5, "on its side: a flick"); await shot("10-wide"); await p.locator("#path button", { hasText: "Mine" }).tap(); await wait(200); must(await S("st[S.PATH]") === 3 && await S("$('path').getBoundingClientRect().right < cv.getBoundingClientRect().left + bx - 10"), "the paths are there too, beside the tiles"); await p.locator("#path button", { hasText: "All" }).tap(); await p.tap("#hand"); await wait(250); await shot("11-wide-left");
   must(await S("document.documentElement.scrollHeight <= innerHeight && [...document.querySelectorAll('button, a')].every((e) => { const q = e.getBoundingClientRect(); return q.bottom <= innerHeight + 1 && q.right <= innerWidth + 1; })"), "and everything is on the screen");
 }
-await upright(); await wide(); await far();
+await upright(); await wide(); await far(); await short();
 console.log(bad.length ? bad : "no errors"); if (bad.length) process.exitCode = 1;
 await b.close();
