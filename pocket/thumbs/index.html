@@ -79,7 +79,7 @@ body.wide { display: grid; grid-template-columns: 1fr 18.75rem; grid-template-ro
 const BUILD = "{{BUILD}}", $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
 const S = { STEP: 0, KIT: 1, BPM: 2, MUTE: 3, DRIFT: 4, DOING: 5, TURNED: 6, KICK: 7, LOUD: 8, NEXT: 9, LIT: 10, TURN: 16, SPIN: 28, DIAL: 40, CELL: 52, LIVES: 148, SPARE: 244, BY_SIDE: 245, PATH: 246, HEAD: 247, STEPS: 248, ORDER: 249 };   // page.c's th_state_t
 const /** @type {string[]} */ MARK = ["M4 8.5h16M4 15.5h16", "M6 19l5-14M13 19l5-14", "M12 5.5a6.5 6.5 0 1 0 .01 0z", "M12 5v14M5 12h14", "M12 3.5l8.5 8.5-8.5 8.5-8.5-8.5z", "M3 9q4.5-6 9 0t9 0M3 16.5q4.5-6 9 0t9 0"];   // 24 by 24, a line drawn
-const KICK = 6, MIXING = 1, SOLVING = 2, HOMING = 4, NAMES = ["Low", "Hats", "Voice", "Tick", "Metal", "Air", "Kick"], COLOR = ["#ff9a45", "#ffd98c", "#9c8cf0", "#ef7f86", "#d4562f", "#7f9fe0", "#f6e6d8"];
+const KICK = 6, SOLVING = 2, HOMING = 4, NAMES = ["Low", "Hats", "Voice", "Tick", "Metal", "Air", "Kick"], COLOR = ["#ff9a45", "#ffd98c", "#9c8cf0", "#ef7f86", "#d4562f", "#7f9fe0", "#f6e6d8"];
 /** @typedef {[number, number, number]} V3 */
 /** @typedef {{ id: number, x0: number, y0: number, x: number, y: number, at: number, cell: number, face: number, sound: number, off: boolean, mode: "wait" | "turn" | "lean" | "dead", across: boolean, line: number, sent: number, lit: number, lx: number, ly: number, dx: number, dy: number, trail: number[][], up: number }} Finger */
 /** @typedef {{ id: number, x: number, y: number, at: number, up: number, col: number, row: number, went: boolean }} Grip */
@@ -289,7 +289,6 @@ function staying(/** @type {number} */ t) {                                // a 
   f.mode = "lean"; f.sound = k; f.off = !!(st[S.MUTE] >> k & 1); f.lx = f.x; f.ly = f.y; f.dx = st[S.DIAL + 2 * k]; f.dy = st[S.DIAL + 2 * k + 1]; hinted = Math.max(hinted, 3); buzz(20); bend(f);
 }
 press($("next"), () => { call("th_next", 1); later(); });
-$("wreck").onclick = (/** @type {MouseEvent} */ e) => { if (!e.detail) call("th_mix"); };   // (from a keyboard: a thumb's is below)
 press($("keep"), () => { call("th_keep"); buzz(20); later(); });
 press($("undo"), () => { call("th_undo"); buzz(20); later(); });
 $("hand").onclick = () => { hand(!left); say(left ? "For a left thumb" : "For a right thumb"); };
@@ -304,9 +303,10 @@ press($("new"), () => {                                                   // emp
   const lit = st.slice(S.CELL, S.CELL + 96).some((v) => v > 0);
   call("th_new"); flare.fill(.5); buzz(14); later(); say(lit ? "Light a tile. New again brings the old one back" : "Here it is again");
 });
+const loose = () => { if (!still.matches) for (let i = 0; i < 4; i++) { const [r, , way] = line[face][i]; off[r] += (i & 1 ? .4 : -.4) * way; } };
 press($("drift"), () => {                                                 // (on, the rows give a little: they are loose, and wait for a push)
   const to = st?.[S.DRIFT] ? 0 : 1; call("th_drift", to);
-  if (to && !still.matches) for (let i = 0; i < 4; i++) { const [r, , way] = line[face][i]; off[r] += (i & 1 ? .4 : -.4) * way; }
+  if (to) loose();
   say(to ? "What you flick keeps turning" : "It holds still"); later();
 });
 press($("by-symbol"), () => { call("th_by_side", 0); say("A Low tile stays Low, wherever it lands"); later(); });
@@ -315,7 +315,7 @@ press($("by-side"), () => { call("th_by_side", 1); say("A tile plays the side it
 $("stop").onclick = () => { if (playing) { halt("Go on"); ac?.suspend().catch(() => {}); } else start(); };
 
 /* ---- wrecking it. Held, the button goes with the thumb up into the cube: what it crosses it pulls along, and the row it is on is the beat that
-   repeats. What the other thumb taps and turns meanwhile is part of it. Lift, and it stays: Keep or Undo. A tap: a bar of it by itself */
+   repeats. What the other thumb taps and turns meanwhile is part of it. Lift, and it stays: Keep or Undo. Nothing moves that a thumb does not move */
 const inside = (/** @type {number} */ x, /** @type {number} */ y) => x > bx - PEEK - 8 && x < bx + 4 * T + PEEK + 8 && y < by + 4 * T + PEEK, four = (/** @type {number} */ v) => Math.max(0, Math.min(3, Math.floor(v)));
 $("wreck").onpointerdown = (/** @type {PointerEvent} */ e) => {
   if (!playing || !st || grip || e.button) return;
@@ -351,7 +351,8 @@ function freeing(/** @type {PointerEvent} */ e) {
 }
 function free(/** @type {Grip} */ o) {
   grip = null;
-  if (!o.went && o.up - o.at < STAY) { call("th_mix"); say("Hold it, and your thumb does the wrecking"); } else call("th_let_go");
+  if (!o.went && o.up - o.at < STAY) { loose(); say("Hold it and slide up into the cube"); }
+  call("th_let_go");
 }
 addEventListener("pointerup", freeing); addEventListener("pointercancel", freeing);
 
@@ -428,7 +429,7 @@ function board(/** @type {number} */ dt) {
   const e = view.t = Math.min(1, view.t + dt / .26), k = 1 - (1 - e) ** 3, far = 4 * T + 2 * PEEK + 12 * pt;
   g.save(); g.beginPath(); g.rect(bx - PEEK - 16 * pt, by - PEEK - 16 * pt, 4 * T + 2 * PEEK + 32 * pt, 4 * T + 2 * PEEK + 32 * pt); g.clip();
   for (const [f, at] of e < 1 ? [[view.from, -k], [face, 1 - k]] : [[face, 0]]) { g.save(); g.translate(bx + view.dx * at * far + 1.5 * pt * shiver(0), by + view.dy * at * far + 1.5 * pt * shiver(1)); side(f); const o = leaner(); if (o) leaning(o.sound); g.restore(); }
-  if (grip?.went || st?.[S.DOING] === MIXING) { g.globalAlpha = .9; g.strokeStyle = COLOR[4]; g.lineWidth = 3 * pt; g.beginPath(); g.roundRect(bx - 3, by - 3 + (grip && grip.row >= 0 ? grip.row * T : 0), 4 * T + 6, (grip && grip.row >= 0 ? T : 4 * T) + 6, T * .2); g.stroke(); }   // what repeats
+  if (grip?.went) { g.globalAlpha = .9; g.strokeStyle = COLOR[4]; g.lineWidth = 3 * pt; g.beginPath(); g.roundRect(bx - 3, by - 3 + (grip && grip.row >= 0 ? grip.row * T : 0), 4 * T + 6, (grip && grip.row >= 0 ? T : 4 * T) + 6, T * .2); g.stroke(); }   // what repeats
   g.restore();
 }
 function leaning(/** @type {number} */ bent) {                                // the same sixteen tiles are a pad now: where the light is, is the sound

@@ -89,7 +89,7 @@ function wrecks(t, at) {
   mess(); t.ex.th_let_go(); t.ex.th_keep(); must(same(t.cells(), m) && !ask(), "Keep: kept"); t.ex.th_undo(); t.run(beat * 2); must(same(t.cells(), m), "and no Undo then"); t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at), "SOLVE takes that back");
   mess(); t.ex.th_let_go(); t.ex.th_turn(0, 1); must(!ask(), "another move keeps it too"); t.ex.th_turn(0, -1); must(same(t.cells(), m), "with the wreck in it"); mess(); const m2 = t.cells(); t.ex.th_let_go(); t.ex.th_undo(); t.run(beat * 1.1); must(same(t.cells(), m) && !same(m, m2), "a second wreck, undone, is the first one"); t.ex.th_solve(); t.run(t.bar(2.2)); must(same(t.cells(), at), "and SOLVE is home");
   mess(); t.ex.th_let_go(); t.ex.th_undo(); t.ex.th_turn(0, 1); t.ex.th_turn(0, -1); must(same(t.cells(), at) && !t.st()[5], "a hand faster than the beat: undone first");
-  t.ex.th_mix(); t.run(beat * 2.2); must(!same(t.cells(), at), "tapped, it does it by itself"); t.run(t.bar(2)); must(!same(t.cells(), at) && t.st()[5] === 0 && ask(), "for a bar or so, and stays"); t.ex.th_undo(); t.run(beat * 1.1); must(same(t.cells(), at) && turns() === was, "until Undo");
+  t.ex.th_held(); t.run(.1); t.ex.th_let_go(); t.run(t.bar(3)); must(same(t.cells(), at) && !ask() && turns() === was, "pressed and nothing pulled: nothing has moved, and nothing is asked");
 }
 function two(t, at) {                                                       // the other thumb, meanwhile
   const same = (a, b) => a.join() === b.join(), turns = () => t.st().slice(TURN, TURN + 12).map((v) => v & 15).join(), beat = t.bar(.25), was = turns(), ask = () => t.st()[244] === 1;
@@ -127,7 +127,7 @@ function keeps(t, at) {
   const same = (a, b) => a.join() === b.join();
   const k = new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), t.ex.th_save_n()).slice(), u = open(k); must(same(u.cells(), t.cells()), "what is kept comes back");
   k[0] ^= 1; must(same(open(k).cells(), at), "and something else is not taken for it");
-  const w = open(), b0 = w.cells(); w.run(w.bar(10)); must(same(w.cells(), b0), "nothing moves for ten bars"); let moved = 0, home = 0; for (let i = 0; i < 30; i++) { w.run(w.bar(1)); if (same(w.cells(), b0)) home++; else moved++; } must(moved > 5 && home > 5, `left alone it goes out and comes home (${moved} bars out, ${home} home)`);
+  const w = open(), b0 = w.cells(); w.run(w.bar(10)); for (let i = 0; i < 30; i++) w.run(w.bar(1)); must(same(w.cells(), b0), "left alone for forty bars: nothing has moved");
 }
 function sounds() {
   const names = (t, p) => { const b = new Uint8Array(t.ex.memory.buffer); let s = ""; for (; b[p]; p++) s += String.fromCharCode(b[p]); return s; };

@@ -14,14 +14,14 @@ A cube to play with one thumb on the walk home, or with two. Six symbols, six so
 | Tap a sound | The cube turns to it. Tap it again: off and on. The kick is off and on |
 | Drift | What is flicked keeps turning, a tile a bar. Switched on, the rows give a little: they wait for a push |
 | Hold Wreck, slide up into the cube | The rows and columns the thumb crosses are pulled along, and the beat it rests on repeats. Let go, and it stays wrecked, and Drift, New and Solve make room for Keep and Undo. Undo is the cube from before, on the next beat. They wait; turn or tap anything else, and it is kept |
-| Tap Wreck | It does that by itself for a bar or so, and stays. The same Keep and Undo |
+| Tap Wreck | Nothing moves. The rows wobble, to say that it wants to be held |
 | The two arrows | The buttons swap sides, for the other thumb; on its side, the whole layout does |
 | Solve | Back the way it came, landing on a one |
 | New | An empty cube, home, its sounds as made, quiet but for the kick. Again, before anything else is moved: the old one back. On a cube emptied by hand: as it came out of the box |
 | Drag or flick the small cube | It rolls, and the side that comes to the front is the one to play. A tap on one of its sides goes there |
 | Next | Another of the six cubes, on the next beat. Each stays as it was left |
 
-Left alone for twelve bars it turns one row now and then, and turns it back. The kick is no part of the cube, so no flick can lose the floor.
+Nothing turns that a hand has not turned: only what was flicked with Drift on goes on. The kick is no part of the cube, so no flick can lose the floor.
 
 - `cube.h` the cube: 96 tiles, 12 rings of 16, and a log of turns to undo. A ring at the edge does not turn the side beside it.
 - `path.h` which tile is next. `kits.h` the six cubes. `page.c` the sound, on the kit (`parts/k_*.h`), and what the page may call. `worklet.js`, `index.html` the page.
