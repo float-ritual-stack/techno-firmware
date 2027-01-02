@@ -11,6 +11,7 @@ A cube to play with one thumb on the walk home, or with two. Six symbols, six so
 | Two thumbs | Each does its own job. While one wrecks or bends, the other lights tiles, turns rows, or puts a sound off and on. What is tapped during a wreck is part of it: Keep keeps both, Undo takes both back |
 | Symbol, Side | What a tile sounds like: the symbol it carries, wherever it lands, or the side it is on. The switch moves nothing, and the tiles show what they play |
 | All, Around, Snake, Mine | The path. All: every side at once, a bar each. Around: one line round the cube, a row at a time, then under and over it. Snake: back and forth over a side and on to the next. Mine: the tiles you tap, in that order; tap one again and it is off the path |
+| Order | Only in Mine. Tap it, and taps make the order until Keep or Undo; with none yet it is on by itself. The rest of the time taps light tiles or put them out, and the order stays; one that is out is a rest |
 | Tap a sound | The cube turns to it. Tap it again: off and on. The kick is off and on |
 | Drift | What is flicked keeps turning, a tile a bar. Switched on, the rows give a little: they wait for a push |
 | Hold Wreck, slide up into the cube | The rows and columns the thumb crosses are pulled along, and the beat it rests on repeats. Let go, and it stays wrecked, and Drift, New and Solve make room for Keep and Undo. Undo is the cube from before, on the next beat. They wait; turn or tap anything else, and it is kept |

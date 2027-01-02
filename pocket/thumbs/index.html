@@ -43,6 +43,7 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 #by, #path { position: absolute; z-index: 2; top: 0; display: grid; } #path { grid-template-columns: auto auto; column-gap: 0.25rem; left: max(0.5rem, calc(50% - 15rem)); } .left #path { left: auto; right: max(0.5rem, calc(50% - 15rem)); } #by { right: max(0.5rem, calc(50% - 15rem)); } .left #by { right: auto; left: max(0.5rem, calc(50% - 15rem)); }
 #by, #cubes { grid-auto-flow: column; } #by { top: 2.875rem; } #by button, #cubes button { min-width: 3.5rem; } #cubes { position: absolute; z-index: 2; top: 0; display: grid; right: max(0.5rem, calc(50% - 15rem)); } .left #cubes { right: auto; left: max(0.5rem, calc(50% - 15rem)); } #cubes button { height: 2.75rem; font-size: 0.875rem; background: var(--lift); color: var(--soft); } #cubes button:first-child { border-radius: 0.75rem 0 0 0.75rem; } #cubes button:last-child { border-radius: 0 0.75rem 0.75rem 0; } #cubes .on { background: var(--copper); color: var(--ground); } #path button { min-width: 2.75rem; } :is(#by, #path) button { min-height: 2.75rem; font-size: 0.875rem; opacity: .6; } :is(#by, #path) .on { opacity: 1; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .35em; text-decoration-color: var(--copper); }
 .wide :is(#by, #cubes) { right: auto; left: 0.5rem; } .wide.left :is(#by, #cubes) { left: auto; right: 0.5rem; }
+#order { position: absolute; z-index: 2; width: 4rem; height: 2.75rem; border-radius: 0.75rem; background: var(--lift); color: var(--soft); } #order.on { background: var(--copper); color: var(--ground); }
 .wide #path { top: auto; bottom: 0; }
 #start { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.75rem; text-align: center; padding: 1.5rem 1.5rem 22vh; background: rgba(20, 17, 29, .8); }
 #start strong { font-size: 3.25rem; line-height: 1; letter-spacing: .1em; color: var(--copper); }
@@ -67,6 +68,7 @@ body.wide { display: grid; grid-template-columns: 1fr 18.75rem; grid-template-ro
   <canvas id="c" role="img" aria-label="A cube of lit tiles. Drag a row or a column to turn it, flick it to throw it to the next side, tap a tile to light it."></canvas>
   <p id="says" role="status"></p>
   <div id="path" role="group" aria-label="The path it plays"><button>All</button><button>Around</button><button>Snake</button><button>Mine</button></div>
+  <button id="order" hidden>Order</button>
   <div id="cubes" role="group" aria-label="The cube under your thumb"><button>Hits</button><button>Bends</button></div>
   <div id="by" role="group" aria-label="A tile sounds like"><button id="by-symbol">Symbol</button><button id="by-side">Side</button></div>
 </main>
@@ -78,7 +80,7 @@ body.wide { display: grid; grid-template-columns: 1fr 18.75rem; grid-template-ro
 <script>
 "use strict";
 const BUILD = "{{BUILD}}", $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
-const S = { STEP: 0, KIT: 1, BPM: 2, MUTE: 3, DRIFT: 4, DOING: 5, TURNED: 6, KICK: 7, LOUD: 8, NEXT: 9, LIT: 10, TURN: 16, SPIN: 28, DIAL: 40, CELL: 52, LIVES: 148, SPARE: 244, BY_SIDE: 245, PATH: 246, HEAD: 247, STEPS: 248, ORDER: 249, BEND: 345, BEND_TURN: 441 };   // page.c's th_state_t
+const S = { STEP: 0, KIT: 1, BPM: 2, MUTE: 3, DRIFT: 4, DOING: 5, TURNED: 6, KICK: 7, LOUD: 8, NEXT: 9, LIT: 10, TURN: 16, SPIN: 28, DIAL: 40, CELL: 52, LIVES: 148, SPARE: 244, BY_SIDE: 245, PATH: 246, HEAD: 247, STEPS: 248, ORDER: 249, BEND: 345, BEND_TURN: 441, ORDERING: 453 };   // page.c's th_state_t
 const /** @type {string[]} */ MARK = ["M4 8.5h16M4 15.5h16", "M6 19l5-14M13 19l5-14", "M12 5.5a6.5 6.5 0 1 0 .01 0z", "M12 5v14M5 12h14", "M12 3.5l8.5 8.5-8.5 8.5-8.5-8.5z", "M3 9q4.5-6 9 0t9 0M3 16.5q4.5-6 9 0t9 0"];   // 24 by 24, a line drawn
 const KICK = 6, SOLVING = 2, HOMING = 4, NAMES = ["Low", "Hats", "Voice", "Tick", "Metal", "Air", "Kick"], COLOR = ["#ff9a45", "#ffd98c", "#9c8cf0", "#ef7f86", "#d4562f", "#7f9fe0", "#f6e6d8"];
 /** @typedef {[number, number, number]} V3 */
@@ -151,12 +153,14 @@ function paint() {
   wrecking(st);
   for (const [id, on] of [["by-symbol", !st[S.BY_SIDE]], ["by-side", !!st[S.BY_SIDE]]]) { const b = $(String(id)); b.classList.toggle("on", !!on); b.ariaPressed = String(!!on); }
   [...$("path").children].forEach((b, i) => { const on = i === st?.[S.PATH]; b.classList.toggle("on", on); b.ariaPressed = String(on); });
+  const mine = st[S.PATH] === MINE && !bending, pen = $("order"); if (pen.hidden === mine) { pen.hidden = !mine; size(); }
+  pen.classList.toggle("on", !!st[S.ORDERING]); pen.ariaPressed = String(!!st[S.ORDERING]);
   [...$("cubes").children].forEach((b, i) => { const on = !!i === bending; b.classList.toggle("on", on); b.ariaPressed = String(on); });
   $("solve").classList.toggle("on", st[S.DOING] === SOLVING);
   if (performance.now() > quiet && !fingers.length && !grip) hint();
 }
 const unmade = () => st?.[S.PATH] === MINE && !st.slice(S.ORDER, S.ORDER + 96).some(Boolean);
-function hint() { const p = $("says"); p.classList.remove("big"); if (playing && bending) { p.textContent = drew > 1 ? "" : ["Draw along a row: up is bright, down is dark", "Flick a row to throw it, or pull it by its edge"][drew]; return; } if (playing && unmade()) { p.textContent = "Tap tiles in the order you want them"; return; } p.textContent = !playing || hinted > 3 ? "" : ["Drag a row to move its hits", "Now flick one right off the side", "Press and stay to bend the sound", "Hold Wreck and slide up into the cube"][hinted]; }
+function hint() { const p = $("says"); p.classList.remove("big"); if (playing && bending) { p.textContent = drew > 1 ? "" : ["Draw along a row: up is bright, down is dark", "Flick a row to throw it, or pull it by its edge"][drew]; return; } if (playing && unmade()) { p.textContent = "Tap tiles in your order"; return; } p.textContent = !playing || hinted > 3 ? "" : ["Drag a row to move its hits", "Now flick one right off the side", "Press and stay to bend the sound", "Hold Wreck and slide up into the cube"][hinted]; }
 NAMES.forEach((_, i) => {
   const k = i ? i - 1 : KICK, b = document.createElement("button"), dot = document.createElement("i");
   dot.style.setProperty("--c", COLOR[k]); if (i) dot.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MARK[k]}"/></svg>`; b.append(dot, NAMES[k]); $("sounds").append(b);
@@ -288,11 +292,12 @@ function gone(/** @type {Finger} */ f) {
   if (f.mode !== "turn") return;
   const o = fingers.find((q) => q.mode === "turn"); call("th_hand", o ? line[o.face][o.line][0] : -1);
 }
+const apart = (/** @type {number} */ c) => { if (st && st[S.PATH] === MINE && !st[S.ORDERING] && !st[S.ORDER + c]) say("Not in your order"); };   // it is not heard there. The button that changes that is beside the words
 function settle(/** @type {Finger} */ f) {                                  // it is really gone
   gone(f);
   if (f.mode === "draw") { inked(f); return; }
   if (bending) return;
-  if (f.mode === "wait" && f.up - f.at < STAY) { const c = f.face * 16 + f.cell; call("th_tap", c); if (st && !st[S.CELL + c]) flare[c] = .5; buzz(8); later(); why(s_(c)); }
+  if (f.mode === "wait" && f.up - f.at < STAY) { const c = f.face * 16 + f.cell; call("th_tap", c); if (st && !st[S.CELL + c]) flare[c] = .5; buzz(8); later(); why(s_(c)); apart(c); }
   if (f.mode === "turn" && st?.[S.BY_SIDE]) why(f.face);
   if (f.mode === "lean") { if (!fingers.some((o) => o.mode === "lean" && o.sound === f.sound)) call("th_lift", f.sound); later(); if (f.off) say(`${NAMES[f.sound]} is off again. Tap it below`); }
 }
@@ -348,9 +353,10 @@ press($("drift"), () => {                                                 // (on
   if (to) loose();
   say(to ? "What you flick keeps turning" : "It holds still"); later();
 });
+press($("order"), () => { if (!st || grip) return; if (!unmade()) call(st[S.ORDERING] ? "th_keep" : "th_order"); buzz(8); if (!st[S.ORDERING] || unmade()) say("Tap tiles in your order"); later(); });
 press($("by-symbol"), () => { call("th_by_side", 0); say("A Low tile stays Low, wherever it lands"); later(); });
 press($("by-side"), () => { call("th_by_side", 1); say("A tile plays the side it lands on"); later(); });
-[...$("path").children].forEach((b, i) => press(/** @type {HTMLElement} */ (b), () => { call("th_path", i); wake.fill(0); later(); say(["All six sides at once", "Around the cube, a row at a time", "Back and forth, side after side", "Tap tiles in the order you want them"][i]); }));
+[...$("path").children].forEach((b, i) => press(/** @type {HTMLElement} */ (b), () => { call("th_path", i); wake.fill(0); later(); say(["All six sides at once", "Around the cube, a row at a time", "Back and forth, side after side", "Tap tiles in your order"][i]); }));
 $("stop").onclick = () => { if (playing) { halt("Go on"); ac?.suspend().catch(() => {}); } else start(); };
 
 /* ---- wrecking it. Held, the button goes with the thumb up into the cube: what it crosses it pulls along, and the row it is on is the beat that
@@ -416,6 +422,14 @@ function fit() {                                                            // S
   [PEEK, SLOP, NEAR] = [20 * pt, 12 * pt, 24 * pt];
   document.documentElement.style.fontSize = `${16 * pt}px`; document.body.classList.toggle("wide", wide);
 }
+function over() {                                                            // what stands right above the tiles: the words, and Order in Mine
+  const wide = Math.max(16 * pt, bx - PEEK), pen = $("order"), says = $("says").style, paths = $("path").getBoundingClientRect(), by_ = $("by").getBoundingClientRect(), top = Math.max(0, by - PEEK - 46 * pt), b = 64 * pt, gap = 4 * pt;
+  const edge = [bx - PEEK, bx + 4 * T + PEEK - b], tight = !pen.hidden && paths.top < top && paths.bottom > top, side = left ? 1 : 0, room = pen.hidden ? 0 : b;
+  let at = edge[side], from = wide + room, to = Math.min(W - 16 * pt, bx + 4 * T + PEEK) - room;
+  if (tight) { at = [paths.right + gap, paths.left - gap - b][side]; from = [at + b + gap, by_.right][side]; to = [by_.left, at - gap][side]; }   // a short screen: next to the paths, not on them
+  says.top = `${by - PEEK - 6 * pt}px`; says.left = `${from}px`; says.right = `${W - to}px`;
+  pen.style.top = `${top}px`; pen.style.left = `${at}px`;
+}
 function size() {
   px = Math.min(devicePixelRatio || 1, 2 / pt ** .5); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * px; cv.height = H * px;
   const wide = document.body.classList.contains("wide"), high = H - (wide ? 76 : 150) * pt;
@@ -423,7 +437,7 @@ function size() {
   const room = by - PEEK - 30 * pt;
   const beside = W - 4 * T - 2 * PEEK - 10 * pt;                                  // (on its side: what is left for the small cube)
   cubeX = W / 2; if (wide) cubeX = left ? W - beside / 2 : beside / 2; cubeY = wide ? H * .5 : room / 2 + 2; cubeR = Math.min(wide ? beside * .5 : room * .52, H * .3) / 7;
-  $("says").style.top = `${by - PEEK - 6 * pt}px`; $("says").style.left = `${Math.max(16 * pt, bx - PEEK)}px`; $("says").style.right = `${Math.max(16 * pt, W - bx - 4 * T - PEEK)}px`;
+  over();
   pads.length = 0; for (let k = 0; k < 6; k++) pads.push([pad(k, 0), pad(k, .45), pad(k, .8), pad(k, 1)]);
 }
 new ResizeObserver(size).observe(cv); new ResizeObserver(fit).observe(document.body); fit();
@@ -471,7 +485,7 @@ function side(/** @type {number} */ f) {                                   // a 
 function route(/** @type {Float32Array} */ s, /** @type {number} */ f) {     // the path a hand has made, as far as it is on this side
   const /** @type {number[]} */ all = []; for (let c = 0; c < 96; c++) if (s[S.ORDER + c]) all[s[S.ORDER + c] - 1] = c;
   const mid = (/** @type {number} */ c) => [((c & 3) + .5) * T, ((c >> 2 & 3) + .5) * T], here = (/** @type {number | undefined} */ c) => c !== undefined && c >> 4 === f;
-  g.strokeStyle = g.fillStyle = "#f6e6d8"; g.lineWidth = 3 * pt; g.lineCap = "round"; g.globalAlpha = .42; g.beginPath();
+  g.strokeStyle = g.fillStyle = "#f6e6d8"; g.lineWidth = (s[S.ORDERING] ? 4 : 1.5) * pt; g.lineCap = "round"; g.globalAlpha = s[S.ORDERING] ? .6 : .4; g.beginPath();   // thin: it stays as it is
   all.forEach((c, i) => {                                                     // from rim to rim, so that the marks stay clear
     if (!here(c) || !here(all[i + 1])) return;
     const [a, b] = mid(c), [x, y] = mid(all[i + 1]), d = Math.hypot(x - a, y - b), k = .3 * T / d;

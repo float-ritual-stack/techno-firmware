@@ -99,6 +99,9 @@ async function paths({ p, S, wait, shot, at }) {                              //
   await p.tap("#new"); await pick("Mine"); await wait(300); must((await S("$('says').textContent")).startsWith("Tap tiles"), "Mine: it says what it waits for"); await wait(3500); await shot("22-mine-empty");
   for (const q of [[0, 0], [1, 1], [3, 1], [2, 2], [2, 3], [0, 3]]) { await p.touchscreen.tap(...await at(...q)); await wait(160); } await wait(1200); await shot("23-mine"); must((await S("Array.from(st.slice(S.ORDER + face * 16, S.ORDER + face * 16 + 16)).join()")) === "1,0,0,0,0,2,0,3,0,0,4,0,6,0,5,0", "tiles tapped are played in that order");
   await p.touchscreen.tap(...await at(3, 1)); await wait(200); must(await S("st[S.ORDER + face * 16 + 7] === 0 && st[S.ORDER + face * 16 + 10] === 3"), "tapped again, it is off the path");
+  const order = "Array.from(st.slice(S.ORDER, S.ORDER + 96)).join()", o0 = await S(order), n0 = sum(await S(cells)); must(await S("$('order').classList.contains('on') && !$('ask').hidden"), "Keep and Undo wait"); await p.tap("#keep"); await wait(200); await p.touchscreen.tap(...await at(1, 1)); await wait(200);
+  must((await S(order)) === o0 && sum(await S(cells)) < n0, "Keep: now a tap puts a tile out, and it stays in the order"); await p.touchscreen.tap(...await at(0, 2)); await wait(200); must((await S(order)) === o0, "one that is not in it lights, and stays out of it"); await shot("25-kept");
+  await p.tap("#order"); await wait(200); must(await S("st[S.ORDERING] === 1 && !$('ask').hidden"), "Order: on, with Keep and Undo"); await p.touchscreen.tap(...await at(3, 3)); await wait(200); must((await S(order)) !== o0, "a tap changes the order"); await shot("26-ordering"); await p.tap("#undo"); await wait(200); must((await S(order)) === o0 && await S("$('ask').hidden"), "Undo: as it was");
   await pick("All"); await p.tap("#new"); await p.tap("#new"); await wait(300); must(await S("st[S.PATH] === 0 && st[S.HEAD] === -1"), "and All again");
 }
 async function rolls({ p, S, wait, shot, touch }) {                           // the small cube under the thumb, and New
@@ -112,6 +115,7 @@ async function rolls({ p, S, wait, shot, touch }) {                           //
 async function short() {                                                    // a phone with the browser's bars in the way
   const { p, S, shot, wait } = await open(390, 640);
   await p.tap("#start"); await p.waitForFunction("playing"); await wait(500); await shot("24-short"); must(await S("$('path').getBoundingClientRect().bottom < cv.getBoundingClientRect().top + by - PEEK"), "a short one: the paths are over the tiles, not on them");
+  await p.tap("#path button:nth-child(4)"); await wait(300); must(await S("(() => { const o = $('order').getBoundingClientRect(), on = (i) => { const r = $(i).getBoundingClientRect(); return o.left < r.right && r.left < o.right && o.top < r.bottom && r.top < o.bottom; }; return !on('path') && !on('by') && !on('says'); })()"), "and Order beside them"); await shot("24-short-mine");
 }
 async function far() {                                                      // Safari zoomed out to 50%: a phone that says it is twice as wide
   const { p, S, wait, shot, swipe, touch } = await open(880, 1660);

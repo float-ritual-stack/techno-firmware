@@ -108,6 +108,16 @@ function paths() {
   }
   mine(); gone(); bends();
 }
+function ordered(t, order) {                                                // Keep, and a tap is a tap. Order, and it isn't, until Keep or Undo
+  const on = () => t.st()[453], ask = () => t.st()[244], lit = (c) => !!Number(t.cells()[c]), r0 = lit(14), x0 = lit(50), c0 = t.cells().join(); must(!on() && !ask(), "Keep: the order is made");
+  t.ex.th_tap(14); t.ex.th_tap(50); must(order().join() === "1,2,3,4" && !t.st()[ORDER + 50] && lit(14) !== r0 && lit(50) !== x0 && !on(), "a tap lights a tile or puts it out, and the order stays");
+  line(t, 5); let q = line(t, 8); while (q[0][0] !== 5) q = q.slice(1); must(q.slice(0, 4).map(([c]) => c).join() === "5,6,14,21", "one that is out keeps its time, as a rest"); t.ex.th_tap(14); t.ex.th_tap(50);
+  t.ex.th_path(1); t.ex.th_path(3); must(!on() && order().join() === "1,2,3,4", "back from another path: as it was"); const c1 = t.cells().join();
+  t.ex.th_order(); must(on() === 1 && ask() === 1, "Order: and both buttons wait"); t.ex.th_tap(6); t.ex.th_tap(60); t.run(t.bar(3)); must(on() === 1 && order().join() === "1,0,2,3" && t.st()[ORDER + 60] === 4, "taps change it, however long it takes");
+  const v = t.ex.th_line(0, 1); t.ex.th_turn(v >> 6, 3); must(on() === 1, "a turn doesn't end it"); t.ex.th_undo(); must(!on() && !ask() && order().join() === "1,2,3,4", "Undo: the order from before"); t.ex.th_turn(v >> 6, -3); must(t.cells().join() === c1, "and the tiles the taps changed, turned meanwhile or not");
+  t.ex.th_order(); t.ex.th_tap(6); t.ex.th_keep(); must(order().join() === "1,0,2,3" && !on(), "Keep: the new one"); t.ex.th_order(); t.ex.th_undo(); must(order().join() === "1,0,2,3", "which Undo no longer takes back"); if (c0 !== c1) console.log("    (a note was taken from a neighbour)");
+  t.ex.th_order(); t.ex.th_tap(14); t.ex.th_tap(21); t.ex.th_tap(6); t.ex.th_tap(14); t.ex.th_tap(21); t.ex.th_held(); must(!on(), "Wreck keeps it"); t.ex.th_let_go(); must(order().join() === "1,2,3,4", "and it is the one for what follows");
+}
 function mine() {
   const t = open(), same = (a, b) => a.join() === b.join(); t.ex.th_mute(6, 1); t.ex.th_path(3); t.run(6); must(rms(t.run(2)) < -100, "Mine, before a tap: silent"); wipe(t); wipe(t); t.ex.th_new(); t.ex.th_path(3);
   for (const c of [5, 6, 14, 21]) t.ex.th_tap(c); line(t, 5); let a = line(t, 12); while (a[0][0] !== 5) a = a.slice(1);
@@ -115,8 +125,9 @@ function mine() {
   const gap = (i) => (a[i + 1][1] - a[i][1]) & 15; must(gap(0) === 1 && gap(1) === 2 && gap(2) === 4 && a[4][1] % 4 === 0, `next to each other a 16th, further apart longer, and again on a beat (${[0, 1, 2, 3].map(gap)})`); must(rms(t.run(4)) > -45, "and heard");
   const order = () => [5, 6, 14, 21].map((c) => t.st()[ORDER + c]), before = t.cells(); must(order().join() === "1,2,3,4", "the page is told the order");
   const v = t.ex.th_line(0, 1); t.ex.th_turn(v >> 6, 3); must(order().join() === "1,2,3,4" && !same(t.cells(), before), "a turn leaves the path where it is, and brings other tiles onto it"); t.ex.th_turn(v >> 6, -3);
-  t.ex.th_held(); t.ex.th_tap(6); t.ex.th_tap(40); t.ex.th_let_go(); must(order().join() === "1,0,2,3" && t.st()[ORDER + 40] === 4, "a tap on one of them takes it off, and the next goes on the end"); t.ex.th_undo(); t.run(t.bar(.3)); must(order().join() === "1,2,3,4" && same(t.cells(), before), "Undo after a wreck: the path too");
-  t.ex.th_new(); must(order().join() === "0,0,0,0", "New: no path"); t.ex.th_new(); must(order().join() === "1,2,3,4", "New again: that one");
+  t.ex.th_held(); t.ex.th_tap(6); t.ex.th_tap(40); t.ex.th_let_go(); must(order().join() === "1,2,3,4" && !t.st()[ORDER + 40] && !same(t.cells(), before), "a tap during a wreck is only a tap"); t.ex.th_undo(); t.run(t.bar(.3)); must(order().join() === "1,2,3,4" && same(t.cells(), before), "Undo after a wreck: as it was");
+  t.ex.th_keep(); ordered(t, order);
+  t.ex.th_new(); must(order().join() === "0,0,0,0" && t.st()[453] === 1, "New: no path, and taps make one"); t.ex.th_new(); must(order().join() === "1,2,3,4", "New again: that one");
   const k = new Uint8Array(t.ex.memory.buffer, t.ex.th_save_at(), t.ex.th_save_n()).slice(), w = open(k); must(w.st()[PATH] === 3 && w.st()[ORDER + 14] === 3, "the path is kept"); t.ex.th_path(0); t.run(.1); must(t.st()[HEAD] === -1 && same(t.cells(), before), "All: as ever, and the tiles have not moved");
 }
 const BEND = 345, BEND_TURN = 441;
