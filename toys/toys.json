@@ -94,6 +94,7 @@
       ]
      ]
     },
+    {"id": "pocket-thumbs3d", "name": "THUMBS 3D", "line": "The cube is the instrument: take hold of its rows, flick hits round its corners, and choose the way it is read and how it drifts.", "url": "../pocket/thumbs3d/", "by": "Claude Opus 5.6", "when": "2027-01-01"},
     {
      "id": "pocket-thumbs",
      "name": "THUMBS",

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>THUMBS 3D</title>
+<meta name="claude:search" content="THUMBS 3D, a cube of lit tiles you hold and play: flick its rows, roll it over, choose how it is read and how its rows drift">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#07070c">
+<!-- SPDX-License-Identifier: MPL-2.0 -->
+<style>
+@font-face { font-family: Grotesk; font-weight: 700; src: url(fonts/Grotesk.woff) format("woff"); font-display: swap; }
+:root { --ground: #07070c; --pale: #e8ebf5; --soft: #8d95ad; --rim: #2a2f42; --lift: #11131d; --hot: #ff4a1c; --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { height: 100%; margin: 0; background: var(--ground); color: var(--pale); overflow: hidden; overscroll-behavior: none; }
+body { font: 700 0.875rem/1.2 Grotesk, system-ui, sans-serif; display: flex; flex-direction: column; height: 100dvh; user-select: none; -webkit-user-select: none; touch-action: none;
+  padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+button, a { font: inherit; color: inherit; background: none; border: 0; padding: 0; text-decoration: none; cursor: pointer; -webkit-touch-callout: none; touch-action: manipulation; }
+button:focus-visible, a:focus-visible { outline: 0.125rem solid var(--pale); outline-offset: -0.125rem; }
+[hidden] { display: none !important; }
+svg { fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; display: block; }
+header { display: flex; justify-content: space-between; align-items: center; padding: 0 0.75rem 0 1rem; }
+h1 { font-size: 1.125rem; letter-spacing: .12em; margin: 0; text-shadow: -0.06em 0 #ff003c99, 0.06em 0 #00c8ff99; white-space: nowrap; }
+#which { font: 0.6875rem var(--mono); color: var(--soft); white-space: nowrap; }
+nav { display: flex; gap: 0.5rem; color: var(--soft); white-space: nowrap; } nav > * { height: 2.75rem; line-height: 2.75rem; min-width: 2.75rem; text-align: center; display: grid; place-items: center; } #hand svg { width: 1.375rem; }
+main { position: relative; flex: 1; min-height: 0; }
+canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; display: block; }
+#tags { position: absolute; inset: 0; pointer-events: none; font: 0.6875rem var(--mono); color: var(--soft); } #tags span { position: absolute; left: 0; top: 0; white-space: nowrap; opacity: .0; } #tags .main { opacity: 1; color: var(--pale); }
+#reticle { position: absolute; inset: 0; pointer-events: none; } #reticle::before { content: ""; position: absolute; top: 0; bottom: 0; left: var(--x); width: 1px; background: var(--hot); } #reticle::after { content: ""; position: absolute; left: 0; right: 0; top: var(--y); height: 1px; background: var(--hot); }
+#says { margin: 0; height: 1.375rem; text-align: center; color: var(--soft); white-space: nowrap; overflow: hidden; } #says.big { color: var(--pale); font-size: 1.0625rem; }
+.row { display: flex; justify-content: space-between; padding: 0 0.5rem; gap: 0.5rem; }
+.set { display: flex; } .set button { min-width: 2.75rem; height: 2.75rem; padding: 0 0.375rem; color: var(--soft); display: grid; place-items: center; position: relative; } .set button::after { content: ""; position: absolute; left: 0.375rem; right: 0.375rem; bottom: 0.25rem; height: 0.125rem; background: var(--rim); } .set .on { color: var(--pale); } .set .on::after { background: var(--hot); }
+.set svg { width: 1.5rem; height: 1.5rem; } .set circle { fill: currentColor; stroke: none; } .set .on circle { fill: var(--hot); }
+#ways { flex: 1; } #ways button { flex: 1; min-width: 0; }
+#drifting { display: flex; gap: 0.25rem; } #drifting.idle { opacity: .5; }
+#sounds { display: grid; grid-template-columns: repeat(7, 1fr); padding: 0 0.5rem; touch-action: none; }
+#sounds button { touch-action: none; height: 3.375rem; font-size: 0.75rem; color: var(--soft); display: grid; justify-items: center; align-content: center; gap: 0.25rem; position: relative; }
+#sounds i { width: 1.625rem; height: 1.625rem; border-radius: 0.375rem; border: 0.09375rem solid var(--c); color: var(--c); display: grid; place-items: center; transform: scale(var(--big, 1)); position: relative; box-shadow: 0 0 calc(1.25rem * var(--lit, 0)) var(--c); } #sounds i::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: var(--c); opacity: calc(.12 + .75 * var(--lit, 0)); } #sounds svg { width: 1.125rem; position: relative; stroke-width: 2.6; }
+#sounds button:first-child i { border-radius: 50%; } #sounds .here { color: var(--pale); } #sounds .here span { text-decoration: underline; text-decoration-color: var(--hot); text-decoration-thickness: 0.125rem; text-underline-offset: .3em; }
+#sounds .out { opacity: .45; } #sounds .out span { text-decoration: line-through; } #sounds .out i { border-style: dashed; box-shadow: none; } #sounds .out i::before { opacity: 0; }
+#sounds .moved { z-index: 1; transform: translateX(var(--dx, 0)); } #sounds .takes i { outline: 0.125rem dashed var(--pale); outline-offset: 0.25rem; }
+#acts { display: grid; grid-template-columns: 1fr .8fr .95fr 1.2fr 1.2fr; gap: 0.375rem; padding: 0.25rem 0.75rem 0.625rem; }
+#acts button { height: 3.25rem; border-radius: 0.5rem; background: var(--lift); border: 1px solid var(--rim); } #acts .on { background: var(--hot); border-color: var(--hot); color: #140500; } #acts #wreck { border-color: var(--hot); font-size: 1.0625rem; touch-action: none; } #acts #next { font-size: 1.0625rem; }
+#ask { grid-column: span 3; order: -1; display: grid; grid-template-columns: 1fr 1fr; gap: 0.375rem; } #acts #ask button { background: var(--pale); color: var(--ground); } .left #ask { order: 6; } #acts.held > * { opacity: .35; }
+.left #acts { grid-template-columns: 1.2fr 1.2fr .95fr .8fr 1fr; } .left #next { order: 1; } .left #wreck { order: 2; } .left #solve { order: 3; } .left #new { order: 4; } .left #drift { order: 5; }
+#sheet { position: absolute; inset: 0; background: rgba(7, 7, 12, .78); display: flex; flex-direction: column; padding: 0 0.5rem; } #shelves { justify-content: space-between; }
+#leaves { flex: 1; min-height: 0; display: grid; grid-template: repeat(4, 1fr) / repeat(4, 1fr); gap: 0.375rem; width: 100%; max-width: 32rem; margin: auto; } #leaves button { min-width: 0; border: 1px solid var(--rim); border-radius: 0.5rem; background: rgba(17, 19, 29, .8); font-size: 0.75rem; display: grid; align-content: center; justify-items: center; gap: 0.25rem; overflow: hidden; } #leaves .on { border-color: var(--hot); box-shadow: inset 0 0 0 1px var(--hot); } #leaves button:disabled { opacity: .25; }
+#leaves i { display: flex; flex-wrap: wrap; justify-content: center; color: var(--c); max-width: 4rem; } #leaves svg { width: 1.125rem; }
+#start { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.75rem; text-align: center; padding: 1.5rem 1.5rem 20vh; background: linear-gradient(rgba(7, 7, 12, .15), rgba(7, 7, 12, .92) 55%); }
+#start strong { font-size: 2.75rem; line-height: 1; letter-spacing: .1em; text-shadow: -0.04em 0 #ff003cbb, 0.04em 0 #00c8ffbb; } #start span { font-size: 1.0625rem; max-width: 18em; text-wrap: balance; } #start small { color: var(--soft); font: 0.6875rem var(--mono); } #start em { font-style: normal; margin-top: 0.5rem; padding: 1.125rem 2.75rem; background: var(--hot); color: #140500; border-radius: 0.5rem; font-size: 1.25rem; }
+#session { position: absolute; z-index: 5; left: 0; right: 0; bottom: calc(1.25rem + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 0.5rem; padding: 0 0.75rem; } #start[hidden] + #session { display: none; } #session button { height: 3rem; padding: 0 0.875rem; border-radius: 0.5rem; background: var(--lift); border: 1px solid var(--rim); color: var(--soft); }
+body:not(.wide) :is(header, .row, #sounds, #acts) { width: 100%; max-width: 30rem; margin-inline: auto; }
+@media (max-width: 350px) { .set button { padding: 0 0.1875rem; } nav { gap: 0; } h1 { letter-spacing: .04em; } .row { padding: 0 0.25rem; gap: 0.25rem; } #drifting { gap: 0; } .set button::after { left: 0.1875rem; right: 0.1875rem; } .set:not(#ways) button { font-size: 0.8125rem; min-width: 2.375rem; padding: 0 0.125rem; } }
+/* on its side */
+body.wide { display: grid; grid-template-columns: 1fr 23rem; grid-template-rows: auto 1fr auto auto auto auto auto auto; } .wide main { grid-column: 1; grid-row: 1 / 9; } .wide > :is(header, .row, #sounds, #acts, #says) { grid-column: 2; } .wide header { grid-row: 1; } .wide #says { grid-row: 2; align-self: center; font-size: 0.8125rem; }
+.wide.left { grid-template-columns: 23rem 1fr; } .wide.left main { grid-column: 2; } .wide.left > :is(header, .row, #sounds, #acts, #says) { grid-column: 1; }
+@media (max-height: 400px) { .wide #sounds button { height: 3rem; } .wide #acts button { height: 2.875rem; } }
+</style>
+</head>
+<body>
+<header><div><h1>THUMBS 3D</h1><div id="which"></div></div>
+  <nav><a href="../../toys/">All the toys</a><button id="hand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5L4 9l4 4M4 9h16M16 11l4 4-4 4M20 15H4"/></svg></button><button id="stop">Stop</button></nav></header>
+<div class="row"><div id="ways" class="set" role="group" aria-label="The way across a side"><button></button><button></button><button></button><button></button><button></button><button></button><button></button><button></button></div></div>
+<div class="row"><div id="sides" class="set" role="group" aria-label="How the sides take turns">
+    <button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h4v4H3zM10 5h4v4h-4zM17 5h4v4h-4zM3 15h4v4H3zM10 15h4v4h-4zM17 15h4v4h-4z" fill="currentColor"/></svg></button>
+    <button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h4v4H3zM10 5h4v4h-4z" fill="currentColor"/><path d="M17 5h4v4h-4zM3 15h4v4H3zM10 15h4v4h-4zM17 15h4v4h-4z"/></svg></button>
+    <button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5h4v4H3z" fill="currentColor"/><path d="M10 5h4v4h-4zM17 5h4v4h-4zM3 15h4v4H3zM10 15h4v4h-4zM17 15h4v4h-4z"/></svg></button>
+    <button><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 12a8 8 0 1 1-2.5-5.8M18 2v4.5h-4.5"/></svg></button></div>
+  <div id="cubes" class="set" role="group" aria-label="What is under your thumb"><button>Hits</button><button>Bends</button><button>Sounds</button></div></div>
+<main>
+  <canvas id="c" role="img" aria-label="A cube of lit tiles. Drag a row to turn it, flick it to throw it round the corner, tap a tile to light it, drag beside the cube to roll it."></canvas>
+  <div id="tags"></div><div id="reticle" hidden></div>
+  <div id="sheet" hidden><div id="shelves" class="set" role="group" aria-label="Sounds to pick from"><button>Kits</button><button>Kicks</button><button>Hats</button><button>Drums</button><button>Notes</button><button>Samples</button></div><div id="leaves"></div></div>
+</main>
+<p id="says" role="status"></p>
+<div class="row"><div id="by" class="set" role="group" aria-label="A tile sounds like"><button>Symbol</button><button>Side</button></div>
+  <div id="drifting"><div id="who" class="set" role="group" aria-label="Which rows drift"><button>All</button><button>In turn</button></div><div id="when" class="set" role="group" aria-label="When they drift"><button>Hit</button><button>Beat</button><button>Bar</button></div></div></div>
+<div id="sounds"></div>
+<div id="acts"><button id="drift" aria-pressed="false">Drift</button><button id="new">New</button><button id="solve">Solve</button><button id="wreck">Wreck</button><button id="next">Next &rsaquo;</button><div id="ask" hidden><button id="keep">Keep</button><button id="undo">Undo</button></div></div>
+<button id="start"><strong>THUMBS 3D</strong><span>Every symbol is a sound, every lit tile a hit. Take hold of the cube and turn its rows.</span><em>Start</em><small>Recorded drums by MckAudio, CC0</small></button>
+<div id="session"><button id="share" hidden>Share session</button><button id="copy" hidden>Copy session</button><button id="before" hidden>Share the one before</button></div>
+<script type="module" src="page.js?b={{BUILD}}"></script>
+</body>
+</html>

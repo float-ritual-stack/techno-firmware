@@ -27,7 +27,7 @@ deferred (Evan, 2026-12-09).
 | `tools/render.c`, `tools/preview.sh` | Offline renderer with the measured report (knobs, touches, CALLs and keys at given seconds); publishes the preview site |
 | `guide/music-feels-wrong.html` | Evan's field guide (symptom, word, what to turn), with live Wrong/Better demos; `make preview` publishes it at `/guide/` |
 | `tools/trace.py` | Replays a session pasted from the emulator ("Copy session") in the host simulator, a line a gesture |
-| `tools/session.mjs` | The same for a session shared from TENEMENT's, HANDS' or THUMBS' phone page: what the hands did, in words, and `--wav` for the sound |
+| `tools/session.mjs` | The same for a session shared from TENEMENT's, HANDS', THUMBS' or THUMBS 3D's phone page: what the hands did, in words, and `--wav` for the sound |
 | `tools/checks.c` | The engine's checks without ears: determinism, the arc, the itch, the CALLs, the keys, and for every knob that its two ends differ. `build/checks list` |
 | `fm1-base/` | Submodule (pinned). Do not edit; its toolchains live in `fm1-base/.toolchain` and `.venv` |
 | `.emsdk/`, `ref/`, `build/`, `out/`, `site/` | Ignored: Emscripten, reference firmwares (RAND, AMB-1, HYP-1, DUB-1), outputs |

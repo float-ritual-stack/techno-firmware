@@ -11,11 +11,19 @@
 #include "kits.h"
 #include "sounds.h"
 #include "pcm.h"
+#ifdef THUMBS_3D                         /* pocket/thumbs3d: the same cube and the same sounds, read and drifting in more ways. What is its own is in its folder; here is only where it takes over */
+#include "../thumbs3d/plan.h"
+#include "../thumbs3d/owner.h"
+#endif
 
 #define OUT(name) __attribute__((export_name(#name))) name
 #define BLOCK 128
 
+#ifdef THUMBS_3D
+enum { SAVE_MAGIC = 0x54483344 };
+#else
 enum { SAVE_MAGIC = 0x54484d31 };
+#endif
 enum { AT_KICK = CF_N, PLACES };         /* where a sound can be: the six sides, and the kick's place */
 enum { RECORDED = 160, KITS_OWN = PCM_KITS + SETS_OURS, WHOLE = KITS_OWN + KITS };   /* a sound's number: K_CUT's, or from RECORDED on, PCM's. WHOLE: the kits to flip through: recorded, ours, and what each cube came with */
 typedef enum { TH_PLAY, TH_SOLVE = 2, TH_HELD, TH_HOMING } th_doing;   /* HELD: a thumb wrecks it. HOMING: UNDO, on the beat */
@@ -35,11 +43,17 @@ typedef struct {
     int8_t bend[KITS][CB_CELLS];         /* the second cube: what a hit on this place does to its sound, -100 dark and short .. 100 bright and long. It turns by itself, apart from the tiles */
     th_sounds sounds[KITS];
     uint8_t mine[KITS][PLACES];          /* the kit a hand put together, when a whole one went over it. One more, as above */
+#ifdef THUMBS_3D
+    pl_choice plan;
+#endif
 } th_save;
 #define UP_TO(what) ((__builtin_offsetof(th_save, what) + 3u) & ~3u)   /* how long one was from before that was in it: a whole number of words */
 typedef struct {                         /* what the page draws from, floats all of it */
     float step, kit, bpm, mute, drift, doing, turned, kick, loud, next;
     float lit[CF_N], turn[CB_RINGS], spin[CB_RINGS], dial[CF_N][2], cell[CB_CELLS], lives[CB_CELLS], spare, by_side, path, head, steps, order[CB_CELLS], bend[CB_CELLS], bend_turn[CB_RINGS], ordering, sound[PLACES], kind[PLACES], level[PLACES], kick_dial[2], came[PLACES], whole, mine[PLACES], have;
+#ifdef THUMBS_3D
+    float heads[CF_N], way, sides, who, when;   /* heads: the tiles that are read now, or -1 */
+#endif
 } th_state_t;
 
 static struct {
@@ -71,6 +85,12 @@ static struct {
     int next, left, hand, last, way;   /* next: the kit to come on the beat, or -1. left: what SOLVE has to go, 16ths */
     int8_t spin[CB_RINGS];
     int32_t turn[CB_RINGS];
+#ifdef THUMBS_3D
+    int heads[CF_N];
+    pl_queue queue[2]; uint32_t flicks;  /* the rows that drift, of the cube and of the bends */
+    uint32_t pushed;                     /* a bit a row: a hit of its own was heard */
+    uint8_t just[CB_CELLS]; int shoved;  /* the tiles that were struck a 16th ago, by id; and whether hits have moved a row since: those aren't struck twice */
+#endif
 } t;
 static float mem_a[K_BAND_FLOATS], mem_b[K_BAND_FLOATS], mem_t[KB_TILE_FLOATS], mem_u[KB_TILE_FLOATS], out_lr[2 * BLOCK], out_l[BLOCK], out_r[BLOCK];
 
@@ -195,7 +215,11 @@ static void dress_recorded(int p, const pcm_sound *q)
  * shaking, half the screws. And only while it has hits: it went on for half a minute after the last */
 static void loose(k_lane *l, const k_cut *c, int has)
 {
+#ifdef THUMBS_3D
+    l->v[KT_SHAKE] = has && !(t.s.mute >> AT_KICK & 1u) ? OW_SHAKE * (float)c->v[KT_SHAKE] : 0.0f;
+#else
     l->v[KT_SHAKE] = has ? 0.2f * (float)c->v[KT_SHAKE] : 0.0f;
+#endif
     l->v[KT_RATTLE] = 0.5f * (float)c->v[KT_RATTLE];
 }
 static int lit(const cube *c, int f);
@@ -336,16 +360,22 @@ static void solve_16th(void)             /* so many turns back a 16th that the l
     t.doing = TH_PLAY;
 }
 static void hands(void) { if (!wrecked()) settled(); }   /* the other thumb, while it is being wrecked: what it does is part of the wreck, and of its UNDO */
+#ifdef THUMBS_3D
+#include "../thumbs3d/drift.h"
+#else
 static void drift_bends(void) { int r; for (r = 0; r < CB_RINGS; r++) if (t.bend_spin[r]) turn_bends(r, t.bend_spin[r]); }
 static void bar(void)                    /* what moves by the bar: what was flicked while DRIFT is on */
 {
     int r;
     for (r = 0; r < CB_RINGS; r++) if (t.spin[r] && r != t.hand) turn(r, t.spin[r]);
 }
+static void drifts(uint32_t at) { if (!(at & 15u) && t.doing == TH_PLAY) { drift_bends(); bar(); } }
+#endif
 static void clock_16th(uint32_t at)
 {
+    drifts(at);
     switch (t.doing) {
-    case TH_PLAY: if (!(at & 15u)) { drift_bends(); bar(); } break;
+    case TH_PLAY: break;
     case TH_SOLVE: solve_16th(); break;
     case TH_HELD: break;
     case TH_HOMING: if (!(at & 3u)) undo(); break;
@@ -372,6 +402,7 @@ static void hushed(void)                 /* faded by now: what rings is put out,
     for (f = 0; f < CF_N; f++) { k_lane *l = lane_of(f); memset(&l->s, 0, sizeof l->s); pcm_voices[f].on = 0; dress(f); }
     space_out(&t.a.space); space_out(&t.b.space);
 }
+#ifndef THUMBS_3D
 static int mine(uint32_t at)             /* MINE's tile for this 16th, or -1: on the way to the next */
 {
     const pt_route *m = route();
@@ -390,6 +421,7 @@ static int walk(uint32_t at)             /* the one tile a path is at, or -1 */
     if (!(at & 3u)) t.beat_at = pt_beat(path(), now(), t.beat_at);
     return t.beat_at < 0 ? -1 : (t.head = pt_cell(path(), t.beat_at * 4 + (int)(at & 3u)));
 }
+#endif
 static const float HARD[4] = { 0.0f, 0.5f, 1.0f, 1.15f };
 static void hit(int f, float hard, float note, float by)
 {
@@ -397,6 +429,32 @@ static void hit(int f, float hard, float note, float by)
     lane_of(f)->poke = hard; lane_of(f)->poke_note = note;
 }
 static float bend_at(int cell) { return 0.01f * (float)bends()[cell]; }
+static void sound_out(const int *cell, int n)   /* these tiles, at once. Two of one sound: the softer one half a step later */
+{
+    const cube *c = now();
+    const cb_tile *first[CF_N] = { 0 };
+    int f, i;
+    for (i = 0; i < n; i++) {
+        const int who = plays(c, cell[i]);
+        const cb_tile *q = &c->at[cell[i]], *p = first[who];
+        if (!q->hit) continue;
+        if (!p) { first[who] = q; continue; }
+        if (q->hit > p->hit) { first[who] = q; q = p; }
+        t.second[who].ticks = (int)(P_SR * 7.5f / KIT[t.s.kit].bpm / (float)K_TICK); t.second[who].note = (float)q->note; t.second[who].hard = 0.7f * HARD[q->hit & 3]; t.second[who].by = bend_at((int)(q - c->at));
+    }
+    for (f = 0; f < CF_N; f++) if (first[f]) hit(f, HARD[first[f]->hit & 3], (float)first[f]->note, bend_at((int)(first[f] - c->at)));
+}
+#ifdef THUMBS_3D
+static void strike(uint32_t at)
+{
+    int cell[CF_N], play[CF_N], f, n, m = 0;
+    for (f = 0; f < CF_N; f++) t.second[f].ticks = 0;
+    n = reading(at, cell);
+    for (f = 0; f < n; f++) if (!again(cell[f])) play[m++] = cell[f];
+    sound_out(play, m);
+    noted(play, m);
+}
+#else
 static void step(uint32_t at)            /* on a path */
 {
     const int cell = walk(at);
@@ -407,21 +465,11 @@ static void step(uint32_t at)            /* on a path */
 }
 static void strike(uint32_t at)          /* all six sides */
 {
-    const cube *c = now();
-    const cb_tile *first[CF_N] = { 0 };
-    int f;
-    for (f = 0; f < CF_N; f++) t.second[f].ticks = 0;
-    if (path() != PT_ALL) { step(at); return; }
-    for (f = 0; f < CF_N; f++) {
-        const int cell = f * 16 + (int)reads(at), who = plays(c, cell);
-        const cb_tile *q = &c->at[cell], *p = first[who];
-        if (!q->hit) continue;
-        if (!p) { first[who] = q; continue; }
-        if (q->hit > p->hit) { first[who] = q; q = p; }
-        t.second[who].ticks = (int)(P_SR * 7.5f / KIT[t.s.kit].bpm / (float)K_TICK); t.second[who].note = (float)q->note; t.second[who].hard = 0.7f * HARD[q->hit & 3]; t.second[who].by = bend_at((int)(q - c->at));
-    }
-    for (f = 0; f < CF_N; f++) if (first[f]) hit(f, HARD[first[f]->hit & 3], (float)first[f]->note, bend_at((int)(first[f] - c->at)));
+    int cell[CF_N], f;
+    for (f = 0; f < CF_N; f++) { t.second[f].ticks = 0; cell[f] = f * 16 + (int)reads(at); }
+    if (path() == PT_ALL) sound_out(cell, CF_N); else step(at);
 }
+#endif
 static void tries(void)                  /* a sound just put there, in time with the rest. What is fading over waits for the next 16th */
 {
     int p;
@@ -467,11 +515,18 @@ static int sane_cube(const cube *c, const pt_route *m)
     return 1;
 }
 static int exists_(int one_more) { return !one_more || exists(one_more - 1); }
+#ifdef THUMBS_3D
+static void first_plan(void) { t.s.plan.who = DW_TURNS; }     /* until a hand says otherwise the rows that drift take turns */
+static int sane_plan(const th_save *s) { return s->size == sizeof *s && s->plan.way < WY_N && s->plan.sides < SD_N && s->plan.who < DW_N && s->plan.when < DN_N; }
+#else
+static void first_plan(void) { }
+static int sane_plan(const th_save *s) { return s->size == sizeof *s || s->size == UP_TO(route) || s->size == UP_TO(bend) || s->size == UP_TO(sounds) || s->size == UP_TO(mine); }
+#endif
 static int sane(const th_save *s)        /* a kept one is only taken whole */
 {
     int k;
     if (s->magic != SAVE_MAGIC || s->kit < 0 || s->kit >= KITS) return 0;
-    if (s->size != sizeof *s && s->size != UP_TO(route) && s->size != UP_TO(bend) && s->size != UP_TO(sounds) && s->size != UP_TO(mine)) return 0;
+    if (!sane_plan(s)) return 0;
     for (k = 0; k < KITS; k++) if (!sane_cube(&s->c[k], &s->route[k])) return 0;
     for (k = 0; k < KITS * PLACES; k++) if (!exists_(s->sounds[k / PLACES].cut[k % PLACES]) || !exists_(s->mine[k / PLACES][k % PLACES])) return 0;
     return 1;
@@ -480,7 +535,7 @@ uint8_t *OUT(th_save_at)(void) { return (uint8_t *)&t.s; }
 int OUT(th_save_n)(void) { return (int)sizeof t.s; }
 void OUT(th_boot)(void)          /* after th_save_at is filled, or not */
 {
-    if (!sane(&t.s)) { memset(&t.s, 0, sizeof t.s); boxes(); }
+    if (!sane(&t.s)) { memset(&t.s, 0, sizeof t.s); boxes(); first_plan(); }
     t.s.size = sizeof t.s;
     cb_build(); shelve();
     for (int i = 0; i < WHOLE * PLACES; i++) t.whole[i / PLACES][i % PLACES] = (uint8_t)whole_at(i / PLACES, i % PLACES);
@@ -600,6 +655,13 @@ void OUT(th_flat)(void)          /* NEW, on the second cube: every hit as made. 
 void OUT(th_drift)(int on) { t.s.drift = (t.s.drift & ~1) | !!on; if (!on) still(); else if (t.last >= 0 && t.way) t.spin[t.last] = (int8_t)t.way; }
 void OUT(th_by_side)(int on) { t.s.drift = (t.s.drift & ~2) | (on ? 2 : 0); }   /* the cube is the same: who hears it is not */
 void OUT(th_path)(int p) { t.s.drift = (t.s.drift & 3) | (p & 3) << 2; t.asking = 0; from_the_top(); }   /* nor is it here: only when */
+#ifdef THUMBS_3D
+void OUT(th_way)(int i) { if (i >= 0 && i < WY_N) { t.s.plan.way = (uint8_t)i; from_the_top(); } }
+void OUT(th_sides)(int i) { if (i >= 0 && i < SD_N) { t.s.plan.sides = (uint8_t)i; from_the_top(); } }
+void OUT(th_goes)(int who, int when) { if (who >= 0 && who < DW_N && when >= 0 && when < DN_N) { t.s.plan.who = (uint8_t)who; t.s.plan.when = (uint8_t)when; } }
+void OUT(th_rest)(int cell) { t.beat = cell < 0 || cell >= CB_CELLS ? -1 : pl_find(&t.s.plan, cell); }   /* WRECK: the beat under the thumb, over and over, whatever the way */
+int OUT(th_reads)(int way, int i) { return pl_place((pl_way)way, i); }
+#endif
 void OUT(th_order)(void) { if (path() == PT_MINE && !wrecked() && !t.asking) { hands(); ordering(); } }   /* from now on a tap is for the order, until KEEP or UNDO */
 void OUT(th_held)(void) { wreck(); }                          /* WRECK: th_pull and th_beat are the thumb in the cube */
 void OUT(th_pull)(int ring, int n) { if (t.doing == TH_HELD && ring >= 0 && ring < CB_RINGS) turn(ring, n); }
@@ -667,6 +729,10 @@ float *OUT(th_state)(void)
     for (i = 0; i < PLACES; i++) { s->sound[i] = (float)cut_of(i); s->kind[i] = (float)kind_of(cut_of(i)); s->level[i] = 0.5f * (float)put_()->level[i]; s->came[i] = (float)!!put_()->cut[i]; }
     s->whole = (float)whole_on(); for (i = 0; i < PLACES; i++) s->mine[i] = (float)(t.s.mine[t.s.kit][i] - 1); s->have = (float)pcm_have;
     s->kick_dial[0] = dial_of(AT_KICK).x; s->kick_dial[1] = dial_of(AT_KICK).y;
+#ifdef THUMBS_3D
+    for (i = 0; i < CF_N; i++) s->heads[i] = (float)t.heads[i];
+    s->way = (float)t.s.plan.way; s->sides = (float)t.s.plan.sides; s->who = (float)t.s.plan.who; s->when = (float)t.s.plan.when;
+#endif
     for (i = 0; i < route()->n; i++) s->order[route()->at[i]] = (float)(i + 1);
     return (float *)s;
 }

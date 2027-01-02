@@ -20,7 +20,7 @@ static int pt_cell(pt_path p, int i)
     if (p == PT_SNAKE) return (w >> 3) * 16 + (w & 4 ? b * 4 + a : a * 4 + b);
     return i < 64 ? cb_ring[i >> 4][i & 15] : (i < 80 ? CF_AIR : CF_METAL) * 16 + (i & 15);
 }
-static int pt_beat(pt_path p, const cube *c, int beat)                   /* the next one with a hit in it; with none at all, the next */
+static inline int pt_beat(pt_path p, const cube *c, int beat)                   /* the next one with a hit in it; with none at all, the next */
 {
     int i, k;
     for (i = 1; i <= PT_BEATS; i++) for (k = 0; k < 4; k++) if (c->at[pt_cell(p, (beat + i) % PT_BEATS * 4 + k)].hit) return (beat + i) % PT_BEATS;
@@ -29,7 +29,7 @@ static int pt_beat(pt_path p, const cube *c, int beat)                   /* the 
 
 static int pt_find(const pt_route *m, int cell) { int i; for (i = 0; i < m->n; i++) if (m->at[i] == cell) return i; return -1; }
 static void pt_drop(pt_route *m, int i) { for (m->n--; i < m->n; i++) m->at[i] = m->at[i + 1]; }
-static int pt_far(int a, int b)                                          /* tiles from one to the other, 1 to 4. Round a corner counts as it looks */
+static inline int pt_far(int a, int b)                                          /* tiles from one to the other, 1 to 4. Round a corner counts as it looks */
 {
     const int dr = (a >> 2 & 3) - (b >> 2 & 3), dc = (a & 3) - (b & 3), y = dr < 0 ? -dr : dr, x = dc < 0 ? -dc : dc;
     int r, p, q, d, best = 4;

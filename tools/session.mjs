@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MPL-2.0
-// A session shared from TENEMENT's phone page, HANDS' or THUMBS' (pocket/tenement/session.js), played again: what the hands did, in words, and the sound.
+// A session shared from TENEMENT's phone page, HANDS', THUMBS' or THUMBS 3D's (pocket/tenement/session.js), played again: what the hands did, in words, and the sound.
 //   node tools/session.mjs FILE [--site build/pocket/site] [--wav out.wav] [--all] [--state BLOCK]
 // It runs the page's own worklet and wasm, with every message at the block of sound it came before, so the same build plays the same samples.
 // Another build plays the same hands on what the sounds are now: it says so. --all: every message, not only what is worth a line.
@@ -31,7 +31,7 @@ for (const l of lines) {
   for (const w of l.split(" ")) {
     const m = /^(\d+)([:~])(.*)$/.exec(w); if (!m) throw new Error(`not a session's line: ${l.slice(0, 80)}`);
     r.end += +m[1];
-    const [f, ...a] = m[2] === "~" ? [name === "THUMBS" ? "th_lean" : "pg_move", ...m[3].split(",")] : m[3].split(",");
+    const [f, ...a] = m[2] === "~" ? [name.startsWith("THUMBS") ? "th_lean" : "pg_move", ...m[3].split(",")] : m[3].split(",");
     if (f !== "end") r.log.push([r.end, f, ...a.map(arg)]);
   }
 }
@@ -40,7 +40,7 @@ const now = JSON.parse(readFileSync(join(dir, "build.json"), "utf8")).id;
 if (state) { runs.splice(0, runs.length - 1); console.log = () => {}; }
 console.log(head.slice(2));
 if (build !== now) console.log(`NOTE: made on build ${build}; this is build ${now}. The hands are the same, the sound may not be.${commit ? ` As it was then: git worktree add --detach DIR ${commit}, pocket/${name.toLowerCase()}/build.sh in there, and --site DIR/build/pocket/site here.` : ""}`);
-if (name === "THUMBS") { replay({ runs, dir, wav, every, state }); process.exit(0); }
+if (name.startsWith("THUMBS")) { replay({ runs, dir, wav, every, state }); process.exit(0); }
 
 const LANE = ["Kick", "Low", "Dust", "Voice", "Metal", "Air", "Room", "Keys"], MODE = ["Generative", "Coffee table", "Noodle", "Performance"], SPEED = ["1/4", "1/2", "1x", "2x"];
 const DO = hands ? null : { 0: "event", 1: "dial", 2: "take", 3: "pick", 4: "field", 5: "sound", 6: "envelope", 7: "LFO", 8: "pattern", 9: "step", 10: "note", 11: "mute", 12: "solo", 13: "everything back", 14: "hold", 15: "undo", 16: "stop", 17: "dial to the middle", 18: "as the take", 19: "change now", 22: "throw it", 23: "stay", 24: "back", 25: "again", 28: "out", 29: "volume of a place", 30: "hold or live", 31: "a step's pitch", 32: "a step's hit", 33: "a step's slide", 34: "a row of steps" };
