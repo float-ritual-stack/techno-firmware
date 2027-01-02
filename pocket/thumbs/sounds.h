@@ -30,4 +30,13 @@ static const shelf_sound SHELF[SHELVES * SHELF_N] = {
     { "REACH", SK_AIR, 0, 1 }, { "BOWED", SK_AIR, 0, 2 }, { "GARBAGE BAGS", SK_AIR, -2, 2 }, { "LONG NOTES", SK_AIR, 0, 2 },
     { "WHITE WALL", SK_AIR, 0, 1 }, { "THE AC", SK_AIR, -2, 2 }, { "SPECKS", SK_AIR, 5, 1 }, BARE,
 };
+/* Whole kits of ours, to flip through: the six sides as kits.h has them (LOW, HATS, VOICE, TICK, METAL, AIR), then the kick */
+enum { SETS_OURS = 4 };
+static const struct { const char *name, *cut[7]; } OURS[SETS_OURS] = {
+    { "SKINS", { "LOW TOM", "SHAKER", "TABLA", "KNOCK", "DULL SNARE", "OLD SKIN", "SHYPHT" } },
+    { "RAIN", { "CONDENSE", "IN THE TILES", "WET DOT", "DRIPS", "LONG DROP", "TILE MIST", "HEARTBEAT" } },
+    { "PIPES", { "BIG DUCT", "THIN METAL", "LOCKER", "RIM", "MAIN PIPE", "THE AC", "BUNKER" } },
+    { "PLATFORM", { "HUM", "BRUSH", "TANNOY", "DOT", "LOCKED BELL", "FAR SONG", "SIMMER" } },
+};
+#define PCM_DB 6.0f                     /* the recorded ones, all of them, beside ours. Measured: tests/cube.mjs */
 #endif

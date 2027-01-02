@@ -18,6 +18,7 @@ site/
 # Audio, and the logs the renderer writes beside it (OUT.wav.bars.csv, .events.csv, .state.csv)
 *.wav
 *.wav.*.csv
+!pocket/thumbs/samples/*/*.wav
 *.opus
 *.mp3
 

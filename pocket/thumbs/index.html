@@ -51,6 +51,7 @@ body:not(.wide) #by { top: 5.5rem; right: auto; left: max(0.5rem, calc(50% - 15r
 #start { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.75rem; text-align: center; padding: 1.5rem 1.5rem 22vh; background: rgba(20, 17, 29, .8); }
 #start strong { font-size: 3.25rem; line-height: 1; letter-spacing: .1em; color: var(--copper); }
 #start span { font-size: 1.125rem; max-width: 18em; text-wrap: balance; }
+#start small { color: var(--soft); font-size: 0.8125rem; }
 #start em { font-style: normal; margin-top: 0.875rem; padding: 1.125rem 2.75rem; background: var(--copper); color: var(--ground); border-radius: 0.875rem; font-size: 1.25rem; }
 [hidden] { display: none !important; }
 body:not(.wide) :is(header, #under) { width: 100%; max-width: 30rem; margin-inline: auto; }
@@ -73,18 +74,18 @@ body.wide { display: grid; grid-template-columns: 1fr 18.75rem; grid-template-ro
   <div id="path" role="group" aria-label="The path it plays"><button>All</button><button>Around</button><button>Snake</button><button>Mine</button></div>
   <button id="order" hidden>Order</button>
   <div id="cubes" role="group" aria-label="The cube under your thumb"><button>Hits</button><button>Bends</button><button>Sounds</button></div>
-  <div id="shelves" role="group" aria-label="Sounds to pick from" hidden><button>Kicks</button><button>Hats</button><button>Drums</button><button>Notes</button></div>
+  <div id="shelves" role="group" aria-label="Sounds to pick from" hidden><button>Kits</button><button>Kicks</button><button>Hats</button><button>Drums</button><button>Notes</button><button>Samples</button></div>
   <div id="by" role="group" aria-label="A tile sounds like"><button id="by-symbol">Symbol</button><button id="by-side">Side</button></div>
 </main>
 <div id="under">
   <div id="sounds"></div>
   <div id="acts"><button id="drift" aria-pressed="false">Drift</button><button id="new">New</button><button id="solve">Solve</button><button id="wreck">Wreck</button><button id="next">Next &rsaquo;</button><div id="ask" hidden><button id="keep">Keep</button><button id="undo">Undo</button></div></div>
 </div>
-<button id="start"><strong>THUMBS</strong><span>Every symbol is a sound, every lit tile a hit. Flick a row, and its hits play at another time.</span><em>Start</em></button>
+<button id="start"><strong>THUMBS</strong><span>Every symbol is a sound, every lit tile a hit. Flick a row, and its hits play at another time.</span><em>Start</em><small>Recorded drums by MckAudio, CC0</small></button>
 <script>
 "use strict";
 const BUILD = "{{BUILD}}", $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
-const S = { STEP: 0, KIT: 1, BPM: 2, MUTE: 3, DRIFT: 4, DOING: 5, TURNED: 6, KICK: 7, LOUD: 8, NEXT: 9, LIT: 10, TURN: 16, SPIN: 28, DIAL: 40, CELL: 52, LIVES: 148, SPARE: 244, BY_SIDE: 245, PATH: 246, HEAD: 247, STEPS: 248, ORDER: 249, BEND: 345, BEND_TURN: 441, ORDERING: 453, SOUND: 454, KIND: 461, LEVEL: 468, KICK_DIAL: 475, CAME: 477 };   // page.c's th_state_t
+const S = { STEP: 0, KIT: 1, BPM: 2, MUTE: 3, DRIFT: 4, DOING: 5, TURNED: 6, KICK: 7, LOUD: 8, NEXT: 9, LIT: 10, TURN: 16, SPIN: 28, DIAL: 40, CELL: 52, LIVES: 148, SPARE: 244, BY_SIDE: 245, PATH: 246, HEAD: 247, STEPS: 248, ORDER: 249, BEND: 345, BEND_TURN: 441, ORDERING: 453, SOUND: 454, KIND: 461, LEVEL: 468, KICK_DIAL: 475, CAME: 477, WHOLE: 484, MINE: 485, HAVE: 492 };   // page.c's th_state_t
 const /** @type {string[]} */ MARK = ["M4 8.5h16M4 15.5h16", "M6 19l5-14M13 19l5-14", "M12 5.5a6.5 6.5 0 1 0 .01 0z", "M12 5v14M5 12h14", "M12 3.5l8.5 8.5-8.5 8.5-8.5-8.5z", "M3 9q4.5-6 9 0t9 0M3 16.5q4.5-6 9 0t9 0", "M12 9.5a2.5 2.5 0 1 0 .01 0z", "M4.5 6.5v5a7.5 7.5 0 0 0 15 0v-5", "M5.5 5.5l13 13M18.5 5.5l-13 13"];   // 24 by 24, a line drawn
 const KICK = 6, SOLVING = 2, HOMING = 4, KINDS = ["Low", "Hats", "Voice", "Tick", "Metal", "Air", "Kick", "Tom", "Snare"], COLOR = ["#ff9a45", "#ffd98c", "#9c8cf0", "#ef7f86", "#d4562f", "#7f9fe0", "#f6e6d8"];
 /** @typedef {[number, number, number]} V3 */
@@ -123,7 +124,7 @@ const press = (b, go) => {
 
 /* ---- what the sound says. It has turned a ring: the picture is that much behind, and catches up */
 const offs = [new Float32Array(12), new Float32Array(12)], tint = (/** @type {number} */ b) => ["#7d8cf2", "#a99bb0", "#ffd9a0"][Math.sign(b) + 1];   // (one for each cube)
-let off = offs[0], bending = false, picking = false, onKick = false, shelf = 0, tried = 0, drew = 0;    // the second cube is the one under the thumbs: what each place does to the hit that is on it. It turns by itself
+let off = offs[0], bending = false, picking = false, onKick = false, shelf = 7, tried = 0, drew = 0;    // the second cube is the one under the thumbs: what each place does to the hit that is on it. It turns by itself
 const flare = new Float32Array(96), wake = new Float32Array(96);   // wake: where a path has just been
 /** @type {Float32Array | undefined} */ let was;
 const MINE = 3, off_ = (/** @type {Float32Array} */ s, /** @type {number} */ c) => !!(s[S.MUTE] >> s[S.LIVES + c] & 1) || (s[S.PATH] === MINE && !s[S.ORDER + c]);    // is the tile there not heard: its sound is off, or it is not on the path
@@ -162,7 +163,8 @@ function paint() {
   const mine = st[S.PATH] === MINE && !bending && !picking, pen = $("order"); if (pen.hidden === mine) { pen.hidden = !mine; size(); }
   pen.classList.toggle("on", !!st[S.ORDERING]); pen.ariaPressed = String(!!st[S.ORDERING]);
   [...$("cubes").children].forEach((b, i) => { const on = i === (picking ? 2 : +bending); b.classList.toggle("on", on); b.ariaPressed = String(on); });
-  [...$("shelves").children].forEach((b, i) => { b.classList.toggle("on", i === shelf); b.ariaPressed = String(i === shelf); });
+  [...$("shelves").children].forEach((b, i) => { b.classList.toggle("on", i === tabOf(shelf)); b.ariaPressed = String(i === tabOf(shelf)); });
+  bring();
   $("solve").classList.toggle("on", st[S.DOING] === SOLVING);
   if (performance.now() > quiet && !fingers.length && !grip) hint();
 }
@@ -175,10 +177,10 @@ function face_(b, k) {
   /** @type {HTMLElement} */ (b.lastChild).textContent = KINDS[kind]; if (k !== KICK && T) pads[k] = lamps(k);
 }
 const unmade = () => st?.[S.PATH] === MINE && !st.slice(S.ORDER, S.ORDER + 96).some(Boolean);
-const HINTS = { shelf: ["Tap a sound to put it there", "Press and stay to bend it", "Drag one below onto another to swap them", "Drag one below up or down: louder, softer"],
+const HINTS = { kits: ["Tap a kit. Your pattern stays"], shelf: ["Tap a sound to put it there", "Press and stay to bend it", "Drag one below onto another to swap them", "Drag one below up or down: louder, softer"],
   bends: ["Draw along a row: up is bright, down is dark", "Flick a row to throw it, or pull it by its edge"], mine: ["Tap tiles in your order"], hits: ["Drag a row to move its hits", "Now flick one right off the side", "Press and stay to bend the sound", "Hold Wreck and slide up into the cube"] };
 function hinting() {                                                        // one thing that has not been done yet
-  if (picking) return HINTS.shelf[tried];
+  if (picking) return shelf === KITS ? HINTS.kits[flipped] : HINTS.shelf[tried];
   if (bending) return HINTS.bends[drew];
   return unmade() ? HINTS.mine[0] : HINTS.hits[hinted];
 }
@@ -190,8 +192,8 @@ for (let i = 0; i < 7; i++) {
   b.addEventListener("pointerdown", (e) => { if (e.button || carry) return; carried = false; carry = { id: e.pointerId, k, b, x: e.clientX, y: e.clientY, way: "", level: st?.[S.LEVEL + k] ?? 0, to: k }; try { b.setPointerCapture(e.pointerId); } catch { /* it is gone already */ } });
 }
 function chosen(/** @type {number} */ k) {                                  // its side, or, when that is the one here, off and on
-  if (k === KICK ? !picking || onKick : k === place()) { call("th_mute", k, /** @type {Float32Array} */ (st)[S.MUTE] >> k & 1 ? 0 : 1); later(); return; }
-  onKick = k === KICK; if (!onKick) go(k); toShelf(); paint();
+  if (!(picking && shelf === KITS) && (k === KICK ? !picking || onKick : k === place())) { call("th_mute", k, /** @type {Float32Array} */ (st)[S.MUTE] >> k & 1 ? 0 : 1); later(); return; }
+  onKick = k === KICK; if (!onKick) go(k); if (picking) toShelf(); paint();
 }
 /* ---- a sound dragged from its place below: onto another, and the two swap. Up and down: louder and softer */
 /** @typedef {{ id: number, k: number, b: HTMLElement, x: number, y: number, way: "" | "across" | "up", level: number, to: number }} Carry */
@@ -225,22 +227,68 @@ function dropped(/** @type {PointerEvent} */ e) {
 }
 addEventListener("pointerup", dropped); addEventListener("pointercancel", dropped);
 
-/* ---- the shelves: sixteen sounds where the tiles were, for the place that is marked below */
+/* ---- the shelves: sixteen sounds where the tiles were, for the place that is marked below. Four shelves of ours, three of recordings, and whole kits */
+const SAMPLES = 4, KITS = 7, tabOf = (/** @type {number} */ n) => n === KITS ? 0 : Math.min(n, SAMPLES) + 1;
+let flipped = 0;
 const sound = (/** @type {number} */ c) => proper(text(/** @type {import("./orders.js").Engine} */ (own).th_sound(c)));
 const cutAt = (/** @type {number} */ i) => own ? own.th_shelf(shelf * 16 + i) : -1;
 let glow = 0;                                                                // the one just tapped
-function toShelf() { if (!st || !own) return; for (let i = 0; i < 64; i++) if (own.th_shelf(i) === st[S.SOUND + place()]) shelf = i >> 4; }
+function toShelf() { if (!st || !own) return; for (let i = 0; i < 16 * KITS; i++) if (own.th_shelf(i) === st[S.SOUND + place()]) shelf = i >> 4; }
 function pick(/** @type {number} */ i) {
   const c = cutAt(i), k = place(); if (c < 0 || !st || !own) return;
   call("th_wear", k, c); st[S.SOUND + k] = c; glow = 1; buzz(10); later(); tried = Math.max(tried, 1); if (st[S.MUTE] >> k & 1) say(`${sound(c)}, but this one is off. Tap it below`); else say(sound(c));
 }
+const engine = () => /** @type {import("./orders.js").Engine} */ (own);
+const kitAt = (/** @type {number} */ i) => { const n = engine().th_wholes(), mine = st && (st[S.WHOLE] < 0 || st[S.MINE] >= 0); if (i < n) return i; return i === 15 && mine ? n : -1; };   // the last tile: what a hand put together
+const kitName = (/** @type {number} */ n) => n < engine().th_wholes() ? text(engine().th_whole_name(n)).split(" ").map(proper).join(" ") : "Mine";
+function wear(/** @type {number} */ i) {
+  const n = kitAt(i); if (n < 0 || !st) return;
+  if (n < engine().th_wholes() || st[S.WHOLE] >= 0) call("th_whole", n);
+  glow = 1; flipped = 1; buzz(14); later(); say(kitName(n));
+}
+/* the recordings: each kit's come once, when it is worn or the shelves are open. Without them all the rest plays */
+const /** @type {Map<number, ArrayBuffer>} */ brought = new Map(), /** @type {Map<number, number>} */ asked = new Map();
+function bring() {
+  if (!st || !node || !playing) return;
+  const now = performance.now(), worn = Array.from(st.subarray(S.SOUND, S.SOUND + 7), (c) => engine().th_kit_of(c));
+  for (let k = 0; k < engine().th_pcm_kits(); k++) if (!(st[S.HAVE] >> k & 1) && (picking || worn.includes(k)) && now > (asked.get(k) ?? 0)) { asked.set(k, now + 6000); fetched(k); }
+}
+async function fetched(/** @type {number} */ k) {
+  try {
+    let b = brought.get(k); if (!b) { const r = await fetch(`${text(engine().th_pcm_file(k))}?b=${BUILD}`); b = await r.arrayBuffer(); }
+    if (b.byteLength !== engine().th_pcm_n(k)) throw new Error(`recordings ${k}: ${b.byteLength} bytes`);
+    brought.set(k, b); call("recorded", k, b);
+  } catch (e) { console.warn(e); say("The samples didn't come. Check the connection"); }
+}
 function label(/** @type {number} */ c, /** @type {number} */ kind, /** @type {number} */ x, /** @type {number} */ y) {   // a sound's mark, and its name on one line or two
-  const high = Math.round(.155 * T), w = sound(c).split(" "), last = w.length > 1 ? w.pop() : "", rows = last ? [w.join(" "), last] : w;
   g.save(); g.translate(x, y + .3 * T); g.scale(T * .0145, T * .0145); g.translate(-12, -12); g.lineWidth = 3; g.lineCap = g.lineJoin = "round"; g.stroke(new Path2D(MARK[kind])); g.restore();
+  named(sound(c), x, y + .7 * T);
+}
+function named(/** @type {string} */ words_, /** @type {number} */ x, /** @type {number} */ y) {
+  const high = Math.round(.155 * T), w = words_.split(" "), last = w.length > 1 ? w.pop() : "", rows = last ? [w.join(" "), last] : w;
   g.textAlign = "center"; g.textBaseline = "middle"; g.font = `700 ${high}px Grotesk, system-ui, sans-serif`;
-  rows.forEach((r, n) => g.fillText(r, x, y + .7 * T + (n - (rows.length - 1) / 2) * high * 1.05));
+  rows.forEach((r, n) => g.fillText(r, x, y + (n - (rows.length - 1) / 2) * high * 1.05));
+}
+function kits() {                                                           // a whole kit: the marks of its six sides, and its name
+  const s = /** @type {Float32Array} */ (st), n = engine().th_wholes();
+  for (let i = 0; i < 16; i++) {
+    const k = kitAt(i), x = (i & 3) * T, y = (i >> 2) * T, here = k >= 0 && s[S.WHOLE] === (k < n ? k : -1);
+    g.globalAlpha = k < 0 ? .25 : 1; g.fillStyle = here ? "#e9a287" : "#221c30"; g.beginPath(); g.roundRect(x + .04 * T, y + .04 * T, .92 * T, .92 * T, .15 * T); g.fill();
+    if (k < 0) continue;
+    if (here && glow > .02) { g.globalAlpha = .55 * glow; g.fillStyle = "#fff4dc"; g.fill(); }
+    marks(k < n ? [0, 1, 2, 3, 4, 5].map((f) => engine().th_whole_at(k, f)) : Array.from(s.subarray(here ? S.SOUND : S.MINE, (here ? S.SOUND : S.MINE) + 6)), x, y, here);
+    g.globalAlpha = 1; g.fillStyle = here ? "#14111d" : "#f6e6d8"; named(kitName(k), x + .5 * T, y + .76 * T);
+  }
+}
+function marks(/** @type {number[]} */ cuts, /** @type {number} */ x, /** @type {number} */ y, /** @type {boolean} */ here) {
+  cuts.forEach((c, f) => {
+    const hot = here && st ? st[S.LIT + f] : 0, z = T * .0085 * (1 + .25 * hot);
+    g.globalAlpha = here ? .75 + .25 * hot : .9; g.save(); g.translate(x + (.24 + .26 * (f % 3)) * T, y + (.22 + .23 * Math.floor(f / 3)) * T); g.scale(z, z); g.translate(-12, -12);
+    g.strokeStyle = here ? "#14111d" : COLOR[f]; g.lineWidth = 3.6; g.lineCap = g.lineJoin = "round"; g.stroke(new Path2D(MARK[engine().th_kind(c)])); g.restore();
+  });
 }
 function sheet() {
+  if (shelf === KITS) { kits(); return; }
   const s = /** @type {Float32Array} */ (st);
   for (let i = 0; i < 16; i++) {
     const c = cutAt(i), x = (i & 3) * T, y = (i >> 2) * T, at = [KICK, 0, 1, 2, 3, 4, 5].filter((k) => s[S.SOUND + k] === c), here = at.includes(place()), k = here ? place() : at[0];
@@ -393,10 +441,13 @@ function settle(/** @type {Finger} */ f) {                                  // i
 }
 function shelved(/** @type {Finger} */ f) {                                 // tapped: that one. Flicked: the next shelf
   const d = f.x - f.x0;
-  if (f.mode === "leaf" && Math.abs(d) > .4 * T) leaf(shelf - Math.sign(d)); else if (f.mode === "wait" && f.up - f.at < STAY) pick(f.cell);
+  if (f.mode === "leaf" && Math.abs(d) > .4 * T) leaf(shelf - Math.sign(d)); else if (f.mode === "wait" && f.up - f.at < STAY) (shelf === KITS ? wear : pick)(f.cell);
 }
 function lifted(/** @type {Finger} */ f) { if (!fingers.some((o) => o.mode === "lean" && o.sound === f.sound)) call("th_lift", f.sound); later(); if (f.off) say(`${name(f.sound)} is off again. Tap it below`); }
-function leaf(/** @type {number} */ n) { shelf = mod(n, 4); paint(); }
+function leaf(/** @type {number} */ n) { shelf = mod(n, KITS + 1); if (shelf >= SAMPLES && shelf < KITS) say(["808", "909", "Dirt and hats"][shelf - SAMPLES]); paint(); }
+function tabbed(/** @type {number} */ i) {                                  // Samples again: the next page of them
+  if (!i) leaf(KITS); else if (i <= SAMPLES) leaf(i - 1); else leaf(shelf >= SAMPLES && shelf < KITS - 1 ? shelf + 1 : SAMPLES);
+}
 const s_ = (/** @type {number} */ c) => st ? st[S.LIVES + c] : c >> 4, why = (/** @type {number} */ k) => { if (st && st[S.MUTE] >> k & 1) say(`${name(k)} is off. Tap it below`); };   // a silent control says why
 function fling(/** @type {Finger} */ f, /** @type {number} */ dir) {        // on to the corner: a side is four tiles
   const l = line[f.face][f.line], [r, , way] = l, n = f.sent * dir, more = st?.[S.BY_SIDE] || bending ? 0 : 1, total = more + (n < 6 ? 4 : 4 * Math.ceil((n - 1) / 4)), to = cellAt(l, dir * (total - more)) >> 4, hits = f.lit, now = performance.now();
@@ -417,7 +468,7 @@ const letGo = () => { spin = null; if (carry) { carry.b.classList.remove("moved"
 addEventListener("blur", letGo);
 function staying(/** @type {number} */ t) {                                // a thumb that rests has the sound under it
   const f = fingers.find((o) => o.mode === "wait" && !o.up && t - o.at >= STAY);
-  if (!f || !st || bending) return;
+  if (!f || !st || bending || (picking && shelf === KITS)) return;
   const k = picking ? place() : s_(f.face * 16 + f.cell);
   f.mode = "lean"; f.sound = k; f.off = !!(st[S.MUTE] >> k & 1); f.lx = f.x; f.ly = f.y; [f.dx, f.dy] = dial(k); hinted = Math.max(hinted, 3); if (picking) tried = Math.max(tried, 2); buzz(20); bend(f);
 }
@@ -433,17 +484,17 @@ function hand(/** @type {boolean} */ to) {                                  // t
 function under(/** @type {number} */ n) {                                    // what is under the thumbs: 0 the hits, 1 the second cube, 2 the shelves
   if (n === (picking ? 2 : +bending)) return;
   for (const f of fingers.slice()) { f.up = performance.now(); if (f.mode !== "lean") f.mode = "dead"; settle(f); }
-  bending = n === 1; picking = n === 2; onKick = false; off = offs[+bending]; toShelf();
+  bending = n === 1; picking = n === 2; onKick = false; off = offs[+bending];
   $("shelves").hidden = !picking; $("path").hidden = $("by").hidden = picking;
   cv.ariaLabel = ["A cube of lit tiles. Drag a row or a column to turn it, flick it to throw it to the next side, tap a tile to light it.", "The second cube. Draw along a row to bend its hits, flick it to throw it to the next side.", "Sixteen sounds. Tap one to put it in the place marked below, flick for more."][n]; quiet = 0; if (st) paint();
 }
 [...$("cubes").children].forEach((b, i) => press(/** @type {HTMLElement} */ (b), () => under(i)));
-[...$("shelves").children].forEach((b, i) => press(/** @type {HTMLElement} */ (b), () => leaf(i)));
+[...$("shelves").children].forEach((b, i) => press(/** @type {HTMLElement} */ (b), () => tabbed(i)));
 press($("solve"), () => { if (!st) return; under(0); if (st[S.TURNED] || st[S.DOING]) call("th_solve"); else flare.fill(.3); later(); });
 const own_ = (/** @type {Float32Array} */ s) => [0, 1, 2, 3, 4, 5, 6].some((k) => s[S.LEVEL + k] || s[S.CAME + k]) || s[S.KICK_DIAL] !== .5 || s[S.KICK_DIAL + 1] !== .5;   // has a hand been at its sounds
 press($("new"), () => {                                                   // empty. On an empty one: the old one back, or this cube as it came
   if (!st) return;
-  if (picking) { const any = own_(st); call("th_came"); buzz(14); later(); say(any ? "The sounds this cube came with. New again brings yours back" : "Here they are again"); setTimeout(toShelf, 120); return; }
+  if (picking) { const any = own_(st); call("th_came"); buzz(14); later(); say(any ? "The sounds this cube came with. New again brings yours back" : "Here they are again"); if (shelf !== KITS) setTimeout(toShelf, 120); return; }
   if (bending) { const any = st.slice(S.BEND, S.BEND + 96).some(Boolean); call("th_flat"); buzz(14); later(); say(any ? "All as they came. New again brings it back" : "Here it is again"); return; }
   const lit = st.slice(S.CELL, S.CELL + 96).some((v) => v > 0);
   call("th_new"); flare.fill(.5); buzz(14); later(); say(lit ? "Light a tile. New again brings the old one back" : "Here it is again");
@@ -725,7 +776,7 @@ async function begins() {
     const module = await Promise.race([wasm, late]);
     await Promise.race([a.audioWorklet.addModule(`worklet.js?b=${BUILD}`), late]);
     const n = node = new AudioWorkletNode(a, "thumbs", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module, kept } });
-    was = undefined;
+    was = undefined; asked.clear();
     const heard = new Promise((yes) => { n.port.onmessage = ({ data }) => { onTold(data); yes(0); }; });
     n.onprocessorerror = () => { quit(); halt("The sound broke. Tap to go on"); };
     n.connect(a.destination);

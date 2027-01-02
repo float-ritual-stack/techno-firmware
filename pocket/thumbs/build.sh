@@ -4,12 +4,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 OUT=${1:-build/pocket/site/thumbs}
-mkdir -p "$OUT/fonts"
-clang --target=wasm32 -O3 -std=c99 -Wall -Wextra -nostdlib -ffreestanding -fno-builtin -mbulk-memory -Iparts \
+mkdir -p "$OUT/fonts" build/pocket/thumbs
+node pocket/thumbs/samples/pack.mjs build/pocket/thumbs/samples.h "$OUT"
+clang --target=wasm32 -O3 -std=c99 -Wall -Wextra -nostdlib -ffreestanding -fno-builtin -mbulk-memory -Iparts -Ibuild/pocket/thumbs \
     -Wl,--no-entry -Wl,-z,stack-size=65536 -Wl,--strip-all -o "$OUT/thumbs.wasm" pocket/thumbs/page.c
 cp pocket/thumbs/index.html pocket/thumbs/worklet.js "$OUT/"
 cp pocket/hands/fonts/Grotesk.woff pocket/hands/fonts/Inter-OFL.txt "$OUT/fonts/"
-ID=$(cat "$OUT"/*.wasm "$OUT"/*.js "$OUT/index.html" | sha256sum | cut -c1-10)
+ID=$(cat "$OUT"/*.wasm "$OUT"/*.pcm "$OUT"/*.js "$OUT/index.html" | sha256sum | cut -c1-10)
 sed -i "s/{{BUILD}}/$ID/g" "$OUT/index.html"
 DIRTY=$(git diff --quiet HEAD -- pocket parts && [ -z "$(git ls-files -o --exclude-standard pocket parts)" ] || echo -dirty)
 echo "{\"id\": \"$ID\", \"commit\": \"$(git rev-parse --short HEAD)$DIRTY\"}" | tee "$OUT/build.json"
