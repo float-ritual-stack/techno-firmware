@@ -328,6 +328,13 @@ await page.tap("#song"); await wait(200); { await page.locator("#sheet .dials:nt
   await page.reload(); await page.waitForFunction(() => document.querySelector("#title")?.textContent); await wait(300); await page.tap("#anew"); await page.waitForFunction(() => window.seen?.st && document.getElementById("start").hidden, null, { timeout: 15000 }); await wait(500); const b = await S(); check(/left off/.test(said) && a[8] === b[8] && a[13] === b[13] && a[48] === b[48], `or where it was left: "${said}"`);
   await page.tap("#fresh"); await wait(1200); const c = await S(); check(c[8] === 0 && Math.round(c[48]) === opened && c[40] === a[40], "Fresh: a clean slate, and what was kept is still there"); await page.tap("#undo"); await wait(1200); const d = await S(); check(d[8] === a[8] && Math.round(d[18]) === Math.round(a[18]), "Undo brings yours back"); }
 { let n = 0; for (const m of [0, 1, 2, 3]) { await mode(m); n += await page.evaluate(() => [...document.querySelectorAll("button, .dial b")].filter((b) => b.offsetParent && b.scrollWidth > b.clientWidth + 1).length); } check(!n, `no word is cut (${n})`); }
+{ // VECTOR, and the pictures as they were: a tap on the word, and nothing that sounds moves with it
+  await mode(2); await page.tap("#secs button:nth-child(1)"); await wait(300);
+  const see = () => page.evaluate(() => [document.getElementById("art").textContent, document.documentElement.classList.contains("vector"), JSON.parse(localStorage.getItem("tenement-pocket")).asBefore ?? false, getComputedStyle(document.documentElement).getPropertyValue("--ac")].join()), dials = async () => { const s = await S(); return Array.from({ length: 16 }, (_, k) => s[FIELD + 3 * k]).join(); };   // (as the hand has them: what is heard moves by itself)
+  const a = await see(), x = await dials(); await page.tap("#art"); await wait(300); const b = await see(); await shot("as-it-was"); await page.tap("#art"); await wait(300); const c = await see(), y = await dials(); await shot("vector");
+  check(a.startsWith("VECTOR,true,false") && b.startsWith("AS IT WAS,false,true") && a === c && x === y, `the pictures: VECTOR, as they were, and VECTOR again (${a}; ${b}; ${c}), and no dial moved (${x}; ${y})`);
+  await page.tap("#secs button:nth-child(2)"); await wait(200); check(await page.isHidden("#art"), "the word is out of the envelope's way");
+}
 { // just the picture
   await mode(0); await page.tap("#look"); await wait(600);
   const seenNow = await page.evaluate(() => [...document.querySelectorAll("body *")].filter((e) => e.checkVisibility() && !["CANVAS", "MAIN", "SCRIPT"].includes(e.tagName) && e.id !== "back").length), box = await page.locator("#c").boundingBox(), v = page.viewportSize();

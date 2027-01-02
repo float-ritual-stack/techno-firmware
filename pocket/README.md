@@ -125,6 +125,13 @@ flashy"). In a scene each thing belongs to a sound, and that sound's dials work 
 A look follows its dials softly and never jumps, and a value that is no number changes nothing: one frame of a value under its lowest used to lose METAL's
 picture for good. New slots for it are at the end of a sound's numbers in `web.c` (`EACH`).
 
+VECTOR is the look the page opens in (`tenement/vector.js`; lf1m, 2027-01-01, on phone QUARTERS' VECTOR: "inject this into my veins"). Each sound has a wire
+machine of its own: KICK a gate, LOW a globe in its orbits, DUST a rotor, VOICE a crystal in its hull, METAL a wire ball, AIR a field of cubes. They move by
+the same numbers as the others (what is heard, never what is set). Each sound has one color, and its name, its bar, its dials and its dot are all in it.
+`VECTOR`, top left of Noodle's picture, swaps them for the pictures as they were; `Sound` has the same switch. It is kept in `kept.asBefore`. Coffee table's
+places and DEPARTURES' board are the same in both. The glow is the canvas itself, small, laid under itself (Safari has no canvas blur); which machine is
+which sound's is Claude's choice.
+
 Each of the six sounds has a kind of picture of its own (`tenement/figures.js`), drawn from its own eight values, so another preset is another shape. A key, a tape or a sound alone that no finger holds any more
 lets go by itself (`loose`). The page finds the core's orders by number (`DO`, `EV`, `S`): change `core.h`'s list and those follow by hand;
 `tests/tenement.mjs` fails when they don't.

@@ -14,6 +14,8 @@
 @font-face { font-family: Draft; font-weight: 400; src: url(fonts/Draft.woff) format("woff"); font-display: swap; }
 /* 400 units (--u) wide, as lf1m's redesign of QUARTERS is: hairlines, heavy names, small monospaced words, square handles */
 :root { --u: min(100vw / 400, 100dvh / 664); --ground: #08070c; --pale: #f4efe4; --sand: #a29ba6; --rim: #3b3644; --up: #121018; --ac: #c4d670; --else: #ffa860; --way: #4fc3ff; --rec: #ff5a4d; color-scheme: dark; }
+/* VECTOR (vector.js): a darker ground, and a color of its own for each sound wherever that sound is named */
+.vector { --ground: #07070d; --pale: #f0effa; --sand: #a4a2bf; --rim: #353350; --up: #14132a; } .vector #cells .big, .vector #lanes button:not([aria-pressed=true]) { color: var(--own); } .vector #noo #name .big { color: var(--ac); }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--ground); }
 body { position: fixed; inset: 0; color: var(--pale); font: calc(12 * var(--u))/1.35 Draft, ui-monospace, monospace; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
@@ -92,6 +94,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 .six { display: grid; grid-template-columns: repeat(6, 1fr); margin: 0 calc(16 * var(--u)); } .six button { height: calc(38 * var(--u)); text-align: center; font-size: calc(11 * var(--u)); color: var(--sand); border: 1px solid var(--rim); border-width: 1px 0; } .six [aria-pressed=true] { color: var(--ground); background: var(--pale); }
 #figure { flex: 1; min-height: calc(90 * var(--u)); position: relative; cursor: crosshair; }
 #figure span { position: absolute; bottom: calc(4 * var(--u)); font-size: calc(10.5 * var(--u)); line-height: calc(14 * var(--u)); color: var(--sand); } #figure .x { left: calc(24 * var(--u)); } #figure .y { right: calc(24 * var(--u)); } #figure.held span { color: var(--pale); }
+#art { position: absolute; left: 0; top: 0; min-height: max(44px, calc(36 * var(--u))); padding: 0 calc(16 * var(--u)) 0 calc(24 * var(--u)); font-size: calc(10.5 * var(--u)); color: var(--sand); text-shadow: 0 0 4px #08070c, 0 0 8px #08070c; } #art::after { content: " \21c4"; }
 #set { position: absolute; right: 0; top: 0; min-height: max(44px, calc(36 * var(--u))); padding: 0 calc(24 * var(--u)) 0 calc(16 * var(--u)); font-size: calc(10.5 * var(--u)); color: var(--pale); text-shadow: 0 0 4px #08070c, 0 0 8px #08070c; } #set[hidden] { display: none; } #set::after { content: "  \d7"; white-space: pre; color: var(--sand); }
 #secs { display: grid; grid-template-columns: repeat(4, 1fr); margin: 0 calc(16 * var(--u)); border-top: 1px solid var(--pale); }
 #secs.five { grid-template-columns: repeat(5, 1fr); } #secs button[hidden] { display: none; }
@@ -177,7 +180,7 @@ body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start
 <main id="stage"><canvas id="c" aria-hidden="true"></canvas>
   <section class="mode" id="gen" hidden><div id="cells" class="touch"></div><div class="dials"></div><div class="row" id="from" role="group" aria-label="What comes by itself"></div><div class="row"><button class="key" id="now">Change now</button><button class="key" id="calm">Back to the preset</button></div><div class="row holds"></div></section>
   <section class="mode touch" id="tab" hidden></section>
-  <section class="mode" id="noo" hidden><div id="lanes" role="group" aria-label="Which sound"></div><div id="figure" class="touch"><span class="y"></span><button id="set" hidden></button><span class="x"></span></div>
+  <section class="mode" id="noo" hidden><div id="lanes" role="group" aria-label="Which sound"></div><div id="figure" class="touch"><span class="y"></span><button id="art"></button><button id="set" hidden></button><span class="x"></span></div>
     <div id="secs" role="group" aria-label="Which part of it"></div><div id="flip"><button id="prev" aria-label="The preset before"><svg viewBox="0 0 12 18"><path d="M10 1L2 9L10 17"/></svg></button><div id="name"><div class="big"></div></div><button id="next" aria-label="The next preset"><svg viewBox="0 0 12 18"><path d="M2 1L10 9L2 17"/></svg></button></div>
     <div id="under"><button id="kind"><span></span><i></i></button><button id="one">Solo</button><button id="stand" hidden>Hold</button><button id="throw">~ Throw<i> it</i></button><button id="reset">&#8634; Reset<span></span></button><button id="mine">+ <i>Make it </i>mine</button></div><div id="panel"></div><button class="key" id="home" hidden>&#8249; Back to Generative</button></section>
   <section class="mode" id="per" hidden><div class="dials line1"></div><div id="pads"></div><div id="keys"></div></section>
@@ -202,6 +205,7 @@ import { board, row, line } from "./board.js?b={{BUILD}}";
 import { shaped, SHAPED, OPENS } from "./shapes.js?b={{BUILD}}";
 import { figure, thrown as thrownOff } from "./figures.js?b={{BUILD}}";
 import { Look } from "./look.js?b={{BUILD}}";
+import { ART, ACCENT, glow, brackets, holder, knob, reach, strip } from "./vector.js?b={{BUILD}}";
 import { looper, why } from "./loops.js?b={{BUILD}}";
 import { touches } from "./fingers.js?b={{BUILD}}";
 import { presets } from "./signs.js?b={{BUILD}}";
@@ -222,6 +226,8 @@ const soft = (s) => { s = s.toLowerCase().replace(/\bkhz\b/, "kHz").replace(/\bh
 const css = (n) => "#" + n.toString(16).padStart(6, "0");
 let kept = {};
 try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* a page that may not keep anything */ }
+/* the six sounds' own pictures: VECTOR, or as they were (figures.js) */
+const vector = () => !kept.asBefore;
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* the same */ } };
 let ac, node, st = null, names = ["", "", "", ""], fields = [], own = null, kit = null, says = [], quiet = [], nowSays = "", playing = false, open = null, section = 0;
 const lane = (l, k) => st[ABOUT + EACH * l + k], TURN = 17, LONG = 18, HABIT = 24, within = (f, v) => (f === LONG ? v || st[S.LENGTH] : f === TURN ? v % st[S.LENGTH] : v),
@@ -388,7 +394,7 @@ function loud(l, to) { order(DO.TRIM, l, to); say(to ? `${soft(kit.lanes[l])}: $
 let played = -1e9, byDoor = false;                          // byDoor: in Noodle by a tile's name, so there is a way straight back
 function enter(l) { byDoor = true; if (l !== st[S.PICKED]) order(DO.PICK, l); if (section !== TRAIN) section = 0; order(DO.EVENT, EV.GEN + NOO); openSheet(null); panel(); }
 $("home").onclick = () => order(DO.EVENT, EV.GEN);
-$("set").onclick = () => loud(st[S.PICKED], 0); $("set").onpointerdown = $("set").ontouchstart = (e) => e.stopPropagation();   // (it sits on the picture, which a finger plays)
+$("set").onclick = () => loud(st[S.PICKED], 0); $("art").onclick = () => paint(!vector()); for (const b of [$("set"), $("art")]) b.onpointerdown = b.ontouchstart = (e) => e.stopPropagation();   // (it sits on the picture, which a finger plays)
 /* a mode picked by hand. The open loop goes: a wide window has the modes beside it, and it would stay over the new one. Rec, or Erase, goes on, and says so where it always does */
 function goTo(m) { if (L_?.open) L_.view(false); order(DO.EVENT, EV.GEN + m); }
 $("loops").onclick = () => { if (L_.rec || L_.erase) { L_.recOff(); return; } L_.wait(!L_.waits); };
@@ -712,7 +718,8 @@ function openSheet(what) {
       put(front, thin ? "Only the kick and the low play. Space and depth are heard once more comes in." : l === undefined ? "Nobody is in front. The one you turn, or solo, comes to the front." : `In front: ${soft(kit.lanes[l])}. The one you turn, or solo, comes to the front.`);
     };
     sheet.sync();
-    sheet.append(el("h3", "How loud"), d, el("h3", "Solo"), six, m, el("h3", "Room and lid"), e, el("h3", "Time"), t, r, log.part(el, (w) => say(w, 2500)), opener());
+    const pics = el("div", "", { className: "row" }), two = [true, false].map((on) => el("button", on ? "Vector" : "As they were", { className: "key", onclick: () => { paint(on); show_(); } })), show_ = () => two.forEach((b, k) => pressed(b, vector() === !k)); pics.append(...two); show_();
+    sheet.append(el("h3", "How loud"), d, el("h3", "Solo"), six, m, el("h3", "Room and lid"), e, el("h3", "Time"), t, r, el("h3", "Pictures"), pics, log.part(el, (w) => say(w, 2500)), opener());
     const a = el("div"); a.append(el("a", "All the toys", { href: "../../toys/" }), el("a", "The FM-1 version", { href: "../../sketch/tenement/" })); sheet.append(a);
   } else {
     title("Where it is"); sheet.sync = whereabouts(sheet);
@@ -727,6 +734,14 @@ function big(n, t, size, most) {                            // a heavy name, sma
   if (fitted.get(n) === t) return;
   fitted.set(n, t); n.textContent = t; n.style.fontSize = `calc(${Math.min(size, most / Math.max(1, t.length)).toFixed(1)} * var(--u))`;
 }
+let inked = "";
+function colors(m) {                                        // whose color is where: in VECTOR each sound has one, and Noodle is all in that of the sound that is open
+  const on = vector(), root = document.documentElement, ac_ = on && m === NOO ? ACCENT[st[S.PICKED]] : kit.hues[m], outs = [0, 1, 2, 3, 4, 5].map(shut), now = [on, ac_, outs].join();
+  if (now === inked) return;
+  inked = now; drawClock.again = true; root.classList.toggle("vector", on); root.style.setProperty("--ac", ac_); put($("art"), on ? "VECTOR" : "AS IT WAS"); $("art").ariaLabel = `Pictures: ${on ? "Vector" : "As they were"}. Change them`;
+  for (const b of [cells, chips]) b.forEach((c, l) => c.style.setProperty("--own", outs[l] ? "var(--sand)" : ACCENT[l]));
+}
+function paint(on) { kept.asBefore = !on; keep(); call("note", "pictures", on ? "Vector" : "As they were"); if (st) colors(mode()); }
 let shownMode = -1, atStation = false, asked = null;
 const soundNames = () => kit.lanes.map((_, l) => cutName(lane(l, L.PRESET), lane(l, L.HEARD)));
 function write() {
@@ -734,10 +749,10 @@ function write() {
   if (m !== shownMode) {
     if (shownMode === NOO) byDoor = false;
     shownMode = m; $("home").hidden = m !== NOO || !byDoor; ["gen", "tab", "noo", "per"].forEach((id, k) => { $(id).hidden = k !== m; });
-    document.documentElement.style.setProperty("--ac", kit.hues[m]); document.documentElement.style.setProperty("--round", kit.hues[PER]); measure(); drawClock.again = true;
+    document.documentElement.style.setProperty("--round", kit.hues[PER]); measure(); drawClock.again = true;
     [...$("modes").children].forEach((b, k) => pressed(b, k === m));
   }
-  called();
+  colors(m); called();
   const there = station(), t = there && st[S.PICKED] > 0;
   if (t !== trainy) { trainy = t; section = t ? TRAIN : section === TRAIN ? 0 : section; panel(); }
   if ($("cells").classList.toggle("board", there) !== atStation) { atStation = there; measure(); }
@@ -780,7 +795,7 @@ function write() {
   if (m === TAB) bands.forEach((b, k) => { const v = Math.round(setAt(k)); put(b.v, String(v)); b.ariaValueNow = v; });
   if (m === NOO) {
     chips.forEach((b, l) => { pressed(b, l === st[S.PICKED]); b.classList.toggle("off", off(l)); });
-    big($("name").firstChild, section === TRAIN ? says[st[S.PICKED]]?.[0] ?? "" : names[section], 23, 400);
+    big($("name").firstChild, section === TRAIN ? says[st[S.PICKED]]?.[0] ?? "" : names[section], vector() ? 31 : 23, vector() ? 500 : 400); $("art").hidden = section > 0;
     { const n = ` ${itsName(st[S.PICKED])}`; put($("reset").lastChild, n); $("reset").ariaLabel = `Reset${n}, all of it, to its preset`; }
     const e = kit.engine[lane(st[S.PICKED], L.CUT)], w = st[S.WHERE + 2 * section], n = st[S.WHERE + 2 * section + 1], of = `${w || "-"}/${n}`;
     { const [a, b = ""] = (section === TRAIN ? (off(st[S.PICKED]) && !st[S.ALONE] ? "> Call it back" : "> Send it off") : section === 0 ? `> ${soft(kit.engines[e])} ${of}` : section === 1 ? `> ${w > 4 ? "Long ones" : "Short ones"} ${of}` : section === 2 ? `> Moves ${soft(fields[15]?.[1] ?? "")} ${of}` : `> ${kit.lanes[st[S.WHERE + 8]] ? soft(kit.lanes[st[S.WHERE + 8]]) + " patterns" : "Names"} ${of}`).split(/(?= [^ ]*$)/); put($("kind").firstChild, a); put($("kind").lastChild, b); }
@@ -837,14 +852,14 @@ function shape(l, cx, cy, rx, ry, dim, now, big) {
   const e = kit.engine[lane(l, L.HEARD)], v = calmly[l], lit = off(l) ? 0 : clamp(lane(l, L.LIT)), kin = lane(l, L.KIN), lean = lane(l, L.LEAN), h = struck[l];
   order_(e).forEach((q, k) => { const to = norm(e, q, lane(l, L.V + q)); if (Number.isFinite(to)) v[k] += .25 * (to - v[k]); });   // (what is no number would stay)
   if (lit > h.lit + .12 && now - h.at > 70) { h.n++; h.at = now; } h.lit = lit;
-  figure(g, l, { v, lit: looks[l].lit, now, n: h.n, since: now - h.at, rx, ry, big, u: U, look: looks[l] }, cx, cy, rgbOf(lane(l, L.HEARD)), dim);
+  figure(g, l, { v, lit: looks[l].lit, now, n: h.n, since: now - h.at, rx, ry, big, u: U, look: looks[l] }, cx, cy, rgbOf(lane(l, L.HEARD)), dim, vector() ? ART : undefined);
   if (kin >= 0 && lean > .03) {
     g.globalAlpha = dim * clamp(.4 + lean); g.strokeStyle = css(own.ex.ph_rgb(kin)); g.lineWidth = 1.6; g.setLineDash([2, 4]); g.beginPath();
     const r = Math.min(rx, ry) * 1.1; g.arc(cx, cy, r, -Math.PI / 2, -Math.PI / 2 + TAU * clamp(lean)); g.stroke(); g.setLineDash([]);
   }
   g.globalAlpha = 1;
 }
-const tint = (l) => css(own.ex.ph_rgb(lane(l, L.HEARD)));
+const tint = (l) => (vector() ? ACCENT[l] : css(own.ex.ph_rgb(lane(l, L.HEARD))));
 function marks(l, x, y, w, h, color, dim) {                 // the bar that plays now
   const here = st[S.STEP] >= 0 ? st[S.STEP] & 15 : -1, n = w / 16;
   for (let k = 0; k < 16; k++) { const b = lane(l, L.BAR + k), t = [.16, .45, .75, 1][b] * h; g.globalAlpha = k === here ? 1 : b ? dim : .35; g.fillStyle = k === here ? "#f4efe4" : b ? color : "#3b3644"; g.fillRect(x + k * n, y + h - t, Math.max(1.5, n - 1.5 * U), t); }
@@ -952,7 +967,7 @@ function drawNoo(now) {
   for (let k = 0; k <= 4; k++) { g.moveTo(X(0), Y(k / 4)); g.lineTo(X(1), Y(k / 4)); }
   g.stroke();
   if (section === TRAIN && says[l]) row(g, "noo", rows()[l], f.x + 14 * U, Y(.5) - 17 * U, f.w - 28 * U, 34 * U, now, U, sandy());
-  else shape(l, X(.5), Y(.5), q.w * .47, q.h * .47, off(l) ? .25 : .85, now, true);
+  else shape(l, X(.5), Y(.5), q.w * .47, q.h * (vector() ? reach(q.h, U) : .47), off(l) ? .25 : .85, now, true);
   if (section === 1) envelope(X, Y, color, p); else if (section === 2) wave(X, Y, l);
   else { g.strokeStyle = "#f4efe466"; g.beginPath(); g.moveTo(X(p.x), Y(1)); g.lineTo(X(p.x), Y(0)); g.moveTo(X(0), Y(p.y)); g.lineTo(X(1), Y(p.y)); g.stroke(); }
   if (!section) {                                           // where the two of them are now, with what moves them
@@ -960,8 +975,15 @@ function drawNoo(now) {
     if (Math.abs(x - p.x) > .1 || Math.abs(y - p.y) > .1 || document.querySelector("#panel .moved")) { g.strokeStyle = ELSE; g.lineWidth = 1.6; g.beginPath(); g.arc(X(x), Y(y), 9 * U, 0, TAU); g.stroke(); }
   }
   if (p.c) { g.beginPath(); g.arc(X(p.peak), Y(1), 6.5 * U, 0, TAU); g.fillStyle = "#08070c"; g.fill(); g.lineWidth = 2.5; g.strokeStyle = "#f4efe4"; g.stroke(); }
-  dot(X(p.x), Y(p.y), kit.hues[2]);
+  hold(l, { f, X, Y, x: p.x, y: p.y, now, key: `${section} ${l}`, ink: color, u: U });
 }
+const held = holder(2600);
+function hold(l, o) {                                       // the dot of Noodle's picture, and in VECTOR what is round it
+  if (!vector()) { dot(o.X(o.x), o.Y(o.y), kit.hues[2]); return; }
+  held(g, o);
+  if (!section && $("set").hidden) strip(g, { x: o.f.x + o.f.w - 16 * U, y: o.f.y + 18 * U, bar: Array.from({ length: 16 }, (_, k) => lane(l, L.BAR + k)), here: st[S.STEP] < 0 ? -1 : st[S.STEP] & 15, ink: o.ink, u: U });
+}
+function corner(b, x, y) { if (!vector()) { dot(x, y, kit.hues[3]); return; } brackets(g, b.x + .75, b.y + .75, b.w - 1.5, b.h - 1.5, 11 * U); knob(g, x, y, kit.hues[3], U); }   // a pad's
 const dot = (x, y, c) => { g.beginPath(); g.arc(x, y, 9 * U, 0, TAU); g.fillStyle = c; g.fill(); g.lineWidth = 2; g.strokeStyle = "#f4efe4"; g.stroke(); g.beginPath(); g.arc(x, y, 2.5 * U, 0, TAU); g.fillStyle = "#08070c"; g.fill(); };
 function envelope(X, Y, color, p) {                         // a hit, as every envelope is drawn: up over the attack, full over the hold, down over the decay to the sustain, and there it stays. The same numbers, the same line
   g.strokeStyle = color; g.lineWidth = 3; g.beginPath();
@@ -971,7 +993,7 @@ function envelope(X, Y, color, p) {                         // a hit, as every e
 }
 function wave(X, Y, l) {                                    // what the LFO does now, going past
   const n = trail.length; trail.copyWithin(0, 1); trail[n - 1] = lane(l, L.LFO);
-  g.strokeStyle = kit.hues[2]; g.lineWidth = 2.5; g.beginPath();
+  g.strokeStyle = vector() ? ACCENT[l] : kit.hues[2]; g.lineWidth = 2.5; g.beginPath();
   for (let i = 0; i < n; i++) g[i ? "lineTo" : "moveTo"](X(i / (n - 1)), Y(.5 + .47 * trail[i]));
   g.stroke();
 }
@@ -993,7 +1015,7 @@ function drawPer(now) {
     for (let k = 0, i = 1; k < 16; k++) { const until = now - LATELY * (1 - (k + 1) / 16); g.strokeStyle = timed[k]; g.globalAlpha = .25 + .05 * k; g.beginPath(); g.moveTo(X(t[i - 1][1]), Y(t[i - 1][2])); for (; i < t.length && t[i][0] <= until; i++) g.lineTo(X(t[i][1]), Y(t[i][2])); g.stroke(); }
     g.globalAlpha = 1;
     if (L_?.ready) { const a = X(L_.preset(2 * p) / 100), c = Y(L_.preset(2 * p + 1) / 100), r = 7 * U; g.strokeStyle = "#a29ba6"; g.lineWidth = 1.5; g.beginPath(); g.moveTo(a - r, c); g.lineTo(a + r, c); g.moveTo(a, c - r); g.lineTo(a, c + r); g.stroke(); }   // a cross: where the preset has it
-    dot(x, y, kit.hues[3]);
+    corner(b, x, y);
   });
 }
 const ring = $("clock").firstChild, rg = ring.getContext("2d");
@@ -1002,7 +1024,7 @@ function drawClock() {
   const at = st[S.STEP] < 0 ? -1 : st[S.STEP] & 15; if (at === ringed && !drawClock.again) return;
   ringed = at; drawClock.again = false; ring.width = ring.height = 138; rg.translate(69, 69);
   rg.strokeStyle = "#f4efe4"; rg.lineWidth = 3; rg.beginPath(); rg.arc(0, 0, 66, 0, TAU); rg.stroke();
-  for (let k = 0; k < 16; k++) { const a = TAU * k / 16 - TAU / 4; rg.fillStyle = k === at ? kit.hues[mode()] : k % 4 ? "#6d6575" : "#f4efe4"; rg.beginPath(); rg.arc(50 * Math.cos(a), 50 * Math.sin(a), k === at ? 9 : k % 4 ? 3.5 : 5, 0, TAU); rg.fill(); }
+  for (let k = 0; k < 16; k++) { const a = TAU * k / 16 - TAU / 4; rg.fillStyle = k === at ? (vector() && mode() === NOO ? ACCENT[st[S.PICKED]] : kit.hues[mode()]) : k % 4 ? "#6d6575" : "#f4efe4"; rg.beginPath(); rg.arc(50 * Math.cos(a), 50 * Math.sin(a), k === at ? 9 : k % 4 ? 3.5 : 5, 0, TAU); rg.fill(); }
   rg.fillStyle = "#f4efe4"; rg.beginPath(); rg.arc(0, 0, at >= 0 && !(at & 3) ? 21 : 16, 0, TAU); rg.fill();
 }
 let quality = 1, slow = 0, before = 0;
@@ -1014,8 +1036,8 @@ function draw(now) {
   g.setTransform(ratio, 0, 0, ratio, 0, 0); g.clearRect(0, 0, W, H);
   lookAt(now);
   if (L_?.open) { L_.draw(); return; }
-  if (bare) { drawBare(now); return; }
-  [drawGen, drawTab, drawNoo, drawPer][mode()](now); drawClock();
+  if (bare) drawBare(now); else { [drawGen, drawTab, drawNoo, drawPer][mode()](now); drawClock(); }
+  if (vector() && mode() !== TAB && !station()) glow(g);   // (a place, and the board, have light of their own)
 }
 
 /* ---- undo, and a clean slate with the way back: what was is kept beside it, a reload long too */
