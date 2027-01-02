@@ -137,6 +137,19 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 #takes { display: grid !important; grid-template-columns: repeat(4, 1fr); gap: calc(6 * var(--u)); height: calc(36 * var(--u)) !important; align-items: start !important; }
 #takes button { min-width: 0; height: calc(34 * var(--u)); border-top: calc(2 * var(--u)) solid var(--rim); padding-top: calc(5 * var(--u)); font-size: calc(9.6 * var(--u)); letter-spacing: -.02em; color: var(--sand); white-space: nowrap; }
 #takes [aria-pressed=true] { border-color: var(--ac); color: var(--pale); } #takes .soon { border-color: var(--pale); animation: soon .5s steps(2) infinite; }
+/* shut, the drawer is a strip: the scene, its take, and what puts a mode's dials away (drawer.js) */
+#scene, #scene button, #bar, #bar button { touch-action: none; }
+#scene > #strip { position: relative; height: calc(32 * var(--u)); } #scene svg { fill: none; stroke: var(--ac); stroke-width: 2; }
+#fold { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; gap: calc(9 * var(--u)); white-space: nowrap; } #fold svg { order: -1; flex: none; width: calc(13 * var(--u)); height: calc(9 * var(--u)); }
+#fold .big { font-size: calc(16 * var(--u)); } #fold .cap { font-size: calc(10.5 * var(--u)); overflow: hidden; text-overflow: ellipsis; } #fold .soon { color: var(--pale); animation: soon-word .5s steps(2) infinite; } @keyframes soon-word { 50% { opacity: .4; } }
+#tuck { flex: none; height: 100%; padding-left: calc(14 * var(--u)); font-size: calc(10.5 * var(--u)); color: var(--sand); } #tuck[aria-pressed=true] { color: var(--ac); }
+#strip[data-tip]:not([data-tip=""])::before { content: attr(data-tip); position: absolute; inset: 0; background: var(--ground); color: var(--ac); font-size: calc(10.5 * var(--u)); line-height: calc(32 * var(--u)); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; pointer-events: none; }
+#scene .step .down { width: calc(16 * var(--u)); height: calc(10 * var(--u)); stroke: var(--sand); }
+@media not all and (min-width: 860px) and (min-aspect-ratio: 11/10) {
+  body:not(.drawn) #scene > :not(#strip), .drawn #strip { display: none !important; }
+  .tucked :is(#gen > :is(.dials, .row), #tab > :is(.band, .far, .holds), #noo > :is(#flip, #under, #panel)) { display: none; }
+}
+@media (min-width: 860px) and (min-aspect-ratio: 11/10) { #scene > #strip, #scene #shutit { display: none; } }
 @keyframes soon { 50% { border-color: var(--rim); } }
 #side { display: none; }
 #bar { grid-area: bar; margin: 0 calc(16 * var(--u)); border-top: 1px solid var(--pale); display: grid; grid-template-columns: 52fr 56fr 52fr 62fr 96fr 40fr; align-items: center; height: calc(58 * var(--u)); font-size: calc(11.5 * var(--u)); }
@@ -171,7 +184,7 @@ button { font: inherit; color: inherit; background: none; border: 0; border-radi
 body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start, #anew, script) { display: none; }
 .bare #stage { position: absolute; inset: 0; border: 0; } .bare #stage > :not(canvas) { display: none; }
 #back { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; } #back:focus-visible { outline-offset: -3px; animation: seen 2.5s forwards; } @keyframes seen { 60% { outline-color: var(--sand); } to { outline-color: transparent; } }
-@media (prefers-reduced-motion: reduce) { #word { transition: none; } #takes .soon { animation: none; } }
+@media (prefers-reduced-motion: reduce) { #word { transition: none; } #takes .soon, #fold .soon { animation: none; } }
 </style>
 </head>
 <body>
@@ -186,7 +199,7 @@ body.bare { display: block; padding: 0; } body.bare > :not(#stage, #back, #start
   <section class="mode" id="per" hidden><div class="dials line1"></div><div id="pads"></div><div id="keys"></div></section>
   <div id="word" role="status"></div>
 </main>
-<section id="scene"><div><button id="title" class="big" aria-label="Scene"></button><button class="step" id="sprev" aria-label="The scene before"><svg viewBox="0 0 12 18"><path d="M10 1L2 9L10 17"/></svg></button><button class="step" id="snext" aria-label="The next scene"><svg viewBox="0 0 12 18"><path d="M2 1L10 9L2 17"/></svg></button></div><div id="takes"></div></section>
+<section id="scene"><div id="strip"><button id="fold" aria-controls="title takes"><svg viewBox="0 0 14 9" aria-hidden="true"><path d="M1 8L7 2L13 8"/></svg></button><button id="tuck"></button></div><div><button id="title" class="big" aria-label="Scene"></button><button class="step" id="sprev" aria-label="The scene before"><svg viewBox="0 0 12 18"><path d="M10 1L2 9L10 17"/></svg></button><button class="step" id="snext" aria-label="The next scene"><svg viewBox="0 0 12 18"><path d="M2 1L10 9L2 17"/></svg></button><button class="step" id="shutit" aria-label="Hide the scene's takes"><svg class="down" viewBox="0 0 14 9"><path d="M1 1L7 7L13 1"/></svg></button></div><div id="takes"></div></section>
 <aside id="side"></aside>
 <nav id="bar"><button id="undo">UNDO</button><button id="fresh">FRESH</button><button id="keepit">KEEP</button><button id="clock" aria-label="The bar. Tap: everything that is off comes back; again: all six play"><canvas></canvas></button><button id="song"><span class="big">SOUND</span><span class="cap"></span></button><button id="stop" aria-label="Stop or go on"></button></nav>
 <section id="roll" aria-label="The open loop" hidden>
@@ -209,10 +222,11 @@ import { ART, ACCENT, glow, brackets, holder, knob, reach, strip } from "./vecto
 import { looper, why } from "./loops.js?b={{BUILD}}";
 import { touches } from "./fingers.js?b={{BUILD}}";
 import { presets } from "./signs.js?b={{BUILD}}";
+import { drawer } from "./drawer.js?b={{BUILD}}";
 import * as nudge from "./nudge.js?b={{BUILD}}";
 import { session, ended, packLoops, unpackLoops } from "./session.js?b={{BUILD}}";
 const BUILD = "{{BUILD}}", KEY = "tenement-pocket";
-const $ = (id) => document.getElementById(id), stage = $("stage"), canvas = $("c"), g = canvas.getContext("2d"), sheet = $("sheet"), word = $("word");
+const $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id)), stage = $("stage"), canvas = $("c"), g = canvas.getContext("2d"), sheet = $("sheet"), word = $("word");
 const el = (tag, text = "", props = {}) => Object.assign(document.createElement(tag), { textContent: text }, props);
 /* the firmware's own numbers: core.h's orders, modes.h's events, web.c's state */
 const DO = { EVENT: 0, DIAL: 1, TAKE: 2, PICK: 3, FIELD: 4, STEP: 9, NOTE: 10, MUTE: 11, ALONE: 12, ALL: 13, UNDO: 15, STOP: 16, MIDDLE: 17, CALM: 18, NOW: 19, THROW: 22, STAY: 23, BACK: 24, AGAIN: 25, OUT: 28, TRIM: 29, LIVE: 30, PITCH: 31, HIT: 32, SLIDE: 33, ROW: 34 };
@@ -229,7 +243,7 @@ try { kept = JSON.parse(localStorage.getItem(KEY)) || {}; } catch { /* a page th
 /* the six sounds' own pictures: VECTOR, or as they were (figures.js) */
 const vector = () => !kept.asBefore;
 const keep = () => { try { localStorage.setItem(KEY, JSON.stringify(kept)); } catch { /* the same */ } };
-let ac, node, st = null, names = ["", "", "", ""], fields = [], own = null, kit = null, says = [], quiet = [], nowSays = "", playing = false, open = null, section = 0;
+let ac, node, st = null, names = ["", "", "", ""], fields = [], own = null, kit = null, says = [], quiet = [], nowSays = "", playing = false, /** @type {string | null} */ open = null, section = 0;
 const lane = (l, k) => st[ABOUT + EACH * l + k], TURN = 17, LONG = 18, HABIT = 24, within = (f, v) => (f === LONG ? v || st[S.LENGTH] : f === TURN ? v % st[S.LENGTH] : v),
   fieldOf = (f) => ({ v: within(f, st[FIELD + 3 * f]), lo: f === LONG ? 1 : st[FIELD + 3 * f + 1], hi: f === TURN ? st[S.LENGTH] - 1 : st[FIELD + 3 * f + 2] }),   // (a pattern's length and its first step, in the steps there are: its own length is a number too)
   nowOf = (f) => within(f, st[S.FIELD_NOW + f]), offOf = (f) => { const off = L_?.fieldOff(f), q = off && (f === TURN || f === LONG) && fieldOf(f); return q ? place(nowOf(f), q.lo, q.hi) - place(q.v, q.lo, q.hi) : off; };
@@ -281,6 +295,8 @@ let wordTimer = 0;
 function say(t, ms = 1800) {
   const line = playing && !open && t.length < 62 && document.querySelector(["#gen .dials", "#tab .far", "#panel .dials", "#per .line1"][mode()]);
   word.textContent = t; clearTimeout(wordTimer);
+  const strip = playing && !open && t.length < 52 && $("strip");   // (its dials are away: in the strip, in place of the names for a moment)
+  if (strip && !(line && line.clientWidth) && strip.clientWidth) { word.className = ""; tip(strip, t, ms); return; }
   if (line && line.clientWidth) { word.className = ""; tip(line, t, ms); return; }
   word.className = playing ? "on top" : "on";
   wordTimer = setTimeout(() => word.classList.remove("on"), ms);
@@ -505,6 +521,9 @@ const scene = (by) => take((((coming() >> 2) + by + kit.scenes.length) % kit.sce
 $("sprev").onclick = () => scene(-1); $("snext").onclick = () => scene(1);
 hand($("title"), { up: (f, lost) => { const d = f.x - f.x0; if (lost) return; if (Math.abs(d) > 30) scene(d < 0 ? 1 : -1); else if (f.far < 14) openSheet(open === "scenes" ? null : "scenes"); } });
 $("title").onclick = (e) => { if (!e.detail) openSheet("scenes"); };
+
+/* the scene is a drawer on a phone, and a mode's dials can be put away (drawer.js) */
+const shelf = drawer({ $, el, hand, kept, keep, scene, note: (...a) => call("note", ...a), moved: () => { if (kit) measure(); }, hush: () => { gone(); } });
 
 /* NOODLE: one part of one sound, its presets, its values */
 const flip = (by, kind = 0) => { if (section === TRAIN) { if (kind) tapped(st[S.PICKED]); else { const { v, hi } = fieldOf(NAME); order(DO.FIELD, NAME, (v + by + hi + 1) % (hi + 1)); } return; } into(); act("ph_wheel", section, kind, by); };
@@ -748,7 +767,7 @@ function write() {
   const s = kit.states[st[S.STATE]], m = s.mode, name = coming();
   if (m !== shownMode) {
     if (shownMode === NOO) byDoor = false;
-    shownMode = m; $("home").hidden = m !== NOO || !byDoor; ["gen", "tab", "noo", "per"].forEach((id, k) => { $(id).hidden = k !== m; });
+    shownMode = m; $("home").hidden = m !== NOO || !byDoor; ["gen", "tab", "noo", "per"].forEach((id, k) => { $(id).hidden = k !== m; }); shelf.enter(m);
     document.documentElement.style.setProperty("--round", kit.hues[PER]); measure(); drawClock.again = true;
     [...$("modes").children].forEach((b, k) => pressed(b, k === m));
   }
@@ -771,6 +790,7 @@ function write() {
   pressed($("one"), !!st[S.ALONE]); $("stand").hidden = !st[S.ALONE] || !L_?.any() || L_.waits; if (st[S.ALONE]) { put($("stand"), st[S.HOLD] === 2 ? "Hold" : "Live"); pressed($("stand"), st[S.HOLD] === 2); }
   big($("title"), kit.scenes[name >> 2], 35, 340);
   [...$("takes").children].forEach((b, k) => { put(b, soft(kit.takes[(name & ~3) + k])); pressed(b, k === (name & 3) && st[S.LAND] < 0); b.classList.toggle("soon", st[S.LAND] >= 0 && k === (name & 3)); });
+  shelf.says(kit.scenes[name >> 2], soft(kit.takes[name]), st[S.LAND] >= 0);
   put($("song").lastChild, `${Math.round(st[S.BPM])} BPM`); $("stop").classList.toggle("still", !!st[S.STOPPED]); $("undo").classList.toggle("off", !(goesOn() && !justCaught() ? more() : st[S.HAD] || L_?.steps));
   if (m === GEN) cells.forEach((c, l) => {
     const kin = lane(l, L.KIN), lean = lane(l, L.LEAN), on = lane(l, L.IN);
@@ -950,8 +970,9 @@ function bears(v, lit, now, ceil) {                         // the firmware's ow
   return [new Float32Array(ex.memory.buffer, ex.ph_bears_list(), n), n, [c >> 16, c >> 8 & 255, c & 255]];
 }
 function drawTab(now) {
-  const top = spots.bands[0].y, hue_ = kit.sceneHues[st[S.NAME] >> 2];
+  const [band] = spots.bands, top = band.h ? band.y : H, hue_ = kit.sceneHues[st[S.NAME] >> 2];
   place4(now, 0, 0, W, H, top / H);
+  if (top === H) return;                                    // (its dials are away)
   const dark = g.createLinearGradient(0, top - 30 * U, 0, top + 40 * U); dark.addColorStop(0, "#08070c00"); dark.addColorStop(1, "#08070cb8"); g.fillStyle = dark; g.fillRect(0, top - 30 * U, W, H - top + 30 * U);
   spots.bands.forEach((b, k) => {
     const x0 = 16 * U, w = b.w - 32 * U, y = b.y + 30 * U, now_ = x0 + w * clamp(st[S.DIAL + k] / 100), set = x0 + w * clamp(setAt(k) / 100);

@@ -64,7 +64,7 @@ everything that chooses on the left, with the map of the states in sight, and th
 
 | Where | Fingers |
 | --- | --- |
-| Always there | The four modes. The scene: swipe or arrows, tap for all 36 takes. Its four takes. UNDO, FRESH, KEEP, the clock (everything that is off comes back), SOUND (levels, room, time) |
+| Always there | The four modes. The scene: on a phone one strip, a drawer (`tenement/drawer.js`): swipe up on it or on the bar under it, or tap it, and there are its four takes, its arrows, and its name to tap for all 36; swipe down or the arrow shuts it; sideways on the strip is the next scene. Hide dials, at its end, leaves a mode its picture and nothing else, each mode its own way. Both stay as they were left. A wide window has all of it, always. UNDO, FRESH, KEEP, the clock (everything that is off comes back), SOUND (levels, room, time) |
 | The word at the top right | Which state it is in; tap: the map of all of them, and where it has been |
 | The four corners beside it | Just the picture: the six sounds over the whole screen, or the one that is solo. A tap anywhere brings the rest back |
 | Generative | Tap a sound's picture: `Back soon`, it is out and comes back by itself. Again while the page still says so: `Off` until you tap it. A tap on one that is out or off has it back. Press and stay: solo, and it stays; a tap on any sound, or on `Solo` at the top, ends it. Up or down on it: how loud that place is, whatever sound is there (6 px a dB, it holds a little at 0; up and down keys do it too), shown at the tile's edge when it is not 0. Its name: that sound in Noodle, with `Back to Generative` at the foot. While tiles are being played a name counts as its picture. A tile acts as the finger leaves. Over a catch, what you do here goes into the catch: a tap on a sound it has out clears that one outage, and UNDO has it back. The dotted arc round it is how far it has come toward a relative, in that one's color |
@@ -165,6 +165,7 @@ is about: QUARTERS is a hand's movement, so here it is drawing.
     node pocket/tests/tenement.mjs http://localhost:8000/tenement/    # the same for TENEMENT
     node pocket/tests/held.mjs http://localhost:8000/hands/           # a held finger the phone keeps losing is one touch (fingers.js); TENEMENT's page too (seconds)
     node pocket/tests/tiles.mjs http://localhost:8000/tenement/       # Generative's tiles: names, swipes, over a catch (2 minutes)
+    node pocket/tests/drawer.mjs http://localhost:8000/tenement/      # the scene drawer and the dials put away, by swipes, in every scene (a minute)
     node pocket/tests/blocks.mjs http://localhost:8000/tenement/      # presets in a loop as blocks, by finger and by mouse; HANDS' page too (a minute)
     node pocket/tests/solo.mjs http://localhost:8000/tenement/        # a sound alone in Noodle: Hold and Live (half a minute)
     node pocket/tests/travel.mjs FOLDER_OF_THE_BUILT_PAGE              # home moves on by itself and the loops come along (10 seconds, no browser)
