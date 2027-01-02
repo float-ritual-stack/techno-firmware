@@ -53,12 +53,14 @@ body:not(.wide) #by { top: 5.5rem; right: auto; left: max(0.5rem, calc(50% - 15r
 #start span { font-size: 1.125rem; max-width: 18em; text-wrap: balance; }
 #start small { color: var(--soft); font-size: 0.8125rem; }
 #start em { font-style: normal; margin-top: 0.875rem; padding: 1.125rem 2.75rem; background: var(--copper); color: var(--ground); border-radius: 0.875rem; font-size: 1.25rem; }
+#session { position: absolute; z-index: 5; left: 0; right: 0; bottom: calc(1.25rem + env(safe-area-inset-bottom)); display: flex; justify-content: center; gap: 0.5rem; padding: 0 0.75rem; } #start[hidden] + #session { display: none; }
+#session button { height: 3rem; padding: 0 0.875rem; border-radius: 0.75rem; background: var(--lift); color: var(--soft); font-size: 0.875rem; }
 [hidden] { display: none !important; }
 body:not(.wide) :is(header, #under) { width: 100%; max-width: 30rem; margin-inline: auto; }
 /* on its side */
 body.wide { display: grid; grid-template-columns: 1fr 18.75rem; grid-template-rows: auto 1fr; }
 .wide main { grid-column: 1; grid-row: 1 / 3; } .wide header { grid-column: 2; grid-row: 1; padding: 0.375rem 0.75rem 0 0.25rem; } .wide #under { grid-column: 2; grid-row: 2; align-content: end; padding: 0 0.75rem 0.625rem 0.25rem; }
-.wide h1 { font-size: 1.25rem; } .wide header nav { gap: 0; } .wide header { white-space: nowrap; } .wide header h1 { width: 6.25rem; } .wide header nav { font-size: 0.875rem; } .wide #sounds { grid-template-columns: repeat(4, 1fr); } .wide #acts button { height: 2.875rem; } .wide #start { padding-bottom: 1.5rem; }
+.wide h1 { font-size: 1.25rem; } .wide header nav { gap: 0; } .wide header { white-space: nowrap; } .wide header h1 { width: 6.25rem; } .wide header nav { font-size: 0.875rem; } .wide #sounds { grid-template-columns: repeat(4, 1fr); } .wide #acts button { height: 2.875rem; } .wide #start { padding-bottom: 5rem; }
 .wide.left { grid-template-columns: 18.75rem 1fr; } .wide.left main { grid-column: 2; } .wide.left header { grid-column: 1; padding: 0.375rem 0.25rem 0 0.75rem; } .wide.left #under { grid-column: 1; padding: 0 0.25rem 0.625rem 0.75rem; }
 .wide #acts, .wide.left #acts { grid-template-columns: 1fr 1fr 1fr; } .wide #next { grid-column: span 2; }
 </style>
@@ -82,6 +84,7 @@ body.wide { display: grid; grid-template-columns: 1fr 18.75rem; grid-template-ro
   <div id="acts"><button id="drift" aria-pressed="false">Drift</button><button id="new">New</button><button id="solve">Solve</button><button id="wreck">Wreck</button><button id="next">Next &rsaquo;</button><div id="ask" hidden><button id="keep">Keep</button><button id="undo">Undo</button></div></div>
 </div>
 <button id="start"><strong>THUMBS</strong><span>Every symbol is a sound, every lit tile a hit. Flick a row, and its hits play at another time.</span><em>Start</em><small>Recorded drums by MckAudio, CC0</small></button>
+<div id="session"><button id="share" hidden>Share session</button><button id="copy" hidden>Copy session</button><button id="before" hidden>Share the one before</button></div>
 <script>
 "use strict";
 const BUILD = "{{BUILD}}", $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
@@ -102,6 +105,7 @@ function keptBefore() { try { const s = localStorage.getItem("thumbs"); return s
 let kept = keptBefore();
 function say(/** @type {string} */ words, big = false) { const p = $("says"); p.textContent = words; p.classList.toggle("big", big); quiet = performance.now() + (big ? 900 : 2600); }
 const text = (/** @type {number} */ p) => { const b = new Uint8Array(/** @type {import("./orders.js").Engine} */ (own).memory.buffer); let s = ""; for (; b[p]; p++) s += String.fromCharCode(b[p]); return s; };
+const short = (/** @type {number} */ v) => Math.round(v * 1000) / 1000;   // (a session says every one of them)
 const proper = (/** @type {string} */ s) => s[0] + s.slice(1).toLowerCase();
 
 /* ---- the cube's shape. ring[r]: the cells round it; line[f][l]: the row or column l of a face as [ring, place of its first tile, way] */
@@ -407,7 +411,7 @@ function drag(/** @type {Finger} */ f) {
 }
 function bend(/** @type {Finger} */ f) {
   const snap = (/** @type {number} */ v) => Math.abs(v - .5) < .05 ? .5 : Math.max(0, Math.min(1, v)), x = snap(f.dx + (f.x - f.lx) / (2.6 * T)), y = snap(f.dy - (f.y - f.ly) / (2.6 * T));
-  call("th_lean", f.sound, x, y); later();
+  call("th_lean", f.sound, short(x), short(y)); later();
   const kick = f.sound === KICK || kindOf(f.sound) === KICK, both = (/** @type {number} */ v, /** @type {string} */ low, /** @type {string} */ high) => v < .5 ? low : high, much = Math.abs(x - .5) > .27 ? "much " : "";
   const how = [x !== .5 && much + both(x, kick ? "lower" : "darker", kick ? "higher" : "brighter"), y !== .5 && both(y, "short and close", f.sound === KICK ? "long" : "long and far off")].filter(Boolean).join(", ");
   say(`${name(f.sound)} ${how || "as it came"}`, true);
@@ -589,7 +593,7 @@ function above() {                                                           // 
 function size() {
   px = Math.min(devicePixelRatio || 1, 2 / pt ** .5); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * px; cv.height = H * px;
   const wide = document.body.classList.contains("wide"), high = H - (wide ? 76 : 172) * pt;
-  T = Math.floor(Math.min((W - 2 * PEEK - 12 * pt) / 4, high / 4, 104 * pt)); FAST = Math.min(.42 * pt, T / 200); bx = Math.round((W - 4 * T) / 2); if (wide) bx = left ? PEEK + 10 * pt : W - 4 * T - PEEK - 10 * pt; by = Math.round(H - 4 * T - PEEK - 4 * pt);
+  T = Math.max(8, Math.floor(Math.min((W - 2 * PEEK - 12 * pt) / 4, high / 4, 104 * pt))); FAST = Math.min(.42 * pt, T / 200); bx = Math.round((W - 4 * T) / 2); if (wide) bx = left ? PEEK + 10 * pt : W - 4 * T - PEEK - 10 * pt; by = Math.round(H - 4 * T - PEEK - 4 * pt);
   const room = by - PEEK - 30 * pt;
   const beside = W - 4 * T - 2 * PEEK - 10 * pt;                                  // (on its side: what is left for the small cube)
   cubeX = W / 2; if (wide) cubeX = left ? W - beside / 2 : beside / 2; cubeY = wide ? H * .5 : room / 2 + 2; cubeR = Math.min(wide ? beside * .5 : room * .52, H * .3) / 7;
@@ -760,8 +764,16 @@ async function goesOn() {                                                   // i
   quit();
   return false;
 }
+/* ---- a session: everything the hands sent, and from where. It is shared, or copied, while the cube stands still; before the first start, that is the last one */
+/** @typedef {{ text: () => string, any: () => boolean, before: () => string | null, give: (t: string, says: (s: string) => void) => void, copy: (t: string, says: (s: string) => void) => void, begins: (from: object, rate: number) => void, add: (d: object) => void }} Session */
+let /** @type {Session | undefined} */ log;
+const logs = import("./session.js?b={{BUILD}}").then((m) => { log = m.session({ name: "THUMBS", key: "thumbs", build: `${BUILD}, commit {{COMMIT}}`, move: "th_lean", off: "th_lift" }); sharing(); return /** @type {Session} */ (log); });
+logs.catch((e) => console.error(e));
+const played = () => log?.any() ? log.text() : log?.before() ?? "";
+function sharing() { const last = !!log?.before(), any = !!log?.any(); $("share").hidden = $("copy").hidden = !last && !any; $("before").hidden = !(last && any); }
+$("share").onclick = () => log?.give(played(), words); $("copy").onclick = () => log?.copy(played(), words); $("before").onclick = () => log?.give(log.before() ?? "", words);
 function onTold(/** @type {{ st?: Float32Array, kept?: Uint8Array<ArrayBuffer> }} */ d) {
-  told = performance.now();
+  told = performance.now(); if (d.st) log?.add(d);
   if (d.kept) { kept = d.kept; try { localStorage.setItem("thumbs", b64(d.kept)); } catch { /* a page that may not keep anything */ } }
   if (d.st) hear(d.st);
 }
@@ -774,8 +786,8 @@ async function begins() {
     const late = new Promise((_, no) => setTimeout(no, 15000, new Error("it didn't load")));
     late.catch(() => {});
     const module = await Promise.race([wasm, late]);
-    await Promise.race([a.audioWorklet.addModule(`worklet.js?b=${BUILD}`), late]);
-    const n = node = new AudioWorkletNode(a, "thumbs", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module, kept } });
+    await Promise.race([a.audioWorklet.addModule(`worklet.js?b=${BUILD}`), late]); const from = { kept }, told_ = await Promise.race([logs, late]);
+    const n = node = new AudioWorkletNode(a, "thumbs", { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { module, ...from } }); told_.begins(from, a.sampleRate);
     was = undefined; asked.clear();
     const heard = new Promise((yes) => { n.port.onmessage = ({ data }) => { onTold(data); yes(0); }; });
     n.onprocessorerror = () => { quit(); halt("The sound broke. Tap to go on"); };
@@ -785,7 +797,7 @@ async function begins() {
     up();
   } catch (e) { console.error(e); quit(); part("em").textContent = "It didn't start. Tap to try again"; }
 }
-function halt(/** @type {string} */ s) { if (!playing) return; letGo(); playing = false; $("start").hidden = false; part("em").textContent = s; words("It's all as you left it."); }
+function halt(/** @type {string} */ s) { if (!playing) return; letGo(); playing = false; sharing(); $("start").hidden = false; part("em").textContent = s; words("It's all as you left it."); }
 function up() { playing = true; $("start").hidden = true; awake(); }
 setInterval(() => { const t = performance.now(); if (playing && !document.hidden && t - told > 2500 && t - shown > 2500) halt("The sound stopped. Tap to go on"); }, 500);
 document.addEventListener("visibilitychange", () => { shown = performance.now(); if (document.hidden) letGo(); else if (playing) awake(); });

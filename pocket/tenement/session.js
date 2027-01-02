@@ -28,14 +28,16 @@ export function ended(text) {
 }
 const MOST = 60000;                                          // messages: after that the oldest moves are thinned, so that it stays small enough to send
 
-export function session({ name, key, build, now }) {                     // now: how it stands, for whoever opens it again
+/* now: how it stands, for whoever opens it again (THUMBS has none). move, off: the message a finger sends all the time, and the one when it lets go */
+/** @param {{ name: string, key: string, build: string, now?: () => unknown, move?: string, off?: string }} it */
+export function session({ name, key, build, now, move = "pg_move", off = "pg_off" }) {
   let runs = [], n = 0, from = 0;
   const later = `${key}-session`, before = `${key}-session-before`, get = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
   try { const was = localStorage.getItem(later); if (was) { localStorage.setItem(before, was); localStorage.removeItem(later); } } catch { /* a page that may not keep anything */ }
   const seconds = () => runs.reduce((s, r) => s + (r.last ?? 0) * 128 / r.rate, 0);
   function thin() {                                          // every second move of the older half goes; where a finger let go stays as it was
     let seen = 0, k = 0; n = 0;
-    for (const r of runs) { r.thin = true; r.log = r.log.map(([q, calls]) => [q, calls.filter((c, i) => { seen++; return c[0] !== "pg_move" || seen > MOST / 2 || calls[i + 1]?.[0] === "pg_off" || k++ & 1; })]).filter(([, c]) => c.length); for (const [, c] of r.log) n += c.length; }
+    for (const r of runs) { r.thin = true; r.log = r.log.map(([q, calls]) => [q, calls.filter((c, i) => { seen++; return c[0] !== move || seen > MOST / 2 || calls[i + 1]?.[0] === off || k++ & 1; })]).filter(([, c]) => c.length); for (const [, c] of r.log) n += c.length; }
   }
   function text() {
     const out = [`# ${name} session, ${new Date(from).toISOString()}, build ${build}, ${Math.round(seconds())} s, ${navigator.userAgent}`, "# To hear it again, or to read what was done: node tools/session.mjs THIS_FILE"];
@@ -44,7 +46,7 @@ export function session({ name, key, build, now }) {                     // now:
       let at = 0, line = "";
       for (const [q, calls] of r.log) for (const [f, ...a] of calls) {
         const t = q - at; at = q;
-        if (f === "pg_move") { line += `${line ? " " : ""}${t}~${a.map(arg)}`; if (line.length > 160) { out.push(line); line = ""; } continue; }
+        if (f === move) { line += `${line ? " " : ""}${t}~${a.map(arg)}`; if (line.length > 160) { out.push(line); line = ""; } continue; }
         if (line) { out.push(line); line = ""; }
         out.push([`${t}:${f}`, ...a.map(arg)].join());
       }
@@ -57,22 +59,23 @@ export function session({ name, key, build, now }) {                     // now:
   const save = () => { if (n) try { localStorage.setItem(later, text()); } catch { /* no room: it can still be shared while the page is open */ } };
   document.addEventListener("visibilitychange", () => { if (document.hidden) save(); }); addEventListener("pagehide", save);
   const kb = (t) => `${Math.max(1, Math.round(t.length / 1024))} KB`, long = (s) => (s < 90 ? `${Math.round(s)} seconds` : `${Math.round(s / 60)} minutes`);
+  const give = async (/** @type {string} */ t, /** @type {(s: string) => void} */ says) => {
+    const f = new File([t], `${name.toLowerCase()}-session-${(/\d{4}-\d\d-\d\dT[\d:]+/.exec(t)?.[0] ?? "before").slice(0, 16).replace(/[T:]/g, "-")}.txt`, { type: "text/plain" });
+    if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === "AbortError") return; } }
+    const a = document.createElement("a"); a.href = URL.createObjectURL(f); a.download = f.name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); says("Saved as a file");
+  };
+  const copy = (/** @type {string} */ t, /** @type {(s: string) => void} */ says) => navigator.clipboard.writeText(t).then(() => says("Copied. Paste it in the chat"), () => says("This browser won't copy it. Share it instead"));
   return {
-    text,
+    text, give, copy, before: () => get(before), any: () => n > 0,
     begins(state, rate) { from ||= Date.now(); runs.push({ at: Date.now(), rate, state, log: [], last: 0 }); },   // (a page that stood still long enough begins another run)
     add(d) { const r = runs.at(-1); if (!r) return; if (d.q) r.last = d.q; if (!d.log) return; for (const e of d.log) { r.log.push(e); n += e[1].length; } if (n > MOST) thin(); },
     /* what a sheet shows of it */
     part(el, says) {
       const box = el("div"), row = el("div", "", { className: "row bar" }), p = el("p", "", { className: "cap" }), was = get(before), sofar = text();
-      const give = async (t, when) => {
-        const f = new File([t], `${name.toLowerCase()}-session-${when.slice(0, 16).replace(/[T:]/g, "-")}.txt`, { type: "text/plain" });
-        if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f] }); return; } catch (e) { if (e.name === "AbortError") return; } }
-        const a = el("a", "", { href: URL.createObjectURL(f), download: f.name }); a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 60000); says("Saved as a file");
-      };
       const button = (t, f) => row.append(el("button", t, { className: "key", onclick: f }));
-      button("Share this session", () => { const t = text(); give(t, new Date(from).toISOString()); });
-      button("Copy it", () => navigator.clipboard.writeText(text()).then(() => says("Copied. Paste it in the chat"), () => says("This browser won't copy it. Share it instead")));
-      if (was) button("Share the one before", () => give(was, /\d{4}-\d\d-\d\dT[\d:]+/.exec(was)?.[0] ?? "before"));
+      button("Share this session", () => give(text(), says));
+      button("Copy it", () => copy(text(), says));
+      if (was) button("Share the one before", () => give(was, says));
       p.textContent = `${long(seconds())}, ${kb(sofar)}: what you turned, held and looped, not the sound. It stays on this phone until you send it.`;
       box.append(el("h3", "Your session"), row, p);
       return box;

@@ -190,6 +190,15 @@ static void dress_recorded(int p, const pcm_sound *q)
     l->send = kick && p == AT_KICK ? 1.0f : sends(p, 0, kick, y);
     l->level = loud(p, q->db + PCM_DB);
 }
+/* A loose metal is shaken by every kick, and its screws are noise. In the kit that is beside a whole floor; here it was most of what LONG BLOCK's
+ * Metal was: 16 dB more hiss than its own hits had, all the time (lf1m, 2027-01-01: "the metal on this one sounds bad"). A fifth of the
+ * shaking, half the screws. And only while it has hits: it went on for half a minute after the last */
+static void loose(k_lane *l, const k_cut *c, int has)
+{
+    l->v[KT_SHAKE] = has ? 0.2f * (float)c->v[KT_SHAKE] : 0.0f;
+    l->v[KT_RATTLE] = 0.5f * (float)c->v[KT_RATTLE];
+}
+static int lit(const cube *c, int f);
 static void dress(int p)
 {
     const int cut = cut_of(p);
@@ -202,6 +211,7 @@ static void dress(int p)
     k_lane *l = lane_of(p);
     int i;
     for (i = 0; i < K_PROPS; i++) l->v[i] = (float)c->v[i];   /* (k_band_put leaves the last one's when a sound is back before it had gone) */
+    if (c->voice == KV_METAL) loose(l, c, p == AT_KICK || lit(now(), p));
     l->shut = 0.0f;
     if (!((p == AT_KICK || kind == SK_KICK) && tuned(l, c, x))) toned(l, c, x, kind == SK_LOW);
     lean(l, c, PROP[c->voice].length, m.length * p_exp2(1.9f * y));
@@ -347,12 +357,12 @@ static int lit(const cube *c, int f)     /* how many tiles of a sound */
     for (i = 0; i < CB_CELLS; i++) n += c->at[i].hit && plays(c, i) == f;
     return n;
 }
-static void rattle(void)                 /* a loose metal is shaken by every kick, and goes on for half a minute after its last hit: only while it has hits */
+static void rattle(void)
 {
     int f;
     for (f = 0; f < CF_N; f++) {
         k_lane *l = lane_of(f);
-        if (l->next == l->cut && K_CUT[l->cut].voice == KV_METAL) l->v[KT_SHAKE] = lit(now(), f) ? (float)K_CUT[l->cut].v[KT_SHAKE] : 0.0f;
+        if (l->next == l->cut && K_CUT[l->cut].voice == KV_METAL) loose(l, &K_CUT[l->cut], lit(now(), f));
     }
 }
 static void hushed(void)                 /* faded by now: what rings is put out, and the echo and the room emptied */

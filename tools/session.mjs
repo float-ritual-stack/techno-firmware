@@ -1,13 +1,14 @@
 #!/usr/bin/env node
 // SPDX-License-Identifier: MPL-2.0
-// A session shared from TENEMENT's phone page or HANDS' (pocket/tenement/session.js), played again: what the hands did, in words, and the sound.
+// A session shared from TENEMENT's phone page, HANDS' or THUMBS' (pocket/tenement/session.js), played again: what the hands did, in words, and the sound.
 //   node tools/session.mjs FILE [--site build/pocket/site] [--wav out.wav] [--all] [--state BLOCK]
 // It runs the page's own worklet and wasm, with every message at the block of sound it came before, so the same build plays the same samples.
 // Another build plays the same hands on what the sounds are now: it says so. --all: every message, not only what is worth a line.
 // --state: only the page's numbers after that block of the last run, as JSON (what the tests compare).
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
+import { replay, worklet, writeWav } from "./session_thumbs.mjs";
 
 const args = process.argv.slice(2), opt = (n) => { const i = args.indexOf(n); return i < 0 ? null : args.splice(i, 2)[1]; }, flag = (n) => { const i = args.indexOf(n); return i >= 0 && !!args.splice(i, 1); };
 const site = opt("--site") ?? join(dirname(fileURLToPath(import.meta.url)), "../build/pocket/site"), wav = opt("--wav"), every = flag("--all"), state = opt("--state");
@@ -20,7 +21,7 @@ const open = (v) => {                                        // as session.js pa
 };
 const arg = (s) => (s[0] === "j" ? open(JSON.parse(decodeURIComponent(s.slice(1)))) : Number(s));
 const lines = readFileSync(args[0], "utf8").replace(/\r/g, "").split("\n").map((s) => s.trim()).filter(Boolean);
-const head = lines.find((l) => /^# \S+ session/.test(l)) ?? "", name = /^# (\S+) session/.exec(head)?.[1] ?? "TENEMENT", build = /build (\w+)/.exec(head)?.[1];
+const head = lines.find((l) => /^# \S+ session/.test(l)) ?? "", name = /^# (\S+) session/.exec(head)?.[1] ?? "TENEMENT", build = /build (\w+)/.exec(head)?.[1], commit = /, commit (\w+)/.exec(head)?.[1];
 const hands = name === "HANDS", dir = join(site, name.toLowerCase());
 const runs = [];
 for (const l of lines) {
@@ -30,7 +31,7 @@ for (const l of lines) {
   for (const w of l.split(" ")) {
     const m = /^(\d+)([:~])(.*)$/.exec(w); if (!m) throw new Error(`not a session's line: ${l.slice(0, 80)}`);
     r.end += +m[1];
-    const [f, ...a] = m[2] === "~" ? ["pg_move", ...m[3].split(",")] : m[3].split(",");
+    const [f, ...a] = m[2] === "~" ? [name === "THUMBS" ? "th_lean" : "pg_move", ...m[3].split(",")] : m[3].split(",");
     if (f !== "end") r.log.push([r.end, f, ...a.map(arg)]);
   }
 }
@@ -38,20 +39,15 @@ if (!runs.length) throw new Error("no session in it");
 const now = JSON.parse(readFileSync(join(dir, "build.json"), "utf8")).id;
 if (state) { runs.splice(0, runs.length - 1); console.log = () => {}; }
 console.log(head.slice(2));
-if (build !== now) console.log(`NOTE: made on build ${build}; this is build ${now}. The hands are the same, the sound may not be.`);
+if (build !== now) console.log(`NOTE: made on build ${build}; this is build ${now}. The hands are the same, the sound may not be.${commit ? ` As it was then: git worktree add --detach DIR ${commit}, pocket/${name.toLowerCase()}/build.sh in there, and --site DIR/build/pocket/site here.` : ""}`);
+if (name === "THUMBS") { replay({ runs, dir, wav, every, state }); process.exit(0); }
 
 const LANE = ["Kick", "Low", "Dust", "Voice", "Metal", "Air", "Room", "Keys"], MODE = ["Generative", "Coffee table", "Noodle", "Performance"], SPEED = ["1/4", "1/2", "1x", "2x"];
 const DO = hands ? null : { 0: "event", 1: "dial", 2: "take", 3: "pick", 4: "field", 5: "sound", 6: "envelope", 7: "LFO", 8: "pattern", 9: "step", 10: "note", 11: "mute", 12: "solo", 13: "everything back", 14: "hold", 15: "undo", 16: "stop", 17: "dial to the middle", 18: "as the take", 19: "change now", 22: "throw it", 23: "stay", 24: "back", 25: "again", 28: "out", 29: "volume of a place", 30: "hold or live", 31: "a step's pitch", 32: "a step's hit", 33: "a step's slide", 34: "a row of steps" };
 const soft = (s) => s.toLowerCase().replace(/^./, (c) => c.toUpperCase()), clock = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`;
 
 for (const [i, run] of runs.entries()) {
-  let Made = null;
-  globalThis.sampleRate = run.rate;
-  globalThis.AudioWorkletProcessor = class { constructor() { this.port = { postMessage: (m) => { if (m?.did) this.came = m; }, onmessage: null }; } };
-  globalThis.registerProcessor = (_, k) => { Made = k; };
-  (0, eval)(`{${readFileSync(join(dir, "worklet.js"), "utf8")}\n}`);
-  const module = new WebAssembly.Module(readFileSync(join(dir, hands ? "hands.wasm" : "app.wasm")));
-  const e = new Made({ processorOptions: { module, ...run.state } }), ex = e.ex;
+  const e = worklet(dir, run, hands ? "hands.wasm" : "app.wasm"), ex = e.ex;
   const at = (q) => clock(q * 128 / run.rate), say = (q, t) => console.log(`${at(q).padStart(7)}  ${t}`);
   console.log(`\n${runs.length > 1 ? `Run ${i + 1}: ` : ""}from ${run.when}, ${clock(run.end * 128 / run.rate)} long${run.thinned ? ", its older moves thinned (so not to the sample)" : ""}`);
 
@@ -115,8 +111,6 @@ for (const [i, run] of runs.entries()) {
   say(run.end, `the end, at ${take()}. Level ${(10 * Math.log10(sum / Math.max(1, run.end * 128) + 1e-12)).toFixed(1)} dB, peak ${(20 * Math.log10(peak + 1e-9)).toFixed(1)} dB`);
   const most = [...tally].sort((a, b) => b[1] - a[1]).slice(0, 8); if (most.length) console.log(`\nMost used: ${most.map(([t, n]) => `${t} (${n})`).join(", ")}`);
   if (out) {
-    const h = Buffer.alloc(44), data = Buffer.from(out.buffer), file = runs.length > 1 ? wav.replace(/(\.wav)?$/i, `-${i + 1}.wav`) : wav;
-    h.write("RIFF", 0); h.writeUInt32LE(36 + data.length, 4); h.write("WAVEfmt ", 8); h.writeUInt32LE(16, 16); h.writeUInt16LE(1, 20); h.writeUInt16LE(2, 22); h.writeUInt32LE(run.rate, 24); h.writeUInt32LE(run.rate * 4, 28); h.writeUInt16LE(4, 32); h.writeUInt16LE(16, 34); h.write("data", 36); h.writeUInt32LE(data.length, 40);
-    writeFileSync(file, Buffer.concat([h, data])); console.log(`Wrote ${file}`);
+    writeWav(runs.length > 1 ? wav.replace(/(\.wav)?$/i, `-${i + 1}.wav`) : wav, run.rate, out);
   }
 }
