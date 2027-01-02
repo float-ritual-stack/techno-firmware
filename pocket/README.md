@@ -139,6 +139,10 @@ are kept by themselves. On a computer: scroll or the arrow keys to crank, space 
 
 No FM-1 behind this one: a cube of six sounds turned with one thumb, on the kit alone. `thumbs/README.md`.
 
+## THUMBS 3D
+
+The same engine with the cube itself to hold, in three.js, and more ways to read it and to drift. `thumbs3d/README.md`.
+
 ## Another toy
 
 `NAME/web.c` (what the page may ask, and what it draws from), `NAME/worklet.js`, `NAME/index.html`. The way in should come from what that toy

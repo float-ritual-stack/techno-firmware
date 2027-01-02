@@ -3,8 +3,9 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 
-const PATHS = ["All", "Around", "Snake", "Mine"], BUTTONS = { th_new: "New", th_solve: "Solve", th_next: "Next", th_keep: "Keep", th_undo: "Undo", th_order: "Order on", th_flat: "Bends: New", th_came: "Sounds: New", th_held: "holds Wreck", th_let_go: "lets go of Wreck", th_fresh: "the cube as it came" };
-const MANY = new Set(["th_turn", "th_lean", "th_draw", "th_pull", "th_beat", "th_louder", "th_bends"]), NOT_SAID = new Set(["th_hand", "th_lift", "recorded"]);
+const PATHS = ["All", "Around", "Snake", "Mine"], WAYS = ["Right", "Left", "Down", "Up", "Snake", "Zigzag", "Spiral", "Slant"], SIDES = ["all six", "two and two", "one by one", "round and round"], BUTTONS = { th_new: "New", th_solve: "Solve", th_next: "Next", th_keep: "Keep", th_undo: "Undo", th_order: "Order on", th_flat: "Bends: New", th_came: "Sounds: New", th_held: "holds Wreck", th_let_go: "lets go of Wreck", th_fresh: "the cube as it came" };
+const drifts = (who, when) => `${who ? "in turn" : "all together"}, by the ${["bar", "beat", "hit"][when]}`;
+const MANY = new Set(["th_turn", "th_lean", "th_draw", "th_pull", "th_beat", "th_rest", "th_louder", "th_bends"]), NOT_SAID = new Set(["th_hand", "th_lift", "recorded"]);
 const clock = (s) => `${Math.floor(s / 60)}:${(s % 60).toFixed(1).padStart(4, "0")}`, soft = (s) => s[0] + s.slice(1).toLowerCase();
 
 export function writeWav(file, rate, out) {                                  // out: Int16Array, left and right in turn
@@ -26,12 +27,12 @@ function words(ex) {
   const tile = (c) => `side ${(c >> 4) + 1}, row ${(c >> 2 & 3) + 1}, tile ${(c & 3) + 1}`;
   const say = {
     th_tap: (c) => `tap: ${tile(c)}`, th_flick: (r, n) => `flicks ring ${r + 1} by ${n}`, th_mute: (p, on) => `${at(p)} ${on ? "off" : "on"}`, th_wear: (p, c) => `${sound(c)} into ${at(p)}`, th_swap: (a, b) => `swaps ${at(a)} and ${at(b)}`,
-    th_whole: (i) => `kit: ${i < ex.th_wholes() ? text(ex.th_whole_name(i)) : "Mine"}`, th_drift: (on) => `Drift ${on ? "on" : "off"}`, th_by_side: (on) => (on ? "Side" : "Symbol"), th_path: (i) => `path: ${PATHS[i]}`,
+    th_whole: (i) => `kit: ${i < ex.th_wholes() ? text(ex.th_whole_name(i)) : "Mine"}`, th_drift: (on) => `Drift ${on ? "on" : "off"}`, th_by_side: (on) => (on ? "Side" : "Symbol"), th_path: (i) => `path: ${PATHS[i]}`, th_way: (i) => `across a side: ${WAYS[i]}`, th_sides: (i) => `the sides: ${SIDES[i]}`, th_goes: (who, when) => `Drift ${drifts(who, when)}`, th_rest: () => "wrecks",
     th_turn: (r) => `turns ring ${r + 1}`, th_bends: (r, n, flicked) => `${flicked ? "flicks" : "turns"} the bends, ring ${r + 1}`, th_lean: (p) => `bends ${at(p)}`, th_draw: () => "draws bends", th_pull: () => "wrecks", th_beat: () => "wrecks", th_louder: (p) => `how loud: ${at(p)}`,
   };
   const stands = () => {
     const s = st(), hits = Array.from({ length: 6 }, (_, f) => Array.from(s.subarray(52 + f * 16, 68 + f * 16), (h) => ".oxX"[h] ?? "?").join(""));
-    return [`${soft(text(ex.th_name(s[1])))}, ${s[2]} bpm, ${PATHS[s[246]]}, ${s[245] ? "Side" : "Symbol"}${s[4] ? ", Drift on" : ""}`, ...[0, 1, 2, 3, 4, 5, 6].map((p) => `         ${sound(s[454 + p]).padEnd(14)} ${hits[p] ?? ""}${s[3] >> p & 1 ? "  off" : ""}`)].join("\n");
+    return [`${soft(text(ex.th_name(s[1])))}, ${s[2]} bpm, ${s.length > 499 ? `${WAYS[s[499]]}, ${SIDES[s[500]]}` : PATHS[s[246]]}, ${s[245] ? "Side" : "Symbol"}${s[4] ? `, Drift on${s.length > 499 ? ` (${drifts(s[501], s[502])})` : ""}` : ""}`, ...[0, 1, 2, 3, 4, 5, 6].map((p) => `         ${sound(s[454 + p]).padEnd(14)} ${hits[p] ?? ""}${s[3] >> p & 1 ? "  off" : ""}`)].join("\n");
   };
   return { of: (f, a) => BUTTONS[f] ?? say[f]?.(...a) ?? `${f}(${a})`, stands, st };
 }
