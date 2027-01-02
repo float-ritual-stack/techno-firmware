@@ -21,12 +21,17 @@ A cube to play with one thumb on the walk home, or with two. Six symbols, six so
 | New | An empty cube, home, its sounds as made, quiet but for the kick. Again, before anything else is moved: the old one back. On a cube emptied by hand: as it came out of the box |
 | Drag or flick the small cube | It rolls, and the side that comes to the front is the one to play. A tap on one of its sides goes there |
 | Bends | The second cube, under the same thumbs. Draw along a row: up from the middle is brighter and longer, down darker and shorter, for the hit on that place. Flick a row to throw it, or pull it by its edge; the tiles stay where they are. New makes it flat, and again brings it back. Hits is the first cube |
+| Sounds | What each side plays, and the kick. Pick one below, then tap a sound: it sits there from the next 16th on, and is heard. A flick goes to the next shelf (Kicks, Hats, Drums, Notes). Any sound can go anywhere, a tom in Air or six hats at once; the mark and the name follow the sound, the color stays with the side, and no tile moves |
+| In Sounds, drag one of the seven below | Onto another: the two change places, each as bent and as loud as it was. Up or down: louder, softer |
+| In Sounds, press and stay | Bends the sound picked below. For the kick, left is lower and right higher, down short and up long |
+| In Sounds, New | The cube's own sounds; again, yours |
 | Next | Another of the six cubes, on the next beat. Each stays as it was left |
 
 Nothing turns that a hand has not turned: only what was flicked with Drift on goes on. The kick is no part of the cube, so no flick can lose the floor.
 
 - `cube.h` the cube: 96 tiles, 12 rings of 16, and a log of turns to undo. A ring at the edge does not turn the side beside it.
 - `path.h` which tile is next. `kits.h` the six cubes. `page.c` the sound, on the kit (`parts/k_*.h`), and what the page may call. `worklet.js`, `index.html` the page.
+- `sounds.h` the shelves: which sounds, how loud, and how long, so that each is as loud in one place as in another.
 - `pocket/thumbs/build.sh` needs clang and wasm-ld only. `node pocket/thumbs/tests/cube.mjs` checks the rules and measures the sound (`--loud` each side
   alone, `--wav DIR`); `node pocket/tests/thumbs.mjs URL OUTDIR` plays it with a finger and takes pictures.
 - iOS can lift a resting finger and put it down again some 17 ms later. A touch within 24 px of a lift, and 80 ms (40 after a touch shorter than 200), is the same finger (`again`, `NEAR`).
@@ -36,7 +41,7 @@ Nothing turns that a hand has not turned: only what was flicked with Drift on go
 - Each finger on the cube is its own `Finger` in `fingers`; two on the same row, and the later one waits. A phone makes no click while another finger is down, so buttons go by `press`.
 - Around and Snake are 96 tiles, six bars, and most of them dark: they pass over a beat with nothing lit (`path.h`). In Mine the way between two tiles is the
   time between them, a 16th when they touch and up to a beat, and it starts again on a beat. A path is made of places: a turn brings other tiles onto it. Wreck's Undo and New's second tap bring the path back too.
-- Each sound has a mark as well as a color (`MARK`): lines, slashes, ring, cross, diamond, waves.
+- Each sound has a mark as well as a color (`MARK`): lines, slashes, ring, cross, diamond, waves, and a dot, a bowl and an X for kicks, toms and snares.
 - While it is wrecked the page plays a copy of the cube (`bent` in `page.c`): the cube that is saved has none of it until the thumb lets go. Then the two change places, and the copy is what Undo puts back.
 - Wreck snapped home on letting go for its first evening, with a Keep to have the mess back. Evan: "very confusing". What a hand has done stays until a hand undoes it.
 - A loose metal (LOCKER, MAIN PIPE) is shaken by every kick and rattled on for half a minute after its last hit; `rattle` lets the kick shake it only while its side has hits.

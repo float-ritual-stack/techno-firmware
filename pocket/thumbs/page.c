@@ -8,13 +8,19 @@
 #include "cube.h"
 #include "path.h"
 #include "kits.h"
+#include "sounds.h"
 
 #define OUT(name) __attribute__((export_name(#name))) name
 #define BLOCK 128
 
 enum { SAVE_MAGIC = 0x54484d31 };
+enum { AT_KICK = CF_N, PLACES };         /* where a sound can be: the six sides, and the kick's place */
 typedef enum { TH_PLAY, TH_SOLVE = 2, TH_HELD, TH_HOMING } th_doing;   /* HELD: a thumb wrecks it. HOMING: UNDO, on the beat */
 typedef struct { float x, y; } th_dial;  /* dark..bright, short and close..long and far. 0.5: as made */
+typedef struct {                         /* what a hand has put where. All of it 0: as the cube came */
+    uint8_t cut[PLACES];                 /* K_CUT's number, and one more */
+    int8_t kick[2], level[PLACES];       /* the kick's th_dial, -100 .. 100: lower or higher, short or long. level: half a dB */
+} th_sounds;
 typedef struct {
     uint32_t magic, size;
     int32_t kit;
@@ -24,16 +30,17 @@ typedef struct {
     th_dial dial[KITS][CF_N];
     pt_route route[KITS];                /* (what is new goes at the end: a shorter one from before is read, and has none of it) */
     int8_t bend[KITS][CB_CELLS];         /* the second cube: what a hit on this place does to its sound, -100 dark and short .. 100 bright and long. It turns by itself, apart from the tiles */
+    th_sounds sounds[KITS];
 } th_save;
-#define PATHS_N ((__builtin_offsetof(th_save, bend) + 3u) & ~3u)   /* one from before the second cube: a whole number of words */
+#define UP_TO(what) ((__builtin_offsetof(th_save, what) + 3u) & ~3u)   /* how long one was from before that was in it: a whole number of words */
 typedef struct {                         /* what the page draws from, floats all of it */
     float step, kit, bpm, mute, drift, doing, turned, kick, loud, next;
-    float lit[CF_N], turn[CB_RINGS], spin[CB_RINGS], dial[CF_N][2], cell[CB_CELLS], lives[CB_CELLS], spare, by_side, path, head, steps, order[CB_CELLS], bend[CB_CELLS], bend_turn[CB_RINGS], ordering;
+    float lit[CF_N], turn[CB_RINGS], spin[CB_RINGS], dial[CF_N][2], cell[CB_CELLS], lives[CB_CELLS], spare, by_side, path, head, steps, order[CB_CELLS], bend[CB_CELLS], bend_turn[CB_RINGS], ordering, sound[PLACES], kind[PLACES], level[PLACES], kick_dial[2], came[PLACES];
 } th_state_t;
 
 static struct {
     k_band a, b;                         /* the second one only for TICK: the kit has one lane of dust */
-    k_tile tile;
+    k_tile tile, tile_b;
     th_save s;
     th_state_t st;
     th_doing doing;
@@ -44,7 +51,9 @@ static struct {
     int8_t old_bend[CB_CELLS], bend_spin[CB_RINGS];
     int old_flat;                        /* NEW on the second cube made it flat: again brings it back, until something is drawn */
     int32_t bend_turn[CB_RINGS];
-    float bent_by[CF_N];                 /* what the last hit of a sound was bent by */
+    th_sounds old_sounds; int old_came;  /* NEW on the sounds: as the cube came, and again: as a hand had put them */
+    int try_;                            /* bit a place: a sound is new there, and is heard once on the next 16th */
+    float bent_by[PLACES];                 /* what the last hit of a sound was bent by */
     int asking;                          /* MINE is being made: KEEP or UNDO. What UNDO brings back, each tile by its id */
     pt_route ask_route; cb_tile ask_tile[CB_CELLS];
     int spare;                           /* there is a wreck to UNDO, until a hand moves something or says KEEP */
@@ -57,7 +66,7 @@ static struct {
     int8_t spin[CB_RINGS];
     int32_t turn[CB_RINGS];
 } t;
-static float mem_a[K_BAND_FLOATS], mem_b[K_BAND_FLOATS], mem_t[KB_TILE_FLOATS], out_lr[2 * BLOCK], out_l[BLOCK], out_r[BLOCK];
+static float mem_a[K_BAND_FLOATS], mem_b[K_BAND_FLOATS], mem_t[KB_TILE_FLOATS], mem_u[KB_TILE_FLOATS], out_lr[2 * BLOCK], out_l[BLOCK], out_r[BLOCK];
 
 void *memset(void *p, int c, __SIZE_TYPE__ n) { uint8_t *d = p; while (n--) *d++ = (uint8_t)c; return p; }
 void *memcpy(void *p, const void *q, __SIZE_TYPE__ n) { uint8_t *d = p; const uint8_t *s = q; while (n--) *d++ = *s++; return p; }
@@ -85,7 +94,7 @@ static int plays(const cube *c, int cell) { return by_side() ? cell >> 4 : c->at
 static uint32_t reads(uint32_t at) { return t.doing == TH_HELD && t.beat >= 0 ? (uint32_t)t.beat * 4u + (at & 3u) : at & 15u; }   /* the kick doesn't: it goes on */
 static k_lane *lane_of(int f)
 {
-    static const uint8_t LANE[CF_N] = { KL_LOW, KL_DUST, KL_VOICE, KL_DUST, KL_METAL, KL_AIR };
+    static const uint8_t LANE[PLACES] = { KL_LOW, KL_DUST, KL_VOICE, KL_DUST, KL_METAL, KL_AIR, KL_FLOOR };
     return &(f == CF_TICK ? &t.b : &t.a)->lane[LANE[f]];
 }
 
@@ -105,21 +114,73 @@ static float even(int voice, float x)    /* dB: darker is not quieter, and a hum
     return voice == KV_HUM ? -5.0f * x : 0.0f;
 }
 static uint32_t muted(void) { return t.s.mute & ~(uint32_t)t.peek; }
-static void dress(int f)
+static th_sounds *put_(void) { return &t.s.sounds[t.s.kit]; }
+static const char *own(int p) { const kit *k = &KIT[t.s.kit]; return p == AT_KICK ? k->kick : k->face[p].cut; }
+static int cut_of(int p) { const int c = put_()->cut[p]; return c ? c - 1 : k_cut_at(own(p)); }
+static uint8_t shelved[K_CUTS];          /* where on the shelves each cut is, looked up once */
+static void shelve(void) { int i; for (i = 0; i < SHELVES * SHELF_N; i++) if (SHELF[i].cut) shelved[k_cut_at(SHELF[i].cut)] = (uint8_t)i; }
+static const shelf_sound *shelf_of(int cut) { return &SHELF[shelved[cut]]; }
+static kit_face made(int cut)            /* how loud and long a sound is, and how much goes into the room: this cube's own way with it, wherever it is now, or the shelf's */
 {
-    const kit_face *k = &KIT[t.s.kit].face[f];
-    const int cut = k_cut_at(k->cut);
-    const k_cut *c = &K_CUT[cut];
-    const th_dial d = t.s.dial[t.s.kit][f];
-    const float x = p_clamp(2.0f * d.x - 1.0f + t.bent_by[f], -1.0f, 1.0f), y = p_clamp(2.0f * d.y - 1.0f + 0.7f * t.bent_by[f], -1.0f, 1.0f);
-    k_lane *l = lane_of(f);
+    const kit *k = &KIT[t.s.kit];
+    const shelf_sound *q = shelf_of(cut);
+    kit_face m = { .db = q->db, .length = q->length, .send = 1.0f };
+    int f;
+    for (f = 0; f < CF_N; f++) if (k_cut_at(k->face[f].cut) == cut) return k->face[f];
+    if (k_cut_at(k->kick) == cut) m.db = k->kick_db;
+    return m;
+}
+static float share(int low, int kick) { return kick ? 0.1f : low ? 0.15f : 1.0f; }   /* what the lanes send (k_play.h). A sound takes its own along */
+static th_dial dial_of(int p)
+{
+    if (p == AT_KICK) return (th_dial){ 0.5f + 0.005f * (float)put_()->kick[0], 0.5f + 0.005f * (float)put_()->kick[1] };
+    return t.s.dial[t.s.kit][p];
+}
+static void set_dial(int p, th_dial d)
+{
+    if (p != AT_KICK) { t.s.dial[t.s.kit][p] = d; return; }
+    put_()->kick[0] = (int8_t)(200.0f * d.x - 100.0f); put_()->kick[1] = (int8_t)(200.0f * d.y - 100.0f);
+}
+static int tuned(k_lane *l, const k_cut *c, float oct)   /* lower or higher. 0: it has no note */
+{
+    int i;
+    if (c->voice == KV_KICK) { lean(l, c, 1, p_exp2(0.6f * oct)); lean(l, c, 0, p_exp2(0.6f * oct)); return 1; }
+    for (i = 0; i < K_PROPS; i++) {
+        const k_prop *p = &K_VOICE[c->voice].prop[i];
+        if (p->label[0] == 'T' && p->label[1] == 'U') { l->v[i] = p_clamp((float)c->v[i] + 12.0f * oct, (float)p->lo, (float)p->hi); return 1; }
+    }
+    return 0;
+}
+static void toned(k_lane *l, const k_cut *c, float x, int low)   /* darker or brighter */
+{
     lean(l, c, PROP[c->voice].tone, p_exp2(x > 0.0f ? 1.5f * x : 1.1f * x));
-    lean(l, c, PROP[c->voice].length, k->length * p_exp2(1.9f * y));
     if (c->voice == KV_PING) lean(l, c, 2, 1.0f), l->v[2] += x > 0.0f ? 90.0f * x : 0.0f;   /* a sine has no tone to open: it goes to metal */
     if (c->voice == KV_HUM) l->v[4] = (float)c->v[4] * p_exp2(x > 0.0f ? 2.2f * x : 0.0f);
-    l->shut = x < -0.04f ? 9000.0f * p_exp2(4.6f * x) * (f == CF_LOW ? 0.25f : 1.0f) : 0.0f;
-    l->send = k->send * p_exp2(y > 0.0f ? 1.6f * y : 3.0f * y);
-    l->level = t.hush || muted() >> f & 1u ? 0.0f : k_gain(k->db + even(c->voice, x));
+    l->shut = x < -0.04f ? 9000.0f * p_exp2(4.6f * x) * (low ? 0.25f : 1.0f) : 0.0f;
+}
+static void dress(int p)
+{
+    const int cut = cut_of(p);
+    const k_cut *c = &K_CUT[cut];
+    const kit_face m = made(cut);
+    const sk_kind kind = shelf_of(cut)->kind;
+    const th_dial d = dial_of(p);
+    const float x = p_clamp(2.0f * d.x - 1.0f + t.bent_by[p], -1.0f, 1.0f), y = p_clamp(2.0f * d.y - 1.0f + 0.7f * t.bent_by[p], -1.0f, 1.0f);
+    k_lane *l = lane_of(p);
+    int i;
+    for (i = 0; i < K_PROPS; i++) l->v[i] = (float)c->v[i];   /* (k_band_put leaves the last one's when a sound is back before it had gone) */
+    l->shut = 0.0f;
+    if (!((p == AT_KICK || kind == SK_KICK) && tuned(l, c, x))) toned(l, c, x, kind == SK_LOW);
+    lean(l, c, PROP[c->voice].length, m.length * p_exp2(1.9f * y));
+    l->send = m.send * p_exp2(y > 0.0f ? 1.6f * y : 3.0f * y) * share(kind == SK_LOW, kind == SK_KICK) / share(p == CF_LOW, p == AT_KICK);
+    if (p == AT_KICK && kind == SK_KICK) l->send = 1.0f;   /* (a long kick, not a far one) */
+    l->level = (t.hush && p != AT_KICK) || muted() >> p & 1u ? 0.0f : k_gain(m.db + even(c->voice, x) + 0.5f * (float)put_()->level[p]);
+}
+static void put(int p)
+{
+    k_band *b = p == CF_TICK ? &t.b : &t.a;
+    k_band_put(b, (int)(lane_of(p) - b->lane), cut_of(p), p == AT_KICK ? k_phrase_at(KIT[t.s.kit].beat) : 0);
+    dress(p);
 }
 static void space_out(k_space *s)
 {
@@ -137,9 +198,8 @@ static void wear(int n)                  /* another cube */
     settled();
     t.s.kit = n; t.asking = 0;
     for (b = &t.a; b; b = b == &t.a ? &t.b : 0) { b->bpm = k->bpm; b->swing = k->swing; b->room = k->room; }
-    k_band_put(&t.a, KL_FLOOR, k_cut_at(k->kick), k_phrase_at(k->beat));
-    for (f = 0; f < CF_N; f++) { k_lane *l = lane_of(f); k_band_put(f == CF_TICK ? &t.b : &t.a, (int)(l - (f == CF_TICK ? t.b.lane : t.a.lane)), k_cut_at(k->face[f].cut), 0); dress(f); }
-    t.a.lane[KL_FLOOR].level = t.s.mute >> CF_N & 1u ? 0.0f : k_gain(k->kick_db);
+    for (f = 0; f < PLACES; f++) put(f);
+    t.old_came = 0;
     for (f = 0; f < CB_RINGS; f++) t.spin[f] = t.bend_spin[f] = 0;
     t.old_flat = 0;
     t.doing = TH_PLAY;
@@ -235,8 +295,11 @@ static int lit(const cube *c, int f)     /* how many tiles of a sound */
 }
 static void rattle(void)                 /* a loose metal is shaken by every kick, and goes on for half a minute after its last hit: only while it has hits */
 {
-    k_lane *l = lane_of(CF_METAL);
-    if (l->next == l->cut && K_CUT[l->cut].voice == KV_METAL) l->v[KT_SHAKE] = lit(now(), CF_METAL) ? (float)K_CUT[l->cut].v[KT_SHAKE] : 0.0f;
+    int f;
+    for (f = 0; f < CF_N; f++) {
+        k_lane *l = lane_of(f);
+        if (l->next == l->cut && K_CUT[l->cut].voice == KV_METAL) l->v[KT_SHAKE] = lit(now(), f) ? (float)K_CUT[l->cut].v[KT_SHAKE] : 0.0f;
+    }
 }
 static void hushed(void)                 /* faded by now: what rings is put out, and the echo and the room emptied */
 {
@@ -295,6 +358,15 @@ static void strike(uint32_t at)          /* all six sides */
     }
     for (f = 0; f < CF_N; f++) if (first[f]) hit(f, HARD[first[f]->hit & 3], (float)first[f]->note, bend_at((int)(first[f] - c->at)));
 }
+static void tries(void)                  /* a sound just put there, in time with the rest. What is fading over waits for the next 16th */
+{
+    int p;
+    for (p = 0; p < PLACES; p++) {
+        k_lane *l = lane_of(p);
+        if (!(t.try_ >> p & 1) || l->next != l->cut) continue;
+        t.try_ &= ~(1 << p); l->poke = 1.0f; l->poke_note = 0.0f;
+    }
+}
 static void seconds(void)
 {
     int f;
@@ -307,7 +379,7 @@ static void tick(float *lr)
     int i;
     if (t.next >= 0 && !(t.a.step & 3u) && t.a.due < 12.0f * K_TICK) { wear(t.next); t.next = -1; }   /* (a cut fades over in a few ticks, and is there on the beat) */
     seconds();
-    if (t.a.due < 1.0f) { hushed(); clock_16th(t.a.step); rattle(); strike(t.a.step); }
+    if (t.a.due < 1.0f) { hushed(); clock_16th(t.a.step); rattle(); tries(); strike(t.a.step); }
     k_band_run(&t.a, lr, K_TICK);
     t.b.duck = t.a.duck;
     k_band_run(&t.b, two, K_TICK);
@@ -333,8 +405,9 @@ static int sane(const th_save *s)        /* a kept one is only taken whole */
 {
     int k;
     if (s->magic != SAVE_MAGIC || s->kit < 0 || s->kit >= KITS) return 0;
-    if (s->size != sizeof *s && s->size != __builtin_offsetof(th_save, route) && s->size != PATHS_N) return 0;
+    if (s->size != sizeof *s && s->size != UP_TO(route) && s->size != UP_TO(bend) && s->size != UP_TO(sounds)) return 0;
     for (k = 0; k < KITS; k++) if (!sane_cube(&s->c[k], &s->route[k])) return 0;
+    for (k = 0; k < KITS * PLACES; k++) if (s->sounds[k / PLACES].cut[k % PLACES] > K_CUTS) return 0;
     return 1;
 }
 uint8_t *OUT(th_save_at)(void) { return (uint8_t *)&t.s; }
@@ -343,12 +416,15 @@ void OUT(th_boot)(void)          /* after th_save_at is filled, or not */
 {
     if (!sane(&t.s)) { memset(&t.s, 0, sizeof t.s); boxes(); }
     t.s.size = sizeof t.s;
-    cb_build();
+    cb_build(); shelve();
     k_band_init(&t.a, mem_a);
     k_band_init(&t.b, mem_b);
     k_tile_init(&t.tile, mem_t);
     k_tile_set(&t.tile, 46.0f, 900.0f, 1.0f, 2600.0f, 0.18f, 0.6f);
     t.a.tile = &t.tile;
+    k_tile_init(&t.tile_b, mem_u);
+    k_tile_set(&t.tile_b, 46.0f, 900.0f, 1.0f, 2600.0f, 0.18f, 0.6f);
+    t.b.tile = &t.tile_b;
     t.a.ghost = 1;
     t.a.due = t.b.due = 40.0f * K_TICK;
     for (int l = 0; l < KL_N; l++) if (l != KL_FLOOR) t.a.lane[l].how.cut = t.b.lane[l].how.cut = ~0u;   /* the cube is the pattern */
@@ -380,18 +456,45 @@ void OUT(th_tap)(int cell)               /* lit, or not. While it is ordered: th
     pt_drop(m, i);
     if (t.mine_at >= i) t.mine_at--;
 }
-void OUT(th_lift)(int f) { if (f >= 0 && f < CF_N) { t.peek &= ~(1 << f); dress(f); } }
+void OUT(th_lift)(int f) { if (f >= 0 && f < PLACES) { t.peek &= ~(1 << f); dress(f); } }
 void OUT(th_lean)(int f, float x, float y)
 {
-    if (f < 0 || f >= CF_N) return;
-    t.s.dial[t.s.kit][f] = (th_dial){ p_clamp(x, 0.0f, 1.0f), p_clamp(y, 0.0f, 1.0f) };
+    if (f < 0 || f >= PLACES) return;
+    set_dial(f, (th_dial){ p_clamp(x, 0.0f, 1.0f), p_clamp(y, 0.0f, 1.0f) });
     t.peek |= 1 << f;
     dress(f);
 }
 void OUT(th_mute)(int f, int on)
 {
     t.s.mute = (t.s.mute & ~(1u << f)) | (on ? 1u << f : 0u);
-    if (f < CF_N) dress(f); else t.a.lane[KL_FLOOR].level = on ? 0.0f : k_gain(KIT[t.s.kit].kick_db);
+    dress(f);
+}
+static void puts_(int p, int cut) { put_()->cut[p] = (uint8_t)(cut == k_cut_at(own(p)) ? 0 : cut + 1); t.old_came = 0; }
+void OUT(th_wear)(int p, int cut)        /* this sound in that place. What is lit there, and how it is bent, stays */
+{
+    if (p < 0 || p >= PLACES || cut < 0 || cut >= K_CUTS) return;
+    puts_(p, cut); put(p); t.try_ |= 1 << p;
+}
+void OUT(th_swap)(int p, int q)          /* two sounds change places, each as loud and as bent as it was */
+{
+    if (p < 0 || p >= PLACES || q < 0 || q >= PLACES || p == q) return;
+    const int cut = cut_of(p), level = put_()->level[p];
+    const th_dial d = dial_of(p);
+    puts_(p, cut_of(q)); puts_(q, cut);
+    set_dial(p, dial_of(q)); set_dial(q, d);
+    put_()->level[p] = put_()->level[q]; put_()->level[q] = (int8_t)level;
+    put(p); put(q);
+}
+void OUT(th_louder)(int p, float db) { if (p < 0 || p >= PLACES) return; put_()->level[p] = (int8_t)(2.0f * p_clamp(db, -24.0f, 9.0f)); t.old_came = 0; dress(p); }
+int OUT(th_came)(void)           /* NEW on the sounds: as the cube came. Again: as a hand had put them. 0: nothing was changed */
+{
+    static const th_sounds NONE;
+    int p;
+    if (!t.old_came && !differ(put_(), &NONE, sizeof NONE)) return 0;
+    if (t.old_came) *put_() = t.old_sounds; else { t.old_sounds = *put_(); *put_() = NONE; }
+    t.old_came = !t.old_came;
+    for (p = 0; p < PLACES; p++) put(p);
+    return 1;
 }
 void OUT(th_draw)(int cell, float v) { if (cell < 0 || cell >= CB_CELLS) return; bends()[cell] = (int8_t)(100.0f * p_clamp(v, -1.0f, 1.0f)); t.old_flat = 0; }
 void OUT(th_bends)(int ring, int n, int flicked)   /* the second cube, turned. By a flick, with DRIFT: it goes on */
@@ -476,6 +579,8 @@ float *OUT(th_state)(void)
     for (i = 0; i < CB_CELLS; i++) { s->order[i] = 0.0f; s->bend[i] = bend_at(i); }
     for (i = 0; i < CB_RINGS; i++) s->bend_turn[i] = (float)t.bend_turn[i];
     s->ordering = (float)for_order();
+    for (i = 0; i < PLACES; i++) { s->sound[i] = (float)cut_of(i); s->kind[i] = (float)shelf_of(cut_of(i))->kind; s->level[i] = 0.5f * (float)put_()->level[i]; s->came[i] = (float)!!put_()->cut[i]; }
+    s->kick_dial[0] = dial_of(AT_KICK).x; s->kick_dial[1] = dial_of(AT_KICK).y;
     for (i = 0; i < route()->n; i++) s->order[route()->at[i]] = (float)(i + 1);
     return (float *)s;
 }
@@ -485,4 +590,6 @@ int OUT(th_line)(int face, int line) { const cb_line *l = &cb_lines[face][line];
 int OUT(th_kits)(void) { return KITS; }
 int OUT(th_opens)(int k) { return KIT[k].opens; }
 const char *OUT(th_name)(int k) { return KIT[k].name; }
-const char *OUT(th_sound)(int k, int f) { return f < CF_N ? KIT[k].face[f].cut : KIT[k].kick; }
+const char *OUT(th_sound)(int cut) { return K_CUT[cut].name; }
+int OUT(th_shelf)(int i) { return i < 0 || i >= SHELVES * SHELF_N || !SHELF[i].cut ? -1 : k_cut_at(SHELF[i].cut); }
+int OUT(th_kind)(int cut) { return shelf_of(cut)->kind; }

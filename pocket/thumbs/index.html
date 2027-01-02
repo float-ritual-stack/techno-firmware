@@ -26,11 +26,12 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 #says.big { font-size: 1.6875rem; line-height: 1.1; color: var(--pale); }
 #under { padding: 0.125rem 1rem 0.75rem; display: grid; gap: 0.5rem; position: relative; z-index: 2; }
 #sounds { display: grid; grid-template-columns: repeat(7, 1fr); }
-#sounds button { height: 3.5rem; font-size: 0.8125rem; color: var(--soft); display: grid; justify-items: center; align-content: center; gap: 0.3125rem; position: relative; }
+#sounds button { touch-action: none; height: 3.5rem; font-size: 0.8125rem; color: var(--soft); display: grid; justify-items: center; align-content: center; gap: 0.3125rem; position: relative; }
 #sounds i { width: 1.625rem; height: 1.625rem; border-radius: 0.4375rem; background: var(--c); opacity: calc(.32 + .68 * var(--lit, 0)); box-shadow: 0 0 calc(1.125rem * var(--lit, 0)) var(--c); }
 #sounds .here { color: var(--pale); } #sounds .here i { outline: 0.125rem solid var(--pale); outline-offset: 0.125rem; }
 #sounds .out { text-decoration: line-through; } #sounds .out i { background: none; border: 0.125rem dashed var(--c); opacity: .6; box-shadow: none; }
 #sounds button:first-child i { border-radius: 50%; }
+#sounds { touch-action: none; } #sounds i { transition: transform .1s; transform: scale(var(--big, 1)); } #sounds .moved { z-index: 1; transform: translateX(var(--dx, 0)); } #sounds .moved { color: transparent; } #sounds .moved i { transform: scale(1.3); } #sounds .takes i { outline: 0.1875rem dashed var(--pale); outline-offset: 0.25rem; }
 #acts { display: grid; grid-template-columns: 1fr .8fr .95fr 1.2fr 1.2fr; gap: 0.5rem; position: relative; }
 #acts button { height: 3.375rem; border-radius: 0.75rem; background: var(--lift); }
 #acts .on { background: var(--copper); color: var(--ground); }
@@ -40,11 +41,13 @@ canvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: 
 #sounds svg { width: 1.25rem; height: 1.25rem; margin: 0.1875rem; display: block; } svg { fill: none; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; } #sounds svg { color: var(--ground); } #sounds .out svg { color: var(--c); margin: 0.0625rem; }
 #hand svg { width: 1.5rem; height: 1.5rem; stroke-width: 2.2; vertical-align: middle; }
 .left #acts { grid-template-columns: 1.2fr 1.2fr .95fr .8fr 1fr; } .left #next { order: 1; } .left #wreck { order: 2; } .left #solve { order: 3; } .left #new { order: 4; } .left #drift { order: 5; }
-#by, #path { position: absolute; z-index: 2; top: 0; display: grid; } #path { grid-template-columns: auto auto; column-gap: 0.25rem; left: max(0.5rem, calc(50% - 15rem)); } .left #path { left: auto; right: max(0.5rem, calc(50% - 15rem)); } #by { right: max(0.5rem, calc(50% - 15rem)); } .left #by { right: auto; left: max(0.5rem, calc(50% - 15rem)); }
-#by, #cubes { grid-auto-flow: column; } #by { top: 2.875rem; } #by button, #cubes button { min-width: 3.5rem; } #cubes { position: absolute; z-index: 2; top: 0; display: grid; right: max(0.5rem, calc(50% - 15rem)); } .left #cubes { right: auto; left: max(0.5rem, calc(50% - 15rem)); } #cubes button { height: 2.75rem; font-size: 0.875rem; background: var(--lift); color: var(--soft); } #cubes button:first-child { border-radius: 0.75rem 0 0 0.75rem; } #cubes button:last-child { border-radius: 0 0.75rem 0.75rem 0; } #cubes .on { background: var(--copper); color: var(--ground); } #path button { min-width: 2.75rem; } :is(#by, #path) button { min-height: 2.75rem; font-size: 0.875rem; opacity: .6; } :is(#by, #path) .on { opacity: 1; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .35em; text-decoration-color: var(--copper); }
+#by, #path, #shelves { position: absolute; z-index: 2; top: 0; display: grid; } #path, #shelves { grid-template-columns: auto auto; column-gap: 0.25rem; left: max(0.5rem, calc(50% - 15rem)); } .left :is(#path, #shelves) { left: auto; right: max(0.5rem, calc(50% - 15rem)); } #by { right: max(0.5rem, calc(50% - 15rem)); } .left #by { right: auto; left: max(0.5rem, calc(50% - 15rem)); }
+#by, #cubes { grid-auto-flow: column; } #by { top: 2.875rem; } #by button, #cubes button { min-width: 3.5rem; } #cubes { position: absolute; z-index: 2; top: 0; display: grid; right: max(0.5rem, calc(50% - 15rem)); } .left #cubes { right: auto; left: max(0.5rem, calc(50% - 15rem)); } #cubes button { height: 2.75rem; font-size: 0.875rem; background: var(--lift); color: var(--soft); } #cubes button:first-child { border-radius: 0.75rem 0 0 0.75rem; } #cubes button:last-child { border-radius: 0 0.75rem 0.75rem 0; } #cubes .on { background: var(--copper); color: var(--ground); } :is(#path, #shelves) button { min-width: 2.75rem; } :is(#by, #path, #shelves) button { min-height: 2.75rem; font-size: 0.875rem; opacity: .6; } :is(#by, #path, #shelves) .on { opacity: 1; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: .35em; text-decoration-color: var(--copper); }
+body:not(.wide) #cubes { grid-auto-flow: row; } body:not(.wide) #cubes button { min-width: 4.75rem; } body:not(.wide) #cubes button:first-child { border-radius: 0.75rem 0.75rem 0 0; } body:not(.wide) #cubes button:last-child { border-radius: 0 0 0.75rem 0.75rem; }
+body:not(.wide) #by { top: 5.5rem; right: auto; left: max(0.5rem, calc(50% - 15rem)); } body:not(.wide).left #by { left: auto; right: max(0.5rem, calc(50% - 15rem)); }
 .wide :is(#by, #cubes) { right: auto; left: 0.5rem; } .wide.left :is(#by, #cubes) { left: auto; right: 0.5rem; }
 #order { position: absolute; z-index: 2; width: 4rem; height: 2.75rem; border-radius: 0.75rem; background: var(--lift); color: var(--soft); } #order.on { background: var(--copper); color: var(--ground); }
-.wide #path { top: auto; bottom: 0; }
+.wide :is(#path, #shelves) { top: auto; bottom: 0; }
 #start { position: absolute; inset: 0; z-index: 4; width: 100%; height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 0.75rem; text-align: center; padding: 1.5rem 1.5rem 22vh; background: rgba(20, 17, 29, .8); }
 #start strong { font-size: 3.25rem; line-height: 1; letter-spacing: .1em; color: var(--copper); }
 #start span { font-size: 1.125rem; max-width: 18em; text-wrap: balance; }
@@ -69,7 +72,8 @@ body.wide { display: grid; grid-template-columns: 1fr 18.75rem; grid-template-ro
   <p id="says" role="status"></p>
   <div id="path" role="group" aria-label="The path it plays"><button>All</button><button>Around</button><button>Snake</button><button>Mine</button></div>
   <button id="order" hidden>Order</button>
-  <div id="cubes" role="group" aria-label="The cube under your thumb"><button>Hits</button><button>Bends</button></div>
+  <div id="cubes" role="group" aria-label="The cube under your thumb"><button>Hits</button><button>Bends</button><button>Sounds</button></div>
+  <div id="shelves" role="group" aria-label="Sounds to pick from" hidden><button>Kicks</button><button>Hats</button><button>Drums</button><button>Notes</button></div>
   <div id="by" role="group" aria-label="A tile sounds like"><button id="by-symbol">Symbol</button><button id="by-side">Side</button></div>
 </main>
 <div id="under">
@@ -80,14 +84,15 @@ body.wide { display: grid; grid-template-columns: 1fr 18.75rem; grid-template-ro
 <script>
 "use strict";
 const BUILD = "{{BUILD}}", $ = (/** @type {string} */ id) => /** @type {HTMLElement} */ (document.getElementById(id));
-const S = { STEP: 0, KIT: 1, BPM: 2, MUTE: 3, DRIFT: 4, DOING: 5, TURNED: 6, KICK: 7, LOUD: 8, NEXT: 9, LIT: 10, TURN: 16, SPIN: 28, DIAL: 40, CELL: 52, LIVES: 148, SPARE: 244, BY_SIDE: 245, PATH: 246, HEAD: 247, STEPS: 248, ORDER: 249, BEND: 345, BEND_TURN: 441, ORDERING: 453 };   // page.c's th_state_t
-const /** @type {string[]} */ MARK = ["M4 8.5h16M4 15.5h16", "M6 19l5-14M13 19l5-14", "M12 5.5a6.5 6.5 0 1 0 .01 0z", "M12 5v14M5 12h14", "M12 3.5l8.5 8.5-8.5 8.5-8.5-8.5z", "M3 9q4.5-6 9 0t9 0M3 16.5q4.5-6 9 0t9 0"];   // 24 by 24, a line drawn
-const KICK = 6, SOLVING = 2, HOMING = 4, NAMES = ["Low", "Hats", "Voice", "Tick", "Metal", "Air", "Kick"], COLOR = ["#ff9a45", "#ffd98c", "#9c8cf0", "#ef7f86", "#d4562f", "#7f9fe0", "#f6e6d8"];
+const S = { STEP: 0, KIT: 1, BPM: 2, MUTE: 3, DRIFT: 4, DOING: 5, TURNED: 6, KICK: 7, LOUD: 8, NEXT: 9, LIT: 10, TURN: 16, SPIN: 28, DIAL: 40, CELL: 52, LIVES: 148, SPARE: 244, BY_SIDE: 245, PATH: 246, HEAD: 247, STEPS: 248, ORDER: 249, BEND: 345, BEND_TURN: 441, ORDERING: 453, SOUND: 454, KIND: 461, LEVEL: 468, KICK_DIAL: 475, CAME: 477 };   // page.c's th_state_t
+const /** @type {string[]} */ MARK = ["M4 8.5h16M4 15.5h16", "M6 19l5-14M13 19l5-14", "M12 5.5a6.5 6.5 0 1 0 .01 0z", "M12 5v14M5 12h14", "M12 3.5l8.5 8.5-8.5 8.5-8.5-8.5z", "M3 9q4.5-6 9 0t9 0M3 16.5q4.5-6 9 0t9 0", "M12 9.5a2.5 2.5 0 1 0 .01 0z", "M4.5 6.5v5a7.5 7.5 0 0 0 15 0v-5", "M5.5 5.5l13 13M18.5 5.5l-13 13"];   // 24 by 24, a line drawn
+const KICK = 6, SOLVING = 2, HOMING = 4, KINDS = ["Low", "Hats", "Voice", "Tick", "Metal", "Air", "Kick", "Tom", "Snare"], COLOR = ["#ff9a45", "#ffd98c", "#9c8cf0", "#ef7f86", "#d4562f", "#7f9fe0", "#f6e6d8"];
 /** @typedef {[number, number, number]} V3 */
-/** @typedef {{ id: number, x0: number, y0: number, x: number, y: number, at: number, cell: number, face: number, sound: number, off: boolean, mode: "wait" | "turn" | "lean" | "draw" | "dead", across: boolean, line: number, sent: number, lit: number, lx: number, ly: number, dx: number, dy: number, trail: number[][], up: number, edge: boolean, inked: [number, number][] }} Finger */
+/** @typedef {{ id: number, x0: number, y0: number, x: number, y: number, at: number, cell: number, face: number, sound: number, off: boolean, mode: "wait" | "turn" | "lean" | "draw" | "leaf" | "dead", across: boolean, line: number, sent: number, lit: number, lx: number, ly: number, dx: number, dy: number, trail: number[][], up: number, edge: boolean, inked: [number, number][] }} Finger */
 /** @typedef {{ id: number, x: number, y: number, at: number, up: number, col: number, row: number, went: boolean }} Grip */
 let /** @type {Grip | null} */ grip = null;
 let /** @type {AudioContext | undefined} */ ac, /** @type {AudioWorkletNode | undefined} */ node, /** @type {Float32Array | undefined} */ st, /** @type {import("./orders.js").Engine | undefined} */ own;
+const kindOf = (/** @type {number} */ k) => st ? st[S.KIND + k] : k, name = (/** @type {number} */ k) => KINDS[kindOf(k)];   // a place is called and marked by the sound that is in it (sounds.h); its colour is its own
 let playing = false, starting = false, left = false, told = 0, shown = 0, keepTimer = 0, face = 0, kitWas = -1, quiet = 0, hinted = 0;
 /** @type {(...m: import("./orders.js").Order) => void} */ const call = (...m) => { if (node) node.port.postMessage(m); };
 const later = () => { clearTimeout(keepTimer); keepTimer = setTimeout(() => call("keep"), 900); };
@@ -118,7 +123,7 @@ const press = (b, go) => {
 
 /* ---- what the sound says. It has turned a ring: the picture is that much behind, and catches up */
 const offs = [new Float32Array(12), new Float32Array(12)], tint = (/** @type {number} */ b) => ["#7d8cf2", "#a99bb0", "#ffd9a0"][Math.sign(b) + 1];   // (one for each cube)
-let off = offs[0], bending = false, drew = 0;    // the second cube is the one under the thumbs: what each place does to the hit that is on it. It turns by itself
+let off = offs[0], bending = false, picking = false, onKick = false, shelf = 0, tried = 0, drew = 0;    // the second cube is the one under the thumbs: what each place does to the hit that is on it. It turns by itself
 const flare = new Float32Array(96), wake = new Float32Array(96);   // wake: where a path has just been
 /** @type {Float32Array | undefined} */ let was;
 const MINE = 3, off_ = (/** @type {Float32Array} */ s, /** @type {number} */ c) => !!(s[S.MUTE] >> s[S.LIVES + c] & 1) || (s[S.PATH] === MINE && !s[S.ORDER + c]);    // is the tile there not heard: its sound is off, or it is not on the path
@@ -132,6 +137,7 @@ function hear(/** @type {Float32Array} */ s) {
   was = s;
   if (!document.hidden) paint();
 }
+const place = () => picking && onKick ? KICK : face;                         // whose sound is picked
 function over(/** @type {number} */ what) {
   if (what === SOLVING) flare.fill(1);
   if (what === HOMING) flare.fill(.5);
@@ -147,25 +153,106 @@ function paint() {
   [...$("sounds").children].forEach((e, i) => {
     const b = /** @type {HTMLElement} */ (e), k = i ? i - 1 : KICK, out = mute >> k & 1;
     b.style.setProperty("--lit", (k === KICK ? st?.[S.KICK] ?? 0 : st?.[S.LIT + k] ?? 0).toFixed(2));
-    b.classList.toggle("out", !!out); b.classList.toggle("here", k === face); b.ariaLabel = `${NAMES[k]}${out ? ", off" : ""}${k === face ? ", this side" : ""}`;
+    b.classList.toggle("out", !!out); b.classList.toggle("here", k === place()); face_(b, k); b.ariaLabel = `${name(k)}${out ? ", off" : ""}${k === place() ? ", this side" : ""}`;
   });
   $("drift").classList.toggle("on", !!st[S.DRIFT]); $("drift").ariaPressed = String(!!st[S.DRIFT]);
   wrecking(st);
   for (const [id, on] of [["by-symbol", !st[S.BY_SIDE]], ["by-side", !!st[S.BY_SIDE]]]) { const b = $(String(id)); b.classList.toggle("on", !!on); b.ariaPressed = String(!!on); }
   [...$("path").children].forEach((b, i) => { const on = i === st?.[S.PATH]; b.classList.toggle("on", on); b.ariaPressed = String(on); });
-  const mine = st[S.PATH] === MINE && !bending, pen = $("order"); if (pen.hidden === mine) { pen.hidden = !mine; size(); }
+  const mine = st[S.PATH] === MINE && !bending && !picking, pen = $("order"); if (pen.hidden === mine) { pen.hidden = !mine; size(); }
   pen.classList.toggle("on", !!st[S.ORDERING]); pen.ariaPressed = String(!!st[S.ORDERING]);
-  [...$("cubes").children].forEach((b, i) => { const on = !!i === bending; b.classList.toggle("on", on); b.ariaPressed = String(on); });
+  [...$("cubes").children].forEach((b, i) => { const on = i === (picking ? 2 : +bending); b.classList.toggle("on", on); b.ariaPressed = String(on); });
+  [...$("shelves").children].forEach((b, i) => { b.classList.toggle("on", i === shelf); b.ariaPressed = String(i === shelf); });
   $("solve").classList.toggle("on", st[S.DOING] === SOLVING);
   if (performance.now() > quiet && !fingers.length && !grip) hint();
 }
+/** the button of a place: its sound's word and mark, as big as it is loud  @param {HTMLElement} b  @param {number} k */
+function face_(b, k) {
+  const kind = kindOf(k), dot = /** @type {HTMLElement} */ (b.firstChild);
+  b.style.setProperty("--big", (1 + (st?.[S.LEVEL + k] ?? 0) * .022).toFixed(2));
+  if (b.dataset.kind === String(kind)) return;
+  b.dataset.kind = String(kind); dot.innerHTML = k === KICK && kind === KICK ? "" : `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MARK[kind]}"/></svg>`;
+  /** @type {HTMLElement} */ (b.lastChild).textContent = KINDS[kind]; if (k !== KICK && T) pads[k] = lamps(k);
+}
 const unmade = () => st?.[S.PATH] === MINE && !st.slice(S.ORDER, S.ORDER + 96).some(Boolean);
-function hint() { const p = $("says"); p.classList.remove("big"); if (playing && bending) { p.textContent = drew > 1 ? "" : ["Draw along a row: up is bright, down is dark", "Flick a row to throw it, or pull it by its edge"][drew]; return; } if (playing && unmade()) { p.textContent = "Tap tiles in your order"; return; } p.textContent = !playing || hinted > 3 ? "" : ["Drag a row to move its hits", "Now flick one right off the side", "Press and stay to bend the sound", "Hold Wreck and slide up into the cube"][hinted]; }
-NAMES.forEach((_, i) => {
+const HINTS = { shelf: ["Tap a sound to put it there", "Press and stay to bend it", "Drag one below onto another to swap them", "Drag one below up or down: louder, softer"],
+  bends: ["Draw along a row: up is bright, down is dark", "Flick a row to throw it, or pull it by its edge"], mine: ["Tap tiles in your order"], hits: ["Drag a row to move its hits", "Now flick one right off the side", "Press and stay to bend the sound", "Hold Wreck and slide up into the cube"] };
+function hinting() {                                                        // one thing that has not been done yet
+  if (picking) return HINTS.shelf[tried];
+  if (bending) return HINTS.bends[drew];
+  return unmade() ? HINTS.mine[0] : HINTS.hits[hinted];
+}
+function hint() { const p = $("says"); p.classList.remove("big"); p.textContent = playing && hinting() || ""; }
+for (let i = 0; i < 7; i++) {
   const k = i ? i - 1 : KICK, b = document.createElement("button"), dot = document.createElement("i");
-  dot.style.setProperty("--c", COLOR[k]); if (i) dot.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${MARK[k]}"/></svg>`; b.append(dot, NAMES[k]); $("sounds").append(b);
-  press(b, () => { if (!st) return; if (k !== KICK && k !== face) { go(k); return; } call("th_mute", k, st[S.MUTE] >> k & 1 ? 0 : 1); later(); });
+  dot.style.setProperty("--c", COLOR[k]); b.append(dot, document.createElement("span")); $("sounds").append(b);
+  press(b, () => { if (st && !carried) chosen(k); });
+  b.addEventListener("pointerdown", (e) => { if (e.button || carry) return; carried = false; carry = { id: e.pointerId, k, b, x: e.clientX, y: e.clientY, way: "", level: st?.[S.LEVEL + k] ?? 0, to: k }; try { b.setPointerCapture(e.pointerId); } catch { /* it is gone already */ } });
+}
+function chosen(/** @type {number} */ k) {                                  // its side, or, when that is the one here, off and on
+  if (k === KICK ? !picking || onKick : k === place()) { call("th_mute", k, /** @type {Float32Array} */ (st)[S.MUTE] >> k & 1 ? 0 : 1); later(); return; }
+  onKick = k === KICK; if (!onKick) go(k); toShelf(); paint();
+}
+/* ---- a sound dragged from its place below: onto another, and the two swap. Up and down: louder and softer */
+/** @typedef {{ id: number, k: number, b: HTMLElement, x: number, y: number, way: "" | "across" | "up", level: number, to: number }} Carry */
+let /** @type {Carry | null} */ carry = null, carried = false;
+const places = () => /** @type {HTMLElement[]} */ ([...$("sounds").children]);
+addEventListener("pointermove", (e) => {
+  const o = carry; if (!o || o.id !== e.pointerId || !playing) return;
+  const dx = e.clientX - o.x, dy = e.clientY - o.y;
+  if (!o.way && Math.hypot(dx, dy) > SLOP) { o.way = Math.abs(dx) > Math.abs(dy) ? "across" : "up"; carried = true; }
+  if (o.way === "across") carrying(o, e, dx);
+  if (o.way === "up") louder(o, dy);
 });
+function louder(/** @type {Carry} */ o, /** @type {number} */ dy) {
+  const db = Math.max(-24, Math.min(9, o.level - dy / (6 * pt))), v = Math.abs(db) < 1 ? 0 : Math.round(db), how = v > 0 ? "louder, +" : "softer, ";
+  call("th_louder", o.k, v); later(); say(`${name(o.k)} ${v ? `${how}${v} dB` : "as loud as it came"}`, true); if (tried === 3) tried = 4;
+}
+function over_(/** @type {PointerEvent} */ e) {                              // whose button the thumb is over
+  const i = places().findIndex((b) => { const q = b.getBoundingClientRect(); return e.clientX >= q.left && e.clientX < q.right && e.clientY > q.top - 30 * pt && e.clientY < q.bottom + 20 * pt; });
+  return i < 0 ? -1 : (i + 6) % 7;
+}
+function carrying(/** @type {Carry} */ o, /** @type {PointerEvent} */ e, /** @type {number} */ dx) {
+  o.b.classList.remove("moved"); const to = over_(e); o.b.classList.add("moved"); o.b.style.setProperty("--dx", `${dx}px`);
+  if (to !== o.to && to >= 0) buzz(6);
+  o.to = to; places().forEach((b, i) => b.classList.toggle("takes", to !== o.k && (i + 6) % 7 === to));
+}
+function dropped(/** @type {PointerEvent} */ e) {
+  const o = carry; if (!o || o.id !== e.pointerId) return;
+  carry = null; o.b.classList.remove("moved"); for (const b of places()) b.classList.remove("takes");
+  if (o.way !== "across" || o.to < 0 || o.to === o.k || e.type === "pointercancel") return;
+  const a = name(o.k), b = name(o.to); call("th_swap", o.k, o.to); buzz(18); later(); say(a === b ? "Swapped" : `${a} and ${b}, swapped`); if (tried === 2) tried = 3;
+}
+addEventListener("pointerup", dropped); addEventListener("pointercancel", dropped);
+
+/* ---- the shelves: sixteen sounds where the tiles were, for the place that is marked below */
+const sound = (/** @type {number} */ c) => proper(text(/** @type {import("./orders.js").Engine} */ (own).th_sound(c)));
+const cutAt = (/** @type {number} */ i) => own ? own.th_shelf(shelf * 16 + i) : -1;
+let glow = 0;                                                                // the one just tapped
+function toShelf() { if (!st || !own) return; for (let i = 0; i < 64; i++) if (own.th_shelf(i) === st[S.SOUND + place()]) shelf = i >> 4; }
+function pick(/** @type {number} */ i) {
+  const c = cutAt(i), k = place(); if (c < 0 || !st || !own) return;
+  call("th_wear", k, c); st[S.SOUND + k] = c; glow = 1; buzz(10); later(); tried = Math.max(tried, 1); if (st[S.MUTE] >> k & 1) say(`${sound(c)}, but this one is off. Tap it below`); else say(sound(c));
+}
+function label(/** @type {number} */ c, /** @type {number} */ kind, /** @type {number} */ x, /** @type {number} */ y) {   // a sound's mark, and its name on one line or two
+  const high = Math.round(.155 * T), w = sound(c).split(" "), last = w.length > 1 ? w.pop() : "", rows = last ? [w.join(" "), last] : w;
+  g.save(); g.translate(x, y + .3 * T); g.scale(T * .0145, T * .0145); g.translate(-12, -12); g.lineWidth = 3; g.lineCap = g.lineJoin = "round"; g.stroke(new Path2D(MARK[kind])); g.restore();
+  g.textAlign = "center"; g.textBaseline = "middle"; g.font = `700 ${high}px Grotesk, system-ui, sans-serif`;
+  rows.forEach((r, n) => g.fillText(r, x, y + .7 * T + (n - (rows.length - 1) / 2) * high * 1.05));
+}
+function sheet() {
+  const s = /** @type {Float32Array} */ (st);
+  for (let i = 0; i < 16; i++) {
+    const c = cutAt(i), x = (i & 3) * T, y = (i >> 2) * T, at = [KICK, 0, 1, 2, 3, 4, 5].filter((k) => s[S.SOUND + k] === c), here = at.includes(place()), k = here ? place() : at[0];
+    g.globalAlpha = c < 0 ? .25 : 1; g.fillStyle = here ? COLOR[k] : "#221c30"; g.beginPath(); g.roundRect(x + .04 * T, y + .04 * T, .92 * T, .92 * T, .15 * T); g.fill();
+    if (c < 0 || !own) continue;
+    if (!here && k !== undefined) { g.strokeStyle = COLOR[k]; g.lineWidth = 2.5 * pt; g.stroke(); }           // another place has it
+    const hot = here ? Math.max(glow, .8 * (k === KICK ? s[S.KICK] : s[S.LIT + k])) : 0;
+    if (hot > .02) { g.globalAlpha = .55 * Math.min(1, hot); g.fillStyle = "#fff4dc"; g.fill(); }
+    g.globalAlpha = 1; g.strokeStyle = g.fillStyle = here ? "#14111d" : COLOR[k] ?? "#a99bb0";
+    label(c, own.th_kind(c), x + .5 * T, y);
+  }
+}
 
 /* ---- turning the whole cube to another side */
 const view = { yaw: 0, pitch: 0, from: 0, t: 1, dx: 1, dy: 0 };
@@ -254,6 +341,7 @@ function inked(/** @type {Finger} */ f) {                                   // t
   if (st && !f.inked.some(([c]) => st?.[S.CELL + c])) say("No hit there yet. It waits for one");   // a silent control says why
 }
 function grab(/** @type {Finger} */ f) {
+  if (picking) { f.mode = "leaf"; return; }
   f.mode = "turn"; f.across = Math.abs(f.x - f.x0) > Math.abs(f.y - f.y0); f.line = f.across ? f.cell >> 2 : 4 + (f.cell & 3);
   f.x0 += Math.sign(f.x - f.x0) * SLOP * +f.across; f.y0 += Math.sign(f.y - f.y0) * SLOP * +!f.across;   // (so that the row starts from where it is)
   const l = line[f.face][f.line];
@@ -272,10 +360,11 @@ function drag(/** @type {Finger} */ f) {
 function bend(/** @type {Finger} */ f) {
   const snap = (/** @type {number} */ v) => Math.abs(v - .5) < .05 ? .5 : Math.max(0, Math.min(1, v)), x = snap(f.dx + (f.x - f.lx) / (2.6 * T)), y = snap(f.dy - (f.y - f.ly) / (2.6 * T));
   call("th_lean", f.sound, x, y); later();
-  const pick = (/** @type {number} */ v, /** @type {string} */ low, /** @type {string} */ high) => v < .5 ? low : high, much = Math.abs(x - .5) > .27 ? "much " : "";
-  const how = [x !== .5 && much + pick(x, "darker", "brighter"), y !== .5 && pick(y, "short and close", "long and far off")].filter(Boolean).join(", ");
-  say(`${NAMES[f.sound]} ${how || "as it came"}`, true);
+  const kick = f.sound === KICK || kindOf(f.sound) === KICK, both = (/** @type {number} */ v, /** @type {string} */ low, /** @type {string} */ high) => v < .5 ? low : high, much = Math.abs(x - .5) > .27 ? "much " : "";
+  const how = [x !== .5 && much + both(x, kick ? "lower" : "darker", kick ? "higher" : "brighter"), y !== .5 && both(y, "short and close", f.sound === KICK ? "long" : "long and far off")].filter(Boolean).join(", ");
+  say(`${name(f.sound)} ${how || "as it came"}`, true);
 }
+const dial = (/** @type {number} */ k) => { const at = k === KICK ? S.KICK_DIAL : S.DIAL + 2 * k; return st ? [st[at], st[at + 1]] : [.5, .5]; };
 const speed = (/** @type {Finger} */ f, /** @type {number} */ t) => { const a = f.trail[0], b = f.trail[f.trail.length - 1], dt = b[0] - a[0]; return dt < 4 || t - b[0] > 60 ? 0 : (f.across ? b[1] - a[1] : b[2] - a[2]) / dt; };
 function lift(/** @type {PointerEvent} */ e) {
   if (spin?.id === e.pointerId) { const o = spin; spin = null; rest(o, e); return; }
@@ -295,13 +384,20 @@ function gone(/** @type {Finger} */ f) {
 const apart = (/** @type {number} */ c) => { if (st && st[S.PATH] === MINE && !st[S.ORDERING] && !st[S.ORDER + c]) say("Not in your order"); };   // it is not heard there. The button that changes that is beside the words
 function settle(/** @type {Finger} */ f) {                                  // it is really gone
   gone(f);
+  if (picking && f.mode !== "lean") { shelved(f); return; }
   if (f.mode === "draw") { inked(f); return; }
   if (bending) return;
   if (f.mode === "wait" && f.up - f.at < STAY) { const c = f.face * 16 + f.cell; call("th_tap", c); if (st && !st[S.CELL + c]) flare[c] = .5; buzz(8); later(); why(s_(c)); apart(c); }
   if (f.mode === "turn" && st?.[S.BY_SIDE]) why(f.face);
-  if (f.mode === "lean") { if (!fingers.some((o) => o.mode === "lean" && o.sound === f.sound)) call("th_lift", f.sound); later(); if (f.off) say(`${NAMES[f.sound]} is off again. Tap it below`); }
+  if (f.mode === "lean") lifted(f);
 }
-const s_ = (/** @type {number} */ c) => st ? st[S.LIVES + c] : c >> 4, why = (/** @type {number} */ k) => { if (st && st[S.MUTE] >> k & 1) say(`${NAMES[k]} is off. Tap it below`); };   // a silent control says why
+function shelved(/** @type {Finger} */ f) {                                 // tapped: that one. Flicked: the next shelf
+  const d = f.x - f.x0;
+  if (f.mode === "leaf" && Math.abs(d) > .4 * T) leaf(shelf - Math.sign(d)); else if (f.mode === "wait" && f.up - f.at < STAY) pick(f.cell);
+}
+function lifted(/** @type {Finger} */ f) { if (!fingers.some((o) => o.mode === "lean" && o.sound === f.sound)) call("th_lift", f.sound); later(); if (f.off) say(`${name(f.sound)} is off again. Tap it below`); }
+function leaf(/** @type {number} */ n) { shelf = mod(n, 4); paint(); }
+const s_ = (/** @type {number} */ c) => st ? st[S.LIVES + c] : c >> 4, why = (/** @type {number} */ k) => { if (st && st[S.MUTE] >> k & 1) say(`${name(k)} is off. Tap it below`); };   // a silent control says why
 function fling(/** @type {Finger} */ f, /** @type {number} */ dir) {        // on to the corner: a side is four tiles
   const l = line[f.face][f.line], [r, , way] = l, n = f.sent * dir, more = st?.[S.BY_SIDE] || bending ? 0 : 1, total = more + (n < 6 ? 4 : 4 * Math.ceil((n - 1) / 4)), to = cellAt(l, dir * (total - more)) >> 4, hits = f.lit, now = performance.now();
   if (bending) call("th_bends", r, way * dir * (total - n), 1); else call("th_flick", r, way * dir * (total - n));
@@ -313,17 +409,17 @@ function fling(/** @type {Finger} */ f, /** @type {number} */ dir) {        // o
 }
 function landed(/** @type {number} */ hits, /** @type {number} */ to) {
   const n = `${hits} ${hits > 1 ? "hits" : "hit"}`;
-  if (!hits) say("Nothing was lit there"); else if (st && !st[S.BY_SIDE]) say(`${n} to the ${NAMES[to]} side, a step on`); else if (st && st[S.MUTE] >> to & 1) say(`To ${NAMES[to]}, which is off`); else say(`${n} to ${NAMES[to]}`);
+  if (!hits) say("Nothing was lit there"); else if (st && !st[S.BY_SIDE]) say(`${n} to the ${name(to)} side, a step on`); else if (st && st[S.MUTE] >> to & 1) say(`To ${name(to)}, which is off`); else say(`${n} to ${name(to)}`);
 }
 addEventListener("pointerup", lift); addEventListener("pointercancel", lift);
 cv.oncontextmenu = (/** @type {Event} */ e) => e.preventDefault();
-const letGo = () => { spin = null; if (grip) { grip = null; call("th_let_go"); } for (const f of fingers.slice()) { f.up = performance.now(); if (f.mode === "wait") f.mode = "dead"; settle(f); } };
+const letGo = () => { spin = null; if (carry) { carry.b.classList.remove("moved"); carry = null; } if (grip) { grip = null; call("th_let_go"); } for (const f of fingers.slice()) { f.up = performance.now(); if (f.mode === "wait") f.mode = "dead"; settle(f); } };
 addEventListener("blur", letGo);
 function staying(/** @type {number} */ t) {                                // a thumb that rests has the sound under it
   const f = fingers.find((o) => o.mode === "wait" && !o.up && t - o.at >= STAY);
   if (!f || !st || bending) return;
-  const k = s_(f.face * 16 + f.cell);
-  f.mode = "lean"; f.sound = k; f.off = !!(st[S.MUTE] >> k & 1); f.lx = f.x; f.ly = f.y; f.dx = st[S.DIAL + 2 * k]; f.dy = st[S.DIAL + 2 * k + 1]; hinted = Math.max(hinted, 3); buzz(20); bend(f);
+  const k = picking ? place() : s_(f.face * 16 + f.cell);
+  f.mode = "lean"; f.sound = k; f.off = !!(st[S.MUTE] >> k & 1); f.lx = f.x; f.ly = f.y; [f.dx, f.dy] = dial(k); hinted = Math.max(hinted, 3); if (picking) tried = Math.max(tried, 2); buzz(20); bend(f);
 }
 press($("next"), () => { call("th_next", 1); later(); });
 press($("keep"), () => { call("th_keep"); buzz(20); later(); });
@@ -334,15 +430,20 @@ function hand(/** @type {boolean} */ to) {                                  // t
   try { localStorage.setItem("thumbs-hand", to ? "left" : "right"); } catch { /* as above */ }
   if (cv.clientWidth) size();
 }
-function under(/** @type {boolean} */ second) {                             // the other cube, under the thumbs
-  if (second === bending) return;
+function under(/** @type {number} */ n) {                                    // what is under the thumbs: 0 the hits, 1 the second cube, 2 the shelves
+  if (n === (picking ? 2 : +bending)) return;
   for (const f of fingers.slice()) { f.up = performance.now(); if (f.mode !== "lean") f.mode = "dead"; settle(f); }
-  bending = second; off = offs[+second]; cv.ariaLabel = second ? "The second cube. Draw along a row to bend its hits, flick it to throw it to the next side." : "A cube of lit tiles. Drag a row or a column to turn it, flick it to throw it to the next side, tap a tile to light it."; quiet = 0; if (st) paint();
+  bending = n === 1; picking = n === 2; onKick = false; off = offs[+bending]; toShelf();
+  $("shelves").hidden = !picking; $("path").hidden = $("by").hidden = picking;
+  cv.ariaLabel = ["A cube of lit tiles. Drag a row or a column to turn it, flick it to throw it to the next side, tap a tile to light it.", "The second cube. Draw along a row to bend its hits, flick it to throw it to the next side.", "Sixteen sounds. Tap one to put it in the place marked below, flick for more."][n]; quiet = 0; if (st) paint();
 }
-[...$("cubes").children].forEach((b, i) => press(/** @type {HTMLElement} */ (b), () => under(!!i)));
-press($("solve"), () => { if (!st) return; under(false); if (st[S.TURNED] || st[S.DOING]) call("th_solve"); else flare.fill(.3); later(); });
+[...$("cubes").children].forEach((b, i) => press(/** @type {HTMLElement} */ (b), () => under(i)));
+[...$("shelves").children].forEach((b, i) => press(/** @type {HTMLElement} */ (b), () => leaf(i)));
+press($("solve"), () => { if (!st) return; under(0); if (st[S.TURNED] || st[S.DOING]) call("th_solve"); else flare.fill(.3); later(); });
+const own_ = (/** @type {Float32Array} */ s) => [0, 1, 2, 3, 4, 5, 6].some((k) => s[S.LEVEL + k] || s[S.CAME + k]) || s[S.KICK_DIAL] !== .5 || s[S.KICK_DIAL + 1] !== .5;   // has a hand been at its sounds
 press($("new"), () => {                                                   // empty. On an empty one: the old one back, or this cube as it came
   if (!st) return;
+  if (picking) { const any = own_(st); call("th_came"); buzz(14); later(); say(any ? "The sounds this cube came with. New again brings yours back" : "Here they are again"); setTimeout(toShelf, 120); return; }
   if (bending) { const any = st.slice(S.BEND, S.BEND + 96).some(Boolean); call("th_flat"); buzz(14); later(); say(any ? "All as they came. New again brings it back" : "Here it is again"); return; }
   const lit = st.slice(S.CELL, S.CELL + 96).some((v) => v > 0);
   call("th_new"); flare.fill(.5); buzz(14); later(); say(lit ? "Light a tile. New again brings the old one back" : "Here it is again");
@@ -365,7 +466,7 @@ const inside = (/** @type {number} */ x, /** @type {number} */ y) => x > bx - PE
 $("wreck").onpointerdown = (/** @type {PointerEvent} */ e) => {
   if (!playing || !st || grip || e.button) return;
   const [x, y] = where(e);
-  under(false);                                                             // (it is the first cube that is wrecked)
+  under(0);                                                             // (it is the first cube that is wrecked)
   grip = { id: e.pointerId, x, y, at: performance.now(), up: 0, col: 0, row: -1, went: false };
   call("th_held"); buzz(8); paint();
 };
@@ -406,7 +507,7 @@ addEventListener("pointerup", freeing); addEventListener("pointercancel", freein
 const /** @type {HTMLCanvasElement[][]} */ pads = [];
 function pad(/** @type {number} */ k, /** @type {number} */ light) {   // a rubber pad with a lamp behind it, 1.5 times as wide as its tile for the glow
   const n = Math.round(T * px), c = document.createElement("canvas"), q = /** @type {CanvasRenderingContext2D} */ (c.getContext("2d")), m = n * .25, in_ = n * .045, color = COLOR[k];
-  const mark = () => { q.globalAlpha = light ? .8 : .3; q.strokeStyle = light ? "#14111d" : color; q.lineWidth = 3; q.lineCap = q.lineJoin = "round"; q.translate(n * .75, n * .75); q.scale(n * .019, n * .019); q.translate(-12, -12); q.stroke(new Path2D(MARK[k])); return c; };
+  const mark = () => { q.globalAlpha = light ? .8 : .3; q.strokeStyle = light ? "#14111d" : color; q.lineWidth = 3; q.lineCap = q.lineJoin = "round"; q.translate(n * .75, n * .75); q.scale(n * .019, n * .019); q.translate(-12, -12); q.stroke(new Path2D(MARK[kindOf(k)])); return c; };
   c.width = c.height = Math.round(n * 1.5);
   if (light > .5) { q.shadowColor = color; q.shadowBlur = n * .24 * light; }
   q.globalAlpha = light ? .55 + .45 * light : .27; q.fillStyle = color; q.beginPath(); q.roundRect(m + in_, m + in_, n - 2 * in_, n - 2 * in_, n * .15); q.fill(); q.shadowBlur = 0;
@@ -416,29 +517,33 @@ function pad(/** @type {number} */ k, /** @type {number} */ light) {   // a rubb
   q.globalAlpha = 1; q.fillStyle = a; q.beginPath(); q.roundRect(m + in_, m + in_, n - 2 * in_, n - 2 * in_, n * .15); q.fill();
   return mark();
 }
+const lamps = (/** @type {number} */ k) => [pad(k, 0), pad(k, .45), pad(k, .8), pad(k, 1)];
 function fit() {                                                            // Safari zoomed out to 50% says this phone is 880 wide: as big for the thumb all the same
   const w = document.body.clientWidth, h = document.body.clientHeight, touch = matchMedia("(pointer: coarse)").matches, wide = w > h && (touch || h <= 560);
   pt = touch ? Math.max(1, wide ? Math.min(w / 850, h / 400) : Math.min(w / 440, h / 700)) : 1;
   [PEEK, SLOP, NEAR] = [20 * pt, 12 * pt, 24 * pt];
   document.documentElement.style.fontSize = `${16 * pt}px`; document.body.classList.toggle("wide", wide);
 }
-function over() {                                                            // what stands right above the tiles: the words, and Order in Mine
-  const wide = Math.max(16 * pt, bx - PEEK), pen = $("order"), says = $("says").style, paths = $("path").getBoundingClientRect(), by_ = $("by").getBoundingClientRect(), top = Math.max(0, by - PEEK - 46 * pt), b = 64 * pt, gap = 4 * pt;
-  const edge = [bx - PEEK, bx + 4 * T + PEEK - b], tight = !pen.hidden && paths.top < top && paths.bottom > top, side = left ? 1 : 0, room = pen.hidden ? 0 : b;
-  let at = edge[side], from = wide + room, to = Math.min(W - 16 * pt, bx + 4 * T + PEEK) - room;
-  if (tight) { at = [paths.right + gap, paths.left - gap - b][side]; from = [at + b + gap, by_.right][side]; to = [by_.left, at - gap][side]; }   // a short screen: next to the paths, not on them
+function above() {                                                           // what stands right above the tiles: the words, and Order in Mine
+  const wide = Math.max(16 * pt, bx - PEEK), pen = $("order"), says = $("says").style, b = 64 * pt, gap = 4 * pt, side = left ? 1 : 0, room = pen.hidden ? 0 : b, top = Math.max(0, by - PEEK - 46 * pt);
+  const sheets = ["path", "shelves", "by", "cubes"].map((n) => $(n)).filter((n) => n.offsetParent).map((n) => n.getBoundingClientRect()), lefts = sheets.filter((r) => r.right < W / 2), rights = sheets.filter((r) => r.left > W / 2);
+  let at = [bx - PEEK, bx + 4 * T + PEEK - b][side], from = wide + room, to = Math.min(W - 16 * pt, bx + 4 * T + PEEK) - room;
+  if (!document.body.classList.contains("wide") && Math.max(...sheets.map((r) => r.bottom)) - cv.getBoundingClientRect().top > top) {   // a short screen: between the switches, not on them
+    const a = Math.max(...lefts.map((r) => r.right)) + gap, z = Math.min(...rights.map((r) => r.left)) - gap;
+    at = [a, z - b][side]; from = side || pen.hidden ? a : a + b + gap; to = side && !pen.hidden ? z - b - gap : z;
+  }
   says.top = `${by - PEEK - 6 * pt}px`; says.left = `${from}px`; says.right = `${W - to}px`;
   pen.style.top = `${top}px`; pen.style.left = `${at}px`;
 }
 function size() {
   px = Math.min(devicePixelRatio || 1, 2 / pt ** .5); W = cv.clientWidth; H = cv.clientHeight; cv.width = W * px; cv.height = H * px;
-  const wide = document.body.classList.contains("wide"), high = H - (wide ? 76 : 150) * pt;
+  const wide = document.body.classList.contains("wide"), high = H - (wide ? 76 : 172) * pt;
   T = Math.floor(Math.min((W - 2 * PEEK - 12 * pt) / 4, high / 4, 104 * pt)); FAST = Math.min(.42 * pt, T / 200); bx = Math.round((W - 4 * T) / 2); if (wide) bx = left ? PEEK + 10 * pt : W - 4 * T - PEEK - 10 * pt; by = Math.round(H - 4 * T - PEEK - 4 * pt);
   const room = by - PEEK - 30 * pt;
   const beside = W - 4 * T - 2 * PEEK - 10 * pt;                                  // (on its side: what is left for the small cube)
   cubeX = W / 2; if (wide) cubeX = left ? W - beside / 2 : beside / 2; cubeY = wide ? H * .5 : room / 2 + 2; cubeR = Math.min(wide ? beside * .5 : room * .52, H * .3) / 7;
-  over();
-  pads.length = 0; for (let k = 0; k < 6; k++) pads.push([pad(k, 0), pad(k, .45), pad(k, .8), pad(k, 1)]);
+  above();
+  pads.length = 0; for (let k = 0; k < 6; k++) pads.push(lamps(k));
 }
 new ResizeObserver(size).observe(cv); new ResizeObserver(fit).observe(document.body); fit();
 try { hand(localStorage.getItem("thumbs-hand") === "left"); } catch { hand(false); }
@@ -497,14 +602,14 @@ function route(/** @type {Float32Array} */ s, /** @type {number} */ f) {     // 
 function board(/** @type {number} */ dt) {
   const e = view.t = Math.min(1, view.t + dt / .26), k = 1 - (1 - e) ** 3, far = 4 * T + 2 * PEEK + 12 * pt;
   g.save(); g.beginPath(); g.rect(bx - PEEK - 16 * pt, by - PEEK - 16 * pt, 4 * T + 2 * PEEK + 32 * pt, 4 * T + 2 * PEEK + 32 * pt); g.clip();
-  for (const [f, at] of e < 1 ? [[view.from, -k], [face, 1 - k]] : [[face, 0]]) { g.save(); g.translate(bx + view.dx * at * far + 1.5 * pt * shiver(0), by + view.dy * at * far + 1.5 * pt * shiver(1)); if (bending) bends(f); else side(f); const o = leaner(); if (o) leaning(o.sound); g.restore(); }
+  for (const [f, at] of e < 1 ? [[view.from, -k], [face, 1 - k]] : [[face, 0]]) { g.save(); g.translate(bx + view.dx * at * far + 1.5 * pt * shiver(0), by + view.dy * at * far + 1.5 * pt * shiver(1)); if (picking) sheet(); else if (bending) bends(f); else side(f); const o = leaner(); if (o) leaning(o.sound); g.restore(); }
   if (grip?.went) { g.globalAlpha = .9; g.strokeStyle = COLOR[4]; g.lineWidth = 3 * pt; g.beginPath(); g.roundRect(bx - 3, by - 3 + (grip && grip.row >= 0 ? grip.row * T : 0), 4 * T + 6, (grip && grip.row >= 0 ? T : 4 * T) + 6, T * .2); g.stroke(); }   // what repeats
   g.restore();
 }
 function leaning(/** @type {number} */ bent) {                                // the same sixteen tiles are a pad now: where the light is, is the sound
-  const s = /** @type {Float32Array} */ (st), x = s[S.DIAL + 2 * bent] * 4, y = (1 - s[S.DIAL + 2 * bent + 1]) * 4, n = 20, d = 4 * T / n;
+  const s = /** @type {Float32Array} */ (st), d_ = dial(bent), x = d_[0] * 4, y = (1 - d_[1]) * 4, lit = bent === KICK ? s[S.KICK] : s[S.LIT + bent], n = 20, d = 4 * T / n;
   g.fillStyle = COLOR[bent];
-  for (let i = 0; i < n * n; i++) { const u = i % n + .5, v = Math.floor(i / n) + .5, r = Math.hypot(u * 4 / n - x, v * 4 / n - y); g.globalAlpha = Math.max(.13, 1 - r * .8) * (Math.abs(u - n / 2) < 1 || Math.abs(v - n / 2) < 1 ? 1 : .75); g.beginPath(); g.arc(u * d, v * d, d * (.2 + .2 * Math.max(0, 1 - r * .7) * (1 + s[S.LIT + bent])), 0, 7); g.fill(); }
+  for (let i = 0; i < n * n; i++) { const u = i % n + .5, v = Math.floor(i / n) + .5, r = Math.hypot(u * 4 / n - x, v * 4 / n - y); g.globalAlpha = Math.max(.13, 1 - r * .8) * (Math.abs(u - n / 2) < 1 || Math.abs(v - n / 2) < 1 ? 1 : .75); g.beginPath(); g.arc(u * d, v * d, d * (.2 + .2 * Math.max(0, 1 - r * .7) * (1 + lit)), 0, 7); g.fill(); }
   g.globalAlpha = 1;
 }
 /** @type {V3[][]} */ const LOOK = [[[0, 0, 0]], [[-1, 0, 0]], [[2, 0, 0]], [[1, 0, 0]], [[0, 1, 0]], [[0, -1, 0]]];
@@ -575,6 +680,7 @@ function draw(/** @type {number} */ t) {
   staying(performance.now());
   const held = new Map(fingers.filter((f) => f.mode === "turn").map((f) => { const [r, , way] = line[f.face][f.line]; return [r, (along(f) - f.sent) * way]; }));
   for (const o of offs) for (let r = 0; r < 12; r++) { const want = o === off ? held.get(r) : undefined; if (want !== undefined) o[r] += (want - o[r]) * Math.min(1, dt * 38); else { o[r] *= Math.exp(-dt / .06); if (Math.abs(o[r]) < .003) o[r] = 0; } }
+  glow *= Math.exp(-dt / .13);
   for (let c = 0; c < 96; c++) { flare[c] *= Math.exp(-dt / .13); wake[c] *= Math.exp(-dt / .3); }
   g.setTransform(px, 0, 0, px, 0, 0); g.clearRect(0, 0, W, H);
   wring(t, dt); small(dt); board(dt); trail(performance.now());
